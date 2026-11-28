@@ -39,6 +39,6 @@
 
 ## Phase 5: Review repairs
 
-- [x] T023 Pullfrog: `_alert_scanner()` read `rule.tool.name`, but the code-scanning alerts API puts `tool` on the alert itself and gives `rule` no tool field, so every real alert resolved to `unknown`. Read `tool.name` with a narrow `rule.tool` fallback.
+- [x] T023 Pullfrog: `_alert_scanner()` read `rule.tool.name`, but the code-scanning alerts API puts `tool` on the alert itself and gives `rule` no tool field, so every real alert resolved to `unknown`. Read `tool.name`, and only that field: no workflow or script emits a rule-nested tool, so `test_alert_fixture_carries_the_code_scanning_api_shape` also asserts a rule-nested-only alert is not attributed.
 - [x] T024 Point the alert fixtures at the API's real payload shape and add `test_alert_fixture_carries_the_code_scanning_api_shape`, so the four attribution tests fail if the wrong shape returns.
 - [x] T025 Amazon Q: `checker_suite.py` opened `--files` unconditionally and raised `TypeError` when it was omitted. Declare it `required=True` and pin the usage error with `test_cli_requires_the_files_argument`.

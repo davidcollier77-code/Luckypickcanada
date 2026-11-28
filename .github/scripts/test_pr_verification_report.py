@@ -633,6 +633,13 @@ class DevskimTests(unittest.TestCase):
         result = category(report.build_report(evidence(alerts=[alert])), "devskim")
         self.assertIn("CodeQL", result["summary"])
         self.assertNotIn("unknown", result["summary"])
+        # Nothing in the repository emits a rule-nested tool, so an alert that
+        # only carries that shape is not attributed through it.
+        legacy = {
+            "state": "open",
+            "rule": {"id": "rule/x", "severity": "low", "tool": {"name": "CodeQL"}},
+        }
+        self.assertEqual(report._alert_scanner(legacy), "unknown")
 
     def test_codeql_alert_is_never_reported_as_a_devskim_finding(self):
         result = category(

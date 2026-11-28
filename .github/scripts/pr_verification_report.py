@@ -522,12 +522,7 @@ def _alert_scanner(alert):
     the DevSkim workflow and CodeQL's default setup.
     """
     tool = alert.get("tool") or {}
-    name = (tool.get("name") or "").strip()
-    if not name:
-        # Keep a rule-nested fallback so an alert shape that predates the API's
-        # top-level tool is not silently collapsed to "unknown".
-        name = (((alert.get("rule") or {}).get("tool") or {}).get("name") or "").strip()
-    return name or "unknown"
+    return (tool.get("name") or "").strip() or "unknown"
 
 
 def devskim_category(evidence):

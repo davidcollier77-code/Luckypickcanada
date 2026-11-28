@@ -30,8 +30,9 @@ trigger. No scanner, check, test, visual baseline or category is removed.
 `_alert_scanner(alert)` reads `alert.tool.name`, the top-level SARIF tool the
 code-scanning alerts API records on every alert, and falls back to `unknown`. The
 nested `rule` object carries no tool field, so a first draft that read
-`rule.tool.name` resolved every real alert to `unknown`; the fallback to that
-shape is retained only for an older payload. `devskim_category()` groups open alerts by
+`rule.tool.name` resolved every real alert to `unknown`. No workflow or script in
+the repository emits a rule-nested tool, so that shape is not read at all and a
+test pins that only the API field is consulted. `devskim_category()` groups open alerts by
 scanner and severity, sums the total from that grouping so each alert is counted
 once, and names the scanners in the evidence line and in the status summary. The
 severity gate is unchanged: any high or critical alert still fails the category.

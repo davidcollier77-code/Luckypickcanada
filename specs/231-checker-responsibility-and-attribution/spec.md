@@ -44,7 +44,8 @@ match and is removed so the trigger list describes the real repository.
 
 - **FR-001** Every open code-scanning alert MUST be attributed to the scanner that
   produced it, using the top-level SARIF tool name the alert carries
-  (`tool.name`), never a field the alerts API does not emit.
+  (`tool.name`), never a field the alerts API does not emit and never a
+  rule-nested substitute.
 - **FR-002** Each alert MUST be counted exactly once, in one category only. The
   DevSkim category remains the single owner of code-scanning alerts; CodeQL still
   gets no eighth category.
