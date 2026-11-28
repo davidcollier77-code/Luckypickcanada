@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Independent changed-code checkers that report on the pull request itself.
 
-Each mode owns one responsibility and one sticky comment, so the general
-code-defect reviewer does not accumulate unrelated duties:
+Each mode owns one responsibility, so the general code-defect reviewer does not
+accumulate unrelated duties:
 
 * ``test-quality``  - weak tests: no assertion, tautological assertion,
                       un-restored module mock, unnamed snapshot.
 * ``performance``   - resource leaks in the patch: interval, listener and
                       animation frame started without teardown.
-* ``security-summary`` - open code-scanning alerts for the pull request, as
-                      text on the PR page instead of only in the Security tab.
-* ``browser-summary``  - Visual QA results after a run, so a failing or skipped
-                      browser check is readable without opening the workflow.
+
+This module deliberately owns nothing else. Open code-scanning alerts are owned
+once by the DevSkim category of the consolidated PR Verification Report, and the
+Visual QA results are owned once by its QA Checker category as supporting
+evidence. The former ``security-summary`` and ``browser-summary`` modes were
+never invoked by a workflow and only duplicated those two owners, so they were
+removed rather than left as a second reporting path.
 
 Dependency-free, read-only and advisory: no network request is made here; the
 workflow supplies the GitHub JSON. Findings never fail a required check.
@@ -32,8 +35,6 @@ POTENTIAL = "potential"
 MARKERS = {
     "test-quality": "<!-- qa-test-quality -->",
     "performance": "<!-- qa-performance -->",
-    "security-summary": "<!-- qa-security-summary -->",
-    "browser-summary": "<!-- qa-browser-summary -->",
 }
 
 TEST_PATH_PATTERN = re.compile(
@@ -188,8 +189,6 @@ def render_comment(mode, status, blocks, limit=LIMIT):
 _TITLES = {
     "test-quality": "Test quality",
     "performance": "Performance",
-    "security-summary": "Security alerts",
-    "browser-summary": "Visual QA summary",
 }
 
 
@@ -306,120 +305,6 @@ def review_performance(file_records):
     return findings
 
 
-def _alert_severity(alert):
-    rule = alert.get("rule") or {}
-    return (
-        rule.get("security_severity_level")
-        or rule.get("severity")
-        or alert.get("rule", {}).get("severity")
-        or "unknown"
-    ).casefold()
-
-
-def render_security_summary(alerts):
-    """Render open code-scanning alerts supplied by the workflow."""
-    if isinstance(alerts, dict):
-        message = alerts.get("message") or "the code-scanning alerts could not be read"
-        return render_comment(
-            "security-summary",
-            "**Unavailable** — %s. Security scanning itself is unchanged." % message,
-            [],
-        )
-    items = [alert for alert in alerts if alert.get("state", "open") == "open"]
-    if not items:
-        return render_comment(
-            "security-summary",
-            "**PASS** — no open code-scanning alerts are reported for this pull request.",
-            [],
-        )
-    rank = {"critical": 4, "high": 3, "medium": 2, "low": 1}
-    items.sort(key=lambda alert: rank.get(_alert_severity(alert), 0), reverse=True)
-    worst = max((rank.get(_alert_severity(alert), 0) for alert in items), default=0)
-    status = "**FAIL** — %d open alert(s); fix the high and critical ones before merging." % len(items)
-    if worst <= 2:
-        status = "**WARN** — %d open alert(s) reported for this pull request." % len(items)
-    blocks = []
-    for alert in items[:25]:
-        rule = alert.get("rule") or {}
-        instance = alert.get("most_recent_instance") or {}
-        location = instance.get("location") or {}
-        path = location.get("path") or "unknown file"
-        line = location.get("start_line") or 1
-        tool = ((rule.get("tool") or {}).get("name")) or "scanner"
-        text = (instance.get("message") or {}).get("text") or rule.get("description") or rule.get("name") or "alert"
-        url = alert.get("html_url") or ""
-        blocks.append(
-            _render_finding(
-                {
-                    "severity": _alert_severity(alert),
-                    "classification": "confirmed",
-                    "rule": "%s/%s" % (tool, rule.get("id") or rule.get("name") or "rule"),
-                    "path": path,
-                    "line": line,
-                    "message": text,
-                    "evidence": rule.get("description") or text,
-                    "suggestion": "Open the alert and apply the scanner's remediation%s."
-                    % (" (%s)" % url if url else ""),
-                }
-            )
-        )
-    return render_comment("security-summary", status, blocks)
-
-
-def render_browser_summary(check_runs):
-    """Render the Visual QA result for one head, never counting a skip as a pass."""
-    runs = []
-    for run in (check_runs or {}).get("check_runs", []):
-        if str(run.get("name", "")).startswith("Visual QA"):
-            runs.append(run)
-    if not runs:
-        return render_comment(
-            "browser-summary",
-            "**NOT RUN** — no Visual QA check is visible for this head yet.",
-            [],
-        )
-    failed = [
-        run
-        for run in runs
-        if run.get("conclusion") in {"failure", "timed_out", "cancelled", "action_required"}
-    ]
-    skipped = [run for run in runs if run.get("conclusion") == "skipped"]
-    if failed:
-        status = "**FAIL** — %d Visual QA check(s) did not pass." % len(failed)
-        blocks = [
-            _render_finding(
-                {
-                    "severity": "error",
-                    "classification": "confirmed",
-                    "rule": "visual-qa",
-                    "path": str(run.get("name")),
-                    "line": 1,
-                    "message": "The %s check finished as %s."
-                    % (run.get("name"), run.get("conclusion")),
-                    "evidence": run.get("details_url") or run.get("html_url") or "",
-                    "suggestion": "Open the run, read the failing test and baseline diff, then "
-                    "update the code or the approved baseline: %s"
-                    % (run.get("html_url") or run.get("details_url") or ""),
-                }
-            )
-            for run in failed
-        ]
-        return render_comment("browser-summary", status, blocks)
-    if skipped:
-        return render_comment(
-            "browser-summary",
-            "**PASS for non-browser checks; browser shards NOT RUN** — %d Visual QA "
-            "check(s) were skipped for this change set, which is not a browser pass."
-            % len(skipped),
-            [],
-        )
-    return render_comment(
-        "browser-summary",
-        "**PASS** — every Visual QA check passed on this head.",
-        [],
-    )
-
-
 def _exit(text):
     sys.stdout.write(text.rstrip() + "\n")
 
@@ -428,35 +313,24 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("mode", choices=sorted(MARKERS))
     parser.add_argument("--files")
-    parser.add_argument("--alerts")
-    parser.add_argument("--checks")
     parser.add_argument("--comment")
     args = parser.parse_args(argv)
 
-    if args.mode in {"test-quality", "performance"}:
-        with open(args.files, encoding="utf-8") as handle:
-            records = json.load(handle)
-        findings = (
-            review_test_quality(records)
-            if args.mode == "test-quality"
-            else review_performance(records)
-        )
-        if not findings:
-            _exit("%s: no findings." % args.mode)
-            return 0
-        status = "**WARN** — %d finding(s); these are advisory." % len(findings)
-        body = render_comment(
-            args.mode, status, [_render_finding(item) for item in findings]
-        )
-        _exit("%s: %d finding(s)." % (args.mode, len(findings)))
-    elif args.mode == "security-summary":
-        with open(args.alerts, encoding="utf-8") as handle:
-            body = render_security_summary(json.load(handle))
-        _exit("security-summary rendered.")
-    else:
-        with open(args.checks, encoding="utf-8") as handle:
-            body = render_browser_summary(json.load(handle))
-        _exit("browser-summary rendered.")
+    with open(args.files, encoding="utf-8") as handle:
+        records = json.load(handle)
+    findings = (
+        review_test_quality(records)
+        if args.mode == "test-quality"
+        else review_performance(records)
+    )
+    if not findings:
+        _exit("%s: no findings." % args.mode)
+        return 0
+    status = "**WARN** — %d finding(s); these are advisory." % len(findings)
+    body = render_comment(
+        args.mode, status, [_render_finding(item) for item in findings]
+    )
+    _exit("%s: %d finding(s)." % (args.mode, len(findings)))
 
     if args.comment:
         with open(args.comment, "w", encoding="utf-8") as handle:

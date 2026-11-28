@@ -1,3 +1,11 @@
+## 2026-11-28 — Checker responsibility separation and scanner attribution (Spec 231)
+
+- Established that CodeQL is active through GitHub's code-scanning default setup rather than a workflow file, and that DevSkim uploads separately from `devskim.yml`; live analyses for PR #2066 show both tools on the same head, with zero open alerts repository-wide.
+- Repaired the consolidated report's DevSkim category, which had grouped the whole open code-scanning alert list by severity and published it as DevSkim's own result. Alerts are now attributed through `rule.tool.name`, reported per scanner, counted once and named in the summary; high and critical alerts still fail the category.
+- Removed `checker_suite.py`'s unused `security-summary` and `browser-summary` modes after tracing that no workflow invokes them and that they duplicated the DevSkim category and the QA Checker's Playwright evidence. The module now owns only test quality and performance, the two reviewers the consolidated report imports.
+- Dropped the nonexistent `PR_SUMMARY.md` path from the scheduler verification trigger; no other trigger, guard or deploy behaviour changed.
+- Evidence for the two open questions: the 2026-11-28 Updater Scheduler verification failure is the PR-only `Run repository governance verification` step (37 s), with the scheduler unit tests, rebase test and Spec Kit upgrade passing and the deploy job skipped, so it is not a production scheduler failure. Visual QA run 46178999555 measured 954 s of shard 1 tests against 519 s of shard 2, with 60 s and 42 s of setup; the 1,092,610 ms `lucky-meter-daily-resonance` spec sets a floor that re-weighting cannot beat, so two shards are retained.
+
 ## 2026-11-28 — DevSkim findings remediation: SARIF-anchored ledger identity (Spec 230, corrected)
 
 - Pullfrog's PR #2065 review demonstrated that the first repair's per-scan occurrence rank misattributes entries: executing `19fe6ee` over `194/749` → `194/300/749` appended a second entry for 749 and never recorded 300, and `194/749` → `194` → `194/300` appended nothing. A rank describes the scan's current set, not a finding.

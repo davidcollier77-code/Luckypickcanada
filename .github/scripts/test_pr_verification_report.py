@@ -577,6 +577,14 @@ class StatusClassificationTests(unittest.TestCase):
         self.assertIn("no run is attached to the current head", json.dumps(result["details"]))
 
 
+def scan_alert(tool, severity="high", path="app/lib/pick.js", line=12):
+    return {
+        "state": "open",
+        "rule": {"id": "rule/x", "severity": severity, "tool": {"name": tool}},
+        "most_recent_instance": {"location": {"path": path, "start_line": line}},
+    }
+
+
 class DevskimTests(unittest.TestCase):
     def test_passing_scan_and_no_alerts_pass(self):
         result = category(report.build_report(evidence()), "devskim")
@@ -601,6 +609,41 @@ class DevskimTests(unittest.TestCase):
         ]
         result = category(report.build_report(evidence(alerts=alerts)), "devskim")
         self.assertEqual(result["status"], "FAILED")
+
+    def test_alert_counts_are_attributed_to_the_scanner_that_produced_them(self):
+        alerts = [scan_alert("DevSkim", "medium"), scan_alert("CodeQL", "low", "app/x.py")]
+        result = category(report.build_report(evidence(alerts=alerts)), "devskim")
+        line = next(
+            item for item in result["details"] if item.startswith("Open code-scanning alerts")
+        )
+        self.assertIn("Open code-scanning alerts for this pull request: 2", line)
+        self.assertIn("CodeQL: low: 1", line)
+        self.assertIn("DevSkim: medium: 1", line)
+        self.assertEqual(result["status"], "WARNING")
+
+    def test_codeql_alert_is_never_reported_as_a_devskim_finding(self):
+        result = category(
+            report.build_report(evidence(alerts=[scan_alert("CodeQL", "critical")])), "devskim"
+        )
+        self.assertEqual(result["status"], "FAILED")
+        self.assertIn("CodeQL", result["summary"])
+        self.assertNotIn("DevSkim scan passed", result["summary"])
+        self.assertIn("never re-counted as a DevSkim finding", json.dumps(result["details"]))
+
+    def test_one_alert_from_one_scanner_is_counted_once(self):
+        result = category(
+            report.build_report(evidence(alerts=[scan_alert("DevSkim", "low")])), "devskim"
+        )
+        line = next(
+            item for item in result["details"] if item.startswith("Open code-scanning alerts")
+        )
+        self.assertIn("for this pull request: 1", line)
+        self.assertNotIn("CodeQL", line)
+
+    def test_clean_scan_names_both_active_scanners(self):
+        result = category(report.build_report(evidence()), "devskim")
+        self.assertEqual(result["status"], "PASSED")
+        self.assertIn("DevSkim or CodeQL", result["summary"])
 
     def test_unreadable_alerts_are_a_warning_not_a_pass_claim(self):
         result = category(
