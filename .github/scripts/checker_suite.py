@@ -312,7 +312,7 @@ def _exit(text):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("mode", choices=sorted(MARKERS))
-    parser.add_argument("--files")
+    parser.add_argument("--files", required=True)
     parser.add_argument("--comment")
     args = parser.parse_args(argv)
 

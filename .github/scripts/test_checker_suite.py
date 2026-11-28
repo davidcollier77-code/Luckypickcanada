@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import tempfile
@@ -183,6 +185,13 @@ class ResponsibilitySeparationTests(unittest.TestCase):
     def test_cli_rejects_a_retired_mode(self):
         with self.assertRaises(SystemExit):
             suite.main(["security-summary", "--files", "unused.json"])
+
+    def test_cli_requires_the_files_argument(self):
+        # Without it the file open raised TypeError; argparse now reports a
+        # usage error instead of a traceback.
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                suite.main(["test-quality"])
 
 
 class RenderTests(unittest.TestCase):

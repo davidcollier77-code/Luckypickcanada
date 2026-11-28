@@ -27,8 +27,11 @@ trigger. No scanner, check, test, visual baseline or category is removed.
 
 ### Scanner attribution
 
-`_alert_scanner(alert)` reads `alert.rule.tool.name`, the only attribution GitHub
-carries, and falls back to `unknown`. `devskim_category()` groups open alerts by
+`_alert_scanner(alert)` reads `alert.tool.name`, the top-level SARIF tool the
+code-scanning alerts API records on every alert, and falls back to `unknown`. The
+nested `rule` object carries no tool field, so a first draft that read
+`rule.tool.name` resolved every real alert to `unknown`; the fallback to that
+shape is retained only for an older payload. `devskim_category()` groups open alerts by
 scanner and severity, sums the total from that grouping so each alert is counted
 once, and names the scanners in the evidence line and in the status summary. The
 severity gate is unchanged: any high or critical alert still fails the category.

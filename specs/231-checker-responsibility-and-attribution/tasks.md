@@ -17,7 +17,7 @@
 
 ## Phase 2: Implementation
 
-- [x] T010 Attribute each open code-scanning alert to `rule.tool.name` and group the DevSkim category's evidence by scanner.
+- [x] T010 Attribute each open code-scanning alert to the alert's top-level `tool.name` and group the DevSkim category's evidence by scanner.
 - [x] T011 State in the category evidence that DevSkim and CodeQL are distinct active scanners, that each alert is counted once, and that CodeQL alerts are never re-counted as DevSkim findings.
 - [x] T012 Name the scanners in the failure, warning and clean-scan summaries; keep high and critical alerts failing the category for either scanner.
 - [x] T013 Remove `security-summary`, `browser-summary`, `render_security_summary`, `render_browser_summary`, `_alert_severity`, their markers and titles, and the `--alerts`/`--checks` options from `checker_suite.py`.
@@ -34,5 +34,11 @@
 
 - [x] T019 `py_compile` on every edited Python file (exit 0).
 - [x] T020 `PYTHONPATH=.github/scripts python3 -m unittest test_checker_suite test_pr_verification_report` — 136 tests, OK.
-- [ ] T021 Run `freebuff-verify.sh` and the workflow-contract Vitest suite.
-- [ ] T022 Open one regular, non-draft PR and hand off the consolidated report.
+- [x] T021 Run `freebuff-verify.sh` and the workflow-contract Vitest suite.
+- [x] T022 Open one regular, non-draft PR and hand off the consolidated report.
+
+## Phase 5: Review repairs
+
+- [x] T023 Pullfrog: `_alert_scanner()` read `rule.tool.name`, but the code-scanning alerts API puts `tool` on the alert itself and gives `rule` no tool field, so every real alert resolved to `unknown`. Read `tool.name` with a narrow `rule.tool` fallback.
+- [x] T024 Point the alert fixtures at the API's real payload shape and add `test_alert_fixture_carries_the_code_scanning_api_shape`, so the four attribution tests fail if the wrong shape returns.
+- [x] T025 Amazon Q: `checker_suite.py` opened `--files` unconditionally and raised `TypeError` when it was omitted. Declare it `required=True` and pin the usage error with `test_cli_requires_the_files_argument`.

@@ -516,12 +516,18 @@ def qa_checker_category(evidence):
 def _alert_scanner(alert):
     """Return the scanner that produced a code-scanning alert.
 
-    GitHub records the SARIF tool name on every alert and nothing else that
-    identifies the uploader, so it is the only reliable attribution between the
-    DevSkim workflow and CodeQL's default setup.
+    The code-scanning alerts API records the SARIF tool on the alert itself, as
+    a top-level `tool` object; the nested `rule` object carries the id, severity,
+    description and tags but no tool. That name is the only attribution between
+    the DevSkim workflow and CodeQL's default setup.
     """
-    tool = ((alert.get("rule") or {}).get("tool") or {})
-    return (tool.get("name") or "").strip() or "unknown"
+    tool = alert.get("tool") or {}
+    name = (tool.get("name") or "").strip()
+    if not name:
+        # Keep a rule-nested fallback so an alert shape that predates the API's
+        # top-level tool is not silently collapsed to "unknown".
+        name = (((alert.get("rule") or {}).get("tool") or {}).get("name") or "").strip()
+    return name or "unknown"
 
 
 def devskim_category(evidence):

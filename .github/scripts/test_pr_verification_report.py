@@ -580,7 +580,8 @@ class StatusClassificationTests(unittest.TestCase):
 def scan_alert(tool, severity="high", path="app/lib/pick.js", line=12):
     return {
         "state": "open",
-        "rule": {"id": "rule/x", "severity": severity, "tool": {"name": tool}},
+        "tool": {"name": tool},
+        "rule": {"id": "rule/x", "severity": severity},
         "most_recent_instance": {"location": {"path": path, "start_line": line}},
     }
 
@@ -603,7 +604,8 @@ class DevskimTests(unittest.TestCase):
         alerts = [
             {
                 "state": "open",
-                "rule": {"id": "DS123", "severity": "high", "tool": {"name": "DevSkim"}},
+                "tool": {"name": "DevSkim"},
+                "rule": {"id": "DS123", "severity": "high"},
                 "most_recent_instance": {"location": {"path": "app/lib/x.js", "start_line": 4}},
             }
         ]
@@ -620,6 +622,17 @@ class DevskimTests(unittest.TestCase):
         self.assertIn("CodeQL: low: 1", line)
         self.assertIn("DevSkim: medium: 1", line)
         self.assertEqual(result["status"], "WARNING")
+
+    def test_alert_fixture_carries_the_code_scanning_api_shape(self):
+        # The REST schema puts the SARIF tool on the alert itself; `rule` has no
+        # tool field. A fixture that nests it under the rule hid a real defect
+        # in which every genuine alert resolved to "unknown".
+        alert = scan_alert("CodeQL", "low")
+        self.assertEqual(alert["tool"]["name"], "CodeQL")
+        self.assertNotIn("tool", alert["rule"])
+        result = category(report.build_report(evidence(alerts=[alert])), "devskim")
+        self.assertIn("CodeQL", result["summary"])
+        self.assertNotIn("unknown", result["summary"])
 
     def test_codeql_alert_is_never_reported_as_a_devskim_finding(self):
         result = category(
