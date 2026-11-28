@@ -41,6 +41,9 @@ import {
 
 const DEG2RAD = Math.PI / 180;
 const CAMERA_FOV = 32;
+// The compartment's liquid surface, measured from the cell centre. It scales
+// with the cell during a drain so the cut edge stays with the shrinking block.
+const CHAMBER_LIQUID_LEVEL = 0.078;
 
 /**
  * The crystal bowl's open cross-section: a deep, flared cup rather than a
@@ -941,6 +944,7 @@ function makeNumberTexture(THREE, value) {
  * @param {{
  *   canvas: HTMLCanvasElement,
  *   quality?: { tier?: string, maxPixelRatio?: number, particleScale?: number },
+ *   reducedMotion?: boolean,
  *   onReady?: () => void,
  *   onUnavailable?: () => void,
  *   onContextLost?: () => void,
@@ -957,6 +961,7 @@ function makeNumberTexture(THREE, value) {
 export async function createLuckyMeterScene({
   canvas,
   quality,
+  reducedMotion = false,
   onReady,
   onUnavailable,
   onContextLost,
@@ -1091,9 +1096,11 @@ export async function createLuckyMeterScene({
     scene.environmentIntensity = 1.15;
   }
   let artworkTexture = null;
-  if (!constrained) {
+  if (!constrained && !reducedMotion) {
     // The artwork arrives after first paint; the procedural room lights the
     // instrument until it does, then the probe is rebuilt with it in place.
+    // Reduced motion skips the request entirely: the procedural room is the
+    // whole reflection source, so nothing moves in after the first frame.
     loadArtworkTexture(THREE)
       .then((texture) => {
         if (disposed || !texture) {
@@ -1113,12 +1120,31 @@ export async function createLuckyMeterScene({
       });
   }
 
-  const lights = createLightRig(THREE, { quality: stage.quality, budget: stage.budget });
+  // The rig and the face light share one resolved budget. Reserve one slot for
+  // the face light on the tiers that use it; the constrained tier keeps the
+  // rig's single ambient light and adds no face light.
+  const resolvedMaxLights = Math.max(
+    1,
+    Number.isFinite(stage.budget?.maxLights)
+      ? stage.budget.maxLights
+      : high
+        ? 4
+        : constrained
+          ? 1
+          : 2,
+  );
+  const lights = createLightRig(THREE, {
+    quality: stage.quality,
+    budget: {
+      ...stage.budget,
+      maxLights: Math.max(1, resolvedMaxLights - (constrained ? 0 : 1)),
+    },
+  });
   lights.addTo(scene);
 
   // A dedicated key light for the wheel face, so the chambers read as lit metal
-  // even when the shared rig is reduced to one light. The constrained tier keeps
-  // the rig's single light and skips this one so the budget is never exceeded.
+  // even when the shared rig is reduced. Its slot is the one reserved above, so
+  // the combined rig never exceeds the resolved light budget.
   const faceLight = constrained ? null : new THREE.PointLight(0xfff0d2, high ? 1.7 : 1.4, 11, 2);
   if (faceLight) {
     faceLight.position.set(1.1, 1.7, 3.4);
@@ -1478,7 +1504,7 @@ export async function createLuckyMeterScene({
     // Bubbles are hashed per fragment, so the constrained tier keeps them off.
     fillMaterial.uniforms.uBubbles.value = constrained ? 0 : 0.4;
     fillMaterial.uniforms.uSurface.value = 1;
-    fillMaterial.uniforms.uLevel.value = 0.078;
+    fillMaterial.uniforms.uLevel.value = CHAMBER_LIQUID_LEVEL;
     fillMaterial.uniforms.uClip.value = 0;
     animatedMaterials.push(fillMaterial);
     const liquid = new THREE.Mesh(cupLiquidGeometry, fillMaterial);
@@ -2122,7 +2148,10 @@ export async function createLuckyMeterScene({
     for (let index = 0; index <= steps; index += 1) {
       const t = index / steps;
       const angle = t * Math.PI * 4.5;
-      const radius = 0.012 + 0.088 * t;
+      // The opening radius is wider than the tube, and the radial pitch keeps
+      // successive coils more than one tube diameter apart: the first segment
+      // cannot invert and the scroll does not intersect itself.
+      const radius = 0.028 + 0.072 * t;
       points.push(
         new THREE.Vector3(
           side * (Math.cos(angle) * radius * 1.15 + 0.02),
@@ -2132,7 +2161,7 @@ export async function createLuckyMeterScene({
       );
     }
     return trackGeometry(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), steps, 0.019, 10, false),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), steps, 0.012, 10, false),
     );
   };
   const bannerEndX = Math.sin(bannerArcHalf) * bannerArcRadius;
@@ -2837,6 +2866,9 @@ export async function createLuckyMeterScene({
       const isSelected = index === selectedIndex;
       const fill = isSelected ? 1 - clamp01(state.drain) : 1;
       chamber.mesh.scale.y = Math.max(0.001, fill);
+      // The level scale matches the mesh scale, so the cut edge shrinks with
+      // the block instead of staying at a fixed screen height as it drains.
+      chamber.material.uniforms.uLevel.value = CHAMBER_LIQUID_LEVEL * Math.max(0.001, fill);
       chamber.mesh.visible = fill > 0.004;
       chamber.rimMaterial.opacity = isSelected ? 0.5 + rimGlow * 0.5 : 0.24 + (1 - focus) * 0.12;
     }

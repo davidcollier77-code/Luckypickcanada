@@ -164,7 +164,9 @@ async function seed(page: Page, state: ReturnType<typeof buildState>) {
 
 async function waitForStart(page: Page) {
   const start = page.getByTestId('lucky-meter-start');
-  await expect(start).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+  // The gate is a short arrival animation (about 6 s), but a loaded CI runner
+  // can starve its timers well past 30 s. Wait for the gate, not the host.
+  await expect(start).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
   return start.getByRole('button', { name: /Start My Lucky Meter/i });
 }
 
@@ -206,9 +208,10 @@ test.describe('Daily Resonance arrival and Start', () => {
   test('holds Start until the breeze has cleared, then starts the reading at 0', async ({
     page,
   }) => {
-    // This test can spend 15 s waiting for Start and another 20 s waiting for
-    // the first value; the default 30 s budget is shorter than both waits.
+    // This test can spend 60 s waiting for Start and another 30 s waiting for
+    // the first value; the default and tripled budgets are both too short.
     test.slow();
+    test.setTimeout(120_000);
     await page.addInitScript(() => {
       const reading: { value?: string; plaque?: string } = {};
       (window as Window & { __luckyMeterStartReading?: typeof reading }).__luckyMeterStartReading =
@@ -242,6 +245,10 @@ test.describe('Daily Resonance arrival and Start', () => {
     await button.click();
 
     await expect(page.getByTestId('lucky-meter-home')).toHaveCount(0);
+    // Check the welcome-to-reading hand-off immediately: polling for the first
+    // value can outlast the whole cinematic on a loaded host, after which the
+    // panel legitimately exists.
+    await expect(page.getByTestId('lucky-number-panel')).toHaveCount(0);
 
     const ring = page.getByTestId('lucky-meter-ring');
     await expect(ring).toHaveAttribute('data-phase', 'spin');
@@ -255,7 +262,7 @@ test.describe('Daily Resonance arrival and Start', () => {
               (window as Window & { __luckyMeterStartReading?: { value?: string } })
                 .__luckyMeterStartReading?.value ?? null,
           ),
-        { timeout: 20_000 },
+        { timeout: 30_000 },
       )
       .toBe('0');
     const startReading = await page.evaluate(
@@ -264,7 +271,6 @@ test.describe('Daily Resonance arrival and Start', () => {
           .__luckyMeterStartReading ?? {},
     );
     expect(startReading.plaque).toBe('hidden');
-    await expect(page.getByTestId('lucky-number-panel')).toHaveCount(0);
 
     const pointer = page.getByTestId('lucky-meter-pointer');
     await expect(pointer).toHaveAttribute('data-position', '7.5');

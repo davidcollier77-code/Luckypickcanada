@@ -369,7 +369,7 @@ function makeStage() {
     camera: new THREE.PerspectiveCamera(32, 1, 0.1, 60),
     renderer,
     quality: { tier: 'balanced', sparkBudget: 560, particleScale: 1, maxPixelRatio: 1.6 },
-    budget: { lights: 2, maxPixelRatio: 1.6 },
+    budget: { maxLights: 2, maxPixelRatio: 1.6 },
     size: { width: 1, height: 1, pixelRatio: 1 },
   };
 }
@@ -429,18 +429,44 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     for (const callback of pending) callback(time);
   }
 
-  async function createScene() {
+  async function createScene(options = {}) {
     const scene = await createLuckyMeterScene({
       canvas: document.createElement('canvas'),
       onReady,
       onUnavailable,
       onContextLost,
       onContextRestored,
+      ...options,
     });
     expect(scene).not.toBeNull();
     expect(callbacks).not.toBeNull();
     return scene;
   }
+
+  it('keeps the face light inside the resolved light budget', async () => {
+    await createScene();
+    const lights = surface.stage.scene.children.filter((child) => child.isLight);
+    // The balanced rig gets one slot and the face key gets the reserved one.
+    expect(lights).toHaveLength(2);
+    expect(lights.some((light) => light.isPointLight)).toBe(true);
+  });
+
+  it('does not request the reflection artwork when reduced motion is requested', async () => {
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'load');
+    await createScene({ reducedMotion: true });
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('shrinks the liquid surface with the draining cell', async () => {
+    const scene = await createScene();
+    scene.setState({ colourIndex: 0, phase: 'pouring', drain: 1 });
+    callbacks.onFrame({ elapsed: 0.016 });
+
+    const liquid = surface.stage.scene.getObjectByName('chamber-liquid-0');
+    expect(liquid.scale.y).toBeCloseTo(0.8, 6);
+    // The level follows the mesh scale: the cut edge stays inside the cell.
+    expect(liquid.material.uniforms.uLevel.value).toBeCloseTo(0.078 * 0.8, 6);
+  });
 
   it('does not announce before a frame and announces only after two animation frames', async () => {
     const scene = await createScene();
