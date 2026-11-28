@@ -25,5 +25,11 @@
 
 ## Phase 4: Verification and handoff
 
-- [ ] T012 Run `scripts/test-verify-speckit-task.sh` and `SPEC_KIT_BASE_REF=HEAD ./freebuff-verify.sh`.
-- [ ] T013 Open one regular, non-draft PR and record the scheduler trigger decision for the owner.
+- [x] T012 Run `scripts/test-verify-speckit-task.sh` and `SPEC_KIT_BASE_REF=HEAD ./freebuff-verify.sh`.
+- [x] T013 Open one regular, non-draft PR and record the scheduler trigger decision for the owner.
+
+## Phase 5: Review repairs
+
+- [x] T014 Fail the assertion when the `pull_request:` block extracts empty, and end the `awk` block at the next two-space key rather than only at `push:`, so a renamed or reordered key cannot make every assertion pass vacuously.
+- [x] T015 Assert the three `.specify` task records and `.specify/feature.json` as required paths, so the contract covers every retained entry instead of only the code and workflow paths.
+- [x] T016 Confirm the exclusion of `PR_SUMMARY.md` from the required list is deliberate: that entry is nonexistent and is removed by the sibling PR.

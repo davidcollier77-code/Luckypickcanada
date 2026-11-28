@@ -38,6 +38,10 @@ cannot be affected by a memory-bank-only change.
   dispatch preflight, canary and deploy behaviour MUST NOT change.
 - **FR-004** The narrow filter MUST be enforced by a regression test so a later
   edit cannot silently reintroduce a non-affecting path or drop an affecting one.
+  The test MUST assert every retained path that can affect the scheduler or an
+  updater, including the `.specify` task records, and MUST fail when the trigger
+  block it reads cannot be extracted, so a layout change cannot turn those
+  assertions into a vacuous pass.
 
 ## Out of Scope
 

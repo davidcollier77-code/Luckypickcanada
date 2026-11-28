@@ -322,7 +322,12 @@ done
 # every task to edit memory-bank/activeContext.md and progress.md, and no
 # scheduler or updater code reads memory-bank/, so those entries made the job run
 # on nearly every pull request without verifying anything.
-updater_pull_request_paths="$(awk '/^  pull_request:/{inside=1; next} inside && /^  push:/{exit} inside' "$workflow_path")"
+updater_pull_request_paths="$(awk '/^  pull_request:/{inside=1; next} inside && /^  [^ #]/{exit} inside' "$workflow_path")"
+# An empty extraction would make every assertion below pass vacuously, so a
+# layout change that breaks the awk must fail the test rather than hide it.
+if [ -z "$updater_pull_request_paths" ]; then
+  fail "could not extract the pull_request: block from $workflow_path"
+fi
 if printf '%s\n' "$updater_pull_request_paths" | grep -Fq "'memory-bank/"; then
   fail "$workflow still triggers on memory-bank/* paths, which cannot affect the scheduler or the updaters"
 fi
@@ -332,6 +337,10 @@ for required_path in \
   "'scripts/rebase-speckit-customizations.sh'" \
   "'scripts/test-rebase-speckit-customizations.sh'" \
   "'.github/spec-kit/customizations/**'" \
+  "'.specify/features/035-updater-scheduler-reliability/**'" \
+  "'.specify/features/036-updater-scheduler-cutover/**'" \
+  "'.specify/features/039-speckit-updater-customizations/**'" \
+  "'.specify/feature.json'" \
   "'.github/workflows/deploy-updater-scheduler.yml'" \
   "'.github/workflows/update-spec-kit.yml'" \
   "'.github/workflows/refresh-docs.yml'" \

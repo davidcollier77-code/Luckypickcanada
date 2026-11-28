@@ -29,8 +29,11 @@ the three updater/scheduler workflows, `.github/workflows/verify-updater-dispatc
 and `.specify/feature.json`. Dropping `memory-bank/` matches the evidence that no
 scheduler or updater code reads it.
 
-The regression assertion extracts the `pull_request:` block with `awk`, fails if
-any `memory-bank/` entry returns, and requires each affecting path named above.
+The regression assertion extracts the `pull_request:` block with `awk` up to the
+next two-space key, fails when that extraction is empty so the assertions cannot
+pass vacuously, fails if any `memory-bank/` entry returns, and requires each
+affecting path named above — including the three `.specify` task records and
+`.specify/feature.json`.
 It lives in `scripts/test-verify-speckit-task.sh` because that suite already
 asserts the scheduler workflow's governance wiring and runs locally and in
 `freebuff-verify.sh`.
