@@ -331,6 +331,9 @@ fi
 if printf '%s\n' "$updater_pull_request_paths" | grep -Fq "'memory-bank/"; then
   fail "$workflow still triggers on memory-bank/* paths, which cannot affect the scheduler or the updaters"
 fi
+if printf '%s\n' "$updater_pull_request_paths" | grep -Fq "'.specify/feature.json'"; then
+  fail "$workflow still triggers on .specify/feature.json, which cannot affect the scheduler or the updaters and is not an input to the Spec Kit gate"
+fi
 for required_path in \
   "'workers/updater-scheduler/**'" \
   "'scripts/update-spec-kit-safely.sh'" \
@@ -340,7 +343,6 @@ for required_path in \
   "'.specify/features/035-updater-scheduler-reliability/**'" \
   "'.specify/features/036-updater-scheduler-cutover/**'" \
   "'.specify/features/039-speckit-updater-customizations/**'" \
-  "'.specify/feature.json'" \
   "'.github/workflows/deploy-updater-scheduler.yml'" \
   "'.github/workflows/update-spec-kit.yml'" \
   "'.github/workflows/refresh-docs.yml'" \
@@ -350,6 +352,33 @@ for required_path in \
   fi
 done
 echo "PASS: $workflow triggers only on scheduler and updater paths"
+
+# The Spec Kit gate needs an always-on pull request home: the scheduler job
+# above only runs for those paths, and the scheduled updater only runs on its
+# own branch, so a task pull request can reach `main` without the gate ever
+# running. Replacing that coverage is what lets the scheduler trigger drop the
+# `.specify/feature.json` entry it never needed.
+gate_workflow=".github/workflows/spec-kit-gate.yml"
+if [ ! -f "$REPOSITORY_ROOT/$gate_workflow" ]; then
+  fail "$gate_workflow is missing; the Spec Kit gate has no always-on pull request home"
+fi
+gate_pull_request="$(awk '/^  pull_request:/{inside=1; next} inside && /^  [^ #]/{exit} inside' "$REPOSITORY_ROOT/$gate_workflow")"
+if [ -z "$gate_pull_request" ]; then
+  fail "could not extract the pull_request: block from $gate_workflow"
+fi
+if printf '%s\n' "$gate_pull_request" | grep -Eq '^[[:space:]]*(paths|paths-ignore):'; then
+  fail "$gate_workflow must run on every pull request; a path filter would reopen the gap it closes"
+fi
+if ! grep -Fq 'run: bash scripts/verify-speckit-task.sh' "$REPOSITORY_ROOT/$gate_workflow"; then
+  fail "$gate_workflow does not run scripts/verify-speckit-task.sh"
+fi
+if ! grep -Fq 'SPEC_KIT_PR_AUTHOR: ${{ github.event.pull_request.user.login }}' "$REPOSITORY_ROOT/$gate_workflow"; then
+  fail "$gate_workflow does not forward the GitHub-reported pull request author"
+fi
+if ! grep -Fq "github.event.pull_request.user.login != 'github-actions[bot]'" "$REPOSITORY_ROOT/$gate_workflow"; then
+  fail "$gate_workflow must skip the repository's own automation pull requests by actor"
+fi
+echo "PASS: $gate_workflow runs the Spec Kit gate on every task pull request"
 
 # Visual QA no longer invokes Freebuff's governance script, so it must not
 # forward the author or depend on that script.

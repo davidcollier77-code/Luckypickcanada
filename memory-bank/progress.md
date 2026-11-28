@@ -1,3 +1,10 @@
+## 2026-11-28 — Always-on home for the Spec Kit gate (Spec 233)
+
+- Gave the Spec Kit task-artifact gate its own always-on workflow. It previously ran only inside `freebuff-verify.sh`, which the 30-minute scheduler verification job and the scheduled Spec Kit updater invoke, so a task pull request could reach `main` without the gate unless it also happened to touch the scheduler's paths.
+- `.github/workflows/spec-kit-gate.yml` runs `scripts/verify-speckit-task.sh` on every `pull_request` to `main`: no path filter, no dependency install, five-minute timeout, full-history checkout, author forwarded for the Dependabot exemption, `github-actions[bot]` automation pull requests skipped by actor. The gate script itself is unchanged.
+- Removed `.specify/feature.json` from the Updater Scheduler pull-request trigger: the gate resolves the task from the changed artifacts and never reads the pointer, and a pointer-only change used to start the job only to fail the gate.
+- Left the new check out of `REQUIRED_CHECKS` deliberately — it would fail every already-open pull request — so making it required is an owner step in branch protection.
+
 ## 2026-11-28 — Updater Scheduler verification trigger narrowing (Spec 232)
 
 - Removed `memory-bank/activeContext.md` and `memory-bank/progress.md` from the `Deploy Updater Scheduler` pull-request path filter. AGENTS.md requires both files in every task and no scheduler or updater code reads them, so they made a 30-minute verification job run on nearly every pull request (1,032 runs, 85 failures) without verifying anything.

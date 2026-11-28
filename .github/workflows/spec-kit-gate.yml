@@ -1,0 +1,55 @@
+name: Spec Kit Gate
+
+# Always-on, install-free home for the Spec Kit task-artifact gate.
+#
+# The gate ran only inside `freebuff-verify.sh`, and that script was invoked only
+# by the 30-minute Updater Scheduler verification job and the scheduled Spec Kit
+# updater. A pull request was therefore gated only when it matched the scheduler
+# workflow's path filter, which is why `.specify/feature.json` sat in that
+# filter: it is task state that every agent task edits, not an input to the gate,
+# which resolves the task from the changed spec/plan/tasks artifacts instead.
+#
+# Running the script directly needs no dependency install, no TypeScript, no test
+# suite and no build, so the gate can apply to every pull request that targets
+# `main` in about ten seconds and the scheduler trigger no longer has to stand in
+# for it.
+#
+# The repository's own automation pull requests — the scheduled documentation
+# refresh, the DevSkim ledger update and the Spec Kit updater — are authored by
+# github-actions[bot] and carry no feature-development artifacts, so they are
+# skipped by actor. Dependabot pull requests are handled inside the gate by its
+# existing proven maintenance exemption, which needs the author forwarded below.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spec-kit-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify-task-artifacts:
+    name: Spec Kit Task Artifacts
+    if: github.event.pull_request.user.login != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout the pull request head
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The gate compares the committed change set with the base branch, so
+          # the checkout keeps the history instead of a shallow merge commit.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the task's Spec Kit artifacts
+        env:
+          # GitHub-reported pull request author. This is the only trusted input
+          # for the narrow Dependabot maintenance exemption; it is never derived
+          # from the pull request title or branch name.
+          SPEC_KIT_PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        shell: bash
+        run: bash scripts/verify-speckit-task.sh

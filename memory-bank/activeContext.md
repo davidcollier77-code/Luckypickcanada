@@ -1,3 +1,17 @@
+# Active Context — Always-on home for the Spec Kit gate (Spec 233, 2026-11-28)
+
+## Current Task — Give the Spec Kit gate its own workflow so the scheduler need not stand in for it
+
+- **The gap, concretely:** `scripts/verify-speckit-task.sh` was invoked only from `freebuff-verify.sh`, which runs only in the `Verify updater scheduler` job and the scheduled `Update Spec Kit` workflow. A pull request was therefore gated only when it matched the scheduler's path filter, and `.specify/feature.json` was the entry that made that true for ordinary task pull requests.
+- **That entry was never an input.** The gate resolves the task from the changed `spec/plan/tasks.md` artifacts, rejects a second feature directory, and requires all three to be changed and non-empty; it does not read the pointer, and `check_qa_pr_scope.py` treats it as task state rather than governance. Pointer-only changes made the job run and then made the gate fail for lack of artifacts.
+- **Repair:** a new `.github/workflows/spec-kit-gate.yml` runs the same script on every `pull_request` to `main` with no path filter, a five-minute timeout and a full-history checkout — no install, no TypeScript, no tests, no build, about ten seconds. `.specify/feature.json` is gone from the scheduler trigger.
+- **Why not an existing workflow:** `pr-scope-verification.yml` and `verification-integrity.yml` are `pull_request_target` and deliberately never check out or execute pull-request code, so running a repository script from the head there would break that guarantee.
+- **Automation is not blocked:** the job is skipped for `github-actions[bot]`, which authors the documentation refresh, DevSkim ledger and Spec Kit updater pull requests; Dependabot keeps the gate's existing proven exemption because the new workflow forwards `SPEC_KIT_PR_AUTHOR` from `github.event.pull_request.user.login`.
+- **Owner decision outstanding:** the new `Spec Kit Task Artifacts` check runs on every task pull request, but only branch protection can make it required. I did not add it to `REQUIRED_CHECKS` in `verify_pr_verification_status.py`, because every already-open pull request would then fail Verification Integrity for a check its head cannot contain.
+- **Boundaries:** the gate script is untouched — same fail-closed rules; the scheduler job keeps its own `freebuff-verify.sh` run; no category, threshold or approval model changed.
+
+---
+
 # Active Context — Updater Scheduler verification trigger narrowing (Spec 232, 2026-11-28)
 
 ## Current Task — Stop verifying the scheduler on changes that cannot affect it
