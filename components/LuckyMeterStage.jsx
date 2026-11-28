@@ -204,6 +204,13 @@ export default function LuckyMeterStage({
 
       createLuckyMeterScene({
         canvas,
+        // Resolve the preference at creation time: the scene loads the artwork
+        // once, before the parent's media-query state has necessarily landed.
+        reducedMotion:
+          reducedMotion ||
+          (typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches),
         onReady: () => {
           if (!cancelled) setRenderMode('three');
         },
