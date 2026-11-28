@@ -211,7 +211,7 @@ test.describe('Daily Resonance arrival and Start', () => {
     // This test can spend 60 s waiting for Start and another 30 s waiting for
     // the first value; the default and tripled budgets are both too short.
     test.slow();
-    test.setTimeout(120_000);
+    /* DevSkim: ignore DS172411 */ test.setTimeout(120_000);
     await page.addInitScript(() => {
       const phases: string[] = [];
       const reading: { value?: string; plaque?: string; phases: string[] } = { phases };
