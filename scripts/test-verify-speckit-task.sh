@@ -316,6 +316,32 @@ for workflow in deploy-updater-scheduler.yml; do
   echo "PASS: $workflow forwards the GitHub-reported pull request author"
 done
 
+# The verification job installs dependencies, runs the real Spec Kit upgrade and
+# builds the site, so its pull-request trigger must stay limited to paths that
+# can actually affect the scheduler or one of the updaters. AGENTS.md requires
+# every task to edit memory-bank/activeContext.md and progress.md, and no
+# scheduler or updater code reads memory-bank/, so those entries made the job run
+# on nearly every pull request without verifying anything.
+updater_pull_request_paths="$(awk '/^  pull_request:/{inside=1; next} inside && /^  push:/{exit} inside' "$workflow_path")"
+if printf '%s\n' "$updater_pull_request_paths" | grep -Fq "'memory-bank/"; then
+  fail "$workflow still triggers on memory-bank/* paths, which cannot affect the scheduler or the updaters"
+fi
+for required_path in \
+  "'workers/updater-scheduler/**'" \
+  "'scripts/update-spec-kit-safely.sh'" \
+  "'scripts/rebase-speckit-customizations.sh'" \
+  "'scripts/test-rebase-speckit-customizations.sh'" \
+  "'.github/spec-kit/customizations/**'" \
+  "'.github/workflows/deploy-updater-scheduler.yml'" \
+  "'.github/workflows/update-spec-kit.yml'" \
+  "'.github/workflows/refresh-docs.yml'" \
+  "'.github/workflows/verify-updater-dispatch-token.yml'"; do
+  if ! printf '%s\n' "$updater_pull_request_paths" | grep -Fq -- "$required_path"; then
+    fail "$workflow lost a pull request path that can affect the scheduler or the updaters: $required_path"
+  fi
+done
+echo "PASS: $workflow triggers only on scheduler and updater paths"
+
 # Visual QA no longer invokes Freebuff's governance script, so it must not
 # forward the author or depend on that script.
 if grep -Fq './freebuff-verify.sh' "$REPOSITORY_ROOT/.github/workflows/visual-qa.yml"; then
