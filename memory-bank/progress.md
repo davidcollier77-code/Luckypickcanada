@@ -1,7 +1,8 @@
 ## 2026-11-28 — Always-on home for the Spec Kit gate (Spec 233)
 
 - Gave the Spec Kit task-artifact gate its own always-on workflow. It previously ran only inside `freebuff-verify.sh`, which the 30-minute scheduler verification job and the scheduled Spec Kit updater invoke, so a task pull request could reach `main` without the gate unless it also happened to touch the scheduler's paths.
-- `.github/workflows/spec-kit-gate.yml` runs `scripts/verify-speckit-task.sh` on every `pull_request` to `main`: no path filter, no dependency install, five-minute timeout, full-history checkout, author forwarded for the Dependabot exemption, `github-actions[bot]` automation pull requests skipped by actor. The gate script itself is unchanged.
+- `.github/workflows/spec-kit-gate.yml` runs `scripts/verify-speckit-task.sh` on every `pull_request` to `main`: no path filter, no dependency install, five-minute timeout, full-history blob-filtered checkout, author and branch forwarded, and a second step that runs the gate's own regression suite (the scheduler filter omits `scripts/`, so this is the suite's only pull request home).
+- The `github-actions[bot]` automation exemption lives in the gate, not in a job-level `if:`: the check always runs and reports the verified exemption, and requires the author, the branch with its per-branch path scope (`.docs/`, `devskim-alerts.md`, Spec Kit updater manifests), a non-empty committed change set, and bot author plus web-flow committer on every commit. A job-level skip would have read as satisfied while verifying nothing.
 - Removed `.specify/feature.json` from the Updater Scheduler pull-request trigger: the gate resolves the task from the changed artifacts and never reads the pointer, and a pointer-only change used to start the job only to fail the gate.
 - Left the new check out of `REQUIRED_CHECKS` deliberately — it would fail every already-open pull request — so making it required is an owner step in branch protection.
 

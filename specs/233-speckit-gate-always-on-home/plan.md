@@ -32,16 +32,29 @@ the only one that keeps the gate's trusted-execution model intact.
 `pull_request` → `branches: [main]`, no `paths` or `paths-ignore`, read-only
 `contents`, concurrency per pull request, `timeout-minutes: 5`:
 
-1. Checkout the pull-request head with `fetch-depth: 0`, so the gate can compute
-   `git diff <base>...HEAD` and read commit identities without a second fetch.
+1. Checkout the pull-request head with `fetch-depth: 0` and `filter: blob:none`,
+   so the gate can compute `git diff <base>...HEAD` and read commit identities
+   without a second fetch, while the clone skips file blobs that neither check
+   reads. Full depth is required: a shallow clone truncates the ancestry the
+   base-to-head enumeration and the provenance check depend on.
 2. Run `bash scripts/verify-speckit-task.sh` with `SPEC_KIT_PR_AUTHOR` set from
-   `github.event.pull_request.user.login` — the same trusted input the scheduler
-   job forwards for the Dependabot exemption.
+   `github.event.pull_request.user.login` and `SPEC_KIT_PR_BRANCH` from
+   `github.head_ref` — the same trusted author input the scheduler job forwards
+   for the Dependabot exemption.
+3. Run `bash scripts/test-verify-speckit-task.sh`, the gate's regression suite.
+   The scheduler job that used to be its only caller is path-filtered and does
+   not cover `scripts/`, so this step is the suite's only pull request home.
 
-The job is skipped for `github-actions[bot]`, the author of the three repository
-automation pull requests, which carry no feature-development artifacts. This is
-the existing `actor-inapplicable` idea rather than a new approval model, and it
-cannot be claimed by an ordinary contributor.
+The repository's automation pull requests are exempted inside the gate instead of
+at the job level. A job-level `if:` reports the check as skipped, which most
+required-check configurations treat as satisfied, so it would hand the gate to
+anything able to commit under that login and leave no trace in the pull request.
+The exemption instead needs the forwarded author (`github-actions[bot]`) and
+branch (`auto/docs-refresh`, `chore/devskim-report-update-*`,
+`update/spec-kit`), a non-empty committed change set whose every path is inside
+that branch's verified scope — `.docs/` snapshots, `devskim-alerts.md`, or the
+Spec Kit updater's integration manifests — and the GitHub Actions bot author plus
+GitHub web-flow committer on every commit in the change set.
 
 ### Why the scheduler trigger can drop `.specify/feature.json`
 
@@ -55,7 +68,9 @@ gate fail for lack of artifacts, which is the opposite of protection.
 
 1. `bash scripts/test-verify-speckit-task.sh` — the new workflow-contract
    assertions pass, and the suite fails if the workflow gains a path filter, loses
-   its gate step, stops forwarding the author or stops skipping automation.
+   its gate or suite step, stops forwarding the author or branch, restores a
+   job-level actor skip, or drops the full-history or blob-filtered checkout. The
+   automation exemption itself is covered by accepted and rejected fixtures.
 2. `bash scripts/verify-speckit-task.sh` on this branch — resolves Spec 233 and
    verifies all three artifacts.
 3. `SPEC_KIT_BASE_REF=HEAD ./freebuff-verify.sh` — full local gate and build size.

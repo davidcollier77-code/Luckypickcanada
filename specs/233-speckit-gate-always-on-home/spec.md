@@ -27,22 +27,28 @@ removing it without a replacement would leave the gate with no always-on home.
 
 - **FR-001** The Spec Kit task-artifact gate MUST run on every pull request that
   targets `main`, in a workflow with no path filter and no dependency install,
-  test build or production build.
+  TypeScript or production build; the workflow also runs the gate's own
+  regression suite.
 - **FR-002** The gate's behaviour MUST NOT change: same script, same fail-closed
   rules, same single-feature-directory rule, same partial-artifact rejection,
   same non-empty requirement.
 - **FR-003** `.specify/feature.json` MUST leave the Updater Scheduler
   pull-request trigger, because no scheduler or updater path depends on it and
   the gate does not read it.
-- **FR-004** The repository's own automation pull requests MUST NOT be blocked by
-  the new workflow: those authored by `github-actions[bot]` (scheduled
-  documentation refresh, DevSkim ledger update, Spec Kit updater) are skipped by
-  actor, and Dependabot pull requests keep the gate's existing proven maintenance
-  exemption, which requires forwarding the GitHub-reported author.
-- **FR-005** The wiring MUST be enforced by the existing Spec Kit contract suite,
-  so a later edit cannot re-add a path filter, drop the gate step, stop
-  forwarding the author, or put `.specify/feature.json` back in the scheduler
-  trigger.
+- **FR-004** The repository's own automation pull requests MUST neither be
+  blocked by the new workflow nor bypass it: those authored by
+  `github-actions[bot]` (scheduled documentation refresh, DevSkim ledger update,
+  Spec Kit updater) are exempted inside the gate, which always runs and reports
+  the verified exemption instead of being skipped. The exemption requires the
+  forwarded author and branch, a non-empty committed change set whose every path
+  belongs to that branch's verified scope, and the GitHub Actions bot author plus
+  GitHub web-flow committer on every commit. Dependabot pull requests keep the
+  gate's existing proven maintenance exemption.
+- **FR-005** The wiring and the exemption MUST be enforced by the existing Spec Kit
+  contract suite, run inside the new workflow, so a later edit cannot re-add a
+  path filter, drop the gate or suite step, stop forwarding the author or branch,
+  restore a job-level actor skip, drop the full-history or blob-filtered checkout,
+  or put `.specify/feature.json` back in the scheduler trigger.
 
 ## Out of Scope
 
