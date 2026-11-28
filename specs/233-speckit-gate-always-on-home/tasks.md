@@ -26,5 +26,5 @@
 
 ## Phase 4: Verification and handoff
 
-- [ ] T013 Run `bash scripts/verify-speckit-task.sh`, `bash scripts/test-verify-speckit-task.sh` and `SPEC_KIT_BASE_REF=HEAD ./freebuff-verify.sh`.
-- [ ] T014 Open one regular, non-draft pull request stacked on #2068 and record the branch-protection step for the owner.
+- [x] T013 Run `bash scripts/verify-speckit-task.sh`, `bash scripts/test-verify-speckit-task.sh` and `SPEC_KIT_BASE_REF=HEAD ./freebuff-verify.sh`; each of the two new contract guards was also proven to fail when its wiring was temporarily undone.
+- [x] T014 Open one regular, non-draft pull request stacked on #2068 and record the branch-protection step for the owner.
