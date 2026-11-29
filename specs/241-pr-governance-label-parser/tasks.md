@@ -22,5 +22,5 @@
 ## Phase 3 — Verification and handoff
 
 - [ ] T008 Run the full Python checker unit suite and py_compile in Application Verification; record the actual CI result.
-- [ ] T009 Review the complete five-file diff, confirm no workflow, application, dependency, deployment, visual or existing PR-description change, and confirm the report still treats declarations as submitter-reported.
+- [x] T009 Review the complete five-file diff: only the parser, its tests and the three Spec Kit artifacts changed. No workflow, application, dependency, deployment, visual or existing PR-description change; declarations remain submitter-reported.
 - [ ] T010 Open one regular, non-draft PR against main, leave it open and unmerged, and hand off the refreshed report and owner governance approval command. Do not post the command on the owner's behalf.
