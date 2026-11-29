@@ -2,6 +2,7 @@
 
 - Review 6102646208 on the merged #2070 raised the shared countdown's re-arm window. A queue-driven simulation showed the reported subscriber-during-`notify()` duplicate does not occur, but a superseded callback the browser already queued could leave two live timers, and a throwing listener could leave none at all.
 - The callback now ignores a superseded id and re-arms in `try/finally`, so the one-timer invariant and the clock's continuity hold through both paths. The unit suite drives the real timer queue and asserts exactly one pending timer in all three scenarios, and the countdown spec gained a comment about the residual inter-page skew its unchanged tolerance absorbs.
+- Post-submission review: the reported test-isolation defect did not reproduce (a throwing test's globals are restored before the next test body), though the harness now also tears down in `afterEach`; the DevSkim DS172411 notice on the new `setTimeout` is dispositioned inline with the repository's 39 existing call sites rather than leaving a false-positive warning open.
 
 ## 2026-11-29 — Visual QA shard 2 retry-only test repairs (Spec 234)
 

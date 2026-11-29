@@ -26,3 +26,10 @@
 - [x] T010 Prove both repairs bite, then restore: removing the id guard fails "ignores a callback whose timer was superseded…" with `expected 2 to be 1`, and removing the `try/finally` fails "stays armed when a listener throws" with `expected +0 to be 1`. Both restored, suite green again.
 - [x] T011 Run `npx tsc --noEmit` (exit 0) and `SPEC_KIT_BASE_REF=3edd7a59 ./freebuff-verify.sh` (exit 0: gate, Python checker suites, 114 files / 1303 unit tests, build 488,476,672 bytes = 465.85 MiB, under the 495 MiB cap).
 - [x] T012 Open one regular, non-draft pull request against `main` and hand it to the owner unmerged.
+
+## Phase 5: Post-submission review findings
+
+- [x] T013 Probe Graphite's test-isolation claim: a test that stubs globals and then throws leaves no marker in the next test body, which sees jsdom's own `window.setTimeout`; the leaked-stub defect does not reproduce.
+- [x] T014 Adopt the reviewer's structure anyway as hardening: build the harness in `beforeEach` and restore globals in `afterEach` as well.
+- [x] T015 Disposition DevSkim DS172411 at the store's `setTimeout` call site with the repository's established inline pattern (39 existing call sites), without touching the rule.
+- [x] T016 Re-run the targeted suite, `tsc --noEmit`, the Spec Kit gate and `./freebuff-verify.sh`; re-check the pull request's required checks after pushing.

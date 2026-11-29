@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -118,13 +118,20 @@ describe('shared countdown timer re-arm', () => {
     };
   };
 
+  let timers;
+
   beforeEach(() => {
+    vi.resetModules();
+    vi.unstubAllGlobals();
+    timers = createTimerHarness();
+  });
+
+  afterEach(() => {
     vi.unstubAllGlobals();
     vi.resetModules();
   });
 
   it('keeps exactly one timer when a listener subscribes a new consumer during a tick', async () => {
-    const timers = createTimerHarness();
     const store = await import('../components/daily-reset-countdown.js');
     let subscribedSecond = false;
 
@@ -140,7 +147,6 @@ describe('shared countdown timer re-arm', () => {
   });
 
   it('ignores a callback whose timer was superseded after the browser queued it', async () => {
-    const timers = createTimerHarness();
     const store = await import('../components/daily-reset-countdown.js');
     const listener = () => {};
     const unsubscribe = store.subscribe(listener);
@@ -161,7 +167,6 @@ describe('shared countdown timer re-arm', () => {
   });
 
   it('stays armed when a listener throws', async () => {
-    const timers = createTimerHarness();
     const store = await import('../components/daily-reset-countdown.js');
 
     store.subscribe(() => {

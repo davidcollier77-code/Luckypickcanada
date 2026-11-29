@@ -60,13 +60,18 @@ be caught.
       unchanged ≤ 2 s cross-page tolerance absorbs it.
 - **FR-006** No other product behaviour, threshold, assertion, workflow, shard,
       retry, baseline or dependency may change.
+- **FR-007** The repository's established inline DevSkim disposition for DS172411
+      MUST be applied at the store's `setTimeout` call site, because the delay is
+      a number derived from `Date.now()` and cannot carry injected code. The rule
+      itself, its scope and every other call site MUST NOT be disabled, widened,
+      removed or redefined.
 
 ## Out of Scope
 
 - Making the countdown immune to a stalled event loop; a renderer that is not
   executing cannot paint.
-- Suppressing or dispositioning the existing DevSkim `notice` on the `setTimeout`.
-  This change neither adds nor removes it.
+- Disabling, widening or redefining DevSkim rule DS172411. Only the established
+  per-call-site disposition is applied, at the one call site this change touches.
 - Any change to the Card Reveal, Crystal Ball or Lucky Meter components, the
   Playwright configuration, shard weighting, worker count or visual baselines.
 - Changing the countdown tolerances or any assertion in the five specs repaired
@@ -83,3 +88,5 @@ be caught.
   test report none — each test fails against the merged code it replaces.
 - **SC-004** The full unit suite, the TypeScript check and the production build
   still pass, and the build stays strictly below 495 MiB.
+- **SC-005** No open DevSkim alert is attributed to this pull request, the
+  disposition covers exactly one call site, and the rule itself is unchanged.

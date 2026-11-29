@@ -7,7 +7,7 @@
 - **Repair:** the callback captures its own id and returns early when it is no longer the tracked timer, and `notify()` plus the re-arm run in `try/finally` so a throwing listener cannot disarm the chain. One `setTimeout`, whole-second alignment, one snapshot and the `focus`/`pageshow`/`visibilitychange` wake-ups are unchanged.
 - **Coverage:** `__tests__/daily-reset-countdown.test.js` now drives the store's real timer functions through a queue and asserts one pending timer in all three scenarios; the static one-`setTimeout` assertion still holds. `subscribe` is exported for that test.
 - **Spec finding:** the countdown spec already fires its three per-page reads in one `Promise.all`; the residual inter-page skew is real but absorbed by the unchanged ≤ 2 s cross-page tolerance, so only a clarifying comment was added — no behaviour, tolerance or assertion changed.
-- **Not done:** the DevSkim `notice` on the `setTimeout` is still open and still unsuppressed; this task neither adds nor removes it.
+- **Post-submission review (2026-11-29):** Graphite's test-isolation finding did not reproduce — a probe showed a stub left by a throwing test does not reach the next test body, because `beforeEach` restores globals first — but the harness moved into `beforeEach` with an `afterEach` teardown as hardening. The DevSkim DS172411 `notice` on the new `setTimeout` is now dispositioned inline with the repository's established pattern (39 other call sites), because the delay is a number; the rule itself is untouched.
 
 ---
 

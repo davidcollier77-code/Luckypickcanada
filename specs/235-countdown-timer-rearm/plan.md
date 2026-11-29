@@ -83,6 +83,16 @@ test:
 The existing assertions (one `setTimeout`, no `setInterval`, whole-second
 alignment, the three surfaces using the hook) are unchanged.
 
+## Review findings and dispositions (2026-11-29)
+
+Two inline findings arrived after submission. Both were checked against the code
+before anything was changed.
+
+| Finding | Verification | Action |
+| --- | --- | --- |
+| Graphite, `__tests__/daily-reset-countdown.test.js`: stubs created inside each `it` could leak into the next test's setup window and cause false passes or failures | Probe with a stub-only marker property: a test that stubs and then throws leaves no marker behind, and the next test body sees jsdom's own `window.setTimeout`. `beforeEach`'s `vi.unstubAllGlobals()` runs before every body, so no leaked stub reaches a test — the defect does not reproduce | Adopted the reviewer's structure as hardening anyway: the harness is now built in `beforeEach` and globals are restored in `afterEach` too, so teardown no longer depends on the next test starting |
+| DevSkim DS172411 "Review setTimeout for untrusted data" on the new call site | The delay is `1000 - (Date.now() % 1000)` — a number, never a string and never request data, so it cannot carry injectable code. The repository already dispositions this exact rule at 39 other timer call sites, including `components/DailyResonance.tsx` | Applied the same inline disposition at this one call site. The rule, its scope and every other call site are untouched |
+
 ## Verification
 
 1. `npx vitest run __tests__/daily-reset-countdown.test.js` — the shared clock and
