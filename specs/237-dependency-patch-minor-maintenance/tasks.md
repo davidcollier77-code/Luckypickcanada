@@ -40,3 +40,8 @@
 
 - [X] T022 Open one regular, non-draft pull request against `main`, separate from the Actions-pinning PR, declaring the protected-file authorization this task carries, and leave it open and unmerged.
 - [X] T023 Report the Sentry, lint-toolchain, monitoring and major-version findings separately without implementing any of them.
+
+## Phase 5: Review follow-up
+
+- [X] T024 Address Graphite's inline finding (`package.json:21`): move `eslint` from `dependencies` to `devDependencies` without changing its version, regenerate the lockfile so only the importer entry moves, and confirm `pnpm list --prod --depth 0` no longer lists it.
+- [X] T025 Re-verify under the installed Vitest 5.1.2, after Pullfrog noted the earlier local install reported 5.1.1: frozen install clean, dependency-management guard 12/12, `tsc --noEmit` exit 0, full suite 1303/1303 with `vitest/5.1.2`.

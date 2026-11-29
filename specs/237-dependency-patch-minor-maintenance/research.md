@@ -70,12 +70,14 @@ So no alternative integration mechanism exists. Options, for a separate decision
 
 ## Lint toolchain — confirmed inert
 
-`eslint` (in `dependencies`, not devDependencies), `eslint-config-prettier`, `eslint-plugin-jest-dom`, `eslint-plugin-jsx-a11y`, `eslint-plugin-prettier`, `eslint-plugin-react`, `eslint-plugin-react-hooks`, `eslint-plugin-testing-library`, `stylelint`, `stylelint-config-standard`, `prettier`, `husky` and `lint-staged` are declared and **never used**:
+`eslint`, `eslint-config-prettier`, `eslint-plugin-jest-dom`, `eslint-plugin-jsx-a11y`, `eslint-plugin-prettier`, `eslint-plugin-react`, `eslint-plugin-react-hooks`, `eslint-plugin-testing-library`, `stylelint`, `stylelint-config-standard`, `prettier`, `husky` and `lint-staged` are declared and **never used**:
 
 - no `eslint.config.*`, `.eslintrc*`, `.prettierrc*`, `.stylelintrc*` or `lint-staged` configuration at any level of the repository;
 - no `lint`, `format` or `stylelint` script in `package.json`;
 - no workflow or checker script invokes them (`review_pr_changes.py` only pattern-matches `eslint-disable` comments as a review signal);
 - no `.husky/` directory and no installed git hooks; `pre_commit_hook.sh` only echoes a line and `pre_commit.sh` runs `freebuff-verify.sh`.
+
+**Dependency-class correction (review follow-up).** The audit also found `eslint` alone declared under `dependencies`, while every other package in the lint toolchain sat under `devDependencies`. Graphite's inline review on this PR flagged that placement as a structural defect: a lint engine in the production dependency set is installed into production environments even though nothing imports it. The version is unchanged (`^10.15.0`, resolving to `10.15.0(jiti@2.7.0)`); only the dependency class moved, the lockfile importer entry moved with it, and `pnpm list --prod --depth 0` no longer lists `eslint`. Whether to adopt or prune the toolchain remains the separate owner decision recorded above.
 
 A pre-existing peer mismatch confirms the toolchain is not exercised: `eslint-plugin-react` 7.37.5 declares `eslint` `≤ ^9.7`, while `eslint` 10.15.0 is installed. Recommendation for a separate task: either adopt one real configuration (for example ESLint flat config + Prettier check wired into the existing Application Verification job) or prune the toolchain; do not add a lint workflow that runs without a configuration, and do not remove the toolchain without confirming nothing else expects it.
 
