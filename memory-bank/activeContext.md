@@ -1,3 +1,16 @@
+# Active Context — Updater Scheduler verification trigger narrowing (Spec 232, 2026-11-28)
+
+## Current Task — Stop verifying the scheduler on changes that cannot affect it
+
+- **Cause:** `deploy-updater-scheduler.yml`'s `pull_request` filter listed `memory-bank/activeContext.md` and `memory-bank/progress.md`. `AGENTS.md` requires every task to update both, so the 30-minute `Verify updater scheduler` job ran on nearly every pull request: the workflow holds 1,032 runs and 85 failures, and the failure analysed under Spec 231 was this job's PR-only governance step, not the scheduler.
+- **Evidence that the paths cannot matter:** no scheduler or updater code reads `memory-bank/` — `workers/updater-scheduler/`, `scripts/update-spec-kit-safely.sh`, `scripts/rebase-speckit-customizations.sh`, `scripts/refresh-docs.js`, `.github/workflows/update-spec-kit.yml` and `.github/workflows/refresh-docs.yml` contain no reference to it.
+- **Repair:** the two `memory-bank/` entries are gone from the `pull_request` filter. Every path that can affect the scheduler or an updater is kept, along with `.specify/feature.json`.
+- **Regression coverage:** `scripts/test-verify-speckit-task.sh` now extracts the `pull_request:` block, fails if that extraction comes back empty (so a layout change cannot make the assertions pass vacuously), fails if a `memory-bank/` entry returns, and requires every retained affecting path including the three `.specify` task records and `.specify/feature.json`. It runs locally and inside `freebuff-verify.sh`.
+- **Owner decision outstanding:** `.specify/feature.json` cannot affect the scheduler or the updaters either, but `freebuff-verify.sh` — the only CI home of the Spec Kit governance gate — runs solely in this workflow and the scheduled `Update Spec Kit` workflow. Removing the pointer would leave ordinary pull requests without that gate, so it stays until the gate has another always-on home.
+- **Review repairs:** Graphite showed the first `awk` stopped only at `push:`, so a renamed or reordered key would have produced an empty block and every `grep` would have passed vacuously; the extraction now ends at the next two-space key and an empty result fails. Pullfrog showed the required-path list omitted the `.specify` records the filter still keeps, so all four are asserted and the contract now covers every retained path except `PR_SUMMARY.md`, which the sibling PR removes.
+- **PR #2067 merge ordering:** this change builds on `main` and touches the same `paths:` block and the same two memory-bank files as the open PR #2067. Whichever merges second needs a trivial rebase; the end state is identical.
+- **Boundaries:** no job, step, permission, concurrency, schedule, dispatch preflight, canary or deploy change; no scheduler, updater, scanner or application code change.
+
 # Active Context — Checker responsibility separation and scanner attribution (Spec 231, 2026-11-28)
 
 ## Current Task — One owner per check, and code-scanning alerts attributed to the right scanner

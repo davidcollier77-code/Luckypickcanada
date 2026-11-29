@@ -1,3 +1,10 @@
+## 2026-11-28 — Updater Scheduler verification trigger narrowing (Spec 232)
+
+- Removed `memory-bank/activeContext.md` and `memory-bank/progress.md` from the `Deploy Updater Scheduler` pull-request path filter. AGENTS.md requires both files in every task and no scheduler or updater code reads them, so they made a 30-minute verification job run on nearly every pull request (1,032 runs, 85 failures) without verifying anything.
+- Every affecting path is retained: the scheduler worker, both updater scripts and their rebase test, the Spec Kit customizations, and the scheduler, Spec Kit updater, refresh and dispatch-canary workflows.
+- Added a regression assertion in `scripts/test-verify-speckit-task.sh` that fails if a `memory-bank/` entry returns or an affecting path is dropped. After review it also fails when the `pull_request:` block cannot be extracted, and its required list now covers the three `.specify` task records and `.specify/feature.json`.
+- Recorded the open owner decision: `.specify/feature.json` is equally unable to affect the scheduler but remains, because `freebuff-verify.sh` — the only CI home of the Spec Kit gate — runs only here and in the scheduled `Update Spec Kit` workflow.
+
 ## 2026-11-28 — Checker responsibility separation and scanner attribution (Spec 231)
 
 - Established that CodeQL is active through GitHub's code-scanning default setup rather than a workflow file, and that DevSkim uploads separately from `devskim.yml`; live analyses for PR #2066 show both tools on the same head, with zero open alerts repository-wide.
