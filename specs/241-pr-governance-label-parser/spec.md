@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Implemented — regression tests added; full checker suite pending PR CI
 
 **Input**: Fix the Governance and Workflow Verification false failure in PR #2075 (report run 46293641543, job 141479225053). The live PR description has a formal task-group declaration and a Library Markdown table, but the report captures explanatory prose as the task-group value and marks Library reporting missing.
 

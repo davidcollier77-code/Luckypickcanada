@@ -14,10 +14,10 @@
 
 ## Phase 2 — Implementation
 
-- [ ] T004 Replace the permissive matcher in .github/scripts/pr_verification_report.py with exact label recognition, preserving supported Markdown formats and normal list/blockquote prefixes.
-- [ ] T005 Read the following Markdown value block when a label has no inline value; stop at the next governance label or section boundary.
-- [ ] T006 Add report-level regressions in .github/scripts/test_pr_verification_report.py using the PR #2075-shaped body. Assert the real task-group paths and multiline Library table are reported, and the Purpose lookalike is ignored.
-- [ ] T007 Retain existing tests proving missing/empty and placeholder-only declarations still fail, and that all seven report categories and statuses stay unchanged.
+- [x] T004 Replace the permissive matcher in .github/scripts/pr_verification_report.py with exact label recognition, preserving supported Markdown formats and normal list/blockquote prefixes.
+- [x] T005 Read the following Markdown value block when a label has no inline value; stop at the next governance label or section boundary.
+- [x] T006 Add report-level regressions in .github/scripts/test_pr_verification_report.py using the PR #2075-shaped body. Assert the real task-group paths and multiline Library table are reported, and the Purpose lookalike is ignored.
+- [x] T007 Retain existing tests proving missing/empty and placeholder-only declarations still fail, and that all seven report categories and statuses stay unchanged.
 
 ## Phase 3 — Verification and handoff
 
