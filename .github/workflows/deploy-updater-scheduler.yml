@@ -18,7 +18,6 @@ on:
       - '.specify/feature.json'
       - 'memory-bank/activeContext.md'
       - 'memory-bank/progress.md'
-      - 'PR_SUMMARY.md'
   push:
     branches: [main]
     paths:
