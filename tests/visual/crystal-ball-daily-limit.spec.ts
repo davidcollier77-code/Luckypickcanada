@@ -350,6 +350,12 @@ test('Card Reveal, Crystal Ball and Lucky Meter read the same local-midnight cou
     waitForFreshTick(meterCountdown),
   ]);
 
+  // Each readCountdown captures the text and the clock in one evaluator, so a
+  // single page's sample is internally consistent. The three reads are still
+  // separate round-trips and Playwright cannot evaluate across pages
+  // atomically, so a small inter-page skew remains: firing them together keeps
+  // that gap small, not zero. The <= 2 s cross-page tolerance below is what
+  // absorbs it.
   const samples = await Promise.all([
     readCountdown(cardCountdown),
     readCountdown(crystalCountdown),
