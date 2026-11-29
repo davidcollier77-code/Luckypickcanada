@@ -7,16 +7,36 @@ import {
 } from '../app/lib/daily-reset';
 
 /**
- * One store owns the only countdown interval. Every display subscribes to the
+ * One store owns the only countdown timer. Every display subscribes to the
  * same snapshot, so Card Reveal, Crystal Ball and Lucky Meter cannot drift.
  */
 const listeners = new Set();
-let intervalId = null;
+let timeoutId = null;
 let currentNow = 0;
 
 function notify() {
   currentNow = Date.now();
   for (const listener of [...listeners]) listener();
+}
+
+/**
+ * Re-arms the shared clock for the next whole second.
+ *
+ * Aligning every tick to the second boundary is what keeps a displayed frame
+ * close to the clock: a callback the browser delivered late re-aligns
+ * immediately instead of carrying its delay into the frames that follow, so a
+ * starved renderer shows a frame at most one interval old rather than drifting
+ * further behind the visitor's clock. Every frame is still computed from
+ * `Date.now()`, so no error accumulates.
+ */
+function scheduleTick() {
+  if (timeoutId !== null || listeners.size === 0) return;
+
+  timeoutId = window.setTimeout(() => {
+    timeoutId = null;
+    notify();
+    scheduleTick();
+  }, 1000 - (Date.now() % 1000));
 }
 
 function handleWake() {
@@ -32,7 +52,7 @@ function subscribe(listener) {
 
   if (listeners.size === 1) {
     currentNow = Date.now();
-    intervalId = window.setInterval(notify, 1000);
+    scheduleTick();
     window.addEventListener('focus', handleWake);
     window.addEventListener('pageshow', handleWake);
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -42,8 +62,8 @@ function subscribe(listener) {
     listeners.delete(listener);
 
     if (listeners.size === 0) {
-      window.clearInterval(intervalId);
-      intervalId = null;
+      window.clearTimeout(timeoutId);
+      timeoutId = null;
       currentNow = 0;
       window.removeEventListener('focus', handleWake);
       window.removeEventListener('pageshow', handleWake);

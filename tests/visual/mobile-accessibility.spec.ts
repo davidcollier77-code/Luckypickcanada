@@ -52,19 +52,36 @@ test('skip link is keyboard-visible and moves focus to the shared main landmark'
   const skipLink = page.locator('a.skip-link');
   await expect(skipLink).toBeFocused();
 
-  /** Reports whether the focused link has finished sliding into the viewport. */
-  const isSettledOnScreen = () => skipLink.evaluate((element) => {
+  /**
+   * Reports whether the focused link has finished sliding into the viewport.
+   *
+   * `running` is the transition itself, read from the element's own animation
+   * list. On a loaded runner the 160 ms focus transition can start or finish
+   * seconds after the Tab press, so "settled" has to mean the animation ended
+   * rather than a fixed window having elapsed.
+   */
+  const settleState = () => skipLink.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const style = getComputedStyle(element);
-    return rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight &&
-      style.visibility !== 'hidden' && style.display !== 'none';
+    const running = element.getAnimations().some((animation) => animation.playState === 'running');
+    const onScreen = rect.width > 0 && rect.height > 0 && rect.top >= 0 &&
+      rect.bottom <= window.innerHeight && style.visibility !== 'hidden' && style.display !== 'none';
+    return { running, onScreen };
   });
 
   // The link moves with a 160 ms focus transition, so wait for the settled
   // position instead of sampling a mid-animation frame. The assertion itself is
   // unchanged: the link must end up fully inside the viewport and visible.
-  await expect.poll(isSettledOnScreen, { timeout: 3_000, intervals: [50, 100] }).toBe(true);
-  expect(await isSettledOnScreen()).toBe(true);
+  await expect
+    .poll(async () => {
+      const state = await settleState();
+      return state.onScreen && !state.running;
+    }, { timeout: 15_000, intervals: [50, 100, 250] })
+    .toBe(true);
+
+  const settled = await settleState();
+  expect(settled.onScreen).toBe(true);
+  expect(settled.running).toBe(false);
   await page.keyboard.press('Enter');
   await expect(page.locator('main#main-content')).toBeFocused();
 });

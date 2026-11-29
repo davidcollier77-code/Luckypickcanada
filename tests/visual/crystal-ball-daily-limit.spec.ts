@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -306,30 +306,65 @@ test('Card Reveal, Crystal Ball and Lucky Meter read the same local-midnight cou
   await expect(crystalCountdown).toContainText(/\d{2}:\d{2}:\d{2}/);
   await expect(meterCountdown).toContainText(/\d{2}:\d{2}:\d{2}/, { timeout: 30000 });
 
-  const toSeconds = async (locator: typeof cardCountdown) => {
-    const text = await locator.textContent();
-    const match = text?.match(/(\d{2}):(\d{2}):(\d{2})/);
-    if (!match) throw new Error(`Countdown text was not in HH:MM:SS form: ${text}`);
-    return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+  /**
+   * Reads one countdown together with the clock of the page that renders it.
+   *
+   * The text and `Date.now()` are taken in the same evaluator on purpose. The
+   * three pages cannot be sampled at the same instant, and comparing a text
+   * captured earlier against a clock read later on another page adds the
+   * sampling gap to the measured error, so each page is measured against its
+   * own clock and the cross-page check compares those per-page offsets.
+   */
+  const readCountdown = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const text = element.textContent ?? '';
+      const match = text.match(/(\d{2}):(\d{2}):(\d{2})/);
+      if (!match) throw new Error(`Countdown text was not in HH:MM:SS form: ${text}`);
+      const displayed = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+      const now = new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const remaining = (midnight.getTime() - now.getTime()) / 1000;
+      return { displayed, remaining, offset: displayed - remaining };
+    });
+
+  /**
+   * Waits until the display has painted a frame produced by a tick that just
+   * ran.
+   *
+   * The countdown recomputes from `Date.now()` on every tick, so its arithmetic
+   * cannot accumulate error; a sample can only be far from the clock when the
+   * browser has not delivered that timer yet, which a loaded CI runner does for
+   * seconds at a time. Waiting for the text to change proves a fresh frame is on
+   * screen, which is what the tolerance is meant to measure.
+   */
+  const waitForFreshTick = async (locator: Locator, timeout = 30_000) => {
+    const before = (await readCountdown(locator)).displayed;
+    await expect
+      .poll(async () => (await readCountdown(locator)).displayed, { timeout, intervals: [100, 250, 500] })
+      .not.toBe(before);
   };
 
-  const [cardSeconds, crystalSeconds, meterSeconds] = await Promise.all([
-    toSeconds(cardCountdown),
-    toSeconds(crystalCountdown),
-    toSeconds(meterCountdown),
+  await Promise.all([
+    waitForFreshTick(cardCountdown),
+    waitForFreshTick(crystalCountdown),
+    waitForFreshTick(meterCountdown),
   ]);
 
-  expect(Math.max(cardSeconds, crystalSeconds, meterSeconds) - Math.min(cardSeconds, crystalSeconds, meterSeconds)).toBeLessThanOrEqual(2);
+  const samples = await Promise.all([
+    readCountdown(cardCountdown),
+    readCountdown(crystalCountdown),
+    readCountdown(meterCountdown),
+  ]);
 
-  const expectedSeconds = await crystalPage.evaluate(() => {
-    const now = new Date();
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    return Math.round((midnight.getTime() - now.getTime()) / 1000);
-  });
-
-  for (const seconds of [cardSeconds, crystalSeconds, meterSeconds]) {
-    expect(Math.abs(seconds - expectedSeconds)).toBeLessThanOrEqual(3);
+  for (const sample of samples) {
+    // A fresh frame is at most one tick plus the display's one-second rounding
+    // away from the clock that produced it. The tolerance is unchanged from the
+    // original assertion; only the sample it measures is now fresh.
+    expect(Math.abs(sample.offset)).toBeLessThanOrEqual(3);
   }
+
+  const offsets = samples.map((sample) => sample.offset);
+  expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThanOrEqual(2);
 
   await Promise.all([cardPage.close(), crystalPage.close(), meterPage.close()]);
 });

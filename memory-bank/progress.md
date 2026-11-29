@@ -1,3 +1,9 @@
+## 2026-11-29 — Visual QA shard 2 retry-only test repairs (Spec 234)
+
+- Shard 2 of run 46209872947 passed only with `5 flaky / 163 passed`. Each first-attempt failure was repaired at its own cause rather than by loosening a tolerance: the countdown spec now samples a fresh frame against the clock of the page that renders it (same 3 s and 2 s bounds), the Suggestion Box artifact is a bounded clip capture instead of an unbounded stability wait on a section containing Turnstile, the skip link waits for its own 160 ms transition to finish, the Crystal Ball flash is read from a recorded phase sequence rather than a transient class poll, and the pagination test asserts bounded forward paging to the province total instead of a fixed card count per scroll.
+- The shared daily-reset store now re-arms one timer for the next whole second, so a late callback re-aligns immediately and a stale countdown frame is bounded at one interval. Every frame is still computed from `Date.now()`, and all three surfaces still share one timer and one snapshot.
+- Established that none of the five failures is a product defect: the reset time was always correct, the pagination requests were `0/3/6` at `limit=3` with no duplicate card, and the missed Crystal Ball phase had already run.
+
 ## 2026-11-28 — Updater Scheduler verification trigger narrowing (Spec 232)
 
 - Removed `memory-bank/activeContext.md` and `memory-bank/progress.md` from the `Deploy Updater Scheduler` pull-request path filter. AGENTS.md requires both files in every task and no scheduler or updater code reads them, so they made a 30-minute verification job run on nearly every pull request (1,032 runs, 85 failures) without verifying anything.

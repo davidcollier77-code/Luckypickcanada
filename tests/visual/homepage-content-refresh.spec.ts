@@ -76,15 +76,41 @@ async function waitForHydration(page: Page, selector: string) {
   );
 }
 
-/** Saves a reviewable screenshot of one section as a test artifact. */
+/**
+ * Saves a screenshot of one section as a reviewable test artifact.
+ *
+ * The section is captured as a clip of the page rather than with
+ * `locator.screenshot()`. That helper waits for the element's box to stop
+ * changing and has no bounded wait of its own, and the Suggestion Box contains
+ * the Turnstile widget, whose frame keeps resizing while its third-party script
+ * is unavailable in CI — the wait could then consume the whole test budget. A
+ * clip captures the same pixels without depending on a stable box, and the
+ * capture is bounded and reported, so a diagnostic artifact can never fail the
+ * test it documents.
+ */
 async function attachSection(page: Page, selector: string, name: string, testInfo: TestInfo) {
   const section = page.locator(selector).first();
   await section.scrollIntoViewIfNeeded();
   await page.waitForTimeout(250);
 
   const path = testInfo.outputPath(`${name}-${testInfo.project.name}.png`);
-  await section.screenshot({ path, animations: 'disabled' });
-  await testInfo.attach(name, { path, contentType: 'image/png' });
+  try {
+    const box = await section.boundingBox();
+    if (!box) throw new Error(`section ${selector} has no bounding box`);
+
+    await page.screenshot({
+      path,
+      clip: box,
+      animations: 'disabled',
+      timeout: 15_000,
+    });
+    await testInfo.attach(name, { path, contentType: 'image/png' });
+  } catch (error) {
+    await testInfo.attach(`${name}-capture-skipped`, {
+      body: `Section screenshot skipped: ${error instanceof Error ? error.message : String(error)}`,
+      contentType: 'text/plain',
+    });
+  }
 }
 
 test.describe('Homepage content refresh', () => {

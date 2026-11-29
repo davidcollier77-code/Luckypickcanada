@@ -38,6 +38,38 @@ test('Crystal Ball delivers a greeting-led daily fortune, the leaf reveal, and o
   await expect(page.getByRole('textbox')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Ask a Follow-up Question/i })).toHaveCount(0);
 
+  // The pre-reveal flash lasts 700 ms, so polling its class can miss it on a
+  // loaded runner and report a flash that did happen as missing. Observe the
+  // glow element's class mutations from before the click and assert the
+  // recorded sequence instead: a slow poll can no longer hide the phase, and a
+  // genuinely skipped phase still fails.
+  await page.evaluate(() => {
+    const glow = document.querySelector('[class*="ballInnerGlow"]');
+    if (!(glow instanceof HTMLElement)) throw new Error('Crystal Ball glow element is missing');
+
+    const readPhase = () => {
+      const names = Array.from(glow.classList);
+      if (names.some((name) => name.includes('ballInnerGlowPreRevealPulse'))) return 'preRevealPulse';
+      if (names.some((name) => name.includes('ballInnerGlowLoading'))) return 'loading';
+      if (names.some((name) => name.includes('ballInnerGlowPulse'))) return 'completionPulse';
+      return 'idle';
+    };
+
+    const recorded = [readPhase()];
+    Object.defineProperty(window, '__crystalBallGlowPhases', {
+      value: recorded,
+      configurable: true,
+    });
+    new MutationObserver(() => {
+      const phase = readPhase();
+      if (recorded[recorded.length - 1] !== phase) recorded.push(phase);
+    }).observe(glow, { attributes: true, attributeFilter: ['class'] });
+  });
+
+  const glowPhases = () => page.evaluate(
+    () => (window as unknown as { __crystalBallGlowPhases: string[] }).__crystalBallGlowPhases,
+  );
+
   await generateButton.click();
 
   // The loading state drives the existing energy-gathering glow.
@@ -52,7 +84,14 @@ test('Crystal Ball delivers a greeting-led daily fortune, the leaf reveal, and o
   await expect(fortuneResult.locator('.sr-only')).toHaveText(fortune);
 
   // A gold pre-reveal flash is followed by the duplicate leaf, with no text typed yet.
-  await expect(glowElement).toHaveClass(/ballInnerGlowPreRevealPulse/, { timeout: 3000 });
+  await expect
+    .poll(async () => (await glowPhases()).includes('preRevealPulse'), {
+      timeout: 30_000,
+      intervals: [100, 250, 500],
+    })
+    .toBe(true);
+  const phasesSoFar = await glowPhases();
+  expect(phasesSoFar.indexOf('preRevealPulse')).toBeGreaterThan(phasesSoFar.indexOf('loading'));
   await expect(page.locator('[class*="fortuneCharVisible"]')).toHaveCount(0);
 
   const fallingLeaf = page.locator('[class*="fallingLeafFlight"]');

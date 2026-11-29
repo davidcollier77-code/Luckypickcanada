@@ -68,5 +68,13 @@ describe('shared daily-reset clock', () => {
     expect(luckyMeter).not.toContain('setHours(24');
     expect(crystalBall).not.toContain('setInterval');
     expect(luckyMeter).not.toContain('setInterval');
+
+    // The shared store keeps one timer and re-arms it for the next whole second,
+    // so a tick the browser delivered late cannot leave the display an extra
+    // interval behind the clock.
+    const store = read('components/daily-reset-countdown.js');
+    expect(store).toContain('1000 - (Date.now() % 1000)');
+    expect(store).not.toContain('setInterval');
+    expect(store.match(/setTimeout/g)).toHaveLength(1);
   });
 });
