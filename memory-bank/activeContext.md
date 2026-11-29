@@ -1,3 +1,14 @@
+# Active Context — Production platform wording (Spec 240, 2026-11-29)
+
+## Current Task — Name Cloudflare Workers as the production platform
+
+- **Why it changed:** `AGENTS.md` named Cloudflare Pages as the production platform in two places. The repository deploys one Cloudflare Worker: `.github/workflows/deploy-open-next.yml` runs `wrangler deploy --config ./wrangler.jsonc`, `package.json` runs `opennextjs-cloudflare deploy`, and `wrangler.jsonc` names `.open-next/worker.js`, the `ASSETS` binding and both custom domains. No Pages build or deployment exists anywhere.
+- **Change, wording only:** both statements now name Cloudflare Workers with the OpenNext adapter and the existing Wrangler configuration. Every neighbouring requirement — source control, preserving existing configurations and workflows, the production URL, and the warning against unnecessary platform changes — is unchanged, and the document stays at 184 lines against its 200-line limit.
+- **Memory Bank alignment:** `projectBrief.md` and `techContext.md` stated the same stale platform. Both now match governance, and `techContext.md` keeps its "Do not introduce a hosting migration as part of unrelated work" boundary. Historical `specs/` records were deliberately not rewritten.
+- **Governance path:** `AGENTS.md` is protected. The PR is a dedicated governance change carrying the `governance_changes` declaration; it still needs the owner's `/approve-governance <digest>` and the separate environment authorization gate.
+
+---
+
 # Active Context — Immutable Actions references (Spec 236, 2026-11-29)
 
 ## Current Task — Pin the last mutable workflow references and fix stale release comments

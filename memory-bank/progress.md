@@ -1,3 +1,9 @@
+## 2026-11-29 — Production platform wording in agent governance (Spec 240)
+
+- Corrected the two `AGENTS.md` statements that named Cloudflare Pages as the production platform. The repository deploys a single Cloudflare Worker through the OpenNext adapter and `wrangler deploy --config ./wrangler.jsonc`; no Pages build or deployment exists.
+- Aligned `memory-bank/projectBrief.md` and `memory-bank/techContext.md` with the corrected governance and kept the no-hosting-migration boundary. Historical `specs/` records were left as written.
+- Wording only: no requirement, checker, workflow, configuration, dependency or application file changed, and the document stayed at 184 lines against the 200-line limit.
+
 ## 2026-11-29 — Immutable Actions references (Spec 236)
 
 - Pinned the last four mutable workflow references: `actions/checkout` and `actions/setup-node` in `refresh-docs.yml`, `actions/cache` and `actions/upload-artifact` in `visual-qa.yml`. Each SHA was verified as the commit its current release tag resolves to, so no action version moved.

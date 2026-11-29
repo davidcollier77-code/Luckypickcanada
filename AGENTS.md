@@ -20,7 +20,7 @@ ChatGPT follows 🟢 and 🟣 sections. Freebuff follows 🟢 and 🔵 sections.
 
 ### Project and platform
 
-- GitHub is the source-control and pull-request platform. Cloudflare Pages is the production platform. Preserve the existing configurations and workflows.
+- GitHub is the source-control and pull-request platform. Cloudflare Workers, deployed through the OpenNext adapter and the existing Wrangler configuration, is the production platform. Preserve the existing configurations and workflows.
 - Production website: https://luckypickcanada.ca
 
 ### Scope and preservation
@@ -152,7 +152,7 @@ These instructions govern Freebuff's repository workflow. They do not prescribe 
 1. Implement the approved specification, plan and task list. Do not skip required Spec Kit stages or add unapproved work.
 2. Identify affected components, dependencies and workflows; test related behaviour where regression is possible.
 3. Follow shared protected-area, security, preservation, platform and build-size requirements.
-4. Use Cloudflare Pages and the existing project configuration. Avoid unnecessary platform changes or paid infrastructure.
+4. Use Cloudflare Workers with the existing OpenNext adapter and Wrangler configuration. Avoid unnecessary platform changes or paid infrastructure.
 
 ### C — VERIFY AND SUBMIT
 

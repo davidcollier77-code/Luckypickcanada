@@ -18,7 +18,7 @@ Lucky Pick Canada is a Canada-wide digital entertainment site that generates ran
 
 ## Platform
 - Next.js App Router application using React and TypeScript.
-- Hosted on Cloudflare Pages, with Cloudflare Workers/OpenNext support.
+- Hosted on Cloudflare Workers, deployed through the OpenNext adapter and the existing Wrangler configuration.
 - Neon PostgreSQL stores application data such as community-story submissions and suggestions.
 - Stripe Checkout handles paid experiences; Resend handles email delivery; Cloudflare Turnstile protects public forms.
 

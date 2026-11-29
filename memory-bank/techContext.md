@@ -31,7 +31,7 @@
 - **Lucky Meter renderer:** `components/cosmic-event-engine.js` composites two additive WebGL surfaces (far behind the interface, a pointer-transparent near layer above it) using the shared shaders in `app/lib/gpu-particles.js`. The meter is one Three.js scene (`app/lib/lucky-meter/meter-scene.js`) built through `createCreativeSurface`, with the complete CSS meter as the first paint, no-WebGL and context-loss fallback. `components/lucky-meter-ring-engine.js` and `app/lib/lucky-meter/vessel-scene.js` are retired. `resolveRenderQuality` supplies the tier, DPR cap, particle scale, near-layer availability, haze and spark budget. `app/lib/lucky-meter/storyboard.js` is the single timing source: wheel 4,400 ms / stops 6,300 ms, percentage 9,400 ms from 1,900 ms, stored result at 11,300 ms, pour 2,000 ms, 1,500 ms pause, 1,500 ms beam, celebration 12,000 ms for every tier and a 1,300 ms Spark delay; the total is emergent. `CELEBRATION_MS` (D12) deliberately ignores a stored legacy `stageDurationMs`, so a refreshed celebration restarts at 12,000 ms.
 - **Audio:** Howler and browser Web Audio API where already used. Lucky Meter audio assets are genuine recordings; additions carry a provider, item, licence, acquisition date and derivative record in `public/sounds/lucky-meter-cinematic-audio-sources.md`.
 - **Database:** Neon PostgreSQL through the serverless driver.
-- **Hosting/build:** Cloudflare Pages hosting with OpenNext Cloudflare build tooling and Workers runtime support.
+- **Hosting/build:** Cloudflare Workers hosting deployed through the OpenNext Cloudflare adapter and `wrangler deploy`.
 - **ISR revalidation queue:** The existing OpenNext Durable Object queue is wrapped by queueCache with a five-second regional Cache API TTL and acknowledgement-before-cache behavior. This suppresses repeat dispatches for the same page/content-version identity after the Durable Object accepts the request; it does not replace the Durable Object's in-flight deduplication or guarantee elimination of every R2 write-rate-limit event.
 - **Payments and email:** Stripe Checkout and Resend.
 - **Public-form protection:** Cloudflare Turnstile, alongside existing validation, sanitization and rate limits.
@@ -52,7 +52,7 @@
 - Neon is the existing PostgreSQL provider. Do not migrate providers or alter production data without explicit authorization.
 - Stripe processes payments for digital experiences; it does not sell lottery tickets or accept wagers.
 - Resend delivers transactional gift/email messages.
-- Cloudflare Pages is the hosting platform. Do not introduce a hosting migration as part of unrelated work.
+- Cloudflare Workers is the hosting platform. Do not introduce a hosting migration as part of unrelated work.
 - Treat credentials and secret values as opaque. Never place them in source, logs, reports or Memory Bank files.
 
 ## Hard Constraints
