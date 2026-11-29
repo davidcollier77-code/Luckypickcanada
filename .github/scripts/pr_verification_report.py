@@ -513,17 +513,34 @@ def qa_checker_category(evidence):
 # ---------------------------------------------------------------------------
 
 
+def _alert_scanner(alert):
+    """Return the scanner that produced a code-scanning alert.
+
+    The code-scanning alerts API records the SARIF tool on the alert itself, as
+    a top-level `tool` object; the nested `rule` object carries the id, severity,
+    description and tags but no tool. That name is the only attribution between
+    the DevSkim workflow and CodeQL's default setup.
+    """
+    tool = alert.get("tool") or {}
+    return (tool.get("name") or "").strip() or "unknown"
+
+
 def devskim_category(evidence):
     status, detail, run = _check_state(evidence, DEVSKIM_CHECK)
     details = [
         "DevSkim scanning, suppression handling, SARIF processing and Security-tab upload are "
-        "unchanged; this category reports their result without weakening the scanner."
+        "unchanged; this category reports their result without weakening the scanner.",
+        "This category is the single owner of open code-scanning alerts for a pull request. "
+        "CodeQL is a separate, active scanner (GitHub's code-scanning default setup, with no "
+        "workflow file), so its alerts are attributed to CodeQL here and never re-counted as a "
+        "DevSkim finding or in another category.",
     ]
     attention = []
 
     alerts = evidence.get("alerts")
     high = 0
     open_count = None
+    scanners = ""
     if isinstance(alerts, dict):
         details.append(
             "Open code-scanning alerts could not be read: %s. DevSkim itself is unaffected."
@@ -533,26 +550,46 @@ def devskim_category(evidence):
     elif isinstance(alerts, list):
         open_alerts = [item for item in alerts if (item.get("state") or "open") == "open"]
         open_count = len(open_alerts)
-        rank = {}
+        # Attribute every alert to the scanner that produced it. DevSkim uploads
+        # through .github/workflows/devskim.yml and CodeQL through GitHub's
+        # code-scanning default setup, so the SARIF tool name is the only
+        # attribution an alert carries. Each alert appears once in this list, so
+        # it is counted once; no other category counts code-scanning alerts.
+        by_scanner = {}
         for item in open_alerts:
+            scanner = _alert_scanner(item)
             rule = item.get("rule") or {}
             severity = (
                 rule.get("security_severity_level") or rule.get("severity") or "unknown"
             ).casefold()
-            rank[severity] = rank.get(severity, 0) + 1
-        high = rank.get("critical", 0) + rank.get("high", 0)
+            severities = by_scanner.setdefault(scanner, {})
+            severities[severity] = severities.get(severity, 0) + 1
+        for severities in by_scanner.values():
+            high += severities.get("critical", 0) + severities.get("high", 0)
+        scanners = ", ".join(sorted(by_scanner)) or "none"
         details.append(
-            "Open code-scanning alerts for this pull request: %d (%s)."
+            "Open code-scanning alerts for this pull request: %d (%s). Each alert is "
+            "attributed to the scanner that produced it and counted once."
             % (
                 open_count,
-                ", ".join("%s: %d" % (name, count) for name, count in sorted(rank.items()))
+                "; ".join(
+                    "%s: %s"
+                    % (
+                        scanner,
+                        ", ".join(
+                            "%s: %d" % (name, count)
+                            for name, count in sorted(severities.items())
+                        ),
+                    )
+                    for scanner, severities in sorted(by_scanner.items())
+                )
                 or "none",
             )
         )
         if open_count:
             attention.append(
-                "Triage the open code-scanning alerts; high and critical alerts must be resolved "
-                "or explicitly dispositioned."
+                "Triage the open code-scanning alerts (%s); high and critical alerts must be "
+                "resolved or explicitly dispositioned." % scanners
             )
     else:
         details.append("No code-scanning alert evidence was supplied to this report.")
@@ -577,16 +614,19 @@ def devskim_category(evidence):
         summary = "The DevSkim security scan has not completed on the current head."
     elif high:
         final = FAILED
-        summary = "%d high or critical code-scanning alert(s) are open." % high
+        summary = "%d high or critical code-scanning alert(s) are open (%s)." % (high, scanners)
     elif open_count:
         final = WARNING
-        summary = "%d open code-scanning alert(s) need triage." % open_count
+        summary = "%d open code-scanning alert(s) need triage (%s)." % (open_count, scanners)
     elif isinstance(alerts, dict):
         final = WARNING
         summary = "DevSkim passed, but the code-scanning alert list could not be read."
     else:
         final = PASSED
-        summary = "DevSkim scan passed on the current head and no open alert is reported."
+        summary = (
+            "DevSkim scan passed on the current head and no open code-scanning alert is "
+            "reported by DevSkim or CodeQL."
+        )
     return _category("devskim", final, summary, details, attention)
 
 

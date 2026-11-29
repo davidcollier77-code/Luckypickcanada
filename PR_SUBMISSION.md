@@ -161,12 +161,14 @@ After the PR exists, the **PR Verification Report** workflow publishes one conso
 | # | Category | Responsibility |
 | --- | --- | --- |
 | 1 | QA Checker | Exact pre-submission declaration; automated changed-code review; test quality; performance/resource cleanup; full unit suite; TypeScript check; production build and build-size gate; both Playwright shards and automated visual results as supporting evidence |
-| 2 | DevSkim | DevSkim security scan result, suppression handling, SARIF processing, Security-tab upload and open code-scanning alerts |
+| 2 | DevSkim | DevSkim security scan result, suppression handling, SARIF processing, Security-tab upload, and open code-scanning alerts as their single owner — each alert is attributed to the scanner that produced it (DevSkim or CodeQL) and is counted once |
 | 3 | PR Scope Verification | Exact-path declaration, per-file purposes, scope-expansion wording and owner approval digests, optional visual metadata |
 | 4 | Protected File Changes | Protected-file detection, required authorization declaration, and the separate human authorization gate result |
 | 5 | Verification Integrity | Whether the results belong to the exact current HEAD SHA; missing, skipped, cancelled, incomplete, stale or outdated results are never reported as passed |
 | 6 | Governance and Workflow Verification | Spec Kit stages and artifact evidence, selected task group, Library documents consulted and Memory Bank reporting |
 | 7 | Dependency Health & Vulnerability Review | Runs on every PR: changed dependency manifests and lockfiles are checked for consistency and for matching open dependency advisories; unrelated or unchanged outdated dependencies are context only and never fail the PR; the weekly Dependabot schedule is unchanged and not required to have run |
+
+DevSkim runs from `.github/workflows/devskim.yml`. CodeQL is also active, through GitHub's code-scanning **default setup**, which has no workflow file in `.github/workflows`; it scans its configured languages on pull requests and on its weekly schedule. Both stay distinct scanners: the DevSkim category is the only place that counts code-scanning alerts, each alert is attributed to the scanner that produced it, and no alert is counted twice or promoted into an eighth category. Dependency advisories are separate evidence for the seventh category and are never mixed into code scanning.
 
 Statuses are exactly **PASSED**, **FAILED**, **WARNING** and **NOT RUN**. `SKIPPED — NOT APPLICABLE` is a per-item label, never a fifth category status: an authorized skip keeps its own label while the category can still be `PASSED` because every applicable requirement passed. Every failure, warning or unrun result is explained with what needs attention. Visual QA and Visual QA Summary never appear as extra top-level categories: their results belong to QA Checker, and both Playwright shards remain visible as supporting evidence.
 

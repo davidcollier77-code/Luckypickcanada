@@ -147,9 +147,15 @@ describe('consolidated PR verification report', () => {
     expect(upsert).toContain('POST');
   });
 
-  it('keeps the advisory checker modes available as detailed evidence', () => {
-    for (const mode of ['test-quality', 'performance', 'security-summary', 'browser-summary']) {
+  it('keeps only the advisory modes the consolidated report owns', () => {
+    for (const mode of ['test-quality', 'performance']) {
       expect(suite).toContain(`"${mode}"`);
+    }
+    // These duplicated the DevSkim category and the QA Checker's Playwright
+    // evidence, and no workflow ever invoked them; they must not come back as a
+    // second reporting path.
+    for (const retired of ['security-summary', 'browser-summary']) {
+      expect(suite).not.toContain(`"${retired}"`);
     }
     expect(reportScript).toContain('review_test_quality');
     expect(reportScript).toContain('review_performance');

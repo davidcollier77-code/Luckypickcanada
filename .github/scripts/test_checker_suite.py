@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import tempfile
@@ -167,79 +169,29 @@ class PerformanceTests(unittest.TestCase):
         self.assertEqual(findings, [])
 
 
-class SecuritySummaryTests(unittest.TestCase):
-    def alert(self, severity="high", path="app/lib/pick.js", line=12):
-        return {
-            "state": "open",
-            "html_url": "https://example.invalid/alert/1",
-            "rule": {
-                "id": "js/xss",
-                "name": "XSS",
-                "description": "Unsanitised input reaches a sink.",
-                "severity": severity,
-                "tool": {"name": "CodeQL"},
-            },
-            "most_recent_instance": {
-                "location": {"path": path, "start_line": line},
-                "message": {"text": "This value reaches innerHTML."},
-            },
-        }
+class ResponsibilitySeparationTests(unittest.TestCase):
+    """The consolidated report is the only owner of alerts and browser results."""
 
-    def test_no_alerts_is_a_pass(self):
-        body = suite.render_security_summary([])
-        self.assertTrue(body.startswith(suite.MARKERS["security-summary"]))
-        self.assertIn("**PASS**", body)
+    def test_only_the_two_changed_code_modes_remain(self):
+        self.assertEqual(sorted(suite.MARKERS), ["performance", "test-quality"])
 
-    def test_high_alert_is_a_fail_with_a_location(self):
-        body = suite.render_security_summary([self.alert()])
-        self.assertIn("**FAIL**", body)
-        self.assertIn("`app/lib/pick.js:12`", body)
-        self.assertIn("CodeQL/js/xss", body)
-        self.assertIn("Suggested fix:", body)
+    def test_retired_duplicate_summaries_are_gone(self):
+        for retired in ("security-summary", "browser-summary"):
+            self.assertNotIn(retired, suite.MARKERS)
+            self.assertNotIn(retired, suite._TITLES)
+        for removed in ("render_security_summary", "render_browser_summary"):
+            self.assertFalse(hasattr(suite, removed))
 
-    def test_low_alert_is_a_warning(self):
-        body = suite.render_security_summary([self.alert(severity="low")])
-        self.assertIn("**WARN**", body)
-        self.assertNotIn("**FAIL**", body)
+    def test_cli_rejects_a_retired_mode(self):
+        with self.assertRaises(SystemExit):
+            suite.main(["security-summary", "--files", "unused.json"])
 
-    def test_unavailable_api_is_reported_without_failing(self):
-        body = suite.render_security_summary({"message": "the code-scanning API returned 404"})
-        self.assertIn("**Unavailable**", body)
-        self.assertIn("404", body)
-
-
-class BrowserSummaryTests(unittest.TestCase):
-    def check(self, name, conclusion):
-        return {
-            "name": name,
-            "conclusion": conclusion,
-            "html_url": "https://example.invalid/run",
-            "details_url": "https://example.invalid/job",
-        }
-
-    def test_failed_shard_is_a_fail(self):
-        body = suite.render_browser_summary(
-            {"check_runs": [self.check("Visual QA", "success"), self.check("Visual QA (shard 1/2)", "failure")]}
-        )
-        self.assertIn("**FAIL**", body)
-        self.assertIn("Visual QA (shard 1/2)", body)
-
-    def test_skipped_shard_is_not_a_pass(self):
-        body = suite.render_browser_summary(
-            {"check_runs": [self.check("Visual QA", "success"), self.check("Visual QA (shard 1/2)", "skipped")]}
-        )
-        self.assertIn("NOT RUN", body)
-        self.assertNotIn("**PASS** — every Visual QA check passed", body)
-
-    def test_all_passing_is_a_pass(self):
-        body = suite.render_browser_summary(
-            {"check_runs": [self.check("Visual QA", "success"), self.check("Visual QA (shard 1/2)", "success")]}
-        )
-        self.assertIn("**PASS** — every Visual QA check passed", body)
-
-    def test_missing_checks_is_not_run(self):
-        body = suite.render_browser_summary({"check_runs": []})
-        self.assertIn("**NOT RUN**", body)
+    def test_cli_requires_the_files_argument(self):
+        # Without it the file open raised TypeError; argparse now reports a
+        # usage error instead of a traceback.
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                suite.main(["test-quality"])
 
 
 class RenderTests(unittest.TestCase):
@@ -255,7 +207,7 @@ class RenderTests(unittest.TestCase):
         self.assertIn("Suggested fix:", body)
 
     def test_every_mode_has_a_unique_marker(self):
-        self.assertEqual(len(set(suite.MARKERS.values())), 4)
+        self.assertEqual(len(set(suite.MARKERS.values())), 2)
 
     def test_cli_writes_the_comment_file(self):
         files = [record("__tests__/a.test.js", "expect(true).toBe(true);")]
