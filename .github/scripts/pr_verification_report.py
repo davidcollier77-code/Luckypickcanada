@@ -148,15 +148,60 @@ def _plain_text(body):
     return re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
 
 
-def _label_value(body, label):
-    """Return the value written after a label, or an empty string."""
-    pattern = re.compile(
-        r"(?im)^[\s>*\-]*\**\s*" + re.escape(label) + r"\s*\**\s*:?\s*(.*)$"
+def _label_line_value(line, label):
+    """Return the inline value for an exact Markdown governance label, or None."""
+    candidate = line.strip()
+    while candidate:
+        if candidate.startswith(">"):
+            candidate = candidate[1:].lstrip()
+        elif len(candidate) > 1 and candidate[0] in "-+*" and candidate[1].isspace():
+            candidate = candidate[1:].lstrip()
+        else:
+            break
+
+    # The colon is part of the label boundary. Do not accept explanatory text
+    # such as "**Task groups selected** (.freebuff/):" as a declaration.
+    prefixes = (
+        f"**{label}:**",
+        f"**{label}**:",
+        f"__{label}:__",
+        f"__{label}__:",
+        f"{label}:",
     )
-    for match in pattern.finditer(body or ""):
-        value = match.group(1).strip().strip("*").strip()
-        if value:
-            return value
+    for prefix in prefixes:
+        if candidate[: len(prefix)].casefold() == prefix.casefold():
+            return candidate[len(prefix):].strip()
+    return None
+
+
+def _label_value(body, label):
+    """Return an exact governance declaration, including a following Markdown block."""
+    lines = (body or "").splitlines()
+    for index, line in enumerate(lines):
+        inline = _label_line_value(line, label)
+        if inline is None:
+            continue
+        if inline:
+            return inline
+
+        # Some template fields (notably Library documents consulted) use a
+        # table or list below the label instead of a same-line value.
+        block = []
+        for following in lines[index + 1 :]:
+            if any(
+                _label_line_value(following, other_label) is not None
+                for other_label in GOVERNANCE_LABELS.values()
+            ):
+                break
+            value = following.strip()
+            if not value:
+                if block:
+                    block.append("")
+                continue
+            if re.match(r"^#{1,6}(?:\s|$)", value) or value in {"---", "***", "___"}:
+                break
+            block.append(value)
+        return "\n".join(block).strip()
     return ""
 
 
