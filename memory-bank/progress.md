@@ -1138,3 +1138,11 @@ This file is a concise record of meaningful completed work, not a chronological 
 - It was not cosmetic: GitHub Actions exports `GITHUB_HEAD_REF` on every `pull_request` run, and `run_verify` cleared `SPEC_KIT_PR_BRANCH` but not `GITHUB_HEAD_REF`, so a fixture that omits branch evidence could inherit an ambient automation branch and pass the exemption the suite requires to fail.
 - Repair: the gate reads `SPEC_KIT_PR_BRANCH` only and fails closed with "the head branch was not forwarded through SPEC_KIT_PR_BRANCH"; the harness clears `GITHUB_HEAD_REF` beside the other trusted values; a new `automation-ambient-head-ref` fixture pins the behaviour, and it fails when the old fallback is restored.
 - Verification: `bash scripts/test-verify-speckit-task.sh` 49 PASS (exit 0) with the repair, exit 1 with the fallback restored; `bash -n` clean on both scripts.
+
+## 2026-11-29 — Dependency patch/minor maintenance (Spec 237)
+
+- Moved eight direct dependencies to their newest stable release inside the current major: Neon 1.2.2, Upstash Redis 1.41.1, DOMPurify 3.5.0 (an upstream security release), Sharp 0.35.6 (memory-leak fixes), Vitest 5.1.2, `@types/node` 26.6.11, Resend 6.41.0 and Stripe.js 10.4.0. No downgrade and no major change; OSV reported no advisory for any old or new version.
+- Verified the lockfile at package-snapshot level: only the targets, their `@vitest/*` siblings, `sharp`'s `@img/*` platform packages and one now-unused `semver@7.8.5` changed. The remaining diff is peer-suffix rewriting from the `@types/node` and `vitest` bumps.
+- Clean-build size, measured after `rm -rf .next`: 426,875,506 bytes (407.10 MiB), below the 495 MiB cap. A 448.81 MiB reading before that was the same output plus a 329.77 MiB webpack filesystem cache left by the previous build.
+- Recorded three owner decisions instead of acting on them: Sentry is genuinely unused (no config, wrapper, instrumentation, env or upload step), the whole lint toolchain is inert (no configuration, script, hook or CI step), and no Dependabot blind spot reproduced (0 alerts, weekly coverage, merged grouped and individual updates).
+- Deferred majors stand: Framer Motion 13→14, TypeScript 5.9→7, Jest DOM 7→8, dotenv 17→18 (unused), and the `actions/checkout`/`actions/setup-node` majors. None is advisory-driven; each needs its own task and verification.
