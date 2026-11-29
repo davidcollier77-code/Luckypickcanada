@@ -16,7 +16,6 @@ on:
       - '.specify/features/035-updater-scheduler-reliability/**'
       - '.specify/features/036-updater-scheduler-cutover/**'
       - '.specify/feature.json'
-      - 'PR_SUMMARY.md'
   push:
     branches: [main]
     paths:
