@@ -98,7 +98,7 @@ run_verify() {
     fi
   done
   # Clear trusted workflow metadata; fixtures must opt in explicitly via KEY=VALUE arguments.
-  env SPEC_KIT_BASE_REF= GITHUB_BASE_REF= GITHUB_ACTIONS= SPEC_KIT_PR_AUTHOR= SPEC_KIT_PR_BRANCH= "$@" bash "$VERIFY_SCRIPT" "$root"
+  env SPEC_KIT_BASE_REF= GITHUB_BASE_REF= GITHUB_ACTIONS= GITHUB_HEAD_REF= SPEC_KIT_PR_AUTHOR= SPEC_KIT_PR_BRANCH= "$@" bash "$VERIFY_SCRIPT" "$root"
 }
 
 # Reproduce the parent environment of a Dependabot-triggered GitHub Actions run.
@@ -441,11 +441,27 @@ git -C "$root" checkout -b auto/docs-refresh >/dev/null
 write_docs_refresh_change "$root"
 automation_commit "$root" "docs: update upstream documentation snapshots"
 expect_failure "automation change without forwarded branch evidence" "$root" "$AUTOMATION_AUTHOR"
-if ! grep -Fq "not an established automation branch" "$TEST_ROOT/output.log"; then
+if ! grep -Fq "was not forwarded through SPEC_KIT_PR_BRANCH" "$TEST_ROOT/output.log"; then
   cat "$TEST_ROOT/output.log" >&2
   fail "missing branch evidence should be reported as the exemption blocker"
 fi
 echo "PASS: missing branch evidence is reported as the exemption blocker"
+
+# A GitHub Actions runner exports GITHUB_HEAD_REF for every pull_request run, so
+# an ambient value must never stand in for the forwarded SPEC_KIT_PR_BRANCH.
+# This fixture is complete apart from the forwarded branch and would be exempted
+# if the gate fell back to the ambient value.
+root="$TEST_ROOT/automation-ambient-head-ref"
+setup_repo "$root"
+git -C "$root" checkout -b auto/docs-refresh >/dev/null
+write_docs_refresh_change "$root"
+automation_commit "$root" "docs: update upstream documentation snapshots"
+expect_failure "automation change with only an ambient GITHUB_HEAD_REF" "$root" "$AUTOMATION_AUTHOR" "GITHUB_HEAD_REF=auto/docs-refresh"
+if ! grep -Fq "was not forwarded through SPEC_KIT_PR_BRANCH" "$TEST_ROOT/output.log"; then
+  cat "$TEST_ROOT/output.log" >&2
+  fail "an ambient GITHUB_HEAD_REF must not satisfy the forwarded branch requirement"
+fi
+echo "PASS: an ambient GITHUB_HEAD_REF does not satisfy the forwarded branch requirement"
 
 root="$TEST_ROOT/automation-unexpected-branch"
 setup_repo "$root"

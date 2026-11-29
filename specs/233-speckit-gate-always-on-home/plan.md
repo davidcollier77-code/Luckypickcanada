@@ -83,3 +83,19 @@ The check is additive: nothing else depends on it, and the scheduler job still r
 its own copy of the gate. Reverting the two workflow edits and the contract
 assertions restores the previous behaviour exactly; the gate script itself is
 untouched, so no verification logic changes either way.
+
+## Review revision — branch evidence must be forwarded, not ambient (2026-11-29)
+
+- The review of #2069 showed `trusted_automation_exemption` resolving the branch as
+  `local branch="${SPEC_KIT_PR_BRANCH:-${GITHUB_HEAD_REF:-}}"`, while the author check reads only
+  `${SPEC_KIT_PR_AUTHOR:-}`. FR-004 asks for the *forwarded* author and branch, so the silent fallback
+  was a contract deviation, and it was also a real fail-open surface: a runner exports `GITHUB_HEAD_REF`
+  on every `pull_request` run, and `run_verify` cleared `SPEC_KIT_PR_BRANCH` but not `GITHUB_HEAD_REF`,
+  so a fixture that omits branch evidence could inherit the ambient value and grant the exemption that
+  the suite requires to fail whenever it runs from an automation-shaped branch.
+- Repair: the gate reads `SPEC_KIT_PR_BRANCH` only and fails closed with
+  "the head branch was not forwarded through SPEC_KIT_PR_BRANCH" when it is absent; the harness clears
+  `GITHUB_HEAD_REF` beside the other trusted values; a new `automation-ambient-head-ref` fixture proves
+  an ambient `GITHUB_HEAD_REF` cannot satisfy the requirement.
+- Unchanged: the five agreement signals, the per-branch path scopes, the bot author plus web-flow
+  committer provenance checks and the Dependabot exemption.

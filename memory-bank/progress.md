@@ -1119,3 +1119,10 @@ This file is a concise record of meaningful completed work, not a chronological 
 - Corrected the PR's QA scope declaration (`file_purposes` as path/purpose objects) and its governance reporting (values on the label line), both of which the checker had rejected.
 - Verification: 40/40 focused Vitest, `tsc --noEmit` exit 0, clean `next build --webpack`, `du -sb .next public` 426,708,836 bytes (406.94 MiB), below 495 MiB.
 - Not verified: the full unit suite, the PR Playwright shards and physical-GPU smoothness.
+
+## 2026-11-29 — Spec 233: automation branch evidence must be forwarded (review fix)
+
+- The review comment on PR #2069 was valid. `trusted_automation_exemption` resolved its branch as `${SPEC_KIT_PR_BRANCH:-${GITHUB_HEAD_REF:-}}` while the author check reads only the forwarded variable, so the branch half of FR-004's forwarded-evidence requirement could be met by an ambient value.
+- It was not cosmetic: GitHub Actions exports `GITHUB_HEAD_REF` on every `pull_request` run, and `run_verify` cleared `SPEC_KIT_PR_BRANCH` but not `GITHUB_HEAD_REF`, so a fixture that omits branch evidence could inherit an ambient automation branch and pass the exemption the suite requires to fail.
+- Repair: the gate reads `SPEC_KIT_PR_BRANCH` only and fails closed with "the head branch was not forwarded through SPEC_KIT_PR_BRANCH"; the harness clears `GITHUB_HEAD_REF` beside the other trusted values; a new `automation-ambient-head-ref` fixture pins the behaviour, and it fails when the old fallback is restored.
+- Verification: `bash scripts/test-verify-speckit-task.sh` 49 PASS (exit 0) with the repair, exit 1 with the fallback restored; `bash -n` clean on both scripts.

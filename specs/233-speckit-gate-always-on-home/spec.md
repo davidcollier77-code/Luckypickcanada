@@ -40,7 +40,11 @@ removing it without a replacement would leave the gate with no always-on home.
   `github-actions[bot]` (scheduled documentation refresh, DevSkim ledger update,
   Spec Kit updater) are exempted inside the gate, which always runs and reports
   the verified exemption instead of being skipped. The exemption requires the
-  forwarded author and branch, a non-empty committed change set whose every path
+  author and branch the workflow forwards as `SPEC_KIT_PR_AUTHOR` and
+  `SPEC_KIT_PR_BRANCH`; neither may be satisfied by an ambient variable (a
+  runner exports `GITHUB_HEAD_REF` on every pull-request run), the exemption
+  fails closed when either forwarded value is absent, and it also requires a
+  non-empty committed change set whose every path
   belongs to that branch's verified scope, and the GitHub Actions bot author plus
   GitHub web-flow committer on every commit. Dependabot pull requests keep the
   gate's existing proven maintenance exemption.

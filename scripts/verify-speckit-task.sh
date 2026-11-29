@@ -239,9 +239,11 @@ dependabot_maintenance_exemption() {
 #   3. the committed change set is non-empty, and every path is inside the scope
 #      of the automation branch that produced it - the three scopes below are
 #      the paths those workflows actually commit;
-#   4. the head branch (SPEC_KIT_PR_BRANCH) is one of the established automation
-#      branches, and it selects which path scope applies. Branch identity is
-#      additional evidence and never sufficient on its own;
+#   4. the head branch forwarded as SPEC_KIT_PR_BRANCH is one of the established
+#      automation branches, and it selects which path scope applies. Branch
+#      identity is additional evidence and never sufficient on its own, and it
+#      is read only from that forwarded value: no ambient variable such as
+#      GITHUB_HEAD_REF can stand in for it;
 #   5. every commit in the change set is authored by the GitHub Actions bot
 #      address and committed by GitHub web-flow, which a hand-written commit
 #      cannot claim.
@@ -298,10 +300,18 @@ trusted_automation_exemption() {
     AUTOMATION_EXEMPTION_BLOCKER="the committed change set is empty"
     return 1
   fi
-  local branch="${SPEC_KIT_PR_BRANCH:-${GITHUB_HEAD_REF:-}}"
+  # Only the value the workflow forwards is trusted. A runner exports
+  # GITHUB_HEAD_REF for every pull_request run, so falling back to it would let
+  # an ambient variable satisfy the branch requirement that FR-004 places on
+  # the forwarded value, and the regression fixtures would inherit it too.
+  local branch="${SPEC_KIT_PR_BRANCH:-}"
   local scope
+  if [[ -z "$branch" ]]; then
+    AUTOMATION_EXEMPTION_BLOCKER="the head branch was not forwarded through SPEC_KIT_PR_BRANCH; the automation exemption requires that trusted branch evidence"
+    return 1
+  fi
   if ! scope="$(automation_branch_scope "$branch")"; then
-    AUTOMATION_EXEMPTION_BLOCKER="the head branch is not an established automation branch: ${branch:-<not forwarded>}"
+    AUTOMATION_EXEMPTION_BLOCKER="the head branch is not an established automation branch: $branch"
     return 1
   fi
   local path
