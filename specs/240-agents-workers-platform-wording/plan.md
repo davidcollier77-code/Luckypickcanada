@@ -67,7 +67,7 @@ records are untouched.
 | What does the repository actually deploy? | `.github/workflows/deploy-open-next.yml` runs `wrangler deploy --config ./wrangler.jsonc`; `package.json` uses `opennextjs-cloudflare deploy`; `wrangler.jsonc` names `.open-next/worker.js`, the `ASSETS` binding and both custom domains. No Pages deployment exists. |
 | Where does `AGENTS.md` state the platform? | Exactly two places: the shared project-and-platform bullet and Freebuff implementation rule 4. |
 | Does any check pin the old wording? | No. The governance suite pins required sentences, section structure, the 200-line limit, the protection workflow and CODEOWNERS, not the platform sentence. |
-| Does any other live document repeat it? | Only `memory-bank/projectBrief.md` and `memory-bank/techContext.md` (two statements). `docs/`, `.freebuff/` and the workflows do not. |
+| Does any other live document repeat it? | `memory-bank/projectBrief.md` and `memory-bank/techContext.md` carry three statements, corrected here; `docs/`, `.freebuff/` and the workflows carry none. Three live statements outside this PR's paths are named in `spec.md` and deferred to T017: `.specify/memory/constitution.md`, `.amazonq/rules/memory-bank/tech.md` and `.amazonq/rules/memory-bank/structure.md`. |
 | Does the change fit the governance classifier? | Yes: `AGENTS.md`, `memory-bank/*.md`, `specs/<feature>/(spec|plan|tasks).md` and `.specify/feature.json` are all accepted in dedicated-governance mode. |
 
 ## Phase 1: Design
