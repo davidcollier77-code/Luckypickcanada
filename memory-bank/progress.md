@@ -1,3 +1,9 @@
+## 2026-11-29 — Test teardown cleanup for the shared countdown (Spec 239)
+
+- Diagnosed the intermittent Vitest failure in which every test passed and the run still exited 1 with unhandled errors from `components/daily-reset-countdown.js`. The shared store clears its timer only on the last unsubscribe, React Testing Library auto-cleanup was inactive because the project keeps `globals: false`, and the preview test never unmounted its tree, so a tick could fire after jsdom was torn down and React DOM read a deleted `window`.
+- Repaired the harness rather than the shipped store: `vitest.setup.mts` registers `afterEach(() => cleanup())`, and the preview file gained a regression test that fails without that hook. `components/daily-reset-countdown.js` is unchanged.
+- Evidence: 25 isolated preview runs and 6 full-suite runs were green before the change (a race, not a deterministic failure); after it, 114 files / 1,304 tests pass with no unhandled errors.
+
 ## 2026-11-29 — Immutable Actions references (Spec 236)
 
 - Pinned the last four mutable workflow references: `actions/checkout` and `actions/setup-node` in `refresh-docs.yml`, `actions/cache` and `actions/upload-artifact` in `visual-qa.yml`. Each SHA was verified as the commit its current release tag resolves to, so no action version moved.
