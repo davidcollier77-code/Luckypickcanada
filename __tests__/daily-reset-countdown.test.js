@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -76,5 +76,106 @@ describe('shared daily-reset clock', () => {
     expect(store).toContain('1000 - (Date.now() % 1000)');
     expect(store).not.toContain('setInterval');
     expect(store.match(/setTimeout/g)).toHaveLength(1);
+  });
+});
+
+describe('shared countdown timer re-arm', () => {
+  /**
+   * Drives the store's own timer functions through a queue, so a task the
+   * browser already queued can be run even after `clearTimeout`, which cannot
+   * cancel it in a real browser either.
+   */
+  const createTimerHarness = () => {
+    const queue = new Map();
+    let nextId = 1;
+
+    vi.stubGlobal('window', {
+      setTimeout: (fn) => {
+        const id = nextId++;
+        queue.set(id, fn);
+        return id;
+      },
+      clearTimeout: (id) => {
+        queue.delete(id);
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    vi.stubGlobal('document', {
+      visibilityState: 'visible',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+
+    return {
+      queue,
+      fireQueued(id) {
+        const task = queue.get(id);
+        if (!task) throw new Error(`no queued timer task ${id}`);
+        queue.delete(id);
+        return task();
+      },
+    };
+  };
+
+  let timers;
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.unstubAllGlobals();
+    timers = createTimerHarness();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('keeps exactly one timer when a listener subscribes a new consumer during a tick', async () => {
+    const store = await import('../components/daily-reset-countdown.js');
+    let subscribedSecond = false;
+
+    store.subscribe(() => {
+      if (subscribedSecond) return;
+      subscribedSecond = true;
+      store.subscribe(() => {});
+    });
+
+    timers.fireQueued([...timers.queue.keys()][0]);
+
+    expect(timers.queue.size).toBe(1);
+  });
+
+  it('ignores a callback whose timer was superseded after the browser queued it', async () => {
+    const store = await import('../components/daily-reset-countdown.js');
+    const listener = () => {};
+    const unsubscribe = store.subscribe(listener);
+
+    const supersededId = [...timers.queue.keys()][0];
+    const supersededTask = timers.queue.get(supersededId);
+
+    // `clearTimeout` cannot cancel a task that is already queued, so the last
+    // subscriber leaving and a new one arriving can both happen before it runs.
+    unsubscribe();
+    store.subscribe(listener);
+    expect(timers.queue.size).toBe(1);
+
+    supersededTask();
+
+    expect(timers.queue.size).toBe(1);
+    expect([...timers.queue.keys()]).not.toContain(supersededId);
+  });
+
+  it('stays armed when a listener throws', async () => {
+    const store = await import('../components/daily-reset-countdown.js');
+
+    store.subscribe(() => {
+      throw new Error('listener failed');
+    });
+
+    const id = [...timers.queue.keys()][0];
+
+    expect(() => timers.fireQueued(id)).toThrow('listener failed');
+    expect(timers.queue.size).toBe(1);
   });
 });

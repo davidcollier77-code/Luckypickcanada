@@ -1,3 +1,16 @@
+# Active Context — Countdown timer re-arm hardening (Spec 235, 2026-11-29)
+
+## Current Task — Keep the shared countdown armed and single-timer after review findings
+
+- **Trigger:** review `6102646208` (Graphite) on the merged #2070, at `components/daily-reset-countdown.js:39` and `tests/visual/crystal-ball-daily-limit.spec.ts:357`, plus Pullfrog's inline comment on the same callback.
+- **What reproduces, and what does not.** A queue-driven simulation of the merged logic showed the review's stated mechanism — a second timer armed by a consumer that subscribes during `notify()` — does not occur: `subscribe()` only schedules on the 0 → 1 transition and the outer `scheduleTick()` is absorbed by its guard, leaving exactly **1** pending timer. Two other paths in the same callback do break the one-timer invariant: a callback the browser already queued still runs after the last subscriber leaves and a new one arrives, nulling the newer handle and arming a second chain (**2** pending timers); and a listener that throws skips the re-arm entirely (**0** timers with a live listener), which the previous `setInterval` could not do.
+- **Repair:** the callback captures its own id and returns early when it is no longer the tracked timer, and `notify()` plus the re-arm run in `try/finally` so a throwing listener cannot disarm the chain. One `setTimeout`, whole-second alignment, one snapshot and the `focus`/`pageshow`/`visibilitychange` wake-ups are unchanged.
+- **Coverage:** `__tests__/daily-reset-countdown.test.js` now drives the store's real timer functions through a queue and asserts one pending timer in all three scenarios; the static one-`setTimeout` assertion still holds. `subscribe` is exported for that test.
+- **Spec finding:** the countdown spec already fires its three per-page reads in one `Promise.all`; the residual inter-page skew is real but absorbed by the unchanged ≤ 2 s cross-page tolerance, so only a clarifying comment was added — no behaviour, tolerance or assertion changed.
+- **Post-submission review (2026-11-29):** Graphite's test-isolation finding did not reproduce — a probe showed a stub left by a throwing test does not reach the next test body, because `beforeEach` restores globals first — but the harness moved into `beforeEach` with an `afterEach` teardown as hardening. The DevSkim DS172411 `notice` on the new `setTimeout` is now dispositioned inline with the repository's established pattern (39 other call sites), because the delay is a number; the rule itself is untouched.
+
+---
+
 # Active Context — Visual QA shard 2 retry-only test repairs (Spec 234, 2026-11-29)
 
 ## Current Task — Repair the five tests that passed only on retry

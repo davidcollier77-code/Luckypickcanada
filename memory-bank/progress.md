@@ -1,3 +1,9 @@
+## 2026-11-29 — Countdown timer re-arm hardening (Spec 235)
+
+- Review 6102646208 on the merged #2070 raised the shared countdown's re-arm window. A queue-driven simulation showed the reported subscriber-during-`notify()` duplicate does not occur, but a superseded callback the browser already queued could leave two live timers, and a throwing listener could leave none at all.
+- The callback now ignores a superseded id and re-arms in `try/finally`, so the one-timer invariant and the clock's continuity hold through both paths. The unit suite drives the real timer queue and asserts exactly one pending timer in all three scenarios, and the countdown spec gained a comment about the residual inter-page skew its unchanged tolerance absorbs.
+- Post-submission review: the reported test-isolation defect did not reproduce (a throwing test's globals are restored before the next test body), though the harness now also tears down in `afterEach`; the DevSkim DS172411 notice on the new `setTimeout` is dispositioned inline with the repository's 39 existing call sites rather than leaving a false-positive warning open.
+
 ## 2026-11-29 — Visual QA shard 2 retry-only test repairs (Spec 234)
 
 - Shard 2 of run 46209872947 passed only with `5 flaky / 163 passed`. Each first-attempt failure was repaired at its own cause rather than by loosening a tolerance: the countdown spec now samples a fresh frame against the clock of the page that renders it (same 3 s and 2 s bounds), the Suggestion Box artifact is a bounded clip capture instead of an unbounded stability wait on a section containing Turnstile, the skip link waits for its own 160 ms transition to finish, the Crystal Ball flash is read from a recorded phase sequence rather than a transient class poll, and the pagination test asserts bounded forward paging to the province total instead of a fixed card count per scroll.

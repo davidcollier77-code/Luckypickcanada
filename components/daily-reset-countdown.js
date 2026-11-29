@@ -32,11 +32,25 @@ function notify() {
 function scheduleTick() {
   if (timeoutId !== null || listeners.size === 0) return;
 
-  timeoutId = window.setTimeout(() => {
+  // The delay is a number derived from `Date.now()`, never a string and never
+  // data from a request, so it cannot carry injectable code. DS172411 is
+  // dispositioned at the call site the way the rest of this repository does it.
+  const id = /* DevSkim: ignore DS172411 */ window.setTimeout(() => {
+    // `clearTimeout` cannot cancel a task the browser has already queued, so a
+    // callback can still run after its timer was superseded. It must not clear
+    // the newer handle, and it must not arm a second chain.
+    if (timeoutId !== id) return;
+
     timeoutId = null;
-    notify();
-    scheduleTick();
+    try {
+      notify();
+    } finally {
+      // A listener that throws must not leave the shared clock disarmed.
+      scheduleTick();
+    }
   }, 1000 - (Date.now() % 1000));
+
+  timeoutId = id;
 }
 
 function handleWake() {
@@ -47,7 +61,14 @@ function handleVisibilityChange() {
   if (document.visibilityState === 'visible') handleWake();
 }
 
-function subscribe(listener) {
+/**
+ * Registers a listener and returns its unsubscribe function. Exported so the
+ * shared timer contract can be exercised directly by the unit suite.
+ *
+ * @param {() => void} listener
+ * @returns {() => void}
+ */
+export function subscribe(listener) {
   listeners.add(listener);
 
   if (listeners.size === 1) {
