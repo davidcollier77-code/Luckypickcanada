@@ -8,7 +8,7 @@
 
 - [X] T001 Confirm the deployed platform: `deploy-open-next.yml` runs `wrangler deploy --config ./wrangler.jsonc`, `package.json` runs `opennextjs-cloudflare deploy`, and `wrangler.jsonc` names `.open-next/worker.js`, the `ASSETS` binding and both custom domains.
 - [X] T002 Confirm no Pages build or Pages deployment exists in any workflow, script or configuration.
-- [X] T003 Locate every Pages statement: two in `AGENTS.md` and three in the Memory Bank, all corrected here; three live statements outside this PR's paths are named and deferred to T017; the rest are historical `specs/` records.
+- [X] T003 Locate every Pages statement: two in `AGENTS.md` and three in the Memory Bank, all corrected here; four live references outside this PR's paths — three documents and the `components/LuckyGenerator.tsx` header comment — are named and deferred to T017; the rest are historical `specs/` records.
 - [X] T004 Confirm no test or checker pins the Pages sentence, and that `AGENTS.md` is 184 lines against a 200-line limit.
 
 ## Phase 2: User Story 1 — correct the governance statements (P1)
@@ -37,7 +37,7 @@
 
 ## Phase 6: Recorded follow-up (not part of this PR)
 
-- [ ] T017 Correct the live "Pages/Workers" statements outside this PR's nine paths: `.specify/memory/constitution.md`, `.amazonq/rules/memory-bank/tech.md` and `.amazonq/rules/memory-bank/structure.md`. Filed as its own authorized task — the constitution is protected governance — so these statements are named in `spec.md` and left unchanged here.
+- [ ] T017 Correct the live "Pages" statements outside this PR's nine paths: `.specify/memory/constitution.md`, `.amazonq/rules/memory-bank/tech.md`, `.amazonq/rules/memory-bank/structure.md` and the `components/LuckyGenerator.tsx` header comment ("Deployed on Cloudflare Pages (Next.js + Tailwind)"). Filed as its own authorized task — the constitution is protected governance and the component is application source — so these references are named in `spec.md` and left unchanged here.
 
 ## Dependencies and order
 

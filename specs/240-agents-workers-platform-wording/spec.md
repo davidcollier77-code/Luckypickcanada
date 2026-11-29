@@ -102,18 +102,21 @@ unrelated-path fixture; confirm it classifies this PR as dedicated and refuses t
   platform sentence. Verified by search before editing.
 - **Line limit.** The document is 184 lines; both edits replace one line with one line, so the
   limit is unaffected.
-- **Other platform documentation.** `docs/`, `.freebuff/` and the workflows contain no Pages
-  statement. Three live statements sit outside this PR's approved scope and are named here
-  rather than omitted: `.specify/memory/constitution.md` ("deployed on Cloudflare Pages/Workers
-  using OpenNext"), `.amazonq/rules/memory-bank/tech.md` ("Cloudflare Pages/Workers — primary
-  hosting platform") and `.amazonq/rules/memory-bank/structure.md` (labels `wrangler.jsonc` a
-  "Cloudflare Workers/Pages configuration").
-- **Recorded follow-up (not this PR).** Correcting those three statements is a separate task:
-  the constitution is protected governance that needs its own authorization, and `.amazonq/` is
-  outside the nine paths this PR declares. They are named so this inventory is complete, and
-  left unchanged so this PR stays a single dedicated governance change. The remaining
-  references are historical `specs/` records, which describe what was true when written, and
-  the two Memory Bank files this feature corrects.
+- **Other platform documentation and source comments.** `docs/`, `.freebuff/` and the workflows
+  contain no Pages statement. Four live references sit outside this PR's approved scope and are
+  named here rather than omitted: `.specify/memory/constitution.md` ("deployed on Cloudflare
+  Pages/Workers using OpenNext"), `.amazonq/rules/memory-bank/tech.md` ("Cloudflare
+  Pages/Workers — primary hosting platform"), `.amazonq/rules/memory-bank/structure.md` (labels
+  `wrangler.jsonc` a "Cloudflare Workers/Pages configuration") and the
+  `components/LuckyGenerator.tsx` header comment ("Deployed on Cloudflare Pages (Next.js +
+  Tailwind)").
+- **Recorded follow-up (not this PR).** Correcting those four references is a separate task:
+  the constitution is protected governance that needs its own authorization, `.amazonq/` is
+  outside the nine paths this PR declares, and the component is application source this
+  scope-limited PR must not edit. They are named so this inventory is complete, and left
+  unchanged so this PR stays a single dedicated governance change. The remaining references are
+  historical `specs/` records, which describe what was true when written, and the two Memory
+  Bank files this feature corrects.
 - **The protected-file gate.** `AGENTS.md` is protected by `CODEOWNERS`, the
   `protected-files.yml` workflow and the Agent MD protection classifier. All three still apply;
   the change does not touch any of them.
