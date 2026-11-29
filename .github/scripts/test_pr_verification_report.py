@@ -1072,6 +1072,61 @@ class GovernanceTests(unittest.TestCase):
         result = category(report.build_report(evidence()), "governance")
         self.assertEqual(result["status"], "PASSED")
 
+    def test_lookalike_task_group_and_multiline_library_table_pass(self):
+        pr = evidence()["pull_request"]
+        pr["body"] = body().replace(
+            "## Purpose\nThis change aligns the verification report.\n",
+            "## Purpose\nThis change aligns the verification report.\n\n"
+            "**Task groups selected** (`.freebuff/`):\n"
+            "- `.freebuff/deep-dive.md` — explanatory task-group context.\n",
+        ).replace(
+            "**Library documents consulted:** "
+            "`.docs/testing/_google_eng-practices.md` — review guidance.",
+            "**Library documents consulted:**\n\n"
+            "| Document | Verdict | Reason |\n"
+            "| --- | --- | --- |\n"
+            "| None | — | No `.docs/` reference was needed. |",
+        )
+        result = category(
+            report.build_report(evidence(pull_request=pr)), "governance"
+        )
+        self.assertEqual(result["status"], "PASSED")
+        details = "\n".join(result["details"])
+        self.assertIn("`.freebuff/testing.md`", details)
+        self.assertIn("`.freebuff/ci.md`", details)
+        self.assertNotIn("`.freebuff/deep-dive.md`", details)
+        self.assertIn("| None |", details)
+
+    def test_empty_library_block_stops_before_the_next_governance_field(self):
+        pr = evidence()["pull_request"]
+        pr["body"] = body().replace(
+            "**Library documents consulted:** "
+            "`.docs/testing/_google_eng-practices.md` — review guidance.",
+            "**Library documents consulted:**\n\n"
+            "**Memory Bank:** `memory-bank/projectBrief.md` was read.",
+        )
+        result = category(
+            report.build_report(evidence(pull_request=pr)), "governance"
+        )
+        self.assertEqual(result["status"], "FAILED")
+        self.assertTrue(
+            any("Library documents consulted" in item for item in result["attention"])
+        )
+
+    def test_label_parser_accepts_supported_markdown_delimiters(self):
+        self.assertEqual(
+            report._label_value("- **Task groups selected:** group one", "Task groups selected"),
+            "group one",
+        )
+        self.assertEqual(
+            report._label_value("> **Task groups selected**: group two", "Task groups selected"),
+            "group two",
+        )
+        self.assertEqual(
+            report._label_value("__Task groups selected:__ group three", "Task groups selected"),
+            "group three",
+        )
+
     def test_missing_spec_kit_reporting_fails(self):
         pr = evidence()["pull_request"]
         pr["body"] = body(governance=False)
