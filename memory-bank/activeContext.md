@@ -1,3 +1,15 @@
+# Active Context — Immutable Actions references (Spec 236, 2026-11-29)
+
+## Current Task — Pin the last mutable workflow references and fix stale release comments
+
+- **Turnstile CSP question, answered without a change.** Production was exercised in a real Chromium session (`.agents/skills/playwright-cli`, production origin, CSP-violation collector installed before load). `hagen.challenges.cloudflare.com` and `brunhild.challenges.cloudflare.com` were **never contacted**: the only Cloudflare resources were `turnstile/v0/api.js` (script) and the `cdn-cgi/challenge-platform/.../new/normal` frame document. The single CSP violation in the console quotes **Cloudflare's own** `content-security-policy` on that frame (`connect-src 'self' https://hagen… https://brunhild…`), blocking a `data:,` fetch inside Cloudflare's sandboxed document; the site's own document recorded **zero** violations, and the served header is byte-identical to `next.config.mjs`. No hostname was added to any directive.
+- **Automation limitation, recorded honestly.** The headless run could not obtain a Turnstile token: Cloudflare's attestation endpoint returned **401** and the widget stayed on "Security check loading". That is Turnstile declining an automated browser, not a CSP block — nothing the site's policy refused. A human browser session had previously reached "Security check verified." with the submit enabled.
+- **Actions audit.** All 14 workflow files were enumerated. Four mutable references remained: `actions/checkout@v4` and `actions/setup-node@v6` in `refresh-docs.yml`, `actions/cache@v6` and `actions/upload-artifact@v7.0.2` in `visual-qa.yml`. Their release tags resolve to `11d5960a…`, `24997072…`, `55cc8345…` and `cf430e03…`; pinning moved no version.
+- **Stale comments.** The two `pnpm/action-setup` references in `deploy-updater-scheduler.yml` carried `# v4.0.0`, but their SHA `73e46992…` is the commit of the annotated, signed `v6.1.1` tag (tag object `9bbca1e9…`), which the other three workflows already label correctly. Only the labels were wrong.
+- **Boundaries.** `pullfrog.yml`, `.amazonq/` and Graphite stay untouched; no trigger, permission, condition or step changed; one caching guard assertion was updated rather than removed so the cache contract stays covered.
+
+---
+
 # Active Context — Countdown timer re-arm hardening (Spec 235, 2026-11-29)
 
 ## Current Task — Keep the shared countdown armed and single-timer after review findings

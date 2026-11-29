@@ -549,7 +549,11 @@ describe('visual QA workflow wiring', () => {
   it('caches Chromium under a Playwright-version and OS key', () => {
     const cacheStep = stepBlock('Restore cached Playwright Chromium');
     expect(cacheStep).not.toBeNull();
-    expect(cacheStep).toContain('uses: actions/cache@v6');
+    // The cache action is pinned to an immutable commit; the trailing comment
+    // names the release that commit belongs to (v6.1.0).
+    expect(cacheStep).toContain(
+      'uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0',
+    );
     expect(cacheStep).toContain('path: ~/.cache/ms-playwright');
     expect(cacheStep).toContain(
       'key: playwright-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}',

@@ -1,3 +1,10 @@
+## 2026-11-29 — Immutable Actions references (Spec 236)
+
+- Pinned the last four mutable workflow references: `actions/checkout` and `actions/setup-node` in `refresh-docs.yml`, `actions/cache` and `actions/upload-artifact` in `visual-qa.yml`. Each SHA was verified as the commit its current release tag resolves to, so no action version moved.
+- Corrected two `pnpm/action-setup` labels in `deploy-updater-scheduler.yml` from `v4.0.0` to `v6.1.1`; the SHA was already the `v6.1.1` commit, and `v4.0.0` is a different commit entirely.
+- Verified in production that Turnstile needs no CSP change: hagen and brunhild are never contacted, and the only logged violation quotes Cloudflare's own frame policy refusing a `data:,` fetch inside its sandbox. Subsequent headless runs cannot obtain a token because Cloudflare's attestation endpoint answers 401 to an automated browser.
+- `pullfrog.yml`, the Amazon Q configuration and Graphite were excluded from every change, including their mutable references, by owner instruction.
+
 ## 2026-11-29 — Countdown timer re-arm hardening (Spec 235)
 
 - Review 6102646208 on the merged #2070 raised the shared countdown's re-arm window. A queue-driven simulation showed the reported subscriber-during-`notify()` duplicate does not occur, but a superseded callback the browser already queued could leave two live timers, and a throwing listener could leave none at all.
