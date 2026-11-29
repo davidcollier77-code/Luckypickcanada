@@ -659,11 +659,23 @@ A separate `/websites/threejs_llms_txt` source now points to `https://threejs.or
 
 Eight direct dependencies moved to their current patch/minor release: `@neondatabase/serverless` 1.2.2, `@upstash/redis` 1.41.1, `dompurify` 3.5.0, `sharp` 0.35.6, `vitest` 5.1.2, `@types/node` 26.6.11, `resend` 6.41.0 and `@stripe/stripe-js` 10.4.0. OSV returned no advisory for any of the 16 old/new version queries, no version moved backwards, and the lockfile's only non-peer-suffix churn is `@vitest/mocker`/`@vitest/spy` 5.1.2, `sharp`'s `@img/*` platform packages and one `semver@7.8.5` that `@vitest/mocker` 5.1.2 no longer needs.
 
-Three things are now established and still need an owner decision:
+Three things were established here; the owner decided them on 2026-11-29 (see the decisions section below):
 
 - **Sentry is genuinely unused.** `@sentry/nextjs` has no config file, no `instrumentation*`, no import, no `withSentryConfig()` in `next.config.mjs`, no `SENTRY_*` variable and no upload step. Options are removal or a real integration (DSN, wrapper, instrumentation, source maps, privacy review); neither is done.
 - **The lint toolchain is inert.** There is no ESLint/Stylelint/Prettier/lint-staged configuration at any depth, no lint script, no `.husky/` directory and no CI lint step; `pre_commit_hook.sh` only echoes. `eslint-plugin-react` 7.37.5 also declares `eslint ≤ ^9.7` against the installed ESLint 10. Either adopt one real configuration or prune the toolchain — do not add a workflow with no configuration.
 - **No dependency-monitoring blind spot reproduced.** Dependabot covers npm and GitHub Actions weekly with grouped security and minor/patch updates, has 0 open alerts, and its merged history shows both grouped and individual majors landing. The earlier "installed newer than registry latest" observation was transient dist-tag propagation: every target's `latest` now equals its newest stable release.
 
 Major upgrades stay deferred with reasons unchanged: `framer-motion` 13→14 (card-reveal animation surface), `typescript` 5.9→7 (compiler rewrite), `@testing-library/jest-dom` 7→8 (matcher packaging), `dotenv` 17→18 (and it has no source reference at all), plus `actions/checkout` v4→v7 and `actions/setup-node` v6→v7. None has an advisory, each crosses a major boundary, and the repository history records no prior compatibility assessment to re-open.
+
+## Owner decisions after the stack assessment (2026-11-29)
+
+The owner reviewed the technology-stack assessment and set the current direction. These are standing constraints, not proposals:
+
+- **Unused dependencies: removed** (Spec 238). The seventeen declared-but-unused packages, `@sentry/nextjs` and the `axe-core` pair included, are gone; Sentry is not planned for use.
+- **Lint toolchain: leave exactly as it is.** Do not configure, activate, connect or remove ESLint/Stylelint/Prettier/husky/lint-staged.
+- **Framer Motion 14: investigate and prepare**, using the committed visual baselines, with no change to visual identity, artwork or timing, and zero tolerance for baseline churn.
+- **`initOpenNextCloudflareForDev()`: investigate and recommend.** It is genuinely absent; every `getCloudflareContext()` call site has a `process.env` or direct-query fallback, so production and CI are unaffected and the loss is local fidelity (the KV cache path and binding-supplied env never run in `next dev`).
+- **Oracle Pages Function: prove redundancy before removal.** `app/api/oracle/route.js` is the live handler; `functions/api/oracle.js` is unreachable under `wrangler deploy`, but `__tests__/reviewer-retirement.test.ts` asserts its existence and two DevSkim allowlists name it, so removal needs explicit authorization to change that guard.
+- **AGENTS.md Pages-versus-Workers wording: correct it** in a dedicated governance PR.
+- **No axe-core, coverage tools or new scanners; pnpm and TypeScript stay unchanged; everything must remain free to use and maintain.**
 
