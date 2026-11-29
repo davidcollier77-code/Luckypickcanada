@@ -1,0 +1,64 @@
+name: Spec Kit Gate
+
+# Always-on, install-free home for the Spec Kit task-artifact gate.
+#
+# The gate ran only inside `freebuff-verify.sh`, and that script was invoked only
+# by the 30-minute Updater Scheduler verification job and the scheduled Spec Kit
+# updater. A pull request was therefore gated only when it matched the scheduler
+# workflow's path filter, which is why `.specify/feature.json` sat in that
+# filter: it is task state that every agent task edits, not an input to the gate,
+# which resolves the task from the changed spec/plan/tasks artifacts instead.
+#
+# The script needs no dependency install, no TypeScript, no test suite and no
+# build, so the gate can apply to every pull request that targets `main`.
+#
+# The repository's own automation pull requests - the scheduled documentation
+# refresh, the DevSkim ledger update and the Spec Kit updater - carry no
+# feature-development artifacts. They are exempted inside the gate from the
+# forwarded author and branch plus the committed diff and commit provenance, so
+# this check always runs and reports a verified result instead of being skipped.
+# Dependabot pull requests keep the gate's existing proven maintenance exemption.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spec-kit-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify-task-artifacts:
+    name: Spec Kit Task Artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout the pull request head
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The gate compares the committed change set with the base branch and
+          # verifies the provenance of every commit in it, so the checkout keeps
+          # the full history instead of a shallow merge commit. File contents are
+          # not part of that evidence, so their blobs are filtered out of the
+          # clone instead of being downloaded for every commit.
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Verify the task's Spec Kit artifacts
+        env:
+          # GitHub-reported pull request author and branch. These are the only
+          # trusted inputs for the narrow maintenance exemptions; they are never
+          # derived from the pull request title or from commit content.
+          SPEC_KIT_PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          SPEC_KIT_PR_BRANCH: ${{ github.head_ref }}
+        shell: bash
+        run: bash scripts/verify-speckit-task.sh
+
+      - name: Test the gate's own regression suite
+        # The scheduler job that used to be the only caller is path-filtered and
+        # does not cover scripts/, so this is the suite's only pull request home.
+        shell: bash
+        run: bash scripts/test-verify-speckit-task.sh

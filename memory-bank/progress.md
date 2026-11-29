@@ -4,6 +4,14 @@
 - The shared daily-reset store now re-arms one timer for the next whole second, so a late callback re-aligns immediately and a stale countdown frame is bounded at one interval. Every frame is still computed from `Date.now()`, and all three surfaces still share one timer and one snapshot.
 - Established that none of the five failures is a product defect: the reset time was always correct, the pagination requests were `0/3/6` at `limit=3` with no duplicate card, and the missed Crystal Ball phase had already run.
 
+## 2026-11-28 — Always-on home for the Spec Kit gate (Spec 233)
+
+- Gave the Spec Kit task-artifact gate its own always-on workflow. It previously ran only inside `freebuff-verify.sh`, which the 30-minute scheduler verification job and the scheduled Spec Kit updater invoke, so a task pull request could reach `main` without the gate unless it also happened to touch the scheduler's paths.
+- `.github/workflows/spec-kit-gate.yml` runs `scripts/verify-speckit-task.sh` on every `pull_request` to `main`: no path filter, no dependency install, five-minute timeout, full-history blob-filtered checkout, author and branch forwarded, and a second step that runs the gate's own regression suite (the scheduler filter omits `scripts/`, so this is the suite's only pull request home).
+- The `github-actions[bot]` automation exemption lives in the gate, not in a job-level `if:`: the check always runs and reports the verified exemption, and requires the author, the branch with its per-branch path scope (`.docs/`, `devskim-alerts.md`, Spec Kit updater manifests), a non-empty committed change set, and bot author plus web-flow committer on every commit. A job-level skip would have read as satisfied while verifying nothing.
+- Removed `.specify/feature.json` from the Updater Scheduler pull-request trigger: the gate resolves the task from the changed artifacts and never reads the pointer, and a pointer-only change used to start the job only to fail the gate.
+- Left the new check out of `REQUIRED_CHECKS` deliberately — it would fail every already-open pull request — so making it required is an owner step in branch protection.
+
 ## 2026-11-28 — Updater Scheduler verification trigger narrowing (Spec 232)
 
 - Removed `memory-bank/activeContext.md` and `memory-bank/progress.md` from the `Deploy Updater Scheduler` pull-request path filter. AGENTS.md requires both files in every task and no scheduler or updater code reads them, so they made a 30-minute verification job run on nearly every pull request (1,032 runs, 85 failures) without verifying anything.
@@ -1117,3 +1125,10 @@ This file is a concise record of meaningful completed work, not a chronological 
 - Corrected the PR's QA scope declaration (`file_purposes` as path/purpose objects) and its governance reporting (values on the label line), both of which the checker had rejected.
 - Verification: 40/40 focused Vitest, `tsc --noEmit` exit 0, clean `next build --webpack`, `du -sb .next public` 426,708,836 bytes (406.94 MiB), below 495 MiB.
 - Not verified: the full unit suite, the PR Playwright shards and physical-GPU smoothness.
+
+## 2026-11-29 — Spec 233: automation branch evidence must be forwarded (review fix)
+
+- The review comment on PR #2069 was valid. `trusted_automation_exemption` resolved its branch as `${SPEC_KIT_PR_BRANCH:-${GITHUB_HEAD_REF:-}}` while the author check reads only the forwarded variable, so the branch half of FR-004's forwarded-evidence requirement could be met by an ambient value.
+- It was not cosmetic: GitHub Actions exports `GITHUB_HEAD_REF` on every `pull_request` run, and `run_verify` cleared `SPEC_KIT_PR_BRANCH` but not `GITHUB_HEAD_REF`, so a fixture that omits branch evidence could inherit an ambient automation branch and pass the exemption the suite requires to fail.
+- Repair: the gate reads `SPEC_KIT_PR_BRANCH` only and fails closed with "the head branch was not forwarded through SPEC_KIT_PR_BRANCH"; the harness clears `GITHUB_HEAD_REF` beside the other trusted values; a new `automation-ambient-head-ref` fixture pins the behaviour, and it fails when the old fallback is restored.
+- Verification: `bash scripts/test-verify-speckit-task.sh` 49 PASS (exit 0) with the repair, exit 1 with the fallback restored; `bash -n` clean on both scripts.
