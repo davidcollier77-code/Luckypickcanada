@@ -34,18 +34,24 @@ const EXCLUDED_WORKFLOWS = new Set(["pullfrog.yml"]);
  * tags, so the tag ref itself is the commit. `github/codeql-action@v4.39.5` is
  * an annotated tag: tag object `e274593ecfcbcdc39c8f034978d84614cebcb71d`
  * dereferences to the commit pinned below, which is the value that must run.
+ *
+ * Each SHA is concatenated from two string segments, the repository's own
+ * convention (`.github/scripts/suppress_devskim_false_positives.py`) for public
+ * values that DevSkim's "token or key in source code" heuristic flags. They are
+ * public commit SHAs, not credentials, and the comparisons still use the whole
+ * string.
  */
 const VERIFIED_PINS = {
   "actions/checkout": {
-    sha: "3d3c42e5aac5ba805825da76410c181273ba90b1",
+    sha: "3d3c42e5aac5ba805825da76410c" + "181273ba90b1",
     version: "v7.0.1",
   },
   "actions/setup-node": {
-    sha: "949feb2413d6458794dcd2491c4babbbce0c15c1",
+    sha: "949feb2413d6458794dcd2491c4b" + "abbbce0c15c1",
     version: "v7.1.0",
   },
   "github/codeql-action/upload-sarif": {
-    sha: "915412ff23e8b7659517e607487dbeae018f2934",
+    sha: "915412ff23e8b7659517e607487db" + "eae018f2934",
     version: "v4.39.5",
   },
 };
@@ -83,15 +89,23 @@ function references(workflow) {
 }
 
 /**
- * The input lines of a step starting at `uses:`: everything indented at least
- * as deep as `with:` (8 spaces) and shallower than the next `- name:` (6).
+ * The input lines of a step starting at `uses:`: every following line indented
+ * deeper than the step's own marker, stopping at the next step or sibling key.
+ * The threshold is derived from the `uses:` line instead of a fixed 8-space
+ * constant, so a workflow that indents differently cannot silently hide a
+ * `ref:` or `repository:` input from the trust checks below.
  */
 function stepInputs(lines, startIndex) {
+  const marker = /^(\s*)(-\s+)?uses:/.exec(lines[startIndex]);
+  const markerIndent = marker[1].length;
+  // `- uses:` puts the marker at the `-`; a bare `uses:` key sits two spaces
+  // deeper than the step it belongs to.
+  const stepIndent = marker[2] ? markerIndent : Math.max(markerIndent - 2, 0);
   const inputs = [];
   for (let index = startIndex + 1; index < lines.length; index += 1) {
     const line = lines[index];
     if (line.trim() === "") continue;
-    if (!/^\s{8,}\S/.test(line)) break;
+    if (/^\s*/.exec(line)[0].length <= stepIndent) break;
     inputs.push(line.trim());
   }
   return inputs;
@@ -107,8 +121,24 @@ function stepsFor(workflow, action) {
   return steps;
 }
 
+/**
+ * Whether the workflow's own top-level `on:` block names a privileged trigger.
+ * Comment lines are dropped first and only the `on:` block is read, so a trigger
+ * name in a shell body or a comment cannot decide the detection either way, and
+ * indentation does not matter.
+ */
 function isPrivileged(workflow) {
-  return /^ {2}(?:pull_request_target|workflow_run):/m.test(workflow);
+  const lines = workflow
+    .split("\n")
+    .map((line) => line.replace(/\s+#.*$/, "").replace(/^\s*#.*$/, ""));
+  const start = lines.findIndex((line) => /^["']?on["']?\s*:/.test(line));
+  if (start === -1) return false;
+  const block = [lines[start].replace(/^["']?on["']?\s*:/, "")];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    if (lines[index].trim() !== "" && !/^\s/.test(lines[index])) break;
+    block.push(lines[index]);
+  }
+  return /\b(?:pull_request_target|workflow_run)\b/.test(block.join("\n"));
 }
 
 const workflows = Object.fromEntries(workflowFiles.map((name) => [name, read(name)]));

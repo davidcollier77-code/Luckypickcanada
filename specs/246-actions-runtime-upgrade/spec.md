@@ -14,14 +14,14 @@
 
 As the repository owner, I need `actions/checkout` and `actions/setup-node` to run on their current supported runtimes, so that CI is not relying on an action generation whose declared runtime GitHub has already retired, while each reference stays pinned to an immutable commit.
 
-**Why this priority**: `actions/checkout` v4 declares `using: node20` and `actions/setup-node` v6 declares `using: node20`. The Node 20 action runtime was retired on 2026-09-23; the runner now forces Node 24 and emits a deprecation warning for every use. Twenty `actions/checkout` steps and eleven `actions/setup-node` steps run that way today. Upgrading to the releases that declare `using: node24` removes the warning and the retired runtime without changing what the steps do.
+**Why this priority**: `actions/checkout` v4 declares `using: node20` and `actions/setup-node` v6 declares `using: node20`. The Node 20 action runtime was retired on 2026-09-23; the runner now forces Node 24 and emits a deprecation warning for every use. Twenty `actions/checkout` steps and ten `actions/setup-node` steps run that way today. Upgrading to the releases that declare `using: node24` removes the warning and the retired runtime without changing what the steps do.
 
 **Independent Test**: Read every `uses:` line under `.github/workflows`, confirm each `actions/checkout` reference is exactly `3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`, each `actions/setup-node` reference is exactly `949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0`, and each `github/codeql-action/upload-sarif` reference is exactly `915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5`.
 
 **Acceptance Scenarios**:
 
 1. **Given** `.github/workflows`, **When** every `uses:` line is enumerated, **Then** all 20 `actions/checkout` references are `3d3c42e5…` with `# v7.0.1`, all 10 `actions/setup-node` references are `949feb24…` with `# v7.1.0`, and the single `github/codeql-action/upload-sarif` reference is `915412ff…` with `# v4.39.5`.
-2. **Given** the four remaining `actions/checkout` references in `visual-qa.yml` and the two in `devskim.yml` that previously pinned `v4.2.2` or `v4.4.0`, **When** the diff is reviewed, **Then** both former pins resolve to the single v7.0.1 commit, so the repository no longer carries two checkout majors.
+2. **Given** the three remaining `actions/checkout` references in `visual-qa.yml` and the two in `devskim.yml` that previously pinned `v4.2.2` or `v4.4.0`, **When** the diff is reviewed, **Then** both former pins resolve to the single v7.0.1 commit, so the repository no longer carries two checkout majors.
 3. **Given** each upgraded release, **When** its tag is resolved in the official upstream repository, **Then** the pinned value is the commit the tag dereferences to (dereferencing the annotated `github/codeql-action` tag), and no pin moved to a different release than its comment names.
 
 ---
