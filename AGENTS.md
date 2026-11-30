@@ -68,6 +68,17 @@ Use the existing integration and workbench entry points:
 
 Register new experiences through the shared registry and use the existing runtime, readiness and audio systems where applicable. Choose the appropriate renderer; Three.js is not mandatory. Preserve existing cinematic engines when suitable. The development Workbench does not replace Playwright or required QA.
 
+#### Animation and image-delivery standards
+[BOTH — CHATGPT AND FREEBUFF]
+
+- **Framer Motion:** Prefer the existing `framer-motion` dependency for suitable React/DOM UI transitions, reveals and interactions. Check the installed major version and current Motion reference before use; do not add a duplicate package, change the major version or migrate imports without separate owner authorization.
+- **Three.js and GSAP:** Keep Three.js for 3D rendering and preserve GSAP for existing complex timelines and cinematic choreography. Framer Motion does not replace either system.
+- **CSS, Canvas and WebGL:** Use CSS for simple transitions and the existing Canvas 2D/WebGL systems for their established effects. Do not add competing renderers, runtimes or timelines.
+- **Performance and accessibility:** Prefer `transform` and `opacity` where suitable; acceleration depends on the browser, property and device and is not guaranteed. Respect reduced-motion preferences, adaptive quality, lifecycle cleanup and existing fallbacks.
+- **Image delivery:** Use AVIF-first raster delivery with WebP fallback through the existing image pipeline. Preserve image quality, transparency, sizing and source artwork; do not force an unsuitable format or regenerate assets without authorization.
+- **Preservation:** Do not rewrite working animations or change visual identity, artwork, animation timing, audio or image assets unless the owner authorizes the specific change.
+
+
 ### Spec Kit workflow
 
 - Follow the current Spec Kit workflow, command definitions, templates and project constitution for the agent's own environment.

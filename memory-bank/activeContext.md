@@ -1,3 +1,20 @@
+# Active Context — Shared animation and image-delivery standards (Spec 242, 2026-11-30)
+
+## Current Task — Establish one shared visual-development standard
+
+The owner authorized a dedicated governance update so ChatGPT and Freebuff follow the same animation and raster-image delivery conventions.
+
+- **Live dependency baseline checked:** `package.json` declares `framer-motion ^13.1.0` and `gsap ^3.15.1`. This task does not upgrade either package or change import paths.
+- **Animation responsibilities:** Framer Motion is preferred for suitable React/DOM UI animation; Three.js retains 3D rendering; GSAP retains existing complex timelines and cinematic choreography; CSS, Canvas 2D and WebGL keep their suitable existing roles.
+- **Performance and preservation:** guidance prefers suitable transform/opacity animation, does not guarantee hardware acceleration, and retains reduced-motion, adaptive-quality, lifecycle-cleanup and fallback requirements. Existing artwork, visual identity, animation timing, audio and assets remain protected.
+- **Image delivery:** AVIF-first with WebP fallback remains the intended raster strategy, subject to image suitability and preservation of quality, transparency, sizing and source artwork.
+- **Governance placement:** the rule is nested under the 🟢 shared `Graphics and creative work` section and explicitly labelled `[BOTH — CHATGPT AND FREEBUFF]`. The existing governance test is extended to guard the rule.
+- **Scope boundary:** this is documentation and regression-test guidance only. No runtime animation, graphics engine, image asset, baseline, dependency, lockfile, workflow or production setting is changed.
+- **Verification limitation:** the prescribed startup preflight ran, but this ChatGPT session has Node.js 22.16.0 and no pnpm CLI while the project requires Node.js 26.x and pnpm 10.30.3. Node-dependent local tests/builds are not run; no local pass is claimed. GitHub PR checks remain the verification authority.
+- **Governance handoff:** the resulting dedicated PR must remain open and unmerged for the owner. The current `/approve-governance <digest>` comment and the separate protected-file environment approval are owner-controlled gates.
+
+---
+
 # Active Context — Verification-report check run (Spec 241, 2026-11-29)
 
 ## Current Task — Stop cancelling the report run that owns the head check

@@ -146,6 +146,13 @@ describe('compact single-source agent governance', () => {
     expect(section).toContain('do not create another preloader');
     expect(section).toContain('Three.js is not mandatory');
     expect(section).toContain('does not replace Playwright or required QA');
+    expect(section).toContain('[BOTH — CHATGPT AND FREEBUFF]');
+    expect(section).toContain('Framer Motion');
+    expect(section).toContain('Three.js and GSAP');
+    expect(section).toContain('AVIF-first raster delivery with WebP fallback');
+    expect(section).toContain('`transform` and `opacity`');
+    expect(section).toContain('reduced-motion preferences');
+    expect(section).toContain('without separate owner authorization');
   });
 
   it('routes Freebuff task groups from the manifest and preserves its Playwright procedure', () => {

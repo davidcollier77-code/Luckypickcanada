@@ -1181,3 +1181,14 @@ This file is a concise record of meaningful completed work, not a chronological 
 - Verification: `./freebuff-verify.sh` exit 0; `tsc --noEmit` exit 0; full Vitest 114 files / 1303 tests pass; frozen install succeeds; OpenNext build and `wrangler build --config ./wrangler.jsonc` succeed with the Lucky Meter CSS rules present; compiled CSS is byte-identical to a base-manifest build (6 files, 239,175 bytes).
 - Size, same build method on both sides: 426,883,965 bytes (407.11 MiB) before, 419,386,815 bytes (399.96 MiB) after — a 7.14 MiB reduction, because the 17 packages also left `.next/standalone`. The `freebuff-verify.sh` build measured 411,373,568 bytes (392.32 MiB). Both are below the 495 MiB cap.
 - One full-suite run reported three unhandled post-teardown timer errors from `components/daily-reset-countdown.js` via `__tests__/crystal-ball-preview-client.test.jsx`. Two subsequent full runs (post-change manifests and base manifests on the same tree) passed 114/114, and the file passes alone, so it is a pre-existing timing sensitivity, not a dependency effect. It was not repaired here.
+
+
+## 2026-11-30 — Shared animation and image-delivery standards (Spec 242)
+
+- Added a shared `[BOTH — CHATGPT AND FREEBUFF]` subsection under the existing graphics and creative-work requirements in `AGENTS.md`. It defines the appropriate role of Framer Motion, Three.js, GSAP, CSS, Canvas 2D and WebGL; records conditional compositor-friendly animation and reduced-motion/fallback expectations; and retains AVIF-first raster delivery with WebP fallback.
+- The Framer Motion guidance uses the live `package.json` declaration (`^13.1.0`) without upgrading the package, migrating imports or changing existing feature code. GSAP remains on its existing `^3.15.1` declaration.
+- Extended `__tests__/agent-governance-single-source.test.js` to protect the shared classification and key animation, image-delivery and preservation rules. The `AGENTS.md` line-count limit remains enforced by the existing test.
+- Added the Spec 242 specification, plan and task records, moved the active Spec Kit pointer to this feature, and updated the active and durable Memory Bank task records.
+- No application code, dependencies, lockfile, graphics runtime, artwork, audio, image assets, visual baselines, workflow, deployment setting or production resource changed.
+- **Verification not run locally:** startup preflight reported Node.js 22.16.0 and no pnpm CLI; this repository requires Node.js 26.x and pnpm 10.30.3. The focused Vitest test, full verification gate and build/size measurement remain unverified here; no local pass is claimed. The applicable GitHub PR workflows must provide their actual results.
+- The dedicated governance PR remains subject to the owner’s current `/approve-governance <digest>` comment and the separate `protected-file-authorization` environment approval. Neither approval is supplied by the task description or by PR creation.
