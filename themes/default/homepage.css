@@ -533,8 +533,14 @@
   mix-blend-mode: screen;
 }
 
+/* The document canvas keeps the theme's base colour instead of staying
+   transparent. The fixed sky layer still paints above it, so the composition is
+   unchanged — but a transparent canvas is painted white when images are
+   unavailable, in forced-colours mode, and when a contrast checker resolves the
+   backdrop, which made the white and gold text fail WCAG 2.2 AA. Found by the
+   axe audit added in specs/247-axe-accessibility-tooling-cleanup. */
 html:has(.homepage-sky-backdrop) {
-  background: transparent !important;
+  background-color: #02050a !important;
 }
 
 body:has(.homepage-sky-backdrop) {

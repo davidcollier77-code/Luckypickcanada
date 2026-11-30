@@ -1,3 +1,18 @@
+# Active Context — Dormant tooling removal and axe accessibility audit (Spec 247, 2026-11-30)
+
+## Current Task — Prune the unused toolchain and make accessibility auditing automatic
+
+- **Owner authorization supersedes two 2026-11-29 decisions.** The "lint toolchain: leave exactly as it is" and "no axe-core, coverage tools or new scanners" decisions are withdrawn for this scope: the fourteen dormant packages are removed and `@axe-core/playwright` is integrated into the existing Playwright accessibility suite. The superseded wording is annotated in the decisions section of this file.
+- **Removed (14 direct devDependencies):** `cssnano`, `eslint`, `eslint-config-prettier`, `eslint-plugin-jest-dom`, `eslint-plugin-jsx-a11y`, `eslint-plugin-prettier`, `eslint-plugin-react`, `eslint-plugin-react-hooks`, `eslint-plugin-testing-library`, `prettier`, `husky`, `lint-staged`, `stylelint`, `stylelint-config-standard`. None had a configuration file, npm script, workflow step or source import; no such configuration had ever been committed, `core.hooksPath` was unset, and `postcss.config.cjs` never registered cssnano. Regenerating the lockfile removed their exclusive transitive branches: `pnpm-lock.yaml` no longer contains any of the fourteen names, and `eslint@10` is gone.
+- **Added:** `@axe-core/playwright` 4.14.1 (peer `playwright-core@1.65.1`; its `axe-core@4.14.1` dependency resolved normally, not pinned or overridden). `@playwright/test` 1.65.1, `playwright.config.ts`, the shard plan, the committed weights and every visual baseline are untouched, and no workflow was added.
+- **Audit:** `tests/visual/mobile-accessibility.spec.ts` now declares one test per audited route (`/`, `/reveal`, `/crystal-ball`, `/map`, `/about`, `/lucky-meter`), so the existing Visual QA shards scan 18 route/project combinations in the `desktop`, `mobile-390` and `mobile-412` projects with the `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa` tags. Every pre-existing manual assertion is preserved unchanged. Failures name the route, project, rule id, impact, affected targets, axe's failure summary, the rule description and the guidance URL.
+- **One application violation class found and fixed at its source.** axe reported 21 contrast failures on `/` and 1 on `/crystal-ball` because `html:has(.homepage-sky-backdrop)` and `body:has(.homepage-sky-backdrop)` were set to `background: transparent !important`, leaving the document canvas transparent while a fixed sky layer painted the page. The canvas now keeps the theme base colour `#02050a`; the fixed sky layer still paints above it, so nothing changes visually, but images-off, forced-colours and contrast computation see the real backdrop. No rule is disabled and the only exclusion is the documented Turnstile frame (`iframe[src*="challenges.cloudflare.com"]`).
+- **Verification (Node.js 26.13.1, pnpm 10.30.3):** 18/18 axe scans pass across the three projects; `pnpm install --frozen-lockfile` exits 0 with no lockfile change; full Vitest 120 files pass; `tsc --noEmit` exit 0; production build 426,168,320 bytes (406.43 MiB), strictly below the 495 MiB cap.
+- **Automation unchanged:** no workflow, Dependabot entry, security scanner, deployment setting or protected file changed. Because `package.json` differs outside `scripts`, `package-json-scripts-only.mjs` returns `scripts_only=false`, so Visual QA runs for this pull request as required.
+- **Outstanding:** owner review and merge; both Playwright shards, DevSkim, the OpenNext build and the consolidated report run after PR creation.
+
+---
+
 # Active Context — GitHub Actions runtime upgrade (Spec 246, 2026-11-30)
 
 ## Current Task — Move the eligible actions off the retired Node 20 runtime
@@ -765,10 +780,10 @@ Major upgrades stay deferred with reasons unchanged: `framer-motion` 13→14 (ca
 The owner reviewed the technology-stack assessment and set the current direction. These are standing constraints, not proposals:
 
 - **Unused dependencies: removed** (Spec 238). The seventeen declared-but-unused packages, `@sentry/nextjs` and the `axe-core` pair included, are gone; Sentry is not planned for use.
-- **Lint toolchain: leave exactly as it is.** Do not configure, activate, connect or remove ESLint/Stylelint/Prettier/husky/lint-staged.
+- **Lint toolchain: leave exactly as it is.** *Superseded on 2026-11-30 by Spec 247, which removed the fourteen dormant packages and added the axe audit.* Do not configure, activate, connect or remove ESLint/Stylelint/Prettier/husky/lint-staged.
 - **Framer Motion 14: investigate and prepare**, using the committed visual baselines, with no change to visual identity, artwork or timing, and zero tolerance for baseline churn.
 - **`initOpenNextCloudflareForDev()`: investigate and recommend.** It is genuinely absent; every `getCloudflareContext()` call site has a `process.env` or direct-query fallback, so production and CI are unaffected and the loss is local fidelity (the KV cache path and binding-supplied env never run in `next dev`).
 - **Oracle Pages Function: prove redundancy before removal.** `app/api/oracle/route.js` is the live handler; `functions/api/oracle.js` is unreachable under `wrangler deploy`, but `__tests__/reviewer-retirement.test.ts` asserts its existence and two DevSkim allowlists name it, so removal needs explicit authorization to change that guard.
 - **AGENTS.md Pages-versus-Workers wording: correct it** in a dedicated governance PR.
-- **No axe-core, coverage tools or new scanners; pnpm and TypeScript stay unchanged; everything must remain free to use and maintain.**
+- **No axe-core, coverage tools or new scanners; pnpm and TypeScript stay unchanged; everything must remain free to use and maintain.** *The axe-core part is superseded on 2026-11-30 by Spec 247, which integrates `@axe-core/playwright` as the single accessibility rule engine. The no-extra-scanner, free-tier and pinned-toolchain constraints still stand.*
 

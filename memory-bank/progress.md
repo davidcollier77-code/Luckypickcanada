@@ -1,3 +1,10 @@
+## 2026-11-30 — Dormant tooling removal and axe accessibility audit (Spec 247)
+
+- Removed the fourteen development packages that no configuration, script, workflow or import used: `cssnano`, `eslint` with its six companion packages, `prettier`, `stylelint` with `stylelint-config-standard`, `husky` and `lint-staged`. Regenerating `pnpm-lock.yaml` on Node.js 26.13.1 and pnpm 10.30.3 removed their exclusive transitive branches, and a frozen install resolves the remaining graph exactly.
+- Integrated `@axe-core/playwright` 4.14.1 into the existing `tests/visual/mobile-accessibility.spec.ts`, one test per audited route, so the existing Visual QA shards scan 18 route/project combinations with the WCAG 2.2 A/AA tag set. No workflow, Playwright configuration, shard weight, baseline or protected file changed.
+- The audit found one real application defect class: `html`/`body` were `background: transparent !important` behind the fixed sky layer, so the document canvas was white for images-off, forced-colours and contrast computation, producing 21 contrast failures on `/` and 1 on `/crystal-ball`. Declaring the theme base colour on the canvas fixed all 22; the sky layer still paints above it, so the rendered composition is unchanged. No rule was disabled and the only exclusion is the documented Turnstile frame.
+- Verification: 18/18 axe scans pass across `desktop`, `mobile-390` and `mobile-412`; full Vitest 120 files pass; `tsc --noEmit` exits 0; the production build measures 426,168,320 bytes (406.43 MiB), strictly below the 495 MiB cap.
+
 ## 2026-11-30 — GitHub Actions runtime upgrade (Spec 246)
 
 - Replaced the retired Node 20 action runtime across the workflow directory: 20 `actions/checkout` references moved to v7.0.1 (`3d3c42e5…`), 10 `actions/setup-node` references to v7.1.0 (`949feb24…`) and `upload-sarif` to v4.39.5 (`915412ff…`, annotated tag dereferenced), each still a full commit SHA with its release comment.

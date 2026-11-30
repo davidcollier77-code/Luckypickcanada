@@ -1,6 +1,27 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 const ROUTES = ['/', '/reveal', '/crystal-ball', '/map', '/about', '/lucky-meter'];
+
+/**
+ * WCAG 2.2 Level A and AA tags.
+ *
+ * These tags select every axe rule that maps to an A or AA success criterion in
+ * WCAG 2.0, 2.1 and 2.2, so the audit grows with axe's rule set instead of
+ * pinning an arbitrary rule list. No rule is disabled: the site is corrected
+ * where a rule applies.
+ */
+const WCAG_22_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+/**
+ * The only third-party element the audit excludes, and only the element itself.
+ *
+ * Cloudflare Turnstile renders its challenge inside a cross-origin document the
+ * site cannot modify, so a finding inside that document could never be fixed
+ * here. Excluding the widget's frame keeps every rule enabled for the rest of
+ * the page; no other exclusion is permitted.
+ */
+const THIRD_PARTY_EXCLUSIONS = ['iframe[src*="challenges.cloudflare.com"]'];
 
 /**
  * Loads a route, tolerating the one navigation race the Next dev server owns.
@@ -190,3 +211,50 @@ test('keyboard focus walk visits each map control once and every visited control
   }
   expect(visited).toBeGreaterThan(0);
 });
+
+type AxeScan = Awaited<ReturnType<InstanceType<typeof AxeBuilder>['analyze']>>;
+
+/**
+ * Turns one route's axe result into a message that names what to fix and where.
+ *
+ * A bare `toEqual([])` on the violations array hides which route failed, which
+ * rule fired and which element is responsible. Every field an implementer needs
+ * is included: route, project, rule id, impact, help text, affected element
+ * targets, axe's own failure summary and the rule's documented guidance URL.
+ */
+function describeViolations(
+  project: string,
+  route: string,
+  violations: AxeScan['violations'],
+): string {
+  const lines = [
+    `${violations.length} WCAG 2.2 A/AA violation(s) on ${route} [${project} project]`,
+  ];
+  for (const violation of violations) {
+    lines.push(
+      `  • ${violation.id} — ${violation.impact ?? 'unknown'} impact: ${violation.help}`,
+      `    Affected: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`,
+      `    Detail: ${violation.nodes.map((node) => node.failureSummary ?? '').filter(Boolean).join(' | ')}`,
+      `    Fix: ${violation.description}`,
+      `    Guidance: ${violation.helpUrl}`,
+    );
+  }
+  return lines.join('\n');
+}
+
+expect(ROUTES.length).toBeGreaterThan(0);
+
+for (const route of ROUTES) {
+  test(`audited route ${route} has no automatically detectable WCAG 2.2 A/AA violations`, async ({ page }, testInfo) => {
+    // A dev-mode route compile plus one axe injection and scan.
+    test.setTimeout(180_000);
+    await visit(page, route);
+    let audit = new AxeBuilder({ page }).withTags(WCAG_22_AA_TAGS);
+    for (const selector of THIRD_PARTY_EXCLUSIONS) audit = audit.exclude(selector);
+    const results = await audit.analyze();
+    expect(
+      results.violations,
+      describeViolations(testInfo.project.name, route, results.violations),
+    ).toEqual([]);
+  });
+}
