@@ -1,3 +1,12 @@
+# Active Context — Verification-report check run (Spec 241, 2026-11-29)
+
+## Current Task — Stop cancelling the report run that owns the head check
+
+- **Symptom:** on #2075 and #2076 the `PR verification report` check run on the pull request head ended `cancelled` while the sticky report published all seven categories `PASSED`.
+- **Cause:** the report has three trigger families. `pull_request_target` and owner `issue_comment` runs attach their check run to the head; `workflow_run` refreshes (Visual QA, DevSkim, Validate OpenNext Repair, PR Scope Verification, Protected File Changes, Verification Integrity completed) are recorded against the default branch. All share the group `pr-verification-report-<branch|PR>` with `cancel-in-progress: true`, so a refresh cancelled the in-flight head run and published the report itself. Only a head-attached run can write a check run to the head, so nothing replaced the `cancelled` entry. Evidence: #2075 run `46321832890` cancelled, comment republished at 23:11:33Z, no later report run on `482a5c2b`; #2076 run `46304207819` the same; re-running either as `attempt 2` settles normally.
+- **Change:** `cancel-in-progress: false` for that group, unchanged group key, with the invariant recorded in the workflow comment. It mirrors `deploy-open-next.yml`, which documents the same choice for the same reason. The head run always settles; a refresh queues behind it and republishes; GitHub keeps one pending run per group, so sibling completions collapse into one refresh.
+- **Merge impact:** ruleset `Main Branch Protection` (`19646945`) declares `deletion`, `non_fast_forward` and `pull_request` only — no required status checks — so the cancelled entry never blocked a merge. This was a misleading result, not a gate failure.
+
 # Active Context — Production platform wording (Spec 240, 2026-11-29)
 
 ## Current Task — Name Cloudflare Workers as the production platform

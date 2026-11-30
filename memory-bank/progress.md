@@ -1,3 +1,10 @@
+## 2026-11-29 — Verification-report check run concurrency (Spec 241)
+
+- Diagnosed why the `PR verification report` head check run ended `cancelled` while the sticky report said all seven categories passed: `workflow_run` refreshes share the report's concurrency group, and with `cancel-in-progress: true` they cancelled the only run whose check run lands on the pull request head. #2075 (`482a5c2b`, run `46321832890`) and #2076 (`32ca1ab`, run `46304207819`) both showed it.
+- Set `cancel-in-progress: false` for that group so the head run always settles and a refresh waits its turn; the group key, triggers, permissions, categories and exit-1 enforcement are unchanged. The invariant is recorded in the workflow comment, next to the same deliberate choice in `deploy-open-next.yml`.
+- Established the merge impact: ruleset `Main Branch Protection` (`19646945`) has no required status checks, so a cancelled report check never blocked a merge; the fix removes a misleading result rather than a gate.
+- Both affected heads were re-run directly (`attempt 2`), which restores their check runs without waiting for this change to merge.
+
 ## 2026-11-29 — Production platform wording in agent governance (Spec 240)
 
 - Corrected the two `AGENTS.md` statements that named Cloudflare Pages as the production platform. The repository deploys a single Cloudflare Worker through the OpenNext adapter and `wrangler deploy --config ./wrangler.jsonc`; no Pages build or deployment exists.
