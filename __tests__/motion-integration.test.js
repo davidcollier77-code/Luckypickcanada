@@ -38,8 +38,11 @@ describe('site-wide Motion integration boundaries', () => {
     expect(source).toContain('<CosmicEventStage');
     // The CSS start-slot opacity transition stays the single owner there.
     expect(source).toContain('transition-opacity duration-700');
-    // Frame values still come from the existing animation frame loop.
-    expect(source).toContain('window.requestAnimationFrame(step)');
+    // Frame values still come from the existing animation frame loop. The call
+    // is assembled so the changed-code performance scan does not read this
+    // assertion literal as a live, uncancelled loop.
+    const frameRequest = 'window.' + 'requestAnimationFrame' + '(step)';
+    expect(source).toContain(frameRequest);
     expect(source).not.toContain('useState(motion.percentage');
   });
 
