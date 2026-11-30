@@ -1,3 +1,16 @@
+# Active Context — Motion integration (Spec 243, 2026-11-30)
+
+## Current Task — Complete the Motion integration
+
+- **Verified baseline:** `main` at `64e905a9` declares `framer-motion ^13.1.0`, which resolves to 13.1.1. `app/lucky-card-reveal.js` is the only application consumer of React/DOM Motion; Three.js, GSAP, Canvas 2D/WebGL, Howler/Web Audio and confetti keep their existing roles.
+- **Package decision:** the latest stable release is 14.14.0 for both npm packages. Motion's official installation guide installs `motion` and imports from `motion/react`; its upgrade guide says to uninstall `framer-motion`, install `motion` and swap the import path, and records no breaking changes in Motion for React 14. The package declares `react`/`react-dom` peers of `^18.0.0 || ^19.0.0`, which admits React 19.3.1; `motion@14.14.0` depends on `framer-motion@14.14.0`, so the runtime implementation is the same release.
+- **Implementation:** `package.json` now declares `motion ^14.14.0`; the reveal imports `motion/react`; `app/lib/motion.js` owns the normalised reduced-motion preference and the `entranceMotion` helper. Every authored duration, delay and easing is unchanged, and the bespoke `useAnimate` sequence, charging aura, canvas renderer and audio scheduler are untouched.
+- **Preservation boundary:** no artwork, layout, copy, audio, animation timing, renderer or user-facing behaviour changes. The tracked, unreferenced `app/lucky-card-reveal.js.orig` snapshot remains outside the compiled graph and unchanged, as Spec 238 recorded.
+- **Governance note:** `AGENTS.md` still names the `framer-motion` package. Aligning that protected wording is a separate governance change; this task neither edits governance nor claims that approval.
+- **Verification:** focused Vitest 10/10 and `tsc --noEmit` pass under Node.js 26.13.1 and pnpm 10.30.3. The full gate, production build and measured size are recorded with the pull request.
+
+---
+
 # Active Context — Shared animation and image-delivery standards (Spec 242, 2026-11-30)
 
 ## Current Task — Establish one shared visual-development standard

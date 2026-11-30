@@ -1192,3 +1192,12 @@ This file is a concise record of meaningful completed work, not a chronological 
 - No application code, dependencies, lockfile, graphics runtime, artwork, audio, image assets, visual baselines, workflow, deployment setting or production resource changed.
 - **Verification not run locally:** startup preflight reported Node.js 22.16.0 and no pnpm CLI; this repository requires Node.js 26.x and pnpm 10.30.3. The focused Vitest test, full verification gate and build/size measurement remain unverified here; no local pass is claimed. The applicable GitHub PR workflows must provide their actual results.
 - The dedicated governance PR remains subject to the owner’s current `/approve-governance <digest>` comment and the separate `protected-file-authorization` environment approval. Neither approval is supplied by the task description or by PR creation.
+
+## 2026-11-30 — Motion integration (Spec 243)
+
+- Replaced the direct `framer-motion ^13.1.0` dependency with the officially recommended `motion ^14.14.0` package and moved the Lucky Card reveal to the `motion/react` import path. Both npm packages publish 14.14.0 and `motion` depends on `framer-motion@14.14.0`, so the animation implementation is the same stable release; Motion's upgrade guide records no breaking changes in Motion for React 14, and its peer range `^18.0.0 || ^19.0.0` admits the installed React 19.3.1.
+- Added `app/lib/motion.js`: `useReducedMotionPreference` normalises Motion's nullable preference to a boolean, and `entranceMotion` returns the reveal's existing `initial: false` / zero-duration contract under reduced motion while preserving every authored duration, delay and easing.
+- Rewrote only the repeated reduced-motion entrance props in `app/lucky-card-reveal.js`. The `useAnimate` reveal sequence, charging aura, canvas renderer, audio scheduler, markup, tier values and user-facing behaviour are unchanged; Three.js, GSAP, Canvas/WebGL, Howler and confetti were not touched.
+- Updated the reveal's structural test and added `__tests__/motion-foundations.test.js`. The tracked, unreferenced `app/lucky-card-reveal.js.orig` snapshot remains unchanged, as Spec 238 recorded.
+- `AGENTS.md` still names `framer-motion`; aligning that protected governance wording remains a separate owner-authorized change and is not part of this PR.
+- Verification under Node.js 26.13.1 and pnpm 10.30.3: focused Vitest 10/10, `tsc --noEmit` exit 0; full gate, production build and measured size are recorded with the pull request.
