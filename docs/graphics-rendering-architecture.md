@@ -406,3 +406,108 @@ them, and they are requested only when a descriptor asks for that chunk.
 `specs/193-graphics-development-toolkit/` holds this toolkit's specification,
 plan, research, tasks and evidence; `app/lib/graphics/README.md` is the usage
 guide.
+
+## React/DOM animation (Motion)
+
+Motion 14 (`motion`, imported from `motion/react`) is the site's React/DOM
+animation runtime. It is a presentation layer, not a renderer: Three.js keeps
+the 3D scene, GSAP keeps complex cinematic timelines, Canvas 2D and the existing
+WebGL engines keep their frames, and the existing Howler/Web Audio path keeps
+sound-cue coordination. Motion adds no frame loop, scheduler, event bus,
+resource loader or adaptive-performance system.
+
+`app/lib/motion.js` is the shared contract:
+
+- **Tokens.** `MOTION_DURATION`, `MOTION_EASE`, `MOTION_STAGGER` and
+  `MOTION_TRANSITION` give every experience one timing and easing vocabulary.
+  Each experience still chooses its own rhythm within it.
+- **Validated transitions.** `resolveMotionTransition()` replaces a missing
+  duration with `MOTION_DEFAULT_DURATION` (0.45 s) and rejects a supplied value
+  that is not a finite, non-negative number. A shared helper can therefore never
+  silently produce `duration: undefined`.
+- **Reduced motion.** `useReducedMotionPreference()` normalises Motion's
+  `null`-before-measurement value to `false`, matching the site's existing first
+  paint. `entranceMotion()`, `exitMotion()` and `staggerVariants()` collapse to
+  an immediate final state (duration and delay `0`, no spring, `initial: false`)
+  when the preference is set. The visitor's OS preference is honoured without a
+  second `matchMedia` probe.
+- **Variants and controls.** `staggerVariants()` provides one parent/child
+  stagger rhythm; components keep using Motion's `useAnimate`, `AnimatePresence`
+  and component controls for their own sequences.
+- **Sequence mirroring.** `useSequencePhase()` mirrors a shared sequence's phase
+  into React state for presentation. It never advances the sequence.
+
+### One timing authority
+
+`app/lib/motion-sequence.js` is the explicit bridge between Motion and the
+cinematic layer. A sequence has exactly one authoritative source of timing and
+phase progression:
+
+- The Lucky Meter reports milestones from its approved storyboard
+  (`app/lib/lucky-meter/storyboard.js`) through
+  `app/lib/lucky-meter/motion-presentation.js`. That storyboard already times
+  the wheel, percentage, pour, transfer, message, celebration, Spark and dock;
+  Motion only presents the corresponding interface phase.
+- An experience that already owns a GSAP timeline binds it with
+  `sequence.bindTimeline(timeline, milestones)`. The timeline keeps the clock;
+  the bridge attaches `call()` callbacks at explicit positions so the DOM reacts
+  to cinematic milestones. It works with the `createMotionTimeline()` wrapper and
+  a raw GSAP timeline because both expose `call(callback, position)`.
+- Any other experience maps its existing phase state to `sequence.enter()`.
+
+The bridge starts no timer and no loop. `resolveMilestonePhase()` answers which
+milestone is current for a timeline position without mutating anything.
+
+### Animation ownership
+
+Every animated target property has one owner, and `sequence.claim()` refuses a
+second owner for the same `target.property`. The office rule is:
+
+| Animated thing | Owner | Why |
+| --- | --- | --- |
+| Interface reveals, panels, overlays, dock arrival, result presentation | Motion | React/DOM presentation |
+| Cinematic timelines, the meter's storyboard choreography and long multi-step sequences | GSAP / the storyboard | Existing complex choreography |
+| The Lucky Meter's wheel, chambers, pour, beam, number plane and camera | Three.js (`meter-scene.js`) | Scene and GPU resource ownership |
+| Daily Resonance meteors, lightning, fireworks | Existing WebGL engine (`cosmic-event-engine.js`) | Its own frames and quality governor |
+| Starfields, confetti, canvas particles | Existing Canvas 2D surfaces | Their own frame loop |
+| Sound cues and envelope | Existing audio modules and `audio-sync.js` | It is the source of sound-cue coordination |
+| Lucky Map artwork and province-marker transforms | Existing CSS map | Preserve map rendering and its hover/focus transforms |
+| The meter's Start-slot opacity | Existing CSS transition | Already owned; Motion must not duplicate it |
+| The meter tier sentence and Spark typing | `LuckyMeterMessage` / `LuckyMeterSkyWriting` | Their authored character clocks |
+
+A component must not animate a CSS property that an existing keyframe or
+transition already drives. Where a working authored animation exists (the
+reveal's number balls and result cards, the Crystal Ball's fortune-panel
+entrance, the map marker transforms), it stays with its current owner.
+
+### Experience integration and audit
+
+| Experience | Motion owns | Preserved ownership |
+| --- | --- | --- |
+| Lucky Meter (`components/DailyResonance.tsx`) | Result readout and tier plate settling in, Home/countdown dock arrival, the `data-motion-phase` interface progression | Three.js meter scene, cinematic WebGL stage, storyboard timings, audio, persistence, fallbacks, reduced motion |
+| Crystal Ball (`app/components/CrystalBall/CrystalBall.tsx`) | Reading block entrance, follow-up prompt/panel/answer transitions, interface phases | Greeting and reading character typing, ball artwork/glow CSS, audio, daily allowance |
+| Paid Lucky Reveal (`app/lucky-reveal-popup.js`) | Overlay fade and dialog entrance | Authored number/card/shimmer/glow CSS, confetti celebration, applause, share |
+| Gift delivery (`app/reveal/[revealId]/page.tsx`) | Gift banner slide/fade and dismissal | Reveal popup, verification, email state |
+| Lucky Card Reveal (`app/lucky-card-reveal.js`) | The existing one-shot entrances, the shared safe charging transition, the interface phase mirror | The `useAnimate` card timeline, canvas particles, audio, tier presentation |
+| Lucky Map (`app/lucky-map-of-canada/lucky-map-of-canada.js`) | Province panel entrance, story-form modal entrance/exit, interface phases | The Canada artwork, province markers, marker hover/focus transforms, pagination and sharing |
+
+Audit of the remaining interfaces: the homepage hero, navigation, static
+sections, FAQ, footer, checkout modal and Turnstile field keep their CSS. They
+are either server-rendered, already transitioned by CSS, or have no state
+transition Motion would genuinely improve; adding Motion there would add a
+client component or a duplicate driver for no visitor benefit. Future
+experiences should use this contract rather than inventing a local rhythm.
+
+### Governance note
+
+`AGENTS.md` still names the `framer-motion` package under "Animation and
+image-delivery standards", while `package.json` declares `motion` 14 and every
+import uses `motion/react`. `AGENTS.md` is protected governance and was not
+edited by this work; aligning that wording needs its own authorized governance
+change. The runtime contract above is the current, installed behaviour.
+
+### Spec record
+
+`specs/244-motion-orchestration/` holds the specification, plan, tasks and
+verification for this integration. No dependency, renderer, baseline or
+governance file changed.

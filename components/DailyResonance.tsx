@@ -3,7 +3,18 @@
 import Aurora, { AuroraHandle } from './Aurora';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// The component's own reveal state is named `motion`; the Motion component
+// factory is aliased so the two cannot shadow each other.
+import { motion as motionComponent } from 'motion/react';
 import IntentPrefetchLink from './IntentPrefetchLink';
+import { createMotionSequence } from '../app/lib/motion-sequence';
+import { useSequencePhase } from '../app/lib/motion';
+import {
+  METER_MOTION_PHASES,
+  METER_SEQUENCE_OWNERSHIP,
+  deriveMeterMotionPhase,
+  meterEntrance,
+} from '../app/lib/lucky-meter/motion-presentation';
 
 import ResonanceButton from './ResonanceButton';
 import CosmicEventStage from './CosmicEventStage';
@@ -181,6 +192,66 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   const [announcement, setAnnouncement] = useState('');
   const [reducedMotion, setReducedMotion] = useState(false);
   const [history, setHistory] = useState(emptyMeterHistory);
+  // True only after this mount has run the live storyboard. A refresh that
+  // restores a finished reading must not replay the result's one-shot entrance.
+  const [runStarted, setRunStarted] = useState(false);
+
+  // One interface progression for the whole meter. The phase is derived from the
+  // storyboard-driven stage state below; the sequence adds no clock and drives
+  // no scene value. The Three.js meter and the cinematic engine keep their own
+  // frames, and every sound cue stays with the existing audio module.
+  const meterMotionSequence = useMemo(
+    () =>
+      createMotionSequence({
+        phases: METER_MOTION_PHASES,
+        ownership: METER_SEQUENCE_OWNERSHIP,
+      }),
+    [],
+  );
+  const meterMotionPhase = useSequencePhase(meterMotionSequence);
+  const targetMeterPhase = deriveMeterMotionPhase({
+    stage,
+    vesselPhase,
+    sparkWriting,
+    sparkComplete,
+    dockReady,
+    stageActive,
+    leavesCleared,
+  });
+
+  // A restored finished reading paints its result immediately; a live run lets
+  // the result settle into the scene once, when the storyboard reaches it.
+  const resultEntrance = runStarted
+    ? meterEntrance('result', reducedMotion)
+    : {
+        initial: false,
+        animate: { opacity: 1, y: 0, scaleX: 1 },
+        transition: { duration: 0 },
+      };
+  const plateEntrance = runStarted
+    ? meterEntrance('plate', reducedMotion, { opacity: 1, scaleX: 1 })
+    : {
+        initial: false,
+        animate: { opacity: 1, scaleX: 1 },
+        transition: { duration: 0 },
+      };
+
+  useEffect(() => {
+    meterMotionSequence.enter(targetMeterPhase);
+  }, [meterMotionSequence, targetMeterPhase]);
+
+  useEffect(() => {
+    if (
+      stage === 'anticipating' ||
+      stage === 'generating' ||
+      stage === 'landed' ||
+      stage === 'pouring'
+    ) {
+      setRunStarted(true);
+    }
+  }, [stage]);
+
+  useEffect(() => () => meterMotionSequence.dispose(), [meterMotionSequence]);
 
   // The Lucky Meter declares its renderer and sound set once in the visual
   // registry; the readiness hub prepares those resources automatically. The
@@ -1212,6 +1283,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   return (
     <div
       data-finished={result ? 'true' : 'false'}
+      data-motion-phase={meterMotionPhase ?? 'arrival'}
       className={`lucky-meter-experience relative flex w-full flex-1 flex-col items-center overflow-x-clip z-0 ${
         isCompact ? 'is-compact' : ''
       }`}
@@ -1255,10 +1327,13 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       {!isCompact && (
         <div data-testid="lucky-meter-dock" className="lucky-finish-controls">
           <div className="lucky-finish-controls__left">
-            {showCountdown && countdownBlock}
+            {showCountdown && (
+              <motionComponent.div {...meterEntrance('dock', reducedMotion)}>{countdownBlock}</motionComponent.div>
+            )}
           </div>
           <div className="lucky-finish-controls__right">
             {showHome && (
+              <motionComponent.div {...meterEntrance('dock', reducedMotion)}>
               <IntentPrefetchLink
                 href="/"
                 data-testid="lucky-meter-home"
@@ -1280,6 +1355,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
                 </svg>
                 <span>Home</span>
               </IntentPrefetchLink>
+              </motionComponent.div>
             )}
             {showShare && (
               <button
@@ -1414,7 +1490,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
                 </div>
               </div>
             ) : stage === 'landed' || hasDetails ? (
-              <div className="flex flex-col items-center justify-center" data-testid="lucky-meter-center">
+              <motionComponent.div
+                className="flex flex-col items-center justify-center"
+                data-testid="lucky-meter-center"
+                {...resultEntrance}
+              >
                 <h1 className="sr-only">Today&apos;s Daily Resonance</h1>
                 <div
                   data-testid="lucky-meter-value"
@@ -1427,12 +1507,16 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
                   {motion.percentage}
                   <span className="ml-0.5 align-top text-[0.42em]">%</span>
                 </div>
-                <div className="lucky-tier-plate mt-1" data-testid="lucky-meter-plaque">
+                <motionComponent.div
+                  className="lucky-tier-plate mt-1"
+                  data-testid="lucky-meter-plaque"
+                  {...plateEntrance}
+                >
                   <span aria-hidden="true" className="lucky-tier-plate__rule" />
                   <p className="lucky-tier-plate__label whitespace-nowrap">{result?.tier.label}</p>
                   <span aria-hidden="true" className="lucky-tier-plate__rule" />
-                </div>
-              </div>
+                </motionComponent.div>
+              </motionComponent.div>
             ) : (
               <div className="flex flex-col items-center justify-center" data-testid="lucky-meter-center">
                 <h1 className="sr-only">Daily Resonance Ritual</h1>

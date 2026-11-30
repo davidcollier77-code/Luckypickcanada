@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState, Suspense } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useReducedMotionPreference } from '../../lib/motion';
 import LuckyRevealPopup from '../../lucky-reveal-popup';
 import { buildLuckyReveal, LUCKY_COLORS, LUCKY_DAYS } from '../../lucky-reveal';
 
@@ -48,6 +50,7 @@ function createRevealFromId(revealId: string) {
 }
 
 function RevealPageContent() {
+  const prefersReducedMotion = useReducedMotionPreference();
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -139,8 +142,14 @@ function RevealPageContent() {
 
   return (
     <>
+      <AnimatePresence initial={false}>
       {showGiftBanner && (
-        <div style={{
+        <motion.div
+          initial={prefersReducedMotion ? false : { y: '-100%', opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { y: '-100%', opacity: 0 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.45, ease: [0.16, 1, 0.3, 1] }}
+          style={{
           position: 'fixed',
           top: 0,
           left: 0,
@@ -154,19 +163,12 @@ function RevealPageContent() {
           fontWeight: 600,
           fontSize: '1rem',
           borderBottom: '3px solid #e8ba52',
-          animation: 'slideDown 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           gap: '1rem',
           flexWrap: 'wrap',
         }}>
-          <style>{`
-            @keyframes slideDown {
-              from { transform: translateY(-100%); opacity: 0; }
-              to { transform: translateY(0); opacity: 1; }
-            }
-          `}</style>
           <span style={{ textShadow: '0 1px 2px rgba(0,0,0,0.5)' }}>
             🎁 Gift Dispatched Successfully: A special gem-tier pick has been emailed to <strong style={{ color: '#fff0ac', textDecoration: 'underline', textUnderlineOffset: '3px' }}>{recipientEmail.replace(/[<>"']/g, '')}</strong>
           </span>
@@ -193,8 +195,9 @@ function RevealPageContent() {
           >
             Dismiss
           </button>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
       <LuckyRevealPopup reveal={reveal} onClose={handleClose} />
     </>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 
 import IntentPrefetchLink from '../components/IntentPrefetchLink';
 import CollectionBinder from './collection-binder';
@@ -12,7 +12,8 @@ import LuckyCardShare from './lucky-card-share';
 import { playButtonClick } from './lib/audio';
 import { beginActiveExperience } from './lib/resource-readiness';
 import { getCanvas2DContext, watchContextLoss } from './lib/graphics-capabilities';
-import { entranceMotion, useReducedMotionPreference } from './lib/motion';
+import { entranceMotion, resolveMotionTransition, useReducedMotionPreference, useSequencePhase } from './lib/motion';
+import { createMotionSequence } from './lib/motion-sequence';
 import MidnightCountdown from '../components/midnight-countdown';
 
 const STORAGE_KEY = 'lucky-pick-canada-todays-lucky-moment';
@@ -29,6 +30,18 @@ const TIER_HITS = {
   premium: 4,
   flagship: 5
 };
+
+// The reveal already owns its one-shot sequence through `useAnimate`. This list
+// only names the interface milestones so the shared Motion layer and the
+// existing sequence can be observed together; it adds no clock and no driver.
+const REVEAL_MOTION_PHASES = ['idle', 'charging', 'revealed', 'presented'];
+
+function deriveRevealMotionPhase({ isGenerating, isRevealed, isReady }) {
+  if (isReady && isRevealed) return 'presented';
+  if (isRevealed) return 'revealed';
+  if (isGenerating) return 'charging';
+  return 'idle';
+}
 
 // Hit durations in seconds
 const HIT_DURATION = 1.6;
@@ -151,6 +164,21 @@ export default function LuckyCardReveal() {
   const [isReady, setIsReady] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [imageError, setImageError] = useState(false);
+
+  // The existing `useAnimate` timeline keeps ownership of the card. This shared
+  // sequence mirrors its phases for the interface layer only.
+  const motionSequence = useMemo(
+    () => createMotionSequence({ phases: REVEAL_MOTION_PHASES }),
+    [],
+  );
+  const revealMotionPhase = useSequencePhase(motionSequence);
+  const targetRevealPhase = deriveRevealMotionPhase({ isGenerating, isRevealed, isReady });
+
+  useEffect(() => {
+    motionSequence.enter(targetRevealPhase);
+  }, [motionSequence, targetRevealPhase]);
+
+  useEffect(() => () => motionSequence.dispose(), [motionSequence]);
 
   const shouldReduceMotion = useReducedMotionPreference();
 
@@ -1874,7 +1902,10 @@ export default function LuckyCardReveal() {
   const tierPresentation = getLuckyCardTierPresentation(selectedCard?.tier);
 
   return (
-    <div className="w-full max-w-sm mx-auto flex flex-col items-center px-4 py-2 md:py-4 space-y-3 md:space-y-6 select-none relative z-10">
+    <div
+      className="w-full max-w-sm mx-auto flex flex-col items-center px-4 py-2 md:py-4 space-y-3 md:space-y-6 select-none relative z-10"
+      data-motion-phase={revealMotionPhase ?? 'idle'}
+    >
 
       {/* Cinematic Deep Space Background */}
       <div className="fixed inset-0 z-[-20] w-full h-full pointer-events-none">
@@ -1974,7 +2005,10 @@ export default function LuckyCardReveal() {
               }}
               initial={shouldReduceMotion ? false : { opacity: 0.16, scale: 0.94 }}
               animate={shouldReduceMotion ? { opacity: 0.32, scale: 1 } : { opacity: 0.6, scale: 1.05 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 4.2, ease: 'easeIn' }}
+              transition={resolveMotionTransition(
+                { duration: 4.2, ease: 'easeIn' },
+                { reducedMotion: shouldReduceMotion },
+              )}
             />
           </div>
         )}

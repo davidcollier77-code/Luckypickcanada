@@ -55,6 +55,15 @@
 - Cloudflare Workers is the hosting platform. Do not introduce a hosting migration as part of unrelated work.
 - Treat credentials and secret values as opaque. Never place them in source, logs, reports or Memory Bank files.
 
+## Animation architecture (Motion, GSAP, Three.js)
+
+- Motion 14 (`motion`, imported from `motion/react`) is the React/DOM animation layer. `app/lib/motion.js` is the shared contract: duration/easing/stagger tokens, validated `resolveMotionTransition` (default 0.45 s; invalid supplied values throw), `entranceMotion`, `exitMotion`, `staggerVariants` and the reduced-motion/sequence hooks.
+- `app/lib/motion-sequence.js` is the explicit bridge. It records milestones, binds GSAP timeline positions (the timeline keeps the clock), resolves the phase for a position and rejects a second owner for the same animated target property. It starts no timer, loop, scheduler or event bus.
+- `app/lib/lucky-meter/motion-presentation.js` derives the meter's interface phases and milestone positions from `app/lib/lucky-meter/storyboard.js`; the storyboard remains the meter's single timing authority.
+- Ownership: Motion owns React/DOM presentation; GSAP owns complex cinematic timelines; Three.js owns the meter scene and GPU resources; the existing additive WebGL engine owns the Daily Resonance celebrations; Canvas 2D owns starfields/confetti; audio modules own sound cues. `docs/graphics-rendering-architecture.md#reactdom-animation-motion` is the contract and per-experience audit.
+- Local production build measurement on 2026-11-30: `freebuff-verify.sh` measured combined `.next + public` at 472,707,072 bytes (450.81 MiB), including an accumulated webpack cache; a preceding direct `next build` measured 425,525,248 bytes (405.80 MiB). Both are strictly below the 495 MiB hard cap. GitHub's OpenNext workflow remains the authoritative CI measurement.
+- `AGENTS.md` still names the `framer-motion` package under the animation standard while the installed package is `motion`; aligning that protected wording needs a separate authorized governance change.
+
 ## Hard Constraints
 - **Production build size:** The measured production build output must remain strictly below **495 MiB**. This is the repository's hard cap, defined in AGENTS.md; it is not a .docs directory limit. Measure and report every production build.
 - Preserve current UI, artwork, functionality, security controls, integrations and responsive behavior unless the task explicitly authorizes a change.
