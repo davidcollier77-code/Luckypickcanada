@@ -1,3 +1,10 @@
+## 2026-11-30 — GitHub Actions runtime upgrade (Spec 246)
+
+- Replaced the retired Node 20 action runtime across the workflow directory: 20 `actions/checkout` references moved to v7.0.1 (`3d3c42e5…`), 10 `actions/setup-node` references to v7.1.0 (`949feb24…`) and `upload-sarif` to v4.39.5 (`915412ff…`, annotated tag dereferenced), each still a full commit SHA with its release comment.
+- Confirmed the checkout v7 fork-PR guard does not disturb the repository's trust model: all four `pull_request_target`/`workflow_run` workflows already check out trusted code, and none opts into `allow-unsafe-pr-checkout`. `verification-integrity.yml` depends on the v7.0.1 default-input patch.
+- Verified setup-node v7 keeps the same lockfile-derived pnpm cache key and store resolution, so the seeding workflow and pruning families are unaffected; Node.js 26, pnpm 10.30.3 ordering and `cache-dependency-path` are unchanged.
+- Added `__tests__/workflow-action-pins.test.js`; the diff is 62 changed `uses:` lines across 13 workflows with no other line difference, and the build stayed at 395.72 MiB.
+
 ## 2026-11-30 — GitHub Actions cache efficiency (Spec 245)
 
 - Replaced the per-pull-request cache pattern that had reached 9.75 GiB of the 10 GiB budget with one trusted `main`-only seeding workflow. The live inventory held 56 entries; 13 identical Chromium copies and 20 pnpm copies, every one of them unreachable by any other pull request because GitHub scopes an entry to the reference that saved it.
