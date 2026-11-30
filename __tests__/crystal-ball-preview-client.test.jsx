@@ -93,4 +93,12 @@ describe('Crystal Ball preview client', () => {
 
     expect(localStorage.getItem(DAILY_STORAGE_KEY)).toBeNull();
   });
+
+  it('unmounts the preview tree so the shared countdown timer is cancelled', () => {
+    // The shared setup unmounts after each test. Without it the preview stays
+    // subscribed to the one-second clock, and that timer can fire after this
+    // file's jsdom environment is torn down, failing the run with an unhandled
+    // `window is not defined` error from React's update-priority resolution.
+    expect(document.body).toBeEmptyDOMElement();
+  });
 });

@@ -7,6 +7,15 @@
 - **Change:** `cancel-in-progress: false` for that group, unchanged group key, with the invariant recorded in the workflow comment. It mirrors `deploy-open-next.yml`, which documents the same choice for the same reason. The head run always settles; a refresh queues behind it and republishes; GitHub keeps one pending run per group, so sibling completions collapse into one refresh.
 - **Merge impact:** ruleset `Main Branch Protection` (`19646945`) declares `deletion`, `non_fast_forward` and `pull_request` only — no required status checks — so the cancelled entry never blocked a merge. This was a misleading result, not a gate failure.
 
+# Active Context — Test teardown cleanup (Spec 239, 2026-11-29)
+
+## Current Task — Stop the shared countdown outliving the test environment
+
+- **Reported symptom:** a full `pnpm run test` run exited 1 with three unhandled errors attributed to `__tests__/crystal-ball-preview-client.test.jsx`, the stack ending in the timeout callback of `components/daily-reset-countdown.js` and `ReferenceError: window is not defined` inside React DOM's `resolveUpdatePriority`. Every assertion had passed; Vitest reported the errors after the file's jsdom environment was torn down.
+- **Cause:** the store clears its handle only when the last subscriber unsubscribes, and React Testing Library auto-cleanup was never active because `vitest.config.mts` keeps `globals: false`. The preview test renders `CrystalBallPreviewClient`, which reads `useDailyResetCountdown()`, and never unmounts it, so the one-second timer was still armed when jsdom was disposed and its next tick ran against deleted globals.
+- **Repair, in the harness only:** `vitest.setup.mts` now registers `afterEach(() => cleanup())`, so every file unmounts what it rendered. `components/daily-reset-countdown.js` is byte-identical; Spec 235's one-timer contract is untouched. No test renders in `beforeAll`, and the fourteen files that call `cleanup()` themselves are unaffected because RTL cleanup is idempotent.
+- **Evidence:** 25 isolated preview-file runs and 6 full-suite runs were green before the change, confirming a race rather than a deterministic failure. The new regression test (next test starts with an empty document) fails with `vitest.setup.mts` stashed and passes with it. Full suite after the change: 114 files / 1,304 tests, no unhandled errors.
+
 ---
 
 # Active Context — Immutable Actions references (Spec 236, 2026-11-29)
