@@ -445,7 +445,41 @@ describe('published documents', () => {
       serializeState({ findings: model.diff.nextState, lastRun: null }),
     );
 
-    expect(body).toContain('90 more new finding(s)');
+    expect(body).toContain('110 more new finding(s)');
+    expect(body.length).toBeLessThan(65_000);
+  });
+
+  it('keeps the issue body bounded when every section is full', () => {
+    const issueFinding = (prefix, index) => ({
+      fingerprint: `${prefix}-${index}`,
+      route: '/',
+      state: 'default',
+      viewport: 'desktop',
+      rule: 'color-contrast',
+      impact: 'serious',
+      help: 'Contrast',
+      helpUrl: 'https://example.test/rule',
+      targets: [`#${prefix}-${index}`],
+      firstSeen: NOW,
+      lastSeen: NOW,
+    });
+    const section = (prefix) =>
+      Array.from({ length: 30 }, (_, index) => issueFinding(prefix, index));
+    const model = makeModel({
+      diff: {
+        new: section('new'),
+        existing: section('existing'),
+        resolved: section('resolved'),
+        unverified: section('unverified'),
+        nextState: [],
+      },
+    });
+    const body = renderIssueBody(model, serializeState({ findings: [], lastRun: null }));
+
+    expect(body).toContain('20 more new finding(s)');
+    expect(body).toContain('20 more previously reported finding(s)');
+    expect(body).toContain('20 more resolved finding(s)');
+    expect(body).toContain('20 more not re-verified finding(s)');
     expect(body.length).toBeLessThan(65_000);
   });
 

@@ -403,8 +403,18 @@ export function renderReportMarkdown(model) {
   return `${lines.join('\n')}\n`;
 }
 
-function issueFindingLines(findings, total, label) {
-  const shown = findings.slice(0, 30);
+const ISSUE_SECTION_LIMIT = 10;
+const ISSUE_FINDINGS_BUDGET = 40_000;
+
+function issueFindingLines(findings, total, label, budget) {
+  const shown = [];
+  for (const finding of findings) {
+    if (shown.length >= ISSUE_SECTION_LIMIT) break;
+    const block = findingLines([finding]).join('\n');
+    if (block.length > budget.remaining) break;
+    budget.remaining -= block.length;
+    shown.push(finding);
+  }
   return [
     ...(total ? findingLines(shown) : ['None.', '']),
     ...(total > shown.length
@@ -425,6 +435,7 @@ export function renderIssueBody(model, stateComment) {
   const reportLink = model.runUrl
     ? `[workflow run ${model.runNumber ?? ''}](${model.runUrl}) — artifact \`accessibility-monitor-report-${model.runNumber ?? 'latest'}\``
     : 'local run (no workflow artifact)';
+  const budget = { remaining: ISSUE_FINDINGS_BUDGET };
   const lines = [
     stateComment,
     '',
@@ -438,16 +449,16 @@ export function renderIssueBody(model, stateComment) {
     '',
     '## New findings',
     '',
-    ...issueFindingLines(model.diff.new, totals.new, 'new'),
+    ...issueFindingLines(model.diff.new, totals.new, 'new', budget),
     '## Previously reported and still present',
     '',
-    ...issueFindingLines(model.diff.existing, totals.existing, 'previously reported'),
+    ...issueFindingLines(model.diff.existing, totals.existing, 'previously reported', budget),
     '## Resolved since the previous scan',
     '',
-    ...issueFindingLines(model.diff.resolved, totals.resolved, 'resolved'),
+    ...issueFindingLines(model.diff.resolved, totals.resolved, 'resolved', budget),
     '## Not re-verified this run',
     '',
-    ...issueFindingLines(model.diff.unverified, totals.unverified, 'not re-verified'),
+    ...issueFindingLines(model.diff.unverified, totals.unverified, 'not re-verified', budget),
     '## Coverage',
     '',
     `${totals.scanned} successful scans, ${totals.failed} failed, ${totals.skipped} skipped. The full page-by-page table is in the report artifact.`,
