@@ -1,4 +1,20 @@
-# Active Context — Dormant tooling removal and axe accessibility audit (Spec 247, 2026-11-30)
+# Active Context — Weekly live-site accessibility monitoring (Spec 248, 2026-11-30)
+
+## Current Task — An independent Wednesday monitor that reports through one GitHub Issue
+
+- **Base moved after #2085 merged.** PR #2085 was merged into `main` as squash commit `b3b03060`; this work starts from that commit, so the PR accessibility suite and `@axe-core/playwright` are already on the base and this pull request changes neither.
+- **New workflow:** `.github/workflows/accessibility-monitor.yml` runs on `schedule: '17 9 * * 3'` (every Wednesday) and `workflow_dispatch` only. It has no pull-request trigger, no `workflow_run` dependency, its own concurrency group, `contents: read` and `issues: write`, and a 30-minute timeout. It cannot delay, cancel or extend a PR check, and no PR workflow references it.
+- **Coverage:** 10 declared public pages (`/`, `/reveal`, `/crystal-ball`, `/map`, `/lucky-meter`, `/about`, `/privacy`, `/terms`, `/widget/daily-meter`, one representative `/reveal/...` share link) plus same-origin `sitemap.xml` discovery, scanned at desktop 1440×900 and mobile 390×844, plus three interactive states (first FAQ expanded, another map province chosen, community-story form open). A production run measured 26 successful scans in 49 seconds with zero findings.
+- **Documented limitations, never silent omissions:** `/stories`, `/lucky-map-of-canada` and `/where-luck-has-been-found-in-canada` are 308 redirects to `/map`; `/crystal-ball/preview`, `/workbench/creative` and `/developer-tools/lucky-card-test-mode` are production 404s; `/admin/suggestions` and `/api/*` are JSON handlers; the dynamic reveal route is unbounded; the Crystal Ball reveal, Lucky Meter start animation, Stripe checkout and Turnstile-protected submissions are not scanned. All appear in every report and issue.
+- **Tooling:** the scan reuses Playwright and `@axe-core/playwright` with `['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']`, no disabled rule, and the same documented Turnstile-frame exclusion as `tests/visual/mobile-accessibility.spec.ts`. No dependency, lockfile, paid service or secret was added.
+- **Tracking:** one issue titled “Accessibility monitoring — live site findings”. Its hidden `accessibility-monitor:state:v1` JSON comment is the state store; fingerprints are stable across `:nth-child()` shifts; findings are split into new, previously reported, resolved and not re-verified; a failed scan retains its findings and never looks like a fix. The owner is mentioned only when new findings appear; a clean run updates and closes the issue.
+- **Reports:** `accessibility-report/report.md` (page table, severity, rule, WCAG tags, selector, failure detail, remediation and guidance), `report.json`, and `summary.md`, uploaded as `accessibility-monitor-report-<run_number>` with 30-day retention and appended to the job summary.
+- **Verification:** focused Vitest 22/22, full Vitest, `tsc --noEmit`, Spec Kit gate, `./freebuff-verify.sh` and the measured build are recorded with the pull request. The monitor never edits website code or opens an implementation PR.
+- **Outstanding:** owner review and merge; the first scheduled run on `main` is the post-merge evidence, and the PR-triggered checkers run after creation.
+
+---
+
+# Active Context — Dormant tooling removal and axe accessibility audit (Spec 247, merged as #2085, 2026-11-30)
 
 ## Current Task — Prune the unused toolchain and make accessibility auditing automatic
 

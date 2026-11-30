@@ -1,4 +1,12 @@
-## 2026-11-30 — Dormant tooling removal and axe accessibility audit (Spec 247)
+## 2026-11-30 — Weekly live-site accessibility monitoring (Spec 248)
+
+- Added an independent `.github/workflows/accessibility-monitor.yml` that runs every Wednesday at 09:17 UTC and on manual dispatch. It has no pull-request trigger, shares no concurrency group with Visual QA or the verification report, and cannot affect a PR check.
+- Added `.github/scripts/accessibility-monitor/` (inventory, findings/state, scanner, GitHub client, CLI). The declared 10-page inventory is merged with same-origin `sitemap.xml` discovery and scanned at desktop 1440×900 and mobile 390×844, plus the FAQ, map-province and story-form interactive states. A production run measured 26 successful scans in 49 seconds with zero findings.
+- The scan reuses the Playwright and `@axe-core/playwright` tooling from #2085 with the WCAG 2.2 A/AA tag set, no disabled rule, and the documented Turnstile-frame exclusion. Every unscanned route, state and flow is listed with a verified reason in both the report and the issue.
+- Findings are tracked in one issue's hidden `accessibility-monitor:state:v1` comment: stable fingerprints, new/previously reported/resolved/not re-verified groups, fail-safe retention when a page cannot be scanned, an owner mention only for new findings, and closure when nothing is outstanding. The detailed report is uploaded as a 30-day artifact and summarized in the job summary.
+- The monitor never edits website code or opens an implementation pull request. Focused Vitest 22/22, the full suite, TypeScript, the Spec Kit gate, `./freebuff-verify.sh` and the build-size measurement are recorded with the pull request.
+
+## 2026-11-30 — Dormant tooling removal and axe accessibility audit (Spec 247, merged as #2085)
 
 - Removed the fourteen development packages that no configuration, script, workflow or import used: `cssnano`, `eslint` with its six companion packages, `prettier`, `stylelint` with `stylelint-config-standard`, `husky` and `lint-staged`. Regenerating `pnpm-lock.yaml` on Node.js 26.13.1 and pnpm 10.30.3 removed their exclusive transitive branches, and a frozen install resolves the remaining graph exactly.
 - Integrated `@axe-core/playwright` 4.14.1 into the existing `tests/visual/mobile-accessibility.spec.ts`, one test per audited route, so the existing Visual QA shards scan 18 route/project combinations with the WCAG 2.2 A/AA tag set. No workflow, Playwright configuration, shard weight, baseline or protected file changed.
