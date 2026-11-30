@@ -49,9 +49,18 @@ permissions:
 # One report per branch or pull request, whatever event refreshed it, so a PR
 # event, an approval comment and a workflow_run completion cannot publish two
 # reports at the same time.
+#
+# cancel-in-progress MUST remain false. Only a pull_request_target or
+# issue_comment run attaches its check run to the pull request's head, so only
+# that run can turn the head's "PR verification report" check green. A
+# workflow_run refresh runs against the default branch and joins this same
+# group; cancelling the head run let the refresh publish the report while the
+# head's check run stayed `cancelled` permanently (#2075, #2076). With false,
+# the head run always settles, and a refresh started meanwhile waits in the
+# group and republishes when it finishes.
 concurrency:
   group: pr-verification-report-${{ github.event.pull_request.head.ref || github.event.issue.number || github.event.workflow_run.head_branch || github.event.pull_request.number || github.event.workflow_run.id }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   REPOSITORY: ${{ github.repository }}
