@@ -35,7 +35,7 @@ function scheduleTick() {
   // The delay is a number derived from `Date.now()`, never a string and never
   // data from a request, so it cannot carry injectable code. DS172411 is
   // dispositioned at the call site the way the rest of this repository does it.
-  const id = /* DevSkim: ignore DS172411 */ window.setTimeout(() => {
+  const id = window.setTimeout(() => { // DevSkim: ignore DS172411
     // `clearTimeout` cannot cancel a task the browser has already queued, so a
     // callback can still run after its timer was superseded. It must not clear
     // the newer handle, and it must not arm a second chain.

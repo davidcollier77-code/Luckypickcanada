@@ -1,3 +1,10 @@
+## 2026-11-30 — DevSkim false-positive alert disposition (Spec 248)
+
+- Verified that the four historical DS173237 rows pointed to synthetic fixture literals already removed from `scripts/test-refresh-docs.js`; the subsequent main-branch report update added no new DS173237 rows.
+- Verified that the remaining DS172411 finding is a callable local timer with a numeric `Date.now()`-derived delay and no request/string input. Moved its existing DevSkim directive to the documented end-of-line position on the flagged source line; executable code is unchanged.
+- Removed the five stale entries from `devskim-alerts.md` while preserving its heading, explanation and append marker. No scanner rule, suppression filter, workflow, permission, dependency, build configuration or deployment setting changed.
+- PR-triggered DevSkim, real-SARIF replay, Application Verification, Playwright, OpenNext and consolidated report results remain pending until observed on the submitted head. GitHub Code Scanning closure remains to be confirmed by the next main-branch scan after merge.
+
 ## 2026-11-30 — Dormant tooling removal and axe accessibility audit (Spec 247)
 
 - Removed the fourteen development packages that no configuration, script, workflow or import used: `cssnano`, `eslint` with its six companion packages, `prettier`, `stylelint` with `stylelint-config-standard`, `husky` and `lint-staged`. Regenerating `pnpm-lock.yaml` on Node.js 26.13.1 and pnpm 10.30.3 removed their exclusive transitive branches, and a frozen install resolves the remaining graph exactly.
