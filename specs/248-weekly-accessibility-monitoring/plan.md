@@ -59,7 +59,7 @@ The tracking issue contains a hidden `accessibility-monitor:state:v1` JSON comme
 
 ### D6 — Identity is stable and failures never look like fixes
 
-A finding's fingerprint is the route, state, viewport, rule and normalised selector (`:nth-child()` removed). One finding per violated element keeps resolution precise. A page that did not scan this run keeps its previous findings and is reported as not re-verified; only a successful scan can resolve a finding. A page removed from the inventory is treated as resolved so it cannot be reported forever.
+A finding's fingerprint is the route, state, viewport, rule and normalised selector (`:nth-child()` removed); sibling elements that normalise to the same identity receive an occurrence suffix so every violated element stays a separate finding. One finding per element keeps resolution precise. A page that did not scan this run keeps its previous findings and is reported as not re-verified; only a successful scan can resolve a finding. A page removed from a completely read inventory is treated as resolved so it cannot be reported forever, while an incomplete inventory read leaves its findings not re-verified.
 
 ### D7 — Report, never repair
 

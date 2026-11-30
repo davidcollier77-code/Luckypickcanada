@@ -227,6 +227,26 @@ describe('finding identity', () => {
     expect(findings.every((finding) => finding.impact === 'serious')).toBe(true);
     expect(findings.every((finding) => finding.wcag.includes('wcag143'))).toBe(true);
   });
+
+  it('keeps sibling elements that differ only by their position', () => {
+    const scans = [
+      makeScan({
+        violations: [
+          makeViolation({
+            nodes: [1, 2, 3].map((position) => ({
+              target: [`ul.social > li:nth-child(${position}) > a`],
+              html: `<a>item ${position}</a>`,
+              failureSummary: `item ${position}`,
+            })),
+          }),
+        ],
+      }),
+    ];
+    const findings = collectFindings(scans, NOW);
+
+    expect(findings).toHaveLength(3);
+    expect(new Set(findings.map((finding) => finding.fingerprint)).size).toBe(3);
+  });
 });
 
 describe('scan-to-scan comparison', () => {
@@ -298,6 +318,19 @@ describe('scan-to-scan comparison', () => {
     expect(diff.unverified).toEqual([]);
     expect(diff.nextState).toEqual([]);
   });
+
+  it('keeps findings unverified when the inventory could not be read completely', () => {
+    const diff = diffFindings(
+      [previousFinding({ route: '/promo' })],
+      [],
+      new Set(),
+      { now: NOW, inventoryRoutes: new Set(['/']), inventoryComplete: false },
+    );
+
+    expect(diff.resolved).toEqual([]);
+    expect(diff.unverified.map((finding) => finding.fingerprint)).toEqual(['fp-1']);
+    expect(diff.nextState.map((finding) => finding.fingerprint)).toEqual(['fp-1']);
+  });
 });
 
 describe('tracking-issue state', () => {
@@ -354,6 +387,18 @@ describe('published documents', () => {
     expect(report).toContain('/crystal-ball/preview');
   });
 
+  it('counts violated elements rather than axe rules in the page table', () => {
+    const nodes = [
+      { target: ['#a'], html: '<a id="a">', failureSummary: 'first' },
+      { target: ['#b'], html: '<b id="b">', failureSummary: 'second' },
+    ];
+    const model = makeModel({ scans: [makeScan({ violations: [makeViolation({ nodes })] })] });
+
+    expect(renderReportMarkdown(model)).toContain(
+      '| `/` | Initial page state | desktop | 2 finding(s) (1200 ms) |',
+    );
+  });
+
   it('publishes a concise issue body with the hidden state and clear status', () => {
     const model = makeModel({ scans: [makeScan({ violations: [makeViolation()] })] });
     const state = serializeState({ findings: model.diff.nextState, lastRun: null });
@@ -368,6 +413,22 @@ describe('published documents', () => {
     expect(parseState(body).findings).toHaveLength(1);
   });
 
+  it('bounds the new-findings section for a large first result', () => {
+    const nodes = Array.from({ length: 80 }, (_, index) => ({
+      target: [`#finding-${index}`],
+      html: `<a id="finding-${index}">`,
+      failureSummary: `finding ${index}`,
+    }));
+    const model = makeModel({ scans: [makeScan({ violations: [makeViolation({ nodes })] })] });
+    const body = renderIssueBody(
+      model,
+      serializeState({ findings: model.diff.nextState, lastRun: null }),
+    );
+
+    expect(body).toContain('50 more new finding(s)');
+    expect(body.length).toBeLessThan(65_000);
+  });
+
   it('states clearly when nothing is outstanding', () => {
     const model = makeModel({ scans: [makeScan()] });
     const body = renderIssueBody(model, serializeState({ findings: [], lastRun: null }));
@@ -376,6 +437,17 @@ describe('published documents', () => {
     expect(body).toContain('✅ No outstanding accessibility findings.');
     expect(body).toContain('## Previously reported and still present');
     expect(body).toContain('None.');
+  });
+
+  it('does not claim cleanliness when coverage is incomplete', () => {
+    const model = makeModel({
+      scans: [makeScan({ status: 'failed', reason: 'Navigation timeout' })],
+    });
+    const body = renderIssueBody(model, serializeState({ findings: [], lastRun: null }));
+
+    expect(body).not.toContain('✅ No outstanding accessibility findings.');
+    expect(body).toContain('coverage was incomplete');
+    expect(renderStepSummary(model)).not.toContain('✅ No outstanding findings');
   });
 
   it('writes a run summary with counts and the tracking issue', () => {
@@ -427,6 +499,14 @@ describe('weekly workflow contract', () => {
     expect(workflow).toContain('name: accessibility-monitor-report-${{ github.run_number }}');
     expect(workflow).toContain('retention-days: 30');
     expect(workflow).toContain('node .github/scripts/accessibility-monitor/index.mjs');
+  });
+
+  it('leaves job-summary publication to the workflow step', () => {
+    const index = readFileSync(
+      join(process.cwd(), '.github/scripts/accessibility-monitor/index.mjs'),
+      'utf8',
+    );
+    expect(index).not.toContain('GITHUB_STEP_SUMMARY');
   });
 
   it('uses the repository Node.js, pnpm and Chromium setup without adding a browser', () => {

@@ -11,7 +11,7 @@
  *   node .github/scripts/accessibility-monitor/index.mjs --no-issue-sync --output /tmp/a11y
  */
 
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   COVERAGE_LIMITATIONS,
@@ -29,6 +29,7 @@ import {
   renderIssueBody,
   renderNewFindingsComment,
   renderReportMarkdown,
+  isCleanScan,
   renderResolvedComment,
   renderStepSummary,
   serializeState,
@@ -222,6 +223,9 @@ async function main() {
   const diff = diffFindings(previous.findings, currentFindings, scannedKeys, {
     now: generatedAt,
     inventoryRoutes,
+    // A failed sitemap read yields only the declared pages. It cannot prove a
+    // discovered route was removed, so those findings stay not re-verified.
+    inventoryComplete: limitation === null,
   });
 
   const limitations = [
@@ -285,7 +289,7 @@ async function main() {
       }
     } else {
       model.issueUrl = issue.html_url;
-      if (totals.outstanding === 0) {
+      if (isCleanScan(totals)) {
         await client.updateIssue(issue.number, { body, state: 'closed' });
         if (issue.state === 'open') {
           await client.comment(issue.number, renderResolvedComment(model));
@@ -298,6 +302,11 @@ async function main() {
           process.stdout.write(`Posted a new-findings notification on ${issue.html_url}\n`);
         }
         process.stdout.write(`Updated tracking issue ${issue.html_url}\n`);
+        if (totals.outstanding === 0) {
+          process.stdout.write(
+            `Kept tracking issue ${issue.html_url} open: coverage was incomplete.\n`,
+          );
+        }
       }
     }
   }
@@ -317,10 +326,6 @@ async function main() {
     model.issueUrl ? `Tracking issue: ${model.issueUrl}` : 'Tracking issue: not updated',
   ].join('\n');
   process.stdout.write(`${stdoutSummary}\n`);
-
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    await appendFile(process.env.GITHUB_STEP_SUMMARY, renderStepSummary(model), 'utf8');
-  }
 
   return 0;
 }

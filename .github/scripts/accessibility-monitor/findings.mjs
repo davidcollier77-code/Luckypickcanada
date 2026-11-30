@@ -66,26 +66,31 @@ function wcagTags(tags) {
  * Flattens successful scans into one finding per violated element.
  *
  * One finding per element keeps resolution tracking precise: fixing one node
- * of a multi-node rule resolves that finding without hiding the rest.
+ * of a multi-node rule resolves that finding without hiding the rest. Nodes
+ * whose selectors normalise to the same identity (siblings that differ only by
+ * `:nth-child()`) receive an occurrence suffix, so every element is recorded
+ * while an ancestor shift still keeps the base identity stable.
  */
 export function collectFindings(scans, now) {
   const findings = [];
-  const seen = new Set();
+  const occurrences = new Map();
 
   for (const scan of scans) {
     if (scan.status !== 'scanned') continue;
     for (const violation of scan.violations ?? []) {
       for (const node of violation.nodes ?? []) {
         const targets = node.target ?? [];
-        const fingerprint = findingFingerprint({
+        const baseFingerprint = findingFingerprint({
           route: scan.route,
           state: scan.state,
           viewport: scan.viewport,
           rule: violation.id,
           targets,
         });
-        if (seen.has(fingerprint)) continue;
-        seen.add(fingerprint);
+        const occurrence = (occurrences.get(baseFingerprint) ?? 0) + 1;
+        occurrences.set(baseFingerprint, occurrence);
+        const fingerprint =
+          occurrence === 1 ? baseFingerprint : `${baseFingerprint}:${occurrence}`;
         findings.push({
           fingerprint,
           route: scan.route,
@@ -129,14 +134,14 @@ export function sortFindings(findings) {
  *
  * A page that could not be scanned this run keeps its previous findings, so a
  * transient failure can never look like a fix. A page that has left the
- * inventory entirely is treated as resolved, because it can no longer be
- * reported every week.
+ * inventory is treated as resolved only when the inventory was read completely;
+ * an incomplete read leaves its previous findings not re-verified.
  */
 export function diffFindings(
   previousFindings,
   currentFindings,
   scannedKeys,
-  { now, inventoryRoutes } = {},
+  { now, inventoryRoutes, inventoryComplete = true } = {},
 ) {
   const resolvedAt = now ?? new Date().toISOString();
   const previous = Array.isArray(previousFindings) ? previousFindings : [];
@@ -166,14 +171,14 @@ export function diffFindings(
   const routes = inventoryRoutes instanceof Set ? inventoryRoutes : null;
   const resolved = previous.filter((finding) => {
     if (!finding?.fingerprint) return false;
-    const routeGone = routes ? !routes.has(finding.route) : false;
+    const routeGone = inventoryComplete && routes ? !routes.has(finding.route) : false;
     if (routeGone) return true;
     return scannedKeys.has(pageKey(finding)) && !currentFingerprints.has(finding.fingerprint);
   });
   const unverified = previous.filter(
     (finding) =>
       finding?.fingerprint &&
-      (!routes || routes.has(finding.route)) &&
+      (!inventoryComplete || !routes || routes.has(finding.route)) &&
       !scannedKeys.has(pageKey(finding)),
   );
 
@@ -240,6 +245,25 @@ function formatCount(value, singular, plural = `${singular}s`) {
   return `${value} ${value === 1 ? singular : plural}`;
 }
 
+/** Number of violated elements in a scan's axe violations. */
+export function countViolationNodes(violations) {
+  const list = Array.isArray(violations) ? violations : [];
+  return list.reduce(
+    (total, violation) => total + (Array.isArray(violation?.nodes) ? violation.nodes.length : 0),
+    0,
+  );
+}
+
+/** A clean result requires complete coverage, not just zero outstanding findings. */
+export function isCleanScan(totals) {
+  return (
+    totals.outstanding === 0 &&
+    totals.failed === 0 &&
+    totals.skipped === 0 &&
+    totals.unverified === 0
+  );
+}
+
 export function summarize(model) {
   const bySeverity = Object.fromEntries(SEVERITY_ORDER.map((impact) => [impact, 0]));
   for (const finding of [...model.diff.new, ...model.diff.existing, ...model.diff.unverified]) {
@@ -290,7 +314,7 @@ function pageTable(model) {
   for (const scan of model.scans) {
     let result;
     if (scan.status === 'scanned') {
-      const count = scan.violations?.length ?? 0;
+      const count = countViolationNodes(scan.violations);
       result = count === 0 ? `Clean (${scan.durationMs} ms)` : `${count} finding(s) (${scan.durationMs} ms)`;
     } else {
       result = `${scan.status}${scan.reason ? ` — ${scan.reason}` : ''}`;
@@ -360,12 +384,24 @@ export function renderReportMarkdown(model) {
   return `${lines.join('\n')}\n`;
 }
 
+function issueFindingLines(findings, total, label) {
+  const shown = findings.slice(0, 30);
+  return [
+    ...(total ? findingLines(shown) : ['None.', '']),
+    ...(total > shown.length
+      ? [`_${total - shown.length} more ${label} finding(s) are listed in the full report artifact._`, '']
+      : []),
+  ];
+}
+
 /** Concise tracking-issue body, including the hidden state block. */
 export function renderIssueBody(model, stateComment) {
   const totals = summarize(model);
-  const status =
-    totals.outstanding === 0
-      ? '✅ No outstanding accessibility findings.'
+  const clean = isCleanScan(totals);
+  const status = clean
+    ? '✅ No outstanding accessibility findings.'
+    : totals.outstanding === 0
+      ? `ℹ️ No outstanding findings were confirmed on the ${totals.scanned} scans that completed, but coverage was incomplete: ${totals.failed} failed, ${totals.skipped} skipped and ${totals.unverified} finding(s) not re-verified.`
       : `${formatCount(totals.outstanding, 'outstanding accessibility finding')} — ${totals.new} new, ${totals.existing} previously reported, ${totals.unverified} not re-verified this run.`;
   const reportLink = model.runUrl
     ? `[workflow run ${model.runNumber ?? ''}](${model.runUrl}) — artifact \`accessibility-monitor-report-${model.runNumber ?? 'latest'}\``
@@ -383,23 +419,16 @@ export function renderIssueBody(model, stateComment) {
     '',
     '## New findings',
     '',
-    ...(totals.new ? findingLines(model.diff.new) : ['None.', '']),
+    ...issueFindingLines(model.diff.new, totals.new, 'new'),
     '## Previously reported and still present',
     '',
-    ...(totals.existing
-      ? findingLines(
-          totals.existing > 30 ? model.diff.existing.slice(0, 30) : model.diff.existing,
-        )
-      : ['None.', '']),
-    ...(totals.existing > 30
-      ? [`_${totals.existing - 30} more previously reported finding(s) are listed in the full report artifact._`, '']
-      : []),
+    ...issueFindingLines(model.diff.existing, totals.existing, 'previously reported'),
     '## Resolved since the previous scan',
     '',
-    ...(totals.resolved ? findingLines(model.diff.resolved) : ['None.', '']),
+    ...issueFindingLines(model.diff.resolved, totals.resolved, 'resolved'),
     '## Not re-verified this run',
     '',
-    ...(totals.unverified ? findingLines(model.diff.unverified) : ['None.', '']),
+    ...issueFindingLines(model.diff.unverified, totals.unverified, 'not re-verified'),
     '## Coverage',
     '',
     `${totals.scanned} successful scans, ${totals.failed} failed, ${totals.skipped} skipped. The full page-by-page table is in the report artifact.`,
@@ -418,7 +447,11 @@ export function renderIssueBody(model, stateComment) {
 /** GitHub Actions job summary — a concise run summary. */
 export function renderStepSummary(model) {
   const totals = summarize(model);
-  const status = totals.outstanding === 0 ? '✅ No outstanding findings' : `⚠️ ${totals.outstanding} outstanding`;
+  const status = isCleanScan(totals)
+    ? '✅ No outstanding findings'
+    : totals.outstanding === 0
+      ? `ℹ️ No confirmed findings; coverage incomplete (${totals.failed} failed, ${totals.skipped} skipped)`
+      : `⚠️ ${totals.outstanding} outstanding`;
   const lines = [
     `## Accessibility monitor — ${status}`,
     '',

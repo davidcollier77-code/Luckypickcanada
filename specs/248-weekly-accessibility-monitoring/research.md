@@ -79,8 +79,9 @@ GitHub Actions usage: one run per week at about five minutes is **about 22 minut
 
 The tracking issue's hidden `accessibility-monitor:state:v1` JSON comment is the state store. It holds only compact open-finding fields (fingerprint, route, state, viewport, rule, impact, help, guidance URL, targets, first/last seen) and the last run summary.
 
-- **Identity:** SHA-256 of `route|state|viewport|rule|normalised selector`, truncated to 20 hex characters. `:nth-child()` is removed so DOM reordering does not create false new/resolved pairs; the original selector is still reported.
+- **Identity:** SHA-256 of `route|state|viewport|rule|normalised selector`, truncated to 20 hex characters. `:nth-child()` is removed so DOM reordering does not create false new/resolved pairs; the original selector is still reported. Nodes that normalise to the same identity (siblings differing only by `:nth-child()`) receive an occurrence suffix, so the three findings below keep three distinct identities.
 - **One finding per element:** a rule that fails on three elements produces three trackable findings.
+- **Incomplete inventory:** a failed `sitemap.xml` read is reported as a limitation; findings on discovered routes that are therefore absent from this run's inventory stay “not re-verified” instead of being resolved.
 - **Diff:** fingerprints present now and before are “previously reported”; new fingerprints are “new”; fingerprints absent from a *successfully scanned* page are “resolved”; findings on a page that failed or was skipped are “not re-verified” and retained.
 - **Issue lookup:** the GitHub search API is queried for `is:issue in:title` and the exact title; an open match is preferred, otherwise the closed one is reused and reopened.
 - **Why not an artifact or a committed file:** artifacts expire and would require downloading a previous run; a committed file would need a bot commit on every scan and add repository noise. The issue body already is the system of record the owner reads.

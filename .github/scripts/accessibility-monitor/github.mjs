@@ -70,7 +70,18 @@ export function createGitHubClient({ token, repository, fetchImpl = globalThis.f
       'GET',
       `/search/issues?q=${encodeURIComponent(query)}&per_page=20&sort=created&order=asc`,
     );
-    const matches = (result?.items ?? []).filter((item) => item.title === title);
+    let matches = (result?.items ?? []).filter((item) => item.title === title);
+    if (matches.length === 0) {
+      // The search index lags behind a newly created issue. List the most
+      // recent issues directly before concluding the tracker does not exist.
+      const recent = await request(
+        'GET',
+        `/repos/${repository}/issues?state=all&per_page=100&sort=created&direction=desc`,
+      );
+      matches = (Array.isArray(recent) ? recent : []).filter(
+        (item) => !item.pull_request && item.title === title,
+      );
+    }
     if (matches.length === 0) return null;
 
     const open = matches.filter((item) => item.state === 'open');

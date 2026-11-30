@@ -10,11 +10,11 @@
 
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright';
+import { countViolationNodes } from './findings.mjs';
 import { routeUrl, THIRD_PARTY_EXCLUSIONS, WCAG_22_AA_TAGS } from './pages.mjs';
 
 const NAVIGATION_TIMEOUT_MS = 45_000;
 const STEP_TIMEOUT_MS = 10_000;
-const FONT_TIMEOUT_MS = 5_000;
 const SETTLE_MS = 250;
 
 function messageOf(error) {
@@ -158,7 +158,7 @@ export async function scanPageInventory(jobs, { origin, onProgress = () => {} } 
 
       const scan = await scanJob(contexts.get(job.viewport), job, origin);
       scans.push(scan);
-      const count = scan.violations.length;
+      const count = countViolationNodes(scan.violations);
       const detail =
         scan.status === 'scanned'
           ? `${count} finding(s) in ${scan.durationMs} ms`
