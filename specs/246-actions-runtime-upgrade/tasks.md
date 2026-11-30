@@ -30,7 +30,7 @@
 
 - [X] T015 [US1] Add `__tests__/workflow-action-pins.test.js`: every non-excluded reference is a 40-hex SHA with a `vX.Y.Z` comment, and the three upgraded actions match their exact SHAs and comments.
 - [X] T016 [US2] Assert every checkout in a privileged workflow has an explicit trusted `ref` or the default self-checkout with no `repository`, and that no workflow sets `allow-unsafe-pr-checkout`.
-- [X] T017 [US3] Assert every `setup-node` step keeps Node.js 26 and its pnpm cache inputs, and that the excluded reviewer workflow keeps its mutable references.
+- [X] T017 [US3] Assert every `setup-node` step keeps Node.js 26 and its pnpm lockfile cache inputs. Coverage already owned elsewhere (pnpm ordering, cache seeding/pruning, the Chromium cache step, the excluded reviewer workflow) is deliberately not repeated.
 - [X] T018 [US4] Run the existing workflow contract tests unchanged.
 
 ## Phase 4: Verification
