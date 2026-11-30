@@ -117,11 +117,11 @@ describe('Lucky Card reveal presentation markup', () => {
   it('keeps the reveal moment accessible under reduced motion', () => {
     // The static lighting stays visible without a fade...
     expect(source).toContain('data-card-halo={tierPresentation.id}');
-    expect(source).toContain('initial={shouldReduceMotion ? false : { opacity: 0 }}');
-    expect(source).toContain('duration: shouldReduceMotion ? 0 : tierPresentation.revealDuration');
+    expect(source).toContain('entranceMotion(shouldReduceMotion, { opacity: 0 }, { duration: 0.8 })');
+    expect(source).toContain('entranceMotion(shouldReduceMotion, { opacity: 0 }, { duration: tierPresentation.revealDuration })');
     expect(source).toContain('filter: `blur(${tierPresentation.haloBlur}px)`');
-    expect(source).toContain('initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.9 }}');
-    expect(source).toContain('initial={shouldReduceMotion ? false : { opacity: 0, scaleX: 0.82 }}');
+    expect(source).toContain('entranceMotion(shouldReduceMotion, { opacity: 0, scale: 0.9 }, { duration: 0.9 })');
+    expect(source).toContain('entranceMotion(shouldReduceMotion, { opacity: 0, scaleX: 0.82 }, { duration: 0.7 })');
 
     // ...while every one-shot layer is not mounted at all.
     const oneShotSection = source.slice(
@@ -137,9 +137,9 @@ describe('Lucky Card reveal presentation markup', () => {
   });
 
   it('settles the revealed presentation in sequence', () => {
-    expect(source).toContain('delay: shouldReduceMotion ? 0 : 0.12');
-    expect(source).toContain('delay: shouldReduceMotion ? 0 : 0.24');
-    expect(source).toContain('delay: shouldReduceMotion ? 0 : 0.34');
+    expect(source).toContain('{ duration: 0.55, delay: 0.12 }');
+    expect(source).toContain('{ duration: 0.5, delay: 0.24 }');
+    expect(source).toContain('{ duration: 0.45, delay: 0.34 }');
 
     // Copy, order and layout of the revealed blocks are unchanged.
     const chipIndex = source.indexOf('{tierPresentation.label} Tier');
@@ -191,9 +191,10 @@ describe('Lucky Card reveal presentation markup', () => {
     expect(source).toContain('<CollectionBinder />');
     expect(source).toContain('Return to Home');
 
-    // No third-party dependency or asset was added. The shared graphics helper
-    // and the resource-readiness hold are the only local modules this reveal
-    // imports beyond its own presentation.
+    // No third-party runtime beyond the repository's Motion dependency. The
+    // shared graphics helper, the Motion foundation and the resource-readiness
+    // hold are the only local modules this reveal imports beyond its own
+    // presentation.
     const imports = source
       .split('\n')
       .filter(line => line.startsWith('import '))
@@ -203,13 +204,14 @@ describe('Lucky Card reveal presentation markup', () => {
       "import IntentPrefetchLink from '../components/IntentPrefetchLink';",
       "import CollectionBinder from './collection-binder';",
       "import { Howl } from 'howler';",
-      "import { motion, useAnimate, useReducedMotion } from 'framer-motion';",
+      "import { motion, useAnimate } from 'motion/react';",
       "import { LUCKY_CARDS, selectWeightedLuckyCard, selectRandomQuote } from './lucky-card-data';",
       "import { getLuckyCardTierPresentation } from './lucky-card-presentation';",
       "import LuckyCardShare from './lucky-card-share';",
       "import { playButtonClick } from './lib/audio';",
       "import { beginActiveExperience } from './lib/resource-readiness';",
       "import { getCanvas2DContext, watchContextLoss } from './lib/graphics-capabilities';",
+      "import { entranceMotion, useReducedMotionPreference } from './lib/motion';",
       "import MidnightCountdown from '../components/midnight-countdown';",
     ]);
   });

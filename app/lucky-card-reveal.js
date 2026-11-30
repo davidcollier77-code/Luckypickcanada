@@ -5,13 +5,14 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import IntentPrefetchLink from '../components/IntentPrefetchLink';
 import CollectionBinder from './collection-binder';
 import { Howl } from 'howler';
-import { motion, useAnimate, useReducedMotion } from 'framer-motion';
+import { motion, useAnimate } from 'motion/react';
 import { LUCKY_CARDS, selectWeightedLuckyCard, selectRandomQuote } from './lucky-card-data';
 import { getLuckyCardTierPresentation } from './lucky-card-presentation';
 import LuckyCardShare from './lucky-card-share';
 import { playButtonClick } from './lib/audio';
 import { beginActiveExperience } from './lib/resource-readiness';
 import { getCanvas2DContext, watchContextLoss } from './lib/graphics-capabilities';
+import { entranceMotion, useReducedMotionPreference } from './lib/motion';
 import MidnightCountdown from '../components/midnight-countdown';
 
 const STORAGE_KEY = 'lucky-pick-canada-todays-lucky-moment';
@@ -115,12 +116,10 @@ function CardFinish({ tierPresentation, revealed, shouldReduceMotion }) {
             borderRadius: 'inherit',
             background: `radial-gradient(92% 128% at 50% 106%, rgba(${accent}, ${tierPresentation.glossOpacity}) 0%, rgba(${accent}, ${Number((tierPresentation.glossOpacity * 0.4).toFixed(3))}) 44%, rgba(${accent}, 0) 68%)`,
           }}
-          initial={shouldReduceMotion ? false : { opacity: 0 }}
+          {...entranceMotion(shouldReduceMotion, { opacity: 0 }, {
+            duration: Number((tierPresentation.revealDuration * 1.2).toFixed(2)),
+          })}
           animate={{ opacity: 1 }}
-          transition={{
-            duration: shouldReduceMotion ? 0 : Number((tierPresentation.revealDuration * 1.2).toFixed(2)),
-            ease: 'easeOut',
-          }}
         />
       )}
 
@@ -153,7 +152,7 @@ export default function LuckyCardReveal() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [imageError, setImageError] = useState(false);
 
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useReducedMotionPreference();
 
   const [scope, animate] = useAnimate();
   const isGeneratingRef = useRef(false);
@@ -2003,9 +2002,8 @@ export default function LuckyCardReveal() {
                 clipPath: 'polygon(41% 0%, 59% 0%, 100% 100%, 0% 100%)',
                 filter: 'blur(10px)',
               }}
-              initial={shouldReduceMotion ? false : { opacity: 0 }}
+              {...entranceMotion(shouldReduceMotion, { opacity: 0 }, { duration: 0.8 })}
               animate={{ opacity: 1 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.8, ease: 'easeOut' }}
             />
             <motion.div
               data-reveal-spotlight={tierPresentation.id}
@@ -2020,9 +2018,8 @@ export default function LuckyCardReveal() {
                 background: `radial-gradient(circle at 50% 46%, rgba(${tierPresentation.accentRgb}, ${tierPresentation.spotlightOpacity}) 0%, rgba(${tierPresentation.accentRgb}, ${Number((tierPresentation.spotlightOpacity * 0.35).toFixed(3))}) 44%, rgba(${tierPresentation.accentRgb}, 0) 74%)`,
                 filter: 'blur(6px)',
               }}
-              initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.9 }}
+              {...entranceMotion(shouldReduceMotion, { opacity: 0, scale: 0.9 }, { duration: 0.9 })}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.9, ease: 'easeOut' }}
             />
             <motion.div
               data-card-halo={tierPresentation.id}
@@ -2039,9 +2036,8 @@ export default function LuckyCardReveal() {
                 filter: `blur(${tierPresentation.haloBlur}px)`,
                 willChange: 'opacity',
               }}
-              initial={shouldReduceMotion ? false : { opacity: 0 }}
+              {...entranceMotion(shouldReduceMotion, { opacity: 0 }, { duration: tierPresentation.revealDuration })}
               animate={{ opacity: 1 }}
-              transition={{ duration: shouldReduceMotion ? 0 : tierPresentation.revealDuration, ease: 'easeOut' }}
             />
             <motion.div
               className="absolute"
@@ -2055,9 +2051,8 @@ export default function LuckyCardReveal() {
                 borderRadius: 24,
                 boxShadow: `0 0 0 1px rgba(${tierPresentation.accentRgb}, ${tierPresentation.rimOpacity}), 0 0 ${tierPresentation.rimBlur}px rgba(${tierPresentation.accentRgb}, ${Number((tierPresentation.rimOpacity * 0.8).toFixed(3))})`,
               }}
-              initial={shouldReduceMotion ? false : { opacity: 0 }}
+              {...entranceMotion(shouldReduceMotion, { opacity: 0 }, { duration: tierPresentation.revealDuration })}
               animate={{ opacity: 1 }}
-              transition={{ duration: shouldReduceMotion ? 0 : tierPresentation.revealDuration, ease: 'easeOut' }}
             />
 
             {!shouldReduceMotion && (
@@ -2138,9 +2133,8 @@ export default function LuckyCardReveal() {
                 background: 'radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.26) 48%, rgba(0, 0, 0, 0) 80%)',
                 filter: 'blur(6px)',
               }}
-              initial={shouldReduceMotion ? false : { opacity: 0, scaleX: 0.82 }}
+              {...entranceMotion(shouldReduceMotion, { opacity: 0, scaleX: 0.82 }, { duration: 0.7 })}
               animate={{ opacity: 1, scaleX: 1 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.7, ease: 'easeOut' }}
             />
           </div>
         )}
@@ -2232,9 +2226,8 @@ export default function LuckyCardReveal() {
           <motion.div
             data-tier={tierPresentation.id}
             className="flex flex-col items-center gap-1.5 text-center"
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+            {...entranceMotion(shouldReduceMotion, { opacity: 0, y: 12 }, { duration: 0.55, delay: 0.12 })}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: shouldReduceMotion ? 0 : 0.55, delay: shouldReduceMotion ? 0 : 0.12, ease: 'easeOut' }}
           >
             <span
               className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-[0.8rem] font-bold uppercase tracking-[0.22em]"
@@ -2253,9 +2246,8 @@ export default function LuckyCardReveal() {
           <motion.div
             className="w-full p-6 bg-black/40 backdrop-blur-xl rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-white/10 text-center relative overflow-hidden"
             style={{ borderColor: `rgba(${tierPresentation.accentRgb}, 0.3)` }}
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+            {...entranceMotion(shouldReduceMotion, { opacity: 0, y: 10 }, { duration: 0.5, delay: 0.24 })}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: shouldReduceMotion ? 0 : 0.5, delay: shouldReduceMotion ? 0 : 0.24, ease: 'easeOut' }}
           >
             <p className="text-lg italic text-amber-50/90 font-serif leading-relaxed drop-shadow-md">
               "{selectedCard.quote || 'Your lucky moment awaits.'}"
@@ -2263,9 +2255,8 @@ export default function LuckyCardReveal() {
           </motion.div>
           <motion.div
             className="w-full flex justify-center pb-4"
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+            {...entranceMotion(shouldReduceMotion, { opacity: 0, y: 8 }, { duration: 0.45, delay: 0.34 })}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: shouldReduceMotion ? 0 : 0.45, delay: shouldReduceMotion ? 0 : 0.34, ease: 'easeOut' }}
           >
             <LuckyCardShare card={selectedCard}/>
           </motion.div>
