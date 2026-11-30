@@ -30,7 +30,7 @@ jobs:
       build_required: ${{ steps.classify.outputs.build_required }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Classify pull request change set
         id: classify
@@ -80,7 +80,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # setup-node resolves `pnpm` for its cache before this step would have run the
       # other way round, so pnpm is installed first. Otherwise the job fails with
@@ -91,7 +91,7 @@ jobs:
           version: 10.30.3
 
       - name: Use Node.js 26
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
           # Reuse the pnpm content-addressed store between runs. The frozen

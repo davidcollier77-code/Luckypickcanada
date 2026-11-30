@@ -1,3 +1,18 @@
+# Active Context — GitHub Actions runtime upgrade (Spec 246, 2026-11-30)
+
+## Current Task — Move the eligible actions off the retired Node 20 runtime
+
+- **Measured cause.** `actions/checkout` v4 (both pins, `11d5960a…` and `11bd7190…`) and `actions/setup-node` v6 (`24997072…`) declare `using: node20`. GitHub retired the Node 20 action runtime on 2026-09-23 and no longer honours `ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION`, so all 30 of those steps run on a forced Node 24 with a deprecation warning. `github/codeql-action` is already on the `node24` v4 line.
+- **Upgrade, references only.** All 20 `actions/checkout` references now pin `3d3c42e5aac5ba805825da76410c181273ba90b1` (`# v7.0.1`), all 10 `actions/setup-node` references pin `949feb2413d6458794dcd2491c4babbbce0c15c1` (`# v7.1.0`), and `devskim.yml`'s `upload-sarif` pins `915412ff23e8b7659517e607487dbeae018f2934` (`# v4.39.5`, the annotated tag `e274593e…` dereferenced). Both former checkout majors collapsed onto the single v7.0.1 commit.
+- **checkout v7 trust boundary.** v7 refuses fork-PR checkouts under `pull_request_target`/`workflow_run` unless `allow-unsafe-pr-checkout: true`. All four privileged workflows were inspected and already check out trusted code: `pr-scope-verification.yml` and `pr-verification-report.yml` use `ref: main`, `protected-files.yml` uses `github.event.pull_request.base.sha`, and `verification-integrity.yml` relies on the default self-checkout with no `repository` input — the exact case v7.0.1's "skip the unsafe check when input is default" patch (#2518, fixing #2511) permits. No workflow opts into the escape hatch, so the upgrade adds a guard rather than bypassing one.
+- **setup-node v7 contract.** v7 is the ESM/`node24` release; `cache-restore.ts` still builds `node-cache-${RUNNER_OS}-${arch}-${pnpm}-${hash(pnpm-lock.yaml)}` and still resolves the store via `pnpm store path --silent`, so no cache key, dependency path, seeding parity or pruning family changes. Every step keeps Node.js 26, `cache: pnpm`, `cache-dependency-path: pnpm-lock.yaml`, and pnpm 10.30.3 still precedes each caching step. No `registry-url`/`token`/mirror input was added, so the removed dummy `NODE_AUTH_TOKEN` export is irrelevant.
+- **Excluded/unchanged.** `pullfrog.yml` keeps `actions/checkout@v6` and `pullfrog/pullfrog@v0`; Amazon Q and Graphite untouched; `actions/cache`, upload/download-artifact, `pnpm/action-setup`, `setup-uv`, DevSkim and `create-pull-request` keep their versions; no application, dependency, lockfile or production configuration changed.
+- **Proof the diff is reference-only.** A line-level comparison of all 13 edited workflows against `HEAD` shows 62 changed lines, every one a `uses:` line, and no line-count change. Full Vitest 120 files / 1390 tests pass, `tsc --noEmit` exits 0, the Python checker suites and the Spec Kit gate pass, the production build is 414,944,059 bytes (395.72 MiB) and the new `__tests__/workflow-action-pins.test.js` pins the references, the privileged-checkout rule and the Node/pnpm cache inputs.
+- **Protected files.** Four edited workflows are protected (`deploy-open-next.yml`, `validate-open-next-repair.yml`, `refresh-docs.yml`, `protected-files.yml`); the PR carries the required authorization declaration and leaves the owner-controlled gate untouched.
+- **Outstanding:** owner review and merge; both Playwright shards, DevSkim, the OpenNext build and every PR-triggered checker run after PR creation.
+
+---
+
 # Active Context — GitHub Actions cache efficiency (Spec 245, 2026-11-30)
 
 ## Current Task — One trusted default-branch writer for the QA caches
