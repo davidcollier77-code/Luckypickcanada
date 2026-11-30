@@ -7,6 +7,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { gunzipSync, gzipSync } from 'node:zlib';
 
 export const SEVERITY_ORDER = ['critical', 'serious', 'moderate', 'minor', 'unknown'];
 export const STATE_MARKER = 'accessibility-monitor:state:v1';
@@ -217,10 +218,21 @@ export function parseState(body) {
   const marker = new RegExp(`<!--\\s*${STATE_MARKER}\\s*([\\s\\S]*?)-->`);
   const match = marker.exec(text);
   const serialized = match ? match[1].trim() : text.trim();
-  if (!serialized.startsWith('{')) return empty;
+  let json = serialized;
+  if (serialized.startsWith('z:')) {
+    try {
+      json = gunzipSync(Buffer.from(serialized.slice(2), 'base64'), {
+        maxOutputLength: 5 * 1024 * 1024,
+      }).toString('utf8');
+    } catch {
+      return empty;
+    }
+  } else if (!serialized.startsWith('{')) {
+    return empty;
+  }
 
   try {
-    const parsed = JSON.parse(serialized);
+    const parsed = JSON.parse(json);
     if (!parsed || typeof parsed !== 'object') return empty;
     const findings = Array.isArray(parsed.findings)
       ? parsed.findings.filter((finding) => finding && typeof finding.fingerprint === 'string')
@@ -235,10 +247,17 @@ export function parseState(body) {
   }
 }
 
-/** Serialises the state as the hidden comment embedded in the issue body. */
+/**
+ * Serialises the state as the hidden comment embedded in the issue body.
+ *
+ * The payload is gzipped and base64-encoded so the hidden block stays far
+ * below GitHub's body limit as findings accumulate. `parseState` still accepts
+ * the earlier plain-JSON form.
+ */
 export function serializeState({ findings, lastRun }) {
   const payload = { version: 1, lastRun: lastRun ?? null, findings: findings ?? [] };
-  return `<!-- ${STATE_MARKER}\n${JSON.stringify(payload)}\n-->`;
+  const compressed = gzipSync(Buffer.from(JSON.stringify(payload), 'utf8')).toString('base64');
+  return `<!-- ${STATE_MARKER}\nz:${compressed}\n-->`;
 }
 
 function formatCount(value, singular, plural = `${singular}s`) {

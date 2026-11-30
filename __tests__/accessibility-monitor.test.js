@@ -357,6 +357,26 @@ describe('tracking-issue state', () => {
     expect(parsed.lastRun).toEqual({ generatedAt: NOW });
   });
 
+  it('compresses the hidden state so a large finding set stays bounded', () => {
+    const findings = Array.from({ length: 200 }, (_, index) => ({
+      fingerprint: `fp-${index}`,
+      route: '/',
+      state: 'default',
+      viewport: 'desktop',
+      rule: 'color-contrast',
+      impact: 'serious',
+      help: 'Elements must meet minimum colour contrast',
+      helpUrl: 'https://dequeuniversity.com/rules/axe/4.14/color-contrast',
+      targets: [`#finding-${index}`],
+      firstSeen: NOW,
+      lastSeen: NOW,
+    }));
+    const state = serializeState({ findings, lastRun: { generatedAt: NOW } });
+
+    expect(state.length).toBeLessThan(30_000);
+    expect(parseState(state).findings).toHaveLength(200);
+  });
+
   it('fails closed to an empty state for malformed or missing data', () => {
     expect(parseState('')).toEqual({ version: 1, findings: [], lastRun: null });
     expect(parseState('no marker here')).toEqual({ version: 1, findings: [], lastRun: null });
@@ -414,7 +434,7 @@ describe('published documents', () => {
   });
 
   it('bounds the new-findings section for a large first result', () => {
-    const nodes = Array.from({ length: 80 }, (_, index) => ({
+    const nodes = Array.from({ length: 120 }, (_, index) => ({
       target: [`#finding-${index}`],
       html: `<a id="finding-${index}">`,
       failureSummary: `finding ${index}`,
@@ -425,7 +445,7 @@ describe('published documents', () => {
       serializeState({ findings: model.diff.nextState, lastRun: null }),
     );
 
-    expect(body).toContain('50 more new finding(s)');
+    expect(body).toContain('90 more new finding(s)');
     expect(body.length).toBeLessThan(65_000);
   });
 

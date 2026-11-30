@@ -77,7 +77,7 @@ GitHub Actions usage: one run per week at about five minutes is **about 22 minut
 
 ## 6. Tracking findings between scans
 
-The tracking issue's hidden `accessibility-monitor:state:v1` JSON comment is the state store. It holds only compact open-finding fields (fingerprint, route, state, viewport, rule, impact, help, guidance URL, targets, first/last seen) and the last run summary.
+The tracking issue's hidden `accessibility-monitor:state:v1` comment is the state store; its JSON payload is gzipped and base64-encoded to keep the issue body bounded as findings accumulate. It holds only compact open-finding fields (fingerprint, route, state, viewport, rule, impact, help, guidance URL, targets, first/last seen) and the last run summary.
 
 - **Identity:** SHA-256 of `route|state|viewport|rule|normalised selector`, truncated to 20 hex characters. `:nth-child()` is removed so DOM reordering does not create false new/resolved pairs; the original selector is still reported. Nodes that normalise to the same identity (siblings differing only by `:nth-child()`) receive an occurrence suffix, so the three findings below keep three distinct identities.
 - **One finding per element:** a rule that fails on three elements produces three trackable findings.
