@@ -19,8 +19,10 @@ name: QA Cache Seeding
 # `playwright-chromium-<os>-<playwright version>`, so no job needs new inputs.
 #
 # Trust boundary: only a push to `main` or a manual dispatch writes to the
-# default branch's cache scope, and this workflow checks out and runs only the
-# default branch revision. It is never triggered by `pull_request`,
+# default branch's cache scope. `workflow_dispatch` can be aimed at any ref, so
+# the seed job refuses every ref except `refs/heads/main`; only the default branch
+# revision ever runs, and a dispatch from a pull-request branch seeds nothing and
+# prunes nothing. It is never triggered by `pull_request`,
 # `pull_request_target`, `issue_comment` or `workflow_run`, and it executes no
 # pull-request code, so untrusted activity cannot write into a trusted cache.
 
@@ -41,6 +43,11 @@ concurrency:
 jobs:
   seed:
     name: Seed canonical QA caches
+    # A manual dispatch may target any branch. A cache saved from a pull request
+    # is readable only by that pull request, so seeding from one would miss its
+    # purpose and prune against the wrong scope; the job therefore runs only on
+    # the default branch, and the prune job follows it.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

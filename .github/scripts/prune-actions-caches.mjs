@@ -24,12 +24,16 @@
  *                        use. This is the rule that stops duplicates from
  *                        accumulating, because a default-branch cache is what a
  *                        pull request restores.
- *   stale-pull-request   The entry has not been written for a long time and no
+ *   stale-pull-request   The entry has not been used for a long time and no
  *                        default-branch equivalent exists. It can only serve a
  *                        pull request that old, so it is retained for the grace
  *                        window and then released. The default branch is never
  *                        pruned by this rule, so the only copy of a live
  *                        configuration is never at risk.
+ *
+ * "Used" means created or restored: GitHub refreshes `last_accessed_at` on every
+ * restore, and the recency guard reads the newer of the two timestamps, so an
+ * entry an active run restored minutes ago is never released for being old.
  *
  * One rule applies to `refs/heads/main`: `codeql-trap-*` entries are keyed by the
  * exact commit they analysed, so they can never be restored by a later analysis.
@@ -92,9 +96,31 @@ export function cacheIdentity(cache) {
   return `${cache.key}\u0000${cache.version ?? ''}`;
 }
 
-function parseCreatedAt(cache) {
-  const value = Date.parse(cache.created_at ?? '');
-  return Number.isFinite(value) ? value : null;
+function parseTimestamp(value) {
+  if (typeof value !== 'string' || value.length === 0) {
+    return null;
+  }
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * The last moment the entry was provably in use. GitHub updates
+ * `last_accessed_at` whenever a run restores an entry, so a five-week-old entry
+ * that a run restored a minute ago is as busy as one just written. An absent
+ * access time (older records) falls back to creation; a present but unreadable
+ * one is incomplete metadata, and the entry is skipped rather than selected.
+ */
+function lastUsedAt(cache) {
+  const createdAt = parseTimestamp(cache.created_at);
+  if (createdAt === null) {
+    return null;
+  }
+  if (cache.last_accessed_at === undefined || cache.last_accessed_at === null) {
+    return createdAt;
+  }
+  const accessedAt = parseTimestamp(cache.last_accessed_at);
+  return accessedAt === null ? null : Math.max(createdAt, accessedAt);
 }
 
 function describe(cache, reason) {
@@ -105,6 +131,7 @@ function describe(cache, reason) {
     reason,
     sizeInBytes: Number.isInteger(cache.size_in_bytes) ? cache.size_in_bytes : 0,
     createdAt: cache.created_at ?? null,
+    lastAccessedAt: cache.last_accessed_at ?? null,
   };
 }
 
@@ -129,7 +156,7 @@ export function selectPrunableCaches(caches, options = {}, now = Date.now()) {
       skipped.push({ reason: 'malformed-entry' });
       continue;
     }
-    const createdAt = parseCreatedAt(cache);
+    const lastUsed = lastUsedAt(cache);
     const usable =
       Number.isInteger(cache.id) &&
       cache.id > 0 &&
@@ -141,7 +168,7 @@ export function selectPrunableCaches(caches, options = {}, now = Date.now()) {
       // cache service matches on key and version together.
       typeof cache.version === 'string' &&
       cache.version.length > 0 &&
-      createdAt !== null;
+      lastUsed !== null;
     if (!usable) {
       // Deleting on partial evidence could remove the only usable entry.
       skipped.push({
@@ -152,7 +179,7 @@ export function selectPrunableCaches(caches, options = {}, now = Date.now()) {
       });
       continue;
     }
-    records.push({ ...cache, ageMs: now - createdAt });
+    records.push({ ...cache, ageMs: now - lastUsed });
   }
 
   const mainIdentities = new Set(
@@ -176,7 +203,7 @@ export function selectPrunableCaches(caches, options = {}, now = Date.now()) {
     const ageDays = cache.ageMs / DAY_MS;
 
     if (ageMinutes < settings.minAgeMinutes) {
-      kept.push({ ...describe(cache, 'recently-used'), reason: 'recently-used' });
+      kept.push(describe(cache, 'recently-used'));
       continue;
     }
 
@@ -189,7 +216,7 @@ export function selectPrunableCaches(caches, options = {}, now = Date.now()) {
         deletions.push(describe(cache, 'stale-pull-request'));
         continue;
       }
-      kept.push({ ...describe(cache, 'not-redundant'), reason: 'not-redundant' });
+      kept.push(describe(cache, 'not-redundant'));
       continue;
     }
 
@@ -202,7 +229,7 @@ export function selectPrunableCaches(caches, options = {}, now = Date.now()) {
       continue;
     }
 
-    kept.push({ ...describe(cache, 'protected'), reason: 'protected' });
+    kept.push(describe(cache, 'protected'));
   }
 
   // Oldest first, so a bounded batch releases the entries least likely to be used.
@@ -267,6 +294,32 @@ function deleteCache(repository, id) {
   );
 }
 
+/**
+ * Every retention window is settable from the command line, so the rules can be
+ * tuned per run without editing the script. The mapping is also what keeps
+ * unrelated CLI options out of {@link selectPrunableCaches}.
+ */
+const RETENTION_FLAGS = {
+  '--min-age-minutes': 'minAgeMinutes',
+  '--stale-pull-request-days': 'stalePullRequestDays',
+  '--stale-codeql-trap-days': 'staleCodeqlTrapDays',
+  '--codeql-keep-newest': 'codeqlKeepNewest',
+};
+
+/**
+ * The retention settings parsed from the command line, and nothing else. Passing
+ * the whole options object would let an unrelated flag look like a rule setting.
+ */
+export function retentionOptions(options) {
+  const selected = {};
+  for (const key of Object.keys(DEFAULT_OPTIONS)) {
+    if (options[key] !== undefined) {
+      selected[key] = options[key];
+    }
+  }
+  return selected;
+}
+
 function parseArguments(argv) {
   const options = {
     repository: '',
@@ -301,8 +354,19 @@ function parseArguments(argv) {
       case '--dry-run':
         options.dryRun = true;
         break;
-      default:
-        throw new Error(`unknown argument: ${argument}`);
+      default: {
+        const retentionKey = Object.prototype.hasOwnProperty.call(RETENTION_FLAGS, argument)
+          ? RETENTION_FLAGS[argument]
+          : undefined;
+        if (retentionKey === undefined) {
+          throw new Error(`unknown argument: ${argument}`);
+        }
+        const value = Number.parseInt(next(), 10);
+        if (!Number.isInteger(value) || value < 0) {
+          throw new Error(`${argument} must be a non-negative integer`);
+        }
+        options[retentionKey] = value;
+      }
     }
   }
   if (!/^[^/\s]+\/[^/\s]+$/.test(options.repository)) {
@@ -314,17 +378,42 @@ function parseArguments(argv) {
   return options;
 }
 
-function renderSummary(options, totals, results, cacheCount) {
+/** Apply the batch cap, keeping the selection's own oldest-first ordering. */
+export function planDeletions(selection, maxDeletions) {
+  const planned = selection.deletions.slice(0, maxDeletions);
+  return { planned, deferred: selection.deletions.length - planned.length };
+}
+
+function sumBytes(entries) {
+  return entries.reduce((total, entry) => total + (entry.sizeInBytes ?? 0), 0);
+}
+
+/**
+ * The step summary. Counts and bytes describe what this run released — not what
+ * it selected — so a capped batch, a refused deletion or a dry run cannot report
+ * storage it did not free.
+ */
+export function renderSummary(options, totals, results, cacheCount, plan) {
+  const deletedBytes = sumBytes(results.deleted);
+  const plannedBytes = sumBytes(plan.planned);
   const lines = [
     '## QA cache pruning',
     '',
     `- Cache entries listed: ${cacheCount}`,
-    `- Deleted: ${results.deleted.length}`,
-    `- Reclaimed: ${formatBytes(totals.totalBytes)} (${totals.totalBytes} bytes)`,
+    `- Selected for deletion: ${totals.deletionCount}`,
+    options.dryRun
+      ? `- Would delete: ${plan.planned.length}`
+      : `- Deleted: ${results.deleted.length}`,
+    options.dryRun
+      ? `- Would reclaim: ${formatBytes(plannedBytes)} (${plannedBytes} bytes)`
+      : `- Reclaimed: ${formatBytes(deletedBytes)} (${deletedBytes} bytes)`,
     `- Kept: ${totals.keptCount}`,
     `- Skipped (unreadable metadata): ${totals.skippedCount}`,
-    '',
   ];
+  if (plan.deferred > 0) {
+    lines.push(`- Deferred beyond --max-deletions: ${plan.deferred}`);
+  }
+  lines.push('');
   if (options.dryRun) {
     lines.push('**Dry run:** nothing was deleted.', '');
   }
@@ -349,11 +438,9 @@ function renderSummary(options, totals, results, cacheCount) {
 export function main(argv = process.argv.slice(2)) {
   const options = parseArguments(argv);
   const caches = listCaches(options.repository);
-  const selection = selectPrunableCaches(caches, {}, Date.now());
+  const selection = selectPrunableCaches(caches, retentionOptions(options), Date.now());
   const totals = summarizeSelection(selection);
-
-  const planned = selection.deletions.slice(0, options.maxDeletions);
-  const deferred = selection.deletions.length - planned.length;
+  const { planned, deferred } = planDeletions(selection, options.maxDeletions);
 
   const results = { deleted: [], failed: [] };
   if (!options.dryRun) {
@@ -376,24 +463,34 @@ export function main(argv = process.argv.slice(2)) {
     repository: options.repository,
     dryRun: options.dryRun,
     listed: caches.length,
-    ...totals,
+    selected: totals.deletionCount,
+    selectedBytes: totals.totalBytes,
+    byReason: totals.byReason,
+    kept: totals.keptCount,
+    skipped: totals.skippedCount,
+    planned: planned.length,
+    plannedBytes: sumBytes(planned),
+    deleted: results.deleted.length,
+    deletedBytes: sumBytes(results.deleted),
     deferred,
-    deleted: results.deleted,
+    deletedEntries: results.deleted,
     failed: results.failed,
   };
 
   if (options.jsonPath) {
     writeFileSync(options.jsonPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
   }
-  const summary = renderSummary(options, totals, results, caches.length);
+  const summary = renderSummary(options, totals, results, caches.length, { planned, deferred });
   process.stdout.write(summary);
   if (options.summaryPath) {
     writeFileSync(options.summaryPath, summary, { flag: 'a', encoding: 'utf8' });
   }
 
   if (deferred > 0) {
+    // An annotation as well as a summary line: a capped batch must be visible in
+    // the run's own output, not only in a file someone has to open.
     process.stdout.write(
-      `deferred ${deferred} deletion(s) beyond --max-deletions ${options.maxDeletions}\n`,
+      `::warning::deferred ${deferred} deletion(s) beyond --max-deletions ${options.maxDeletions}\n`,
     );
   }
   return results.failed.length === 0 ? 0 : 1;

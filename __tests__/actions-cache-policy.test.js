@@ -2,8 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  DEFAULT_OPTIONS,
   MAIN_REF,
   isQaCacheKey,
+  planDeletions,
+  renderSummary,
+  retentionOptions,
   selectPrunableCaches,
   summarizeSelection,
 } from '../.github/scripts/prune-actions-caches.mjs';
@@ -45,6 +49,9 @@ function makeCache({
   version = 'b11b119d',
   size = 307_000_000,
   ageDays = 3,
+  // Defaults to creation, which is what the API reports for an entry that was
+  // written and not restored since. `null` models a record with no access time.
+  lastAccessedAt,
 } = {}) {
   const createdAt = new Date(NOW - ageDays * DAY_MS).toISOString();
   return {
@@ -54,7 +61,7 @@ function makeCache({
     version,
     size_in_bytes: size,
     created_at: createdAt,
-    last_accessed_at: createdAt,
+    last_accessed_at: lastAccessedAt === undefined ? createdAt : lastAccessedAt,
   };
 }
 
@@ -147,6 +154,50 @@ describe('redundant pull-request copies', () => {
   });
 });
 
+describe('recency guard', () => {
+  it('protects an old entry that a run restored inside the window', () => {
+    // FR-008 and acceptance scenario 3 protect an entry created *or accessed*
+    // inside the window, because an active run may still be holding it.
+    const lastAccessedAt = new Date(NOW - 10 * MINUTE_MS).toISOString();
+    const oldButActive = makeCache({
+      key: PNPM_KEY,
+      ref: 'refs/pull/104/merge',
+      ageDays: 45,
+      lastAccessedAt,
+    });
+
+    const { deletions, kept } = select([oldButActive]);
+
+    expect(deletions).toEqual([]);
+    expect(kept.map((entry) => entry.id)).toEqual([oldButActive.id]);
+    expect(kept[0].lastAccessedAt).toBe(lastAccessedAt);
+  });
+
+  it('falls back to creation when the API reports no access time', () => {
+    const recent = makeCache({ key: PNPM_KEY, ageDays: 2 / 24, lastAccessedAt: null });
+
+    const { deletions, kept } = select([recent]);
+
+    expect(deletions).toEqual([]);
+    expect(kept.map((entry) => entry.id)).toEqual([recent.id]);
+  });
+
+  it('refuses to guess when an access time is present but unreadable', () => {
+    const ambiguous = makeCache({
+      key: PNPM_KEY,
+      ageDays: 45,
+      lastAccessedAt: 'not-a-timestamp',
+    });
+
+    const selection = select([ambiguous]);
+
+    expect(selection.deletions).toEqual([]);
+    expect(selection.skipped).toEqual([
+      expect.objectContaining({ id: ambiguous.id, reason: 'incomplete-metadata' }),
+    ]);
+  });
+});
+
 describe('CodeQL trap caches on the default branch', () => {
   const trap = (ageDays, id) =>
     makeCache({
@@ -174,8 +225,8 @@ describe('CodeQL trap caches on the default branch', () => {
     const caches = [trap(40, 1), trap(30, 2), trap(20, 3), trap(10, 4), trap(8, 5), trap(7, 6)];
     const { deletions } = select(caches, { codeqlKeepNewest: 2 });
     // The two newest (ids 5 and 6) are kept by the floor; the other four are past
-    // the window, oldest first.
-    expect(deletions.map((entry) => entry.id).sort()).toEqual([1, 2, 3, 4]);
+    // the window, oldest first. Numeric sort: the default is lexicographic.
+    expect(deletions.map((entry) => entry.id).sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
   });
 });
 
@@ -217,6 +268,87 @@ describe('selection summary', () => {
   });
 });
 
+describe('deletion planning and reporting', () => {
+  const entry = (id, sizeInBytes) => ({
+    id,
+    key: `node-cache-${id}`,
+    ref: 'refs/pull/105/merge',
+    reason: 'duplicate-of-main',
+    sizeInBytes,
+    createdAt: new Date(NOW - id * DAY_MS).toISOString(),
+    lastAccessedAt: null,
+  });
+
+  it('caps the batch without changing the selection order', () => {
+    const selection = {
+      deletions: [entry(1, 10), entry(2, 20), entry(3, 30)],
+      kept: [],
+      skipped: [],
+    };
+
+    const plan = planDeletions(selection, 2);
+
+    expect(plan.planned.map((candidate) => candidate.id)).toEqual([1, 2]);
+    expect(plan.deferred).toBe(1);
+  });
+
+  it('reports only the bytes this run freed, and the deferred count', () => {
+    const selection = {
+      deletions: [entry(1, 307_000_000), entry(2, 280_000_000)],
+      kept: [],
+      skipped: [],
+    };
+    const totals = summarizeSelection(selection);
+    const plan = planDeletions(selection, 1);
+
+    const summary = renderSummary(
+      { dryRun: false, maxDeletions: 1 },
+      totals,
+      { deleted: plan.planned, failed: [] },
+      2,
+      plan,
+    );
+
+    expect(summary).toContain('- Selected for deletion: 2');
+    expect(summary).toContain('- Deleted: 1');
+    expect(summary).toContain('Reclaimed: 292.78 MiB (307000000 bytes)');
+    expect(summary).toContain('- Deferred beyond --max-deletions: 1');
+    // The deferred entry's 280 MB must not be counted as reclaimed.
+    expect(summary).not.toContain('559.81 MiB');
+  });
+
+  it('reports the plan rather than zero in a dry run', () => {
+    const selection = { deletions: [entry(1, 307_000_000)], kept: [], skipped: [] };
+    const totals = summarizeSelection(selection);
+    const plan = planDeletions(selection, 200);
+
+    const summary = renderSummary(
+      { dryRun: true, maxDeletions: 200 },
+      totals,
+      { deleted: [], failed: [] },
+      1,
+      plan,
+    );
+
+    expect(summary).toContain('- Would delete: 1');
+    expect(summary).toContain('Would reclaim: 292.78 MiB');
+    expect(summary).not.toContain('- Deleted: 0');
+  });
+
+  it('forwards only retention settings to the selection rules', () => {
+    expect(retentionOptions({ repository: 'owner/repo', dryRun: true, maxDeletions: 5 })).toEqual(
+      {},
+    );
+    expect(retentionOptions({ repository: 'owner/repo', staleCodeqlTrapDays: 3 })).toEqual({
+      staleCodeqlTrapDays: 3,
+    });
+    // Every default is reachable from the command line, so none is silently dropped.
+    for (const key of Object.keys(DEFAULT_OPTIONS)) {
+      expect(retentionOptions({ [key]: 7 })).toEqual({ [key]: 7 });
+    }
+  });
+});
+
 describe('cache seeding workflow trust boundary', () => {
   /** The `on:` block only, so trigger assertions cannot be satisfied by prose. */
   function triggerBlock(workflow) {
@@ -247,6 +379,15 @@ describe('cache seeding workflow trust boundary', () => {
       /permissions:\n(?: {6}#.*\n)* {6}contents: read\n(?: {6}#.*\n)* {6}actions: write/,
     );
     expect(seedingWorkflow).not.toMatch(/actions: write[\s\S]*?security-events|packages: write/);
+  });
+
+  it('refuses to seed or prune from a non-default-branch dispatch', () => {
+    // `workflow_dispatch` can target any ref, so the revision guard is explicit.
+    const seedJob = seedingWorkflow.slice(
+      seedingWorkflow.indexOf('  seed:'),
+      seedingWorkflow.indexOf('  prune:'),
+    );
+    expect(seedJob).toContain("if: github.ref == 'refs/heads/main'");
   });
 
   it('prunes only after the canonical cache has been seeded', () => {
