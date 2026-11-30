@@ -5,6 +5,7 @@ import {
   DEFAULT_OPTIONS,
   MAIN_REF,
   isQaCacheKey,
+  parseArguments,
   planDeletions,
   renderSummary,
   retentionOptions,
@@ -234,6 +235,33 @@ describe('CodeQL trap caches on the default branch', () => {
     expect(deletions[0].reason).toBe('stale-codeql-trap');
   });
 
+  it('keeps the trap caches used most recently, not the ones created most recently', () => {
+    // One commit was re-analysed eight days ago after being created thirty days
+    // ago; another was created ten days ago and never restored. Both are past the
+    // window, so the newest-N floor decides, and it reads the same "used" time as
+    // the age guard above.
+    const reanalysed = makeCache({
+      id: 71,
+      key: 'codeql-trap-1-2.27.6-javascript-00000071',
+      ref: MAIN_REF,
+      ageDays: 30,
+      lastAccessedAt: new Date(NOW - 8 * DAY_MS).toISOString(),
+      size: 43_000_000,
+    });
+    const untouched = makeCache({
+      id: 72,
+      key: 'codeql-trap-1-2.27.6-javascript-00000072',
+      ref: MAIN_REF,
+      ageDays: 10,
+      size: 43_000_000,
+    });
+
+    const { deletions, kept } = select([reanalysed, untouched], { codeqlKeepNewest: 1 });
+
+    expect(kept.map((entry) => entry.id)).toEqual([reanalysed.id]);
+    expect(deletions.map((entry) => entry.id)).toEqual([untouched.id]);
+  });
+
   it('keeps exactly the newest entries and ages out the rest', () => {
     const caches = [trap(40, 1), trap(30, 2), trap(20, 3), trap(10, 4), trap(8, 5), trap(7, 6)];
     const { deletions } = select(caches, { codeqlKeepNewest: 2 });
@@ -346,6 +374,61 @@ describe('deletion planning and reporting', () => {
     expect(summary).toContain('- Would delete: 1');
     expect(summary).toContain('Would reclaim: 292.78 MiB');
     expect(summary).not.toContain('- Deleted: 0');
+  });
+
+  it('accepts only a repository value that cannot reshape the API path', () => {
+    // The workflow passes `github.repository`, which is always `owner/repo`. The
+    // guard is here so a hand-run cannot reach a different endpoint.
+    expect(parseArguments(['--repository', 'davidcollier77-code/Luckypickcanada']).repository).toBe(
+      'davidcollier77-code/Luckypickcanada',
+    );
+    for (const repository of [
+      'owner/repo/../other',
+      'owner/repo?ref=main',
+      'owner/repo#fragment',
+      'owner/..',
+      'owner',
+      'owner/re po',
+      '',
+    ]) {
+      expect(() => parseArguments(['--repository', repository])).toThrow(
+        /--repository must be given as owner\/repo/,
+      );
+    }
+  });
+
+  it('maps every retention flag onto its rule setting', () => {
+    const options = parseArguments([
+      '--repository',
+      'owner/repo',
+      '--min-age-minutes',
+      '90',
+      '--stale-pull-request-days',
+      '14',
+      '--stale-codeql-trap-days',
+      '3',
+      '--codeql-keep-newest',
+      '2',
+    ]);
+
+    expect(retentionOptions(options)).toEqual({
+      minAgeMinutes: 90,
+      stalePullRequestDays: 14,
+      staleCodeqlTrapDays: 3,
+      codeqlKeepNewest: 2,
+    });
+  });
+
+  it('rejects an unknown flag and a retention value that is not a count', () => {
+    expect(() => parseArguments(['--repository', 'owner/repo', '--delete-everything'])).toThrow(
+      /unknown argument/,
+    );
+    expect(() =>
+      parseArguments(['--repository', 'owner/repo', '--min-age-minutes', 'soon']),
+    ).toThrow(/non-negative integer/);
+    expect(() => parseArguments(['--repository', 'owner/repo', '--max-deletions', '0'])).toThrow(
+      /positive integer/,
+    );
   });
 
   it('forwards only retention settings to the selection rules', () => {

@@ -37,9 +37,9 @@
  *
  * One rule applies to `refs/heads/main`: `codeql-trap-*` entries are keyed by the
  * exact commit they analysed, so they can never be restored by a later analysis.
- * The newest few are always kept, and the rest are released once they are older
- * than the configured window. Without this, CodeQL's per-commit trap caches alone
- * grow faster than the whole rest of the budget.
+ * The most recently used few are always kept, and the rest are released once they
+ * are older than the configured window. Without this, CodeQL's per-commit trap
+ * caches alone grow faster than the whole rest of the budget.
  *
  * Everything else is left untouched. An entry with unreadable or unexpected
  * metadata is never selected: this script fails closed by not deleting.
@@ -78,7 +78,7 @@ export const DEFAULT_OPTIONS = {
   // CodeQL trap caches are single-use, but they are kept for a week so that a
   // re-run of a recent analysis still finds its own.
   staleCodeqlTrapDays: 7,
-  // The most recent trap caches are kept regardless of age.
+  // The trap caches used most recently are kept regardless of age.
   codeqlKeepNewest: 5,
 };
 
@@ -188,9 +188,11 @@ export function selectPrunableCaches(caches, options = {}, now = Date.now()) {
     records.filter((cache) => cache.ref === MAIN_REF).map(cacheIdentity),
   );
 
+  // Newest by the same "used" time the age guard reads, so the floor and the
+  // window can never disagree about which trap cache is the more recent one.
   const codeqlOnMain = records
     .filter((cache) => cache.ref === MAIN_REF && CODEQL_TRAP_PATTERN.test(cache.key))
-    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    .sort((a, b) => a.ageMs - b.ageMs);
   const keepCodeqlIds = new Set(
     codeqlOnMain
       .slice(0, Math.max(0, Number(settings.codeqlKeepNewest) || 0))
@@ -270,9 +272,20 @@ function formatBytes(bytes) {
   return `${value.toFixed(unit === 0 ? 0 : 2)} ${units[unit]}`;
 }
 
+/** One line carrying the whole message: `gh` writes its reason to stderr. */
+function describeError(error) {
+  return (
+    String(error?.stderr || error?.message || error)
+      .replace(/\s+/g, ' ')
+      .trim() || 'unknown error'
+  );
+}
+
 /**
  * Read every cache page. `--slurp` keeps each page intact, so pagination failures
- * surface as an error instead of a silently short list.
+ * surface as an error instead of a silently short list, and any page that does not
+ * carry the expected list aborts the run: an unreadable listing is not evidence
+ * that an entry is redundant.
  */
 function listCaches(repository) {
   const output = execFileSync(
@@ -280,17 +293,18 @@ function listCaches(repository) {
     ['api', '--paginate', '--slurp', `repos/${repository}/actions/caches?per_page=100`],
     { encoding: 'utf8', maxBuffer: 128 * 1024 * 1024 },
   );
-  const pages = JSON.parse(output);
+  const parsed = JSON.parse(output);
   const flattened = [];
-  for (const page of Array.isArray(pages) ? pages : [pages]) {
-    if (page && Array.isArray(page.actions_caches)) {
-      flattened.push(...page.actions_caches);
+  for (const page of Array.isArray(parsed) ? parsed : [parsed]) {
+    if (!page || !Array.isArray(page.actions_caches)) {
+      throw new Error('unexpected caches API response: every page needs an actions_caches list');
     }
+    flattened.push(...page.actions_caches);
   }
   return flattened;
 }
 
-/** Delete one entry by id. A non-zero exit status is the only failure signal. */
+/** Delete one entry by id. A non-zero exit status is the failure signal. */
 function deleteCache(repository, id) {
   execFileSync(
     'gh',
@@ -325,7 +339,7 @@ export function retentionOptions(options) {
   return selected;
 }
 
-function parseArguments(argv) {
+export function parseArguments(argv) {
   const options = {
     repository: '',
     dryRun: false,
@@ -374,7 +388,12 @@ function parseArguments(argv) {
       }
     }
   }
-  if (!/^[^/\s]+\/[^/\s]+$/.test(options.repository)) {
+  // Only the characters GitHub allows in an owner and repository name: anything
+  // else could change the shape of the API path this value is interpolated into.
+  if (
+    !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(options.repository) ||
+    options.repository.split('/').some((part) => part === '.' || part === '..')
+  ) {
     throw new Error('--repository must be given as owner/repo');
   }
   if (!Number.isInteger(options.maxDeletions) || options.maxDeletions < 1) {
@@ -454,7 +473,9 @@ export function main(argv = process.argv.slice(2)) {
           `deleted ${entry.id} ${entry.key} ${entry.ref} ${formatBytes(entry.sizeInBytes)} (${entry.reason})\n`,
         );
       } catch (error) {
-        const message = String(error.stderr || error.message || error).trim().split('\n')[0];
+        // The whole diagnostic, flattened to one line: reducing it to the first
+        // line hid whether a refusal was a permission problem or a missing entry.
+        const message = describeError(error);
         results.failed.push({ id: entry.id, key: entry.key, error: message });
         process.stdout.write(`failed ${entry.id} ${entry.key}: ${message}\n`);
       }
@@ -481,8 +502,16 @@ export function main(argv = process.argv.slice(2)) {
     failed: results.failed,
   };
 
+  // Reporting failures are warnings, not deletion failures: the exit status is
+  // reserved for entries GitHub refused, which is the signal the workflow acts on.
   if (options.jsonPath) {
-    writeFileSync(options.jsonPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+    try {
+      writeFileSync(options.jsonPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+    } catch (error) {
+      process.stdout.write(
+        `::warning::could not write the JSON report: ${describeError(error)}\n`,
+      );
+    }
   }
   const summary = renderSummary({
     dryRun: options.dryRun,
@@ -493,7 +522,13 @@ export function main(argv = process.argv.slice(2)) {
   });
   process.stdout.write(summary);
   if (options.summaryPath) {
-    writeFileSync(options.summaryPath, summary, { flag: 'a', encoding: 'utf8' });
+    try {
+      writeFileSync(options.summaryPath, summary, { flag: 'a', encoding: 'utf8' });
+    } catch (error) {
+      process.stdout.write(
+        `::warning::could not append to the step summary: ${describeError(error)}\n`,
+      );
+    }
   }
 
   if (deferred > 0) {
