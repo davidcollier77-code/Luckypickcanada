@@ -190,6 +190,26 @@ export function normalizePath(pathname) {
   return value === '' ? '/' : value;
 }
 
+// Sitemap text is XML-escaped once. Decoding every entity in a single pass
+// keeps an escaped ampersand from being unescaped twice (`&amp;lt;` stays the
+// literal text `&lt;`), which CodeQL reports as js/double-escaping when the
+// replacements run in sequence.
+const SITEMAP_ENTITIES = new Map([
+  ['amp', '&'],
+  ['apos', "'"],
+  ['gt', '>'],
+  ['lt', '<'],
+  ['quot', '"'],
+  ['#39', "'"],
+  ['#x27', "'"],
+]);
+
+function decodeSitemapText(value) {
+  return String(value).replace(/&([a-z]+|#\d+|#x[0-9a-f]+);/gi, (entity, name) => {
+    return SITEMAP_ENTITIES.get(name.toLowerCase()) ?? entity;
+  });
+}
+
 /** Extracts same-origin paths from a sitemap document. */
 export function parseSitemapLocations(xml, origin = PRODUCTION_ORIGIN) {
   const originUrl = new URL(origin);
@@ -198,12 +218,7 @@ export function parseSitemapLocations(xml, origin = PRODUCTION_ORIGIN) {
   const pattern = /<loc>\s*([^<\s]+)\s*<\/loc>/gi;
 
   for (const match of String(xml).matchAll(pattern)) {
-    const value = match[1]
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'");
+    const value = decodeSitemapText(match[1]);
     let url;
     try {
       url = new URL(value, origin);

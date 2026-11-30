@@ -101,6 +101,21 @@ describe('page inventory', () => {
     expect(parseSitemapLocations(xml)).toEqual(['/', '/lucky-meter', '/terms']);
   });
 
+  it('decodes sitemap entities in one pass without double-unescaping', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+      <urlset>
+        <url><loc>https://luckypickcanada.ca/tom&amp;jerry</loc></url>
+        <url><loc>https://luckypickcanada.ca/literal&amp;lt;tag</loc></url>
+        <url><loc>https://luckypickcanada.ca/quote&#39;s</loc></url>
+      </urlset>`;
+
+    expect(parseSitemapLocations(xml)).toEqual([
+      '/tom&jerry',
+      '/literal&lt;tag',
+      "/quote's",
+    ]);
+  });
+
   it('keeps the declared label and appends sitemap-only pages once', () => {
     const { pages, discovered } = mergePageInventory(['/', '/map', '/new-page', '/new-page']);
 
