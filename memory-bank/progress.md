@@ -1,3 +1,10 @@
+## 2026-11-29 — Verification-report check run concurrency (Spec 241)
+
+- Diagnosed why the `PR verification report` head check run ended `cancelled` while the sticky report said all seven categories passed: `workflow_run` refreshes share the report's concurrency group, and with `cancel-in-progress: true` they cancelled the only run whose check run lands on the pull request head. #2075 (`482a5c2b`, run `46321832890`) and #2076 (`32ca1ab`, run `46304207819`) both showed it.
+- Set `cancel-in-progress: false` for that group so the head run always settles and a refresh waits its turn; the group key, triggers, permissions, categories and exit-1 enforcement are unchanged. The invariant is recorded in the workflow comment, next to the same deliberate choice in `deploy-open-next.yml`.
+- Established the merge impact: ruleset `Main Branch Protection` (`19646945`) has no required status checks, so a cancelled report check never blocked a merge; the fix removes a misleading result rather than a gate.
+- Both affected heads were re-run directly (`attempt 2`), which restores their check runs without waiting for this change to merge.
+
 ## 2026-11-29 — Test teardown cleanup for the shared countdown (Spec 239)
 
 - Diagnosed the intermittent Vitest failure in which every test passed and the run still exited 1 with unhandled errors from `components/daily-reset-countdown.js`. The shared store clears its timer only on the last unsubscribe, React Testing Library auto-cleanup was inactive because the project keeps `globals: false`, and the preview test never unmounted its tree, so a tick could fire after jsdom was torn down and React DOM read a deleted `window`.
