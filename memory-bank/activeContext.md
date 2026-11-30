@@ -1,3 +1,18 @@
+# Active Context — GitHub Actions cache efficiency (Spec 245, 2026-11-30)
+
+## Current Task — One trusted default-branch writer for the QA caches
+
+- **Measured cause, not assumed.** Live inventory: 56 entries, 10,465,947,827 bytes (9.75 GiB of 10 GiB). Thirteen identical `playwright-chromium-Linux-1.65.1` entries (about 307 MB each) all on `refs/pull/*/merge` and **none** on `refs/heads/main`; twenty `node-cache-Linux-x64-pnpm-*` entries across five lockfile hashes with exactly one on `main`, and that one for a superseded lockfile; twenty-two single-use `codeql-trap-*` entries on `main`; one 18 MB `setup-uv-*`. Every cache-writing QA job runs only on `pull_request`, so no default-branch entry existed for the current keys and each pull request saved a byte-identical copy under its own ref that no other pull request can read.
+- **Fix:** `.github/workflows/cache-seeding.yml`, triggered only by `push` to `main` and `workflow_dispatch`, saves the pnpm store through the existing `setup-node` lockfile key and Chromium under the exact path, key expression and pinned `actions/cache` revision `visual-qa.yml` restores. No cache key changed, so no QA job needs a new input, and an exact restore also suppresses a pull request's own save.
+- **Pruning:** `.github/scripts/prune-actions-caches.mjs` deletes individual entries by id and only when key *and* version duplicate a `main` entry, when a pull-request entry is past the retention window, or when a CodeQL trap cache is past its window and outside the most-recently-used-N floor. Non-QA families, entries inside the recency window and incomplete metadata are never selected, and a failed seed skips pruning.
+- **Authorized cleanup:** 27 redundant entries removed by id against GitHub's confirmation, 10,465,947,827 → 2,646,095,077 bytes (7,819,852,750 bytes freed, 7.28 GiB), with one entry kept for each distinct compatibility configuration. Canonical `main`-scope entries can only appear once this workflow reaches `main`, so post-merge exact-hit rates remain outstanding evidence.
+- **Preserved:** Visual QA selection and its `visual_required` logic, both Playwright shards, `workers: 2`, `retries: 1`, the Chromium-only browser dependency, baselines, every timeout and every checker. `package.json`, `pnpm-lock.yaml`, `playwright.config.ts` and all protected files are untouched.
+- **Pull request:** #2083, open, non-draft, unmerged, three commits (`0f1e9aa5` implementation, `92c4a2cc` correctness repairs, `139d86aa` simplification) plus the review-hardening commit; eleven declared paths; owned by the owner for the merge decision.
+- **Review follow-up:** the recency guard reads the newer of `created_at` and `last_accessed_at`; summary and JSON report describe only applied deletions; retention windows are settable from the CLI and forwarded through one helper; the seed job refuses non-`main` refs; `--repository` is validated against GitHub's character set; deletion failures carry the whole diagnostic; report-write failures warn instead of faking a refused deletion; an unexpected cache-list page aborts instead of deleting on a short list; the CodeQL keep floor and the age window now read the same "used" time.
+- **Outstanding:** owner review and merge; the first `QA Cache Seeding` run on `main` is the post-merge evidence; the separate verification-report timeout task stays separate.
+
+---
+
 # Active Context — Site-wide Motion orchestration (Spec 244, 2026-11-30)
 
 ## Current Task — One shared Motion contract and coordination bridge

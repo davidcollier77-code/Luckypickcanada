@@ -304,6 +304,10 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Playwright version: $version"
 
+      # The canonical copy of this entry is saved from `main` by
+      # cache-seeding.yml under this exact path and key. A pull request therefore
+      # restores it exactly, which also stops this job from saving a private copy
+      # of the same browser for every pull request.
       - name: Restore cached Playwright Chromium
         id: playwright-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

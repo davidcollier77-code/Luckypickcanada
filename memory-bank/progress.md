@@ -1,3 +1,10 @@
+## 2026-11-30 — GitHub Actions cache efficiency (Spec 245)
+
+- Replaced the per-pull-request cache pattern that had reached 9.75 GiB of the 10 GiB budget with one trusted `main`-only seeding workflow. The live inventory held 56 entries; 13 identical Chromium copies and 20 pnpm copies, every one of them unreachable by any other pull request because GitHub scopes an entry to the reference that saved it.
+- The seeding job saves the pnpm store through the existing `setup-node` key and Chromium under the identical path, key expression and pinned action revision `visual-qa.yml` restores, so no QA job changed and an exact restore also suppresses a pull request's own save.
+- `prune-actions-caches.mjs` releases duplicates by id only when key and version match a `main` entry, plus stale pull-request entries and single-use CodeQL trap caches, and reports reclaimed bytes. 27 entries were removed against GitHub's confirmation.
+- No QA requirement changed: visual selection, both shards, two workers, Chromium-only browsers, baselines, retries, timeouts and every checker are untouched.
+
 ## 2026-11-29 — Verification-report check run concurrency (Spec 241)
 
 - Diagnosed why the `PR verification report` head check run ended `cancelled` while the sticky report said all seven categories passed: `workflow_run` refreshes share the report's concurrency group, and with `cancel-in-progress: true` they cancelled the only run whose check run lands on the pull request head. #2075 (`482a5c2b`, run `46321832890`) and #2076 (`32ca1ab`, run `46304207819`) both showed it.
