@@ -1,4 +1,20 @@
-# Active Context — Motion integration (Spec 243, 2026-11-30)
+# Active Context — Site-wide Motion orchestration (Spec 244, 2026-11-30)
+
+## Current Task — One shared Motion contract and coordination bridge
+
+- **Scope:** extend the merged PR #2081 foundation into one site-wide animation architecture and adopt it in every suitable React/DOM experience.
+- **Shared contract:** `app/lib/motion.js` now owns immutable duration/easing/stagger tokens, `resolveMotionTransition` (an omitted duration resolves to 0.45 s; an invalid supplied value throws), `entranceMotion`, `exitMotion`, `staggerVariants`, `useReducedMotionPreference`, `useMotionPreference` and `useSequencePhase`.
+- **Coordination bridge:** `app/lib/motion-sequence.js` records explicit milestones, binds GSAP timeline positions without owning a clock, resolves the phase for a position and enforces one owner per animated `target.property` (`ANIMATION_OWNER`).
+- **Lucky Meter:** `app/lib/lucky-meter/motion-presentation.js` derives interface phases and milestone positions from the existing `storyboard.js`; `components/DailyResonance.tsx` presents the result, tier plate and dock through Motion and exposes `data-motion-phase`. Three.js scene values, the rAF sampler, the cinematic WebGL stage, the storyboard timings, audio, persistence, fallbacks and the CSS Start-slot transition are unchanged.
+- **Adopted:** Crystal Ball (shared reduced-motion hook, sequence, reading block and follow-up prompt/panel/answer transitions), paid reveal (overlay/dialog entrance), gift delivery (banner entrance/exit on the authored 0.45 s curve), Lucky Card reveal (phase mirror, safe charging transition), Lucky Map (province panel and story-form modal, map artwork and marker transforms untouched).
+- **Ownership audit:** the homepage hero/navigation/static sections/FAQ/footer, checkout modal and Turnstile field keep their CSS; documented in the architecture guide. No competing renderer, loop, scheduler, event bus or preloader was added.
+- **Governance flag:** `AGENTS.md` still names `framer-motion` while `package.json` declares `motion`; the protected file was not edited and the discrepancy is recorded in the docs and PR handoff.
+- **Verification (Node.js 26.13.1, pnpm 10.30.3):** full Vitest suite 118 files / 1,347 tests passed; `tsc --noEmit` exit 0; `./freebuff-verify.sh` exit 0; Spec Kit gate passes for `specs/244-motion-orchestration`; combined `.next + public` measured 472,707,072 bytes (450.81 MiB) by `freebuff-verify.sh` (a preceding direct build measured 425,525,248 bytes / 405.80 MiB without the accumulated webpack cache) — both strictly below 495 MiB. Playwright Visual QA and OpenNext/DevSkim run in GitHub Actions after PR creation.
+- **Outstanding:** open one regular, non-draft PR for owner review and leave it open/unmerged; no visual baseline was updated.
+
+---
+
+# Active Context — Motion integration (Spec 243, 2026-11-30, merged as #2081)
 
 ## Current Task — Complete the Motion integration
 

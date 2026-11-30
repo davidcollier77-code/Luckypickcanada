@@ -200,7 +200,7 @@ describe('Lucky Card reveal presentation markup', () => {
       .filter(line => line.startsWith('import '))
       .map(line => line.trim());
     expect(imports).toEqual([
-      "import { useEffect, useRef, useState, useCallback } from 'react';",
+      "import { useEffect, useMemo, useRef, useState, useCallback } from 'react';",
       "import IntentPrefetchLink from '../components/IntentPrefetchLink';",
       "import CollectionBinder from './collection-binder';",
       "import { Howl } from 'howler';",
@@ -211,8 +211,16 @@ describe('Lucky Card reveal presentation markup', () => {
       "import { playButtonClick } from './lib/audio';",
       "import { beginActiveExperience } from './lib/resource-readiness';",
       "import { getCanvas2DContext, watchContextLoss } from './lib/graphics-capabilities';",
-      "import { entranceMotion, useReducedMotionPreference } from './lib/motion';",
+      "import { entranceMotion, resolveMotionTransition, useReducedMotionPreference, useSequencePhase } from './lib/motion';",
+      "import { createMotionSequence } from './lib/motion-sequence';",
       "import MidnightCountdown from '../components/midnight-countdown';",
     ]);
+
+    // The existing one-shot sequence and the shared phase bridge coexist: the
+    // card timeline stays authoritative and the interface mirrors its phases.
+    expect(source).toContain("const REVEAL_MOTION_PHASES = ['idle', 'charging', 'revealed', 'presented'];");
+    expect(source).toContain('createMotionSequence({ phases: REVEAL_MOTION_PHASES })');
+    expect(source).toContain('data-motion-phase={revealMotionPhase');
+    expect(source).toContain('resolveMotionTransition(');
   });
 });

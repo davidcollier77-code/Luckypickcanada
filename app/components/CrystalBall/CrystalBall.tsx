@@ -2,7 +2,10 @@
 import { playButtonClick, preloadCrystalBallAudio, playCrystalBallEnergy, stopCrystalBallEnergy, playCrystalBallReveal, playCrystalBallLeaf } from '../../lib/audio';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import IntentPrefetchLink from '../../../components/IntentPrefetchLink';
+import { createMotionSequence } from '../../../app/lib/motion-sequence';
+import { useReducedMotionPreference, useSequencePhase } from '../../../app/lib/motion';
 import styles from './CrystalBall.module.css';
 import GoldenLeaf from './GoldenLeaf';
 import { useDailyResetCountdown } from '../../../components/daily-reset-countdown';
@@ -31,6 +34,39 @@ const PLACEHOLDER_FORTUNES = [
 
 const GREETING_CHAR_DELAY_MS = 32;
 const FOLLOW_UP_ANSWER_CHAR_DELAY_MS = 26;
+
+/**
+ * The Crystal Ball's interface progression. The existing `status` state remains
+ * the one authority; this list only names the milestones Motion presents.
+ */
+const CRYSTAL_BALL_MOTION_PHASES = [
+  'idle',
+  'consulting',
+  'gathering',
+  'guiding',
+  'revealing',
+  'complete',
+  'error',
+];
+
+function deriveCrystalBallMotionPhase(status: Status): string {
+  switch (status) {
+    case 'loading':
+      return 'consulting';
+    case 'preRevealPulse':
+      return 'gathering';
+    case 'leafFalling':
+      return 'guiding';
+    case 'revealing':
+      return 'revealing';
+    case 'completionPulse':
+      return 'complete';
+    case 'error':
+      return 'error';
+    default:
+      return 'idle';
+  }
+}
 
 type CharacterInfo = { char: string; index: number };
 type WordInfo = { chars: CharacterInfo[]; startIndex: number };
@@ -251,7 +287,21 @@ export default function CrystalBall({
   const fortunePanelRef = useRef<HTMLDivElement>(null);
   const phaseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const leafFallbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  // One shared reduced-motion contract instead of a second matchMedia probe.
+  const prefersReducedMotion = useReducedMotionPreference();
+
+  const motionSequence = useMemo(
+    () => createMotionSequence({ phases: CRYSTAL_BALL_MOTION_PHASES }),
+    [],
+  );
+  const motionPhase = useSequencePhase(motionSequence);
+  const targetMotionPhase = deriveCrystalBallMotionPhase(status);
+
+  useEffect(() => {
+    motionSequence.enter(targetMotionPhase);
+  }, [motionSequence, targetMotionPhase]);
+
+  useEffect(() => () => motionSequence.dispose(), [motionSequence]);
 
   const greetingComplete = greetingCharCount >= greetingChars.length;
   const answerTyping =
@@ -259,17 +309,10 @@ export default function CrystalBall({
 
   const isBusy = status === 'loading' || status === 'preRevealPulse' || status === 'leafFalling' || status === 'revealing' || status === 'completionPulse';
 
+  // The shared preference hook owns the listener; this effect keeps the
+  // component's timers and energy loop teardown exactly where it was.
   useEffect(() => {
-    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const handleMotionPreferenceChange = (event: MediaQueryListEvent) => {
-      setPrefersReducedMotion(event.matches);
-    };
-
-    setPrefersReducedMotion(motionQuery.matches);
-    motionQuery.addEventListener('change', handleMotionPreferenceChange);
-
     return () => {
-      motionQuery.removeEventListener('change', handleMotionPreferenceChange);
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       if (revealTimeoutRef.current) clearTimeout(revealTimeoutRef.current);
       if (phaseTimeoutRef.current) clearTimeout(phaseTimeoutRef.current);
@@ -600,7 +643,7 @@ export default function CrystalBall({
           : 'Revealing Fortune…';
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-motion-phase={motionPhase ?? 'idle'}>
       {leafFlight && (
         <div
           aria-hidden="true"
@@ -693,15 +736,23 @@ export default function CrystalBall({
               {/* Screen reader only full text */}
               <p className="sr-only">{currentFortune}</p>
 
-              {/* Visible animated text */}
-              <ReadingText
-                text={currentFortune}
-                revealedCount={revealedCharCount}
-                showCursor={
-                  status === 'revealing' && !prefersReducedMotion && !isRevealPaused
-                }
-                className={styles.fortuneTextResult}
-              />
+              {/* Visible animated text. The panel's authored CSS entrance stays;
+                  Motion only settles the reading block itself, so no property
+                  has two animators. */}
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.45, ease: 'easeOut' }}
+              >
+                <ReadingText
+                  text={currentFortune}
+                  revealedCount={revealedCharCount}
+                  showCursor={
+                    status === 'revealing' && !prefersReducedMotion && !isRevealPaused
+                  }
+                  className={styles.fortuneTextResult}
+                />
+              </motion.div>
             </div>
           )}
 
@@ -771,11 +822,17 @@ export default function CrystalBall({
 
           {currentFortune && status === 'idle' && (
             <section className={styles.followUp} aria-label="Ask a follow-up question">
+              <AnimatePresence initial={false} mode="wait">
               {followUpAnswer ? (
-                <div
+                <motion.div
+                  key="crystal-ball-answer"
                   className={styles.answerBlock}
                   aria-live="polite"
                   data-testid="crystal-ball-followup-answer"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.35, ease: 'easeOut' }}
                 >
                   {savedFollowUpQuestion && (
                     <p className={styles.answerQuestion}>
@@ -794,9 +851,14 @@ export default function CrystalBall({
                   <p className={styles.followUpNote}>
                     That’s your follow-up for today. The Crystal Ball is quiet until the next local midnight.
                   </p>
-                </div>
+                </motion.div>
               ) : followUpPanelOpen ? (
-                <div
+                <motion.div
+                  key="crystal-ball-followup-panel"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.3, ease: 'easeOut' }}
                   className={styles.followUpPanel}
                   onKeyDown={(event) => {
                     if (event.key === 'Escape' && followUpStatus !== 'loading') {
@@ -883,13 +945,26 @@ export default function CrystalBall({
                       {followUpError || 'The Crystal Ball could not answer that follow-up. Please try again.'}
                     </p>
                   )}
-                </div>
+                </motion.div>
               ) : followUpUsed ? (
-                <p className={styles.followUpNote}>
+                <motion.p
+                  key="crystal-ball-followup-used"
+                  initial={prefersReducedMotion ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.25 }}
+                  className={styles.followUpNote}
+                >
                   You’ve used today’s follow-up question. Come back after your next local midnight for another one.
-                </p>
+                </motion.p>
               ) : (
-                <>
+                <motion.div
+                  key="crystal-ball-followup-prompt"
+                  initial={prefersReducedMotion ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.25 }}
+                >
                   <p className={styles.followUpPrompt}>
                     Curious about your fortune? Ask the Crystal Ball one follow-up question.
                   </p>
@@ -907,8 +982,9 @@ export default function CrystalBall({
                     <span className="gold-cta-emoji" aria-hidden="true">🔮</span>
                     Ask a Follow-up Question
                   </button>
-                </>
+                </motion.div>
               )}
+              </AnimatePresence>
             </section>
           )}
         </section>

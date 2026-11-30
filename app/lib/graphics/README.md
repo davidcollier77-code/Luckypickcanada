@@ -313,3 +313,78 @@ empty without `preserveDrawingBuffer`, which the stage deliberately does not set
   it at build time, so no dependency change is required to use it.
 - The toolkit draws nothing by itself. A visual change is still a commissioned
   feature with its own review, Playwright evidence and baseline update.
+
+## Motion (React/DOM)
+
+Motion 14 is the shared React/DOM animation layer. Import components and hooks
+from `motion/react`; the repository's contract lives in `app/lib/motion.js` and
+the cinematic bridge in `app/lib/motion-sequence.js`.
+
+The full ownership model and per-experience integration are recorded in
+[`docs/graphics-rendering-architecture.md`](../../../docs/graphics-rendering-architecture.md#reactdom-animation-motion).
+
+```jsx
+'use client';
+import { motion } from 'motion/react';
+import {
+  MOTION_DURATION,
+  entranceMotion,
+  staggerVariants,
+  useReducedMotionPreference,
+} from '@/app/lib/motion.js';
+
+const shouldReduceMotion = useReducedMotionPreference();
+
+<motion.div
+  {...entranceMotion(shouldReduceMotion, { opacity: 0, y: 12 }, {
+    duration: MOTION_DURATION.base,
+    delay: 0.1,
+  })}
+  animate={{ opacity: 1, y: 0 }}
+/>;
+```
+
+- Tokens: `MOTION_DURATION`, `MOTION_EASE`, `MOTION_STAGGER`, `MOTION_TRANSITION`.
+- Transitions: `resolveMotionTransition()` defaults an omitted duration and
+  rejects an invalid one, so a shared helper cannot produce `undefined`.
+- Entrances and exits: `entranceMotion()`, `exitMotion()`; reduced motion paints
+  the final state with zero duration.
+- Stagger: `staggerVariants()` returns `{ container, item }` variants.
+- Preference: `useReducedMotionPreference()` / `useMotionPreference()`.
+
+### One sequence, one clock
+
+Use `createMotionSequence` when an interface must follow a cinematic sequence.
+The sequence records milestones only; it never starts a timer, frame loop or
+scheduler.
+
+```js
+import { createMotionSequence } from '@/app/lib/motion-sequence.js';
+import { useSequencePhase } from '@/app/lib/motion.js';
+
+const sequence = createMotionSequence({ phases: ['idle', 'charging', 'settled'] });
+const phase = useSequencePhase(sequence);
+
+// The timeline already owns the clock; the bridge only listens to its positions.
+const unbind = sequence.bindTimeline(timeline, [
+  { phase: 'charging', at: 0 },
+  { phase: 'settled', at: 2.4 },
+]);
+
+// Or an existing phase state reports its own milestone.
+sequence.enter('charging');
+```
+
+`ANIMATION_OWNER` and `sequence.claim({ owner, target, properties })` make
+ownership explicit: Motion, GSAP, Three.js, Canvas and audio may not claim the
+same animated property twice. This is what keeps the meter's scene values out of
+React state and stops two drivers animating one element.
+
+### Where it is wired
+
+- Lucky Meter: `app/lib/lucky-meter/motion-presentation.js` maps the existing
+  storyboard to Motion phases and milestone positions.
+- Crystal Ball, the paid reveal, the gift banner, the Lucky Card reveal and the
+  Lucky Map use the same contract for their DOM transitions.
+- Future experiences should add a phase list and use the shared tokens instead of
+  inventing a local duration or easing scale.

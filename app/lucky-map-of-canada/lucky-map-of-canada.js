@@ -13,6 +13,9 @@ import { DEFAULT_MAP_THEME } from '../../themes/default/map-theme';
 import { startLuckyStoriesRefresh } from './lucky-stories-refresh';
 
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { createMotionSequence } from '../lib/motion-sequence';
+import { useReducedMotionPreference, useSequencePhase } from '../lib/motion';
 
 const provinces = [
   { code: 'YT', name: 'Yukon', x: 14, y: 30 },
@@ -35,6 +38,18 @@ const { background: _bg, backgroundColor: _bgc, ...pageStyle } = origPageStyle;
 
 const STORED_PROVINCE_KEY = 'luckyStoriesProvince';
 const STORY_PAGE_SIZE = 3;
+
+/**
+ * The map's interface progression. The existing selection and form state stay
+ * authoritative; the map artwork and its markers keep their own CSS ownership.
+ */
+const MAP_MOTION_PHASES = ['browse', 'story', 'form'];
+
+function deriveMapMotionPhase({ isStoryFormOpen, selectedStoryId }) {
+  if (isStoryFormOpen) return 'form';
+  if (selectedStoryId) return 'story';
+  return 'browse';
+}
 const storyProvinceOptions = [...storyProvinces].sort((left, right) => left.name.localeCompare(right.name));
 
 /**
@@ -104,6 +119,22 @@ export default function LuckyMapOfCanada({ mapData }) {
   const submittingTimeoutRef = useRef(null);
   const [reactions, setReactions] = useState({});
   const [localCelebrated, setLocalCelebrated] = useState(new Set());
+
+  // Motion owns the map's interface transitions only. The Canada artwork,
+  // province markers and their CSS transforms keep their existing ownership.
+  const prefersReducedMotion = useReducedMotionPreference();
+  const motionSequence = useMemo(
+    () => createMotionSequence({ phases: MAP_MOTION_PHASES }),
+    [],
+  );
+  const motionPhase = useSequencePhase(motionSequence);
+  const targetMotionPhase = deriveMapMotionPhase({ isStoryFormOpen, selectedStoryId });
+
+  useEffect(() => {
+    motionSequence.enter(targetMotionPhase);
+  }, [motionSequence, targetMotionPhase]);
+
+  useEffect(() => () => motionSequence.dispose(), [motionSequence]);
 
   const hoursWindow = timeframeFilter === '24h' ? 24 : null;
   const provinceCounts = summary.provinceCounts || {};
@@ -536,7 +567,7 @@ export default function LuckyMapOfCanada({ mapData }) {
   }
 
   return (
-    <div className="lucky-map-shell" style={pageStyle}>
+    <div className="lucky-map-shell" style={pageStyle} data-motion-phase={motionPhase ?? 'browse'}>
       <SkyBackdrop />
 
 
@@ -658,7 +689,13 @@ export default function LuckyMapOfCanada({ mapData }) {
             <h2 style={{ margin: '0.45rem 0', fontSize: 'clamp(1.85rem, 4vw, 3rem)', lineHeight: 1 }}>
               {selectedProvinceTotal} {selectedProvinceTotal === 1 ? 'lucky story' : 'lucky stories'}
             </h2>
-            <div className="map-province-details" key={selectedProvince}>
+            <motion.div
+              className="map-province-details"
+              key={selectedProvince}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.3, ease: 'easeOut' }}
+            >
             {displayStories.length ? (
               <div style={{ display: 'grid', gap: '0.85rem', marginTop: '1rem' }}>
                 {displayStories.map((story) => (
@@ -701,7 +738,7 @@ export default function LuckyMapOfCanada({ mapData }) {
               {!feedError && isLoadingFeed && displayStories.length > 0 ? 'Loading more lucky stories…' : null}
               {!feedError && !isLoadingFeed && feedHasMore ? 'Scroll for more lucky stories' : null}
             </div>
-            </div>
+            </motion.div>
           </aside>
         </section>
 
@@ -743,9 +780,27 @@ export default function LuckyMapOfCanada({ mapData }) {
             ))}
           </div>
         </section>
-                {isStoryFormOpen ? (
-          <div className="story-modal-backdrop" onMouseDown={() => setIsStoryFormOpen(false)}>
-            <section role="dialog" aria-modal="true" aria-labelledby="story-form-title" className="story-modal" onMouseDown={(event) => event.stopPropagation()}>
+        <AnimatePresence initial={false}>
+        {isStoryFormOpen ? (
+          <motion.div
+            className="story-modal-backdrop"
+            onMouseDown={() => setIsStoryFormOpen(false)}
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: 'easeOut' }}
+          >
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="story-form-title"
+              className="story-modal"
+              onMouseDown={(event) => event.stopPropagation()}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.35, ease: [0.16, 1, 0.3, 1] }}
+            >
 
               {/* Independent Starry Background layer */}
               <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 'inherit', zIndex: 0 }}>
@@ -769,9 +824,10 @@ export default function LuckyMapOfCanada({ mapData }) {
                   <button id="lucky-story-submit" type="submit" disabled={isSubmitting} onClick={playButtonClick} className="gold-3d-btn focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" style={{ padding: '1rem', borderRadius: 999, fontWeight: 900, cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: isSubmitting ? 0.7 : 1, marginTop: '0.5rem', fontSize: '1.1rem' }}><span className="gold-cta-emoji" aria-hidden="true">📜</span>{isSubmitting ? 'Please wait...' : 'Submit Story'}</button>
                 </form>
               </div>
-            </section>
-          </div>
+            </motion.section>
+          </motion.div>
         ) : null}
+        </AnimatePresence>
       </div>
     </div>
   );

@@ -1201,3 +1201,14 @@ This file is a concise record of meaningful completed work, not a chronological 
 - Updated the reveal's structural test and added `__tests__/motion-foundations.test.js`. The tracked, unreferenced `app/lucky-card-reveal.js.orig` snapshot remains unchanged, as Spec 238 recorded.
 - `AGENTS.md` still names `framer-motion`; aligning that protected governance wording remains a separate owner-authorized change and is not part of this PR.
 - Verification under Node.js 26.13.1 and pnpm 10.30.3: focused Vitest 10/10, `tsc --noEmit` exit 0; full gate, production build and measured size are recorded with the pull request.
+
+## 2026-11-30 — Site-wide Motion orchestration (Spec 244)
+
+- Extended the merged Motion 14 foundation (PR #2081) into one shared contract: immutable timing/easing/stagger tokens, `resolveMotionTransition` with a documented default and input validation, reduced-motion-safe entrances/exits and stagger variants, a motion-preference hook and a sequence-phase hook in `app/lib/motion.js`.
+- Added `app/lib/motion-sequence.js`: an explicit milestone bridge that binds GSAP timeline positions without owning a clock, resolves a phase for a position and rejects two owners for the same animated target property.
+- Added `app/lib/lucky-meter/motion-presentation.js`, which derives the meter's interface phases and milestone positions from the existing approved storyboard and declares Motion/Three.js/Canvas/Audio ownership.
+- Integrated the Lucky Meter result/tier plate/dock presentation, the Crystal Ball reading and follow-up transitions, the paid reveal overlay/dialog entrance, the gift banner entrance/exit, the Lucky Card reveal phase mirror and safe charging transition, and the Lucky Map province panel and story-form modal. Existing Three.js, cinematic WebGL, GSAP, Canvas, confetti, audio, persistence, verification and allowance logic were preserved.
+- Audited the remaining site interfaces and recorded why the homepage hero/static sections, navigation, FAQ, footer, checkout modal and Turnstile field keep their CSS.
+- Added `__tests__/motion-sequence.test.js`, `__tests__/lucky-meter-motion.test.js`, `__tests__/motion-integration.test.js` and extended `__tests__/motion-foundations.test.js` and the Lucky Card reveal's structural guard.
+- Updated `docs/graphics-rendering-architecture.md` and `app/lib/graphics/README.md`; added `specs/244-motion-orchestration/` and moved the Spec Kit pointer.
+- Verification: full Vitest suite 118 files / 1,347 tests passed, `tsc --noEmit` exit 0, `./freebuff-verify.sh` exit 0, Spec Kit gate passed, measured `.next + public` 450.81 MiB (freebuff-verify) / 405.80 MiB (direct build), both below 495 MiB. No dependency, baseline, workflow or protected governance file changed.

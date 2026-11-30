@@ -9,6 +9,8 @@ import {
 } from './lib/audio';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { motion } from 'motion/react';
+import { useReducedMotionPreference } from './lib/motion';
 import LuckyRevealCelebration from './lucky-reveal-celebration';
 import ShareLuckyPickButton from './share-lucky-pick-button';
 import {
@@ -175,6 +177,7 @@ function SlowWords({ children, startDelay = 0 }) {
 }
 
 export default function LuckyRevealPopup({ reveal, onClose }) {
+  const prefersReducedMotion = useReducedMotionPreference();
   const [isOpen, setIsOpen] = useState(Boolean(reveal));
   // Set only after the celebration reports that the confetti has completely
   // disappeared, so the four pulses can never start over falling leaves.
@@ -311,8 +314,25 @@ export default function LuckyRevealPopup({ reveal, onClose }) {
   const colorSwatchGradient = getLuckyColorSwatchGradient(reveal.luckyColor);
 
   return (
-    <div role="presentation" style={overlayStyle}>
-      <section role="dialog" aria-modal="true" aria-labelledby="lucky-reveal-title" style={dynamicDialogStyle}>
+    <motion.div
+      role="presentation"
+      style={overlayStyle}
+      initial={prefersReducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.35, ease: 'easeOut' }}
+    >
+      <motion.section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="lucky-reveal-title"
+        style={dynamicDialogStyle}
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 18, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{
+          duration: prefersReducedMotion ? 0 : 0.5,
+          ease: [0.16, 1, 0.3, 1],
+        }}
+      >
         <button type="button" aria-label="Close lucky reveal" onClick={closeReveal} style={closeButtonStyle} className="lucky-close-btn-hover" autoFocus>
           <span aria-hidden="true">×</span>
         </button>
@@ -622,7 +642,7 @@ export default function LuckyRevealPopup({ reveal, onClose }) {
 
           <ShareLuckyPickButton reveal={reveal} />
         </div>
-      </section>
+      </motion.section>
 
       {/* Behind the panel (z-index 1 vs 2) so the decorative pile can never cover a
           number, the copy, or the share control. */}
@@ -631,6 +651,6 @@ export default function LuckyRevealPopup({ reveal, onClose }) {
         onConfettiFinishing={startFinishingApplause}
         onConfettiSettled={startNumberFinish}
       />
-    </div>
+    </motion.div>
   );
 }
