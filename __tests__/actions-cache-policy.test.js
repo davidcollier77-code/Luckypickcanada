@@ -174,12 +174,25 @@ describe('recency guard', () => {
   });
 
   it('falls back to creation when the API reports no access time', () => {
-    const recent = makeCache({ key: PNPM_KEY, ageDays: 2 / 24, lastAccessedAt: null });
+    // `null` and an empty field both mean "never restored", not "unreadable".
+    const withoutAccessTime = makeCache({
+      key: PNPM_KEY,
+      ageDays: 2 / 24,
+      lastAccessedAt: null,
+    });
+    const withEmptyAccessTime = makeCache({
+      key: PNPM_KEY,
+      ageDays: 2 / 24,
+      lastAccessedAt: '',
+    });
 
-    const { deletions, kept } = select([recent]);
+    const { deletions, kept } = select([withoutAccessTime, withEmptyAccessTime]);
 
     expect(deletions).toEqual([]);
-    expect(kept.map((entry) => entry.id)).toEqual([recent.id]);
+    expect(kept.map((entry) => entry.id)).toEqual([
+      withoutAccessTime.id,
+      withEmptyAccessTime.id,
+    ]);
   });
 
   it('refuses to guess when an access time is present but unreadable', () => {
@@ -301,13 +314,13 @@ describe('deletion planning and reporting', () => {
     const totals = summarizeSelection(selection);
     const plan = planDeletions(selection, 1);
 
-    const summary = renderSummary(
-      { dryRun: false, maxDeletions: 1 },
+    const summary = renderSummary({
+      dryRun: false,
+      listed: 2,
       totals,
-      { deleted: plan.planned, failed: [] },
-      2,
+      results: { deleted: plan.planned, failed: [] },
       plan,
-    );
+    });
 
     expect(summary).toContain('- Selected for deletion: 2');
     expect(summary).toContain('- Deleted: 1');
@@ -322,13 +335,13 @@ describe('deletion planning and reporting', () => {
     const totals = summarizeSelection(selection);
     const plan = planDeletions(selection, 200);
 
-    const summary = renderSummary(
-      { dryRun: true, maxDeletions: 200 },
+    const summary = renderSummary({
+      dryRun: true,
+      listed: 1,
       totals,
-      { deleted: [], failed: [] },
-      1,
+      results: { deleted: [], failed: [] },
       plan,
-    );
+    });
 
     expect(summary).toContain('- Would delete: 1');
     expect(summary).toContain('Would reclaim: 292.78 MiB');

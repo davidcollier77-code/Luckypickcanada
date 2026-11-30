@@ -107,19 +107,21 @@ function parseTimestamp(value) {
 /**
  * The last moment the entry was provably in use. GitHub updates
  * `last_accessed_at` whenever a run restores an entry, so a five-week-old entry
- * that a run restored a minute ago is as busy as one just written. An absent
- * access time (older records) falls back to creation; a present but unreadable
- * one is incomplete metadata, and the entry is skipped rather than selected.
+ * that a run restored a minute ago is as busy as one just written. A missing
+ * access time (older records, or an empty field) falls back to creation; a
+ * present but unreadable one is incomplete metadata, and the entry is skipped
+ * rather than selected.
  */
 function lastUsedAt(cache) {
   const createdAt = parseTimestamp(cache.created_at);
   if (createdAt === null) {
     return null;
   }
-  if (cache.last_accessed_at === undefined || cache.last_accessed_at === null) {
+  const { last_accessed_at: lastAccessedAt } = cache;
+  if (lastAccessedAt === undefined || lastAccessedAt === null || lastAccessedAt === '') {
     return createdAt;
   }
-  const accessedAt = parseTimestamp(cache.last_accessed_at);
+  const accessedAt = parseTimestamp(lastAccessedAt);
   return accessedAt === null ? null : Math.max(createdAt, accessedAt);
 }
 
@@ -208,11 +210,12 @@ export function selectPrunableCaches(caches, options = {}, now = Date.now()) {
     }
 
     if (cache.ref !== MAIN_REF) {
-      if (isQaCacheKey(cache.key) && mainIdentities.has(cacheIdentity(cache))) {
+      const qaKey = isQaCacheKey(cache.key);
+      if (qaKey && mainIdentities.has(cacheIdentity(cache))) {
         deletions.push(describe(cache, 'duplicate-of-main'));
         continue;
       }
-      if (isQaCacheKey(cache.key) && ageDays >= settings.stalePullRequestDays) {
+      if (qaKey && ageDays >= settings.stalePullRequestDays) {
         deletions.push(describe(cache, 'stale-pull-request'));
         continue;
       }
@@ -237,17 +240,19 @@ export function selectPrunableCaches(caches, options = {}, now = Date.now()) {
   return { deletions, skipped, kept };
 }
 
+function sumBytes(entries) {
+  return entries.reduce((total, entry) => total + (entry.sizeInBytes ?? 0), 0);
+}
+
 /** Totals for the step summary and the hand-off report. */
 export function summarizeSelection(selection) {
   const byReason = {};
-  let totalBytes = 0;
   for (const entry of selection.deletions) {
     byReason[entry.reason] = (byReason[entry.reason] ?? 0) + 1;
-    totalBytes += entry.sizeInBytes;
   }
   return {
     deletionCount: selection.deletions.length,
-    totalBytes,
+    totalBytes: sumBytes(selection.deletions),
     byReason,
     skippedCount: selection.skipped.length,
     keptCount: selection.kept.length,
@@ -355,7 +360,7 @@ function parseArguments(argv) {
         options.dryRun = true;
         break;
       default: {
-        const retentionKey = Object.prototype.hasOwnProperty.call(RETENTION_FLAGS, argument)
+        const retentionKey = Object.hasOwn(RETENTION_FLAGS, argument)
           ? RETENTION_FLAGS[argument]
           : undefined;
         if (retentionKey === undefined) {
@@ -384,27 +389,23 @@ export function planDeletions(selection, maxDeletions) {
   return { planned, deferred: selection.deletions.length - planned.length };
 }
 
-function sumBytes(entries) {
-  return entries.reduce((total, entry) => total + (entry.sizeInBytes ?? 0), 0);
-}
-
 /**
  * The step summary. Counts and bytes describe what this run released — not what
  * it selected — so a capped batch, a refused deletion or a dry run cannot report
  * storage it did not free.
  */
-export function renderSummary(options, totals, results, cacheCount, plan) {
+export function renderSummary({ dryRun, listed, totals, results, plan }) {
   const deletedBytes = sumBytes(results.deleted);
   const plannedBytes = sumBytes(plan.planned);
   const lines = [
     '## QA cache pruning',
     '',
-    `- Cache entries listed: ${cacheCount}`,
+    `- Cache entries listed: ${listed}`,
     `- Selected for deletion: ${totals.deletionCount}`,
-    options.dryRun
+    dryRun
       ? `- Would delete: ${plan.planned.length}`
       : `- Deleted: ${results.deleted.length}`,
-    options.dryRun
+    dryRun
       ? `- Would reclaim: ${formatBytes(plannedBytes)} (${plannedBytes} bytes)`
       : `- Reclaimed: ${formatBytes(deletedBytes)} (${deletedBytes} bytes)`,
     `- Kept: ${totals.keptCount}`,
@@ -414,7 +415,7 @@ export function renderSummary(options, totals, results, cacheCount, plan) {
     lines.push(`- Deferred beyond --max-deletions: ${plan.deferred}`);
   }
   lines.push('');
-  if (options.dryRun) {
+  if (dryRun) {
     lines.push('**Dry run:** nothing was deleted.', '');
   }
   const reasons = Object.entries(totals.byReason).sort(([a], [b]) => a.localeCompare(b));
@@ -440,7 +441,8 @@ export function main(argv = process.argv.slice(2)) {
   const caches = listCaches(options.repository);
   const selection = selectPrunableCaches(caches, retentionOptions(options), Date.now());
   const totals = summarizeSelection(selection);
-  const { planned, deferred } = planDeletions(selection, options.maxDeletions);
+  const plan = planDeletions(selection, options.maxDeletions);
+  const { planned, deferred } = plan;
 
   const results = { deleted: [], failed: [] };
   if (!options.dryRun) {
@@ -459,28 +461,36 @@ export function main(argv = process.argv.slice(2)) {
     }
   }
 
+  // Counts, bytes and the entries themselves are grouped per phase, so no figure
+  // appears twice: `selected` covers everything eligible, `planned` the batch
+  // after `--max-deletions`, and `deleted` only what GitHub confirmed.
   const report = {
     repository: options.repository,
     dryRun: options.dryRun,
     listed: caches.length,
-    selected: totals.deletionCount,
-    selectedBytes: totals.totalBytes,
     byReason: totals.byReason,
     kept: totals.keptCount,
     skipped: totals.skippedCount,
-    planned: planned.length,
-    plannedBytes: sumBytes(planned),
-    deleted: results.deleted.length,
-    deletedBytes: sumBytes(results.deleted),
-    deferred,
-    deletedEntries: results.deleted,
+    selected: { count: totals.deletionCount, bytes: totals.totalBytes },
+    planned: { count: planned.length, bytes: sumBytes(planned), deferred },
+    deleted: {
+      count: results.deleted.length,
+      bytes: sumBytes(results.deleted),
+      entries: results.deleted,
+    },
     failed: results.failed,
   };
 
   if (options.jsonPath) {
     writeFileSync(options.jsonPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
   }
-  const summary = renderSummary(options, totals, results, caches.length, { planned, deferred });
+  const summary = renderSummary({
+    dryRun: options.dryRun,
+    listed: caches.length,
+    totals,
+    results,
+    plan,
+  });
   process.stdout.write(summary);
   if (options.summaryPath) {
     writeFileSync(options.summaryPath, summary, { flag: 'a', encoding: 'utf8' });
