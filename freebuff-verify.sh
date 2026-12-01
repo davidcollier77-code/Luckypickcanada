@@ -37,7 +37,7 @@ fi
 
 echo -e "\n--- Testing QA Infrastructure Checkers ---"
 # Every checker suite: current-head integrity, the consolidated report, the
-# AGENTS.md classifier, scope/protected files, DevSkim summarization, review
+# AGENTS.md classifier, scope/protected files, review
 # findings, install timings and change applicability. A skipped or earlier
 # commit's check is still proven NOT RUN, never a pass.
 if ! python3 -m unittest discover -s "$SCRIPT_DIR/.github/scripts" -p 'test_*.py'; then
@@ -93,5 +93,5 @@ echo -e "\n✅ All verification steps passed."
 echo "Before opening the pull request, re-read PR_SUBMISSION.md as the final submission checklist."
 echo "Covered here: frozen install, Spec Kit gate, all Python checker suites, TypeScript, the full Vitest suite,"
 echo "the Next.js build and the 495 MiB size cap."
-echo "Not covered here: Playwright/Visual QA, the OpenNext artifact build, DevSkim and deployment."
+echo "Not covered here: Playwright/Visual QA, the OpenNext artifact build and deployment."
 echo "Those run in GitHub Actions after PR creation; submitters do not need to supply browser evidence."

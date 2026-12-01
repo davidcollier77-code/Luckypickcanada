@@ -185,7 +185,7 @@ and a POSIX `sh`.
 `./freebuff-verify.sh` is the local gate. It runs the pinned/frozen install, the Spec Kit task gate, every Python
 checker suite, the standalone TypeScript check, the **full Vitest suite**, the documentation-refresh tests, the
 Next.js production build and a 495 MiB size check. It deliberately does **not** run Playwright, the OpenNext
-artifact build, DevSkim or any deployment command; those run in GitHub Actions after the pull request is opened.
+artifact build or any deployment command; those run in GitHub Actions after the pull request is opened.
 
 Build validation and the Playwright shards are conditional: the trusted classifier decides whether the change set
 can affect them, and any unknown, empty or unreadable change set keeps them required. Playwright is not part of this

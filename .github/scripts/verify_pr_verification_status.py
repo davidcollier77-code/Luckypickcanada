@@ -59,7 +59,6 @@ NOT_RUN_CONCLUSIONS = frozenset({"skipped", "neutral", "cancelled", "stale"})
 # workflows that run for every pull request in this repository.
 REQUIRED_CHECKS = (
     "Application Verification",
-    "DevSkim scan and Security upload",
     "Validate OpenNext build artifacts",
     "PR Scope Verification",
 )

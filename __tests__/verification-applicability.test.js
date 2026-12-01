@@ -11,7 +11,6 @@ const reportWorkflow = read('.github/workflows/pr-verification-report.yml');
 const reportScript = read('.github/scripts/pr_verification_report.py');
 const auditScript = read('.github/scripts/verify_pr_verification_status.py');
 const helper = read('.github/scripts/compute-applicability.sh');
-const devskim = read('.github/workflows/devskim.yml');
 const dependabot = read('.github/dependabot.yml');
 
 describe('build applicability gate', () => {
@@ -76,7 +75,7 @@ describe('trusted applicability recomputation', () => {
     expect(reportScript).toContain('row.get("applicable") is not False');
     expect(reportScript).toContain('conditional_required');
     // The individual skip is never a category status, so the fixed four
-    // statuses and seven categories are unchanged.
+    // statuses and six categories are unchanged.
     expect(reportScript).not.toContain('BLOCKED =');
   });
 });
@@ -94,10 +93,7 @@ describe('preserved safeguards', () => {
     expect(visual).not.toContain('verify-playwright-cache.sh');
   });
 
-  it('keeps DevSkim, CodeQL default setup and Dependabot unchanged', () => {
-    expect(devskim).toContain('microsoft/DevSkim-Action@');
-    expect(devskim).toContain('upload-sarif@');
-    expect(devskim).toContain('suppress_devskim_false_positives.py');
+  it('keeps CodeQL default setup and Dependabot unchanged', () => {
     expect(dependabot.match(/interval: weekly/g)).toHaveLength(2);
     // CodeQL is GitHub default setup; no repository CodeQL workflow exists.
     expect(() => read('.github/workflows/codeql.yml')).toThrow();

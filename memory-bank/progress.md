@@ -1248,3 +1248,11 @@ This file is a concise record of meaningful completed work, not a chronological 
 - Added `__tests__/motion-sequence.test.js`, `__tests__/lucky-meter-motion.test.js`, `__tests__/motion-integration.test.js` and extended `__tests__/motion-foundations.test.js` and the Lucky Card reveal's structural guard.
 - Updated `docs/graphics-rendering-architecture.md` and `app/lib/graphics/README.md`; added `specs/244-motion-orchestration/` and moved the Spec Kit pointer.
 - Verification: full Vitest suite 118 files / 1,347 tests passed, `tsc --noEmit` exit 0, `./freebuff-verify.sh` exit 0, Spec Kit gate passed, measured `.next + public` 450.81 MiB (freebuff-verify) / 405.80 MiB (direct build), both below 495 MiB. No dependency, baseline, workflow or protected governance file changed.
+
+## 2026-12-01 — DevSkim removed from the repository (Spec 250)
+
+- Deleted the DevSkim workflow, `devskim-alerts.md`, four SARIF/suppression helpers, their Python suites and the append-only ledger Vitest suite.
+- The consolidated PR verification report now publishes six categories; `DevSkim scan and Security upload` is no longer a required check.
+- Amended the same task (2026-12-01) after review: the DevSkim category's code-scanning alert accounting moved into **QA Checker** as supporting security evidence rather than being dropped. The report keeps the alert fetch, `--alerts` and `security-events: read`. CodeQL default setup publishes a check run named exactly `CodeQL` (GitHub Advanced Security) on the PR head; QA Checker reports its conclusion plus open alerts with severity breakdown, single counting, SARIF-tool attribution and the existing high/critical handling. A clean result is impossible until a completed `CodeQL` run exists on the exact current head and the alert list is readable, so missing, incomplete or unreadable evidence is `WARNING`/`FAILED`; historical DevSkim alerts are never relabelled as CodeQL.
+- Removed every inline `DevSkim: ignore DS…` marker without changing executable behaviour, and removed the `devskim-report` Spec Kit automation scope.
+- Verified: Python checker suites 391/391, focused Vitest 66/66, Spec Kit gate self-test, `./freebuff-verify.sh`, measured build under 495 MiB.

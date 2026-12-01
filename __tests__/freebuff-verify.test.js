@@ -52,11 +52,10 @@ describe('Freebuff verification gate control flow', () => {
     expect(verificationScript).toContain('Combined .next + public');
   });
 
-  it('never runs Playwright, OpenNext, DevSkim or a deployment', () => {
+  it('never runs Playwright, OpenNext or a deployment', () => {
     expect(verificationScript).not.toMatch(/playwright\s+test/);
     expect(verificationScript).not.toContain('opennextjs-cloudflare build');
     expect(verificationScript).not.toContain('pnpm run deploy');
-    expect(verificationScript).not.toContain('devskim');
   });
 
   it('states its coverage boundary honestly', () => {

@@ -1,4 +1,4 @@
-"""Regression tests for the consolidated seven-category verification report."""
+"""Regression tests for the consolidated six-category verification report."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ SPEC_PATHS = [
 def declaration(**overrides):
     value = {
         "version": 1,
-        "summary": "Align pull request verification with the seven checker categories",
+        "summary": "Align pull request verification with the six checker categories",
         "features": ["PR verification reporting"],
         "paths": list(SPEC_PATHS) + [".github/scripts/fixture.py"],
         "file_purposes": [
@@ -118,7 +118,6 @@ def verification(head=HEAD, required=None, conditional=None, stale=None, directi
         "required_checks": required
         if required is not None
         else [
-            {"name": "DevSkim scan and Security upload", "status": "PASS", "detail": "conclusion success", "head_sha": head},
             {"name": "Validate OpenNext build artifacts", "status": "PASS", "detail": "conclusion success", "head_sha": head},
             {"name": "PR Scope Verification", "status": "PASS", "detail": "conclusion success", "head_sha": head},
         ],
@@ -145,8 +144,10 @@ def evidence(**overrides):
         "files": file_records(),
         "comments": [],
         "owner": OWNER,
-        "check_runs": all_supporting()
-        + [check(report.DEVSKIM_CHECK, "success")],
+        # CodeQL's default-setup analysis check run plus an empty open-alert list
+        # is the clean security baseline. CodeQL evidence is reported inside the
+        # QA Checker category, never as a category of its own.
+        "check_runs": all_supporting() + [check("CodeQL", "success")],
         "verification": verification(),
         "alerts": [],
         "dependabot_alerts": [],
@@ -165,13 +166,12 @@ def category(result, key):
 
 
 class CategoryContractTests(unittest.TestCase):
-    def test_exactly_seven_categories_in_the_fixed_order(self):
+    def test_exactly_six_categories_in_the_fixed_order(self):
         result = report.build_report(evidence())
         self.assertEqual(
             [item["id"] for item in result["categories"]],
             [
                 "qa-checker",
-                "devskim",
                 "pr-scope",
                 "protected-files",
                 "verification-integrity",
@@ -183,7 +183,6 @@ class CategoryContractTests(unittest.TestCase):
             [item["name"] for item in result["categories"]],
             [
                 "QA Checker",
-                "DevSkim",
                 "PR Scope Verification",
                 "Protected File Changes",
                 "Verification Integrity",
@@ -214,7 +213,6 @@ class CategoryContractTests(unittest.TestCase):
     def test_inapplicable_build_and_visual_rows_do_not_warn(self):
         required = [
             {"name": "Application Verification", "status": "PASS", "detail": "conclusion success", "head_sha": HEAD},
-            {"name": report.DEVSKIM_CHECK, "status": "PASS", "detail": "conclusion success", "head_sha": HEAD},
             {"name": "PR Scope Verification", "status": "PASS", "detail": "conclusion success", "head_sha": HEAD},
             {
                 "name": "Validate OpenNext build artifacts",
@@ -245,7 +243,7 @@ class CategoryContractTests(unittest.TestCase):
         ]
         runs = [
             check("Application Verification", "success"),
-            check(report.DEVSKIM_CHECK, "success"),
+            check("CodeQL", "success"),
         ]
         result = report.build_report(
             evidence(
@@ -274,7 +272,6 @@ class CategoryContractTests(unittest.TestCase):
     def test_unknown_visual_applicability_warns_instead_of_passing(self):
         required = [
             {"name": "Application Verification", "status": "PASS", "detail": "conclusion success", "head_sha": HEAD},
-            {"name": report.DEVSKIM_CHECK, "status": "PASS", "detail": "conclusion success", "head_sha": HEAD},
             {"name": "PR Scope Verification", "status": "PASS", "detail": "conclusion success", "head_sha": HEAD},
         ]
         conditional = [
@@ -289,7 +286,6 @@ class CategoryContractTests(unittest.TestCase):
         ]
         runs = [
             check("Application Verification", "success"),
-            check(report.DEVSKIM_CHECK, "success"),
             check("PR Scope Verification", "success"),
         ]
         result = report.build_report(
@@ -472,9 +468,8 @@ class StatusClassificationTests(unittest.TestCase):
     def test_failed_required_check_is_failed(self):
         values = verification(
             required=[
-                {"name": "DevSkim scan and Security upload", "status": "FAIL", "detail": "conclusion failure", "head_sha": HEAD},
                 {"name": "Validate OpenNext build artifacts", "status": "PASS", "detail": "conclusion success", "head_sha": HEAD},
-                {"name": "PR Scope Verification", "status": "PASS", "detail": "conclusion success", "head_sha": HEAD},
+                {"name": "PR Scope Verification", "status": "FAIL", "detail": "conclusion failure", "head_sha": HEAD},
             ]
         )
         result = category(report.build_report(evidence(verification=values)), "verification-integrity")
@@ -536,7 +531,6 @@ class StatusClassificationTests(unittest.TestCase):
 
     def test_supporting_check_on_an_earlier_commit_is_ignored(self):
         runs = all_supporting(sha=EARLIER)
-        runs.append(check(report.DEVSKIM_CHECK, "success", EARLIER))
         result = category(report.build_report(evidence(check_runs=runs)), "qa-checker")
         self.assertNotEqual(result["status"], "PASSED")
         self.assertIn("no run is attached to the current head", json.dumps(result["details"]))
@@ -586,90 +580,134 @@ def scan_alert(tool, severity="high", path="app/lib/pick.js", line=12):
     }
 
 
-class DevskimTests(unittest.TestCase):
-    def test_passing_scan_and_no_alerts_pass(self):
-        result = category(report.build_report(evidence()), "devskim")
-        self.assertEqual(result["status"], "PASSED")
+class CodeQLSecurityEvidenceTests(unittest.TestCase):
+    """CodeQL evidence is supporting evidence owned by the QA Checker category."""
 
-    def test_failed_scan_fails(self):
-        runs = all_supporting() + [check(report.DEVSKIM_CHECK, "failure")]
-        result = category(report.build_report(evidence(check_runs=runs)), "devskim")
+    def qa(self, **overrides):
+        return category(report.build_report(evidence(**overrides)), "qa-checker")
+
+    def test_six_categories_in_order_with_no_devskim_category(self):
+        result = report.build_report(evidence())
+        self.assertEqual(
+            [item["id"] for item in result["categories"]],
+            [
+                "qa-checker",
+                "pr-scope",
+                "protected-files",
+                "verification-integrity",
+                "governance",
+                "dependency-health",
+            ],
+        )
+        self.assertEqual([name for _key, name in report.CATEGORIES], [
+            "QA Checker",
+            "PR Scope Verification",
+            "Protected File Changes",
+            "Verification Integrity",
+            "Governance and Workflow Verification",
+            "Dependency Health & Vulnerability Review",
+        ])
+        self.assertNotIn("devskim", [item["id"] for item in result["categories"]])
+        self.assertNotIn("DevSkim", json.dumps(result))
+
+    def test_codeql_alerts_are_visible_inside_qa_checker(self):
+        alerts = [scan_alert("CodeQL", severity="medium", path="app/lib/queue.js")]
+        result = self.qa(alerts=alerts)
+        details = "\n".join(result["details"])
+        self.assertIn("attributed to CodeQL", details)
+        self.assertIn("medium: 1", details)
+        self.assertEqual(result["status"], "WARNING")
+        self.assertNotIn("DevSkim", report.render_comment(report.build_report(evidence(alerts=alerts))))
+
+    def test_high_or_critical_codeql_alert_fails_qa_checker(self):
+        result = self.qa(alerts=[scan_alert("CodeQL", severity="critical")])
         self.assertEqual(result["status"], "FAILED")
+        self.assertTrue(any("critical CodeQL alert" in item for item in result["attention"]))
 
-    def test_missing_scan_is_not_run(self):
-        result = category(report.build_report(evidence(check_runs=all_supporting())), "devskim")
-        self.assertEqual(result["status"], "NOT RUN")
+    def test_each_codeql_alert_is_counted_once(self):
+        alert = scan_alert("CodeQL", severity="medium")
+        alert["number"] = 7
+        result = self.qa(alerts=[alert, dict(alert)])
+        self.assertIn("1 open alert(s) attributed to CodeQL", "\n".join(result["details"]))
 
-    def test_high_open_alert_requires_attention(self):
+    def test_historical_devskim_alerts_are_never_codeql_findings(self):
         alerts = [
-            {
-                "state": "open",
-                "tool": {"name": "DevSkim"},
-                "rule": {"id": "DS123", "severity": "high"},
-                "most_recent_instance": {"location": {"path": "app/lib/x.js", "start_line": 4}},
-            }
+            scan_alert("DevSkim", severity="critical"),
+            scan_alert("CodeQL", severity="medium"),
         ]
-        result = category(report.build_report(evidence(alerts=alerts)), "devskim")
-        self.assertEqual(result["status"], "FAILED")
-
-    def test_alert_counts_are_attributed_to_the_scanner_that_produced_them(self):
-        alerts = [scan_alert("DevSkim", "medium"), scan_alert("CodeQL", "low", "app/x.py")]
-        result = category(report.build_report(evidence(alerts=alerts)), "devskim")
-        line = next(
-            item for item in result["details"] if item.startswith("Open code-scanning alerts")
-        )
-        self.assertIn("Open code-scanning alerts for this pull request: 2", line)
-        self.assertIn("CodeQL: low: 1", line)
-        self.assertIn("DevSkim: medium: 1", line)
+        result = self.qa(alerts=alerts)
+        details = "\n".join(result["details"])
+        self.assertIn("1 open alert(s) attributed to CodeQL", details)
+        self.assertIn("DevSkim: critical: 1", details)
+        # The historical DevSkim critical alert must not fail QA as a CodeQL one.
         self.assertEqual(result["status"], "WARNING")
 
-    def test_alert_fixture_carries_the_code_scanning_api_shape(self):
-        # The REST schema puts the SARIF tool on the alert itself; `rule` has no
-        # tool field. A fixture that nests it under the rule hid a real defect
-        # in which every genuine alert resolved to "unknown".
-        alert = scan_alert("CodeQL", "low")
-        self.assertEqual(alert["tool"]["name"], "CodeQL")
-        self.assertNotIn("tool", alert["rule"])
-        result = category(report.build_report(evidence(alerts=[alert])), "devskim")
-        self.assertIn("CodeQL", result["summary"])
-        self.assertNotIn("unknown", result["summary"])
-        # Nothing in the repository emits a rule-nested tool, so an alert that
-        # only carries that shape is not attributed through it.
-        legacy = {
-            "state": "open",
-            "rule": {"id": "rule/x", "severity": "low", "tool": {"name": "CodeQL"}},
-        }
-        self.assertEqual(report._alert_scanner(legacy), "unknown")
+    def test_unreadable_alert_list_is_never_a_clean_result(self):
+        result = self.qa(alerts={"message": "the code-scanning alerts could not be read"})
+        self.assertNotEqual(result["status"], "PASSED")
+        self.assertTrue(any("could not be read" in item for item in result["details"]))
 
-    def test_codeql_alert_is_never_reported_as_a_devskim_finding(self):
-        result = category(
-            report.build_report(evidence(alerts=[scan_alert("CodeQL", "critical")])), "devskim"
+    def test_missing_alert_evidence_is_never_a_clean_result(self):
+        result = self.qa(alerts=None)
+        self.assertNotEqual(result["status"], "PASSED")
+        self.assertTrue(
+            any("no open code-scanning alert list was supplied" in item for item in result["details"])
         )
+
+    def test_clean_result_waits_for_a_completed_codeql_run_on_the_current_head(self):
+        pending = all_supporting() + [check("CodeQL", None, status="in_progress")]
+        result = self.qa(check_runs=pending)
+        self.assertNotEqual(result["status"], "PASSED")
+        self.assertTrue(any("has not completed" in item for item in result["details"]))
+
+        earlier = all_supporting() + [check("CodeQL", "success", sha=EARLIER)]
+        result = self.qa(check_runs=earlier)
+        self.assertNotEqual(result["status"], "PASSED")
+        self.assertTrue(
+            any(
+                "no completed `CodeQL` check run attached to this head" in item
+                for item in result["details"]
+            )
+        )
+
+    def test_failed_codeql_run_without_open_alerts_is_not_a_pass(self):
+        runs = all_supporting() + [check("CodeQL", "failure")]
+        result = self.qa(check_runs=runs)
         self.assertEqual(result["status"], "FAILED")
-        self.assertIn("CodeQL", result["summary"])
-        self.assertNotIn("DevSkim scan passed", result["summary"])
-        self.assertIn("never re-counted as a DevSkim finding", json.dumps(result["details"]))
 
-    def test_one_alert_from_one_scanner_is_counted_once(self):
-        result = category(
-            report.build_report(evidence(alerts=[scan_alert("DevSkim", "low")])), "devskim"
-        )
-        line = next(
-            item for item in result["details"] if item.startswith("Open code-scanning alerts")
-        )
-        self.assertIn("for this pull request: 1", line)
-        self.assertNotIn("CodeQL", line)
+    def test_a_successful_codeql_rerun_outranks_a_superseded_failure(self):
+        # The workflow fetches check runs with filter=all, so a re-run keeps the
+        # superseded attempt on the same head. Only the latest run decides the
+        # outcome, otherwise a clean re-analysis would still fail QA Checker.
+        superseded = dict(check("CodeQL", "failure"), id=1, completed_at="2026-11-20T00:00:00Z")
+        rerun = dict(check("CodeQL", "success"), id=2, completed_at="2026-11-21T00:00:00Z")
+        for runs in ([superseded, rerun], [rerun, superseded]):
+            result = self.qa(check_runs=all_supporting() + runs)
+            self.assertEqual(result["status"], "PASSED")
+            self.assertTrue(
+                any("concluded success" in item for item in result["details"])
+            )
 
-    def test_clean_scan_names_both_active_scanners(self):
-        result = category(report.build_report(evidence()), "devskim")
+    def test_clean_codeql_evidence_passes(self):
+        result = self.qa()
         self.assertEqual(result["status"], "PASSED")
-        self.assertIn("DevSkim or CodeQL", result["summary"])
-
-    def test_unreadable_alerts_are_a_warning_not_a_pass_claim(self):
-        result = category(
-            report.build_report(evidence(alerts={"message": "the API returned 404"})), "devskim"
+        self.assertTrue(
+            any("0 open alert(s) attributed to CodeQL" in item for item in result["details"])
         )
-        self.assertEqual(result["status"], "WARNING")
+
+    def test_report_stays_bound_to_the_exact_current_head(self):
+        result = report.build_report(evidence())
+        self.assertEqual(result["head_sha"], HEAD)
+
+    def test_devskim_check_is_not_a_required_check(self):
+        text = open(
+            os.path.join(
+                os.path.dirname(__file__), "verify_pr_verification_status.py"
+            ),
+            encoding="utf-8",
+        ).read()
+        self.assertNotIn("DevSkim", text)
+        self.assertNotIn("devskim", text.lower())
 
 
 def advisory(name, severity="high", state="open", patched=None):
@@ -720,7 +758,7 @@ class DependencyHealthTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASSED")
         details = json.dumps(result["details"])
         self.assertIn("does not depend on a Dependabot update", details)
-        self.assertIn("does not duplicate the DevSkim", details)
+        self.assertIn("does not duplicate that evidence", details)
 
     def test_unrelated_open_advisories_do_not_fail_a_clean_pull_request(self):
         result = category(
@@ -987,7 +1025,7 @@ class ProtectedFileTests(unittest.TestCase):
                 }
             ]
         )
-        runs = all_supporting() + [check(report.DEVSKIM_CHECK, "success")]
+        runs = all_supporting()
         if gate:
             runs.append(check(report.PROTECTED_AUTHORIZATION_CHECK, gate))
         return evidence(pull_request=pr, files=files, check_runs=runs)
@@ -1375,7 +1413,7 @@ class PerformanceHealthTests(unittest.TestCase):
         baseline = report.build_report(evidence())
         result = report.build_report(evidence(performance=performance_snapshot()))
 
-        self.assertEqual(len(result["categories"]), 7)
+        self.assertEqual(len(result["categories"]), 6)
         self.assertEqual(
             [item["id"] for item in result["categories"]],
             [item["id"] for item in baseline["categories"]],
@@ -1566,7 +1604,7 @@ class PerformanceHealthTests(unittest.TestCase):
                 result = report.build_report(
                     evidence(performance=performance_snapshot(**overrides))
                 )
-                self.assertEqual(len(result["categories"]), 7)
+                self.assertEqual(len(result["categories"]), 6)
                 self.assertIn(
                     result["performance_health"]["outcome"],
                     report.PERFORMANCE_OUTCOMES,
@@ -1747,7 +1785,6 @@ class AuthorizedSkipTests(unittest.TestCase):
     def required_with_skip(self):
         return [
             {"name": "Application Verification", "status": "PASS", "detail": "conclusion success", "head_sha": HEAD},
-            {"name": report.DEVSKIM_CHECK, "status": "PASS", "detail": "conclusion success", "head_sha": HEAD},
             {"name": "PR Scope Verification", "status": "PASS", "detail": "conclusion success", "head_sha": HEAD},
             self.build_skip(),
         ]
@@ -1769,7 +1806,7 @@ class AuthorizedSkipTests(unittest.TestCase):
         runs = [
             check(name, "failure" if name == "Validate OpenNext build artifacts" else "success")
             for name, _purpose in report.QA_SUPPORTING_CHECKS
-        ] + [check(report.DEVSKIM_CHECK, "success")]
+        ]
         result = report.build_report(
             evidence(
                 check_runs=runs,
@@ -1819,7 +1856,6 @@ class DependabotMaintenanceTests(unittest.TestCase):
         pr["user"] = {"login": "dependabot[bot]", "type": "Bot"}
         pr["body"] = "Automated dependency update."
         runs = all_supporting() + [
-            check(report.DEVSKIM_CHECK, "success"),
             check(report.PROTECTED_AUTHORIZATION_CHECK, "success"),
         ]
         return evidence(
@@ -1876,7 +1912,7 @@ class WorkflowContractTests(unittest.TestCase):
         )
         self.assertIn("startsWith(github.event.comment.body, '/approve-')", text)
 
-    def test_check_runs_alerts_and_dependency_advisories_are_paginated(self):
+    def test_check_runs_and_dependency_advisories_are_paginated(self):
         path = os.path.join(
             os.path.dirname(__file__), "..", "workflows", "pr-verification-report.yml"
         )
@@ -1884,8 +1920,6 @@ class WorkflowContractTests(unittest.TestCase):
             text = handle.read()
         self.assertIn("check-runs?per_page=100&filter=all", text)
         self.assertIn("[.[].check_runs[]]", text)
-        self.assertIn("code-scanning/alerts?pr=", text)
-        self.assertIn("| jq 'add // []' > \"$RUNNER_TEMP/alerts.json\"", text)
         self.assertIn("dependabot/alerts?state=open&per_page=100", text)
         self.assertIn("dependency-alerts.json", text)
 
@@ -1949,7 +1983,6 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("workflow_run:", text)
         for workflow in (
             "Visual QA",
-            "DevSkim",
             "Validate OpenNext Repair",
             "PR Scope Verification",
             "Protected File Changes",
@@ -2007,7 +2040,7 @@ class WorkflowContractTests(unittest.TestCase):
             with open(machine, encoding="utf-8") as handle:
                 data = json.load(handle)
         self.assertTrue(rendered.startswith(report.REPORT_MARKER))
-        self.assertEqual(len(data["categories"]), 7)
+        self.assertEqual(len(data["categories"]), 6)
 
     def test_cli_fails_when_a_category_fails(self):
         with tempfile.TemporaryDirectory() as folder:

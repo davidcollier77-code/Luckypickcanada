@@ -259,21 +259,19 @@ AUTOMATION_EXEMPTION_SCOPE=""
 automation_branch_scope() {
   case "$1" in
     auto/docs-refresh|auto/docs-refresh/*) printf '%s' "docs-refresh" ;;
-    chore/devskim-report-update-*) printf '%s' "devskim-report" ;;
     update/spec-kit|update/spec-kit/*) printf '%s' "spec-kit-update" ;;
     *) return 1 ;;
   esac
 }
 
 # Paths each automation branch actually commits: .docs/ snapshots for the
-# documentation refresh, the DevSkim ledger file, and the integration manifests
-# the Spec Kit updater writes. Anything else stays subject to human review.
+# documentation refresh and the integration manifests the Spec Kit updater
+# writes. Anything else stays subject to human review.
 is_trusted_automation_path() {
   local scope="$1"
   local path="$2"
   case "$scope" in
     docs-refresh) [[ "$path" =~ ^\.docs/.+$ ]] ;;
-    devskim-report) [[ "$path" == "devskim-alerts.md" ]] ;;
     spec-kit-update)
       case "$path" in
         .specify/init-options.json|.specify/integration.json) return 0 ;;

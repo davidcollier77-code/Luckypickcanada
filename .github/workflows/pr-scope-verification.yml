@@ -3,7 +3,7 @@ name: PR Scope Verification
 # Read-only pull_request_target check: compare the PR description with GitHub's
 # actual changed-file list and review the added code. Do not check out or
 # execute PR code. The gate results stay here; the detailed findings are
-# published once in the consolidated seven-category PR Verification Report so
+# published once in the consolidated six-category PR Verification Report so
 # the pull request does not accumulate duplicate reports.
 on:
   pull_request_target:
