@@ -743,9 +743,9 @@ const App = () => {
 > });
 > ```
 
-### [TypeSchema](https://typeschema.com)
+### [TypeSchema](https://github.com/decs/typeschema)
 
-Universal adapter for schema validation, compatible with [any validation library](https://typeschema.com/#coverage)
+Universal adapter for schema validation, compatible with [any validation library](https://github.com/decs/typeschema#coverage)
 
 [![npm](https://img.shields.io/bundlephobia/minzip/@typeschema/main?style=for-the-badge)](https://bundlephobia.com/result?p=@typeschema/main)
 
@@ -974,7 +974,7 @@ const App = () => {
 };
 ```
 
-### [ata-validator](https://github.com/nicholasgasior/ata-validator)
+### [ata-validator](https://github.com/ata-core/ata-validator)
 
 A JSON Schema-based validator for JavaScript and TypeScript
 
