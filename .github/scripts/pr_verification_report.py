@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""One consolidated seven-category verification report for a pull request.
+"""One consolidated six-category verification report for a pull request.
 
-The seven categories are fixed. Every category is always rendered with exactly
+The six categories are fixed. Every category is always rendered with exactly
 one of the four report statuses: ``PASSED``, ``FAILED``, ``WARNING`` or
 ``NOT RUN``. No extra top-level category exists; the detailed findings of the
 existing checkers (changed-code review, test quality, performance, Visual QA,
-DevSkim alerts and dependency advisories) are kept as evidence inside the
+Code-scanning and dependency advisories) are kept as evidence inside the
 category that owns them.
 
 The PR description is the submitter's task summary and handoff: it carries the
@@ -30,7 +30,7 @@ import qa_skip
 import review_pr_changes
 
 REPORT_MARKER = "<!-- qa-verification-report -->"
-REPORT_TITLE = "PR verification report — seven checker categories"
+REPORT_TITLE = "PR verification report — six checker categories"
 LIMIT = 60000
 
 PASSED = "PASSED"
@@ -53,7 +53,6 @@ SCOPE_CHANGE_PHRASE = "Scope changed"
 
 CATEGORIES = (
     ("qa-checker", "QA Checker"),
-    ("devskim", "DevSkim"),
     ("pr-scope", "PR Scope Verification"),
     ("protected-files", "Protected File Changes"),
     ("verification-integrity", "Verification Integrity"),
@@ -83,7 +82,6 @@ QA_SUPPORTING_CHECKS = (
     ),
 )
 
-DEVSKIM_CHECK = "DevSkim scan and Security upload"
 PROTECTED_AUTHORIZATION_CHECK = "Protected File Authorization"
 
 # Manifest and lockfile names that make a pull request a dependency change.
@@ -398,6 +396,209 @@ def _findings_summary(findings):
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# CodeQL security evidence, reported inside the QA Checker category
+# ---------------------------------------------------------------------------
+
+# GitHub's code-scanning default setup has no workflow file in this repository.
+# On each pull request it publishes a check run named exactly `CodeQL`, owned by
+# the `github-advanced-security` app, against the pull request head SHA (verified
+# on this repository: completed success "No new alerts in code changed by this
+# pull request" and, on an earlier head, failure "N new alerts including ...").
+# The per-alert detail comes from the open code-scanning alert list for the pull
+# request, where each alert's SARIF `tool.name` is the only attribution between
+# CodeQL and any other scanner. Both are needed: the check run proves the analysis
+# ran for this head, the alert list proves what it found. Neither is a category of
+# its own, and no check name here is invented or required.
+CODEQL_CHECK = "CodeQL"
+CODEQL_SCANNER = "CodeQL"
+CODEQL_APP_SLUG = "github-advanced-security"
+
+
+def _alert_scanner(alert):
+    """Return the SARIF tool that produced a code-scanning alert."""
+    tool = alert.get("tool") or {}
+    return (tool.get("name") or "").strip() or "unknown"
+
+
+def _codeql_alert_severity(alert):
+    rule = alert.get("rule") or {}
+    return (rule.get("security_severity_level") or rule.get("severity") or "unknown").casefold()
+
+
+def _codeql_check_runs(evidence):
+    """Return CodeQL default-setup runs attached to the exact current head."""
+    runs = evidence.get("check_runs")
+    if not isinstance(runs, list):
+        return []
+    head = _head_sha(evidence)
+    selected = []
+    for run in runs:
+        if not isinstance(run, dict) or (run.get("name") or "").strip() != CODEQL_CHECK:
+            continue
+        if (run.get("head_sha") or "") != head:
+            continue
+        app = run.get("app") if isinstance(run.get("app"), dict) else {}
+        slug = (app.get("slug") or "").strip()
+        if slug and slug != CODEQL_APP_SLUG:
+            continue
+        selected.append(run)
+    return selected
+
+
+def codeql_security_evidence(evidence):
+    """Summarize CodeQL's pull request evidence for the QA Checker category.
+
+    Returns (outcome, details, attention). The outcome is one of:
+
+    * ``unavailable`` - the analysis or the alert list cannot be read yet;
+    * ``failed``      - a high/critical alert is open, or CodeQL itself failed;
+    * ``warn``        - open alerts need triage;
+    * ``clean``       - completed analysis and no open CodeQL alert.
+
+    ``clean`` is impossible until a CodeQL check run for the exact current head
+    has completed, so the report cannot publish a clean security result before
+    the evidence exists. Unreadable evidence never becomes a pass.
+    """
+    details = []
+    attention = []
+    runs = _codeql_check_runs(evidence)
+    completed = [run for run in runs if (run.get("status") or "") == "completed"]
+    if not completed:
+        if runs:
+            states = ", ".join(sorted({(run.get("status") or "unknown") for run in runs}))
+            details.append(
+                "CodeQL evidence: the `%s` check run for this head has not completed (%s), so "
+                "no CodeQL security result is available yet." % (CODEQL_CHECK, states)
+            )
+        else:
+            details.append(
+                "CodeQL evidence: GitHub's code-scanning default setup has no completed `%s` "
+                "check run attached to this head, so no CodeQL security result is available "
+                "yet." % CODEQL_CHECK
+            )
+        attention.append(
+            "Wait for the `%s` check run to complete on the current head; until it does, this "
+            "report does not claim a clean CodeQL result." % CODEQL_CHECK
+        )
+        return "unavailable", details, attention
+
+    # The outcome follows the latest completed run on this exact head, as every
+    # other check does. The workflow fetches runs with filter=all, so a re-run
+    # leaves the superseded attempt behind; an older failure must not fail the
+    # category after a newer successful analysis.
+    latest = _latest(completed)
+    conclusion = (latest.get("conclusion") or "").casefold()
+    output = (latest.get("output") or {}) if isinstance(latest, dict) else {}
+    title = (output.get("title") or "").strip()
+    details.append(
+        "CodeQL evidence: `%s` on head `%s` concluded %s%s."
+        % (
+            CODEQL_CHECK,
+            (latest.get("head_sha") or "unknown")[:12],
+            latest.get("conclusion") or "unknown",
+            " (%s)" % title if title else "",
+        )
+    )
+
+    alerts = evidence.get("alerts")
+    if isinstance(alerts, dict):
+        details.append(
+            "CodeQL evidence: the open code-scanning alert list could not be read: %s."
+            % (alerts.get("message") or "the API was unavailable")
+        )
+        attention.append(
+            "Restore read access to code-scanning alerts, or triage CodeQL alerts in the "
+            "Security tab; an unreadable alert list is not a clean result."
+        )
+        return "unavailable", details, attention
+    if not isinstance(alerts, list):
+        details.append(
+            "CodeQL evidence: no open code-scanning alert list was supplied to this report."
+        )
+        attention.append(
+            "Supply the open code-scanning alerts so CodeQL findings can be reviewed; missing "
+            "evidence is not a clean result."
+        )
+        return "unavailable", details, attention
+
+    # Each alert appears once in the list, so it is counted once. Attribution is
+    # the SARIF tool name: only alerts whose tool is CodeQL are CodeQL findings,
+    # so historical DevSkim alerts are never relabelled or counted as CodeQL.
+    seen = set()
+    open_alerts = []
+    for item in alerts:
+        if not isinstance(item, dict) or (item.get("state") or "open") != "open":
+            continue
+        key = item.get("number")
+        if key is None:
+            key = item.get("id")
+        if key is None:
+            instance = item.get("most_recent_instance") or {}
+            key = item.get("fingerprint") or instance.get("fingerprint") or id(item)
+        if key in seen:
+            continue
+        seen.add(key)
+        open_alerts.append(item)
+
+    by_scanner = {}
+    for item in open_alerts:
+        severities = by_scanner.setdefault(_alert_scanner(item), {})
+        severity = _codeql_alert_severity(item)
+        severities[severity] = severities.get(severity, 0) + 1
+
+    codeql = by_scanner.get(CODEQL_SCANNER, {})
+    codeql_open = sum(codeql.values())
+    high = codeql.get("critical", 0) + codeql.get("high", 0)
+    others = {name: counts for name, counts in by_scanner.items() if name != CODEQL_SCANNER}
+    details.append(
+        "CodeQL evidence: %d open alert(s) attributed to CodeQL (%s). Each alert is attributed "
+        "to the scanner that produced it and counted once."
+        % (
+            codeql_open,
+            ", ".join("%s: %d" % (name, count) for name, count in sorted(codeql.items()))
+            or "none",
+        )
+    )
+    if others:
+        details.append(
+            "Other code-scanning scanners, attributed to themselves and never counted as "
+            "CodeQL findings: %s."
+            % "; ".join(
+                "%s: %s"
+                % (
+                    name,
+                    ", ".join("%s: %d" % (sev, count) for sev, count in sorted(counts.items())),
+                )
+                for name, counts in sorted(others.items())
+            )
+        )
+
+    if high:
+        attention.append(
+            "Resolve or explicitly disposition the %d high or critical CodeQL alert(s) before "
+            "merge; they are never treated as a pass." % high
+        )
+        return "failed", details, attention
+    if codeql_open:
+        attention.append("Triage the %d open CodeQL alert(s) in the Security tab." % codeql_open)
+        return "warn", details, attention
+    if conclusion == "failure":
+        attention.append(
+            "The `%s` check run failed on this head while no CodeQL alert is open; inspect the "
+            "analysis before treating the security result as clean." % CODEQL_CHECK
+        )
+        return "failed", details, attention
+    if conclusion != "success":
+        details.append(
+            "CodeQL evidence: the latest `%s` check run on this head did not conclude success "
+            "(%s), so its result is not a pass." % (CODEQL_CHECK, conclusion or "unknown")
+        )
+        attention.append("Inspect the `%s` check run on this head." % CODEQL_CHECK)
+        return "warn", details, attention
+    return "clean", details, attention
+
+
 def qa_checker_category(evidence):
     pr = evidence.get("pull_request") or {}
     body = _plain_text(pr.get("body"))
@@ -458,6 +659,13 @@ def qa_checker_category(evidence):
                 "%s: %s — %s." % (row["name"], row["status"], row["detail"])
             )
 
+    # Security evidence lives in this category as supporting evidence, not as a
+    # category of its own. CodeQL is the repository's remaining code-scanning
+    # scanner (GitHub default setup); high and critical findings still fail QA.
+    codeql_outcome, codeql_details, codeql_attention = codeql_security_evidence(evidence)
+    details.extend(codeql_details)
+    attention.extend(codeql_attention)
+
     findings = []
     try:
         files = evidence.get("files")
@@ -508,10 +716,17 @@ def qa_checker_category(evidence):
     for block in _finding_blocks(findings):
         details.append(block)
 
-    if (not declaration_present and not is_bot) or hard or review.get("status") == "FAIL":
+    if (
+        (not declaration_present and not is_bot)
+        or hard
+        or review.get("status") == "FAIL"
+        or codeql_outcome == "failed"
+    ):
         status = FAILED
     elif any(row["status"] == FAILED for row in supporting):
         status = FAILED
+    elif codeql_outcome in {"unavailable", "warn"}:
+        status = WARNING
     elif any(
         row["status"] in {WARNING, NOT_RUN} and row.get("applicable") is not False
         for row in supporting
@@ -536,7 +751,9 @@ def qa_checker_category(evidence):
             "every supporting automated result passed."
         )
     elif status == PASSED:
-        summary = "Declaration present and every supporting automated result passed."
+        summary = "Declaration present, every supporting automated result passed, and CodeQL reports no open alert."
+    elif status == FAILED and codeql_outcome == "failed":
+        summary = "QA evidence failed: CodeQL security evidence on the current head is not clean."
     elif status == FAILED:
         summary = "Required QA evidence is missing or failed."
     elif status == WARNING:
@@ -551,128 +768,6 @@ def qa_checker_category(evidence):
         attention,
         skipped=[attestation_skip] if attestation_skip else [],
     )
-
-
-# ---------------------------------------------------------------------------
-# 2. DevSkim
-# ---------------------------------------------------------------------------
-
-
-def _alert_scanner(alert):
-    """Return the scanner that produced a code-scanning alert.
-
-    The code-scanning alerts API records the SARIF tool on the alert itself, as
-    a top-level `tool` object; the nested `rule` object carries the id, severity,
-    description and tags but no tool. That name is the only attribution between
-    the DevSkim workflow and CodeQL's default setup.
-    """
-    tool = alert.get("tool") or {}
-    return (tool.get("name") or "").strip() or "unknown"
-
-
-def devskim_category(evidence):
-    status, detail, run = _check_state(evidence, DEVSKIM_CHECK)
-    details = [
-        "DevSkim scanning, suppression handling, SARIF processing and Security-tab upload are "
-        "unchanged; this category reports their result without weakening the scanner.",
-        "This category is the single owner of open code-scanning alerts for a pull request. "
-        "CodeQL is a separate, active scanner (GitHub's code-scanning default setup, with no "
-        "workflow file), so its alerts are attributed to CodeQL here and never re-counted as a "
-        "DevSkim finding or in another category.",
-    ]
-    attention = []
-
-    alerts = evidence.get("alerts")
-    high = 0
-    open_count = None
-    scanners = ""
-    if isinstance(alerts, dict):
-        details.append(
-            "Open code-scanning alerts could not be read: %s. DevSkim itself is unaffected."
-            % (alerts.get("message") or "the API was unavailable")
-        )
-        attention.append("Open the Security tab to triage code-scanning alerts for this PR.")
-    elif isinstance(alerts, list):
-        open_alerts = [item for item in alerts if (item.get("state") or "open") == "open"]
-        open_count = len(open_alerts)
-        # Attribute every alert to the scanner that produced it. DevSkim uploads
-        # through .github/workflows/devskim.yml and CodeQL through GitHub's
-        # code-scanning default setup, so the SARIF tool name is the only
-        # attribution an alert carries. Each alert appears once in this list, so
-        # it is counted once; no other category counts code-scanning alerts.
-        by_scanner = {}
-        for item in open_alerts:
-            scanner = _alert_scanner(item)
-            rule = item.get("rule") or {}
-            severity = (
-                rule.get("security_severity_level") or rule.get("severity") or "unknown"
-            ).casefold()
-            severities = by_scanner.setdefault(scanner, {})
-            severities[severity] = severities.get(severity, 0) + 1
-        for severities in by_scanner.values():
-            high += severities.get("critical", 0) + severities.get("high", 0)
-        scanners = ", ".join(sorted(by_scanner)) or "none"
-        details.append(
-            "Open code-scanning alerts for this pull request: %d (%s). Each alert is "
-            "attributed to the scanner that produced it and counted once."
-            % (
-                open_count,
-                "; ".join(
-                    "%s: %s"
-                    % (
-                        scanner,
-                        ", ".join(
-                            "%s: %d" % (name, count)
-                            for name, count in sorted(severities.items())
-                        ),
-                    )
-                    for scanner, severities in sorted(by_scanner.items())
-                )
-                or "none",
-            )
-        )
-        if open_count:
-            attention.append(
-                "Triage the open code-scanning alerts (%s); high and critical alerts must be "
-                "resolved or explicitly dispositioned." % scanners
-            )
-    else:
-        details.append("No code-scanning alert evidence was supplied to this report.")
-        attention.append("Open the Security tab to triage code-scanning alerts for this PR.")
-
-    if run:
-        details.append(
-            "`%s` on head `%s`: %s (%s)."
-            % (DEVSKIM_CHECK, (run.get("head_sha") or "unknown")[:12], status, detail)
-        )
-    else:
-        details.append("`%s` has no run attached to the current head." % DEVSKIM_CHECK)
-
-    if status == FAILED:
-        final = FAILED
-        summary = "The DevSkim security scan failed on the current head."
-    elif status == NOT_RUN:
-        final = NOT_RUN
-        summary = "The DevSkim security scan did not run for the current head; not a pass."
-    elif status == WARNING:
-        final = WARNING
-        summary = "The DevSkim security scan has not completed on the current head."
-    elif high:
-        final = FAILED
-        summary = "%d high or critical code-scanning alert(s) are open (%s)." % (high, scanners)
-    elif open_count:
-        final = WARNING
-        summary = "%d open code-scanning alert(s) need triage (%s)." % (open_count, scanners)
-    elif isinstance(alerts, dict):
-        final = WARNING
-        summary = "DevSkim passed, but the code-scanning alert list could not be read."
-    else:
-        final = PASSED
-        summary = (
-            "DevSkim scan passed on the current head and no open code-scanning alert is "
-            "reported by DevSkim or CodeQL."
-        )
-    return _category("devskim", final, summary, details, attention)
 
 
 # ---------------------------------------------------------------------------
@@ -783,8 +878,8 @@ def dependency_health_category(evidence):
     )
     details = [
         "Known vulnerabilities are read from GitHub's Dependabot advisory alerts; that is a "
-        "dependency-advisory source, separate from the DevSkim code scan, so this category does "
-        "not duplicate the DevSkim security check.",
+        "dependency-advisory source, separate from code scanning, so this category does not "
+        "duplicate that evidence.",
         "Dependabot remains the scheduled weekly updater for npm/pnpm and GitHub Actions. This "
         "review runs on every pull request and does not depend on a Dependabot update having run.",
     ]
@@ -1187,7 +1282,7 @@ def protected_files_category(evidence):
 
 
 def _audit_status(record):
-    """Translate the audit vocabulary into the seven-category vocabulary."""
+    """Translate the audit vocabulary into the six-category vocabulary."""
     status = (record.get("status") or "").upper()
     if status == "PASS":
         return PASSED
@@ -1550,7 +1645,7 @@ def governance_category(evidence):
 
 
 # ---------------------------------------------------------------------------
-# Informational performance health (outside the seven checker categories)
+# Informational performance health (outside the six checker categories)
 # ---------------------------------------------------------------------------
 
 PERFORMANCE_GOOD = "GOOD"
@@ -1675,7 +1770,7 @@ def _performance_explanation(outcome, fps, target, thresholds):
 
 
 def performance_health_block(evidence):
-    """Build one informational snapshot; it never affects the seven categories."""
+    """Build one informational snapshot; it never affects the six categories."""
     if "performance" not in evidence or evidence.get("performance") is None:
         return _performance_not_enough(
             "No runtime frame-delivery snapshot was supplied. CI does not measure frame "
@@ -1853,7 +1948,7 @@ def _render_performance_health(block):
             "treated as current-head verification."
         )
     lines.append(
-        "- Scope: informational only. It does not change the seven checker categories, "
+        "- Scope: informational only. It does not change the six checker categories, "
         "their gates or the PR status, and CI does not measure frame delivery."
     )
     lines.append("")
@@ -1866,7 +1961,7 @@ def _render_performance_health(block):
 
 
 def build_report(evidence):
-    """Build the seven-category report from one evidence bundle."""
+    """Build the six-category report from one evidence bundle."""
     if not isinstance(evidence, dict):
         raise ReportError("the evidence bundle must be a JSON object")
     pr = evidence.get("pull_request")
@@ -1874,7 +1969,6 @@ def build_report(evidence):
         raise ReportError("the pull request evidence is missing")
     categories = [
         qa_checker_category(evidence),
-        devskim_category(evidence),
         pr_scope_category(evidence),
         protected_files_category(evidence),
         verification_integrity_category(evidence),
@@ -1883,7 +1977,7 @@ def build_report(evidence):
     ]
     expected = [key for key, _name in CATEGORIES]
     if [item["id"] for item in categories] != expected:
-        raise ReportError("the report must contain exactly the seven checker categories")
+        raise ReportError("the report must contain exactly the six checker categories")
     for item in categories:
         if item["status"] not in STATUSES:
             raise ReportError("unsupported report status: %s" % item["status"])
@@ -2113,7 +2207,7 @@ def build_parser():
         "--commits", help="pull request commit records JSON (used for verified Dependabot skips)"
     )
     parser.add_argument("--verification", help="current-head verification audit JSON")
-    parser.add_argument("--alerts", help="code-scanning alerts JSON")
+    parser.add_argument("--alerts", help="open code-scanning alerts JSON")
     parser.add_argument(
         "--dependency-alerts", help="open Dependabot dependency advisory records JSON"
     )

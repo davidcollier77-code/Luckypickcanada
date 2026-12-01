@@ -10,7 +10,7 @@ const { spawnSync } = require('child_process');
 const https = require('https');
 const EventEmitter = require('events');
 
-// DevSkim rule DS173237 flags any quoted run of 30 or more lowercase hex
+// A scanner rule flags any quoted run of 30 or more lowercase hex
 // characters as a possible hard-coded secret. These tests need two distinct
 // Cloudflare-shaped rotating tokens, but they are synthetic fixture values, not
 // credentials. Each token is therefore expanded at runtime from an
@@ -41,7 +41,7 @@ https.get = function (urlOrOptions, optionsOrCallback, callback) {
   res.destroy = function (err) { if (err) res.emit('error', err); };
   const req = new EventEmitter();
 
-  /* DevSkim: ignore DS172411 */ setTimeout(() => {
+ setTimeout(() => {
     const mockRes = mockResponses[url];
     if (!mockRes) {
       res.statusCode = 404;
@@ -54,7 +54,7 @@ https.get = function (urlOrOptions, optionsOrCallback, callback) {
     res.headers = mockRes.headers || {};
 
     if (mockRes.timeout) {
-      /* DevSkim: ignore DS172411 */ setTimeout(() => req.emit('timeout'), 5);
+ setTimeout(() => req.emit('timeout'), 5);
       return;
     }
 
@@ -78,7 +78,7 @@ https.get = function (urlOrOptions, optionsOrCallback, callback) {
   req.on = (event, handler) => {
     originalOn(event, handler);
     if (event === 'error' && mockResponses[url] && mockResponses[url].error) {
-      /* DevSkim: ignore DS172411 */ setTimeout(() => handler(new Error(mockResponses[url].error)), 10);
+ setTimeout(() => handler(new Error(mockResponses[url].error)), 10);
     }
     return req;
   };

@@ -248,7 +248,7 @@ describe('compact single-source agent governance', () => {
     expect(submission).toContain('Read it twice for every repository-changing task');
     expect(submission).toContain('## 5. Post-submission verification and handoff');
     expect(submission).toContain("Confirm the report's full current-head SHA exactly matches the live PR head SHA.");
-    expect(submission).toContain('Inspect all seven categories');
+    expect(submission).toContain('Inspect all six categories');
     expect(submission).toContain('Missing reports, missing categories, stale head SHAs, skipped or cancelled checks, incomplete evidence, unavailable source data and timeouts must never be described as PASSED.');
     expect(submission).toContain('The governance digest approval (`/approve-governance <digest>`) and the protected-file GitHub Environment authorization are separate requirements.');
     expect(submission).toContain('Do not automatically repair failed checks or findings after PR creation.');

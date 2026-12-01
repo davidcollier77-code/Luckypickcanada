@@ -15,7 +15,7 @@ import { join } from 'node:path';
 /**
  * Executed guard for the consolidated PR verification report comment.
  *
- * The real Python renderer turns fixture evidence into the seven-category
+ * The real Python renderer turns fixture evidence into the six-category
  * report, and the real `upsert_pr_comment.sh` publishes it against a stub `gh`
  * to prove the parts the owner reads: one sticky comment updated in place
  * instead of stacked duplicates, the changed-code findings retained inside the
@@ -40,7 +40,7 @@ const fixtureVerification = {
   head_commit: { sha: HEAD, skip_directives: [] },
   required_checks: [
     {
-      name: 'DevSkim scan and Security upload',
+      name: 'Application Verification',
       status: 'PASS',
       detail: 'conclusion success',
       head_sha: HEAD,
@@ -125,7 +125,6 @@ function renderAndPublish({ existingId = '', bodyOverride = null } = {}) {
     ],
   });
   const verificationPath = write('verification.json', fixtureVerification);
-  const alertsPath = write('alerts.json', []);
   const dependencyAlertsPath = write('dependency-alerts.json', []);
   const commentPath = join(directory, 'comment.md');
 
@@ -143,8 +142,6 @@ function renderAndPublish({ existingId = '', bodyOverride = null } = {}) {
       checksPath,
       '--verification',
       verificationPath,
-      '--alerts',
-      alertsPath,
       '--dependency-alerts',
       dependencyAlertsPath,
       '--owner',
@@ -198,7 +195,6 @@ describe('consolidated verification report comment', () => {
       expect(run.comment.startsWith('<!-- qa-verification-report -->\n')).toBe(true);
       for (const name of [
         'QA Checker',
-        'DevSkim',
         'PR Scope Verification',
         'Protected File Changes',
         'Verification Integrity',
@@ -207,12 +203,11 @@ describe('consolidated verification report comment', () => {
       ]) {
         expect(run.comment).toContain(name);
       }
-      expect(run.comment.match(/^### \d\. /gm)).toHaveLength(7);
+      expect(run.comment.match(/^### \d\. /gm)).toHaveLength(6);
       expect(run.comment).toContain('Automated changed-code review');
       expect(run.comment).toContain('What happened:');
       expect(run.comment).toContain('`catch (error) { console.error(error); }`');
       expect(run.comment).toContain('Evidence: `} catch { }`');
-      expect(run.comment).toContain('**NOT RUN**');
       expect(Buffer.byteLength(run.comment, 'utf8')).toBeLessThanOrEqual(60000);
     } finally {
       run.cleanup();

@@ -917,7 +917,7 @@ function scheduleRetry() {
     retryTimer = 0;
   }
   retryDeadline = deadline;
-  retryTimer = /* DevSkim: ignore DS172411 */ windowObject.setTimeout(() => {
+  retryTimer = windowObject.setTimeout(() => {
     retryTimer = 0;
     retryDeadline = 0;
     pump();
@@ -1351,7 +1351,7 @@ export function whenIdle(callback, { timeout = IDLE_TIMEOUT_MS } = {}) {
     };
   }
 
-  const handle = /* DevSkim: ignore DS172411 */ windowObject.setTimeout(run, Math.min(timeout, 300));
+  const handle = windowObject.setTimeout(run, Math.min(timeout, 300));
   return () => {
     cancelled = true;
     windowObject.clearTimeout(handle);

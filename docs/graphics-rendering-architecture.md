@@ -221,7 +221,7 @@ the device assessment together; the Creative Workbench exposes it through
 `window.__creativeWorkbench.getState().diagnostics`. The PR verification
 report's informational performance-health block reads the same snapshot only
 when runtime evidence is supplied and reports `NOT ENOUGH DATA` otherwise; it is
-outside the seven checker categories and never changes the PR status.
+outside the six checker categories and never changes the PR status.
 
 ## Adaptive performance layer
 

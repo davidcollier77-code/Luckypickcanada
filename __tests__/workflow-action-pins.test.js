@@ -36,8 +36,8 @@ const EXCLUDED_WORKFLOWS = new Set(["pullfrog.yml"]);
  * dereferences to the commit pinned below, which is the value that must run.
  *
  * Each SHA is concatenated from two string segments, the repository's own
- * convention (`.github/scripts/suppress_devskim_false_positives.py`) for public
- * values that DevSkim's "token or key in source code" heuristic flags. They are
+ * convention for public values that a "token or key in source code" heuristic
+ * would flag. They are
  * public commit SHAs, not credentials, and the comparisons still use the whole
  * string.
  */
@@ -49,10 +49,6 @@ const VERIFIED_PINS = {
   "actions/setup-node": {
     sha: "949feb2413d6458794dcd2491c4b" + "abbbce0c15c1",
     version: "v7.1.0",
-  },
-  "github/codeql-action/upload-sarif": {
-    sha: "915412ff23e8b7659517e607487db" + "eae018f2934",
-    version: "v4.39.5",
   },
 };
 

@@ -7,7 +7,7 @@ Read it twice for every repository-changing task:
 1. **Before implementation begins**, together with the applicable QA checker requirements in the “QA requirements before specification” section of `AGENTS.md`. The declarations, protected-file rules and required code-quality review below must shape the task scope, plan and implementation instead of being discovered at submission time.
 2. **Immediately before creating the pull request**, as the final submission checklist. Re-read Section 2 and Section 4 and confirm the complete PR body contains every required declaration and result.
 
-The repository's automated PR verification has exactly seven checker categories: **QA Checker**, **DevSkim**, **PR Scope Verification**, **Protected File Changes**, **Verification Integrity**, **Governance and Workflow Verification** and **Dependency Health & Vulnerability Review**. One consolidated report publishes all seven on the pull request, with the statuses `PASSED`, `FAILED`, `WARNING` or `NOT RUN`. Visual QA, the full test suite, the type check, the build and both Playwright shards are supporting results inside the QA Checker category; they are never separate top-level categories.
+The repository's automated PR verification has exactly six checker categories: **QA Checker**, **PR Scope Verification**, **Protected File Changes**, **Verification Integrity**, **Governance and Workflow Verification** and **Dependency Health & Vulnerability Review**. One consolidated report publishes all six on the pull request, with the statuses `PASSED`, `FAILED`, `WARNING` or `NOT RUN`. Visual QA, the full test suite, the type check, the build and both Playwright shards are supporting results inside the QA Checker category; they are never separate top-level categories.
 
 The always-required application check is named **Application Verification**; the conditional browser checks are **Visual QA (shard 1/2)** and **Visual QA (shard 2/2)**. Build validation and browser checks are conditional only when the trusted classifier proves the change set cannot affect them; an unknown, empty or unreadable change set keeps them required. A check that a trusted authority proves cannot apply is labelled `SKIPPED — NOT APPLICABLE` with its reason. The individual item is never labelled `PASSED`, but the category and the pull request check report success when every other applicable requirement passed. Only three authorities may produce that label: the trusted applicability classifier, an actor-inapplicable human attestation on an automation-authored pull request, and a verified Dependabot maintenance update for declarations it cannot make. An unexplained, unauthorized or accidental skip is never treated as successful, and an observed failure always outranks a claimed inapplicability.
 
@@ -156,19 +156,18 @@ Record the source branch, target base and full 40-character intended PR HEAD SHA
 
 ## 3. What the automated verification report does
 
-After the PR exists, the **PR Verification Report** workflow publishes one consolidated sticky comment and updates it in place on later runs. It always describes the current PR HEAD SHA. It contains exactly these seven categories:
+After the PR exists, the **PR Verification Report** workflow publishes one consolidated sticky comment and updates it in place on later runs. It always describes the current PR HEAD SHA. It contains exactly these six categories:
 
 | # | Category | Responsibility |
 | --- | --- | --- |
-| 1 | QA Checker | Exact pre-submission declaration; automated changed-code review; test quality; performance/resource cleanup; full unit suite; TypeScript check; production build and build-size gate; both Playwright shards and automated visual results as supporting evidence |
-| 2 | DevSkim | DevSkim security scan result, suppression handling, SARIF processing, Security-tab upload, and open code-scanning alerts as their single owner — each alert is attributed to the scanner that produced it (DevSkim or CodeQL) and is counted once |
-| 3 | PR Scope Verification | Exact-path declaration, per-file purposes, scope-expansion wording and owner approval digests, optional visual metadata |
-| 4 | Protected File Changes | Protected-file detection, required authorization declaration, and the separate human authorization gate result |
-| 5 | Verification Integrity | Whether the results belong to the exact current HEAD SHA; missing, skipped, cancelled, incomplete, stale or outdated results are never reported as passed |
-| 6 | Governance and Workflow Verification | Spec Kit stages and artifact evidence, selected task group, Library documents consulted and Memory Bank reporting |
-| 7 | Dependency Health & Vulnerability Review | Runs on every PR: changed dependency manifests and lockfiles are checked for consistency and for matching open dependency advisories; unrelated or unchanged outdated dependencies are context only and never fail the PR; the weekly Dependabot schedule is unchanged and not required to have run |
+| 1 | QA Checker | Exact pre-submission declaration; automated changed-code review; test quality; performance/resource cleanup; full unit suite; TypeScript check; production build and build-size gate; both Playwright shards and automated visual results as supporting evidence; CodeQL code-scanning evidence (open alerts, severity breakdown and per-scanner attribution) |
+| 2 | PR Scope Verification | Exact-path declaration, per-file purposes, scope-expansion wording and owner approval digests, optional visual metadata |
+| 3 | Protected File Changes | Protected-file detection, required authorization declaration, and the separate human authorization gate result |
+| 4 | Verification Integrity | Whether the results belong to the exact current HEAD SHA; missing, skipped, cancelled, incomplete, stale or outdated results are never reported as passed |
+| 5 | Governance and Workflow Verification | Spec Kit stages and artifact evidence, selected task group, Library documents consulted and Memory Bank reporting |
+| 6 | Dependency Health & Vulnerability Review | Runs on every PR: changed dependency manifests and lockfiles are checked for consistency and for matching open dependency advisories; unrelated or unchanged outdated dependencies are context only and never fail the PR; the weekly Dependabot schedule is unchanged and not required to have run |
 
-DevSkim runs from `.github/workflows/devskim.yml`. CodeQL is also active, through GitHub's code-scanning **default setup**, which has no workflow file in `.github/workflows`; it scans its configured languages on pull requests and on its weekly schedule. Both stay distinct scanners: the DevSkim category is the only place that counts code-scanning alerts, each alert is attributed to the scanner that produced it, and no alert is counted twice or promoted into an eighth category. Dependency advisories are separate evidence for the seventh category and are never mixed into code scanning.
+CodeQL remains active through GitHub's code-scanning **default setup**, which has no workflow file in `.github/workflows`; it scans its configured languages on pull requests and on its weekly schedule. Default setup publishes a check run named exactly `CodeQL`, owned by GitHub Advanced Security, against the pull request HEAD; there is no repository workflow to name or require. QA Checker reports CodeQL's security result as supporting evidence: the `CodeQL` check conclusion plus the open code-scanning alerts for the pull request, with counts, severity breakdown and high/critical handling. Each alert is attributed by its SARIF tool name and counted once, so only CodeQL alerts are CodeQL findings and historical alerts from a removed scanner are never relabelled. A clean CodeQL result is published only after a completed `CodeQL` run exists for the exact current head and the alert list was readable; missing, incomplete or unreadable evidence is a warning, never a pass. Dependency advisories are separate evidence for the sixth category and are never mixed into code scanning.
 
 Statuses are exactly **PASSED**, **FAILED**, **WARNING** and **NOT RUN**. `SKIPPED — NOT APPLICABLE` is a per-item label, never a fifth category status: an authorized skip keeps its own label while the category can still be `PASSED` because every applicable requirement passed. Every failure, warning or unrun result is explained with what needs attention. Visual QA and Visual QA Summary never appear as extra top-level categories: their results belong to QA Checker, and both Playwright shards remain visible as supporting evidence.
 
@@ -193,9 +192,8 @@ Creating the complete, non-draft PR does not mean its checks have passed and doe
 
 1. Allow the repository's existing **PR Verification Report** workflow to run. It already performs a bounded wait for applicable current-head checks and updates one sticky report in place. Use that workflow; do not create a second report or an independent, unbounded polling process.
 2. Retrieve the live PR metadata and the consolidated sticky report after the workflow has had its configured opportunity to publish. Confirm the report's full current-head SHA exactly matches the live PR head SHA. A report for an earlier SHA is stale and cannot support a pass.
-3. Inspect all seven categories, without renaming, merging or adding categories:
+3. Inspect all six categories, without renaming, merging or adding categories:
    - QA Checker
-   - DevSkim
    - PR Scope Verification
    - Protected File Changes
    - Verification Integrity
@@ -204,7 +202,7 @@ Creating the complete, non-draft PR does not mean its checks have passed and doe
 4. Record the category status exactly as published: **PASSED**, **FAILED**, **WARNING** or **NOT RUN**. Include concise evidence and the actionable detail for every category that is not PASSED. Include relevant supporting QA results without treating Visual QA or its summary as a separate category.
 5. Missing reports, missing categories, stale head SHAs, skipped or cancelled checks, incomplete evidence, unavailable source data and timeouts must never be described as PASSED. If the report has not appeared or has not reached a final published state within the workflow's configured bounded wait, state that it is pending or unavailable and identify what remains unverified.
 6. Re-check the PR's live HEAD SHA immediately before handoff. If it has changed since the report was read, the report is no longer current; allow the report workflow to refresh and inspect the report for the new SHA. Never report results for an older head as current.
-7. Report the PR number and link, full current HEAD SHA, all seven category outcomes, material findings, limitations and outstanding owner approvals to the repository owner. Distinguish automated checker results from local checks and advisory reviewer feedback. A report status is evidence only for the head SHA it names.
+7. Report the PR number and link, full current HEAD SHA, all six category outcomes, material findings, limitations and outstanding owner approvals to the repository owner. Distinguish automated checker results from local checks and advisory reviewer feedback. A report status is evidence only for the head SHA it names.
 
 ### Owner review and approval boundaries
 

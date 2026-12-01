@@ -1,18 +1,18 @@
 name: PR Verification Report
 
-# Publishes ONE consolidated report with exactly seven checker categories:
+# Publishes ONE consolidated report with exactly six checker categories:
 #   1. QA Checker
-#   2. DevSkim
-#   3. PR Scope Verification
-#   4. Protected File Changes
-#   5. Verification Integrity
-#   6. Governance and Workflow Verification
-#   7. Dependency Health & Vulnerability Review
+#   2. PR Scope Verification
+#   3. Protected File Changes
+#   4. Verification Integrity
+#   5. Governance and Workflow Verification
+#   6. Dependency Health & Vulnerability Review
 #
 # The report is updated in place (one sticky comment) and always describes the
 # current pull request HEAD. Supporting results keep their detailed findings:
 # changed-code review, test quality, performance, the full unit suite, the
-# TypeScript check, the production build and both Playwright shards.
+# TypeScript check, the production build, both Playwright shards and CodeQL's
+# code-scanning evidence, which is reported inside QA Checker.
 #
 # pull_request_target, issue_comment and workflow_run only: the pull request's
 # code is never checked out or executed. Only the trusted base branch is checked
@@ -29,7 +29,6 @@ on:
   workflow_run:
     workflows:
       - Visual QA
-      - DevSkim
       - Validate OpenNext Repair
       - PR Scope Verification
       - Protected File Changes
@@ -41,9 +40,11 @@ permissions:
   pull-requests: write
   issues: read
   checks: read
+  # QA Checker reads open code-scanning alerts (CodeQL) through this separate
+  # read-only permission.
   security-events: read
-  # The seventh category reads Dependabot alerts. security-events covers code
-  # scanning only, so this separate read-only permission is required.
+  # The sixth category reads Dependabot alerts, so this separate read-only
+  # permission is required.
   vulnerability-alerts: read
 
 # One report per branch or pull request, whatever event refreshed it, so a PR
@@ -184,8 +185,11 @@ jobs:
           gh api --paginate --slurp \
             "repos/${REPOSITORY}/commits/${head_sha}/check-runs?per_page=100&filter=all" \
             | jq '[.[].check_runs[]]' > "$RUNNER_TEMP/checks.json"
-          # Paginate: a single page silently reported any backlog above 100
-          # alerts as exactly 100, so the real count was never visible.
+          # CodeQL's per-alert detail feeds QA Checker's security evidence. The
+          # CodeQL default setup publishes its own `CodeQL` check run; this list is
+          # the only source of per-alert severity and tool attribution. An unreadable
+          # list is written as a message so the report fails closed instead of
+          # claiming a clean result.
           if ! gh api --paginate --slurp \
             "repos/${REPOSITORY}/code-scanning/alerts?pr=${PR_NUMBER}&state=open&per_page=100" \
             2> "$RUNNER_TEMP/alerts.err" \
@@ -194,7 +198,7 @@ jobs:
               > "$RUNNER_TEMP/alerts.json"
             cat "$RUNNER_TEMP/alerts.err" >&2 || true
           fi
-          # Dependency advisories feed the seventh category. They come from the
+          # Dependency advisories feed the sixth category. They come from the
           # advisory database, not from a Dependabot update run, so the review
           # works whether or not Dependabot has opened a pull request.
           if ! gh api --paginate --slurp \
@@ -252,7 +256,7 @@ jobs:
           fi
           echo "audit_status=$status" >> "$GITHUB_OUTPUT"
 
-      - name: Render the seven-category report
+      - name: Render the six-category report
         id: render
         if: steps.pr.outputs.number != ''
         continue-on-error: true
@@ -288,7 +292,7 @@ jobs:
             head_sha="$(jq -r '.head.sha // "unknown"' "$RUNNER_TEMP/pr.json" 2>/dev/null || echo unknown)"
             cat > "$RUNNER_TEMP/comment.md" <<EOF
           <!-- qa-verification-report -->
-          ## PR verification report — seven checker categories
+          ## PR verification report — six checker categories
 
           - Pull request: #${PR_NUMBER}
           - Current PR head: \`${head_sha}\`
@@ -325,7 +329,7 @@ jobs:
           if [[ "$RENDER_STATUS" == "2" ]]; then
             echo "::error::The consolidated verification report could not be built from the supplied evidence (renderer exit 2). The NOT RUN placeholder was published."
           elif [[ "$RENDER_STATUS" == "1" ]]; then
-            echo "::error::At least one of the seven checker categories is FAILED. See the consolidated PR verification report and the job summary."
+            echo "::error::At least one of the six checker categories is FAILED. See the consolidated PR verification report and the job summary."
           else
             echo "::error::The consolidated verification report failed with unexpected status '${RENDER_STATUS:-unknown}'. See the job log."
           fi

@@ -1,3 +1,10 @@
+## 2026-11-30 — DevSkim false-positive alert disposition (Spec 249)
+
+- Verified that the four historical DS173237 rows pointed to synthetic fixture literals already removed from `scripts/test-refresh-docs.js`; the subsequent main-branch report update added no new DS173237 rows.
+- Verified that the remaining DS172411 finding is a callable local timer with a numeric `Date.now()`-derived delay and no request/string input. Moved its existing DevSkim directive to the documented end-of-line position on the flagged source line; executable code is unchanged.
+- Removed the five stale entries from `devskim-alerts.md` while preserving its heading, explanation and append marker. No scanner rule, suppression filter, workflow, permission, dependency, build configuration or deployment setting changed.
+- PR-triggered DevSkim, real-SARIF replay, Application Verification, Playwright, OpenNext and consolidated report results remain pending until observed on the submitted head. GitHub Code Scanning closure remains to be confirmed by the next main-branch scan after merge.
+
 ## 2026-11-30 — Weekly live-site accessibility monitoring (Spec 248)
 
 - Added an independent `.github/workflows/accessibility-monitor.yml` that runs every Wednesday at 09:17 UTC and on manual dispatch. It has no pull-request trigger, shares no concurrency group with Visual QA or the verification report, and cannot affect a PR check.
@@ -1242,6 +1249,13 @@ This file is a concise record of meaningful completed work, not a chronological 
 - Updated `docs/graphics-rendering-architecture.md` and `app/lib/graphics/README.md`; added `specs/244-motion-orchestration/` and moved the Spec Kit pointer.
 - Verification: full Vitest suite 118 files / 1,347 tests passed, `tsc --noEmit` exit 0, `./freebuff-verify.sh` exit 0, Spec Kit gate passed, measured `.next + public` 450.81 MiB (freebuff-verify) / 405.80 MiB (direct build), both below 495 MiB. No dependency, baseline, workflow or protected governance file changed.
 
+## 2026-12-01 — DevSkim removed from the repository (Spec 250)
+
+- Deleted the DevSkim workflow, `devskim-alerts.md`, four SARIF/suppression helpers, their Python suites and the append-only ledger Vitest suite.
+- The consolidated PR verification report now publishes six categories; `DevSkim scan and Security upload` is no longer a required check.
+- Amended the same task (2026-12-01) after review: the DevSkim category's code-scanning alert accounting moved into **QA Checker** as supporting security evidence rather than being dropped. The report keeps the alert fetch, `--alerts` and `security-events: read`. CodeQL default setup publishes a check run named exactly `CodeQL` (GitHub Advanced Security) on the PR head; QA Checker reports its conclusion plus open alerts with severity breakdown, single counting, SARIF-tool attribution and the existing high/critical handling. A clean result is impossible until a completed `CodeQL` run exists on the exact current head and the alert list is readable, so missing, incomplete or unreadable evidence is `WARNING`/`FAILED`; historical DevSkim alerts are never relabelled as CodeQL.
+- Removed every inline `DevSkim: ignore DS…` marker without changing executable behaviour, and removed the `devskim-report` Spec Kit automation scope.
+- Verified: Python checker suites 391/391, focused Vitest 66/66, Spec Kit gate self-test, `./freebuff-verify.sh`, measured build under 495 MiB.
 ## 2026-12-01 — Bounded retry for transient Cloudflare API failures (Spec 249)
 
 - Diagnosis first: run 1423 (7f1c990) failed the `Publish to Cloudflare via Wrangler` step in 3 s while the next successful run took 13 s. Locally, `wrangler deploy --dry-run` measured 2,639 ms and an invalid-token deploy failed at `GET /accounts` in 1,304 ms, so the failure happened at the first Cloudflare API call, before bundling, upload or routes. The step only recognized rate-limit strings, so a 5xx or a dropped connection failed immediately.
@@ -1258,3 +1272,9 @@ This file is a concise record of meaningful completed work, not a chronological 
 - Rewrote the contract test (12 tests) to assert the branch wiring, its position after the rate-limit branch, both `failure_kind` assignments and both echoed messages; added `ECONNABORTED` and `EPIPE` samples and a real lowercase 5xx body fixture; the samples are matched with the branch's own `grep` flags, so dropping `-i` fails the suite.
 - Proved the guard by mutation: removing `-i` fails 2 tests, deleting the `elif` branch fails 5, and the restored workflow passes 12/12.
 - No change to the waits, the attempt count, the rate-limit patterns, `OPEN_NEXT_DEPLOY`, the token wiring, the triggers, the concurrency group or the served-page verification; no new path, dependency or permission.
+
+### 2026-12-01 — Rebased onto main after the DevSkim removal
+
+- Merged `main` `6ae06342` (PR #2092) into the branch. Resolution: `.specify/feature.json` points back at `specs/249-transient-deploy-retry`, and the `memory-bank/activeContext.md`, `progress.md` and `techContext.md` conflicts keep both sides' sections. The retry patch itself needed no change.
+- Re-ran on the merged tree: `__tests__/deploy-workflow-retry.test.js` 12/12, Python checker suites 368 tests OK (the DevSkim suites left with #2092), full Vitest 121 files / 1,412 tests, `tsc --noEmit` exit 0, the workflow parses with 11 deploy steps and the extracted publish step still passes `bash -n`. The Next.js build was not re-run because no changed path can affect it.
+- Why it still matters: deploy runs 1424–1427 all succeeded after the transient 1423 failure, so this is defensive hardening for a proven three-second failure mode, not a fix for a current outage.
