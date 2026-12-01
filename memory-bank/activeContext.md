@@ -1,3 +1,18 @@
+# Active Context — Bounded retry for transient Cloudflare API failures (Spec 249, 2026-12-01)
+
+## Current Task — Retry a 5xx or dropped connection instead of failing the deploy in three seconds
+
+- **Owner authorization.** The owner asked for the protected retry in `.github/workflows/deploy-open-next.yml` to cover a Cloudflare API 5xx or connection failure, with the same bounded backoff, every other behaviour, the rate-limit patterns and the deployment safeguards unchanged, and one regular non-draft PR.
+- **Why it was needed, measured.** Run 1423 (`7f1c990`) failed `Publish to Cloudflare via Wrangler` after **3 s**; the next successful run took **13 s**. Locally, `wrangler deploy --dry-run` needs **2,639 ms** and a deploy with an invalid token fails at its first call, `GET /accounts`, in **1,304 ms**. The failed step never reached bundling, upload or routes — it died at its first Cloudflare API contact, where only rate-limit strings were recognized.
+- **The change, in one step.** The four existing rate-limit patterns are now held verbatim in `rate_limit_pattern` and evaluated first; a new narrow `transient_pattern` recognizes HTTP 5xx markers (`HTTP 502`, `HTTP status 503`, `status code: 504`, `Bad Gateway`, `Gateway Timeout`, `Service Unavailable`, `Web server is down`, `Internal Server Error`) and connection failures (`fetch failed`, `socket hang up`, `other side closed`, `ECONNRESET`, `ECONNREFUSED`, `ECONNABORTED`, `ETIMEDOUT`, `EPIPE`, `EAI_AGAIN`, `ENOTFOUND`, `UND_ERR_*`). The loop stays `for delay in 60 120 180 300`, no attempt is added, unrecognized failures still `exit "$status"` immediately, and exhaustion still exits 1 — now naming the last recognized class in `failure_kind`.
+- **Preserved.** `OPEN_NEXT_DEPLOY: 'true'` cache-population bypass, all three token variables, the wrangler config path, `set -o pipefail`, the `cloudflare-deploy` concurrency group with `cancel-in-progress: false`, the push-to-`main` trigger, permissions, CSS/build-identity verification and the post-deploy served-page verification.
+- **Contract test.** `__tests__/deploy-workflow-retry.test.js` (8 tests) pins the four waits, the four unchanged rate-limit patterns and their order, 14 transient samples, 7 permanent samples that must not retry, the fast-fail and exhaustion branches, exactly one `exit 0`, the absence of `continue-on-error`/`|| true`, the bypass/token/deploy wiring and the workflow's concurrency and trigger safeguards.
+- **Verification.** `freebuff-verify.sh` exit 0 (frozen install, Spec Kit gate, all Python checker suites, `tsc --noEmit`, full Vitest, Next.js build, size cap); focused contract test 8/8; workflow parsed with a YAML parser and the extracted run block passed `bash -n`. Build measurement is recorded in `progress.md`.
+- **Governance.** `.github/workflows/deploy-open-next.yml` is protected, so the PR carries the exact protected-file authorization declaration and still needs the owner's `protected-file-authorization` environment approval. No dependency, secret, permission, trigger, application file or deployment setting changed.
+- **Outstanding:** owner review, the environment authorization gate and the PR-triggered checkers; deployment behaviour on `main` is the post-merge evidence.
+
+---
+
 # Active Context — Weekly live-site accessibility monitoring (Spec 248, 2026-11-30)
 
 ## Current Task — An independent Wednesday monitor that reports through one GitHub Issue
