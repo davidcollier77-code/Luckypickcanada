@@ -115,6 +115,18 @@ Environment-variable names and availability change over time. Inspect the curren
 - **Artifact:** `accessibility-monitor-report-<run_number>` contains `report.md`, `report.json` and `summary.md`, retained 30 days; the concise summary is also appended to the job summary.
 - **No infrastructure:** no dependency, lockfile, database, bucket, paid service or new secret was added. Estimated usage is about five minutes per weekly run.
 
+## Deployment retry contract (verified 2026-12-01)
+
+- **Step:** `.github/workflows/deploy-open-next.yml` → `Publish to Cloudflare via Wrangler` runs `pnpm exec wrangler deploy --config ./wrangler.jsonc` with `OPEN_NEXT_DEPLOY: 'true'`, which stops wrangler delegating to `opennextjs-cloudflare deploy` and therefore skips the remote R2 incremental-cache population that hangs in CI. The deployed Worker repopulates cache entries lazily.
+- **Bounded budget:** `for delay in 60 120 180 300` — one attempt plus one retry per wait, then `exit 1`. No attempt is added and no wait is tuned.
+- **Retry classes:** `rate_limit_pattern` (unchanged, evaluated first) is `429 Too Many Requests|More than 1200 requests per 300 seconds|code: 10500|code: 10013`. `transient_pattern` covers Cloudflare API 5xx markers (`HTTP 5xx`, `HTTP status 5xx`, `status code: 5xx`, `Internal Server Error`, `Bad Gateway`, `Gateway Timeout`, `Service Unavailable`, `Web server is down`) and connection failures (`fetch failed`, `socket hang up`, `other side closed`, `ECONNRESET`, `ECONNREFUSED`, `ECONNABORTED`, `ETIMEDOUT`, `EPIPE`, `EAI_AGAIN`, `ENOTFOUND`, `UND_ERR_*`).
+- **Fail-fast:** anything matching neither class exits with wrangler's own status immediately. Retrying a 4xx authorization or configuration error would only delay a certain failure, so those stay non-retryable.
+- **Evidence behind the contract:** a deploy that fails at its first Cloudflare API call takes ~3 s; a full successful step takes ~13 s locally measured 2,639 ms for `--dry-run` and 1,304 ms to the first `GET /accounts` failure. A sub-bundling failure therefore cannot have reached upload or routes.
+- **Case sensitivity:** the transient branch uses `grep -Eqi` while the rate-limit branch keeps `grep -Eq`. Wrangler prints only `A request to the Cloudflare API (<resource>) failed.` plus the body's messages, and the HTTP status is rendered only at debug log level, so a JSON 5xx reaches the step as lowercase text such as `internal server error [code: 10001]`. Case-insensitivity does not admit the 4xx class: `code: 10001` also appears on `Unable to authenticate request`, which the pattern rejects.
+- **Failure class:** `failure_kind` is initialised to `unknown` before the loop, so the exhaustion message always names a class.
+- **Test:** `__tests__/deploy-workflow-retry.test.js` (12 tests) pins the waits, both pattern sets, the transient branch's position and flags, both `failure_kind` assignments and messages, 16 transient samples including the real lowercase 5xx body, the permanent samples that must not retry, the single success exit and the absence of masking constructs. The samples are matched with the branch's own `grep` flags, so dropping `-i` fails the suite.
+---
+
 ## Verification reporting after the DevSkim removal (2026-12-01)
 
 - `verify_pr_verification_status.py` `REQUIRED_CHECKS` is now `Application Verification`, `Validate OpenNext build artifacts`, `PR Scope Verification`; conditional checks are unchanged.

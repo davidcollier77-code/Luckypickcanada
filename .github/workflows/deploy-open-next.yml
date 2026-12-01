@@ -146,9 +146,11 @@ jobs:
       #
       # Do not remove, disable, broaden, or materially alter this bounded
       # Cloudflare API retry/backoff unless the task explicitly authorizes a
-      # deployment rate-limit change. Non-rate-limit failures must still fail
-      # immediately; recognized Cloudflare 429/10500/10013 responses use bounded
-      # backoff only.
+      # deployment rate-limit change. The recognized transient failures below —
+      # Cloudflare 429/10500/10013 responses (unchanged) and Cloudflare API 5xx
+      # or connection failures — use the same four bounded waits only. Every
+      # other failure, including 4xx authorization and configuration errors,
+      # must still fail immediately. No attempt is added and nothing is masked.
       # OpenNext's remote R2 cache population can hang during deploy in CI.
       # Bypass that step and let the deployed Worker repopulate cache entries lazily.
       - name: Publish to Cloudflare via Wrangler
@@ -159,6 +161,29 @@ jobs:
           OPEN_NEXT_DEPLOY: 'true'
         run: |
           set -o pipefail
+
+          # Existing rate-limit evidence, unchanged. Kept byte-for-byte so a
+          # later edit cannot quietly drop a pattern that already worked.
+          rate_limit_pattern='429 Too Many Requests|More than 1200 requests per 300 seconds|code: 10500|code: 10013'
+
+          # Transient Cloudflare-side failures: a 5xx response, or a connection
+          # that failed before the API answered. Deliberately narrow. A 4xx
+          # authorization or repository error, a missing binding or a build
+          # error matches none of this and still exits immediately.
+          #
+          # Matched case-insensitively (grep -Eqi). Wrangler renders only
+          # "A request to the Cloudflare API (<resource>) failed." plus the body
+          # messages, and Cloudflare's JSON bodies use lowercase status text, so
+          # a 500 arrives as "internal server error [code: 10001]" with no HTTP
+          # status anywhere. A case-sensitive match would miss that class.
+          # The rate-limit branch below keeps grep -Eq and its exact patterns.
+          transient_pattern='HTTP( status)? 5[0-9][0-9]|status code: 5[0-9][0-9]|Internal Server Error|Bad Gateway|Gateway Timeout|Service Unavailable|Web server is down|fetch failed|socket hang up|other side closed|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|EPIPE|EAI_AGAIN|ENOTFOUND|UND_ERR_(CONNECT_TIMEOUT|HEADERS_TIMEOUT|BODY_TIMEOUT|CONNECT|SOCKET)'
+
+          # Set before the loop so the exhaustion message can never print an
+          # empty class, even if a later edit lets the loop finish without
+          # entering a retry branch (or adds `set -u`).
+          failure_kind='unknown'
+
           for delay in 60 120 180 300; do
             set +e
             output=$(pnpm exec wrangler deploy --config ./wrangler.jsonc 2>&1)
@@ -170,15 +195,19 @@ jobs:
               exit 0
             fi
 
-            if ! printf '%s\n' "$output" | grep -Eq '429 Too Many Requests|More than 1200 requests per 300 seconds|code: 10500|code: 10013'; then
+            if printf '%s\n' "$output" | grep -Eq "$rate_limit_pattern"; then
+              failure_kind='rate limit'
+            elif printf '%s\n' "$output" | grep -Eqi "$transient_pattern"; then
+              failure_kind='transient 5xx or connection failure'
+            else
               exit "$status"
             fi
 
-            echo "Cloudflare API rate limit detected; retrying after ${delay}s."
+            echo "Cloudflare API ${failure_kind} detected; retrying after ${delay}s."
             sleep "$delay"
           done
 
-          echo "Cloudflare API remained rate-limited after bounded retries."
+          echo "Cloudflare API ${failure_kind} persisted after bounded retries."
           exit 1
 
       # The page can be served from Next's prerender cache and the stylesheets
