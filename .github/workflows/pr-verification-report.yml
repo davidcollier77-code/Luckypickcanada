@@ -1,8 +1,7 @@
 name: PR Verification Report
 
-# Publishes ONE consolidated report with exactly seven checker categories:
+# Publishes ONE consolidated report with exactly six checker categories:
 #   1. QA Checker
-#   2. DevSkim
 #   3. PR Scope Verification
 #   4. Protected File Changes
 #   5. Verification Integrity
@@ -29,7 +28,6 @@ on:
   workflow_run:
     workflows:
       - Visual QA
-      - DevSkim
       - Validate OpenNext Repair
       - PR Scope Verification
       - Protected File Changes
@@ -41,9 +39,8 @@ permissions:
   pull-requests: write
   issues: read
   checks: read
-  security-events: read
-  # The seventh category reads Dependabot alerts. security-events covers code
-  # scanning only, so this separate read-only permission is required.
+  # The seventh category reads Dependabot alerts, so this separate read-only
+  # permission is required.
   vulnerability-alerts: read
 
 # One report per branch or pull request, whatever event refreshed it, so a PR
@@ -184,16 +181,6 @@ jobs:
           gh api --paginate --slurp \
             "repos/${REPOSITORY}/commits/${head_sha}/check-runs?per_page=100&filter=all" \
             | jq '[.[].check_runs[]]' > "$RUNNER_TEMP/checks.json"
-          # Paginate: a single page silently reported any backlog above 100
-          # alerts as exactly 100, so the real count was never visible.
-          if ! gh api --paginate --slurp \
-            "repos/${REPOSITORY}/code-scanning/alerts?pr=${PR_NUMBER}&state=open&per_page=100" \
-            2> "$RUNNER_TEMP/alerts.err" \
-            | jq 'add // []' > "$RUNNER_TEMP/alerts.json"; then
-            printf '{"message": "the code-scanning alerts could not be read"}\n' \
-              > "$RUNNER_TEMP/alerts.json"
-            cat "$RUNNER_TEMP/alerts.err" >&2 || true
-          fi
           # Dependency advisories feed the seventh category. They come from the
           # advisory database, not from a Dependabot update run, so the review
           # works whether or not Dependabot has opened a pull request.
@@ -252,7 +239,7 @@ jobs:
           fi
           echo "audit_status=$status" >> "$GITHUB_OUTPUT"
 
-      - name: Render the seven-category report
+      - name: Render the six-category report
         id: render
         if: steps.pr.outputs.number != ''
         continue-on-error: true
@@ -269,7 +256,6 @@ jobs:
             --commits "$RUNNER_TEMP/commits.json" \
             --checks "$RUNNER_TEMP/checks.json" \
             --verification "$RUNNER_TEMP/verification.json" \
-            --alerts "$RUNNER_TEMP/alerts.json" \
             --dependency-alerts "$RUNNER_TEMP/dependency-alerts.json" \
             --owner "$OWNER" \
             --comment "$RUNNER_TEMP/comment.md" \
@@ -288,7 +274,7 @@ jobs:
             head_sha="$(jq -r '.head.sha // "unknown"' "$RUNNER_TEMP/pr.json" 2>/dev/null || echo unknown)"
             cat > "$RUNNER_TEMP/comment.md" <<EOF
           <!-- qa-verification-report -->
-          ## PR verification report — seven checker categories
+          ## PR verification report — six checker categories
 
           - Pull request: #${PR_NUMBER}
           - Current PR head: \`${head_sha}\`
@@ -325,7 +311,7 @@ jobs:
           if [[ "$RENDER_STATUS" == "2" ]]; then
             echo "::error::The consolidated verification report could not be built from the supplied evidence (renderer exit 2). The NOT RUN placeholder was published."
           elif [[ "$RENDER_STATUS" == "1" ]]; then
-            echo "::error::At least one of the seven checker categories is FAILED. See the consolidated PR verification report and the job summary."
+            echo "::error::At least one of the six checker categories is FAILED. See the consolidated PR verification report and the job summary."
           else
             echo "::error::The consolidated verification report failed with unexpected status '${RENDER_STATUS:-unknown}'. See the job log."
           fi

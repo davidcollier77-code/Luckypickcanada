@@ -87,7 +87,7 @@ class UnrelatedPullRequestTests(unittest.TestCase):
         for path in (
             "package.json",
             "pnpm-lock.yaml",
-            ".github/workflows/devskim.yml",
+            ".github/workflows/visual-qa.yml",
             "scripts/refresh-docs.js",
             "README.md",
         ):

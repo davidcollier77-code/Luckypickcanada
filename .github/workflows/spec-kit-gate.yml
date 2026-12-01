@@ -13,7 +13,7 @@ name: Spec Kit Gate
 # build, so the gate can apply to every pull request that targets `main`.
 #
 # The repository's own automation pull requests - the scheduled documentation
-# refresh, the DevSkim ledger update and the Spec Kit updater - carry no
+# refresh and the Spec Kit updater - carry no
 # feature-development artifacts. They are exempted inside the gate from the
 # forwarded author and branch plus the committed diff and commit provenance, so
 # this check always runs and reports a verified result instead of being skipped.

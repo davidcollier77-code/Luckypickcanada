@@ -9,9 +9,8 @@ accumulate unrelated duties:
 * ``performance``   - resource leaks in the patch: interval, listener and
                       animation frame started without teardown.
 
-This module deliberately owns nothing else. Open code-scanning alerts are owned
-once by the DevSkim category of the consolidated PR Verification Report, and the
-Visual QA results are owned once by its QA Checker category as supporting
+This module deliberately owns nothing else. Visual QA results are owned once by
+the consolidated PR Verification Report's QA Checker category as supporting
 evidence. The former ``security-summary`` and ``browser-summary`` modes were
 never invoked by a workflow and only duplicated those two owners, so they were
 removed rather than left as a second reporting path.

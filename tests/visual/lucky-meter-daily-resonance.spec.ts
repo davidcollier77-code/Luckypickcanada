@@ -211,7 +211,7 @@ test.describe('Daily Resonance arrival and Start', () => {
     // This test can spend 60 s waiting for Start and another 30 s waiting for
     // the first value; the default and tripled budgets are both too short.
     test.slow();
-    /* DevSkim: ignore DS172411 */ test.setTimeout(120_000);
+ test.setTimeout(120_000);
     await page.addInitScript(() => {
       const phases: string[] = [];
       const reading: { value?: string; plaque?: string; phases: string[] } = { phases };
@@ -1070,7 +1070,7 @@ test.describe('Daily Resonance visual evidence', () => {
     // Four complete seasonal rituals run in one capture; each is close to a
     // minute, so the default timeout cannot cover the set. This is a fixed
     // capture budget, not untrusted input.
-    /* DevSkim: ignore DS172411 */ test.setTimeout(330_000);
+ test.setTimeout(330_000);
     const directory = 'artifacts/lucky-meter-dimensional-20261123/after';
     const prefix = testInfo.project.name;
 

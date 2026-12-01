@@ -504,7 +504,7 @@ function emitIfChanged(plan) {
 function scheduleReassessment() {
   if (typeof window === 'undefined' || subscribers.size === 0) return;
   if (debounceTimer) window.clearTimeout(debounceTimer);
-  debounceTimer = /* DevSkim: ignore DS172411 */ window.setTimeout(() => {
+  debounceTimer = window.setTimeout(() => {
     debounceTimer = 0;
     refreshAdaptivePlan();
   }, REASSESS_DEBOUNCE_MS);
@@ -1368,7 +1368,7 @@ export function createAdaptiveFrameLoop({ requestFrame, cancelFrame } = {}) {
     requestFrame ??
     (typeof requestAnimationFrame === 'function'
       ? (callback) => requestAnimationFrame(callback)
-      : (callback) => /* DevSkim: ignore DS172411 */ setTimeout(() => callback(nowMs()), 16));
+      : (callback) => setTimeout(() => callback(nowMs()), 16));
   const cancel =
     cancelFrame ??
     (typeof cancelAnimationFrame === 'function'

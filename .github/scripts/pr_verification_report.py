@@ -5,7 +5,7 @@ The seven categories are fixed. Every category is always rendered with exactly
 one of the four report statuses: ``PASSED``, ``FAILED``, ``WARNING`` or
 ``NOT RUN``. No extra top-level category exists; the detailed findings of the
 existing checkers (changed-code review, test quality, performance, Visual QA,
-DevSkim alerts and dependency advisories) are kept as evidence inside the
+Code-scanning and dependency advisories) are kept as evidence inside the
 category that owns them.
 
 The PR description is the submitter's task summary and handoff: it carries the
@@ -53,7 +53,6 @@ SCOPE_CHANGE_PHRASE = "Scope changed"
 
 CATEGORIES = (
     ("qa-checker", "QA Checker"),
-    ("devskim", "DevSkim"),
     ("pr-scope", "PR Scope Verification"),
     ("protected-files", "Protected File Changes"),
     ("verification-integrity", "Verification Integrity"),
@@ -83,7 +82,6 @@ QA_SUPPORTING_CHECKS = (
     ),
 )
 
-DEVSKIM_CHECK = "DevSkim scan and Security upload"
 PROTECTED_AUTHORIZATION_CHECK = "Protected File Authorization"
 
 # Manifest and lockfile names that make a pull request a dependency change.
@@ -554,128 +552,6 @@ def qa_checker_category(evidence):
 
 
 # ---------------------------------------------------------------------------
-# 2. DevSkim
-# ---------------------------------------------------------------------------
-
-
-def _alert_scanner(alert):
-    """Return the scanner that produced a code-scanning alert.
-
-    The code-scanning alerts API records the SARIF tool on the alert itself, as
-    a top-level `tool` object; the nested `rule` object carries the id, severity,
-    description and tags but no tool. That name is the only attribution between
-    the DevSkim workflow and CodeQL's default setup.
-    """
-    tool = alert.get("tool") or {}
-    return (tool.get("name") or "").strip() or "unknown"
-
-
-def devskim_category(evidence):
-    status, detail, run = _check_state(evidence, DEVSKIM_CHECK)
-    details = [
-        "DevSkim scanning, suppression handling, SARIF processing and Security-tab upload are "
-        "unchanged; this category reports their result without weakening the scanner.",
-        "This category is the single owner of open code-scanning alerts for a pull request. "
-        "CodeQL is a separate, active scanner (GitHub's code-scanning default setup, with no "
-        "workflow file), so its alerts are attributed to CodeQL here and never re-counted as a "
-        "DevSkim finding or in another category.",
-    ]
-    attention = []
-
-    alerts = evidence.get("alerts")
-    high = 0
-    open_count = None
-    scanners = ""
-    if isinstance(alerts, dict):
-        details.append(
-            "Open code-scanning alerts could not be read: %s. DevSkim itself is unaffected."
-            % (alerts.get("message") or "the API was unavailable")
-        )
-        attention.append("Open the Security tab to triage code-scanning alerts for this PR.")
-    elif isinstance(alerts, list):
-        open_alerts = [item for item in alerts if (item.get("state") or "open") == "open"]
-        open_count = len(open_alerts)
-        # Attribute every alert to the scanner that produced it. DevSkim uploads
-        # through .github/workflows/devskim.yml and CodeQL through GitHub's
-        # code-scanning default setup, so the SARIF tool name is the only
-        # attribution an alert carries. Each alert appears once in this list, so
-        # it is counted once; no other category counts code-scanning alerts.
-        by_scanner = {}
-        for item in open_alerts:
-            scanner = _alert_scanner(item)
-            rule = item.get("rule") or {}
-            severity = (
-                rule.get("security_severity_level") or rule.get("severity") or "unknown"
-            ).casefold()
-            severities = by_scanner.setdefault(scanner, {})
-            severities[severity] = severities.get(severity, 0) + 1
-        for severities in by_scanner.values():
-            high += severities.get("critical", 0) + severities.get("high", 0)
-        scanners = ", ".join(sorted(by_scanner)) or "none"
-        details.append(
-            "Open code-scanning alerts for this pull request: %d (%s). Each alert is "
-            "attributed to the scanner that produced it and counted once."
-            % (
-                open_count,
-                "; ".join(
-                    "%s: %s"
-                    % (
-                        scanner,
-                        ", ".join(
-                            "%s: %d" % (name, count)
-                            for name, count in sorted(severities.items())
-                        ),
-                    )
-                    for scanner, severities in sorted(by_scanner.items())
-                )
-                or "none",
-            )
-        )
-        if open_count:
-            attention.append(
-                "Triage the open code-scanning alerts (%s); high and critical alerts must be "
-                "resolved or explicitly dispositioned." % scanners
-            )
-    else:
-        details.append("No code-scanning alert evidence was supplied to this report.")
-        attention.append("Open the Security tab to triage code-scanning alerts for this PR.")
-
-    if run:
-        details.append(
-            "`%s` on head `%s`: %s (%s)."
-            % (DEVSKIM_CHECK, (run.get("head_sha") or "unknown")[:12], status, detail)
-        )
-    else:
-        details.append("`%s` has no run attached to the current head." % DEVSKIM_CHECK)
-
-    if status == FAILED:
-        final = FAILED
-        summary = "The DevSkim security scan failed on the current head."
-    elif status == NOT_RUN:
-        final = NOT_RUN
-        summary = "The DevSkim security scan did not run for the current head; not a pass."
-    elif status == WARNING:
-        final = WARNING
-        summary = "The DevSkim security scan has not completed on the current head."
-    elif high:
-        final = FAILED
-        summary = "%d high or critical code-scanning alert(s) are open (%s)." % (high, scanners)
-    elif open_count:
-        final = WARNING
-        summary = "%d open code-scanning alert(s) need triage (%s)." % (open_count, scanners)
-    elif isinstance(alerts, dict):
-        final = WARNING
-        summary = "DevSkim passed, but the code-scanning alert list could not be read."
-    else:
-        final = PASSED
-        summary = (
-            "DevSkim scan passed on the current head and no open code-scanning alert is "
-            "reported by DevSkim or CodeQL."
-        )
-    return _category("devskim", final, summary, details, attention)
-
-
-# ---------------------------------------------------------------------------
 # 7. Dependency Health & Vulnerability Review
 # ---------------------------------------------------------------------------
 
@@ -783,8 +659,8 @@ def dependency_health_category(evidence):
     )
     details = [
         "Known vulnerabilities are read from GitHub's Dependabot advisory alerts; that is a "
-        "dependency-advisory source, separate from the DevSkim code scan, so this category does "
-        "not duplicate the DevSkim security check.",
+        "dependency-advisory source, separate from code scanning, so this category does not "
+        "duplicate that evidence.",
         "Dependabot remains the scheduled weekly updater for npm/pnpm and GitHub Actions. This "
         "review runs on every pull request and does not depend on a Dependabot update having run.",
     ]
@@ -1866,7 +1742,7 @@ def _render_performance_health(block):
 
 
 def build_report(evidence):
-    """Build the seven-category report from one evidence bundle."""
+    """Build the six-category report from one evidence bundle."""
     if not isinstance(evidence, dict):
         raise ReportError("the evidence bundle must be a JSON object")
     pr = evidence.get("pull_request")
@@ -1874,7 +1750,6 @@ def build_report(evidence):
         raise ReportError("the pull request evidence is missing")
     categories = [
         qa_checker_category(evidence),
-        devskim_category(evidence),
         pr_scope_category(evidence),
         protected_files_category(evidence),
         verification_integrity_category(evidence),
@@ -1883,7 +1758,7 @@ def build_report(evidence):
     ]
     expected = [key for key, _name in CATEGORIES]
     if [item["id"] for item in categories] != expected:
-        raise ReportError("the report must contain exactly the seven checker categories")
+        raise ReportError("the report must contain exactly the six checker categories")
     for item in categories:
         if item["status"] not in STATUSES:
             raise ReportError("unsupported report status: %s" % item["status"])
@@ -2113,7 +1988,6 @@ def build_parser():
         "--commits", help="pull request commit records JSON (used for verified Dependabot skips)"
     )
     parser.add_argument("--verification", help="current-head verification audit JSON")
-    parser.add_argument("--alerts", help="code-scanning alerts JSON")
     parser.add_argument(
         "--dependency-alerts", help="open Dependabot dependency advisory records JSON"
     )
@@ -2150,11 +2024,6 @@ def main(argv=None):
     verification = _read_optional(args.verification)
     if verification is not None:
         evidence["verification"] = verification
-    alerts = _read_optional(args.alerts)
-    if alerts is not None:
-        evidence["alerts"] = alerts
-    elif args.alerts:
-        evidence["alerts"] = {"message": "the code-scanning alerts could not be read"}
     dependency_alerts = _read_optional(args.dependency_alerts)
     if dependency_alerts is not None:
         evidence["dependabot_alerts"] = dependency_alerts

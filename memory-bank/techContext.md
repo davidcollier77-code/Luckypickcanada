@@ -112,3 +112,10 @@ Environment-variable names and availability change over time. Inspect the curren
 - **Notification:** the owner is mentioned in a comment only when a scan finds new findings; unchanged runs update the issue body in place; a clean run updates and closes the issue. `GITHUB_TOKEN` with `issues: write` is the only credential.
 - **Artifact:** `accessibility-monitor-report-<run_number>` contains `report.md`, `report.json` and `summary.md`, retained 30 days; the concise summary is also appended to the job summary.
 - **No infrastructure:** no dependency, lockfile, database, bucket, paid service or new secret was added. Estimated usage is about five minutes per weekly run.
+
+## Verification reporting after the DevSkim removal (2026-12-01)
+
+- `verify_pr_verification_status.py` `REQUIRED_CHECKS` is now `Application Verification`, `Validate OpenNext build artifacts`, `PR Scope Verification`; conditional checks are unchanged.
+- `pr_verification_report.py` `CATEGORIES` has six entries and `build_report` raises when the rendered ids differ from that tuple. No `DEVSKIM_CHECK`, no `devskim_category`, no `--alerts`; code-scanning alerts are not part of the report.
+- `pr-verification-report.yml` keeps its `pull_request_target`, `issue_comment` and `workflow_run` triggers, no longer names `DevSkim` in `workflow_run.workflows`, and no longer holds `security-events: read`.
+- `verify-speckit-task.sh` automation scopes are `docs-refresh` (`.docs/`) and `spec-kit-update` (`.specify` manifests) only.

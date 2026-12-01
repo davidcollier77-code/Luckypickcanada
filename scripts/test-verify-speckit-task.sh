@@ -318,11 +318,10 @@ expect_failure "Dependabot scope without a comparison base" "$root" "$DEPENDABOT
 # --- Trusted GitHub Actions automation exemption ---------------------------
 # The three scheduled workflows push to fixed branches and commit one kind of
 # change each; the allowlists below are the paths their recent pull requests
-# actually contain (.docs/ snapshots, the DevSkim ledger, and the Spec Kit
+# actually contain (.docs/ snapshots and the Spec Kit
 # updater's integration manifests).
 AUTOMATION_AUTHOR="SPEC_KIT_PR_AUTHOR=github-actions[bot]"
 DOCS_REFRESH_BRANCH="SPEC_KIT_PR_BRANCH=auto/docs-refresh"
-DEVSKIM_BRANCH="SPEC_KIT_PR_BRANCH=chore/devskim-report-update-46116099398"
 SPEC_KIT_UPDATE_BRANCH="SPEC_KIT_PR_BRANCH=update/spec-kit"
 
 write_docs_refresh_change() {
@@ -356,15 +355,6 @@ write_docs_refresh_change "$root"
 automation_commit "$root" "docs: update upstream documentation snapshots"
 expect_automation_success "documentation refresh on its own branch is exempt" "docs-refresh" "$root" \
   "$AUTOMATION_AUTHOR" "$DOCS_REFRESH_BRANCH"
-
-# The DevSkim job commits only the alert ledger.
-root="$TEST_ROOT/automation-devskim"
-setup_repo "$root"
-git -C "$root" checkout -b chore/devskim-report-update-46116099398 >/dev/null
-printf '# DevSkim alerts\n' > "$root/devskim-alerts.md"
-automation_commit "$root" "chore: update devskim alerts"
-expect_automation_success "DevSkim ledger update on its run branch is exempt" "devskim-report" "$root" \
-  "$AUTOMATION_AUTHOR" "$DEVSKIM_BRANCH"
 
 # The Spec Kit updater commits only the integration manifests it upgrades.
 root="$TEST_ROOT/automation-spec-kit"
@@ -403,14 +393,14 @@ printf 'name: Refresh docs\n' > "$root/.github/workflows/refresh-docs.yml"
 automation_commit "$root" "docs: adjust the refresh workflow"
 expect_failure "automation author with a workflow change" "$root" "$AUTOMATION_AUTHOR" "$DOCS_REFRESH_BRANCH"
 
-# Each branch owns one scope, so docs content on the DevSkim branch is rejected.
+# Each branch owns one scope, so docs content on the Spec Kit branch is rejected.
 root="$TEST_ROOT/automation-cross-scope"
 setup_repo "$root"
-git -C "$root" checkout -b chore/devskim-report-update-46116099398 >/dev/null
+git -C "$root" checkout -b update/spec-kit >/dev/null
 write_docs_refresh_change "$root"
-automation_commit "$root" "chore: update devskim alerts and docs"
-expect_failure "automation change outside its branch scope" "$root" "$AUTOMATION_AUTHOR" "$DEVSKIM_BRANCH"
-if ! grep -Fq "outside the devskim-report automation scope: .docs/" "$TEST_ROOT/output.log"; then
+automation_commit "$root" "chore: update spec kit and docs"
+expect_failure "automation change outside its branch scope" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
+if ! grep -Fq "outside the spec-kit-update automation scope: .docs/" "$TEST_ROOT/output.log"; then
   cat "$TEST_ROOT/output.log" >&2
   fail "cross-scope content should name the branch scope"
 fi

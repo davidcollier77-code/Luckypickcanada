@@ -512,7 +512,7 @@ class LiveLoadDeduplicationTests(unittest.TestCase):
         }
         idless_duplicate = dict(idless)
         identified = check_run(
-            "DevSkim scan and Security upload", sha=HEAD, run_id=7
+            "PR Scope Verification", sha=HEAD, run_id=7
         )
         identified_duplicate = dict(identified)
         runs_by_sha = {

@@ -33,7 +33,7 @@ function scheduleTick() {
   if (timeoutId !== null || listeners.size === 0) return;
 
   // The delay is numeric and derived from `Date.now()`, never request data or a string.
-  const id = window.setTimeout(() => { // DevSkim: ignore DS172411
+  const id = window.setTimeout(() => {
     // `clearTimeout` cannot cancel a task the browser has already queued, so a
     // callback can still run after its timer was superseded. It must not clear
     // the newer handle, and it must not arm a second chain.

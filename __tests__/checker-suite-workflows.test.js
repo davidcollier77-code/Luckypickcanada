@@ -7,7 +7,6 @@ const read = (path) => readFileSync(join(process.cwd(), path), 'utf8');
 const reportWorkflow = read('.github/workflows/pr-verification-report.yml');
 const reportScript = read('.github/scripts/pr_verification_report.py');
 const visualQa = read('.github/workflows/visual-qa.yml');
-const devskim = read('.github/workflows/devskim.yml');
 const scopeWorkflow = read('.github/workflows/pr-scope-verification.yml');
 const integrityWorkflow = read('.github/workflows/verification-integrity.yml');
 const protectedWorkflow = read('.github/workflows/protected-files.yml');
@@ -17,7 +16,6 @@ const suite = read('.github/scripts/checker_suite.py');
 
 const CATEGORY_NAMES = [
   'QA Checker',
-  'DevSkim',
   'PR Scope Verification',
   'Protected File Changes',
   'Verification Integrity',
@@ -94,12 +92,11 @@ describe('consolidated PR verification report', () => {
     );
     expect(reportWorkflow).toContain('check-runs?per_page=100&filter=all');
     expect(reportWorkflow).toContain('[.[].check_runs[]]');
-    // The alert backlog must be read in full: one page silently capped the
-    // reported open count at 100 and hid every alert beyond it.
-    expect(reportWorkflow).toMatch(
-      /gh api --paginate --slurp \\\n\s*"repos\/\$\{REPOSITORY\}\/code-scanning\/alerts\?pr=/,
+    // Pagination stays: one page would cap a busy head's check runs.
+    expect(reportWorkflow).toContain('gh api --paginate --slurp');
+    expect(reportWorkflow).toContain(
+      '"repos/${REPOSITORY}/commits/${head_sha}/check-runs?per_page=100&filter=all"',
     );
-    expect(reportWorkflow).toContain("| jq 'add // []' > \"$RUNNER_TEMP/alerts.json\"");
     expect(reportWorkflow).toContain('NOT RUN placeholder');
     expect(reportWorkflow).toContain('RENDER_STATUS');
     // Exit 1 is a FAILED category with a rendered report, not a render error.
@@ -111,7 +108,7 @@ describe('consolidated PR verification report', () => {
   it('runs Dependency Health and Vulnerability Review on every pull request', () => {
     expect(reportScript).toContain('Dependency Health & Vulnerability Review');
     expect(reportScript).toContain('does not depend on a Dependabot update having run');
-    expect(reportScript).toContain('not duplicate the DevSkim security check');
+    expect(reportScript).toContain('duplicate that evidence');
     expect(reportWorkflow).toContain('dependabot/alerts?state=open&per_page=100');
     // The weekly updater stays configured exactly as before.
     expect(dependabot.match(/interval: weekly/g)).toHaveLength(2);
@@ -128,8 +125,7 @@ describe('consolidated PR verification report', () => {
     expect(reportWorkflow).not.toContain('security-events: write');
     for (const workflow of [
       'Visual QA',
-      'DevSkim',
-      'Validate OpenNext Repair',
+          'Validate OpenNext Repair',
       'PR Scope Verification',
       'Protected File Changes',
       'Verification Integrity',
@@ -151,7 +147,7 @@ describe('consolidated PR verification report', () => {
     for (const mode of ['test-quality', 'performance']) {
       expect(suite).toContain(`"${mode}"`);
     }
-    // These duplicated the DevSkim category and the QA Checker's Playwright
+    // These duplicated the code-scanning category and the QA Checker's Playwright
     // evidence, and no workflow ever invoked them; they must not come back as a
     // second reporting path.
     for (const retired of ['security-summary', 'browser-summary']) {
@@ -177,16 +173,6 @@ describe('preserved automated QA', () => {
     expect(visualQa).toContain('Upload Playwright report');
     expect(visualQa).toContain('test_pr_verification_report');
     expect(visualQa).toContain('pr_verification_report.py');
-  });
-
-  it('keeps DevSkim scanning, suppression, SARIF replay and upload unchanged', () => {
-    expect(devskim).toContain('microsoft/DevSkim-Action@');
-    expect(devskim).toContain('suppress_devskim_false_positives.py');
-    expect(devskim).toContain('test_suppress_devskim_false_positives.py');
-    expect(devskim).toContain('verify_devskim_sarif_replay.py');
-    expect(devskim).toContain('upload-sarif@');
-    expect(devskim).toContain('summarize_devskim_findings.py');
-    expect(devskim).toContain('devskim-alerts.raw.sarif');
   });
 
   it('keeps the weekly Dependabot update configuration', () => {

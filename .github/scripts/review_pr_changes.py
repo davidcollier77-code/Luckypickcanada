@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Review added pull-request lines for a small set of verified risks.
 
-This is intentionally not a second general-purpose scanner. DevSkim and CodeQL
+This is intentionally not a second general-purpose scanner. CodeQL and
 remain the broad security scanners; TypeScript, Vitest, Playwright and the
 production build remain the broad correctness and reliability checks. This
 reviewer adds narrow, patch-level evidence for:
@@ -882,7 +882,7 @@ def review_files(file_records) -> dict:
         ),
         "note": (
             "Warnings are advisory and are not confirmed vulnerabilities. "
-            "DevSkim, CodeQL, TypeScript, tests and reviewer judgment remain authoritative."
+            "CodeQL, TypeScript, tests and reviewer judgment remain authoritative."
         ),
     }
 

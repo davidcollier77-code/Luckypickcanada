@@ -1,3 +1,23 @@
+# Active Context — DevSkim removal (Spec 250, 2026-12-01)
+
+## Current Task — Remove DevSkim from the repository
+
+- **Owner decision.** The DevSkim scanner is not wanted. It is deleted completely rather than disabled: a required check whose workflow no longer exists would report NOT RUN forever and block every pull request.
+- **Removed:** `.github/workflows/devskim.yml`, `devskim-alerts.md`, `append_devskim_findings.py`, `summarize_devskim_findings.py`, `suppress_devskim_false_positives.py`, `verify_devskim_sarif_replay.py`, their two Python suites and `__tests__/devskim-dedup.test.js`.
+- **Contracts unwound:** `DevSkim scan and Security upload` left `REQUIRED_CHECKS`; the consolidated report is now **six** categories (QA Checker, PR Scope Verification, Protected File Changes, Verification Integrity, Governance and Workflow Verification, Dependency Health & Vulnerability Review). `PR_SUBMISSION.md` is a governance file and moves with it.
+- **Declared consequence:** the DevSkim category was the report's only owner of code-scanning alert accounting. `pr-verification-report.yml` therefore stops fetching `code-scanning/alerts`, stops passing `--alerts` and drops `security-events: read`. CodeQL still runs through GitHub's default setup and is reviewed in the Security tab.
+- **Markers:** every `DevSkim: ignore DS…` marker and prose mention is gone from application, component, test and helper source; no expression, delay or literal changed.
+- **Spec Kit gate:** the `devskim-report` automation scope and `devskim-alerts.md` allowlist are removed; the self-test's cross-scope case now uses the surviving `update/spec-kit` branch.
+- **Retained deliberately:** historical `specs/`, `.specify/features/` and `artifacts/` records still mention the scanner. They document past work and are not configuration.
+- **Verification:** Python checker suites 391/391, focused Vitest 66/66, Spec Kit gate self-test, `./freebuff-verify.sh`, measured build below 495 MiB.
+
+## Previous task — Manual verification trigger (closed unmerged, 2026-12-01)
+
+- PR #2090 added an owner `/run-checks <sha>` trigger to `devskim.yml`, `validate-open-next-repair.yml` and `visual-qa.yml`. Closed without merging at the owner's direction; this removal supersedes it. The comment path never ran because `issue_comment` workflows load from the default branch, which did not carry the trigger.
+- The durable remedy for approval-required automation pull requests stays outside this repository: open them with a PAT or App installation token, or use GitHub's `Approve workflows to run` banner.
+
+---
+
 # Active Context — DevSkim false-positive alert disposition (Spec 249, 2026-11-30)
 
 ## Current Task — Clear five verified historical DevSkim ledger entries without weakening detection
