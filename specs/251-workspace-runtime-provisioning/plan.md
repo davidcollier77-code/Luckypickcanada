@@ -73,6 +73,11 @@ readiness lines moved to stderr so `eval` reads only shell statements. The two `
 separate: they are different phases with the library environment in between — the download needs no
 `LD_LIBRARY_PATH`, and the launch probe needs the exports that only exist after the runtime step.
 
+The single call must keep its failure semantics: `eval "$(… --setup)"` would discard the substitution's exit status and
+evaluate an empty string, returning 0 after a failed download, strict check or persistence write. The command therefore
+captures the output first (`chromium_env="$(… --setup)" && eval "$chromium_env"`), and the guard suite runs a failing
+fixture to prove the chain stops before the probe.
+
 ## Project Structure
 
 ### Documentation

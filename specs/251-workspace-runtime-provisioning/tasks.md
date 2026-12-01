@@ -61,6 +61,10 @@ library mirrors.
       that single call, and renumber the step list.
 - [X] T055 Update the guard test: exact command, `--setup` fixture, one-call assertion and the new order.
 - [X] T056 Re-run the focused suites and the documented command end to end, and record the warm-run timing.
+- [X] T057 Fix the review finding that `eval "$(… --setup)"` discards the substitution's exit status: capture the
+      output first (`chromium_env="$(…)" && eval "$chromium_env"`) so a failed provision or persistence write aborts
+      the chain before the probe, as the two direct calls did.
+- [X] T058 Add a failing-`--setup` guard case that proves the probe is never reached, and re-run the focused suites.
 
 ## Phase 6: Records and release
 

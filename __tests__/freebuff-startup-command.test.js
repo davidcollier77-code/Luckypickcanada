@@ -26,9 +26,11 @@ import { spawnSync } from 'node:child_process';
 //   chromium libs   - one --setup call: provisions Chromium's Linux runtime libraries without root only when they
 //                     are missing, persists the env file and the ~/.profile/~/.bashrc hooks, and prints the exports.
 //   --setup         - that single call replaces the four separate --check/provision/--env/--persist invocations.
+//   capture + eval  - the assignment keeps --setup's exit status, which `eval "$(…)"` would discard, so a failed
+//                     download, strict check or persistence write still aborts the chain before the probe.
 //   probe           - re-applies the same environment and proves a real headless launch.
 const EXPECTED_STARTUP_COMMAND =
-  "bash -lc 'source scripts/bootstrap-node.sh && bash scripts/verify-startup.sh && source scripts/bootstrap-pnpm.sh && CI=true pnpm install --frozen-lockfile && pnpm exec playwright cli --help && bash scripts/setup-playwright-agent.sh --install-browser && eval \"$(bash scripts/setup-chromium-libs.sh --setup)\" && bash scripts/setup-playwright-agent.sh --probe-browser'";
+  "bash -lc 'source scripts/bootstrap-node.sh && bash scripts/verify-startup.sh && source scripts/bootstrap-pnpm.sh && CI=true pnpm install --frozen-lockfile && pnpm exec playwright cli --help && bash scripts/setup-playwright-agent.sh --install-browser && chromium_env=\"$(bash scripts/setup-chromium-libs.sh --setup)\" && eval \"$chromium_env\" && bash scripts/setup-playwright-agent.sh --probe-browser'";
 
 // The rejected forms, kept so the guard explains why the wrapper exists.
 const PATH_LOSING_COMMAND =
@@ -99,7 +101,12 @@ function createFixture() {
       '#!/usr/bin/env bash',
       '# Test fixture only.',
       'case "${1:-}" in',
-      '  --setup) printf "setup\\n" >> "$FREE_BUFF_TEST_LIBS_LOG"; printf "provisioning\\n" >&2; printf \'export FIXTURE_CHROMIUM_LIBS=1\\n\' ;;',
+      '  --setup)',
+      '    printf "setup\\n" >> "$FREE_BUFF_TEST_LIBS_LOG"',
+      '    [[ "${FREE_BUFF_TEST_FAIL_SETUP:-}" == 1 ]] && { printf "provisioning failed\\n" >&2; exit 1; }',
+      '    printf "provisioning\\n" >&2',
+      '    printf \'export FIXTURE_CHROMIUM_LIBS=1\\n\'',
+      '    ;;',
       '  *) printf "unexpected argument: %s\\n" "${1:-}" >&2; exit 2 ;;',
       'esac',
     ].join('\n')
@@ -148,10 +155,10 @@ function createFixture() {
   return { root, callLog, probeLog, libsLog, env };
 }
 
-function runInFixture(fixture, shell, command) {
+function runInFixture(fixture, shell, command, overrides = {}) {
   return spawnSync(shell, ['-c', command], {
     cwd: fixture.root,
-    env: fixture.env,
+    env: { ...fixture.env, ...overrides },
     encoding: 'utf8',
   });
 }
@@ -222,6 +229,16 @@ describe('documented Freebuff startup command', () => {
     expect(command).not.toContain('setup-chromium-libs.sh --persist');
   });
 
+  it('keeps the runtime step\'s exit status instead of discarding it inside eval', () => {
+    const [command] = documentedStartupCommands(readme);
+
+    // `eval "$(… --setup)"` evaluates an empty string when the script fails and returns
+    // 0, which would let the chain reach the probe and hide the real error.
+    expect(command).not.toContain('eval "$(bash scripts/setup-chromium-libs.sh');
+    expect(command).toContain('chromium_env="$(bash scripts/setup-chromium-libs.sh --setup)"');
+    expect(command).toContain('&& eval "$chromium_env"');
+  });
+
   it('keeps the frozen install non-interactive', () => {
     const [command] = documentedStartupCommands(readme);
 
@@ -269,6 +286,20 @@ describe('documented startup command behaviour (executed)', () => {
       ]);
     });
   }
+
+  it('stops before the probe when the runtime step fails', () => {
+    const fixture = createFixture();
+    const [command] = documentedStartupCommands(readme);
+
+    const result = runInFixture(fixture, 'bash', command, { FREE_BUFF_TEST_FAIL_SETUP: '1' });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('provisioning failed');
+    expect(result.stdout).toContain('agent-ran --install-browser');
+    expect(result.stdout).not.toContain('agent-ran --probe-browser');
+    // The probe never ran, so it cannot have reported anything the runtime did not do.
+    expect(readFileSync(fixture.probeLog, 'utf8')).not.toContain('--probe-browser');
+  });
 
   it('proves the rejected `bash scripts/...` form loses the bootstrap PATH', () => {
     const fixture = createFixture();

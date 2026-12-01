@@ -4,6 +4,7 @@
 - Added `--setup` to `scripts/setup-chromium-libs.sh`: reuse or provision, the strict `ldd` check whenever a Chromium binary exists (the browser-independent gate otherwise), the durable wiring and the exports for the caller, all in one process. Diagnostics and PASS/FAIL lines go to stderr, so `eval` reads only shell statements — measured on this image: 0.29 s warm, `PASS 2 Chromium binaries link with 0 missing shared objects`, 17 objects, architecture unchanged.
 - The two `setup-playwright-agent.sh` calls remain: the browser download needs no `LD_LIBRARY_PATH`, while the launch probe needs the exports that only exist after the runtime step, so they are separate phases rather than duplicates.
 - Verification: focused Vitest 54/54 (startup command, both Chromium suites, Node bootstrap, CLI wrapper); the documented command run end to end on this image, ending in `PASS: Chromium launched and rendered a probe page`.
+- Review repair (PR #2095): Graphite and pullfrog both found that `eval "$(… --setup)"` discards the substitution's exit status, so a failed provision or persistence write left the chain running to the probe. The command now captures first — `chromium_env="$(bash scripts/setup-chromium-libs.sh --setup)" && eval "$chromium_env"` — and a failing-`--setup` fixture proves the probe is never reached. Focused Vitest 56/56.
 
 ## 2026-12-01 — Workspace runtime provisioning for Node.js 26 and Chromium 1255 (Spec 251)
 

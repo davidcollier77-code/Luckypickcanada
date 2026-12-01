@@ -88,7 +88,7 @@ The Freebuff project startup command is stored in Freebuff Project Settings, out
 exact value to paste there; the repository cannot read or change that setting:
 
 ```bash
-bash -lc 'source scripts/bootstrap-node.sh && bash scripts/verify-startup.sh && source scripts/bootstrap-pnpm.sh && CI=true pnpm install --frozen-lockfile && pnpm exec playwright cli --help && bash scripts/setup-playwright-agent.sh --install-browser && eval "$(bash scripts/setup-chromium-libs.sh --setup)" && bash scripts/setup-playwright-agent.sh --probe-browser'
+bash -lc 'source scripts/bootstrap-node.sh && bash scripts/verify-startup.sh && source scripts/bootstrap-pnpm.sh && CI=true pnpm install --frozen-lockfile && pnpm exec playwright cli --help && bash scripts/setup-playwright-agent.sh --install-browser && chromium_env="$(bash scripts/setup-chromium-libs.sh --setup)" && eval "$chromium_env" && bash scripts/setup-playwright-agent.sh --probe-browser'
 ```
 
 Each step is chained with `&&`, so it runs in this order and stops the rest of the command on failure:
@@ -123,9 +123,12 @@ Each step is chained with `&&`, so it runs in this order and stops the rest of t
    as the assertion it is meant to be instead of a step that aborts a cold startup. The download does not launch the
    browser, so it needs no `LD_LIBRARY_PATH`; `setup-playwright-agent.sh` applies the library environment to itself
    when it is already provisioned.
-7. `eval "$(bash scripts/setup-chromium-libs.sh --setup)"` — one call does the whole runtime step that used to be
-   four (`--check`, provisioning, `--env`, `--persist`), and it makes the reuse decision itself instead of being
-   guarded by an outer `--check`. It reuses a system-wide runtime or an already provisioned prefix and otherwise
+7. `chromium_env="$(bash scripts/setup-chromium-libs.sh --setup)" && eval "$chromium_env"` — one call does the
+   whole runtime step that used to be four (`--check`, provisioning, `--env`, `--persist`), and it makes the reuse
+   decision itself instead of being guarded by an outer `--check`. The capture is deliberately separate from the
+   `eval`: in `eval "$(…)"` the substitution's status is discarded and `eval ""` returns 0, so a failed download or
+   failed `ldd` check would leave the chain running to the probe. Assigning first keeps that status, so the `&&`
+   chain stops with the real error exactly as the two direct calls did. It reuses a system-wide runtime or an already provisioned prefix and otherwise
    downloads the official Ubuntu packages with `apt-get` as an unprivileged downloader and unpacks them into
    `~/.local/chromium-libs`; nothing is written system-wide and `sudo` is never used. The package list includes the
    graphics stack (`libgbm1`, `libdrm2`, `libwayland-server0`, `libxcb-dri3-0`, `libxshmfence1`, `libx11-xcb1`)
