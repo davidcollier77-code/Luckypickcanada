@@ -675,6 +675,19 @@ class CodeQLSecurityEvidenceTests(unittest.TestCase):
         result = self.qa(check_runs=runs)
         self.assertEqual(result["status"], "FAILED")
 
+    def test_a_successful_codeql_rerun_outranks_a_superseded_failure(self):
+        # The workflow fetches check runs with filter=all, so a re-run keeps the
+        # superseded attempt on the same head. Only the latest run decides the
+        # outcome, otherwise a clean re-analysis would still fail QA Checker.
+        superseded = dict(check("CodeQL", "failure"), id=1, completed_at="2026-11-20T00:00:00Z")
+        rerun = dict(check("CodeQL", "success"), id=2, completed_at="2026-11-21T00:00:00Z")
+        for runs in ([superseded, rerun], [rerun, superseded]):
+            result = self.qa(check_runs=all_supporting() + runs)
+            self.assertEqual(result["status"], "PASSED")
+            self.assertTrue(
+                any("concluded success" in item for item in result["details"])
+            )
+
     def test_clean_codeql_evidence_passes(self):
         result = self.qa()
         self.assertEqual(result["status"], "PASSED")

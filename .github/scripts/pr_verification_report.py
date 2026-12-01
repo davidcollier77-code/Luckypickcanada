@@ -483,8 +483,12 @@ def codeql_security_evidence(evidence):
         )
         return "unavailable", details, attention
 
-    conclusions = {(run.get("conclusion") or "").casefold() for run in completed}
+    # The outcome follows the latest completed run on this exact head, as every
+    # other check does. The workflow fetches runs with filter=all, so a re-run
+    # leaves the superseded attempt behind; an older failure must not fail the
+    # category after a newer successful analysis.
     latest = _latest(completed)
+    conclusion = (latest.get("conclusion") or "").casefold()
     output = (latest.get("output") or {}) if isinstance(latest, dict) else {}
     title = (output.get("title") or "").strip()
     details.append(
@@ -579,16 +583,16 @@ def codeql_security_evidence(evidence):
     if codeql_open:
         attention.append("Triage the %d open CodeQL alert(s) in the Security tab." % codeql_open)
         return "warn", details, attention
-    if "failure" in conclusions:
+    if conclusion == "failure":
         attention.append(
             "The `%s` check run failed on this head while no CodeQL alert is open; inspect the "
             "analysis before treating the security result as clean." % CODEQL_CHECK
         )
         return "failed", details, attention
-    if conclusions - {"success"}:
+    if conclusion != "success":
         details.append(
-            "CodeQL evidence: the `%s` check run did not conclude success (%s), so its result "
-            "is not a pass." % (CODEQL_CHECK, ", ".join(sorted(conclusions)))
+            "CodeQL evidence: the latest `%s` check run on this head did not conclude success "
+            "(%s), so its result is not a pass." % (CODEQL_CHECK, conclusion or "unknown")
         )
         attention.append("Inspect the `%s` check run on this head." % CODEQL_CHECK)
         return "warn", details, attention
