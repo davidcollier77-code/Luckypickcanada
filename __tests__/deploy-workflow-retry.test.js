@@ -10,12 +10,19 @@ import { join } from "node:path";
  * later edit could silently weaken:
  *
  *  - the waits stay exactly 60/120/180/300, so no attempt is added;
- *  - the four rate-limit patterns that already worked survive byte-for-byte;
- *  - transient Cloudflare API 5xx and connection failures are recognized;
+ *  - the four rate-limit patterns that already worked survive byte-for-byte,
+ *    keep `grep -Eq`, and are still evaluated before the transient class;
+ *  - the transient branch is wired to `$transient_pattern` with the retry and
+ *    exhaustion messages that name the class it selected;
+ *  - transient Cloudflare API 5xx and connection failures are recognized,
+ *    including the lowercase body wrangler actually prints for a JSON 5xx;
  *  - every other failure, including a 4xx authorization error, still exits
  *    with the original status instead of being retried;
  *  - the OpenNext cache-population bypass and the deploy command are unchanged;
  *  - nothing in the step can mask a failed deployment.
+ *
+ * The samples are matched with the branch's own `grep` flags, so dropping the
+ * case-insensitive flag fails the suite rather than passing it silently.
  */
 
 const workflow = readFileSync(
@@ -39,6 +46,23 @@ function patternValue(name) {
   return match[1];
 }
 
+/** The `elif … grep … "$transient_pattern"` line that selects the transient retry. */
+function transientBranch() {
+  const line = step
+    .split("\n")
+    .map((candidate) => candidate.trim())
+    .find((candidate) => candidate.startsWith("elif") && candidate.includes('"$transient_pattern"'));
+  expect(line, "the step must evaluate $transient_pattern in its retry branch").toBeTruthy();
+  return line;
+}
+
+/** The pattern as the shell applies it, with the branch's own case sensitivity. */
+function transientMatcher() {
+  const flags = transientBranch().match(/grep -E([a-z]+)/);
+  expect(flags, "the transient branch must call grep -E…").not.toBeNull();
+  return new RegExp(patternValue("transient_pattern"), flags[1].includes("i") ? "i" : "");
+}
+
 describe("Cloudflare deploy retry contract", () => {
   it("keeps exactly the four existing bounded waits", () => {
     expect(step).toContain("for delay in 60 120 180 300; do");
@@ -49,6 +73,12 @@ describe("Cloudflare deploy retry contract", () => {
     expect(step).not.toContain("retry-at-most");
   });
 
+  it("initialises the failure class before the loop", () => {
+    const initialised = step.indexOf("failure_kind='unknown'");
+    expect(initialised, "failure_kind must be set before the loop can exhaust").toBeGreaterThan(-1);
+    expect(initialised).toBeLessThan(step.indexOf("for delay in 60 120 180 300; do"));
+  });
+
   it("preserves every existing rate-limit pattern unchanged", () => {
     const patterns = patternValue("rate_limit_pattern").split("|");
     expect(patterns).toEqual([
@@ -57,10 +87,31 @@ describe("Cloudflare deploy retry contract", () => {
       "code: 10500",
       "code: 10013",
     ]);
+    // The rate-limit branch keeps its exact, case-sensitive match.
+    expect(step).toContain('grep -Eq "$rate_limit_pattern"');
+  });
+
+  it("evaluates the rate-limit class before the transient class", () => {
+    const rateLimit = step.indexOf('grep -Eq "$rate_limit_pattern"');
+    const transient = step.indexOf('grep -Eqi "$transient_pattern"');
+    expect(rateLimit).toBeGreaterThan(-1);
+    expect(transient).toBeGreaterThan(rateLimit);
+  });
+
+  it("wires both retry classes to their messages", () => {
+    expect(transientBranch()).toBeTruthy();
+    expect(step).toContain("failure_kind='rate limit'");
+    expect(step).toContain("failure_kind='transient 5xx or connection failure'");
+    expect(step).toContain(
+      'echo "Cloudflare API ${failure_kind} detected; retrying after ${delay}s."',
+    );
+    expect(step).toContain(
+      'echo "Cloudflare API ${failure_kind} persisted after bounded retries."',
+    );
   });
 
   it("recognizes Cloudflare API 5xx and connection failures", () => {
-    const transient = new RegExp(patternValue("transient_pattern"));
+    const transient = transientMatcher();
     const transientSamples = [
       "A request to the Cloudflare API (/accounts) failed. HTTP 502",
       "Bad Gateway [code: 10001]",
@@ -75,6 +126,8 @@ describe("Cloudflare deploy retry contract", () => {
       "Error: read ECONNRESET",
       "connect ECONNREFUSED 104.16.0.1:443",
       "connect ETIMEDOUT",
+      "connect ECONNABORTED",
+      "write EPIPE",
       "fetch failed (UND_ERR_CONNECT_TIMEOUT)",
     ];
     for (const sample of transientSamples) {
@@ -82,12 +135,30 @@ describe("Cloudflare deploy retry contract", () => {
     }
   });
 
+  it("matches wrangler's real 5xx body, which carries no HTTP status", () => {
+    // wrangler prints only the request line plus the body messages, and the
+    // body's status text is lowercase, so the branch must ignore case.
+    expect(transientBranch()).toMatch(/grep -E[a-z]*i[a-z]*\s/);
+    const bodied =
+      "A request to the Cloudflare API (/accounts) failed.\n" +
+      "internal server error [code: 10001]";
+    expect(transientMatcher().test(bodied), "a lowercase JSON 5xx body must retry").toBe(true);
+    expect(transientMatcher().test("internal server error")).toBe(true);
+    // Loosening the case must not drag the 4xx authorization class along: the
+    // same code appears on a genuine authentication failure.
+    expect(
+      transientMatcher().test("Unable to authenticate request [code: 10001]"),
+      "a 4xx authentication error must still fail fast",
+    ).toBe(false);
+  });
+
   it("does not retry authorization, configuration or repository errors", () => {
-    const transient = new RegExp(patternValue("transient_pattern"));
+    const transient = transientMatcher();
     const permanentSamples = [
       "Invalid format for Authorization header [code: 6111]",
       "Invalid request headers [code: 6003]",
       "Authentication error [code: 10000]",
+      "Unable to authenticate request [code: 10001]",
       "No such binding NEXT_INC_CACHE_R2_BUCKET",
       "Missing entry-point: .open-next/worker.js",
       "A pull request is already open for this branch",
@@ -105,7 +176,6 @@ describe("Cloudflare deploy retry contract", () => {
     );
     expect(elseBranch, "unrecognized failures must exit with the deploy status").not.toBeNull();
     // Exhaustion fails the step rather than reporting success.
-    expect(step).toContain('echo "Cloudflare API ${failure_kind} persisted after bounded retries."');
     expect(step).toMatch(/persisted after bounded retries\."\s*\n\s*exit 1/);
   });
 
@@ -127,7 +197,7 @@ describe("Cloudflare deploy retry contract", () => {
   });
 
   it("leaves the deployment safeguards outside the step untouched", () => {
-    expect(workflow).toContain("group: \"cloudflare-deploy\"");
+    expect(workflow).toContain('group: "cloudflare-deploy"');
     expect(workflow).toMatch(/concurrency:\s*\n\s*group: "cloudflare-deploy"\s*\n\s*cancel-in-progress: false/);
     expect(workflow).toMatch(/on:\s*\n\s*push:\s*\n\s*branches: \[main\]/);
   });

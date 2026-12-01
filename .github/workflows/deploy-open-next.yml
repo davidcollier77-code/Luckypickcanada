@@ -170,7 +170,19 @@ jobs:
           # that failed before the API answered. Deliberately narrow. A 4xx
           # authorization or repository error, a missing binding or a build
           # error matches none of this and still exits immediately.
+          #
+          # Matched case-insensitively (grep -Eqi). Wrangler renders only
+          # "A request to the Cloudflare API (<resource>) failed." plus the body
+          # messages, and Cloudflare's JSON bodies use lowercase status text, so
+          # a 500 arrives as "internal server error [code: 10001]" with no HTTP
+          # status anywhere. A case-sensitive match would miss that class.
+          # The rate-limit branch below keeps grep -Eq and its exact patterns.
           transient_pattern='HTTP( status)? 5[0-9][0-9]|status code: 5[0-9][0-9]|Internal Server Error|Bad Gateway|Gateway Timeout|Service Unavailable|Web server is down|fetch failed|socket hang up|other side closed|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|EPIPE|EAI_AGAIN|ENOTFOUND|UND_ERR_(CONNECT_TIMEOUT|HEADERS_TIMEOUT|BODY_TIMEOUT|CONNECT|SOCKET)'
+
+          # Set before the loop so the exhaustion message can never print an
+          # empty class, even if a later edit lets the loop finish without
+          # entering a retry branch (or adds `set -u`).
+          failure_kind='unknown'
 
           for delay in 60 120 180 300; do
             set +e
@@ -185,7 +197,7 @@ jobs:
 
             if printf '%s\n' "$output" | grep -Eq "$rate_limit_pattern"; then
               failure_kind='rate limit'
-            elif printf '%s\n' "$output" | grep -Eq "$transient_pattern"; then
+            elif printf '%s\n' "$output" | grep -Eqi "$transient_pattern"; then
               failure_kind='transient 5xx or connection failure'
             else
               exit "$status"

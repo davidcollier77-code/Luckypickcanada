@@ -41,3 +41,12 @@
 - [X] T040 Add the Spec Kit artifacts and move `.specify/feature.json`.
 - [X] T041 Update the Memory Bank's active context, durable progress and verified technical context.
 - [X] T050 Open one regular, non-draft pull request against `main` and leave it open and unmerged.
+
+## Phase 6: Review follow-up on PR #2088
+
+- [X] T060 Match the transient class case-insensitively (`grep -Eqi`) while the rate-limit branch keeps `grep -Eq`; document why in the step's comment.
+- [X] T061 Pin a real wrangler 5xx body fixture — `A request to the Cloudflare API (/accounts) failed.` plus `internal server error [code: 10001]` — and confirm it retries with no HTTP status in the output.
+- [X] T062 Assert the transient branch wiring, its position after the rate-limit branch, both `failure_kind` assignments and both echoed messages, instead of only the pattern string.
+- [X] T063 Add `ECONNABORTED` and `EPIPE` samples, and keep the 4xx authentication sample that shares `code: 10001` out of the retry class.
+- [X] T064 Initialise `failure_kind='unknown'` before the loop so exhaustion can never print an empty class.
+- [X] T065 Confirm the suite fails when the case-insensitive flag is dropped and when the `elif` branch is deleted, then restore the file byte-for-byte.

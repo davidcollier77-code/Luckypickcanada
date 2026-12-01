@@ -32,6 +32,8 @@ Extend the existing retry classification in the `Publish to Cloudflare via Wrang
 
 The step keeps failing fast for anything unrecognized. The new class matches only transport-level evidence: HTTP 5xx markers (`HTTP 502`, `HTTP status 503`, `status code: 504`, `Bad Gateway`, `Gateway Timeout`, `Service Unavailable`, `Web server is down`, `Internal Server Error`) and connection failures (`fetch failed`, `socket hang up`, `other side closed`, `ECONNRESET`, `ECONNREFUSED`, `ECONNABORTED`, `ETIMEDOUT`, `EPIPE`, `EAI_AGAIN`, `ENOTFOUND`, `UND_ERR_*`). 4xx authorization and configuration errors match nothing, so a real misconfiguration still fails immediately with wrangler's own status.
 
+The transient branch matches case-insensitively (`grep -Eqi`) while the rate-limit branch keeps `grep -Eq` and its exact patterns. Wrangler renders only `A request to the Cloudflare API (<resource>) failed.` plus the response body's messages, and the HTTP status appears only at debug log level, which this step does not enable. A JSON 500 therefore arrives as `internal server error [code: 10001]` with no status anywhere, so a case-sensitive match would miss the class this feature exists to cover. Case-insensitivity cannot pull in the 4xx class: the same `code: 10001` also appears on `Unable to authenticate request`, which the pattern still rejects and the test pins.
+
 ### D2 — Rate limit first, unchanged
 
 The four existing patterns are extracted verbatim into `rate_limit_pattern` and evaluated before the transient class. Behaviour for an existing rate limit cannot change, and a later edit cannot silently drop a pattern without failing the contract test.
@@ -86,6 +88,7 @@ scripts/**, .github/scripts/**              # no checker change
 | Check | Command | Expected |
 | --- | --- | --- |
 | Contract test | `pnpm exec vitest run __tests__/deploy-workflow-retry.test.js` | all pass |
+| Mutation sensitivity | drop `-i`, then delete the `elif` branch, and confirm the suite fails | both mutations fail the suite |
 | YAML validity | `node -e` parse via a workflow-shape check | step parses, no tabs |
 | Type check | `pnpm exec tsc --noEmit` | exit 0 |
 | Full unit suite | `pnpm run test` | all files pass |
