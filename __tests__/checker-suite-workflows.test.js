@@ -84,7 +84,10 @@ describe('consolidated PR verification report', () => {
     const slowestCheckSeconds =
       Math.max(...[...visualQa.matchAll(/timeout-minutes: (\d+)/g)].map((match) => Number(match[1]))) *
       60;
-    expect(waitSeconds).toBeGreaterThanOrEqual(slowestCheckSeconds);
+    // Pin the intended value as well: the derived guards alone would accept any
+    // wait at or above the shard bound, including one with no poll slack.
+    expect(waitSeconds).toBe(1560);
+    expect(waitSeconds).toBeGreaterThanOrEqual(slowestCheckSeconds + 15);
     // Waiting never replaces or weakens the status gate below.
     expect(reportWorkflow).toContain('wait_status');
     expect(reportWorkflow).toContain('RENDER_STATUS');

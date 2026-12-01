@@ -159,7 +159,7 @@ test.describe('Daily Resonance visual evidence', () => {
     // Four complete seasonal rituals run in one capture; each is close to a
     // minute, so the default timeout cannot cover the set. This is a fixed
     // capture budget, not untrusted input.
- test.setTimeout(330_000);
+    test.setTimeout(330_000);
     const directory = 'artifacts/lucky-meter-dimensional-20261123/after';
     const prefix = testInfo.project.name;
 

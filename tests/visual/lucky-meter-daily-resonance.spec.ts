@@ -174,7 +174,9 @@ test.describe('Daily Resonance reveal hand-off', () => {
             state.heldWhileTransparent = true;
           }
         }
-        if (performance.now() < 15_000) requestAnimationFrame(tick);
+        // Must not end before the readiness/count waits above can succeed, or a
+        // late hand-off records no flag and fails the assertions after them.
+        if (performance.now() < 30_000) requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
 

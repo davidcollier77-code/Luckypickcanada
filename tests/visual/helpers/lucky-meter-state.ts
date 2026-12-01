@@ -52,7 +52,7 @@ export const TIERS = {
 
 export type TierId = keyof typeof TIERS;
 
-/** The four cues needed to begin the ritual; these may load before Start. */
+/** The five cues needed to begin the ritual; these may load before Start. */
 export const OPENING_AUDIO = [
   '/freesound_community-starship-rail-gun-charge-35904.mp3',
   '/sounds/crystal-ball-leaf.mp3',

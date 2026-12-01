@@ -58,6 +58,9 @@ suites in `__tests__/playwright-smart-scheduling.test.js`, and the scoping regre
       (698 700 / 627 200 / 395 900 ms) and record the provenance in the plan file.
 - [X] T044 Give the reveal hand-off's fallback-removal wait the same 30 s budget as the canvas-readiness wait it
       depends on; the removal cannot precede readiness, and 15 s timed out on a starved shard.
+- [X] T045 Keep the hand-off sampler running for the same 30 s, pin the report wait to 1560 s explicitly, correct the
+      stale weight figures in `techContext.md` and `progress.md`, make the shard-plan note state exactly which entries
+      were re-measured, fix the `OPENING_AUDIO` cue count and restore one level of indentation.
 
 ## Follow-ups (out of this scope)
 
