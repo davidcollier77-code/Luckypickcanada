@@ -42,6 +42,8 @@ const REQUIRED_LIBS = [
   "libpangocairo-1.0.so.0",
   "libcairo.so.2",
   "libatspi.so.0",
+  "libgbm.so.1",
+  "libdrm.so.2",
 ];
 
 // The revision this repository pins, read the way the script reads it. A prebaked root

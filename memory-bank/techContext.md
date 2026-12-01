@@ -1,5 +1,12 @@
 # Technical Context
 
+## Workspace runtime provisioning (verified 2026-12-01, Spec 251)
+
+- **Node.js 26 bootstrap.** `scripts/bootstrap-node.sh` is sourceable like the pnpm bootstrap: it exports the validated bin directory on `PATH`, `return`s to a sourced caller and `exit`s when run directly. Reuse order is `NODE26_BIN_DIR`, `$NODE26_PREFIX/bin` (default `~/.local/node-v26`), nvm `versions/node/v26.*`, fnm `node-versions/v26.*`; availability is decided by the binary's reported major, not by a directory existing. Otherwise it selects `node-v*-linux-x64.tar.xz` from `https://nodejs.org/dist/latest-v26.x/SHASUMS256.txt`, compares the SHA-256 locally and unpacks with `--strip-components=1`.
+- **Image facts that make this necessary.** The workspace image ships Node.js 24.22.1, has no nvm and no fnm, and installs no Chromium runtime libraries. `package.json#engines` requires 26.x and `scripts/setup-playwright-agent.sh` exits 1 on any other major.
+- **Chromium 1255 links the graphics stack.** `scripts/setup-chromium-libs.sh` must include `libgbm1`, `libdrm2`, `libwayland-server0`, `libxcb-dri3-0`, `libxshmfence1` and `libx11-xcb1`; `libgbm.so.1` and `libdrm.so.2` are required objects. Without `libgbm`/`libdrm` the 18-package provision ends `FAIL ... misses 1 shared object(s)` and Chromium exits 127 before painting. A complete prefix now reports 17 objects and `PASS 2 Chromium binaries link with 0 missing shared objects`.
+- **Consumers of that check:** `scripts/playwright-cli.sh`, `scripts/setup-playwright-agent.sh`, `scripts/setup-media-tools.sh` and `playwright.config.ts`, so the package list is the single place a new host dependency belongs.
+
 ## DevSkim false-positive disposition (historical — DevSkim removed by Spec 250, 2026-12-01)
 
 > Superseded: the DevSkim workflow, ledger, helpers, suppression markers and report category no longer exist. These notes are retained only as a record of the earlier disposition.

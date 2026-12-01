@@ -38,6 +38,8 @@ const REQUIRED_LIBS = [
   "libpangocairo-1.0.so.0",
   "libcairo.so.2",
   "libatspi.so.0",
+  "libgbm.so.1",
+  "libdrm.so.2",
 ];
 
 // The revision the repository's own Playwright pins, resolved the same way the script

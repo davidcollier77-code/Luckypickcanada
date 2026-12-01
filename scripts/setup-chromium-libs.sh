@@ -60,6 +60,10 @@ DEFAULT_BROWSERS_DIR="$HOME/.cache/ms-playwright"
 
 # Chromium's documented Linux dependencies, limited to what this image lacks.
 # fontconfig-config and the font packages make text render instead of blanking.
+# The graphics stack is part of that set for current builds: Chromium 1255 (Chrome
+# 159) links libgbm and libdrm directly, so leaving them out makes the strict ldd
+# check report "still misses 1 shared object(s)" after an otherwise complete
+# download.
 PACKAGES=(
   libnspr4
   libnss3
@@ -76,6 +80,12 @@ PACKAGES=(
   libcairo2
   libasound2t64
   libatspi2.0-0t64
+  libgbm1
+  libdrm2
+  libwayland-server0
+  libxcb-dri3-0
+  libxshmfence1
+  libx11-xcb1
   fontconfig-config
   fonts-dejavu-core
   fonts-liberation
@@ -100,6 +110,8 @@ REQUIRED_LIBS=(
   libpangocairo-1.0.so.0
   libcairo.so.2
   libatspi.so.0
+  libgbm.so.1
+  libdrm.so.2
 )
 
 LIB_DIR="$PREFIX/usr/lib/x86_64-linux-gnu"
