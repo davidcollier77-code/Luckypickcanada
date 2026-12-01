@@ -1,5 +1,10 @@
 # Technical Context
 
+## DevSkim false-positive disposition
+
+- The shared daily-reset countdown's DS172411 finding is a safe callable timer with a numeric delay derived from `Date.now()`. Microsoft DevSkim's documented inline suppression placement is at the end of the flagged source line; placing a block comment before the call is not the documented placement. The directive is positioned after the flagged `setTimeout` call token on the same line. The existing scanner rules, suppression helper, scan globs and workflow remain unchanged.
+- The four historical DS173237 entries in `devskim-alerts.md` referred to synthetic hexadecimal fixtures already generated at runtime in `scripts/test-refresh-docs.js`; the subsequent main report update added no replacement DS173237 rows. The five stale rows were removed while retaining the report marker and append-only updater.
+
 ## Accessibility audit and removed toolchain
 
 - **Automated accessibility audit (verified 2026-11-30, Spec 247):** `tests/visual/mobile-accessibility.spec.ts` runs `@axe-core/playwright` 4.14.1 once per audited route (`/`, `/reveal`, `/crystal-ball`, `/map`, `/about`, `/lucky-meter`) with the `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa` tags, so the existing Visual QA shards scan 18 route/project combinations without a new workflow, spec file or shard weight. No rule is disabled globally; the only exclusion is `iframe[src*="challenges.cloudflare.com"]`, because a Turnstile challenge document is cross-origin and cannot be corrected here. A failure reports the route, project, rule id, impact, affected targets, axe's failure summary, the rule description and its help URL.
