@@ -99,6 +99,9 @@ pinned binaries, then launch Chromium headlessly.
   required-object list.
 - **FR-006**: No dependency, lockfile, workflow, secret, permission or application file may change, and nothing may be
   installed system-wide or with `sudo`.
+- **FR-007**: The documented startup command MUST invoke `scripts/setup-chromium-libs.sh` exactly once, through its
+  `--setup` mode, and the guard test MUST fail when that script is called more than once or when the redundant outer
+  `--check` guard returns.
 
 ### Key Entities
 
@@ -117,3 +120,5 @@ pinned binaries, then launch Chromium headlessly.
 - **SC-003**: A warm startup run repeats the whole chain without downloading Node.js, dependencies or packages.
 - **SC-004**: The focused Vitest suites covering the startup command, the Node bootstrap and both Chromium library
   mirrors pass, and the full verification script stays green with the production build strictly below 495 MiB.
+- **SC-005**: One `--setup` call replaces the four Chromium invocations in the startup command, and its stdout carries
+  nothing but evaluable exports so `eval` reads no progress text.

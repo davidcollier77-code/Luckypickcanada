@@ -63,6 +63,26 @@ check. The repair is the package list plus the required-object list, so every co
 `setup-playwright-agent.sh`, `setup-media-tools.sh`) is fixed at once rather than each gaining its own graphics
 workaround.
 
+### D5 — One `--setup` call for the Chromium runtime step
+
+The command called `scripts/setup-chromium-libs.sh` four times — `--check`, provisioning, `--env` and `--persist` — and
+its `--check || provision` guard repeated the reuse decision the script already makes internally. `--setup` performs the
+same work in one process: reuse or provision, the strict `ldd` check whenever a Chromium binary exists (the
+browser-independent gate otherwise), the durable wiring, then the exports for the caller to evaluate. Diagnostics and
+readiness lines moved to stderr so `eval` reads only shell statements. The two `setup-playwright-agent.sh` calls stay
+separate: they are different phases with the library environment in between — the download needs no
+`LD_LIBRARY_PATH`, and the launch probe needs the exports that only exist after the runtime step.
+
+The single call must keep its failure semantics: `eval "$(… --setup)"` would discard the substitution's exit status and
+evaluate an empty string, returning 0 after a failed download, strict check or persistence write. The command therefore
+captures the output first (`chromium_env="$(… --setup)" && eval "$chromium_env"`), and the guard suite runs a failing
+fixture to prove the chain stops before the probe.
+
+Stdout purity has to hold on the cold path too. `provision` prints its own progress to stderr, but the two `apt-get` calls
+originally inherited stdout, so a notice from apt on a first provision would have been captured as shell text and executed.
+Both calls now redirect to stderr, and `--setup` runs `provision >&2` so the guarantee does not depend on each command
+inside it remembering to redirect.
+
 ## Project Structure
 
 ### Documentation

@@ -53,6 +53,23 @@ library mirrors.
 - [X] T048 Validate the archive name and checksum shape from the remote sums file before use.
 - [X] T049 Add a test for the rejected prefix and re-run the focused and full suites.
 
+## Phase 5c: Startup-command de-duplication
+
+- [X] T053 Add `--setup` to `scripts/setup-chromium-libs.sh`: reuse or provision, strict `ldd` when a browser is
+      installed, persist and print the environment in one call, with progress and readiness lines on stderr.
+- [X] T054 Collapse the four Chromium calls and the redundant outer `--check` guard in the documented command into
+      that single call, and renumber the step list.
+- [X] T055 Update the guard test: exact command, `--setup` fixture, one-call assertion and the new order.
+- [X] T056 Re-run the focused suites and the documented command end to end, and record the warm-run timing.
+- [X] T057 Fix the review finding that `eval "$(… --setup)"` discards the substitution's exit status: capture the
+      output first (`chromium_env="$(…)" && eval "$chromium_env"`) so a failed provision or persistence write aborts
+      the chain before the probe, as the two direct calls did.
+- [X] T058 Add a failing-`--setup` guard case that proves the probe is never reached, and re-run the focused suites.
+- [X] T059 Keep even the cold path's stdout clean: the two `apt-get` calls now send their output to stderr, and `--setup`
+      runs `provision >&2` as the structural guarantee, so apt chatter can never be captured and executed by `eval`.
+- [X] T060 Add a cold-provision test with fake `apt-get`/`dpkg-deb` that emits a canary command on stdout and proves it
+      reaches stderr only, never `eval`.
+
 ## Phase 6: Records and release
 
 - [X] T050 Update the Memory Bank with the verified runtime facts and the milestone.

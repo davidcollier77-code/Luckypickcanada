@@ -391,4 +391,90 @@ describe("persisted Chromium environment", () => {
     expect(sourced.status, sourced.stderr).toBe(0);
     expect(sourced.stdout.trim()).toBe(expectedLibraryPath(prefix));
   });
+
+  it("does the whole runtime step in one --setup call and keeps stdout evaluable", () => {
+    const fixture = makeFixture();
+    const prefix = join(fixture.home, ".local", "chromium-libs");
+    provisionFakePrefix(prefix);
+
+    const setup = run(fixture, ["--setup"]);
+    expect(setup.status, setup.stderr).toBe(0);
+
+    // The caller evaluates this text, so progress must not appear in it.
+    for (const shell of ["bash", "sh"]) {
+      const syntax = spawnSync(shell, ["-n"], { input: setup.stdout, encoding: "utf8" });
+      expect(syntax.status, `${shell}: ${syntax.stderr}`).toBe(0);
+    }
+    expect(setup.stdout).not.toContain("==>");
+    expect(setup.stderr).toContain("already provisioned");
+
+    // The same call wrote the wiring a later shell needs, so nothing has to run twice.
+    for (const profile of [".profile", ".bashrc"]) {
+      expect(readFileSync(join(fixture.home, profile), "utf8")).toContain(
+        "# >>> luckypick chromium runtime >>>",
+      );
+    }
+
+    const applied = applyGenerated("bash", setup.stdout, fixture.env);
+    expect(applied.status, applied.stderr).toBe(0);
+    expect(applied.libraryPath).toBe(expectedLibraryPath(prefix));
+  });
+
+  it("keeps a cold provision's apt output out of the evaluated environment", () => {
+    const fixture = makeFixture();
+    const prefix = join(fixture.home, ".local", "chromium-libs");
+    const canary = join(fixture.root, "canary-apt");
+    const bin = join(fixture.root, "fake-bin");
+    mkdirSync(bin, { recursive: true });
+
+    // apt chatter that `eval` would run as a command if it ever reached stdout.
+    writeFileSync(
+      join(bin, "apt-get"),
+      [
+        "#!/usr/bin/env bash",
+        'printf "touch %q\\n" "$FREE_BUFF_TEST_CANARY"',
+        '# The unpack loop needs a package to read; the content is irrelevant.',
+        'case " $* " in *" --download-only "*) : > download.deb ;; esac',
+        "exit 0",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    // Stands in for unpacking the real packages: it writes the files the strict check reads.
+    writeFileSync(
+      join(bin, "dpkg-deb"),
+      [
+        "#!/usr/bin/env bash",
+        'prefix="${@: -1}"',
+        'mkdir -p "$prefix/usr/lib/x86_64-linux-gnu" "$prefix/usr/share/fonts" "$prefix/etc/fonts/conf.avail"',
+        `for library in ${REQUIRED_LIBS.join(" ")}; do : > "$prefix/usr/lib/x86_64-linux-gnu/$library"; done`,
+        "exit 0",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const setup = run(fixture, ["--setup"], {
+      PATH: `${bin}:${process.env.PATH ?? "/usr/bin:/bin"}`,
+      FREE_BUFF_TEST_CANARY: canary,
+    });
+    expect(setup.status, setup.stderr).toBe(0);
+
+    // The cold branch really ran, and its chatter was shown rather than executed.
+    expect(setup.stderr).toContain("Downloading");
+    expect(setup.stderr).toContain("touch " + canary);
+    expect(existsSync(canary)).toBe(false);
+
+    // The captured text holds shell statements only: no apt notice, no progress line and
+    // no copy of the canary command.
+    expect(setup.stdout.length).toBeGreaterThan(0);
+    expect(setup.stdout).not.toContain(canary);
+    expect(setup.stdout).not.toContain("touch ");
+    for (const shell of ["bash", "sh"]) {
+      const syntax = spawnSync(shell, ["-n"], { input: setup.stdout, encoding: "utf8" });
+      expect(syntax.status, `${shell}: ${syntax.stderr}`).toBe(0);
+    }
+
+    const applied = applyGenerated("bash", setup.stdout, fixture.env);
+    expect(applied.status, applied.stderr).toBe(0);
+    expect(applied.libraryPath).toBe(expectedLibraryPath(prefix));
+  });
 });
