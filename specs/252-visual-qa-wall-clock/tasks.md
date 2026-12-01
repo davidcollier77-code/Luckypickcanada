@@ -56,6 +56,8 @@ suites in `__tests__/playwright-smart-scheduling.test.js`, and the scoping regre
       asked to compile three routes at once.
 - [X] T043 Replace the three estimated lucky-meter weights with measured per-file durations from run 46726886715
       (698 700 / 627 200 / 395 900 ms) and record the provenance in the plan file.
+- [X] T044 Give the reveal hand-off's fallback-removal wait the same 30 s budget as the canvas-readiness wait it
+      depends on; the removal cannot precede readiness, and 15 s timed out on a starved shard.
 
 ## Follow-ups (out of this scope)
 

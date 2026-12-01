@@ -200,8 +200,12 @@ test.describe('Daily Resonance reveal hand-off', () => {
 
     const ring = page.getByTestId('lucky-meter-ring');
     await expect(ring).toHaveAttribute('data-meter-renderer', 'three', { timeout: 30_000 });
+    // The fallback is removed once the renderer reports ready, so this wait can
+    // never be shorter than the readiness wait above: a starved runner took over
+    // 15 s to drop it and the test passed only on retry. Same assertion, same
+    // dependency, same budget.
     await expect(page.getByTestId('lucky-meter-fallback')).toHaveCount(0, {
-      timeout: 15_000,
+      timeout: 30_000,
     });
 
     const handoff = await page.evaluate(
