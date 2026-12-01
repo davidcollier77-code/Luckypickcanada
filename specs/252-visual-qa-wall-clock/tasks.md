@@ -1,0 +1,52 @@
+# Tasks: Visual QA Wall Clock and Report Settlement
+
+**Input**: Design documents from `specs/252-visual-qa-wall-clock/`
+
+**Prerequisites**: `spec.md`, `plan.md`
+
+**Tests**: Required — the checker regression test in `.github/scripts/test_pr_verification_report.py`, the split/plan
+suites in `__tests__/playwright-smart-scheduling.test.js`, and the scoping regression in
+`__tests__/playwright-config-modes.test.js`.
+
+## Phase 1: Report settlement
+
+- [X] T001 Raise `--wait-seconds` in `.github/workflows/pr-verification-report.yml` from 600 to 1560 and record why.
+- [X] T002 Raise the report job's `timeout-minutes` from 15 to 35 so the wait fits inside its own bound.
+- [X] T003 Update `test_report_waits_for_the_current_head_before_reading_evidence` to the new value and add an
+      assertion that the wait is never shorter than the longest `timeout-minutes` in `visual-qa.yml`.
+
+## Phase 2: Spec split
+
+- [X] T010 Move the seeding helpers, tier data, audio cue lists and waits into
+      `tests/visual/helpers/lucky-meter-state.ts`.
+- [X] T011 Keep the cinematic group (arrival/Start, hand-off, audio, storyboard) in
+      `lucky-meter-daily-resonance.spec.ts`.
+- [X] T012 Move the stored-state group (fallbacks, refresh, palettes, resume, reduced motion, WebGL) into
+      `lucky-meter-daily-resonance-resume.spec.ts`.
+- [X] T013 Move the composition group and the opt-in capture into `lucky-meter-responsive-composition.spec.ts`.
+- [X] T014 Replace the single 1 092 610 ms weight with three estimates that sum to it, and record that they are
+      estimates.
+- [X] T015 Add both new files to the lucky-meter rule in `tests/visual/impact-map.json` so they are reachable.
+- [X] T016 Update the discovered-spec count assertion from 16 to 18.
+
+## Phase 3: Project scoping
+
+- [X] T020 Add `VIEWPORT_INDEPENDENT_SPECS` to `playwright.config.ts` with the measured justification.
+- [X] T021 Set it as `testIgnore` on `mobile-390` and `mobile-412`; leave `desktop` unscoped.
+- [X] T022 Add the regression test: the mobile list matches exactly those six, and none of them reads a viewport.
+
+## Phase 4: Verification
+
+- [X] T030 `pnpm exec vitest run __tests__/playwright-smart-scheduling.test.js __tests__/playwright-config-modes.test.js`.
+- [X] T031 `PYTHONPATH=.github/scripts python3 -m unittest test_pr_verification_report`.
+- [X] T032 `pnpm exec tsc --noEmit`.
+- [X] T033 `bash scripts/verify-speckit-task.sh`.
+- [ ] T034 `./freebuff-verify.sh` and the production build-size measurement.
+- [ ] T035 Publish the PR body and open one regular, non-draft PR against `main`.
+
+## Follow-ups (out of this scope)
+
+- Refresh the three estimated weights from the first run that produces per-file timings.
+- Consider scoping `lucky-meter-responsive-composition.spec.ts` to the desktop project: every test there calls
+  `page.setViewportSize`, so the three projects repeat identical work for that file as well. It is deliberately left
+  in all three projects here to keep this change inside the approved scope.

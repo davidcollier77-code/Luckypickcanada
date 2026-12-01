@@ -1,6 +1,14 @@
-# Active Context — Workspace runtime provisioning for Node.js 26 and Chromium 1255 (Spec 251, 2026-12-01)
+# Active Context — Visual QA wall clock and report settlement (Spec 252, 2026-12-01)
 
-## Current Task — Make the repository's own startup tooling provision the runtime it needs
+## Current Task — Stop the report racing a running shard, and split the heavy browser spec
+
+- **Owner authorization.** After the read-only audit, the owner asked for the report-race repair and for Group A (split the heavy lucky-meter spec, scope the six viewport-independent specs to desktop) in one non-draft PR against `main`, without weakening coverage.
+- **Measured cause.** Shard 1 was 1238 s of test time against shard 2's 495 s, not because the weight table was wrong (the planner's two sums were within 0.5 %) but because one 1 092 610 ms file is atomic under `fullyParallel: false`. The report's 600 s wait expired while that shard ran, so #2095's head check ended `failure` and the comment was later republished as PASSED.
+- **Done.** Report wait 1560 s / job 35 min with a regression assertion tied to `visual-qa.yml`'s own timeout; the Daily Resonance file split into cinematic, stored-state and composition files over a shared `tests/visual/helpers/lucky-meter-state.ts`; `VIEWPORT_INDEPENDENT_SPECS` set as `testIgnore` on both mobile projects with a drift test; shard weights and the impact map updated for the two new spec files.
+- **Verification:** focused Vitest 23/23, Python checker suite 120 tests OK, `tsc --noEmit` 0, Spec Kit gate 0, `./freebuff-verify.sh` and build size recorded in the PR.
+- **Outstanding:** owner review and merge of the PR; refresh the three estimated weights from the first run that reports per-file timings.
+
+## Previous task — Make the repository's own startup tooling provision the runtime it needs
 
 - **Owner authorization.** After the startup-script investigation, the owner confirmed the QA and CI tooling consumes the same setup and asked for it to get "the proper one": the repository's documented startup command and library provisioning, not only the Settings copy.
 - **Measured cause.** The image ships Node.js 24.22.1 with no nvm/fnm, and the documented command had no Node step, so `scripts/bootstrap-pnpm.sh` was reached under a major the repository rejects. `scripts/setup-chromium-libs.sh` provisioned its 18 packages and then failed its own `ldd` check on `libgbm.so.1`; a direct launch died at exit 127 on `libglib-2.0.so.0`, `libnspr4.so`, `libgbm.so.1` and `libdrm.so.2`.

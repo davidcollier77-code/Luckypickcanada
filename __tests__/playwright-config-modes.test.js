@@ -61,6 +61,40 @@ describe('Playwright configuration modes', () => {
     );
   });
 
+  it('runs viewport-independent specs only in the desktop project', () => {
+    const desktop = standardConfig.projects?.find((project) => project.name === 'desktop');
+    expect(desktop?.testIgnore).toBeUndefined();
+
+    const mobile = standardConfig.projects?.filter((project) =>
+      project.name.startsWith('mobile-'),
+    );
+    expect(mobile).toHaveLength(2);
+
+    // These six assert state, storage or HTTP contracts and are repeated exactly
+    // in every project unless they are scoped. Each one must stay scoped, and the
+    // list must not grow to a spec that reads a viewport.
+    const expected = [
+      'crystal-ball-daily-limit.spec.ts',
+      'crystal-ball-follow-up-outage.spec.ts',
+      'crystal-ball-greeting.spec.ts',
+      'crystal-ball-interactions.spec.ts',
+      'lucky-reveal-selection.spec.ts',
+      'security-headers.spec.ts',
+    ];
+    for (const project of mobile) {
+      const ignored = (project.testIgnore ?? []).map((pattern) =>
+        String(pattern).replace(/^\*\*\//, ''),
+      );
+      expect(ignored.sort()).toEqual(expected);
+    }
+
+    for (const spec of expected) {
+      const source = fs.readFileSync(new URL(`../tests/visual/${spec}`, import.meta.url), 'utf8');
+      expect(source, spec).not.toMatch(/page\.setViewportSize|testInfo\.project\.name/);
+      expect(source, spec).not.toMatch(/test\.use\(\{\s*viewport/);
+    }
+  });
+
   it('inherits the standard test directory, web server and projects', () => {
     expect(swiftshaderConfig.testDir).toBe(standardConfig.testDir);
     expect(swiftshaderConfig.webServer).toEqual(standardConfig.webServer);

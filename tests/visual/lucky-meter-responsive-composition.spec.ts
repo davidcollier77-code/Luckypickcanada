@@ -1,0 +1,245 @@
+import { expect, test } from '@playwright/test';
+import {
+  SEASONS,
+  SEASON_DATES,
+  STORAGE_KEY,
+  buildState,
+  pinNoon,
+  seasonColour,
+  seed,
+  startReveal,
+} from './helpers/lucky-meter-state';
+
+/**
+ * Daily Resonance composition coverage: every measured viewport (desktop,
+ * tablet, landscape phone, 320 px and the common phone widths) plus the opt-in
+ * visual-evidence capture.
+ *
+ * Each test sets its own viewport with `page.setViewportSize`, so this file is a
+ * layout suite in its own right and does not depend on the cinematic suite.
+ */
+test.describe('production responsive composition', () => {
+  test('desktop finished state keeps both destinations on the instrument', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await pinNoon(page);
+    await seed(page, buildState({ tierId: 'high', started: true }));
+
+    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.lucky-meter-content')).toHaveCSS('flex-direction', 'column');
+
+    const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
+    const colour = await page.getByTestId('lucky-colour-panel').boundingBox();
+    const number = await page.getByTestId('lucky-number-panel').boundingBox();
+    expect(stage).not.toBeNull();
+    expect(colour).not.toBeNull();
+    expect(number).not.toBeNull();
+    // The plaque is its own destination beside the bowl, never stacked under it,
+    // and both readings stay inside the viewport.
+    expect(number!.x).toBeGreaterThan(colour!.x + colour!.width);
+    expect(number!.x + number!.width).toBeLessThanOrEqual(1440);
+    expect(colour!.x).toBeGreaterThanOrEqual(0);
+    expect(colour!.y + colour!.height).toBeLessThanOrEqual(900);
+    expect(number!.y + number!.height).toBeLessThanOrEqual(900);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+  });
+
+  test('tablet finished state keeps one readable column without overflow', async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await pinNoon(page);
+    await seed(page, buildState({ tierId: 'high', started: true }));
+
+    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.lucky-meter-content')).toHaveCSS('flex-direction', 'column');
+
+    const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
+    const colour = await page.getByTestId('lucky-colour-panel').boundingBox();
+    const number = await page.getByTestId('lucky-number-panel').boundingBox();
+    expect(stage).not.toBeNull();
+    expect(stage!.width).toBeGreaterThanOrEqual(400);
+    expect(number!.x).toBeGreaterThan(colour!.x + colour!.width);
+    expect(colour!.y + colour!.height).toBeLessThanOrEqual(1180);
+    expect(number!.y + number!.height).toBeLessThanOrEqual(1180);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(820);
+  });
+
+  test('landscape phone keeps both destinations inside the short viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await pinNoon(page);
+    await seed(page, buildState({ tierId: 'high', started: true }));
+
+    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.lucky-meter-content')).toHaveCSS('flex-direction', 'column');
+
+    const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
+    const colour = await page.getByTestId('lucky-colour-panel').boundingBox();
+    const number = await page.getByTestId('lucky-number-panel').boundingBox();
+    expect(stage).not.toBeNull();
+    expect(colour).not.toBeNull();
+    expect(number).not.toBeNull();
+    // Both readings are reachable without scrolling: the colour and the number
+    // sit inside the 390 px viewport, the instrument itself ends above the fold,
+    // and the two destinations stay side by side rather than stacked.
+    expect(colour!.y).toBeGreaterThanOrEqual(0);
+    expect(number!.y).toBeGreaterThanOrEqual(0);
+    expect(colour!.y + colour!.height).toBeLessThanOrEqual(390);
+    expect(number!.y + number!.height).toBeLessThanOrEqual(390);
+    expect(stage!.y + stage!.height).toBeLessThanOrEqual(390);
+    expect(number!.x).toBeGreaterThan(colour!.x + colour!.width);
+    expect(colour!.x).toBeGreaterThanOrEqual(stage!.x);
+    expect(number!.x + number!.width).toBeLessThanOrEqual(stage!.x + stage!.width);
+    expect(colour!.y).toBeGreaterThanOrEqual(stage!.y);
+    expect(stage!.width).toBeLessThanOrEqual(844);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(844);
+  });
+
+  test('320 px phone stacks the instrument without clipping or overlap', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await pinNoon(page);
+    await seed(page, buildState({ tierId: 'high', started: true }));
+
+    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.lucky-meter-content')).toHaveCSS('flex-direction', 'column');
+    // The Spark is part of the finished dock; wait for it before measuring.
+    await expect(page.getByTestId('lucky-spark-finale')).toBeVisible({ timeout: 20_000 });
+
+    const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
+    const colour = await page.getByTestId('lucky-colour-panel').boundingBox();
+    const number = await page.getByTestId('lucky-number-panel').boundingBox();
+    const dock = await page.getByTestId('lucky-meter-dock').boundingBox();
+    const spark = await page.getByTestId('lucky-spark-finale').boundingBox();
+    expect(stage).not.toBeNull();
+    expect(dock).not.toBeNull();
+    expect(spark).not.toBeNull();
+    expect(number!.x).toBeGreaterThan(colour!.x + colour!.width);
+    expect(stage!.x).toBeGreaterThanOrEqual(0);
+    expect(stage!.x + stage!.width).toBeLessThanOrEqual(320);
+    // The corner controls stop above the Spark, and the Spark above the meter.
+    expect(spark!.y).toBeGreaterThanOrEqual(dock!.y + dock!.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
+
+  for (const viewport of [
+    { width: 360, height: 640 },
+    { width: 390, height: 844 },
+    { width: 412, height: 915 },
+    { width: 430, height: 932 },
+  ]) {
+    test(`${viewport.width} px phone keeps both destinations inside the viewport`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await pinNoon(page);
+      await seed(page, buildState({ tierId: 'high', started: true }));
+
+      await expect(page.getByTestId('lucky-meter-home')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('.lucky-meter-content')).toHaveCSS('flex-direction', 'column');
+
+      const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
+      const colour = await page.getByTestId('lucky-colour-panel').boundingBox();
+      const number = await page.getByTestId('lucky-number-panel').boundingBox();
+      expect(stage).not.toBeNull();
+      expect(number!.x).toBeGreaterThan(colour!.x + colour!.width);
+      expect(number!.y + number!.height).toBeLessThanOrEqual(viewport.height);
+      expect(colour!.y + colour!.height).toBeLessThanOrEqual(viewport.height);
+      expect(stage!.x).toBeGreaterThanOrEqual(0);
+      expect(stage!.x + stage!.width).toBeLessThanOrEqual(viewport.width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+        viewport.width,
+      );
+    });
+  }
+});
+
+test.describe('Daily Resonance visual evidence', () => {
+  // Opt-in only. Set LUCKY_METER_CAPTURE=1 to refresh the before/after pack.
+  test.skip(
+    process.env.LUCKY_METER_CAPTURE !== '1',
+    'Set LUCKY_METER_CAPTURE=1 to write visual evidence screenshots.',
+  );
+
+  test('captures the arrival and each seasonal result', async ({ page }, testInfo) => {
+    // Four complete seasonal rituals run in one capture; each is close to a
+    // minute, so the default timeout cannot cover the set. This is a fixed
+    // capture budget, not untrusted input.
+ test.setTimeout(330_000);
+    const directory = 'artifacts/lucky-meter-dimensional-20261123/after';
+    const prefix = testInfo.project.name;
+
+    await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('lucky-meter-start')).toHaveAttribute('data-ready', 'true', {
+      timeout: 12_000,
+    });
+    await page.screenshot({ path: `${directory}/${prefix}-welcome.png` });
+
+    for (const season of SEASONS) {
+      const colour = seasonColour(season, 6);
+      const dateKey = SEASON_DATES[season].slice(0, 10);
+      await page.clock.setFixedTime(new Date(SEASON_DATES[season]));
+      await page.addInitScript(
+        ([key, value]) => window.localStorage.setItem(key, value),
+        [
+          STORAGE_KEY,
+          JSON.stringify(
+            buildState({ tierId: 'medium', season, colour, started: true, dateKey }),
+          ),
+        ],
+      );
+      await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(page.getByTestId('lucky-spark-finale')).toHaveAttribute(
+        'data-state',
+        'written',
+      );
+      await expect(page.getByTestId('lucky-colour-panel')).toContainText(colour.hex);
+      await page.screenshot({ path: `${directory}/${prefix}-${season}.png` });
+    }
+  });
+
+  test('captures the dimensional meter beats', async ({ page }, testInfo) => {
+    test.slow();
+    const directory = 'artifacts/lucky-meter-dimensional-20261123';
+    const prefix = testInfo.project.name;
+
+    await pinNoon(page);
+    await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('lucky-meter-start')).toHaveAttribute('data-ready', 'true', {
+      timeout: 30_000,
+    });
+    await page.screenshot({ path: `${directory}/${prefix}-arrival.png` });
+
+    await startReveal(page);
+
+    await page.waitForFunction(
+      () => {
+        const vessel = document.querySelector('[data-testid="lucky-colour-panel"]');
+        return (
+          vessel?.getAttribute('data-vessel-phase') === 'filling' &&
+          Number(vessel.getAttribute('data-vessel-fill') ?? 0) >= 0.35
+        );
+      },
+      null,
+      { timeout: 30_000 },
+    );
+    await page.screenshot({ path: `${directory}/${prefix}-fill.png` });
+
+    await page.waitForFunction(
+      () => {
+        const vessel = document.querySelector('[data-testid="lucky-colour-panel"]');
+        const ring = document.querySelector('[data-testid="lucky-meter-ring"]');
+        const reveal = Number(ring?.getAttribute('data-number-reveal') ?? 0);
+        return (
+          vessel?.getAttribute('data-vessel-phase') === 'transferring' &&
+          reveal > 0.25 &&
+          reveal < 0.95
+        );
+      },
+      null,
+      { timeout: 30_000 },
+    );
+    await page.screenshot({ path: `${directory}/${prefix}-transfer.png` });
+
+    await expect(page.getByTestId('lucky-meter-dock')).toBeVisible({ timeout: 90_000 });
+    // The clock chip lands with the Spark's final line, a few seconds after
+    // the dock itself; the capture waits for that beat instead of racing it.
+    await expect(page.getByTestId('lucky-meter-countdown')).toBeVisible({ timeout: 60_000 });
+    await page.screenshot({ path: `${directory}/${prefix}-dock.png` });
+  });
+});

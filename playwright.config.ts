@@ -51,6 +51,25 @@ function configureChromiumRuntime() {
 configureChromiumRuntime();
 configurePlaywrightFonts();
 
+/**
+ * Specs that assert state, storage or HTTP contracts and never read a layout:
+ * they set no viewport and reference neither `viewport` nor
+ * `testInfo.project.name`. Running them once per project repeated identical work
+ * three times — 473 s of the committed per-shard weights — so the two mobile
+ * projects ignore them by path and the desktop project remains their single run.
+ * Layout coverage for the meter lives in
+ * `lucky-meter-responsive-composition.spec.ts`, and the homepage matrix stays in
+ * `homepage.spec.ts`; both set their own viewports and still run everywhere.
+ */
+export const VIEWPORT_INDEPENDENT_SPECS = [
+  '**/security-headers.spec.ts',
+  '**/crystal-ball-daily-limit.spec.ts',
+  '**/crystal-ball-follow-up-outage.spec.ts',
+  '**/crystal-ball-greeting.spec.ts',
+  '**/crystal-ball-interactions.spec.ts',
+  '**/lucky-reveal-selection.spec.ts',
+];
+
 const PORT = 3000;
 
 export default defineConfig({
@@ -81,8 +100,16 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } },
-    { name: 'mobile-390', use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true } },
-    { name: 'mobile-412', use: { browserName: 'chromium', viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true } },
+    {
+      name: 'mobile-390',
+      use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
+      testIgnore: VIEWPORT_INDEPENDENT_SPECS,
+    },
+    {
+      name: 'mobile-412',
+      use: { browserName: 'chromium', viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
+      testIgnore: VIEWPORT_INDEPENDENT_SPECS,
+    },
   ],
   webServer: {
     command: `pnpm dev --hostname 127.0.0.1 --port ${PORT}`,
