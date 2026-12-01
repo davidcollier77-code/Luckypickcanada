@@ -2,7 +2,7 @@
 
 **Feature**: 250-remove-devskim-scanner
 **Date**: 2026-12-01
-**Status**: implemented
+**Status**: implemented (amended 2026-12-01: CodeQL evidence moves into QA Checker)
 
 ## Problem
 
@@ -34,10 +34,11 @@ would report NOT RUN forever and block every pull request.
   category is removed from `pr_verification_report.py`, its tests,
   `PR_SUBMISSION.md`, `.github/pull_request_template.md` and the report
   workflow, and no remaining category is renamed or merged.
-- FR-005: the report workflow no longer fetches code-scanning alerts, no longer
-  passes `--alerts`, and drops the now-unused `security-events: read`
-  permission. CodeQL remains active through GitHub's default setup and its
-  alerts are reviewed in the Security tab.
+- FR-005: the report workflow keeps fetching open code-scanning alerts, keeps
+  passing `--alerts` and keeps `security-events: read`, because the DevSkim
+  category's alert accounting is transferred to QA Checker as supporting
+  security evidence rather than dropped (amendment below). CodeQL remains
+  active through GitHub's default setup.
 - FR-006: every `DevSkim: ignore DS…` marker and every prose reference to the
   scanner is removed from application code, components, tests and helper
   scripts without changing executable behaviour.
@@ -78,10 +79,49 @@ would report NOT RUN forever and block every pull request.
   `artifacts/`) that mention the scanner.
 - Any change to `AGENTS.md`, dependencies, the lockfile or deployment settings.
 
+## Amendment 1 — the six-category contract keeps CodeQL visible
+
+Date: 2026-12-01. The initial implementation removed the DevSkim category's
+code-scanning alert accounting along with the category. That lost CodeQL
+visibility, so the alert accounting is transferred into QA Checker instead.
+
+- FR-010: the consolidated report publishes exactly six categories, in this
+  order: QA Checker, PR Scope Verification, Protected File Changes, Verification
+  Integrity, Governance and Workflow Verification, Dependency Health &
+  Vulnerability Review. No seventh category is created and no other category is
+  renamed or merged.
+- FR-011: QA Checker reports CodeQL's security result as supporting evidence:
+  the `CodeQL` check run's conclusion on the exact current head and the open
+  code-scanning alerts for the pull request, with counts, severity breakdown and
+  the existing high/critical handling.
+- FR-012: CodeQL results are read from what the default setup actually
+  publishes. On this repository that is a check run named exactly `CodeQL`
+  owned by GitHub Advanced Security (verified: `success` with "No new alerts in
+  code changed by this pull request", and `failure` with "1 critical / 5 high"
+  on an earlier head). No workflow name or required check is invented, and
+  `CodeQL` is not added to any required-check list.
+- FR-013: the report cannot publish a clean CodeQL result before the evidence
+  exists. A missing, in-progress, cancelled, foreign-SHA or unreadable `CodeQL`
+  run, a missing or unreadable alert list, or a failed CodeQL run with no open
+  alert, is `WARNING` or `FAILED`, never a pass.
+- FR-014: every alert is attributed by its SARIF `tool.name` and counted once.
+  Only alerts whose tool is CodeQL are CodeQL findings; historical DevSkim
+  alerts that remain in the Security tab are reported as another scanner and are
+  never relabelled, counted or judged as CodeQL.
+- FR-015: the other five categories keep their existing responsibilities,
+  pass/fail rules, protected-file authorization, scope declarations, approval
+  digests, governance evidence, dependency-advisory attribution and the weekly
+  Dependabot arrangement unchanged, and the report stays bound to the exact
+  current head SHA.
+
 ## Limitations
 
-- Code-scanning alerts are no longer summarised by the pull request report. The
-  Security tab remains the place to review CodeQL results, and this is a
-  deliberate consequence of removing the category that owned that accounting.
+- CodeQL's own check run may finish after the report's bounded wait. The report
+  then publishes QA Checker as `WARNING` with the reason instead of guessing,
+  and a later refresh updates it; this is fail-closed by design.
+- Historical DevSkim alerts may remain in the Security tab. They are attributed
+  to DevSkim, never to CodeQL, and this task does not dismiss or delete them.
+- The ChatGPT Library startup instructions describe a separate seven-category
+  contract. They are outside this repository and need a separate owner update.
 - PR-triggered checks for this change can only be observed after the pull
   request is opened.

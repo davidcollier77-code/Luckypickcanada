@@ -24,7 +24,7 @@ const CATEGORY_NAMES = [
 ];
 
 describe('consolidated PR verification report', () => {
-  it('publishes exactly the seven top-level checker categories', () => {
+  it('publishes exactly the six top-level checker categories', () => {
     for (const name of CATEGORY_NAMES) {
       expect(reportScript).toContain(`"${name}"`);
     }

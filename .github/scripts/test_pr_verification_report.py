@@ -144,8 +144,12 @@ def evidence(**overrides):
         "files": file_records(),
         "comments": [],
         "owner": OWNER,
-        "check_runs": all_supporting(),
+        # CodeQL's default-setup analysis check run plus an empty open-alert list
+        # is the clean security baseline. CodeQL evidence is reported inside the
+        # QA Checker category, never as a category of its own.
+        "check_runs": all_supporting() + [check("CodeQL", "success")],
         "verification": verification(),
+        "alerts": [],
         "dependabot_alerts": [],
     }
     value.update(overrides)
@@ -239,6 +243,7 @@ class CategoryContractTests(unittest.TestCase):
         ]
         runs = [
             check("Application Verification", "success"),
+            check("CodeQL", "success"),
         ]
         result = report.build_report(
             evidence(
@@ -573,6 +578,123 @@ def scan_alert(tool, severity="high", path="app/lib/pick.js", line=12):
         "rule": {"id": "rule/x", "severity": severity},
         "most_recent_instance": {"location": {"path": path, "start_line": line}},
     }
+
+
+class CodeQLSecurityEvidenceTests(unittest.TestCase):
+    """CodeQL evidence is supporting evidence owned by the QA Checker category."""
+
+    def qa(self, **overrides):
+        return category(report.build_report(evidence(**overrides)), "qa-checker")
+
+    def test_six_categories_in_order_with_no_devskim_category(self):
+        result = report.build_report(evidence())
+        self.assertEqual(
+            [item["id"] for item in result["categories"]],
+            [
+                "qa-checker",
+                "pr-scope",
+                "protected-files",
+                "verification-integrity",
+                "governance",
+                "dependency-health",
+            ],
+        )
+        self.assertEqual([name for _key, name in report.CATEGORIES], [
+            "QA Checker",
+            "PR Scope Verification",
+            "Protected File Changes",
+            "Verification Integrity",
+            "Governance and Workflow Verification",
+            "Dependency Health & Vulnerability Review",
+        ])
+        self.assertNotIn("devskim", [item["id"] for item in result["categories"]])
+        self.assertNotIn("DevSkim", json.dumps(result))
+
+    def test_codeql_alerts_are_visible_inside_qa_checker(self):
+        alerts = [scan_alert("CodeQL", severity="medium", path="app/lib/queue.js")]
+        result = self.qa(alerts=alerts)
+        details = "\n".join(result["details"])
+        self.assertIn("attributed to CodeQL", details)
+        self.assertIn("medium: 1", details)
+        self.assertEqual(result["status"], "WARNING")
+        self.assertNotIn("DevSkim", report.render_comment(report.build_report(evidence(alerts=alerts))))
+
+    def test_high_or_critical_codeql_alert_fails_qa_checker(self):
+        result = self.qa(alerts=[scan_alert("CodeQL", severity="critical")])
+        self.assertEqual(result["status"], "FAILED")
+        self.assertTrue(any("critical CodeQL alert" in item for item in result["attention"]))
+
+    def test_each_codeql_alert_is_counted_once(self):
+        alert = scan_alert("CodeQL", severity="medium")
+        alert["number"] = 7
+        result = self.qa(alerts=[alert, dict(alert)])
+        self.assertIn("1 open alert(s) attributed to CodeQL", "\n".join(result["details"]))
+
+    def test_historical_devskim_alerts_are_never_codeql_findings(self):
+        alerts = [
+            scan_alert("DevSkim", severity="critical"),
+            scan_alert("CodeQL", severity="medium"),
+        ]
+        result = self.qa(alerts=alerts)
+        details = "\n".join(result["details"])
+        self.assertIn("1 open alert(s) attributed to CodeQL", details)
+        self.assertIn("DevSkim: critical: 1", details)
+        # The historical DevSkim critical alert must not fail QA as a CodeQL one.
+        self.assertEqual(result["status"], "WARNING")
+
+    def test_unreadable_alert_list_is_never_a_clean_result(self):
+        result = self.qa(alerts={"message": "the code-scanning alerts could not be read"})
+        self.assertNotEqual(result["status"], "PASSED")
+        self.assertTrue(any("could not be read" in item for item in result["details"]))
+
+    def test_missing_alert_evidence_is_never_a_clean_result(self):
+        result = self.qa(alerts=None)
+        self.assertNotEqual(result["status"], "PASSED")
+        self.assertTrue(
+            any("no open code-scanning alert list was supplied" in item for item in result["details"])
+        )
+
+    def test_clean_result_waits_for_a_completed_codeql_run_on_the_current_head(self):
+        pending = all_supporting() + [check("CodeQL", None, status="in_progress")]
+        result = self.qa(check_runs=pending)
+        self.assertNotEqual(result["status"], "PASSED")
+        self.assertTrue(any("has not completed" in item for item in result["details"]))
+
+        earlier = all_supporting() + [check("CodeQL", "success", sha=EARLIER)]
+        result = self.qa(check_runs=earlier)
+        self.assertNotEqual(result["status"], "PASSED")
+        self.assertTrue(
+            any(
+                "no completed `CodeQL` check run attached to this head" in item
+                for item in result["details"]
+            )
+        )
+
+    def test_failed_codeql_run_without_open_alerts_is_not_a_pass(self):
+        runs = all_supporting() + [check("CodeQL", "failure")]
+        result = self.qa(check_runs=runs)
+        self.assertEqual(result["status"], "FAILED")
+
+    def test_clean_codeql_evidence_passes(self):
+        result = self.qa()
+        self.assertEqual(result["status"], "PASSED")
+        self.assertTrue(
+            any("0 open alert(s) attributed to CodeQL" in item for item in result["details"])
+        )
+
+    def test_report_stays_bound_to_the_exact_current_head(self):
+        result = report.build_report(evidence())
+        self.assertEqual(result["head_sha"], HEAD)
+
+    def test_devskim_check_is_not_a_required_check(self):
+        text = open(
+            os.path.join(
+                os.path.dirname(__file__), "verify_pr_verification_status.py"
+            ),
+            encoding="utf-8",
+        ).read()
+        self.assertNotIn("DevSkim", text)
+        self.assertNotIn("devskim", text.lower())
 
 
 def advisory(name, severity="high", state="open", patched=None):
@@ -1867,6 +1989,7 @@ class WorkflowContractTests(unittest.TestCase):
                 ("comments.json", []),
                 ("checks.json", {"check_runs": evidence()["check_runs"]}),
                 ("verification.json", verification()),
+                ("alerts.json", []),
                 ("dependency-alerts.json", []),
             ):
                 paths[name] = os.path.join(folder, name)
@@ -1886,6 +2009,8 @@ class WorkflowContractTests(unittest.TestCase):
                     paths["checks.json"],
                     "--verification",
                     paths["verification.json"],
+                    "--alerts",
+                    paths["alerts.json"],
                     "--dependency-alerts",
                     paths["dependency-alerts.json"],
                     "--owner",

@@ -2,16 +2,17 @@ name: PR Verification Report
 
 # Publishes ONE consolidated report with exactly six checker categories:
 #   1. QA Checker
-#   3. PR Scope Verification
-#   4. Protected File Changes
-#   5. Verification Integrity
-#   6. Governance and Workflow Verification
-#   7. Dependency Health & Vulnerability Review
+#   2. PR Scope Verification
+#   3. Protected File Changes
+#   4. Verification Integrity
+#   5. Governance and Workflow Verification
+#   6. Dependency Health & Vulnerability Review
 #
 # The report is updated in place (one sticky comment) and always describes the
 # current pull request HEAD. Supporting results keep their detailed findings:
 # changed-code review, test quality, performance, the full unit suite, the
-# TypeScript check, the production build and both Playwright shards.
+# TypeScript check, the production build, both Playwright shards and CodeQL's
+# code-scanning evidence, which is reported inside QA Checker.
 #
 # pull_request_target, issue_comment and workflow_run only: the pull request's
 # code is never checked out or executed. Only the trusted base branch is checked
@@ -39,7 +40,10 @@ permissions:
   pull-requests: write
   issues: read
   checks: read
-  # The seventh category reads Dependabot alerts, so this separate read-only
+  # QA Checker reads open code-scanning alerts (CodeQL) through this separate
+  # read-only permission.
+  security-events: read
+  # The sixth category reads Dependabot alerts, so this separate read-only
   # permission is required.
   vulnerability-alerts: read
 
@@ -181,7 +185,20 @@ jobs:
           gh api --paginate --slurp \
             "repos/${REPOSITORY}/commits/${head_sha}/check-runs?per_page=100&filter=all" \
             | jq '[.[].check_runs[]]' > "$RUNNER_TEMP/checks.json"
-          # Dependency advisories feed the seventh category. They come from the
+          # CodeQL's per-alert detail feeds QA Checker's security evidence. The
+          # CodeQL default setup publishes its own `CodeQL` check run; this list is
+          # the only source of per-alert severity and tool attribution. An unreadable
+          # list is written as a message so the report fails closed instead of
+          # claiming a clean result.
+          if ! gh api --paginate --slurp \
+            "repos/${REPOSITORY}/code-scanning/alerts?pr=${PR_NUMBER}&state=open&per_page=100" \
+            2> "$RUNNER_TEMP/alerts.err" \
+            | jq 'add // []' > "$RUNNER_TEMP/alerts.json"; then
+            printf '{"message": "the code-scanning alerts could not be read"}\n' \
+              > "$RUNNER_TEMP/alerts.json"
+            cat "$RUNNER_TEMP/alerts.err" >&2 || true
+          fi
+          # Dependency advisories feed the sixth category. They come from the
           # advisory database, not from a Dependabot update run, so the review
           # works whether or not Dependabot has opened a pull request.
           if ! gh api --paginate --slurp \
@@ -256,6 +273,7 @@ jobs:
             --commits "$RUNNER_TEMP/commits.json" \
             --checks "$RUNNER_TEMP/checks.json" \
             --verification "$RUNNER_TEMP/verification.json" \
+            --alerts "$RUNNER_TEMP/alerts.json" \
             --dependency-alerts "$RUNNER_TEMP/dependency-alerts.json" \
             --owner "$OWNER" \
             --comment "$RUNNER_TEMP/comment.md" \

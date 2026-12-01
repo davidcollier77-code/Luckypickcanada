@@ -75,7 +75,7 @@ describe('trusted applicability recomputation', () => {
     expect(reportScript).toContain('row.get("applicable") is not False');
     expect(reportScript).toContain('conditional_required');
     // The individual skip is never a category status, so the fixed four
-    // statuses and seven categories are unchanged.
+    // statuses and six categories are unchanged.
     expect(reportScript).not.toContain('BLOCKED =');
   });
 });

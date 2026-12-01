@@ -18,11 +18,11 @@
 
 - [x] T004 Remove `DevSkim scan and Security upload` from `REQUIRED_CHECKS`.
 - [x] T005 Remove the DevSkim category from `pr_verification_report.py`,
-      including `DEVSKIM_CHECK`, `devskim_category`, `_alert_scanner`,
-      `--alerts` and the `main()` evidence block.
-- [x] T006 Drop the alert fetch, the `--alerts` argument, the `DevSkim`
-      `workflow_run` entry and `security-events: read` from
-      `pr-verification-report.yml`.
+      including `DEVSKIM_CHECK` and `devskim_category`, and keep the
+      code-scanning alert plumbing for the QA Checker transfer (T017).
+- [x] T006 Remove the `DevSkim` `workflow_run` entry from
+      `pr-verification-report.yml`; keep the alert fetch, the `--alerts`
+      argument and `security-events: read` for the QA Checker transfer (T018).
 - [x] T007 Renumber the category list, the table and the handoff checklist in
       `PR_SUBMISSION.md` to six categories, and record the CodeQL consequence.
 - [x] T008 Update `.github/pull_request_template.md`, `README.md`,
@@ -53,3 +53,29 @@
 - [x] T016 `git grep -i devskim` shows no live configuration or source
       reference; historical `specs/`, `.specify/features/` and `artifacts/`
       records are declared as intentionally retained.
+
+## Phase 5 — Amendment: CodeQL evidence inside QA Checker
+
+- [x] T017 Establish empirically how CodeQL default setup publishes PR results:
+      check run named `CodeQL`, app GitHub Advanced Security, on the PR head;
+      alerts from the open code-scanning alert list with SARIF tool attribution.
+      No workflow name or required check is invented.
+- [x] T018 Restore the alert fetch, `--alerts` argument and
+      `security-events: read` in `pr-verification-report.yml`, renumbered to QA
+      Checker, and renumber the workflow's category header to 1–6.
+- [x] T019 Add `codeql_security_evidence()` to `pr_verification_report.py` and
+      report it inside QA Checker: check-run conclusion on the exact head, open
+      alert counts, severity breakdown, single counting, per-scanner
+      attribution, high/critical → FAILED, and fail-closed on missing,
+      incomplete or unreadable evidence.
+- [x] T020 Update `PR_SUBMISSION.md` and `.github/pull_request_template.md` so
+      the six-category table and CodeQL paragraph describe the QA Checker
+      ownership instead of the Security-tab-only consequence.
+- [x] T021 Add `CodeQLSecurityEvidenceTests` proving six categories in order, no
+      DevSkim category or required check, CodeQL evidence under QA Checker,
+      single counting, DevSkim alerts never treated as CodeQL, high/critical
+      handling, fail-closed evidence, five unchanged categories and exact-head
+      binding.
+- [x] T022 Run the Python checker suites, the focused Vitest suites, the Spec
+      Kit self-test and `./freebuff-verify.sh`, including the 495 MiB build
+      gate.

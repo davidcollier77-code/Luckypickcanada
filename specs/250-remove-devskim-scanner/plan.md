@@ -19,9 +19,18 @@ becomes either dead code or a permanent NOT RUN.
   would fail `Verification Integrity` for a check that can never run.
 - **Report goes from seven categories to six.** The DevSkim category owned
   scanning, suppression, SARIF handling and the code-scanning alert accounting.
-  With the scanner gone the category has no subject; the alert accounting goes
-  with it rather than being moved into an unrelated category, because a new
-  category would change the documented contract in a different way.
+  With the scanner gone the category has no subject. Its CodeQL-specific alert
+  accounting is transferred into QA Checker as supporting security evidence,
+  because dropping it would silently lose CodeQL visibility and adding a
+  seventh security category would contradict the requested six-category
+  contract.
+- **Read CodeQL from what it actually publishes.** GitHub's code-scanning
+  default setup has no workflow file here; it publishes a check run named
+  `CodeQL` from GitHub Advanced Security on the PR head (empirically confirmed
+  on this repository). The per-alert detail comes from the open code-scanning
+  alert list. Both are required before a clean result is allowed, so the report
+  never claims a clean CodeQL result before the evidence exists. `CodeQL` is
+  never added to the required-check list.
 - **`PR_SUBMISSION.md` is a governance file.** Its category list, its table and
   its handoff checklist are updated to six categories, so the change is declared
   under `governance_changes` and needs the owner's `/approve-governance` digest.
