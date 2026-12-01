@@ -1,4 +1,4 @@
-# Active Context — DevSkim false-positive alert disposition (Spec 248, 2026-11-30)
+# Active Context — DevSkim false-positive alert disposition (Spec 249, 2026-11-30)
 
 ## Current Task — Clear five verified historical DevSkim ledger entries without weakening detection
 

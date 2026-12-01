@@ -1,4 +1,4 @@
-## 2026-11-30 — DevSkim false-positive alert disposition (Spec 248)
+## 2026-11-30 — DevSkim false-positive alert disposition (Spec 249)
 
 - Verified that the four historical DS173237 rows pointed to synthetic fixture literals already removed from `scripts/test-refresh-docs.js`; the subsequent main-branch report update added no new DS173237 rows.
 - Verified that the remaining DS172411 finding is a callable local timer with a numeric `Date.now()`-derived delay and no request/string input. Moved its existing DevSkim directive to the documented end-of-line position on the flagged source line; executable code is unchanged.
