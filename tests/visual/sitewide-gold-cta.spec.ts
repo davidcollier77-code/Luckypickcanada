@@ -13,6 +13,14 @@ const GOLD = '.gold-3d-btn';
 const EDGE = 'rgb(138, 85, 12)';
 const MAIN_GOLD = 'rgb(220, 174, 78)';
 
+// Declared-state assertions below read a computed style on a freshly loaded page.
+// A single `evaluate` sample can run before that page has painted its stylesheet;
+// on a saturated shard it returned an empty `backgroundImage` twice in a row, so
+// these use `toHaveCSS`, which retries the same value instead of sampling once.
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const GOLD_RAMP = new RegExp(escapeRegExp(MAIN_GOLD));
+const RAISED_EDGE = new RegExp(`${escapeRegExp(EDGE)} 0px 3px 0px`);
+
 // Assigned leading emoji per homepage CTA, in DOM order.
 const HOMEPAGE_EMOJI = ['✨', '♠', '🔮', '🍀', '🎁', '❤️', '💡', 'ℹ️'];
 
@@ -175,8 +183,7 @@ test.describe('Site-wide gold CTA', () => {
     await expect(shareStory).toBeVisible();
     await expect(shareStory.locator('.gold-cta-emoji')).toHaveText('✍️');
 
-    const edge = await viewStories.evaluate((el) => getComputedStyle(el).boxShadow);
-    expect(edge).toContain(`${EDGE} 0px 3px 0px`);
+    await expect(viewStories).toHaveCSS('box-shadow', RAISED_EDGE);
 
     await capture(page, 'sitewide-gold-map', testInfo);
   });
@@ -188,14 +195,14 @@ test.describe('Site-wide gold CTA', () => {
     const resonance = page.locator('button.gold-3d-btn:has-text("Start My Lucky Meter")').first();
     await expect(resonance).toBeVisible({ timeout: 30_000 });
     await expect(resonance.locator('.gold-cta-emoji')).toHaveText('✨');
-    expect(await resonance.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain(MAIN_GOLD);
+    await expect(resonance).toHaveCSS('background-image', GOLD_RAMP);
     await capture(page, 'sitewide-gold-lucky-meter', testInfo);
 
     await page.goto('/reveal', { waitUntil: 'domcontentloaded', timeout: 60_000 });
     const reveal = page.locator('button.gold-3d-btn:has-text("Reveal Today")').first();
     if (await reveal.count()) {
       await expect(reveal.locator('.gold-cta-emoji')).toHaveText('♠');
-      expect(await reveal.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain(MAIN_GOLD);
+      await expect(reveal).toHaveCSS('background-image', GOLD_RAMP);
       await capture(page, 'sitewide-gold-card-reveal', testInfo);
     }
   });
@@ -206,12 +213,8 @@ test.describe('Site-wide gold CTA', () => {
     const seek = page.locator('button.gold-3d-btn').first();
     await expect(seek).toBeVisible({ timeout: 30_000 });
     await expect(seek.locator('.gold-cta-emoji')).toHaveText('🔮');
-    const seekStyle = await seek.evaluate((el) => {
-      const s = getComputedStyle(el);
-      return { bg: s.backgroundImage, shadow: s.boxShadow };
-    });
-    expect(seekStyle.bg).toContain(MAIN_GOLD);
-    expect(seekStyle.shadow).toContain(`${EDGE} 0px 3px 0px`);
+    await expect(seek).toHaveCSS('background-image', GOLD_RAMP);
+    await expect(seek).toHaveCSS('box-shadow', RAISED_EDGE);
     await capture(page, 'sitewide-gold-crystal-ball', testInfo);
   });
 
@@ -226,16 +229,8 @@ test.describe('Site-wide gold CTA', () => {
     await expect(backHome.locator('.gold-cta-emoji')).toHaveText('🏠');
     await expect(backHome.locator('.gold-cta-emoji')).toHaveAttribute('aria-hidden', 'true');
 
-    const style = await backHome.evaluate((el) => {
-      const computed = getComputedStyle(el);
-      return {
-        backgroundImage: computed.backgroundImage,
-        boxShadow: computed.boxShadow,
-        color: computed.color,
-      };
-    });
-    expect(style.backgroundImage).toContain(MAIN_GOLD);
-    expect(style.boxShadow).toContain(`${EDGE} 0px 3px 0px`);
-    expect(style.color).toBe('rgb(28, 18, 0)');
+    await expect(backHome).toHaveCSS('background-image', GOLD_RAMP);
+    await expect(backHome).toHaveCSS('box-shadow', RAISED_EDGE);
+    await expect(backHome).toHaveCSS('color', 'rgb(28, 18, 0)');
   });
 });

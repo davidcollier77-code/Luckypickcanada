@@ -2,9 +2,10 @@
   "version": 1,
   "shards": 2,
   "generated_from": [
-    "Visual QA run 45076917637, shards 1-2 (2026-11-22; sitewide-gold-cta sample from shard 1)"
+    "Visual QA run 45076917637, shards 1-2 (2026-11-22; sitewide-gold-cta sample from shard 1)",
+    "Visual QA run 46726886715 of PR #2096: shard 1 attempt 2 (green) and shard 2 attempt 1, per-file durations summed across the projects each spec now runs in (2026-12-01)"
   ],
-  "note": "Weights are per-spec durations from a Visual QA run, summed across the three projects. Refresh with .github/scripts/update-playwright-shard-plan.mjs from the run timings artifacts. The shard-2 sample for sitewide-gold-cta was excluded because the pre-fix substring filter also ran it there. The three lucky-meter entries are ESTIMATES that divide the measured 1092610 ms of the former single spec across the three files it was split into; refresh them from the first run that produces per-file timings.",
+  "note": "Weights are per-spec durations from a Visual QA run, summed across the projects that spec runs in. Refresh with .github/scripts/update-playwright-shard-plan.mjs from the run timings artifacts. The shard-2 sample for sitewide-gold-cta was excluded because the pre-fix substring filter also ran it there. The three lucky-meter entries are measured, not estimated: run 46726886715 reported 258.3+249.2+191.2 s for the cinematic file, 240.4+198.6+188.2 s for the stored-state file and 142.3+133.2+120.4 s for the composition file. The cinematic desktop duration includes one retry-pass, so that entry is an upper bound.",
   "weights_ms": {
     "crystal-ball-daily-limit.spec.ts": 174250,
     "crystal-ball-follow-up-outage.spec.ts": 36912,
@@ -14,9 +15,9 @@
     "gold-cta.spec.ts": 63023,
     "homepage-content-refresh.spec.ts": 146064,
     "homepage.spec.ts": 134998,
-    "lucky-meter-daily-resonance.spec.ts": 460000,
-    "lucky-meter-daily-resonance-resume.spec.ts": 390000,
-    "lucky-meter-responsive-composition.spec.ts": 242610,
+    "lucky-meter-daily-resonance.spec.ts": 698700,
+    "lucky-meter-daily-resonance-resume.spec.ts": 627200,
+    "lucky-meter-responsive-composition.spec.ts": 395900,
     "lucky-reveal-selection.spec.ts": 129593,
     "lucky-stories-pagination.spec.ts": 53599,
     "map-marker-interaction.spec.ts": 61088,

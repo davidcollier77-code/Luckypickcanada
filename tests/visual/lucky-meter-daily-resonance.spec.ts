@@ -329,7 +329,11 @@ test.describe('Daily Resonance storyboard', () => {
                 }
               ).__luckyMeterBeats?.some((beat) => beat.phase === 'settled') ?? false,
           ),
-        { timeout: 5_000 },
+        // The beats come from a rAF sampler, and a saturated runner starves
+        // rAF: five seconds timed out on both CI attempts while the sampler was
+        // still running. This is the file's standard fifteen-second budget, not
+        // a weaker assertion — the sampler keeps sampling until it sees the beat.
+        { timeout: 15_000 },
       )
       .toBe(true);
     const phases = await page.evaluate(

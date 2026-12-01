@@ -41,12 +41,24 @@ suites in `__tests__/playwright-smart-scheduling.test.js`, and the scoping regre
 - [X] T031 `PYTHONPATH=.github/scripts python3 -m unittest test_pr_verification_report`.
 - [X] T032 `pnpm exec tsc --noEmit`.
 - [X] T033 `bash scripts/verify-speckit-task.sh`.
-- [ ] T034 `./freebuff-verify.sh` and the production build-size measurement.
-- [ ] T035 Publish the PR body and open one regular, non-draft PR against `main`.
+- [X] T034 `./freebuff-verify.sh` and the production build-size measurement (build 450.78 MiB, below 495 MiB).
+- [X] T035 Publish the PR body and open one regular, non-draft PR against `main` (PR #2096).
+
+## Phase 5: Shard-1 load flake and measured weights (owner follow-up)
+
+- [X] T040 Diagnose the shard-1 failure from the run logs: one hard failure, `sitewide-gold-cta` Crystal Ball on
+      mobile-412, where a single `getComputedStyle` sample read an empty `background-image` twice, plus retry-only
+      passes in the cinematic storyboard and `crystal-ball-daily-limit`.
+- [X] T041 Replace every single-sample computed-style read in `sitewide-gold-cta.spec.ts` with `toHaveCSS`, which
+      retries the same value instead of sampling once (no assertion removed or loosened).
+- [X] T042 Give the storyboard's rAF-sampled `settled` beat the file's standard 15 s budget instead of 5 s, and
+      load the three countdown routes in `crystal-ball-daily-limit.spec.ts` one at a time so the dev server is not
+      asked to compile three routes at once.
+- [X] T043 Replace the three estimated lucky-meter weights with measured per-file durations from run 46726886715
+      (698 700 / 627 200 / 395 900 ms) and record the provenance in the plan file.
 
 ## Follow-ups (out of this scope)
 
-- Refresh the three estimated weights from the first run that produces per-file timings.
 - Consider scoping `lucky-meter-responsive-composition.spec.ts` to the desktop project: every test there calls
   `page.setViewportSize`, so the three projects repeat identical work for that file as well. It is deliberately left
   in all three projects here to keep this change inside the approved scope.
