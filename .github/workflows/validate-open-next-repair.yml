@@ -4,6 +4,12 @@ on:
   workflow_dispatch: {}
   pull_request:
   merge_group:
+  # Owner-only manual start for a pull request head that GitHub never
+  # scheduled. An automation-created pull request leaves its `pull_request`
+  # runs in the approval-required state, so no check runs exist at all; the
+  # authorization rules live in .github/scripts/resolve-run-checks-target.sh.
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: read
@@ -14,23 +20,63 @@ permissions:
 # the superseded run frees the runner for it. The validation steps themselves
 # are unchanged.
 concurrency:
-  group: validate-open-next-${{ github.event.pull_request.number || github.ref }}
+  group: validate-open-next-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Manual start for a pull request head that GitHub never scheduled. Emits
+  # empty outputs for every other event, so the jobs below keep the checkout
+  # they already had.
+  resolve:
+    name: Resolve /run-checks target
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      head_sha: ${{ steps.target.outputs.head_sha }}
+      pr_number: ${{ steps.target.outputs.pr_number }}
+      base_sha: ${{ steps.target.outputs.base_sha }}
+    steps:
+      # The resolver must always be the trusted repository script, never code
+      # from the revision about to be built.
+      - name: Checkout trusted base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Resolve and authorize the requested revision
+        id: target
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+          EVENT_NAME: ${{ github.event_name }}
+          IS_PULL_REQUEST: ${{ github.event.issue.pull_request != null }}
+          COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: bash .github/scripts/resolve-run-checks-target.sh
+
   # Build validation is expensive and can only be affected by committed build
   # inputs. This job classifies the change set and fails closed: a failed file
   # listing, an empty list or any path that is not positively established as
   # non-build requires the full build.
   changes:
     name: Detect build changes
+    needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       build_required: ${{ steps.classify.outputs.build_required }}
+      # Empty unless an owner /run-checks comment authorized a head, so the
+      # build job keeps its default checkout for every other event.
+      head_sha: ${{ needs.resolve.outputs.head_sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.head_sha }}
 
       - name: Classify pull request change set
         id: classify
@@ -38,7 +84,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ github.event.pull_request.number || needs.resolve.outputs.pr_number }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
@@ -81,6 +127,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.changes.outputs.head_sha }}
 
       # setup-node resolves `pnpm` for its cache before this step would have run the
       # other way round, so pnpm is installed first. Otherwise the job fails with

@@ -1248,3 +1248,11 @@ This file is a concise record of meaningful completed work, not a chronological 
 - Added `__tests__/motion-sequence.test.js`, `__tests__/lucky-meter-motion.test.js`, `__tests__/motion-integration.test.js` and extended `__tests__/motion-foundations.test.js` and the Lucky Card reveal's structural guard.
 - Updated `docs/graphics-rendering-architecture.md` and `app/lib/graphics/README.md`; added `specs/244-motion-orchestration/` and moved the Spec Kit pointer.
 - Verification: full Vitest suite 118 files / 1,347 tests passed, `tsc --noEmit` exit 0, `./freebuff-verify.sh` exit 0, Spec Kit gate passed, measured `.next + public` 450.81 MiB (freebuff-verify) / 405.80 MiB (direct build), both below 495 MiB. No dependency, baseline, workflow or protected governance file changed.
+
+## 2026-12-01 — Manual check trigger for automation-opened pull requests (Spec 250)
+
+- Diagnosed why the three always-required checks never appear on some pull requests: approval-required runs from `GITHUB_TOKEN`-created pull requests execute no jobs and create no check runs, and a GitHub-App-opened pull request had no `pull_request` run at all, so `Verification Integrity` could only report NOT RUN and failed after its 1800-second wait.
+- Added `.github/scripts/resolve-run-checks-target.sh`: an owner `/run-checks <40-character sha>` comment resolves the pull request head, and the resolver refuses anything else — non-owner commenters, plain issues, stale or arbitrary SHAs, and fork heads (which keep GitHub's `Approve workflows to run` banner).
+- Wired the `issue_comment` (`created`) trigger into `devskim.yml`, `validate-open-next-repair.yml` and `visual-qa.yml` through a `resolve` job, with every verifying job gated on it and checking out the resolved head. Concurrency groups gained `github.event.issue.number` so a manual run joins its pull request's group.
+- Preserved every existing trigger, check name, job, `permissions` block and the DevSkim main/schedule-only report updater; a manual OpenNext run still performs the full fail-closed build.
+- Verification: `__tests__/run-checks-trigger.test.js` 13/13; mutation checks (owner gate, current-head comparison, fork refusal) each fail exactly one test; all three workflows parse with `yaml@2.9.1`; `bash -n` clean.
