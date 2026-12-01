@@ -46,7 +46,15 @@ library mirrors.
 - [X] T044 Run `./freebuff-verify.sh` and record the measured production build size against the 495 MiB cap.
 - [X] T045 Review the complete diff against the applicable checker requirements in `PR_SUBMISSION.md`.
 
+## Phase 5b: Post-submission review follow-up
+
+- [X] T046 Replace the test's `spawnSync('cat', …)` with `readFileSync` (the open CodeQL alert).
+- [X] T047 Guard the prefix deletion and reject an empty, relative, `/` or `$HOME` install prefix.
+- [X] T048 Validate the archive name and checksum shape from the remote sums file before use.
+- [X] T049 Add a test for the rejected prefix and re-run the focused and full suites.
+
 ## Phase 6: Records and release
 
 - [X] T050 Update the Memory Bank with the verified runtime facts and the milestone.
-- [X] T051 Open one regular, non-draft pull request against `main` and hand it off unmerged.
+- [X] T051 Open one regular, non-draft pull request against `main` and hand it off unmerged (#2093).
+- [X] T052 Address the four reviewer findings in a follow-up commit and re-verify on the new head.

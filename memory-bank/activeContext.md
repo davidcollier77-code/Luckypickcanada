@@ -8,7 +8,8 @@
 - **Repaired:** `scripts/setup-chromium-libs.sh` gains the six graphics packages and `libgbm.so.1`/`libdrm.so.2` as required objects; both Chromium test mirrors follow.
 - **Documented:** `README.md` now sources the Node bootstrap first, chains ten steps, and names the graphics packages; `__tests__/freebuff-startup-command.test.js` pins the exact command, the fixture stand-in and the execution order.
 - **Verification:** cold provision 17 objects / 0 missing; the documented command reaches `PASS: Chromium launched and rendered a probe page`; focused Vitest 55/55; full suite 1415/1415; `tsc --noEmit` 0; Python checker suites 404 tests OK; Spec Kit gate 0 (`SPEC_KIT_BASE_REF=origin/main`, because the checkout has no local `main`); build 405.87 MiB against the 495 MiB cap.
-- **Outstanding:** owner review and merge. PR-triggered checkers (Application Verification, both Playwright shards, Spec Kit Gate, OpenNext build, consolidated report) run after creation.
+- **Post-submission review follow-up (same PR, second commit).** The consolidated report returned PR Scope, Protected Files, Governance and Dependency Health as PASSED with Application Verification, both Visual QA shards and the OpenNext artifact build PASSED, and two WARNINGs: one open CodeQL alert and a cancelled PR Scope Verification run. Four reviewer findings were fixed rather than dismissed: the test's `spawnSync('cat', …)` became `readFileSync` (the CodeQL alert), `rm -rf "$prefix"` is now guarded, the archive name and checksum read from the remote sums file are shape-validated before use, and the install prefix is rejected when it is empty, relative, `/` or `$HOME`. A fourth test covers the prefix rejection.
+- **Outstanding:** owner review and merge, and the refreshed report on the new head (all workflows re-run; a cancelled PR Scope Verification run is re-run if it is cancelled again).
 
 ---
 

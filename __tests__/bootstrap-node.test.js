@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -39,10 +39,7 @@ function createFixture({ withNode26 = false } = {}) {
   const home = join(root, 'home');
   mkdirSync(scripts);
   mkdirSync(home);
-  writeFileSync(
-    join(scripts, 'bootstrap-node.sh'),
-    spawnSync('cat', [bootstrapSource], { encoding: 'utf8' }).stdout
-  );
+  writeFileSync(join(scripts, 'bootstrap-node.sh'), readFileSync(bootstrapSource, 'utf8'));
 
   const node24 = writeFakeNode(join(root, 'node-24'), '24.22.1');
   const node26 = withNode26 ? writeFakeNode(join(root, 'node-26'), '26.14.0') : '';
@@ -106,6 +103,22 @@ describe('Node.js bootstrap', () => {
     // The pre-existing Node.js is untouched.
     expect(result.stdout).toContain('NODE_VERSION:v24.22.1');
     expect(result.stderr).toContain('cannot install Node.js 26 without curl, sha256sum and tar');
+  });
+
+  it('refuses an unsafe install prefix before deleting anything', () => {
+    const fixture = createFixture();
+    // The install branch removes and rewrites this path, so the root must be rejected
+    // before any destructive command runs.
+    fixture.env.NODE26_PREFIX = '/';
+    const result = spawnSync(
+      '/bin/bash',
+      ['-c', 'source "$BOOTSTRAP_SCRIPT"; printf "CALLER_SURVIVED:%s\\n" "$?"'],
+      { cwd: fixture.root, env: fixture.env, encoding: 'utf8' }
+    );
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('CALLER_SURVIVED:1');
+    expect(result.stderr).toContain('refusing unsafe install prefix');
   });
 
   it('exits non-zero when executed directly instead of apart from a caller', () => {

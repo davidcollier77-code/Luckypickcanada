@@ -48,6 +48,13 @@ _bootstrap_node_entry() {
   done
 
   if [[ -z "$node_bin_dir" ]]; then
+    # This branch deletes and rewrites the prefix, so the path is validated before any
+    # destructive command: it must be absolute and must not be the root or $HOME itself.
+    if [[ -z "$prefix" || "$prefix" != /* || "$prefix" == "/" || "$prefix" == "$HOME" ]]; then
+      printf '❌ Node.js bootstrap: refusing unsafe install prefix (%s)\n' "$prefix" >&2
+      return 1
+    fi
+
     # Dependencies are checked before anything else touches the host, so a minimal
     # environment fails with one actionable message instead of a later shell error.
     if ! command -v curl >/dev/null 2>&1 \
@@ -80,6 +87,16 @@ _bootstrap_node_entry() {
       printf '❌ Node.js bootstrap: no linux-%s archive listed for Node.js %s\n' "$arch" "$required_major" >&2
       return 1
     fi
+    # Both values come from the remote sums file and are used as a URL path and a local
+    # filename, so their shape is checked before either is used.
+    if [[ ! "$tarball" =~ ^node-v[0-9]+\.[0-9]+\.[0-9]+-linux-(x64|arm64)\.tar\.xz$ ]]; then
+      printf '❌ Node.js bootstrap: unexpected archive name in the release checksums: %s\n' "$tarball" >&2
+      return 1
+    fi
+    if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+      printf '❌ Node.js bootstrap: unexpected checksum format for %s\n' "$tarball" >&2
+      return 1
+    fi
 
     tmp="$(mktemp -d)"
     if ! curl -fsSL --retry 3 -o "$tmp/$tarball" "https://nodejs.org/dist/latest-v${required_major}.x/$tarball"; then
@@ -95,7 +112,11 @@ _bootstrap_node_entry() {
       return 1
     fi
 
-    rm -rf "$prefix"
+    if ! rm -rf "$prefix"; then
+      rm -rf "$tmp"
+      printf '❌ Node.js bootstrap: could not remove the previous install at %s\n' "$prefix" >&2
+      return 1
+    fi
     if ! mkdir -p "$prefix" \
       || ! tar -xJf "$tmp/$tarball" -C "$prefix" --strip-components=1; then
       rm -rf "$tmp" "$prefix"
