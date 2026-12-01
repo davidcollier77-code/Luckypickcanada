@@ -1,3 +1,17 @@
+# Active Context — Workspace runtime provisioning for Node.js 26 and Chromium 1255 (Spec 251, 2026-12-01)
+
+## Current Task — Make the repository's own startup tooling provision the runtime it needs
+
+- **Owner authorization.** After the startup-script investigation, the owner confirmed the QA and CI tooling consumes the same setup and asked for it to get "the proper one": the repository's documented startup command and library provisioning, not only the Settings copy.
+- **Measured cause.** The image ships Node.js 24.22.1 with no nvm/fnm, and the documented command had no Node step, so `scripts/bootstrap-pnpm.sh` was reached under a major the repository rejects. `scripts/setup-chromium-libs.sh` provisioned its 18 packages and then failed its own `ldd` check on `libgbm.so.1`; a direct launch died at exit 127 on `libglib-2.0.so.0`, `libnspr4.so`, `libgbm.so.1` and `libdrm.so.2`.
+- **New:** `scripts/bootstrap-node.sh` (sourceable, `PATH`-exporting, reuse-then-install, SHA-256-verified official tarball) and `__tests__/bootstrap-node.test.js` (reuse, caller survival on failure, direct execution).
+- **Repaired:** `scripts/setup-chromium-libs.sh` gains the six graphics packages and `libgbm.so.1`/`libdrm.so.2` as required objects; both Chromium test mirrors follow.
+- **Documented:** `README.md` now sources the Node bootstrap first, chains ten steps, and names the graphics packages; `__tests__/freebuff-startup-command.test.js` pins the exact command, the fixture stand-in and the execution order.
+- **Verification:** cold provision 17 objects / 0 missing; the documented command reaches `PASS: Chromium launched and rendered a probe page`; focused Vitest 55/55; full suite 1415/1415; `tsc --noEmit` 0; Python checker suites 404 tests OK; Spec Kit gate 0 (`SPEC_KIT_BASE_REF=origin/main`, because the checkout has no local `main`); build 405.87 MiB against the 495 MiB cap.
+- **Outstanding:** owner review and merge. PR-triggered checkers (Application Verification, both Playwright shards, Spec Kit Gate, OpenNext build, consolidated report) run after creation.
+
+---
+
 # Active Context — Bounded retry for transient Cloudflare API failures (Spec 249, 2026-12-01)
 
 ## Current Task — Retry a 5xx or dropped connection instead of failing the deploy in three seconds

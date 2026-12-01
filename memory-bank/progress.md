@@ -1,3 +1,10 @@
+## 2026-12-01 — Workspace runtime provisioning for Node.js 26 and Chromium 1255 (Spec 251)
+
+- Added `scripts/bootstrap-node.sh`, a sourceable Node.js 26.x bootstrap for the documented startup command: it reuses an existing 26.x install (`NODE26_BIN_DIR`, `~/.local/node-v26`, nvm, fnm) and otherwise unpacks the official tarball into `~/.local/node-v26` after verifying its published SHA-256. Measured 2.9 s for a cold install of v26.14.0.
+- Completed `scripts/setup-chromium-libs.sh`: `libgbm1`, `libdrm2`, `libwayland-server0`, `libxcb-dri3-0`, `libxshmfence1` and `libx11-xcb1` are now downloaded, and `libgbm.so.1`/`libdrm.so.2` are part of the required-object list. Before this, a complete 18-package provision still failed its own `ldd` check on `libgbm.so.1`, and Chromium died at exit 127.
+- Pointed the README startup command at `source scripts/bootstrap-node.sh`, renumbered its step list and recorded the graphics packages; the guard test now pins the new command, its order and a bootstrap stand-in.
+- Verification: cold provision from an empty prefix reports 17 objects and 0 missing shared objects for both pinned binaries; the documented command reaches the launch probe on this image; focused Vitest 55/55; full suite 1415/1415 across 122 files; `tsc --noEmit` 0; Python checker suites 404 tests OK; Spec Kit gate 0 with `SPEC_KIT_BASE_REF=origin/main`; production build 425,582,592 bytes (405.87 MiB), below the 495 MiB cap.
+
 ## 2026-11-30 — DevSkim false-positive alert disposition (Spec 249)
 
 - Verified that the four historical DS173237 rows pointed to synthetic fixture literals already removed from `scripts/test-refresh-docs.js`; the subsequent main-branch report update added no new DS173237 rows.

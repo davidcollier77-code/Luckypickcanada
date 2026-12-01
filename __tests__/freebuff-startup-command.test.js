@@ -16,6 +16,7 @@ import { spawnSync } from 'node:child_process';
 // startup setting, and the assertions below execute it, so documentation drift fails the suite.
 //
 //   bash -lc        - the login profile supplies node/npm, which the bootstrap needs under a minimal PATH.
+//   bootstrap-node  - provides Node.js 26.x, the major package.json#engines pins and the agent script enforces.
 //   verify-startup  - reports context availability before any dependency work, so a later failure cannot hide it.
 //   source ...      - keeps the bootstrap PATH export in the shell that runs the install.
 //   CI=true install - keeps pnpm non-interactive with the frozen lockfile.
@@ -27,7 +28,7 @@ import { spawnSync } from 'node:child_process';
 //   --persist       - writes the env file and hooks ~/.profile and ~/.bashrc so later shells keep the paths.
 //   probe           - re-applies the same environment and proves a real headless launch.
 const EXPECTED_STARTUP_COMMAND =
-  "bash -lc 'bash scripts/verify-startup.sh && source scripts/bootstrap-pnpm.sh && CI=true pnpm install --frozen-lockfile && pnpm exec playwright cli --help && bash scripts/setup-playwright-agent.sh --install-browser && (bash scripts/setup-chromium-libs.sh --check >/dev/null 2>&1 || bash scripts/setup-chromium-libs.sh) && eval \"$(bash scripts/setup-chromium-libs.sh --env)\" && bash scripts/setup-chromium-libs.sh --persist && bash scripts/setup-playwright-agent.sh --probe-browser'";
+  "bash -lc 'source scripts/bootstrap-node.sh && bash scripts/verify-startup.sh && source scripts/bootstrap-pnpm.sh && CI=true pnpm install --frozen-lockfile && pnpm exec playwright cli --help && bash scripts/setup-playwright-agent.sh --install-browser && (bash scripts/setup-chromium-libs.sh --check >/dev/null 2>&1 || bash scripts/setup-chromium-libs.sh) && eval \"$(bash scripts/setup-chromium-libs.sh --env)\" && bash scripts/setup-chromium-libs.sh --persist && bash scripts/setup-playwright-agent.sh --probe-browser'";
 
 // The rejected forms, kept so the guard explains why the wrapper exists.
 const PATH_LOSING_COMMAND =
@@ -80,6 +81,13 @@ function createFixture() {
   writeFileSync(
     join(scripts, 'verify-startup.sh'),
     ['#!/usr/bin/env bash', '# Test fixture only.', 'printf "verify-startup-ran\\n"'].join('\n')
+  );
+
+  // Stand-in for scripts/bootstrap-node.sh: the runtime has to be present before the
+  // context check runs, so its place in the chain and its PATH export are what matter.
+  writeFileSync(
+    join(scripts, 'bootstrap-node.sh'),
+    ['#!/usr/bin/env bash', '# Test fixture only.', 'printf "bootstrap-node-ran\\n"'].join('\n')
   );
 
   // Stand-in for scripts/setup-chromium-libs.sh: --check reports the unavailable
@@ -176,11 +184,14 @@ describe('documented Freebuff startup command', () => {
   it('checks startup context before installing dependencies or the Playwright CLI', () => {
     const [command] = documentedStartupCommands(readme);
 
+    const nodeBootstrap = command.indexOf('source scripts/bootstrap-node.sh');
     const contextCheck = command.indexOf('bash scripts/verify-startup.sh');
     const bootstrap = command.indexOf('source scripts/bootstrap-pnpm.sh');
     const install = command.indexOf('pnpm install --frozen-lockfile');
     const playwright = command.indexOf('pnpm exec playwright cli --help');
 
+    expect(nodeBootstrap).toBeGreaterThanOrEqual(0);
+    expect(nodeBootstrap).toBeLessThan(contextCheck);
     expect(contextCheck).toBeGreaterThanOrEqual(0);
     expect(contextCheck).toBeLessThan(bootstrap);
     expect(bootstrap).toBeLessThan(install);
@@ -226,6 +237,10 @@ describe('documented startup command behaviour (executed)', () => {
       const result = runInFixture(fixture, shell, command);
 
       expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0);
+      expect(result.stdout.indexOf('bootstrap-node-ran')).toBeGreaterThanOrEqual(0);
+      expect(result.stdout.indexOf('bootstrap-node-ran')).toBeLessThan(
+        result.stdout.indexOf('verify-startup-ran')
+      );
       expect(result.stdout.indexOf('verify-startup-ran')).toBeGreaterThanOrEqual(0);
       expect(result.stdout.indexOf('verify-startup-ran')).toBeLessThan(
         result.stdout.indexOf('bootstrap-ran')

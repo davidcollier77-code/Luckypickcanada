@@ -88,25 +88,32 @@ The Freebuff project startup command is stored in Freebuff Project Settings, out
 exact value to paste there; the repository cannot read or change that setting:
 
 ```bash
-bash -lc 'bash scripts/verify-startup.sh && source scripts/bootstrap-pnpm.sh && CI=true pnpm install --frozen-lockfile && pnpm exec playwright cli --help && bash scripts/setup-playwright-agent.sh --install-browser && (bash scripts/setup-chromium-libs.sh --check >/dev/null 2>&1 || bash scripts/setup-chromium-libs.sh) && eval "$(bash scripts/setup-chromium-libs.sh --env)" && bash scripts/setup-chromium-libs.sh --persist && bash scripts/setup-playwright-agent.sh --probe-browser'
+bash -lc 'source scripts/bootstrap-node.sh && bash scripts/verify-startup.sh && source scripts/bootstrap-pnpm.sh && CI=true pnpm install --frozen-lockfile && pnpm exec playwright cli --help && bash scripts/setup-playwright-agent.sh --install-browser && (bash scripts/setup-chromium-libs.sh --check >/dev/null 2>&1 || bash scripts/setup-chromium-libs.sh) && eval "$(bash scripts/setup-chromium-libs.sh --env)" && bash scripts/setup-chromium-libs.sh --persist && bash scripts/setup-playwright-agent.sh --probe-browser'
 ```
 
 Each step is chained with `&&`, so it runs in this order and stops the rest of the command on failure:
 
-1. `bash scripts/verify-startup.sh` — reports whether `AGENTS.md`, all four Memory Bank files and
+1. `source scripts/bootstrap-node.sh` — resolves Node.js 26.x, the major `package.json#engines` pins and the one
+   `scripts/setup-playwright-agent.sh` accepts, and exports its directory on `PATH`. The workspace image ships another
+   major and no version manager, so an existing 26.x install (`NODE26_BIN_DIR`, `~/.local/node-v26`, nvm or fnm) is
+   reused and otherwise the official tarball is downloaded, checked against nodejs.org's published SHA-256 and unpacked
+   into `~/.local/node-v26`. It runs first because the context check and every later step need that runtime, and like
+   the pnpm bootstrap it must be `source`d so the `PATH` export reaches the rest of the chain.
+2. `bash scripts/verify-startup.sh` — reports whether `AGENTS.md`, all four Memory Bank files and
    `.docs/manifest.json` exist, are readable and are non-empty, that `AGENTS.md` still names them, that the manifest
    parses with the expected structure, and that `AGENTS.md` fits Freebuff's ~64 KiB project-instructions budget.
-   Running it first means the context answer is visible even when the install or the Playwright check later fails.
-2. `source scripts/bootstrap-pnpm.sh` — resolves the exact `pnpm` version pinned in `package.json#packageManager`
+   It runs after the runtime bootstrap because it needs a working `node`, and before any dependency or browser work so
+   the context answer is visible when a later step fails.
+3. `source scripts/bootstrap-pnpm.sh` — resolves the exact `pnpm` version pinned in `package.json#packageManager`
    and exports its directory on `PATH`. Because that export only survives in the shell that sources it, the
    bootstrap and the install share one explicit Bash process. Do not replace it with
    `bash scripts/bootstrap-pnpm.sh && …` (the export dies with the child process) or a bare `source …` (it fails
    under a POSIX `sh`).
-3. `CI=true pnpm install --frozen-lockfile` — installs the committed dependency tree and fails when the tree or the
+4. `CI=true pnpm install --frozen-lockfile` — installs the committed dependency tree and fails when the tree or the
    lockfile is out of date. `CI=true` keeps pnpm non-interactive during startup.
-4. `pnpm exec playwright cli --help` — proves the repository-local Playwright agent CLI used for browser QA is
+5. `pnpm exec playwright cli --help` — proves the repository-local Playwright agent CLI used for browser QA is
    installed and runnable, without launching a browser.
-5. `bash scripts/setup-playwright-agent.sh --install-browser` — installs the project-pinned Chromium only when
+6. `bash scripts/setup-playwright-agent.sh --install-browser` — installs the project-pinned Chromium only when
    `--browser-root` reports no browser at the pinned revision (an existing matching cache or an environment-provided
    install costs no download, while a cache left behind by another Playwright version is repaired), then confirms the
    pinned revision is installed afterwards — the log names the revision it reused or downloaded, and a download that
@@ -116,21 +123,23 @@ Each step is chained with `&&`, so it runs in this order and stops the rest of t
    as the assertion it is meant to be instead of a step that aborts a cold startup. The download does not launch the
    browser, so it needs no `LD_LIBRARY_PATH`; `setup-playwright-agent.sh` applies the library environment to itself
    when it is already provisioned.
-6. `bash scripts/setup-chromium-libs.sh --check || bash scripts/setup-chromium-libs.sh` — the check is a 0.06 s
+7. `bash scripts/setup-chromium-libs.sh --check || bash scripts/setup-chromium-libs.sh` — the check is a 0.06 s
    `ldd` against the Playwright Chromium binary, so provisioning only runs when the libraries are missing. The image
    ships none of them and refuses `sudo`, so the script downloads the official Ubuntu packages with `apt-get` as an
-   unprivileged downloader and unpacks them into `~/.local/chromium-libs`; nothing is written system-wide. A
+   unprivileged downloader and unpacks them into `~/.local/chromium-libs`; nothing is written system-wide. The package list includes the graphics
+   stack (`libgbm1`, `libdrm2`, `libwayland-server0`, `libxcb-dri3-0`, `libxshmfence1`, `libx11-xcb1`) because Chromium
+   1255 links `libgbm` and `libdrm` directly; without them an otherwise complete download still fails the `ldd` check. A
    provisioned workspace takes about 11 s once. A system-wide runtime — every required object, `/etc/fonts/fonts.conf`
    and a system font directory — satisfies the same check, so a machine or image that already installs the packages
    needs no download and no exports at all.
-7. `eval "$(bash scripts/setup-chromium-libs.sh --env)"` — applies the `LD_LIBRARY_PATH` and `FONTCONFIG_*` values in
+8. `eval "$(bash scripts/setup-chromium-libs.sh --env)"` — applies the `LD_LIBRARY_PATH` and `FONTCONFIG_*` values in
    the shell that runs the probe, because the provisioning step's environment does not outlive its own process.
-8. `bash scripts/setup-chromium-libs.sh --persist` — writes `~/.local/chromium-libs/env.sh` and sources it from a
+9. `bash scripts/setup-chromium-libs.sh --persist` — writes `~/.local/chromium-libs/env.sh` and sources it from a
    guarded block in `~/.profile` and `~/.bashrc`. The exports of a startup command die with that process, so without
    this step every later shell would start with no `LD_LIBRARY_PATH` and Chromium would fail on `libnspr4.so` again.
    Both files live under `$HOME`, so the wiring survives workspace restarts and is rewritten idempotently, never
    duplicated.
-9. `bash scripts/setup-playwright-agent.sh --probe-browser` — re-applies the same Chromium environment to its own
+10. `bash scripts/setup-playwright-agent.sh --probe-browser` — re-applies the same Chromium environment to its own
    shell and launches the pinned browser headlessly, so startup ends with
    `PASS: Chromium launched and rendered a probe page` instead of an unproven CLI.
 
