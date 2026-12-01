@@ -23,12 +23,12 @@ import { spawnSync } from 'node:child_process';
 //   playwright cli  - proves the repository-local Playwright agent CLI is runnable.
 //   install         - downloads the project-pinned Chromium before the strict readiness check; that check validates
 //                     the browser binaries, so it cannot be the gate on a workspace that has no browser yet.
-//   chromium libs   - provisions Chromium's Linux runtime libraries without root, only when the check fails.
-//   --env           - applies the library and font paths to the shell that runs the launch probe.
-//   --persist       - writes the env file and hooks ~/.profile and ~/.bashrc so later shells keep the paths.
+//   chromium libs   - one --setup call: provisions Chromium's Linux runtime libraries without root only when they
+//                     are missing, persists the env file and the ~/.profile/~/.bashrc hooks, and prints the exports.
+//   --setup         - that single call replaces the four separate --check/provision/--env/--persist invocations.
 //   probe           - re-applies the same environment and proves a real headless launch.
 const EXPECTED_STARTUP_COMMAND =
-  "bash -lc 'source scripts/bootstrap-node.sh && bash scripts/verify-startup.sh && source scripts/bootstrap-pnpm.sh && CI=true pnpm install --frozen-lockfile && pnpm exec playwright cli --help && bash scripts/setup-playwright-agent.sh --install-browser && (bash scripts/setup-chromium-libs.sh --check >/dev/null 2>&1 || bash scripts/setup-chromium-libs.sh) && eval \"$(bash scripts/setup-chromium-libs.sh --env)\" && bash scripts/setup-chromium-libs.sh --persist && bash scripts/setup-playwright-agent.sh --probe-browser'";
+  "bash -lc 'source scripts/bootstrap-node.sh && bash scripts/verify-startup.sh && source scripts/bootstrap-pnpm.sh && CI=true pnpm install --frozen-lockfile && pnpm exec playwright cli --help && bash scripts/setup-playwright-agent.sh --install-browser && eval \"$(bash scripts/setup-chromium-libs.sh --setup)\" && bash scripts/setup-playwright-agent.sh --probe-browser'";
 
 // The rejected forms, kept so the guard explains why the wrapper exists.
 const PATH_LOSING_COMMAND =
@@ -90,19 +90,17 @@ function createFixture() {
     ['#!/usr/bin/env bash', '# Test fixture only.', 'printf "bootstrap-node-ran\\n"'].join('\n')
   );
 
-  // Stand-in for scripts/setup-chromium-libs.sh: --check reports the unavailable
-  // libraries so the provisioning branch runs, --env must reach the shell that
-  // launches the probe, and --persist must run between the two and reach the probe.
+  // Stand-in for scripts/setup-chromium-libs.sh: the command must call it once, and that
+  // one call must both record the runtime work and export the environment the probe
+  // inherits. The real --setup writes its diagnostics to stderr, so the fixture does too.
   writeFileSync(
     join(scripts, 'setup-chromium-libs.sh'),
     [
       '#!/usr/bin/env bash',
       '# Test fixture only.',
       'case "${1:-}" in',
-      '  --check) printf "check\\n" >> "$FREE_BUFF_TEST_LIBS_LOG"; exit 1 ;;',
-      '  --env) printf "env\\n" >> "$FREE_BUFF_TEST_LIBS_LOG"; printf \'export FIXTURE_CHROMIUM_LIBS=1\\n\' ;;',
-      '  --persist) printf "persist\\n" >> "$FREE_BUFF_TEST_LIBS_LOG" ;;',
-      '  *) printf "provision\\n" >> "$FREE_BUFF_TEST_LIBS_LOG" ;;',
+      '  --setup) printf "setup\\n" >> "$FREE_BUFF_TEST_LIBS_LOG"; printf "provisioning\\n" >&2; printf \'export FIXTURE_CHROMIUM_LIBS=1\\n\' ;;',
+      '  *) printf "unexpected argument: %s\\n" "${1:-}" >&2; exit 2 ;;',
       'esac',
     ].join('\n')
   );
@@ -198,27 +196,30 @@ describe('documented Freebuff startup command', () => {
     expect(install).toBeLessThan(playwright);
   });
 
-  it('installs the pinned browser before the strict readiness check', () => {
+  it('installs the pinned browser before the runtime step and probes after it', () => {
     const [command] = documentedStartupCommands(readme);
 
     const cli = command.indexOf('pnpm exec playwright cli --help');
     const install = command.indexOf('setup-playwright-agent.sh --install-browser');
-    const libsCheck = command.indexOf('setup-chromium-libs.sh --check');
-    const libsProvision = command.indexOf('|| bash scripts/setup-chromium-libs.sh)');
-    const libsEnv = command.indexOf('setup-chromium-libs.sh --env');
-    const libsPersist = command.indexOf('setup-chromium-libs.sh --persist');
+    const runtime = command.indexOf('setup-chromium-libs.sh --setup');
     const probe = command.indexOf('setup-playwright-agent.sh --probe-browser');
 
-    // The strict check validates the browser binaries, so it cannot come first on a
-    // workspace that has no browser yet: it would fail, the provisioning branch would
-    // run, and that branch ends by repeating the same check.
+    // --setup ends with the strict ldd check, which validates the browser binaries, so it
+    // cannot come first on a workspace that has no browser yet. The probe comes after it
+    // because it needs the environment --setup exports and persists.
     expect(cli).toBeGreaterThanOrEqual(0);
     expect(install).toBeGreaterThan(cli);
-    expect(install).toBeLessThan(libsCheck);
-    expect(libsCheck).toBeLessThan(libsProvision);
-    expect(libsProvision).toBeLessThan(libsEnv);
-    expect(libsEnv).toBeLessThan(libsPersist);
-    expect(libsPersist).toBeLessThan(probe);
+    expect(install).toBeLessThan(runtime);
+    expect(runtime).toBeLessThan(probe);
+  });
+
+  it('calls the Chromium runtime script once and never repeats its own reuse guard', () => {
+    const [command] = documentedStartupCommands(readme);
+
+    expect(command.match(/setup-chromium-libs\.sh/g)).toHaveLength(1);
+    expect(command).not.toContain('--check >/dev/null');
+    expect(command).not.toContain('setup-chromium-libs.sh --env');
+    expect(command).not.toContain('setup-chromium-libs.sh --persist');
   });
 
   it('keeps the frozen install non-interactive', () => {
@@ -251,14 +252,8 @@ describe('documented startup command behaviour (executed)', () => {
       expect(result.stdout.indexOf('agent-ran --probe-browser')).toBeGreaterThan(
         result.stdout.indexOf('agent-ran --install-browser')
       );
-      // The check is silenced by the documented command, so the fixture records each
-      // Chromium step in a log: check, provision when the check fails, export, persist.
-      expect(readFileSync(fixture.libsLog, 'utf8').trim().split('\n')).toEqual([
-        'check',
-        'provision',
-        'env',
-        'persist',
-      ]);
+      // The single --setup call records itself and exports the paths the probe inherits.
+      expect(readFileSync(fixture.libsLog, 'utf8').trim().split('\n')).toEqual(['setup']);
       // The install runs before the strict check and before the outer shell has applied
       // the exported paths, so it must not depend on them. The probe runs in the same
       // shell that applied them, after --persist.

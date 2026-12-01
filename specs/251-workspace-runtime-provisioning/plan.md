@@ -63,6 +63,16 @@ check. The repair is the package list plus the required-object list, so every co
 `setup-playwright-agent.sh`, `setup-media-tools.sh`) is fixed at once rather than each gaining its own graphics
 workaround.
 
+### D5 — One `--setup` call for the Chromium runtime step
+
+The command called `scripts/setup-chromium-libs.sh` four times — `--check`, provisioning, `--env` and `--persist` — and
+its `--check || provision` guard repeated the reuse decision the script already makes internally. `--setup` performs the
+same work in one process: reuse or provision, the strict `ldd` check whenever a Chromium binary exists (the
+browser-independent gate otherwise), the durable wiring, then the exports for the caller to evaluate. Diagnostics and
+readiness lines moved to stderr so `eval` reads only shell statements. The two `setup-playwright-agent.sh` calls stay
+separate: they are different phases with the library environment in between — the download needs no
+`LD_LIBRARY_PATH`, and the launch probe needs the exports that only exist after the runtime step.
+
 ## Project Structure
 
 ### Documentation

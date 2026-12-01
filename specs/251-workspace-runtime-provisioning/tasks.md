@@ -53,6 +53,15 @@ library mirrors.
 - [X] T048 Validate the archive name and checksum shape from the remote sums file before use.
 - [X] T049 Add a test for the rejected prefix and re-run the focused and full suites.
 
+## Phase 5c: Startup-command de-duplication
+
+- [X] T053 Add `--setup` to `scripts/setup-chromium-libs.sh`: reuse or provision, strict `ldd` when a browser is
+      installed, persist and print the environment in one call, with progress and readiness lines on stderr.
+- [X] T054 Collapse the four Chromium calls and the redundant outer `--check` guard in the documented command into
+      that single call, and renumber the step list.
+- [X] T055 Update the guard test: exact command, `--setup` fixture, one-call assertion and the new order.
+- [X] T056 Re-run the focused suites and the documented command end to end, and record the warm-run timing.
+
 ## Phase 6: Records and release
 
 - [X] T050 Update the Memory Bank with the verified runtime facts and the milestone.

@@ -391,4 +391,32 @@ describe("persisted Chromium environment", () => {
     expect(sourced.status, sourced.stderr).toBe(0);
     expect(sourced.stdout.trim()).toBe(expectedLibraryPath(prefix));
   });
+
+  it("does the whole runtime step in one --setup call and keeps stdout evaluable", () => {
+    const fixture = makeFixture();
+    const prefix = join(fixture.home, ".local", "chromium-libs");
+    provisionFakePrefix(prefix);
+
+    const setup = run(fixture, ["--setup"]);
+    expect(setup.status, setup.stderr).toBe(0);
+
+    // The caller evaluates this text, so progress must not appear in it.
+    for (const shell of ["bash", "sh"]) {
+      const syntax = spawnSync(shell, ["-n"], { input: setup.stdout, encoding: "utf8" });
+      expect(syntax.status, `${shell}: ${syntax.stderr}`).toBe(0);
+    }
+    expect(setup.stdout).not.toContain("==>");
+    expect(setup.stderr).toContain("already provisioned");
+
+    // The same call wrote the wiring a later shell needs, so nothing has to run twice.
+    for (const profile of [".profile", ".bashrc"]) {
+      expect(readFileSync(join(fixture.home, profile), "utf8")).toContain(
+        "# >>> luckypick chromium runtime >>>",
+      );
+    }
+
+    const applied = applyGenerated("bash", setup.stdout, fixture.env);
+    expect(applied.status, applied.stderr).toBe(0);
+    expect(applied.libraryPath).toBe(expectedLibraryPath(prefix));
+  });
 });

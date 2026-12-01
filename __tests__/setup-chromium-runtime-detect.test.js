@@ -164,7 +164,11 @@ describe("Chromium runtime detection", () => {
 
     const provision = run(fixture, []);
     expect(provision.status, provision.stderr).toBe(0);
-    expect(provision.stdout).toMatch(/provided system-wide; skipping download/);
+    // Progress and readiness diagnostics go to stderr, so `--setup` — which uses the same
+    // path — can leave stdout carrying nothing but the environment for `eval`.
+    expect(provision.stderr).toMatch(/provided system-wide; skipping download/);
+    expect(provision.stderr).toMatch(/PASS Chromium runtime libraries present: system-wide/);
+    expect(provision.stdout).not.toMatch(/==>/);
     // No prefix and no apt run: the whole point of preferring the system runtime.
     expect(existsSync(fixture.env.CHROMIUM_LIBS_PREFIX)).toBe(false);
 

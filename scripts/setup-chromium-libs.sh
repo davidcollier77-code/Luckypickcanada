@@ -25,6 +25,7 @@
 #   scripts/setup-chromium-libs.sh                 # provision (idempotent, skips when complete)
 #   scripts/setup-chromium-libs.sh --check-libs    # runtime libraries only, no browser needed
 #   scripts/setup-chromium-libs.sh --check         # libraries, fonts and every installed Chromium binary
+#   scripts/setup-chromium-libs.sh --setup         # provision, persist and print the environment in one call
 #   scripts/setup-chromium-libs.sh --persist       # export file, shell profiles and the Playwright CLI config
 #   scripts/setup-chromium-libs.sh --browser-root  # print where Chromium is installed, exit 1 when it is absent
 #   scripts/setup-chromium-libs.sh --browser-revision  # print the Chromium revision the installed Playwright pins
@@ -574,6 +575,90 @@ persist() {
   printf '     browser root: %s\n' "$(browser_root)"
 }
 
+# Bring the runtime up in this process: reuse a system-wide set or an already
+# provisioned prefix, otherwise download and unpack the official packages, then run
+# the strict check. Progress and PASS/FAIL lines go to stderr so --setup can leave
+# stdout carrying nothing but the environment for `eval`.
+provision() {
+  local sources
+  local -a apt_opts=()
+
+  if has_system_runtime; then
+    printf '==> Chromium runtime libraries are provided system-wide; skipping download
+' >&2
+  elif check_libs >/dev/null 2>&1; then
+    # Reuse an existing prefix instead of downloading and unpacking the same packages
+    # again; a restored workspace usually still has it under $HOME.
+    printf '==> Chromium runtime libraries are already provisioned; skipping download
+' >&2
+  else
+    command -v apt-get >/dev/null || { printf 'apt-get is required
+' >&2; return 1; }
+    command -v dpkg-deb >/dev/null || { printf 'dpkg-deb is required
+' >&2; return 1; }
+
+    sources=/etc/apt/sources.list.d/ubuntu.sources
+    [[ -f "$sources" ]] || sources=/etc/apt/sources.list
+
+    mkdir -p "$APT_ROOT/lists/partial" "$APT_ROOT/cache/archives/partial" "$PREFIX"
+
+    apt_opts=(
+      -o "Dir::State::lists=$APT_ROOT/lists"
+      -o "Dir::Cache=$APT_ROOT/cache"
+      -o "Dir::Etc::sourcelist=$sources"
+      -o "Dir::Etc::sourceparts=-"
+      -o "APT::Get::List-Cleanup=0"
+      -o "Acquire::Languages=none"
+      -o "Debug::NoLocking=1"
+    )
+
+    printf '==> Refreshing package lists into %s (no root required)
+' "$APT_ROOT" >&2
+    apt-get "${apt_opts[@]}" update -qq
+
+    printf '==> Downloading %d packages and their dependencies
+' "${#PACKAGES[@]}" >&2
+    (cd "$APT_ROOT/cache/archives" && apt-get "${apt_opts[@]}" -y -qq --download-only --reinstall install "${PACKAGES[@]}")
+
+    printf '==> Unpacking into %s
+' "$PREFIX" >&2
+    for deb in "$APT_ROOT"/cache/archives/*.deb; do
+      dpkg-deb -x "$deb" "$PREFIX"
+    done
+
+    printf '==> Writing a private fontconfig file (the image has no /etc/fonts)
+' >&2
+    mkdir -p "$FONTS_DIR"
+    cat > "$FONTS_CONF" <<EOF
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <dir>$PREFIX/usr/share/fonts</dir>
+  <cachedir>$PREFIX/font-cache</cachedir>
+  <include ignore_missing="yes">$PREFIX/etc/fonts/conf.d</include>
+  <config></config>
+</fontconfig>
+EOF
+
+    # fontconfig-config ships conf.d plus a fonts.conf that points at absolute system
+    # paths; keep the conf.d includes usable from the prefix.
+    if [[ ! -e "$FONTS_DIR/conf.d" && -d "$FONTS_DIR/conf.avail" ]]; then
+      ln -s conf.avail "$FONTS_DIR/conf.d"
+    fi
+  fi
+
+  # Assert what can be asserted. The strict ldd check covers the browser binaries, so it
+  # runs whenever one is installed; a workspace that has none yet gets the
+  # browser-independent gate and continues to the browser install step.
+  if [[ -n "$(chromium_binaries | head -1)" ]]; then
+    check >&2
+  else
+    check_libs >&2
+    printf '     browser root: %s
+' "$(browser_root)" >&2
+  fi
+}
+
 case "${1:-}" in
   --env)
     print_env
@@ -590,6 +675,15 @@ case "${1:-}" in
   --persist)
     persist
     exit $?
+    ;;
+  --setup)
+    # The whole runtime step in one call: reuse or provision, make the environment
+    # durable, then print it for the caller to evaluate. Diagnostics go to stderr, so
+    # `eval "$(… --setup)"` only ever sees shell statements.
+    provision
+    persist >&2
+    print_env
+    exit 0
     ;;
   --browser-revision)
     # The revision the installed Playwright expects, for logs and diagnostics. Exit 1
@@ -624,78 +718,6 @@ case "${1:-}" in
     ;;
 esac
 
-# A system-wide runtime is used as-is: no apt, no prefix, no exports.
-if has_system_runtime; then
-  echo "==> Chromium runtime libraries are provided system-wide; skipping download"
-  check_libs
-  printf '     browser root: %s\n' "$(browser_root)"
-  echo
-  echo "Environment for this shell:"
-  print_env
-  exit 0
-fi
-
-# Reuse an existing prefix instead of downloading and unpacking the same packages
-# again; a restored workspace usually still has it under $HOME.
-if check_libs >/dev/null 2>&1; then
-  echo "==> Chromium runtime libraries are already provisioned; skipping download"
-  check_libs
-  printf '     browser root: %s\n' "$(browser_root)"
-  echo
-  echo "Environment for this shell:"
-  print_env
-  exit 0
-fi
-
-command -v apt-get >/dev/null || { echo "apt-get is required" >&2; exit 1; }
-command -v dpkg-deb >/dev/null || { echo "dpkg-deb is required" >&2; exit 1; }
-
-SOURCES=/etc/apt/sources.list.d/ubuntu.sources
-[[ -f "$SOURCES" ]] || SOURCES=/etc/apt/sources.list
-
-mkdir -p "$APT_ROOT/lists/partial" "$APT_ROOT/cache/archives/partial" "$PREFIX"
-
-APT_OPTS=(
-  -o "Dir::State::lists=$APT_ROOT/lists"
-  -o "Dir::Cache=$APT_ROOT/cache"
-  -o "Dir::Etc::sourcelist=$SOURCES"
-  -o "Dir::Etc::sourceparts=-"
-  -o "APT::Get::List-Cleanup=0"
-  -o "Acquire::Languages=none"
-  -o "Debug::NoLocking=1"
-)
-
-echo "==> Refreshing package lists into $APT_ROOT (no root required)"
-apt-get "${APT_OPTS[@]}" update -qq
-
-echo "==> Downloading ${#PACKAGES[@]} packages and their dependencies"
-(cd "$APT_ROOT/cache/archives" && apt-get "${APT_OPTS[@]}" -y -qq --download-only --reinstall install "${PACKAGES[@]}")
-
-echo "==> Unpacking into $PREFIX"
-for deb in "$APT_ROOT"/cache/archives/*.deb; do
-  dpkg-deb -x "$deb" "$PREFIX"
-done
-
-echo "==> Writing a private fontconfig file (the image has no /etc/fonts)"
-mkdir -p "$FONTS_DIR"
-cat > "$FONTS_CONF" <<EOF
-<?xml version="1.0"?>
-<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-<fontconfig>
-  <dir>$PREFIX/usr/share/fonts</dir>
-  <cachedir>$PREFIX/font-cache</cachedir>
-  <include ignore_missing="yes">$PREFIX/etc/fonts/conf.d</include>
-  <config></config>
-</fontconfig>
-EOF
-
-# fontconfig-config ships conf.d plus a fonts.conf that points at absolute system
-# paths; keep the conf.d includes usable from the prefix.
-if [[ ! -e "$FONTS_DIR/conf.d" && -d "$FONTS_DIR/conf.avail" ]]; then
-  ln -s conf.avail "$FONTS_DIR/conf.d"
-fi
-
-check
-echo
-echo "Environment for this shell:"
+provision
+printf '\nEnvironment for this shell:\n'
 print_env

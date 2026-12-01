@@ -1,3 +1,10 @@
+## 2026-12-01 — One call for the Chromium runtime step in the startup command (Spec 251, same PR)
+
+- Removed the duplicated runtime work from the documented startup command. It called `scripts/setup-chromium-libs.sh` four times (`--check`, provisioning, `--env`, `--persist`) and repeated the script's own reuse decision with an outer `--check || provision` guard; it now makes one `eval "$(bash scripts/setup-chromium-libs.sh --setup)"` call. Ten steps became eight.
+- Added `--setup` to `scripts/setup-chromium-libs.sh`: reuse or provision, the strict `ldd` check whenever a Chromium binary exists (the browser-independent gate otherwise), the durable wiring and the exports for the caller, all in one process. Diagnostics and PASS/FAIL lines go to stderr, so `eval` reads only shell statements — measured on this image: 0.29 s warm, `PASS 2 Chromium binaries link with 0 missing shared objects`, 17 objects, architecture unchanged.
+- The two `setup-playwright-agent.sh` calls remain: the browser download needs no `LD_LIBRARY_PATH`, while the launch probe needs the exports that only exist after the runtime step, so they are separate phases rather than duplicates.
+- Verification: focused Vitest 54/54 (startup command, both Chromium suites, Node bootstrap, CLI wrapper); the documented command run end to end on this image, ending in `PASS: Chromium launched and rendered a probe page`.
+
 ## 2026-12-01 — Workspace runtime provisioning for Node.js 26 and Chromium 1255 (Spec 251)
 
 - Added `scripts/bootstrap-node.sh`, a sourceable Node.js 26.x bootstrap for the documented startup command: it reuses an existing 26.x install (`NODE26_BIN_DIR`, `~/.local/node-v26`, nvm, fnm) and otherwise unpacks the official tarball into `~/.local/node-v26` after verifying its published SHA-256. Measured 2.9 s for a cold install of v26.14.0.

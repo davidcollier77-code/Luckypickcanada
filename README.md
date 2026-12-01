@@ -88,7 +88,7 @@ The Freebuff project startup command is stored in Freebuff Project Settings, out
 exact value to paste there; the repository cannot read or change that setting:
 
 ```bash
-bash -lc 'source scripts/bootstrap-node.sh && bash scripts/verify-startup.sh && source scripts/bootstrap-pnpm.sh && CI=true pnpm install --frozen-lockfile && pnpm exec playwright cli --help && bash scripts/setup-playwright-agent.sh --install-browser && (bash scripts/setup-chromium-libs.sh --check >/dev/null 2>&1 || bash scripts/setup-chromium-libs.sh) && eval "$(bash scripts/setup-chromium-libs.sh --env)" && bash scripts/setup-chromium-libs.sh --persist && bash scripts/setup-playwright-agent.sh --probe-browser'
+bash -lc 'source scripts/bootstrap-node.sh && bash scripts/verify-startup.sh && source scripts/bootstrap-pnpm.sh && CI=true pnpm install --frozen-lockfile && pnpm exec playwright cli --help && bash scripts/setup-playwright-agent.sh --install-browser && eval "$(bash scripts/setup-chromium-libs.sh --setup)" && bash scripts/setup-playwright-agent.sh --probe-browser'
 ```
 
 Each step is chained with `&&`, so it runs in this order and stops the rest of the command on failure:
@@ -123,25 +123,24 @@ Each step is chained with `&&`, so it runs in this order and stops the rest of t
    as the assertion it is meant to be instead of a step that aborts a cold startup. The download does not launch the
    browser, so it needs no `LD_LIBRARY_PATH`; `setup-playwright-agent.sh` applies the library environment to itself
    when it is already provisioned.
-7. `bash scripts/setup-chromium-libs.sh --check || bash scripts/setup-chromium-libs.sh` — the check is a 0.06 s
-   `ldd` against the Playwright Chromium binary, so provisioning only runs when the libraries are missing. The image
-   ships none of them and refuses `sudo`, so the script downloads the official Ubuntu packages with `apt-get` as an
-   unprivileged downloader and unpacks them into `~/.local/chromium-libs`; nothing is written system-wide. The package list includes the graphics
-   stack (`libgbm1`, `libdrm2`, `libwayland-server0`, `libxcb-dri3-0`, `libxshmfence1`, `libx11-xcb1`) because Chromium
-   1255 links `libgbm` and `libdrm` directly; without them an otherwise complete download still fails the `ldd` check. A
-   provisioned workspace takes about 11 s once. A system-wide runtime — every required object, `/etc/fonts/fonts.conf`
-   and a system font directory — satisfies the same check, so a machine or image that already installs the packages
-   needs no download and no exports at all.
-8. `eval "$(bash scripts/setup-chromium-libs.sh --env)"` — applies the `LD_LIBRARY_PATH` and `FONTCONFIG_*` values in
-   the shell that runs the probe, because the provisioning step's environment does not outlive its own process.
-9. `bash scripts/setup-chromium-libs.sh --persist` — writes `~/.local/chromium-libs/env.sh` and sources it from a
-   guarded block in `~/.profile` and `~/.bashrc`. The exports of a startup command die with that process, so without
-   this step every later shell would start with no `LD_LIBRARY_PATH` and Chromium would fail on `libnspr4.so` again.
-   Both files live under `$HOME`, so the wiring survives workspace restarts and is rewritten idempotently, never
-   duplicated.
-10. `bash scripts/setup-playwright-agent.sh --probe-browser` — re-applies the same Chromium environment to its own
+7. `eval "$(bash scripts/setup-chromium-libs.sh --setup)"` — one call does the whole runtime step that used to be
+   four (`--check`, provisioning, `--env`, `--persist`), and it makes the reuse decision itself instead of being
+   guarded by an outer `--check`. It reuses a system-wide runtime or an already provisioned prefix and otherwise
+   downloads the official Ubuntu packages with `apt-get` as an unprivileged downloader and unpacks them into
+   `~/.local/chromium-libs`; nothing is written system-wide and `sudo` is never used. The package list includes the
+   graphics stack (`libgbm1`, `libdrm2`, `libwayland-server0`, `libxcb-dri3-0`, `libxshmfence1`, `libx11-xcb1`)
+   because Chromium 1255 links `libgbm` and `libdrm` directly; without them an otherwise complete download still
+   fails the `ldd` check. It then runs the strict `ldd` check when a Chromium binary is installed (otherwise the
+   browser-independent gate), writes `~/.local/chromium-libs/env.sh` with a guarded
+   source line in `~/.profile` and `~/.bashrc` and the matching `~/.playwright/cli.config.json`, and prints the
+   environment for the shell that runs the probe. Diagnostics go to stderr, so `eval` reads only shell statements. A
+   provisioned workspace takes about 11 s once and a fraction of a second afterwards; a machine or image that already
+   installs the packages needs no download and no exports at all.
+8. `bash scripts/setup-playwright-agent.sh --probe-browser` — re-applies the same Chromium environment to its own
    shell and launches the pinned browser headlessly, so startup ends with
-   `PASS: Chromium launched and rendered a probe page` instead of an unproven CLI.
+   `PASS: Chromium launched and rendered a probe page` instead of an unproven CLI. The exports of the `--setup` call
+   die with the command's process, so the durable profiles are what later shells and `./scripts/playwright-cli.sh`
+   read; a restart rewrites them idempotently instead of appending a second copy.
 
 `pnpm exec playwright test` and `bash scripts/setup-playwright-agent.sh --probe-browser` need no manual setup: the
 Playwright config injects the library and font paths when `~/.local/chromium-libs` exists, and the setup script
