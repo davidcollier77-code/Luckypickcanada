@@ -1,3 +1,15 @@
+# Active Context — DevSkim false-positive alert disposition (Spec 249, 2026-11-30)
+
+## Current Task — Clear five verified historical DevSkim ledger entries without weakening detection
+
+- **Four DS173237 entries:** the recorded locations in `scripts/test-refresh-docs.js` refer to synthetic Cloudflare email-protection fixture tokens. The long quoted literals were replaced earlier with runtime-generated values from short seeds. The later main-branch report update appended no new DS173237 findings, so the four ledger rows are stale.
+- **One DS172411 entry:** the daily-reset countdown uses a local arrow callback and a numeric delay derived from `Date.now()`; no request value or string is passed to `setTimeout`. The suppression marker had been placed before the flagged call. Microsoft DevSkim documents inline suppressions at the end of the source line where the finding is detected. The marker is now placed at the end of that exact line.
+- **Scope:** remove only those five ledger entries. Preserve the report heading, explanation, append marker, scanner rules, scan globs, suppression helper, workflow triggers, permissions, SARIF handling and upload.
+- **Preservation:** the countdown's executable expression, callback, delay, timer ownership, lifecycle and visible behaviour are unchanged.
+- **Verification boundary:** source and ledger were inspected against live main. The PR's DevSkim scan, suppression tests, real-SARIF replay, Security upload, Application Verification, Playwright shards, OpenNext build and seven-category report remain pending until their actual workflow results are observed. The next main scan after merge remains the closure evidence for GitHub Code Scanning.
+
+---
+
 # Active Context — Weekly live-site accessibility monitoring (Spec 248, 2026-11-30)
 
 ## Current Task — An independent Wednesday monitor that reports through one GitHub Issue

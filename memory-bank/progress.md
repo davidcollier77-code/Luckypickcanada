@@ -1,3 +1,10 @@
+## 2026-11-30 — DevSkim false-positive alert disposition (Spec 249)
+
+- Verified that the four historical DS173237 rows pointed to synthetic fixture literals already removed from `scripts/test-refresh-docs.js`; the subsequent main-branch report update added no new DS173237 rows.
+- Verified that the remaining DS172411 finding is a callable local timer with a numeric `Date.now()`-derived delay and no request/string input. Moved its existing DevSkim directive to the documented end-of-line position on the flagged source line; executable code is unchanged.
+- Removed the five stale entries from `devskim-alerts.md` while preserving its heading, explanation and append marker. No scanner rule, suppression filter, workflow, permission, dependency, build configuration or deployment setting changed.
+- PR-triggered DevSkim, real-SARIF replay, Application Verification, Playwright, OpenNext and consolidated report results remain pending until observed on the submitted head. GitHub Code Scanning closure remains to be confirmed by the next main-branch scan after merge.
+
 ## 2026-11-30 — Weekly live-site accessibility monitoring (Spec 248)
 
 - Added an independent `.github/workflows/accessibility-monitor.yml` that runs every Wednesday at 09:17 UTC and on manual dispatch. It has no pull-request trigger, shares no concurrency group with Visual QA or the verification report, and cannot affect a PR check.
