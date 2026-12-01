@@ -23,8 +23,23 @@ _bootstrap_node_entry() {
   local prefix="${NODE26_PREFIX:-$HOME/.local/node-v26}"
   local nvm_dir="${NVM_DIR:-$HOME/.nvm}"
   local path_node="" node_bin_dir="" candidate candidate_major arch sums tarball expected actual tmp
+  local nvm_candidate fnm_candidate home_dir
+  local -a candidates=()
+
+  # The install branch below removes and rewrites this prefix, so it is normalised with
+  # parameter expansion only — no external command, which a minimal environment may not
+  # have — before any comparison, so "//" or "$HOME/" spellings cannot slip past the
+  # safety check that rejects the root and $HOME themselves.
+  while [[ "$prefix" == *//* ]]; do prefix="${prefix%%//*}/${prefix#*//}"; done
+  while [[ "$prefix" == */. || "$prefix" == */ ]]; do
+    [[ "$prefix" == "/" ]] && break
+    prefix="${prefix%/.}"
+    prefix="${prefix%/}"
+  done
 
   path_node="$(type -P node 2>/dev/null || true)"
+  # type -P resolves the first `node` on PATH, so a hit here is already the binary every
+  # later command would pick: nothing needs reordering before returning.
   if [[ -n "$path_node" && "$path_node" == /* && -x "$path_node" ]] \
     && candidate_major="$("$path_node" -p 'process.versions.node.split(".")[0]' 2>/dev/null)" \
     && [[ "$candidate_major" == "$required_major" ]]; then
@@ -32,12 +47,17 @@ _bootstrap_node_entry() {
     return 0
   fi
 
-  for candidate in \
-    "${NODE26_BIN_DIR:-}" \
-    "$prefix/bin" \
-    "$nvm_dir"/versions/node/v"$required_major".*/bin \
-    "$HOME"/.local/share/fnm/node-versions/v"$required_major".*/installation/bin
-  do
+  # Collected into an array first: an unquoted glob in a for-list word-splits when the
+  # probe path contains spaces, which would silently skip an existing install.
+  candidates+=("${NODE26_BIN_DIR:-}" "$prefix/bin")
+  for nvm_candidate in "$nvm_dir"/versions/node/v"$required_major".*/bin; do
+    candidates+=("$nvm_candidate")
+  done
+  for fnm_candidate in "$HOME"/.local/share/fnm/node-versions/v"$required_major".*/installation/bin; do
+    candidates+=("$fnm_candidate")
+  done
+
+  for candidate in "${candidates[@]}"; do
     [[ -n "$candidate" ]] || continue
     [[ "$candidate" == /* && -x "$candidate/node" ]] || continue
     candidate_major="$("$candidate/node" -p 'process.versions.node.split(".")[0]' 2>/dev/null)" || continue
@@ -49,8 +69,11 @@ _bootstrap_node_entry() {
 
   if [[ -z "$node_bin_dir" ]]; then
     # This branch deletes and rewrites the prefix, so the path is validated before any
-    # destructive command: it must be absolute and must not be the root or $HOME itself.
-    if [[ -z "$prefix" || "$prefix" != /* || "$prefix" == "/" || "$prefix" == "$HOME" ]]; then
+    # destructive command: it must be absolute, must not be the root or $HOME itself, and
+    # must not climb with ".." out of the directory it names.
+    home_dir="${HOME%/}"
+    if [[ -z "$prefix" || "$prefix" != /* || "$prefix" == "/" || "$prefix" == "$home_dir" \
+      || "$prefix" == *"/../"* || "$prefix" == *"/.." ]]; then
       printf '❌ Node.js bootstrap: refusing unsafe install prefix (%s)\n' "$prefix" >&2
       return 1
     fi

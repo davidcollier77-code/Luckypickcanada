@@ -107,25 +107,38 @@ describe('Node.js bootstrap', () => {
 
   it('refuses an unsafe install prefix before deleting anything', () => {
     const fixture = createFixture();
-    // The install branch removes and rewrites this path, so the root must be rejected
-    // before any destructive command runs.
-    fixture.env.NODE26_PREFIX = '/';
-    const result = spawnSync(
-      '/bin/bash',
-      ['-c', 'source "$BOOTSTRAP_SCRIPT"; printf "CALLER_SURVIVED:%s\\n" "$?"'],
-      { cwd: fixture.root, env: fixture.env, encoding: 'utf8' }
-    );
+    // The install branch removes and rewrites this path, so the root and $HOME must be
+    // rejected in every spelling — extra slashes, trailing slashes or a trailing dot.
+    const unsafePrefixes = [
+      '/',
+      '//',
+      '/./',
+      `${fixture.env.HOME}/`,
+      `${fixture.env.HOME}/./`,
+      `${fixture.env.HOME}/..`,
+    ];
 
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain('CALLER_SURVIVED:1');
-    expect(result.stderr).toContain('refusing unsafe install prefix');
+    for (const prefix of unsafePrefixes) {
+      fixture.env.NODE26_PREFIX = prefix;
+      const result = spawnSync(
+        '/bin/bash',
+        ['-c', 'source "$BOOTSTRAP_SCRIPT"; printf "CALLER_SURVIVED:%s\\n" "$?"'],
+        { cwd: fixture.root, env: fixture.env, encoding: 'utf8' }
+      );
+
+      expect(result.status, `${prefix}: ${result.stderr}`).toBe(0);
+      expect(result.stdout, prefix).toContain('CALLER_SURVIVED:1');
+      expect(result.stderr, prefix).toContain('refusing unsafe install prefix');
+    }
   });
 
   it('exits non-zero when executed directly instead of apart from a caller', () => {
     const fixture = createFixture();
+    // The PATH is set explicitly rather than inherited: without curl/sha256sum/tar the
+    // script must stop at its dependency check, not attempt a network install.
     const result = spawnSync('/bin/bash', [fixture.env.BOOTSTRAP_SCRIPT], {
       cwd: fixture.root,
-      env: fixture.env,
+      env: { ...fixture.env, PATH: join(fixture.root, 'node-24') },
       encoding: 'utf8',
     });
 
