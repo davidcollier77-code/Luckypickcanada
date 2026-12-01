@@ -614,11 +614,13 @@ provision() {
 
     printf '==> Refreshing package lists into %s (no root required)
 ' "$APT_ROOT" >&2
-    apt-get "${apt_opts[@]}" update -qq
+    # apt's own output is redirected as well: --setup's stdout is evaluated as shell text,
+    # so a notice on stdout would be run as a command instead of shown.
+    apt-get "${apt_opts[@]}" update -qq >&2
 
     printf '==> Downloading %d packages and their dependencies
 ' "${#PACKAGES[@]}" >&2
-    (cd "$APT_ROOT/cache/archives" && apt-get "${apt_opts[@]}" -y -qq --download-only --reinstall install "${PACKAGES[@]}")
+    (cd "$APT_ROOT/cache/archives" && apt-get "${apt_opts[@]}" -y -qq --download-only --reinstall install "${PACKAGES[@]}") >&2
 
     printf '==> Unpacking into %s
 ' "$PREFIX" >&2
@@ -678,9 +680,11 @@ case "${1:-}" in
     ;;
   --setup)
     # The whole runtime step in one call: reuse or provision, make the environment
-    # durable, then print it for the caller to evaluate. Diagnostics go to stderr, so
-    # `eval "$(… --setup)"` only ever sees shell statements.
-    provision
+    # durable, then print it for the caller to evaluate. Diagnostics go to stderr, so the
+    # captured text only ever holds shell statements. The redirect on provision is the
+    # structural guarantee for the cold path: nothing it runs, apt included, can reach
+    # stdout, so a tool's chatter can never become a command.
+    provision >&2
     persist >&2
     print_env
     exit 0

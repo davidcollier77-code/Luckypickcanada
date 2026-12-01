@@ -78,6 +78,11 @@ evaluate an empty string, returning 0 after a failed download, strict check or p
 captures the output first (`chromium_env="$(… --setup)" && eval "$chromium_env"`), and the guard suite runs a failing
 fixture to prove the chain stops before the probe.
 
+Stdout purity has to hold on the cold path too. `provision` prints its own progress to stderr, but the two `apt-get` calls
+originally inherited stdout, so a notice from apt on a first provision would have been captured as shell text and executed.
+Both calls now redirect to stderr, and `--setup` runs `provision >&2` so the guarantee does not depend on each command
+inside it remembering to redirect.
+
 ## Project Structure
 
 ### Documentation
