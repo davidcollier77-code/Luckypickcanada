@@ -66,7 +66,7 @@ test.describe('Site-wide gold CTA', () => {
     test.setTimeout(180_000);
     await openHomepage(page);
 
-    const ctas = await page.$$eval(GOLD, (nodes) => nodes.map((node) => {
+    const snapshot = () => page.$$eval(GOLD, (nodes) => nodes.map((node) => {
       const style = getComputedStyle(node);
       const emoji = node.querySelector('.gold-cta-emoji');
       const label = Array.from(node.childNodes)
@@ -88,6 +88,29 @@ test.describe('Site-wide gold CTA', () => {
         radius: style.borderTopLeftRadius,
       };
     }));
+
+    // One snapshot of all eight CTAs is atomic but not waited for: a single
+    // sample can run before the stylesheet paints, which is the empty
+    // `backgroundImage` this suite already saw on a saturated runner. Poll the
+    // snapshot until every CTA reports the committed treatment, then assert the
+    // full list exactly as before.
+    await expect
+      .poll(
+        async () => {
+          const sample = await snapshot();
+          return (
+            sample.length === 8 &&
+            sample.every(
+              (cta) =>
+                cta.backgroundImage.includes(MAIN_GOLD) &&
+                cta.boxShadow.includes(`${EDGE} 0px 3px 0px`),
+            )
+          );
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+    const ctas = await snapshot();
 
     // The welcome-panel "Explore free experiences" CTA was intentionally
     // removed; the eight remaining homepage CTAs keep their shared treatment.

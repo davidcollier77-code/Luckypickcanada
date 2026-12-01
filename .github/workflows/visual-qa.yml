@@ -324,7 +324,11 @@ jobs:
 
       # Assign whole spec files to this shard using committed duration weights.
       # The planner discovers the files itself and refuses to continue if any
-      # file is dropped or duplicated, so coverage cannot shrink silently.
+      # file is dropped or duplicated, so coverage cannot shrink silently. The
+      # cinematic suite is excluded here because the visual-cinematic job runs it
+      # on its own runner, where its wall-clock animation assertions no longer
+      # share a CPU with a second browser; the planner fails if the exclusion
+      # names a file that does not exist, so the two cannot drift apart.
       - name: Plan Playwright shard ${{ matrix.shard }}
         id: shard-plan
         shell: bash
@@ -332,6 +336,7 @@ jobs:
           node .github/scripts/plan-playwright-shards.mjs \
             --shard "${{ matrix.shard }}" \
             --shards 2 \
+            --exclude lucky-meter-daily-resonance.spec.ts \
             --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Verify committed visual baselines
@@ -372,6 +377,108 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-visual-report-shard-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  # The cinematic suite animates on a wall clock, so its assertions sample
+  # requestAnimationFrame and CSS transitions while the page is starved only by
+  # the browser it owns. Sharing a runner with a second browser made one of them
+  # pass only on retry in every run, before and after the spec was split. This
+  # job gives the suite a dedicated 4-vCPU runner and a single worker, so its
+  # three projects run one after another instead of competing. Both shards
+  # exclude this file, and the planner refuses an exclusion that matches nothing,
+  # so the suite still runs exactly once per pull request.
+  visual-cinematic:
+    name: Visual QA (cinematic)
+    needs: changes
+    if: needs.changes.outputs.visual_required == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.30.3
+
+      - name: Use Node.js 26
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: pnpm install --frozen-lockfile
+
+      - name: Resolve installed Playwright version
+        id: playwright-version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(pnpm exec playwright --version | awk '{print $2}')"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Could not resolve the installed Playwright version (got '$version')."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Playwright version: $version"
+
+      - name: Restore cached Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Chromium with its system dependencies
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Verify committed visual baselines
+        shell: bash
+        run: |
+          set -euo pipefail
+          snapshot_count=0
+          if [[ -d tests/visual/__screenshots__ ]]; then
+            snapshot_count="$(find tests/visual/__screenshots__ -type f -name '*.png' | wc -l | tr -d ' ')"
+          fi
+          if [[ "$snapshot_count" -lt 3 ]]; then
+            echo "::error::Expected at least 3 committed homepage visual baselines; found $snapshot_count."
+            exit 1
+          fi
+          echo "Committed visual baselines: $snapshot_count PNG files."
+
+      # One worker on four CPUs: the three projects of this file run in
+      # sequence, so every animation assertion gets the whole runner.
+      - name: Run cinematic visual tests
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
+        run: >-
+          pnpm exec playwright test tests/visual/lucky-meter-daily-resonance.spec.ts
+          --workers=1
+          --forbid-only
+          --reporter=github --reporter=html --reporter=list --reporter=json
+
+      - name: Summarize Playwright timings
+        if: always()
+        shell: bash
+        run: >-
+          node .github/scripts/summarize-playwright-timings.mjs
+          --results test-results/results.json
+          --shard "cinematic"
+          --json test-results/timings.json
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-visual-report-cinematic
           path: |
             playwright-report/
             test-results/

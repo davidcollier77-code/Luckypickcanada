@@ -62,6 +62,17 @@ suites in `__tests__/playwright-smart-scheduling.test.js`, and the scoping regre
       stale weight figures in `techContext.md` and `progress.md`, make the shard-plan note state exactly which entries
       were re-measured, fix the `OPENING_AUDIO` cue count and restore one level of indentation.
 
+## Phase 6: Dedicated cinematic runner (owner follow-up)
+
+- [X] T050 Give the cinematic suite its own `Visual QA (cinematic)` job on a dedicated runner with `--workers=1`,
+      so its three projects run in sequence instead of competing with a second browser.
+- [X] T051 Exclude that file from both shards through a new planner `--exclude` flag that fails closed when the
+      exclusion names no discovered spec, and test that the job runs exactly the excluded file once.
+- [X] T052 Add the new check to the consolidated report's supporting results and verify the integrity audit still
+      matches it by the `Visual QA` prefix.
+- [X] T053 Re-measure the six desktop-only weights from run 46747551769 (57 200 / 15 300 / 21 000 / 20 800 /
+      65 000 / 7 400 ms) and make the homepage CTA snapshot poll until all eight report the committed treatment.
+
 ## Follow-ups (out of this scope)
 
 - Consider scoping `lucky-meter-responsive-composition.spec.ts` to the desktop project: every test there calls
