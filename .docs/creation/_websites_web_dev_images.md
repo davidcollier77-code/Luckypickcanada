@@ -1,3 +1,5 @@
+> Documentation index: https://web.dev/learn/llms.txt
+
 Discover how CMSs such as WordPress, and other site generators can make it
 easier to use responsive images.
 
