@@ -93,6 +93,12 @@ test.describe('production responsive composition', () => {
   });
 
   test('320 px phone stacks the instrument without clipping or overlap', async ({ page }) => {
+    // This test waits up to 15 s for the arrival gate and then up to 20 s for
+    // the Spark, so its own waits can reach 35 s before it measures anything.
+    // A loaded shard put it over the default 30 s budget while it was still
+    // reading boxes (run 46766742555), so it carries its own budget instead of
+    // failing mid-measurement. No wait or assertion is shortened.
+    test.slow();
     await page.setViewportSize({ width: 320, height: 568 });
     await pinNoon(page);
     await seed(page, buildState({ tierId: 'high', started: true }));
