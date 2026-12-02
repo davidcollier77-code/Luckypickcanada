@@ -8,7 +8,7 @@
 // Usage:
 //   node artifacts/capture-site-screenshots.cjs [url]
 //
-// Writes PNGs plus report.json into artifacts/browser-proof/. The report records
+// Writes PNGs plus report.json into ignored test-results/browser-proof/. The report records
 // what the browser actually observed, so a screenshot cannot be claimed without
 // evidence that the page rendered.
 const fs = require('fs');
@@ -16,7 +16,7 @@ const path = require('path');
 const { chromium } = require('playwright-chromium');
 
 const TARGET = process.argv[2] || process.env.TARGET_URL || 'https://luckypickcanada.ca/';
-const OUT = path.join(__dirname, 'browser-proof');
+const OUT = path.join(__dirname, '..', 'test-results', 'browser-proof');
 
 const VIEWPORTS = [
   { label: 'desktop-1440x900', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },

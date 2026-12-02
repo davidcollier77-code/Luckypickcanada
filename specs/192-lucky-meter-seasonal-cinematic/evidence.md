@@ -8,17 +8,18 @@
 
 | View | Before | After |
 | --- | --- | --- |
-| Desktop welcome | `artifacts/lucky-meter-seasonal-cinematic-20261119/before/desktop-welcome.png` | `.../after/desktop-welcome.png` |
-| Desktop result | `.../before/desktop-result.png` | `.../after/desktop-autumn.png` |
-| Mobile 390 welcome | `.../before/mobile-390-welcome.png` | `.../after/mobile-390-welcome.png` |
-| Mobile 390 result | `.../before/mobile-390-result.png` | `.../after/mobile-390-autumn.png` |
+| Desktop welcome | `artifacts/lucky-meter-premium-resonance-20261118/after/desktop-welcome.png` | `.../after/desktop-welcome.png` |
+| Desktop result | `artifacts/lucky-meter-premium-resonance-20261118/after/desktop-result.png` | `.../after/desktop-autumn.png` |
+| Mobile 390 welcome | `artifacts/lucky-meter-premium-resonance-20261118/after/mobile-390-welcome.png` | `.../after/mobile-390-welcome.png` |
+| Mobile 390 result | `artifacts/lucky-meter-premium-resonance-20261118/after/mobile-390-result.png` | `.../after/mobile-390-autumn.png` |
 
 Season results captured on desktop and mobile-390: `desktop-{winter,spring,summer,autumn}.png` and
 `mobile-390-{winter,spring,summer,autumn}.png`.
 
 The "before" images are the approved previous Lucky Meter (three staggered settles, fixed palette, raised
-Spark panel). The "after" images are a completed seeded reading so the wheel, vessel, number, event and dock
-are all visible at once.
+Spark panel). The four retained before-images are byte-identical to captures already stored by Spec 184,
+so this evidence record points to those canonical copies rather than keeping duplicate Git blobs. The "after"
+images are a completed seeded reading so the wheel, vessel, number, event and dock are all visible at once.
 
 ## Commands and results
 

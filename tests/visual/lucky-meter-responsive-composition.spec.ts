@@ -166,7 +166,7 @@ test.describe('Daily Resonance visual evidence', () => {
     // minute, so the default timeout cannot cover the set. This is a fixed
     // capture budget, not untrusted input.
     test.setTimeout(330_000);
-    const directory = 'artifacts/lucky-meter-dimensional-20261123/after';
+    const directory = 'test-results/lucky-meter-dimensional-20261123/after';
     const prefix = testInfo.project.name;
 
     await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
@@ -202,7 +202,7 @@ test.describe('Daily Resonance visual evidence', () => {
 
   test('captures the dimensional meter beats', async ({ page }, testInfo) => {
     test.slow();
-    const directory = 'artifacts/lucky-meter-dimensional-20261123';
+    const directory = 'test-results/lucky-meter-dimensional-20261123';
     const prefix = testInfo.project.name;
 
     await pinNoon(page);

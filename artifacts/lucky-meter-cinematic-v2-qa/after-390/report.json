@@ -15,12 +15,7 @@
           "errors": []
         },
         "meteor": {
-          "captured": [
-            "mobile-390-meteor-020.png",
-            "mobile-390-meteor-045.png",
-            "mobile-390-meteor-072.png",
-            "mobile-390-meteor-093.png"
-          ],
+          "captured": [],
           "perf": {
             "frames": 132,
             "fps": 52.7,
@@ -51,12 +46,7 @@
           "errors": []
         },
         "lightning": {
-          "captured": [
-            "mobile-390-lightning-020.png",
-            "mobile-390-lightning-045.png",
-            "mobile-390-lightning-072.png",
-            "mobile-390-lightning-093.png"
-          ],
+          "captured": [],
           "perf": {
             "frames": 131,
             "fps": 52,
@@ -88,11 +78,7 @@
         },
         "fireworks": {
           "captured": [
-            "mobile-390-fireworks-022.png",
-            "mobile-390-fireworks-042.png",
-            "mobile-390-fireworks-062.png",
-            "mobile-390-fireworks-086.png",
-            "mobile-390-fireworks-095.png"
+            "mobile-390-fireworks-062.png"
           ],
           "perf": {
             "frames": 137,
@@ -148,5 +134,8 @@
       "stencil": false,
       "xrCompatible": false
     }
+  },
+  "repositoryRetention": {
+    "note": "The original full frame sweep was reviewed. This repository keeps only the representative screenshot samples indexed by Spec 170; the performance and debug measurements below remain the complete recorded run."
   }
 }

@@ -22,6 +22,8 @@ mobile-390 390×844, mobile-412 412×915.
 Before screenshots: `artifacts/lucky-meter-cinematic-v2-qa/before/`.
 After screenshots: `after-desktop/`, `after-390/`, `after-412/`.
 
+The full capture run and its per-state frame-rate/debug measurements remain in the reports. To keep only useful review material in Git, the retained screenshot set is limited to the indexed representative frames below; the remaining intermediate frame PNGs were redundant samples, not separate test cases. The capture harness can still regenerate a full local set into its ignored output directory.
+
 ## Findings that drove the work
 
 The baseline was captured first and reviewed before anything changed. Six
@@ -118,3 +120,7 @@ that read the deleted ring engine now reads its replacement.
 | `after-desktop/desktop-fireworks-062.png` | Golden finale over the interface |
 | `after-390/mobile-390-fireworks-062.png` | Golden finale and lit sky at 390 px |
 | `after-412/mobile-412-meteor-045.png` | Meteors at 412 px |
+| `before/desktop-welcome.png` | Original welcome state before the dimensional reconstruction |
+| `before/desktop-meteor-045.png` | Original meteor state at the matching cinematic beat |
+| `before/desktop-lightning-045.png` | Original lightning state at the matching cinematic beat |
+| `before/desktop-fireworks-062.png` | Original fireworks state at the matching cinematic beat |

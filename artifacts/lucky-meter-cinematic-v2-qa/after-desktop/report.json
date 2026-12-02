@@ -12,14 +12,14 @@
       "errors": [],
       "states": {
         "welcome": {
-          "errors": []
+          "errors": [],
+          "captured": [
+            "desktop-welcome.png"
+          ]
         },
         "meteor": {
           "captured": [
-            "desktop-meteor-020.png",
-            "desktop-meteor-045.png",
-            "desktop-meteor-072.png",
-            "desktop-meteor-093.png"
+            "desktop-meteor-045.png"
           ],
           "perf": {
             "frames": 42,
@@ -52,10 +52,7 @@
         },
         "lightning": {
           "captured": [
-            "desktop-lightning-020.png",
-            "desktop-lightning-045.png",
-            "desktop-lightning-072.png",
-            "desktop-lightning-093.png"
+            "desktop-lightning-045.png"
           ],
           "perf": {
             "frames": 43,
@@ -88,11 +85,7 @@
         },
         "fireworks": {
           "captured": [
-            "desktop-fireworks-022.png",
-            "desktop-fireworks-042.png",
-            "desktop-fireworks-062.png",
-            "desktop-fireworks-086.png",
-            "desktop-fireworks-095.png"
+            "desktop-fireworks-062.png"
           ],
           "perf": {
             "frames": 43,
@@ -148,5 +141,8 @@
       "stencil": false,
       "xrCompatible": false
     }
+  },
+  "repositoryRetention": {
+    "note": "The original full frame sweep was reviewed. This repository keeps only the representative screenshot samples indexed by Spec 170; the performance and debug measurements below remain the complete recorded run."
   }
 }
