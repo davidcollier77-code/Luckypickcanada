@@ -289,11 +289,14 @@ test('Card Reveal, Crystal Ball and Lucky Meter read the same local-midnight cou
     );
   });
 
-  await Promise.all([
-    cardPage.goto('/reveal'),
-    crystalPage.goto('/crystal-ball'),
-    meterPage.goto('/lucky-meter'),
-  ]);
+  // Load the three routes one at a time. Opened together they ask the dev server
+  // to compile three routes at once, and on a saturated shard that left one page
+  // without a painted countdown inside its 30 s budget (a retry-only pass on CI).
+  // Each page is still measured against its own clock below, so the comparison
+  // does not depend on the order they were opened in.
+  await cardPage.goto('/reveal');
+  await crystalPage.goto('/crystal-ball');
+  await meterPage.goto('/lucky-meter');
 
   const cardCountdown = cardPage.getByText(/Resets in:/);
   const crystalCountdown = crystalPage.getByLabel('Time until daily reset');

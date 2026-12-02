@@ -487,12 +487,13 @@ describe('visual QA workflow wiring', () => {
     expect(classifyStep).toContain('treating the manifest as rendering-affecting (fail closed)');
   });
 
-  it('skips Playwright postinstall browser downloads in both QA jobs', () => {
+  it('skips Playwright postinstall browser downloads in every QA job', () => {
     const installSteps =
       workflow.match(
         / {6}- name: Install dependencies\n(?: {8}.*\n)*? {8}run: pnpm install --frozen-lockfile/g,
       ) ?? [];
-    expect(installSteps).toHaveLength(2);
+    // Application Verification, both shards and the dedicated cinematic job.
+    expect(installSteps).toHaveLength(3);
     for (const block of installSteps) {
       expect(block).toContain("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'");
     }

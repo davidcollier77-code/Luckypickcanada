@@ -69,7 +69,6 @@ describe('consolidated PR verification report', () => {
   });
 
   it('waits for the current head, bounded, before reading report evidence', () => {
-    expect(reportWorkflow).toContain('--wait-seconds 600');
     expect(reportWorkflow).toContain('--poll-interval 15');
     // The wait must precede the evidence fetch so the report describes settled
     // current-head checks, and it must be bounded by the job timeout.
@@ -79,6 +78,16 @@ describe('consolidated PR verification report', () => {
     const waitSeconds = Number(reportWorkflow.match(/--wait-seconds (\d+)/)[1]);
     const timeoutMinutes = Number(reportWorkflow.match(/timeout-minutes: (\d+)/)[1]);
     expect(waitSeconds).toBeLessThan(timeoutMinutes * 60);
+    // The wait must also outlast the slowest check it waits for. A wait that
+    // expires first published FAILED for a head whose report later passed
+    // (#2095), and the head's check run cannot be replaced by a refresh.
+    const slowestCheckSeconds =
+      Math.max(...[...visualQa.matchAll(/timeout-minutes: (\d+)/g)].map((match) => Number(match[1]))) *
+      60;
+    // Pin the intended value as well: the derived guards alone would accept any
+    // wait at or above the shard bound, including one with no poll slack.
+    expect(waitSeconds).toBe(1560);
+    expect(waitSeconds).toBeGreaterThanOrEqual(slowestCheckSeconds + 15);
     // Waiting never replaces or weakens the status gate below.
     expect(reportWorkflow).toContain('wait_status');
     expect(reportWorkflow).toContain('RENDER_STATUS');

@@ -77,6 +77,10 @@ QA_SUPPORTING_CHECKS = (
         "Playwright visual regression shard 2",
     ),
     (
+        "Visual QA (cinematic)",
+        "Playwright cinematic suite on a dedicated single-worker runner",
+    ),
+    (
         "Validate OpenNext build artifacts",
         "production build, compiled CSS and the 495 MiB build-size gate",
     ),

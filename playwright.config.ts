@@ -51,11 +51,36 @@ function configureChromiumRuntime() {
 configureChromiumRuntime();
 configurePlaywrightFonts();
 
-const PORT = 3000;
+/**
+ * Specs that assert state, storage or HTTP contracts and never read a layout:
+ * they set no viewport and reference neither `viewport` nor
+ * `testInfo.project.name`. Running them once per project repeated identical work
+ * three times — 473 s of the committed per-shard weights — so the two mobile
+ * projects ignore them by path and the desktop project remains their single run.
+ * Layout coverage for the meter lives in
+ * `lucky-meter-responsive-composition.spec.ts`, and the homepage matrix stays in
+ * `homepage.spec.ts`; both set their own viewports and still run everywhere.
+ */
+export const VIEWPORT_INDEPENDENT_SPECS = [
+  '**/security-headers.spec.ts',
+  '**/crystal-ball-daily-limit.spec.ts',
+  '**/crystal-ball-follow-up-outage.spec.ts',
+  '**/crystal-ball-greeting.spec.ts',
+  '**/crystal-ball-interactions.spec.ts',
+  '**/lucky-reveal-selection.spec.ts',
+];
+
+export const PORT = 3000;
+export const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: './tests/visual',
   testMatch: '**/*.spec.ts',
+  // Compiles every static route before the first test opens a page. `next dev`
+  // reloads each connected page when it compiles a route, which destroyed the
+  // other worker's execution context and produced retry-only passes that moved
+  // from file to file. See tests/visual/global-setup.ts.
+  globalSetup: './tests/visual/global-setup.ts',
   snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{arg}{ext}',
   fullyParallel: false,
   // Run independent spec files concurrently; keep tests within each file ordered.
@@ -72,7 +97,7 @@ export default defineConfig({
     ? [['github'], ['html', { outputFolder: 'playwright-report', open: 'never' }], ['list']]
     : 'list',
   use: {
-    baseURL: `http://127.0.0.1:${PORT}`,
+    baseURL: BASE_URL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -81,12 +106,31 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } },
-    { name: 'mobile-390', use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true } },
-    { name: 'mobile-412', use: { browserName: 'chromium', viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true } },
+    {
+      name: 'mobile-390',
+      use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
+      testIgnore: VIEWPORT_INDEPENDENT_SPECS,
+    },
+    {
+      name: 'mobile-412',
+      use: { browserName: 'chromium', viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
+      testIgnore: VIEWPORT_INDEPENDENT_SPECS,
+    },
   ],
   webServer: {
-    command: `pnpm dev --hostname 127.0.0.1 --port ${PORT}`,
-    url: `http://127.0.0.1:${PORT}`,
+    // CI serves the production build; only local runs use `next dev`. The dev
+    // server compiles a route on its first request and pushes a Fast Refresh
+    // reload to every connected page while it does. With two workers that reload
+    // lands in the other worker's page and destroys its execution context, which
+    // is what produced retry-only passes on three unrelated spec files. Warming
+    // the route graph (tests/visual/global-setup.ts) removes the first-request
+    // compile, but a server action compiled on first use still reloads connected
+    // pages, so CI runs the same build the site deploys. `next dev` stays the
+    // local default because it starts in a second instead of a build.
+    command: process.env.CI
+      ? `pnpm start --hostname 127.0.0.1 --port ${PORT}`
+      : `pnpm dev --hostname 127.0.0.1 --port ${PORT}`,
+    url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

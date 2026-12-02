@@ -70,7 +70,13 @@ jobs:
   report:
     name: PR verification report
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The wait below must outlast a Playwright shard's own 25-minute bound, so
+    # the job budget has to cover the wait plus checkout, evidence collection,
+    # rendering and publishing. A job timeout shorter than the shard bound made
+    # the head's check settle as `failure` while the report later published a
+    # pass from the workflow_run refresh (#2095), which left a merged head with
+    # a red required check against a PASSED report.
+    timeout-minutes: 35
     # An issue_comment refresh is owner-only and must be one of the digest
     # approval commands; every other comment leaves the report untouched.
     if: >-
@@ -143,10 +149,15 @@ jobs:
         shell: bash
         run: |
           set +e
+          # 1560 s covers the 25-minute Playwright shard timeout plus one poll
+          # interval, so a head whose browser work is still running is waited
+          # for instead of being published as FAILED and then contradicted by
+          # the workflow_run refresh. The audit still decides the result; this
+          # only stops the report from reading unsettled evidence.
           python3 .github/scripts/verify_pr_verification_status.py \
             --repo "$REPOSITORY" \
             --pr "$PR_NUMBER" \
-            --wait-seconds 600 \
+            --wait-seconds 1560 \
             --poll-interval 15 \
             > "$RUNNER_TEMP/wait.md" 2>&1
           status=$?

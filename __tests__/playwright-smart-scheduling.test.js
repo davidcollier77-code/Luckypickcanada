@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,7 +28,7 @@ function assertExactCoverage(files, buckets) {
 
 describe('Playwright shard planning', () => {
   it('discovers every committed spec file and only specs', () => {
-    expect(discovered).toHaveLength(16);
+    expect(discovered).toHaveLength(18);
     expect(discovered.every((file) => file.endsWith('.spec.ts'))).toBe(true);
     expect(discovered).toContain('crystal-ball.spec.ts');
     expect(discovered).toContain('mobile-accessibility.spec.ts');
@@ -259,5 +260,28 @@ describe('Playwright workflow wiring', () => {
     expect(workflow).toContain('select-visual-specs.mjs --files "$files" --mode shadow');
     expect(workflow).toContain('steps.shard-plan.outputs.filter');
     expect(workflow).toContain('shard: [1, 2]');
+  });
+
+  it('runs the cinematic suite once, on its own single-worker job', () => {
+    // Both shards exclude it, the dedicated job runs exactly it, and the
+    // planner refuses an exclusion that names nothing, so the suite cannot run
+    // twice or disappear.
+    expect(workflow).toContain('name: Visual QA (cinematic)');
+    expect(workflow).toContain('--exclude lucky-meter-daily-resonance.spec.ts');
+    expect(workflow).toContain('playwright test tests/visual/lucky-meter-daily-resonance.spec.ts');
+    expect(workflow).toContain('--workers=1');
+    expect(workflow).toContain('playwright-visual-report-cinematic');
+    expect(workflow.match(/--exclude lucky-meter-daily-resonance\.spec\.ts/g)).toHaveLength(1);
+  });
+
+  it('refuses an exclusion that matches no discovered spec', () => {
+    const result = spawnSync(
+      process.execPath,
+      [join(root, '.github/scripts/plan-playwright-shards.mjs'), '--shard', '1', '--exclude', 'absent.spec.ts'],
+      { encoding: 'utf8' },
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('absent.spec.ts');
+    expect(result.stderr).toContain('refusing to plan');
   });
 });

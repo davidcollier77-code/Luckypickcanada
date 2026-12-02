@@ -114,7 +114,14 @@ export function planShards(files, weights = {}, shards = 2) {
 }
 
 function parseArguments(argv) {
-  const options = { shard: 1, shards: 2, directory: SPEC_DIRECTORY, plan: PLAN_PATH, summary: null };
+  const options = {
+    shard: 1,
+    shards: 2,
+    directory: SPEC_DIRECTORY,
+    plan: PLAN_PATH,
+    summary: null,
+    exclude: [],
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--shard') options.shard = Number(argv[++index]);
@@ -122,6 +129,13 @@ function parseArguments(argv) {
     else if (argument === '--dir') options.directory = argv[++index];
     else if (argument === '--plan') options.plan = argv[++index];
     else if (argument === '--summary') options.summary = argv[++index];
+    else if (argument === '--exclude')
+      options.exclude.push(
+        ...String(argv[++index])
+          .split(',')
+          .map((name) => name.trim())
+          .filter(Boolean),
+      );
     else throw new Error(`unknown argument: ${argument}`);
   }
   return options;
@@ -129,7 +143,17 @@ function parseArguments(argv) {
 
 function main() {
   const options = parseArguments(process.argv.slice(2));
-  const files = discoverSpecFiles(options.directory);
+  const discovered = discoverSpecFiles(options.directory);
+  // A spec that runs in its own job is excluded here, never dropped: an
+  // exclusion that matches nothing is a typo or a rename, so refuse it instead
+  // of silently planning a shard without the file.
+  const unknown = options.exclude.filter((name) => !discovered.includes(name));
+  if (unknown.length) {
+    throw new Error(
+      `--exclude names files that are not discovered: ${unknown.join(', ')}; refusing to plan`,
+    );
+  }
+  const files = discovered.filter((file) => !options.exclude.includes(file));
   const { weights, problem } = loadShardPlan(options.plan);
   if (problem) console.warn(`::warning::Playwright shard planner: ${problem}; using equal weights.`);
   const buckets = planShards(files, weights, options.shards);

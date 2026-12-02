@@ -1957,7 +1957,7 @@ class WorkflowContractTests(unittest.TestCase):
 
         # The bounded wait uses the audit's existing --wait-seconds capability
         # instead of a second polling loop.
-        self.assertIn("--wait-seconds 600", text)
+        self.assertIn("--wait-seconds 1560", text)
         self.assertIn("--poll-interval 15", text)
         self.assertIn("Wait for current-head checks to settle", text)
         self.assertLess(
@@ -1972,6 +1972,21 @@ class WorkflowContractTests(unittest.TestCase):
         wait_seconds = int(re.search(r"--wait-seconds (\d+)", text).group(1))
         timeout_minutes = int(re.search(r"timeout-minutes: (\d+)", text).group(1))
         self.assertLess(wait_seconds, timeout_minutes * 60)
+
+        # The wait must also outlast the longest check it is waiting for. A wait
+        # that expires first publishes FAILED for a head whose report later
+        # passes, leaving a red required check on a green report (#2095).
+        visual_path = os.path.join(
+            os.path.dirname(__file__), "..", "workflows", "visual-qa.yml"
+        )
+        with open(visual_path, encoding="utf-8") as handle:
+            visual = handle.read()
+        shard_bound = max(int(value) for value in re.findall(r"timeout-minutes: (\d+)", visual))
+        self.assertGreaterEqual(
+            wait_seconds,
+            shard_bound * 60,
+            "the report's bounded wait is shorter than the slowest check it waits for",
+        )
 
     def test_report_workflow_is_triggered_by_pr_events_and_checker_completion(self):
         path = os.path.join(

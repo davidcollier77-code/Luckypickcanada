@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+import { visitRoute } from './helpers/navigation';
+
 const EXPLORE_COOLDOWN_MS = 15_000;
 
 /** Wait until a scrolled element's viewport rectangle is stable across animation frames. */
@@ -89,7 +91,9 @@ test.describe("Homepage Visual", () => {
 
   test('shared sky backdrop remains styled on homepage, Crystal Ball, and Lucky Map', async ({ page }) => {
     for (const route of ['/', '/crystal-ball', '/map']) {
-      await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+      // `/map` is compiled for the first time in this loop, and the dev server's
+      // Fast Refresh reload can abort the navigation Playwright started.
+      await visitRoute(page, route);
 
       const backdrop = page.locator('.homepage-sky-backdrop').first();
       await expect(backdrop).toBeAttached({ timeout: 10_000 });

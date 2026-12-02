@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+
+import { visitRoute } from './helpers/navigation';
 
 const ROUTES = ['/', '/reveal', '/crystal-ball', '/map', '/about', '/lucky-meter'];
 
@@ -23,31 +25,9 @@ const WCAG_22_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
  */
 const THIRD_PARTY_EXCLUSIONS = ['iframe[src*="challenges.cloudflare.com"]'];
 
-/**
- * Loads a route, tolerating the one navigation race the Next dev server owns.
- *
- * When a page compiles a server action for the first time, `next dev` sends a
- * full Fast Refresh reload to every connected page. If that reload lands while
- * Playwright is waiting for the document navigation, Chromium aborts the
- * navigation Playwright started and rejects `page.goto` with
- * `net::ERR_ABORTED`. The route itself is unaffected, so wait for the
- * superseding reload to settle and repeat the same document load once. Every
- * route assertion below still runs against every route.
- */
-async function visit(page: Page, route: string) {
-  try {
-    await page.goto(route, { waitUntil: 'domcontentloaded' });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (!message.includes('net::ERR_ABORTED')) throw error;
-    await page.waitForLoadState('domcontentloaded').catch(() => {});
-    await page.goto(route, { waitUntil: 'domcontentloaded' });
-  }
-}
-
 test('all audited routes render one main landmark and uniquely named navigation regions', async ({ page }) => {
   for (const route of ROUTES) {
-    await visit(page, route);
+    await visitRoute(page, route);
     await expect(page.locator('main')).toHaveCount(1);
     await expect(page.locator('main#main-content')).toHaveCount(1);
     const labels = await page.locator('nav').evaluateAll((navs) =>
@@ -60,7 +40,7 @@ test('all audited routes render one main landmark and uniquely named navigation 
 });
 
 test('Lucky Meter begins with an H1 in the rendered heading sequence', async ({ page }) => {
-  await visit(page, '/lucky-meter');
+  await visitRoute(page, '/lucky-meter');
   const firstLevel = await page.locator('h1,h2,h3,h4,h5,h6').first().evaluate((heading) =>
     Number(heading.tagName.slice(1)),
   );
@@ -68,47 +48,82 @@ test('Lucky Meter begins with an H1 in the rendered heading sequence', async ({ 
 });
 
 test('skip link is keyboard-visible and moves focus to the shared main landmark', async ({ page }) => {
-  await visit(page, '/map');
+  // A route load, a Tab press and the settle poll below; keep headroom for a
+  // loaded runner without loosening the settle bound.
+  test.slow();
+  await visitRoute(page, '/map');
   await page.keyboard.press('Tab');
   const skipLink = page.locator('a.skip-link');
   await expect(skipLink).toBeFocused();
 
   /**
-   * Reports whether the focused link has finished sliding into the viewport.
+   * Reports the link's placement once its focus transition has come to rest.
    *
-   * `running` is the transition itself, read from the element's own animation
-   * list. On a loaded runner the 160 ms focus transition can start or finish
-   * seconds after the Tab press, so "settled" has to mean the animation ended
-   * rather than a fixed window having elapsed.
+   * The slide is a 160 ms CSS transition, so the assertion has to read its end
+   * state rather than a mid-flight frame. Two things make that harder than a
+   * fixed sleep. First, the clock that drives the transition belongs to the
+   * renderer, not the wall clock: while `next dev` compiles a route on a loaded
+   * runner the renderer can go seconds without producing a frame, and a
+   * wall-clock poll then samples the link at its off-screen start position with
+   * the transition still registered as running. Second, a transition that has
+   * just been created stays *pending* until the renderer resolves its start
+   * time, and while it is pending the element does not move at all, so geometry
+   * alone cannot distinguish "not started yet" from "finished".
+   *
+   * Waiting on animation frames both advances and observes the transition. Each
+   * poll attempt below reads one renderer frame, so the settle still waits for
+   * the element's own animation list to report nothing running *and* for the
+   * rectangle to hold still across consecutive frames, while Playwright - not
+   * the page - owns the deadline.
    */
-  const settleState = () => skipLink.evaluate((element) => {
+  const readState = () => skipLink.evaluate(async (element) => {
+    // Read only after the renderer produced a frame: the transition advances on
+    // frames, not on the wall clock.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const rect = element.getBoundingClientRect();
     const style = getComputedStyle(element);
     const running = element.getAnimations().some((animation) => animation.playState === 'running');
     const onScreen = rect.width > 0 && rect.height > 0 && rect.top >= 0 &&
       rect.bottom <= window.innerHeight && style.visibility !== 'hidden' && style.display !== 'none';
-    return { running, onScreen };
+    return { top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height, running, onScreen };
   });
 
-  // The link moves with a 160 ms focus transition, so wait for the settled
-  // position instead of sampling a mid-animation frame. The assertion itself is
-  // unchanged: the link must end up fully inside the viewport and visible.
+  // `expect.poll` owns the clock. Every attempt reads one frame, so the reading
+  // is still frame-driven, but the wait is bounded by Playwright: a starved or
+  // destroyed page fails with this assertion and its condition instead of
+  // hanging inside an unbounded `evaluate` until the whole test times out.
+  let previous: Awaited<ReturnType<typeof readState>> | undefined;
+  let stableFrames = 0;
+  let settled: Awaited<ReturnType<typeof readState>> | undefined;
+
   await expect
     .poll(async () => {
-      const state = await settleState();
-      return state.onScreen && !state.running;
-    }, { timeout: 15_000, intervals: [50, 100, 250] })
-    .toBe(true);
+      const current = await readState();
+      const held = previous !== undefined &&
+        Math.abs(current.top - previous.top) <= 0.5 &&
+        Math.abs(current.bottom - previous.bottom) <= 0.5 &&
+        Math.abs(current.width - previous.width) <= 0.5 &&
+        Math.abs(current.height - previous.height) <= 0.5;
+      stableFrames = held ? stableFrames + 1 : 0;
+      previous = current;
+      settled = current;
+      return { running: current.running, stable: stableFrames >= 2 };
+    }, {
+      message: 'skip link should finish its focus transition and hold a stable position',
+      timeout: 15_000,
+      intervals: [50, 100, 100, 250],
+    })
+    .toEqual({ running: false, stable: true });
 
-  const settled = await settleState();
-  expect(settled.onScreen).toBe(true);
-  expect(settled.running).toBe(false);
+  // The requirement is unchanged: the link must end up fully inside the viewport
+  // and visible, with its focus transition finished.
+  expect(settled).toMatchObject({ onScreen: true, running: false });
   await page.keyboard.press('Enter');
   await expect(page.locator('main#main-content')).toBeFocused();
 });
 
 test('footer and homepage navigation targets stay at least 24px and do not overlap', async ({ page }) => {
-  await visit(page, '/');
+  await visitRoute(page, '/');
   const footer = await page.locator('footer nav a').evaluateAll((anchors) =>
     anchors.map((anchor) => {
       const rect = anchor.getBoundingClientRect();
@@ -156,7 +171,7 @@ test('footer and homepage navigation targets stay at least 24px and do not overl
 test('mobile audited routes expose no visible reading text below 12px', async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) > 620, 'Mobile caption floor only.');
   for (const route of ROUTES) {
-    await visit(page, route);
+    await visitRoute(page, route);
     const undersized = await page.evaluate(() => {
       const results = [];
       for (const element of document.querySelectorAll('body *')) {
@@ -181,7 +196,7 @@ test('mobile audited routes expose no visible reading text below 12px', async ({
 
 test('keyboard focus walk visits each map control once and every visited control has a visible ring', async ({ page }) => {
   test.setTimeout(45_000);
-  await visit(page, '/map');
+  await visitRoute(page, '/map');
   await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   const seen = new Set();
   let visited = 0;
@@ -248,7 +263,7 @@ for (const route of ROUTES) {
   test(`audited route ${route} has no automatically detectable WCAG 2.2 A/AA violations`, async ({ page }, testInfo) => {
     // A dev-mode route compile plus one axe injection and scan.
     test.setTimeout(180_000);
-    await visit(page, route);
+    await visitRoute(page, route);
     let audit = new AxeBuilder({ page }).withTags(WCAG_22_AA_TAGS);
     for (const selector of THIRD_PARTY_EXCLUSIONS) audit = audit.exclude(selector);
     const results = await audit.analyze();
