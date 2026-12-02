@@ -19,7 +19,7 @@
 - [X] T009 Route the opt-in responsive-composition and generic site-screenshot utility outputs to ignored test-results/.
 - [X] T010 Ignore raster screenshot formats under artifacts/ while keeping scripts, reports, public assets, baselines and Spec Kit evidence trackable.
 - [X] T011 Add __tests__/artifact-retention.test.js to guard ignore behavior, capture paths and retained evidence.
-- [X] T012 Remove the three placeholder-only files in specs/010-enhance-homepage-golden; retain substantive historical records and record 16 duplicate numeric-ID pairs for a separate migration.
+- [X] T012 Identify the three placeholder-only files in specs/010-enhance-homepage-golden and preserve them in this PR because the Spec Kit gate permits changed task artifacts in only one feature directory; record 16 duplicate numeric-ID pairs for a separate migration.
 
 ## Phase 3 — Memory Bank consolidation (completed in task branch)
 

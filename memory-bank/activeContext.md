@@ -12,8 +12,8 @@ Reduce tracked, generated screenshot clutter without removing approved site artw
 ## Completed in this task branch
 
 - Removed 82 generated or redundant raster screenshots and two generated report JSON files: 97,463,607 bytes (92.95 MiB) from the current tree.
-- Removed three placeholder-only files under specs/010-enhance-homepage-golden/ (58 bytes); no useful specification content was present and no current source reference depended on the directory.
-- Audited 263 Spec Kit feature folders: all had spec.md, plan.md and tasks.md before cleanup. The remaining 262 folders are preserved. The audit found 16 duplicated numeric IDs across 32 folders; they are documented for a separate reference-safe renumbering decision, not changed blindly.
+- Identified the placeholder-only specs/010-enhance-homepage-golden/ directory (three files, 58 bytes). It remains unchanged in this PR because the fail-closed Spec Kit gate rejects changes to task artifacts in a second feature directory; a separate policy-compliant cleanup is required.
+- Audited 263 Spec Kit feature folders: all had spec.md, plan.md and tasks.md before cleanup. All 263 folders remain present. The audit found 16 duplicated numeric IDs across 32 folders; they are documented for a separate reference-safe renumbering decision, not changed blindly.
 - Removed the four browser-proof captures and report; those were a general live-site capture from 2026-11-02 with no current Spec Kit evidence reference. The capture utility now writes to ignored test-results/browser-proof/.
 - Removed four unreferenced Lucky Meter live captures from 2026-11-16.
 - Reduced the Spec 170 cinematic capture folder from 70 raster screenshots to 10 indexed representative before/after frames. The four retained reports continue to hold the full recorded performance/debug measurements; their captured-image lists now match the retained sample files.
