@@ -1,0 +1,284 @@
+html { scroll-behavior: smooth; }
+
+
+.hero-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: auto;
+  padding-bottom: 40px;
+}
+
+
+
+
+
+.hero-nav,
+.hero-content { position: relative; z-index: 1; width: min(1200px, 100%); margin-inline: auto; }
+
+.hero-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem 2rem; }
+.hero-brand { display: inline-flex; min-width: 0; align-items: center; gap: .65rem; color: #fff8dd; font-family: var(--lpc-display, sans-serif); font-size: clamp(.95rem, 1.6vw, 1.2rem); font-weight: 900; letter-spacing: .025em; text-decoration: none; text-transform: uppercase; }
+.hero-brand img { width: 48px; height: 48px; object-fit: contain; }
+.hero-nav-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .2rem .6rem; }
+.hero-nav-link { padding: .55rem .35rem; color: rgba(255, 248, 221, .9); font-size: clamp(.67rem, 1vw, .79rem); font-weight: 800; letter-spacing: .075em; text-decoration: none; text-transform: uppercase; transition: color .2s ease, text-shadow .2s ease; }
+.hero-nav-link:hover, .hero-nav-link:focus-visible { color: #ffe483; text-shadow: 0 0 14px rgba(255, 218, 118, .8); }
+
+.hero-content { display: grid; justify-items: center; align-content: center; flex: 1; max-width: 900px; padding-top: clamp(3rem, 8vw, 6rem); text-align: center; }
+.hero-emblem-wrapper { position: relative; display: inline-block; }
+.hero-emblem { position: relative; z-index: 2; display: block; width: clamp(230px, 35vw, 460px); height: auto; max-width: min(460px, 92vw); object-fit: contain; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .35)); }
+
+.hero-text-panel {
+  background: rgba(12, 18, 35, 0.45);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 28px;
+  padding: 2.5rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  margin-top: 1rem;
+  max-width: 800px;
+}
+
+.hero-kicker { margin: 0 0 .55rem; color: #fbdfa0; font-family: var(--lpc-display, sans-serif); font-size: clamp(.72rem, 1.4vw, 1rem); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.gold-3d { max-width: 100%; margin: 0; color: #f8cf64; font-family: var(--lpc-display, sans-serif); font-size: clamp(2.6rem, 8vw, 6.7rem); font-weight: 950; letter-spacing: -.075em; line-height: .9; text-shadow: 0 2px #fff1ae, 0 5px #bf7615, 0 11px 20px rgba(0,0,0,.55); }
+.hero-copy { max-width: 600px; margin: 1rem auto 1.5rem; color: rgba(255, 251, 236, .94); font-size: clamp(.98rem, 1.7vw, 1.18rem); font-weight: 600; line-height: 1.55; }
+.button-wrapper { display: flex; justify-content: center; width: 100%; margin-top: 20px; }
+.cta-glow { display: inline-flex; align-items: center; justify-content: center; gap: .7rem; min-height: 54px; padding: .9rem 1.4rem; border: 1px solid #f3d46a; border-radius: 999px; background: #D4AF37; box-shadow: inset 0 1px rgba(255,255,255,.45), 0 0 0 4px rgba(212,175,55,.13), 0 0 28px rgba(212,175,55,.48); color: #000000; cursor: pointer; font-size: clamp(.72rem, 1.25vw, .87rem); font-weight: 950; letter-spacing: .06em; text-transform: uppercase; transition: transform .2s ease, background-color .2s ease, box-shadow .2s ease; }
+.cta-glow:hover, .cta-glow:focus-visible { background: #C5A028; box-shadow: inset 0 1px rgba(255,255,255,.5), 0 0 0 4px rgba(197,160,40,.16), 0 0 32px rgba(212,175,55,.58); transform: translateY(-2px); }
+
+@media (max-width: 680px) {
+  .hero-nav { flex-wrap: wrap; align-items: flex-start; justify-content: flex-start; gap: .65rem; }
+  .hero-brand { flex: 0 0 auto; }
+  .hero-brand span { display: none; }
+  .hero-nav-links { flex: 1 1 100%; justify-content: flex-start; gap: .35rem .7rem; }
+  .hero-nav-link { padding: .5rem .2rem; font-size: clamp(.78rem, 3.15vw, .98rem); letter-spacing: .035em; white-space: normal; }
+  .hero-content { align-content: center; padding-top: .5rem; }
+  .hero-emblem { width: min(62vw, 280px); max-width: 280px; max-height: min(280px, 34svh); }
+  .hero-kicker { margin: .65rem 0 .35rem; }
+  .hero-copy { max-width: 34rem; margin: .65rem auto .9rem; line-height: 1.4; }
+  .cta-glow { min-height: 48px; padding-block: .72rem; }
+}
+
+@media (max-width: 380px) {
+  .hero-nav { gap: .45rem; }
+  .hero-nav-links { gap: .25rem .5rem; }
+  .hero-nav-link { padding-inline: .1rem; font-size: .75rem; }
+  .cta-glow { width: 100%; padding-inline: .75rem; }
+}
+
+.hero-supporting-copy { max-width: 720px; margin: 0 auto 1.5rem; color: rgba(255, 248, 221, .82); font-size: clamp(.88rem, 1.45vw, 1rem); line-height: 1.55; }
+
+@media (max-width: 680px) {
+  .hero-nav { position: sticky; top: .5rem; z-index: 30; padding: .65rem .75rem; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; background: rgba(8, 13, 37, 0.4); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 10px 28px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+  .hero-supporting-copy { margin-bottom: 1rem; line-height: 1.45; }
+}
+
+
+/* ---- Hero gold shimmer (specs/089-homepage-nav-gold-shimmer) --------------
+   The gold wordmark, the "EXPLORE YOUR LUCK" line with its arrow, and the gold
+   ring are painted into one AVIF/WebP artwork, so the shimmer is layered above
+   the artwork rather than touching it: three masked light bands drifting across
+   the measured artwork regions. Container query units let the frame reproduce
+   the image's object-contain box exactly, so the light keeps tracking the gold
+   on phones where the artwork is width-limited instead of height-limited. */
+.hero-image-container { container-type: size; }
+
+.hero-gold-shimmer-frame {
+  position: absolute;
+  /* specs/117: each frame is anchored to its artwork window with the same
+     measured row offset the window's image uses, so the frame still reproduces
+     the painting's full box and the measured band percentages below keep
+     landing on the gold they were measured from at every viewport. */
+  top: var(--hero-art-offset, 0%);
+  left: 0;
+  z-index: 20;
+  width: 100%;
+  aspect-ratio: 1024 / 1536;
+  pointer-events: none;
+}
+
+.hero-gold-shimmer {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  opacity: .45;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+.hero-gold-shimmer::before {
+  content: '';
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: 0;
+  width: 34%;
+  background: linear-gradient(102deg, rgba(255, 232, 168, 0) 0%, rgba(255, 226, 150, .45) 36%, rgba(255, 249, 219, .85) 50%, rgba(255, 226, 150, .45) 64%, rgba(255, 232, 168, 0) 100%);
+  transform: translate3d(-150%, 0, 0);
+  animation: hero-gold-shimmer-sweep 8s cubic-bezier(.45, 0, .55, 1) infinite;
+  will-change: transform;
+}
+
+@keyframes hero-gold-shimmer-sweep {
+  0% { transform: translate3d(-150%, 0, 0); }
+  62%, 100% { transform: translate3d(400%, 0, 0); }
+}
+
+/* Gold ring around the emblem: a soft annulus so the light only catches the
+   ring itself, never the leaf or the clover inside it. */
+.hero-gold-shimmer--ring {
+  top: 0.49%;
+  left: 15.6%;
+  width: 68.4%;
+  aspect-ratio: 1;
+  -webkit-mask-image: radial-gradient(closest-side, transparent 64%, #000 74%, #000 91%, transparent 99%);
+  mask-image: radial-gradient(closest-side, transparent 64%, #000 74%, #000 91%, transparent 99%);
+}
+
+.hero-gold-shimmer--ring::before { animation-duration: 10.5s; }
+
+/* "LUCKY PICK CANADA: YOUR DAILY LUCKY MOMENT" lettering. */
+.hero-gold-shimmer--wordmark {
+  top: 48.6%;
+  left: 2%;
+  width: 96%;
+  height: 22%;
+  -webkit-mask-image: radial-gradient(ellipse 52% 54% at 50% 50%, #000 55%, rgba(0, 0, 0, .45) 85%, transparent 100%);
+  mask-image: radial-gradient(ellipse 52% 54% at 50% 50%, #000 55%, rgba(0, 0, 0, .45) 85%, transparent 100%);
+}
+
+/* "EXPLORE YOUR LUCK" line and its downward arrow. */
+.hero-gold-shimmer--explore {
+  top: 85.2%;
+  left: 16%;
+  width: 68%;
+  height: 11.6%;
+  -webkit-mask-image: radial-gradient(ellipse 48% 56% at 50% 50%, #000 54%, rgba(0, 0, 0, .5) 82%, transparent 100%);
+  mask-image: radial-gradient(ellipse 48% 56% at 50% 50%, #000 54%, rgba(0, 0, 0, .5) 82%, transparent 100%);
+}
+
+.hero-gold-shimmer--wordmark::before { animation-duration: 8.6s; animation-delay: -2.9s; }
+.hero-gold-shimmer--explore::before { animation-duration: 7.4s; animation-delay: -5.2s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-gold-shimmer { display: none; }
+}
+
+/* ---- Reference hero composition (specs/117-homepage-hero-reference-layout) --
+   The one flattened painting is shown through measured row windows, so the
+   reference order works without redrawing, replacing or re-encoding it: the
+   emblem/tagline/wordmark window, the painting's own maple-leaf divider (used
+   above and below the panel) and the "EXPLORE YOUR LUCK" line with its chevron.
+   Every window keeps the painting's proportions, and the column is sized by
+   width so the branding is never shrunk to fit a fixed screen height. */
+.homepage-hero-welcome { padding-bottom: clamp(2rem, 6vw, 4rem); }
+
+.hero-artwork-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 46rem);
+  margin: clamp(.4rem, 1.6vw, 1rem) auto 0;
+  padding-inline: clamp(.5rem, 3vw, 1.25rem);
+}
+
+.hero-art-slice { position: relative; width: 100%; overflow: hidden; }
+/* Rows of the 1024 x 1536 painting: emblem/tagline/wordmark 14-1085,
+   divider 1222-1306, Explore line and chevron 1325-1502. */
+.hero-art-slice--emblem { aspect-ratio: 1024 / 1090; }
+.hero-art-slice--divider { aspect-ratio: 1024 / 84; --hero-art-offset: calc(-1222 / 84 * 100%); }
+.hero-art-slice--explore { aspect-ratio: 1024 / 200; --hero-art-offset: calc(-1306 / 200 * 100%); }
+
+/* The interactive target fills this cropped window; keep its focus ring inside
+   the slice so the parent's overflow clip cannot hide the keyboard indicator. */
+.hero-art-slice--explore button:focus-visible { outline-offset: -4px; }
+
+.hero-art-picture { position: absolute; inset: 0; display: block; }
+
+.hero-art-image {
+  position: absolute;
+  top: var(--hero-art-offset, 0%);
+  left: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.hero-art-divider--top { margin: clamp(.45rem, 1.5vw, .85rem) auto clamp(.35rem, 1.2vw, .65rem); }
+.hero-art-divider--bottom { margin: clamp(.35rem, 1.2vw, .65rem) auto clamp(.25rem, .9vw, .45rem); }
+
+/* ---- Welcome panel (specs/115-first-screen-clarity-naming-csp) -------------
+   What Lucky Pick Canada offers and why it is fun. The compact panel keeps its
+   existing copy and gold hairline framing; the artwork provides the separate
+   Explore title and scroll control below. */
+.hero-welcome {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(92%, 40.5rem);
+  margin: 0 auto;
+  padding: clamp(.8rem, 2.1vw, 1.2rem) clamp(.9rem, 3.4vw, 2rem);
+  border: 1px solid rgba(246, 202, 95, .72);
+  border-radius: clamp(18px, 2.6vw, 26px);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(30, 46, 92, .58), rgba(8, 13, 31, .88) 62%),
+    rgba(6, 11, 26, .84);
+  box-shadow: inset 0 1px 0 rgba(255, 231, 158, .3), 0 0 30px rgba(245, 191, 61, .16), 0 22px 55px rgba(0, 0, 0, .5);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  text-align: center;
+}
+
+.hero-welcome-title {
+  margin: 0 0 .35rem;
+  color: #f3d489;
+  font-family: var(--lpc-display, sans-serif);
+  /* The root is 15 px, so .86rem is 12.9 px: above the repository's 12 px floor. */
+  font-size: clamp(.86rem, 2vw, .95rem);
+  font-weight: 900;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .85);
+}
+
+.hero-welcome-lede {
+  max-width: 30rem;
+  margin: 0 0 .55rem;
+  color: #ffe6a0;
+  font-family: var(--lpc-display, sans-serif);
+  font-size: clamp(1.05rem, 3.3vw, 1.55rem);
+  font-weight: 900;
+  line-height: 1.18;
+  letter-spacing: .015em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 rgba(126, 63, 4, .45), 0 0 20px rgba(255, 198, 70, .3);
+}
+
+.hero-welcome-copy {
+  max-width: 38rem;
+  margin: 0 auto;
+  color: rgba(255, 251, 236, .92);
+  font-size: clamp(.9rem, 1.5vw, 1rem);
+  line-height: 1.5;
+}
+
+@media (max-width: 620px) {
+  .hero-artwork-column { padding-inline: .35rem; }
+  /* Keep the full painted emblem/wordmark intact while reclaiming enough
+     first-screen height for the separate Explore title and arrows. */
+  .hero-art-slice--emblem { width: 92%; }
+  .hero-welcome { padding: .55rem .8rem .6rem; }
+  .hero-welcome-title { margin-bottom: .2rem; }
+  .hero-welcome-lede { margin-bottom: .35rem; font-size: clamp(.98rem, 4.3vw, 1.18rem); line-height: 1.1; }
+  .hero-welcome-copy { font-size: .875rem; line-height: 1.35; }
+  .hero-art-divider--top { margin-bottom: .2rem; }
+  .hero-art-divider--bottom { margin-top: .2rem; margin-bottom: .1rem; }
+}
+
+

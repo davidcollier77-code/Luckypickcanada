@@ -1,0 +1,170 @@
+name: QA Cache Seeding
+
+# Canonical GitHub Actions caches for the QA workflows.
+#
+# GitHub gives a cache entry to the reference that saved it. A pull request can
+# read the default branch's entries but can never write them, and one pull
+# request cannot read another's. Visual QA, Application Verification and the
+# OpenNext validator run only on pull requests, so before this workflow every one
+# of their runs both missed and then saved its own copy of the pnpm store and the
+# Chromium build: byte-identical entries, one per pull request. That is what
+# filled the 10 GiB cache budget and evicted the entries that were actually
+# reused.
+#
+# Seeding the same keys from `main` makes every pull request restore one
+# canonical entry. `actions/setup-node` and `actions/cache` skip their save step
+# when the requested key is restored exactly, so a warm default-branch cache also
+# stops new pull-request copies from being created. Keys are unchanged: the pnpm
+# key stays `setup-node`'s lockfile-derived key and the Chromium key stays
+# `playwright-chromium-<os>-<playwright version>`, so no job needs new inputs.
+#
+# Trust boundary: only a push to `main` or a manual dispatch writes to the
+# default branch's cache scope. `workflow_dispatch` can be aimed at any ref, so
+# the seed job refuses every ref except `refs/heads/main`; only the default branch
+# revision ever runs, and a dispatch from a pull-request branch seeds nothing and
+# prunes nothing. It is never triggered by `pull_request`,
+# `pull_request_target`, `issue_comment` or `workflow_run`, and it executes no
+# pull-request code, so untrusted activity cannot write into a trusted cache.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# A newer push to `main` supersedes an in-flight seeding run, but cancelling it
+# mid-way could leave the post-step save unwritten. Runs are cheap, so they queue.
+concurrency:
+  group: qa-cache-seeding
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    name: Seed canonical QA caches
+    # A manual dispatch may target any branch. A cache saved from a pull request
+    # is readable only by that pull request, so seeding from one would miss its
+    # purpose and prune against the wrong scope; the job therefore runs only on
+    # the default branch, and the prune job follows it.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # setup-node's pnpm cache requires pnpm to be available on PATH first.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.30.3
+
+      # The key is setup-node's own: OS, architecture, `pnpm` and the hash of
+      # pnpm-lock.yaml. Every QA job computes the same one, so this save is the
+      # canonical pnpm store for the current lockfile and all of them restore it.
+      - name: Use Node.js 26
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        env:
+          # playwright-chromium's postinstall would download a browser before the
+          # version-keyed cache is restored. Chromium is provisioned explicitly
+          # below, exactly as the visual QA job does it.
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: pnpm install --frozen-lockfile
+
+      # The Chromium build Playwright downloads is a function of the Playwright
+      # version, so the key is the runner OS plus that exact version. This is the
+      # same key, path and action revision the visual QA job restores.
+      - name: Resolve installed Playwright version
+        id: playwright-version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(pnpm exec playwright --version | awk '{print $2}')"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Could not resolve the installed Playwright version (got '$version')."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Playwright version: $version"
+
+      - name: Restore canonical Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      # Unconditional, like the visual QA job: Playwright skips the download when
+      # its pinned revision is already present and provisions the system
+      # dependencies either way, so a miss repairs a partial directory instead of
+      # being trusted.
+      - name: Install Chromium with its system dependencies
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Keeps the exact-hit and miss counts observable without reading job logs.
+      # The pnpm outcome is written by setup-node's post step, which logs either
+      # `Cache restored from key: ...` or `Cache not found for input keys: ...`;
+      # both lines are the measurement source for exact hits versus misses.
+      - name: Record canonical cache state
+        shell: bash
+        env:
+          CHROMIUM_CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
+          PLAYWRIGHT_VERSION: ${{ steps.playwright-version.outputs.version }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          chromium_outcome="miss (downloaded and saved)"
+          if [[ "${CHROMIUM_CACHE_HIT}" == "true" ]]; then
+            chromium_outcome="exact hit (no save)"
+          fi
+          {
+            echo "## Canonical QA cache state"
+            echo
+            echo "- Default branch revision: \`${COMMIT_SHA}\`"
+            echo "- Chromium key: \`playwright-chromium-Linux-${PLAYWRIGHT_VERSION}\` — ${chromium_outcome}"
+            echo "- pnpm store key: \`node-cache-Linux-x64-pnpm-<pnpm-lock.yaml hash>\` — see the post step of \"Use Node.js 26\""
+            echo
+            echo "Pull requests restore these entries exactly, so they neither miss nor save."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  prune:
+    name: Prune redundant QA caches
+    # Seeding runs first so that, whenever a duplicate is removed, the identical
+    # default-branch entry it duplicates already exists. A failed seed skips the
+    # prune entirely and leaves every existing entry in place.
+    needs: seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Reading the cache list and deleting an entry by id. No other write scope.
+      actions: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Deletes individual entries by id, one at a time, and only when the entry
+      # is a QA cache copy whose exact key and version also exist on `main`, or a
+      # pull-request entry older than the retention window, or a CodeQL trap cache
+      # for a commit that can no longer be re-analysed. Every deletion is
+      # confirmed by the API; a refusal is reported and fails the job.
+      - name: Prune redundant caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/prune-actions-caches.mjs \
+            --repository "$REPOSITORY" \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --json "$RUNNER_TEMP/pruned-caches.json"

@@ -1,0 +1,40 @@
+node_modules/
+.next/
+dist/
+build/
+.open-next/
+*.log
+.env.local
+*.tsbuildinfo
+tsconfig.tsbuildinfo
+.env.development.local
+.env.test.local
+.env.production.local
+__pycache__/
+.pytest_cache/
+venv/
+test-venv/
+server.pid
+pnpm_dev.pid
+
+# act artifacts
+act_output.log
+.secrets
+
+# Playwright CLI artifacts
+.playwright-cli/
+.jules/cmds/
+.specify/feature.json
+.specify/extensions/*/local-config.yml
+.playwright-cli/
+test-results/
+
+# Generated raster captures under artifacts/ are local-only evidence.
+# Keep curated captures in specs/, public/ assets and Visual QA baselines tracked.
+artifacts/**/*.png
+artifacts/**/*.jpg
+artifacts/**/*.jpeg
+artifacts/**/*.webp
+artifacts/**/*.avif
+artifacts/**/*.gif
+artifacts/**/*.bmp

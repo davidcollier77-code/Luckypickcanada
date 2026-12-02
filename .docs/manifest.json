@@ -1,0 +1,552 @@
+{
+  "lastUpdated": "2026-12-01T23:08:15-04:00",
+  "groups": {
+    "creation": [
+      "/github/docs",
+      "/vercel/next.js",
+      "/reactjs/react.dev",
+      "/microsoft/typescript",
+      "/websites/tailwindcss",
+      "/websites/motion_dev",
+      "/lucide-icons/lucide",
+      "/react-hook-form/documentation",
+      "/react-hook-form/resolvers",
+      "/emilkowalski/sonner",
+      "/bvaughn/react-error-boundary",
+      "/dropbox/zxcvbn",
+      "/websites/google_webp",
+      "/lovell/sharp",
+      "/websites/web_dev_images",
+      "/websites/mdn_image_types",
+      "/google/eng-practices",
+      "/coreyhaines31/marketingskills",
+      "/coreyhaines31/marketingskills/copy-frameworks",
+      "/coreyhaines31/marketingskills/ai-tells",
+      "/coreyhaines31/marketingskills/natural-transitions",
+      "/vercel-labs/agent-skills/react-best-practices",
+      "/websites/threejs",
+      "/websites/threejs_llms_txt"
+    ],
+    "troubleshooting": [
+      "/github/docs",
+      "/vercel/next.js",
+      "/reactjs/react.dev",
+      "/microsoft/typescript",
+      "/opennextjs/opennextjs-cloudflare",
+      "/opennextjs/docs",
+      "/cloudflare/workers-sdk",
+      "/neondatabase/neon",
+      "/upstash/docs",
+      "/getsentry/sentry-docs",
+      "/bvaughn/react-error-boundary",
+      "/websites/developer_chrome",
+      "/websites/developer_apple_webkit",
+      "/cloudflare/cloudflare-docs/turnstile",
+      "/cloudflare/cloudflare-docs/pages",
+      "/websites/neon",
+      "/websites/mdn_web_audio",
+      "/google/eng-practices",
+      "/debian/debian-reference"
+    ],
+    "polishing": [
+      "/vercel/next.js",
+      "/reactjs/react.dev",
+      "/websites/tailwindcss",
+      "/llmstxt/gsap_llms_txt",
+      "/websites/motion_dev",
+      "/lucide-icons/lucide",
+      "/emilkowalski/sonner",
+      "/websites/developer_chrome",
+      "/websites/developer_apple_webkit",
+      "/dequelabs/axe-core",
+      "/goldfire/howler.js",
+      "/websites/google_webp",
+      "/lovell/sharp",
+      "/websites/web_dev_images",
+      "/websites/mdn_image_types",
+      "/google/eng-practices",
+      "/coreyhaines31/marketingskills/copy-editing",
+      "/coreyhaines31/marketingskills/copy-editing-checklist",
+      "/coreyhaines31/marketingskills/plain-english-alternatives",
+      "/coreyhaines31/marketingskills/content-refresh",
+      "/vercel-labs/agent-skills/react-best-practices",
+      "/websites/threejs",
+      "/websites/threejs_llms_txt"
+    ],
+    "testing": [
+      "/github/docs",
+      "/vercel/next.js",
+      "/reactjs/react.dev",
+      "/microsoft/typescript",
+      "/testing-library/react-testing-library",
+      "/microsoft/playwright",
+      "/vitest-dev/vitest",
+      "/colinhacks/zod",
+      "/getsentry/sentry-docs",
+      "/websites/developer_chrome",
+      "/websites/developer_apple_webkit",
+      "/dequelabs/axe-core",
+      "/google/eng-practices",
+      "/trailofbits/skills/post-patch-validation",
+      "/trailofbits/skills/post-patch-validation-evidence-model"
+    ],
+    "security": [
+      "/vercel/next.js",
+      "/reactjs/react.dev",
+      "/microsoft/typescript",
+      "/colinhacks/zod",
+      "/cure53/dompurify",
+      "/getsentry/sentry-docs",
+      "/stripe/stripe-js",
+      "/resend/resend-node",
+      "/neondatabase/neon",
+      "/upstash/docs",
+      "/github/docs",
+      "/websites/developer_chrome",
+      "/websites/developer_apple_webkit",
+      "/dropbox/zxcvbn",
+      "/cloudflare/cloudflare-docs/turnstile",
+      "/marsidev/react-turnstile",
+      "/google/eng-practices",
+      "/trailofbits/skills/fp-check",
+      "/trailofbits/skills/fp-check-standard-verification",
+      "/trailofbits/skills/fp-check-deep-verification",
+      "/trailofbits/skills/fp-check-bug-class-verification",
+      "/trailofbits/skills/fp-check-gate-reviews",
+      "/trailofbits/skills/fp-check-false-positive-patterns",
+      "/trailofbits/skills/fp-check-evidence-templates",
+      "/trailofbits/skills/sarif-parsing",
+      "/trailofbits/skills/sarif-parsing-jq-queries",
+      "/trailofbits/skills/post-patch-validation",
+      "/trailofbits/skills/post-patch-validation-evidence-model"
+    ],
+    "audio": [
+      "/websites/developer_chrome",
+      "/websites/developer_apple_webkit",
+      "/goldfire/howler.js",
+      "/websites/mdn_web_audio",
+      "/numpy/numpy",
+      "/google/eng-practices"
+    ],
+    "deep-dive": [
+      "/github/docs",
+      "/vercel/next.js",
+      "/reactjs/react.dev",
+      "/microsoft/typescript",
+      "/opennextjs/opennextjs-cloudflare",
+      "/opennextjs/docs",
+      "/cloudflare/workers-sdk",
+      "/neondatabase/neon",
+      "/upstash/docs",
+      "/stripe/stripe-js",
+      "/resend/resend-node",
+      "/getsentry/sentry-docs",
+      "/bvaughn/react-error-boundary",
+      "/microsoft/playwright",
+      "/vitest-dev/vitest",
+      "/websites/developer_chrome",
+      "/websites/developer_apple_webkit",
+      "/dequelabs/axe-core",
+      "/cloudflare/cloudflare-docs/pages",
+      "/websites/mdn_web_audio",
+      "/google/eng-practices",
+      "/debian/debian-reference",
+      "/trailofbits/skills/fp-check",
+      "/trailofbits/skills/fp-check-standard-verification",
+      "/trailofbits/skills/fp-check-deep-verification",
+      "/trailofbits/skills/fp-check-bug-class-verification",
+      "/trailofbits/skills/fp-check-gate-reviews",
+      "/trailofbits/skills/fp-check-false-positive-patterns",
+      "/trailofbits/skills/fp-check-evidence-templates",
+      "/trailofbits/skills/sarif-parsing",
+      "/trailofbits/skills/sarif-parsing-jq-queries"
+    ],
+    "seo": [
+      "/vercel/next.js",
+      "/reactjs/react.dev",
+      "/microsoft/typescript",
+      "/websites/tailwindcss",
+      "/github/docs",
+      "/websites/developer_chrome",
+      "/websites/developer_apple_webkit",
+      "/google/eng-practices"
+    ]
+  },
+  "sources": {
+    "/github/docs": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/github/docs/main/data/llms-txt/docs.md"
+    },
+    "/vercel/next.js": {
+      "type": "url",
+      "url": "https://nextjs.org/docs/app"
+    },
+    "/reactjs/react.dev": {
+      "type": "url",
+      "url": "https://react.dev/reference/react"
+    },
+    "/microsoft/typescript": {
+      "type": "url",
+      "url": "https://www.typescriptlang.org/docs/handbook/"
+    },
+    "/websites/tailwindcss": {
+      "type": "url",
+      "url": "https://tailwindcss.com/docs/width"
+    },
+    "/websites/motion_dev": {
+      "type": "url",
+      "url": "https://motion.dev/docs/ai-kit-context"
+    },
+    "/lucide-icons/lucide": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/lucide-icons/lucide/main/packages/lucide-react/README.md"
+    },
+    "/react-hook-form/documentation": {
+      "type": "url",
+      "url": "https://react-hook-form.com/docs"
+    },
+    "/react-hook-form/resolvers": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/react-hook-form/resolvers/master/README.md"
+    },
+    "/emilkowalski/sonner": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/emilkowalski/sonner/main/README.md"
+    },
+    "/bvaughn/react-error-boundary": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/bvaughn/react-error-boundary/main/README.md"
+    },
+    "/opennextjs/opennextjs-cloudflare": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/opennextjs/opennextjs-cloudflare/main/README.md"
+    },
+    "/opennextjs/docs": {
+      "type": "url",
+      "url": "https://opennext.js.org/cloudflare/get-started"
+    },
+    "/cloudflare/workers-sdk": {
+      "type": "url",
+      "url": "https://developers.cloudflare.com/workers/wrangler/"
+    },
+    "/neondatabase/neon": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/neondatabase/neon/main/README.md"
+    },
+    "/upstash/docs": {
+      "type": "url",
+      "url": "https://upstash.com/docs/redis/overall/getstarted"
+    },
+    "/getsentry/sentry-docs": {
+      "type": "url",
+      "url": "https://docs.sentry.io/platforms/javascript/guides/nextjs/"
+    },
+    "/websites/developer_chrome": {
+      "type": "url",
+      "url": "https://developer.chrome.com/docs/web-platform"
+    },
+    "/websites/developer_apple_webkit": {
+      "type": "url",
+      "url": "https://developer.apple.com/documentation/webkit"
+    },
+    "/llmstxt/gsap_llms_txt": {
+      "type": "url",
+      "url": "https://gsap.com/docs/v3/GSAP/Timeline"
+    },
+    "/testing-library/react-testing-library": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/testing-library/react-testing-library/main/README.md"
+    },
+    "/microsoft/playwright": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/microsoft/playwright/main/packages/playwright-core/src/tools/skills/playwright-cli/references/test-generation.md"
+    },
+    "/vitest-dev/vitest": {
+      "type": "url",
+      "url": "https://vitest.dev/guide/"
+    },
+    "/colinhacks/zod": {
+      "type": "url",
+      "url": "https://zod.dev/"
+    },
+    "/cure53/dompurify": {
+      "type": "url",
+      "url": "https://github.com/cure53/dompurify/wiki/Attack-Classes-&-Bypass-History"
+    },
+    "/stripe/stripe-js": {
+      "type": "url",
+      "url": "https://docs.stripe.com/js"
+    },
+    "/resend/resend-node": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/resend/resend-node/canary/readme.md"
+    },
+    "/coreyhaines31/marketingskills": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/coreyhaines31/marketingskills/main/skills/copywriting/SKILL.md"
+    },
+    "/dequelabs/axe-core": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/API.md"
+    },
+    "/dropbox/zxcvbn": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/dropbox/zxcvbn/master/README.md"
+    },
+    "/cloudflare/cloudflare-docs/turnstile": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/docs/turnstile/index.mdx"
+    },
+    "/cloudflare/cloudflare-docs/pages": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/content/docs/pages/index.mdx"
+    },
+    "/marsidev/react-turnstile": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/marsidev/react-turnstile/main/README.md"
+    },
+    "/websites/neon": {
+      "type": "url",
+      "url": "https://neon.com/docs/llms.txt"
+    },
+    "/goldfire/howler.js": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/goldfire/howler.js/master/README.md"
+    },
+    "/websites/mdn_web_audio": {
+      "type": "url",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API"
+    },
+    "/numpy/numpy": {
+      "type": "url",
+      "url": "https://numpy.org/doc/stable/reference/arrays.ndarray.html"
+    },
+    "/websites/google_webp": {
+      "type": "url",
+      "url": "https://developers.google.com/speed/webp"
+    },
+    "/lovell/sharp": {
+      "type": "url",
+      "url": "https://sharp.pixelplumbing.com/"
+    },
+    "/websites/web_dev_images": {
+      "type": "url",
+      "url": "https://web.dev/learn/images/cms"
+    },
+    "/websites/mdn_image_types": {
+      "type": "url",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types"
+    },
+    "/google/eng-practices": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/google/eng-practices/master/review/reviewer/looking-for.md"
+    },
+    "/debian/debian-reference": {
+      "type": "url",
+      "url": "https://www.debian.org/doc/manuals/debian-reference/debian-reference.en.txt"
+    },
+    "/coreyhaines31/marketingskills/copy-frameworks": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/coreyhaines31/marketingskills/main/skills/copywriting/references/copy-frameworks.md"
+    },
+    "/coreyhaines31/marketingskills/ai-tells": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/coreyhaines31/marketingskills/main/skills/copywriting/references/ai-tells.md"
+    },
+    "/coreyhaines31/marketingskills/natural-transitions": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/coreyhaines31/marketingskills/main/skills/copywriting/references/natural-transitions.md"
+    },
+    "/coreyhaines31/marketingskills/copy-editing": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/coreyhaines31/marketingskills/main/skills/copy-editing/SKILL.md"
+    },
+    "/coreyhaines31/marketingskills/copy-editing-checklist": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/coreyhaines31/marketingskills/main/skills/copy-editing/references/checklist.md"
+    },
+    "/coreyhaines31/marketingskills/plain-english-alternatives": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/coreyhaines31/marketingskills/main/skills/copy-editing/references/plain-english-alternatives.md"
+    },
+    "/coreyhaines31/marketingskills/content-refresh": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/coreyhaines31/marketingskills/main/skills/copy-editing/references/content-refresh.md"
+    },
+    "/vercel-labs/agent-skills/react-best-practices": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/vercel-labs/agent-skills/main/skills/react-best-practices/AGENTS.md"
+    },
+    "/trailofbits/skills/fp-check": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/trailofbits/skills/main/plugins/fp-check/skills/fp-check/SKILL.md"
+    },
+    "/trailofbits/skills/fp-check-standard-verification": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/trailofbits/skills/main/plugins/fp-check/skills/fp-check/references/standard-verification.md"
+    },
+    "/trailofbits/skills/fp-check-deep-verification": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/trailofbits/skills/main/plugins/fp-check/skills/fp-check/references/deep-verification.md"
+    },
+    "/trailofbits/skills/fp-check-bug-class-verification": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/trailofbits/skills/main/plugins/fp-check/skills/fp-check/references/bug-class-verification.md"
+    },
+    "/trailofbits/skills/fp-check-gate-reviews": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/trailofbits/skills/main/plugins/fp-check/skills/fp-check/references/gate-reviews.md"
+    },
+    "/trailofbits/skills/fp-check-false-positive-patterns": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/trailofbits/skills/main/plugins/fp-check/skills/fp-check/references/false-positive-patterns.md"
+    },
+    "/trailofbits/skills/fp-check-evidence-templates": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/trailofbits/skills/main/plugins/fp-check/skills/fp-check/references/evidence-templates.md"
+    },
+    "/trailofbits/skills/sarif-parsing": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/trailofbits/skills/main/plugins/static-analysis/skills/sarif-parsing/SKILL.md"
+    },
+    "/trailofbits/skills/sarif-parsing-jq-queries": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/trailofbits/skills/main/plugins/static-analysis/skills/sarif-parsing/resources/jq-queries.md"
+    },
+    "/trailofbits/skills/post-patch-validation": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/trailofbits/skills/main/plugins/post-patch-validation/skills/post-patch-validation/SKILL.md"
+    },
+    "/trailofbits/skills/post-patch-validation-evidence-model": {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/trailofbits/skills/main/plugins/post-patch-validation/skills/post-patch-validation/references/evidence-model.md"
+    },
+    "/websites/threejs": {
+      "type": "url",
+      "url": "https://threejs.org/docs/llms-full.txt"
+    },
+    "/websites/threejs_llms_txt": {
+      "type": "url",
+      "url": "https://threejs.org/docs/llms.txt"
+    }
+  },
+  "inventory": [
+    "/github/docs",
+    "/vercel/next.js",
+    "/reactjs/react.dev",
+    "/microsoft/typescript",
+    "/websites/tailwindcss",
+    "/websites/motion_dev",
+    "/lucide-icons/lucide",
+    "/react-hook-form/documentation",
+    "/react-hook-form/resolvers",
+    "/emilkowalski/sonner",
+    "/bvaughn/react-error-boundary",
+    "/dropbox/zxcvbn",
+    "/websites/google_webp",
+    "/lovell/sharp",
+    "/websites/web_dev_images",
+    "/websites/mdn_image_types",
+    "/google/eng-practices",
+    "/coreyhaines31/marketingskills",
+    "/coreyhaines31/marketingskills/copy-frameworks",
+    "/coreyhaines31/marketingskills/ai-tells",
+    "/coreyhaines31/marketingskills/natural-transitions",
+    "/vercel-labs/agent-skills/react-best-practices",
+    "/websites/threejs",
+    "/websites/threejs_llms_txt",
+    "/opennextjs/opennextjs-cloudflare",
+    "/opennextjs/docs",
+    "/cloudflare/workers-sdk",
+    "/neondatabase/neon",
+    "/upstash/docs",
+    "/getsentry/sentry-docs",
+    "/websites/developer_chrome",
+    "/websites/developer_apple_webkit",
+    "/cloudflare/cloudflare-docs/turnstile",
+    "/cloudflare/cloudflare-docs/pages",
+    "/websites/neon",
+    "/websites/mdn_web_audio",
+    "/debian/debian-reference",
+    "/llmstxt/gsap_llms_txt",
+    "/dequelabs/axe-core",
+    "/goldfire/howler.js",
+    "/coreyhaines31/marketingskills/copy-editing",
+    "/coreyhaines31/marketingskills/copy-editing-checklist",
+    "/coreyhaines31/marketingskills/plain-english-alternatives",
+    "/coreyhaines31/marketingskills/content-refresh",
+    "/testing-library/react-testing-library",
+    "/microsoft/playwright",
+    "/vitest-dev/vitest",
+    "/colinhacks/zod",
+    "/trailofbits/skills/post-patch-validation",
+    "/trailofbits/skills/post-patch-validation-evidence-model",
+    "/cure53/dompurify",
+    "/stripe/stripe-js",
+    "/resend/resend-node",
+    "/marsidev/react-turnstile",
+    "/trailofbits/skills/fp-check",
+    "/trailofbits/skills/fp-check-standard-verification",
+    "/trailofbits/skills/fp-check-deep-verification",
+    "/trailofbits/skills/fp-check-bug-class-verification",
+    "/trailofbits/skills/fp-check-gate-reviews",
+    "/trailofbits/skills/fp-check-false-positive-patterns",
+    "/trailofbits/skills/fp-check-evidence-templates",
+    "/trailofbits/skills/sarif-parsing",
+    "/trailofbits/skills/sarif-parsing-jq-queries",
+    "/numpy/numpy"
+  ],
+  "githubShas": {
+    "/github/docs": "eef35892c2911937eb411fd91871f3ba2dfe799f",
+    "/vercel/next.js": "0755a3810e1bc63a5632f2b236e1b936d8d40477",
+    "/reactjs/react.dev": "2e6dca162985d438d7a834b339d89177cf0a92b9",
+    "/microsoft/typescript": "6aa91ad4015c3e6d0a8dc00ada77bbe842c1dc18",
+    "/lucide-icons/lucide": "15253adef3e5be3406c94eea90b2d929370bfae8",
+    "/react-hook-form/documentation": "fa89d47d63ea202a066a1df3e30cbaf5e146d458",
+    "/react-hook-form/resolvers": "f6ffeedf003b5f806240fe5f95cafbde95b480a9",
+    "/emilkowalski/sonner": "8e4662b39255120b62138312058f5d77c0139a5e",
+    "/bvaughn/react-error-boundary": "797fe9c1174b375aa454806b90d80145515eb8db",
+    "/cloudflare/cloudflare-docs/turnstile": "bda3433d385dc35e6aee0c35df337a45255601fd",
+    "/cloudflare/cloudflare-docs/pages": "bda3433d385dc35e6aee0c35df337a45255601fd",
+    "/dequelabs/axe-core": "32d9bd503128d4b52d818ca89140c1debe5d70d5",
+    "/testing-library/react-testing-library": "20ce75f2907ca0e5c5a8ae595c0e9a4e368c7800",
+    "/microsoft/playwright": "469ba81b64feb6da82d3e4ecbc2d0435c84f98f4",
+    "/vitest-dev/vitest": "f21f224bad11e738840bda1f4b6d64dd7de4a425",
+    "/colinhacks/zod": "19c40d2072288b4cafec851e9d056a72a88e5973",
+    "/cure53/dompurify": "c94ccaa959f7bf37c56b54b7694ad86108234357",
+    "/stripe/stripe-js": "e03ec565455178cd2b236f6b495ddc952397c3f0",
+    "/coreyhaines31/marketingskills": "68882ca594fc09dccb6385118df4b06ded66a26e",
+    "/opennextjs/opennextjs-cloudflare": "dbe786fdebc65c2703d27adc02515ad1eb176649",
+    "/opennextjs/docs": "c50ac62fcb2aec0904d6b58cdd523e2050c8de69",
+    "/cloudflare/workers-sdk": "56459a561b7b133a9152b993336e1e5470b1d290",
+    "/neondatabase/neon": "fa504217c61bbcaf5c512d75830564541f917f8f",
+    "/upstash/docs": "4de977888b79048b5cc66dd1c43d010eb099eb0c",
+    "/getsentry/sentry-docs": "c363ae896db4672454ba646266e7611458385d21",
+    "/marsidev/react-turnstile": "bf378ba2fcaac1564f55430864d56e6de66c0a17",
+    "/dropbox/zxcvbn": "67c4ece9efc40c9d0a1d7d995b2b22a91be500c2",
+    "/resend/resend-node": "2f0034e112598676a099f34e7ce28533b41ca526",
+    "/numpy/numpy": "c60f172b3330f76d6592362137f34c4a3030a001",
+    "/lovell/sharp": "249971a743ebf1044a1a7b0d709e610e8b74fa02",
+    "/google/eng-practices": "3bb3ec25b3b0199f4940b1aa75f0ac5c5753301c",
+    "/coreyhaines31/marketingskills/copy-frameworks": "68882ca594fc09dccb6385118df4b06ded66a26e",
+    "/coreyhaines31/marketingskills/ai-tells": "68882ca594fc09dccb6385118df4b06ded66a26e",
+    "/coreyhaines31/marketingskills/natural-transitions": "68882ca594fc09dccb6385118df4b06ded66a26e",
+    "/coreyhaines31/marketingskills/copy-editing": "68882ca594fc09dccb6385118df4b06ded66a26e",
+    "/coreyhaines31/marketingskills/copy-editing-checklist": "68882ca594fc09dccb6385118df4b06ded66a26e",
+    "/coreyhaines31/marketingskills/plain-english-alternatives": "68882ca594fc09dccb6385118df4b06ded66a26e",
+    "/coreyhaines31/marketingskills/content-refresh": "68882ca594fc09dccb6385118df4b06ded66a26e",
+    "/vercel-labs/agent-skills/react-best-practices": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+    "/trailofbits/skills/fp-check": "149d7b21f4067765b82e67029730b42d228ef4b4",
+    "/trailofbits/skills/fp-check-standard-verification": "149d7b21f4067765b82e67029730b42d228ef4b4",
+    "/trailofbits/skills/fp-check-deep-verification": "149d7b21f4067765b82e67029730b42d228ef4b4",
+    "/trailofbits/skills/fp-check-bug-class-verification": "149d7b21f4067765b82e67029730b42d228ef4b4",
+    "/trailofbits/skills/fp-check-gate-reviews": "149d7b21f4067765b82e67029730b42d228ef4b4",
+    "/trailofbits/skills/fp-check-false-positive-patterns": "149d7b21f4067765b82e67029730b42d228ef4b4",
+    "/trailofbits/skills/fp-check-evidence-templates": "149d7b21f4067765b82e67029730b42d228ef4b4",
+    "/trailofbits/skills/sarif-parsing": "149d7b21f4067765b82e67029730b42d228ef4b4",
+    "/trailofbits/skills/sarif-parsing-jq-queries": "149d7b21f4067765b82e67029730b42d228ef4b4",
+    "/trailofbits/skills/post-patch-validation": "149d7b21f4067765b82e67029730b42d228ef4b4",
+    "/trailofbits/skills/post-patch-validation-evidence-model": "149d7b21f4067765b82e67029730b42d228ef4b4",
+    "/goldfire/howler.js": "1d3053576a860e9854645493ad6c4a72c6cc6e45"
+  }
+}

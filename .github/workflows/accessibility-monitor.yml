@@ -1,0 +1,122 @@
+name: Accessibility Monitor
+
+# Weekly, site-wide accessibility monitoring of the live production site.
+#
+# This workflow is deliberately independent of pull-request verification:
+#   * it has no `pull_request`, `pull_request_target` or `workflow_run` trigger;
+#   * it shares no concurrency group with Visual QA or the verification report;
+#   * it is not a required status check and cannot delay or affect a PR.
+# The PR accessibility checks introduced in #2085 are unchanged and never
+# depend on this workflow.
+#
+# The monitor scans the public inventory with the repository's existing
+# Playwright and axe-core tooling, uploads a detailed report artifact, keeps one
+# ongoing tracking issue in sync, and notifies the owner on new findings. It
+# never changes website code or opens an implementation pull request.
+
+on:
+  schedule:
+    # Every Wednesday at 09:17 UTC. The offset avoids the top-of-hour queue that
+    # GitHub's scheduler shares with far more workflows.
+    - cron: '17 9 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Reading and updating the single tracking issue, including its new-findings
+  # notification comment. No other write scope is needed or granted.
+  issues: write
+
+concurrency:
+  # One monitor at a time. The group is unique to this workflow, so it can never
+  # cancel or queue a pull-request check.
+  group: accessibility-monitor-live-site
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Scan production accessibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # setup-node's pnpm cache requires pnpm to be available on PATH first.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.30.3
+
+      - name: Use Node.js 26
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        env:
+          # The browser is provisioned explicitly after the version-keyed cache
+          # step, so a postinstall download would only duplicate it.
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: pnpm install --frozen-lockfile
+
+      # The Chromium build is a function of the Playwright version, so this is
+      # the same path and key Visual QA and cache seeding use. A version change
+      # misses the cache instead of reusing a stale browser.
+      - name: Resolve installed Playwright version
+        id: playwright-version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(pnpm exec playwright --version | awk '{print $2}')"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Could not resolve the installed Playwright version (got '$version')."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore cached Playwright Chromium
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Chromium with its system dependencies
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Scan the live site and publish findings
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          ACCESSIBILITY_MONITOR_ORIGIN: https://luckypickcanada.ca
+        run: >-
+          node .github/scripts/accessibility-monitor/index.mjs
+          --origin "$ACCESSIBILITY_MONITOR_ORIGIN"
+          --output accessibility-report
+
+      - name: Publish run summary
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f accessibility-report/summary.md ]]; then
+            cat accessibility-report/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Accessibility monitor did not produce a summary" >> "$GITHUB_STEP_SUMMARY"
+            echo "The scan step failed before writing a report; inspect its log." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the accessibility report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: accessibility-monitor-report-${{ github.run_number }}
+          path: accessibility-report/
+          retention-days: 30
+          if-no-files-found: warn

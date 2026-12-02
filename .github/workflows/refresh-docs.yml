@@ -1,0 +1,200 @@
+name: Refresh Documentation
+
+run-name: Refresh Documentation — ${{ github.event.inputs.dispatch_source || github.event_name }}
+
+on:
+  # Native schedules remain guarded until the Cloudflare Worker handoff is verified.
+  schedule:
+    - cron: '21 2 * * 2,5'
+      timezone: 'America/Halifax'
+    - cron: '21 6 * * 2,5'
+      timezone: 'America/Halifax'
+    - cron: '21 10 * * 2,5'
+      timezone: 'America/Halifax'
+  workflow_dispatch:
+    inputs:
+      dispatch_source:
+        description: "Trigger source: manual owner request or Cloudflare scheduler."
+        type: choice
+        required: true
+        default: manual
+        options:
+          - manual
+          - cloudflare
+      scheduler_slot:
+        description: "Cloudflare scheduler slot; blank for a manual run."
+        type: string
+        required: false
+        default: ""
+
+concurrency:
+  group: refresh-documentation
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  refresh:
+    if: github.event_name != 'schedule' || vars.UPDATER_SCHEDULER_ACTIVE != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Record Trigger Timing
+        env:
+          DISPATCH_SOURCE: ${{ github.event.inputs.dispatch_source || github.event_name }}
+          SCHEDULER_SLOT: ${{ github.event.inputs.scheduler_slot || 'scheduled' }}
+        run: |
+          echo "Trigger kind: $GITHUB_EVENT_NAME"
+          echo "Dispatch source: $DISPATCH_SOURCE"
+          echo "Scheduler slot: $SCHEDULER_SLOT"
+          echo "Runner UTC: $(date -u --iso-8601=seconds)"
+          echo "Atlantic time: $(TZ=America/Halifax date --iso-8601=seconds)"
+
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+
+      - name: Install Dependencies
+        run: |
+          npm install -g pnpm@10.30.3
+          pnpm install --frozen-lockfile
+
+      - name: Reuse Open Refresh Pull Request
+        id: baseline
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BASELINE_REF=""
+          PR_NUMBER=""
+          if ! PR_NUMBER="$(gh pr list --state open --head auto/docs-refresh --json number -q '.[0].number')"; then
+            echo "::warning::Could not query open auto/docs-refresh pull requests; comparing against the default branch."
+            PR_NUMBER=""
+          fi
+          if [[ -z "$PR_NUMBER" || "$PR_NUMBER" == "null" ]]; then
+            echo "No open auto/docs-refresh pull request; comparing against the default branch."
+          else
+            echo "Open refresh pull request #$PR_NUMBER found; reusing its snapshots as the comparison baseline."
+            cp .docs/manifest.json "$RUNNER_TEMP/default-branch-manifest.json"
+            if git fetch --no-tags origin +refs/heads/auto/docs-refresh:refs/remotes/origin/auto/docs-refresh; then
+              # A failed checkout or helper run fails this step on purpose: continuing
+              # with a partly restored .docs tree could commit and force-push it.
+              git checkout refs/remotes/origin/auto/docs-refresh -- .docs
+              node scripts/prepare-docs-refresh-baseline.js \
+                --pending-manifest .docs/manifest.json \
+                --routing-manifest "$RUNNER_TEMP/default-branch-manifest.json"
+              BASELINE_REF="$(git rev-parse refs/remotes/origin/auto/docs-refresh)"
+            else
+              echo "Could not fetch the pending refresh branch; comparing against the default branch instead." >&2
+            fi
+          fi
+          echo "ref=$BASELINE_REF" >> "$GITHUB_OUTPUT"
+
+      - name: Run Documentation Refresh
+        id: refresh
+        continue-on-error: true
+        env:
+          DOCS_REFRESH_REPORT_PATH: ${{ runner.temp }}/docs-refresh-report.md
+        run: node scripts/refresh-docs.js --report "$DOCS_REFRESH_REPORT_PATH"
+
+      - name: Publish Documentation Refresh Report
+        if: always()
+        env:
+          REPORT_PATH: ${{ runner.temp }}/docs-refresh-report.md
+        run: |
+          if [[ -f "$REPORT_PATH" ]]; then
+            cat "$REPORT_PATH" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Check for Changes
+        id: changes
+        env:
+          BASELINE_REF: ${{ steps.baseline.outputs.ref }}
+        run: |
+          set -euo pipefail
+          git add .docs/
+          BASELINE_REF="${BASELINE_REF:-HEAD}"
+          if git diff --staged --quiet "$BASELINE_REF" -- .docs/; then
+            echo "No changes detected in documentation."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Changes detected in documentation."
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report Refresh Problems Without Document Changes
+        if: steps.refresh.outcome == 'failure' && steps.changes.outputs.changed != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPORT_PATH: ${{ runner.temp }}/docs-refresh-report.md
+        run: |
+          set -euo pipefail
+          if [[ ! -f "$REPORT_PATH" ]]; then
+            echo "No documentation refresh report was produced."
+            exit 0
+          fi
+          PR_NUMBER="$(gh pr list --state open --head auto/docs-refresh --json number -q '.[0].number' || true)"
+          if [[ -n "$PR_NUMBER" && "$PR_NUMBER" != "null" ]]; then
+            gh pr comment "$PR_NUMBER" --body-file "$REPORT_PATH"
+          else
+            echo "No open auto/docs-refresh pull request exists to notify."
+          fi
+
+      - name: Create or Refresh Pull Request
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DISPATCH_SOURCE: ${{ github.event.inputs.dispatch_source || github.event_name }}
+          SCHEDULER_SLOT: ${{ github.event.inputs.scheduler_slot || 'scheduled' }}
+          REPORT_PATH: ${{ runner.temp }}/docs-refresh-report.md
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .docs/
+          if ! git commit -m "docs: update upstream documentation snapshots"; then
+            echo "No staged documentation changes remain."
+            exit 0
+          fi
+          git push --force origin HEAD:refs/heads/auto/docs-refresh
+          PR_EXISTS="$(gh pr list --state open --head auto/docs-refresh --json number -q '.[0].number' || true)"
+          COMMIT_SHA="$(git rev-parse HEAD)"
+          BODY_FILE="$RUNNER_TEMP/docs-refresh-pr-body.md"
+          {
+            printf '%s\n\n' 'Automated documentation refresh from the configured upstream documentation sources. This PR updates the local .docs snapshots for the approved library inventory.'
+            if [[ -f "$REPORT_PATH" ]]; then
+              cat "$REPORT_PATH"
+            else
+              printf '%s\n' 'No documentation refresh report was produced for this run.'
+            fi
+          } > "$BODY_FILE"
+          if [[ -z "$PR_EXISTS" || "$PR_EXISTS" == "null" ]]; then
+            NEW_PR_URL="$(gh pr create --title "docs: scheduled documentation refresh" --body-file "$BODY_FILE" --base main --head auto/docs-refresh --reviewer davidcollier77-code || gh pr create --title "docs: scheduled documentation refresh" --body-file "$BODY_FILE" --base main --head auto/docs-refresh)"
+            PR_NUMBER="${NEW_PR_URL##*/}"
+            PR_OPERATION="created"
+          else
+            PR_NUMBER="$PR_EXISTS"
+            gh pr edit "$PR_NUMBER" --body-file "$BODY_FILE"
+            PR_OPERATION="updated"
+          fi
+          MARKER="<!-- notify-update:$COMMIT_SHA -->"
+          COMMENTS="$(gh pr view "$PR_NUMBER" --json comments -q '.comments[].body' 2>/dev/null || true)"
+          if ! printf '%s\n' "$COMMENTS" | grep -Fq "$MARKER"; then
+            gh pr comment "$PR_NUMBER" --body "@davidcollier77-code The Documentation Library updater completed and $PR_OPERATION this PR. Trigger: $DISPATCH_SOURCE ($SCHEDULER_SLOT). Please review the refreshed documentation and the refresh report in the PR body. Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} $MARKER"
+          else
+            echo "Notification for commit $COMMIT_SHA was already posted."
+          fi
+
+      - name: Fail When Documentation Refresh Reported Problems
+        if: steps.refresh.outcome == 'failure'
+        run: |
+          echo "The documentation refresh reported download, validation or consistency problems." >&2
+          echo "See the run summary and the documentation refresh pull request for the affected documents, URLs and errors." >&2
+          exit 1

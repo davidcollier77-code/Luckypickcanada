@@ -1,0 +1,71 @@
+{
+  "name": "luckypickcanada",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "start": "next start",
+    "postbuild": "echo 'Build completed successfully'",
+    "test": "vitest run",
+    "test:visual": "playwright test",
+    "test:visual:swiftshader": "playwright test --config=playwright.swiftshader.config.ts"
+  },
+  "dependencies": {
+    "@marsidev/react-turnstile": "1.6.3",
+    "@neondatabase/serverless": "^1.2.2",
+    "@stripe/stripe-js": "^10.4.0",
+    "@upstash/redis": "^1.41.1",
+    "canvas-confetti": "^1.9.4",
+    "howler": "^2.2.4",
+    "motion": "^14.14.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-error-boundary": "^6.1.6",
+    "resend": "^6.41.0",
+    "stripe": "^23.2.0",
+    "three": "^0.187.0"
+  },
+  "engines": {
+    "node": "26.x"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@opennextjs/cloudflare": "1.20.19",
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
+    "@types/canvas-confetti": "^1.9.0",
+    "@types/node": "26.6.11",
+    "@types/react": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "gsap": "^3.15.1",
+    "jsdom": "^31.0.1",
+    "playwright": "^1.65.1",
+    "playwright-chromium": "^1.65.1",
+    "sharp": "0.35.6",
+    "tailwindcss": "4.3.5",
+    "typescript": "^5.4.5",
+    "vite": ">=8.3.8",
+    "vitest": "^5.1.2",
+    "wrangler": "4.168.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "playwright-chromium",
+      "workerd"
+    ],
+    "overrides": {
+      "undici@6": "6.29.1",
+      "undici@7": "7.30.2",
+      "undici@8": "8.13.1"
+    }
+  },
+  "packageManager": "pnpm@10.30.3"
+}

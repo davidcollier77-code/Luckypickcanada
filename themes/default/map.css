@@ -1,0 +1,176 @@
+/* Community Map visual layer for the Default Theme. */
+html { scroll-behavior: smooth; }
+.lucky-map-shell { font-family: var(--lpc-body); isolation: isolate; }
+.lucky-map-shell h1, .lucky-map-shell h2 { font-family: var(--lpc-display); }
+.home-link, .story-link, .province-marker, .province-select-card { transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, filter 180ms ease, background 180ms ease; }
+.home-link:hover, .home-link:focus-visible, .story-link:hover, .story-link:focus-visible, .province-marker:hover, .province-marker:focus-visible, .province-select-card:hover, .province-select-card:focus-visible { transform: translateY(-3px); filter: brightness(1.08); }
+/* Keyboard focus must stay visible on every map control (audit D8): the lift and
+   brightness above are unchanged, only the removed outline is restored. */
+.home-link:focus-visible, .story-link:focus-visible, .province-marker:focus-visible, .province-select-card:focus-visible, .map-activity-card:focus-visible, .map-province-card:focus-visible, .secondary-action-btn:focus-visible { outline: 3px solid #fff3c4; outline-offset: 3px; }
+.map-panel { display: flex; flex-direction: column; width: 100%; align-items: center; justify-content: center; gap: 1rem; padding: 0 !important; overflow: visible !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+.map-panel::before, .map-panel::after { content: none !important; }
+.official-map-artwork { position: relative; width: min(100%, 48rem); max-width: 100%; aspect-ratio: 569 / 464; overflow: hidden; border: 1px solid rgba(255, 219, 126, 0.68); border-radius: 18px; background: #071614; box-shadow: 0 0 0 6px rgba(15, 9, 3, 0.92), 0 0 0 8px rgba(160, 103, 26, 0.52), 0 30px 72px rgba(0, 0, 0, 0.58); }
+/* The artwork is 569x464 and is displayed up to 48rem (768px), so it is always upscaled.
+   `crisp-edges` selects nearest-neighbour-style scaling and replicated pixels along every
+   edge and label; `auto` uses the browser's smooth, high-quality scaling instead. No source
+   asset, display size, marker geometry, or interaction changes. */
+.official-map-image { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: auto; -webkit-transform: translateZ(0); transform: translateZ(0); }
+.map-overlay-instruction, .map-empty-state { position: absolute; z-index: 1; margin: 0; padding: .6rem .8rem; border: 1px solid rgba(255, 235, 160, .45); border-radius: 999px; color: #fff7d6; background: rgba(4, 29, 27, .86); box-shadow: 0 4px 16px rgba(0, 0, 0, .34); font-size: clamp(.62rem, 1.4vw, .82rem); font-weight: 800; line-height: 1.35; text-align: center; }
+.map-overlay-instruction { right: 3%; bottom: 3%; max-width: 52%; }
+.map-empty-state { top: 50%; left: 50%; width: min(76%, 30rem); transform: translate(-50%, -50%); }
+.province-marker { position: absolute; z-index: 5; display: grid; place-items: center; width: clamp(1.5rem, 4vw, 2.625rem); height: clamp(1.5rem, 4vw, 2.625rem); padding: 0; border: 1px solid rgba(255, 239, 177, .9); border-radius: 999px; color: #fff3c8; background: rgba(5, 31, 29, .92); box-shadow: 0 7px 18px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .18); cursor: pointer; font-size: clamp(.72rem, 1.6vw, 1rem); font-weight: 950; transform: translate(-50%, -50%); }
+/* Mobile hit-area floor: the visible marker circle is about 23 px wide at a
+   390 px viewport, so an invisible 3 px ring raises the effective target to
+   about 29 px without enlarging or restyling the marker artwork (WCAG 2.2
+   SC 2.5.8). The ring is transparent and captures no new visuals. */
+.province-marker::before { content: ''; position: absolute; inset: -3px; border-radius: inherit; }
+/* Maritime spacing at every width. Measured on a 1440 px viewport the marker
+   button is 42 px wide, but New Brunswick, Prince Edward Island and Nova
+   Scotia sat 25-36 px apart, so the later marker in DOM order painted over the
+   earlier one: Nova Scotia covered the centre of New Brunswick and made that
+   button unclickable. Fan the trio a few percent apart so every centre stays
+   its own hit target. Marker styling and artwork are unchanged. */
+.province-marker[data-province='NB'] { left: 74.5% !important; top: 77.5% !important; }
+.province-marker[data-province='PE'] { left: 80% !important; top: 71% !important; }
+.province-marker[data-province='NS'] { left: 85.5% !important; top: 80.5% !important; }
+/* Mobile spacing floor for the three Maritime markers. Measured at a 390 px
+   viewport (360 px artwork), New Brunswick and Prince Edward Island sat 15-18 px
+   from Nova Scotia and were completely covered by it, leaving a 0 px effective
+   hit area even though each marker box is 22.5 px. At 620 px and below these
+   override the wide fan so every marker keeps its own >= 24 px target. */
+
+@media (max-width: 620px) {
+  .province-marker[data-province='NB'] { left: 72.5% !important; top: 70.5% !important; }
+  .province-marker[data-province='PE'] { left: 80% !important; top: 69% !important; }
+  .province-marker[data-province='NS'] { left: 84% !important; top: 80% !important; }
+}
+.province-marker.has-stories { color: #15372a; background: radial-gradient(circle at 32% 28%, #fffdf0 0 8%, #fce38a 23%, #e7ae36 51%, #9b6513 100%); border-color: #fff0a9; box-shadow: 0 0 0 4px rgba(255, 220, 111, .12), 0 0 24px rgba(248, 198, 73, .6), 0 8px 18px rgba(0, 0, 0, .38), inset 0 2px 3px rgba(255, 255, 255, .65); }
+.province-marker.is-active { transform: translate(-50%, calc(-50% - 2px)) scale(1.12); border-color: #fffbea; box-shadow: 0 0 0 6px rgba(255, 236, 162, .18), 0 0 34px rgba(255, 202, 64, .9), 0 10px 22px rgba(0, 0, 0, .42); z-index: 7; }
+.province-marker:hover, .province-marker:focus-visible { transform: translate(-50%, calc(-50% - 3px)); }
+.province-marker.is-active:hover, .province-marker.is-active:focus-visible { transform: translate(-50%, calc(-50% - 3px)) scale(1.12); }
+.province-marker .marker-count { position: static; display: grid; width: 100%; height: 100%; min-width: 0; place-items: center; padding: 0; border: 0; border-radius: inherit; color: inherit; background: transparent; box-shadow: none; font-size: clamp(.78rem, 1.7vw, 1.12rem); }
+.province-marker.has-stories .marker-count { color: #17382b; }
+.province-marker-code { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.province-marker .marker-sparkle { position: absolute; inset: -.48rem; border: 1px solid rgba(255, 235, 155, .58); border-radius: inherit; animation: marker-pulse 2.1s ease-in-out infinite; }
+@keyframes marker-pulse { 0%, 100% { transform: scale(.88); opacity: .22; } 50% { transform: scale(1.28); opacity: .82; } }
+.mobile-province-select { display: none; }
+.map-statistics { align-items: stretch; }
+.map-statistic { display: grid; align-content: center; min-height: 7.5rem; }
+.lucky-story-map { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(min(100%, 340px), 0.75fr); align-items: start; max-width: 80rem; margin-inline: auto; }
+.map-province-details { opacity: 1; animation: province-details-reveal 300ms ease-out both; }
+@keyframes province-details-reveal { from { opacity: 0; transform: translateY(-0.5rem); } to { opacity: 1; transform: translateY(0); } }
+.map-story-panel { position: sticky !important; top: 1rem; }
+.map-story-card { box-shadow: inset 0 1px rgba(255, 255, 255, .08), 0 10px 24px rgba(0, 0, 0, .16); }
+.map-community-section, .map-province-section { border-radius: 24px; }
+.map-activity-card, .map-province-card { transition: transform 180ms ease, border-color 180ms ease, background 180ms ease; }
+.map-activity-card:hover, .map-activity-card:focus-visible, .map-province-card:hover, .map-province-card:focus-visible { transform: translateY(-2px); border-color: rgba(250,204,21,.7) !important; }
+.story-modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: safe center; padding: 1rem; background: rgba(4, 10, 16, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); overflow-y: auto; }
+.story-modal { position: relative; width: min(100%, 500px); padding: clamp(1.8rem, 5vw, 2.5rem); border: 1px solid rgba(250, 204, 21, 0.4); border-radius: 24px; color: #fff7d6; box-shadow: 0 24px 60px rgba(0,0,0,0.9), inset 0 1px 2px rgba(255,255,255,0.25); background: rgba(10, 15, 25, 0.45); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.story-modal button[aria-label="Close story form"] { color: rgba(255, 247, 214, 0.7); background: transparent; cursor: pointer; transition: color 0.2s, transform 0.2s; border: 0; }
+.story-modal button[aria-label="Close story form"]:hover { color: #fff; transform: scale(1.1); }
+
+
+.story-modal input, .story-modal textarea { transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s; font-family: inherit; }
+.story-modal input:hover, .story-modal textarea:hover { border-color: rgba(250, 204, 21, 0.5); background-color: rgba(15, 23, 42, 0.8) !important; }
+.story-modal input:focus-visible, .story-modal textarea:focus-visible { outline: none; border-color: rgba(250, 204, 21, 0.8) !important; box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.25) !important; background-color: rgba(15, 23, 42, 0.9) !important; }
+
+
+
+@media (max-width: 860px) {
+  #lucky-story-map { grid-template-columns: 1fr !important; }
+  .map-story-panel { position: static !important; }
+  .official-map-artwork { width: min(100%, 44rem); margin-inline: auto; }
+  .map-panel { justify-content: center; }
+}
+
+@media (max-width: 560px) {
+  .lucky-map-shell { padding-left: 1rem !important; padding-right: 1rem !important; }
+  .lucky-map-shell > div { width: 100%; }
+
+  .map-statistic { min-height: 0; padding: 0.8rem 1rem !important; }
+  .map-statistic strong { font-size: 1.8rem !important; margin-top: 0.2rem !important; }
+  .map-statistics { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)) !important; gap: .5rem !important; }
+  .official-map-artwork { width: min(100%, 36rem); display: grid; place-items: center; border-radius: 14px; box-shadow: 0 0 0 3px rgba(15, 9, 3, .92), 0 0 0 4px rgba(160, 103, 26, .52), 0 16px 36px rgba(0, 0, 0, .42); }
+  .official-map-image { max-width: 100%; }
+  .province-marker .marker-count { font-size: .68rem; }
+  .map-overlay-instruction { right: 2%; bottom: 2%; max-width: 62%; }
+  .map-community-section, .map-province-section { border-radius: 18px; }
+  .mobile-province-select { display: grid; gap: .5rem; margin-top: 1rem; color: #fde68a; font-weight: 800; }
+  .mobile-province-select select { width: 100%; min-height: 3.25rem; padding: .7rem 2.5rem .7rem .9rem; border: 1px solid rgba(255,235,160,.52); border-radius: 12px; color: #fff7d6; background: linear-gradient(135deg, #0b2d28, #123a35); box-shadow: inset 0 1px rgba(255,255,255,.1), 0 8px 20px rgba(0,0,0,.18); font: inherit; }
+  .mobile-province-select select:focus-visible { outline: 3px solid rgba(250,204,21,.38); outline-offset: 3px; }
+  .province-selection-grid { display: none !important; }
+  .story-modal { padding: clamp(1.2rem, 4vw, 1.5rem); }
+  .story-modal h2 { font-size: 1.6rem !important; }
+  .story-modal p { font-size: 0.95rem !important; }
+}
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; } }
+.story-link:hover, .story-link:focus-visible, button#lucky-story-submit:hover, button#lucky-story-submit:focus-visible {
+  box-shadow: 0 6px 16px rgba(0,0,0,0.3), inset 0 2px 4px rgba(255,255,255,0.9) !important;
+  transform: translateY(-2px);
+  filter: brightness(1.1);
+}
+.story-link:active, button#lucky-story-submit:active {
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2), inset 0 1px 2px rgba(255,255,255,0.5) !important;
+  transform: translateY(1px);
+  filter: brightness(0.95);
+}
+.secondary-action-btn {
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, filter 180ms ease, background 180ms ease;
+}
+.secondary-action-btn:hover, .secondary-action-btn:focus-visible {
+  border-color: rgba(250, 204, 21, 0.8) !important;
+  transform: translateY(-2px);
+  filter: brightness(1.2);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4) !important;
+}
+.secondary-action-btn:active {
+  transform: translateY(1px);
+  filter: brightness(0.9);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3) !important;
+}
+.map-story-card, .map-activity-card {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.map-story-card {
+  scroll-margin-top: 5rem;
+}
+.clover-3d {
+  display: inline-block;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)) drop-shadow(0 0 8px rgba(34,197,94,0.3));
+  transform-origin: center;
+  transition: transform 0.3s ease;
+}
+.clover-3d:hover {
+  transform: scale(1.1) rotate(5deg);
+}
+
+/* Introduction to Lucky Stories and the Community Map, presented as two
+   readable passages rather than a single flat line. */
+.map-community-intro {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 760px;
+  margin-top: 1.15rem;
+}
+
+.map-community-intro::before {
+  content: '';
+  width: 64px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.95), rgba(250, 204, 21, 0));
+}
+
+.map-community-intro p {
+  margin: 0;
+  font-size: clamp(1.02rem, 3.2vw, 1.18rem);
+  line-height: 1.72;
+  color: rgba(255, 247, 214, 0.86);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+.map-community-intro p:first-of-type {
+  color: #fff3cf;
+}

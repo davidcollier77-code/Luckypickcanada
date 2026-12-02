@@ -1,0 +1,1 @@
+../creation/_microsoft_typescript.md

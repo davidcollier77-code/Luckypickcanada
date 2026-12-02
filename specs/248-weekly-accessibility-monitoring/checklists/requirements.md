@@ -1,0 +1,21 @@
+# Requirements Checklist: Weekly Live-Site Accessibility Monitoring
+
+- [x] The workflow runs weekly on Wednesday and on manual dispatch.
+- [x] The workflow has no pull-request trigger and cannot delay or affect PR checks.
+- [x] Every public page is inventoried: declared pages plus sitemap discovery.
+- [x] Desktop and mobile layouts are scanned.
+- [x] Non-destructive interactive states are scanned.
+- [x] Unscannable pages and states are documented with reasons in every report.
+- [x] The existing axe tooling and WCAG 2.2 A/AA tag set are used; no rule is disabled.
+- [x] The only exclusion is the documented cross-origin Turnstile frame.
+- [x] The detailed report is uploaded as a GitHub Actions artifact.
+- [x] A concise summary is written to the job summary.
+- [x] Exactly one tracking issue is created or updated.
+- [x] New, previously reported unresolved and resolved findings are distinguished.
+- [x] The owner is notified only when new findings appear.
+- [x] A clean scan updates the issue and closes it; a later finding reopens it.
+- [x] A failed scan cannot make a finding look resolved.
+- [x] The monitor never edits website code or opens an implementation PR.
+- [x] No dependency, lockfile, paid service or new secret is added.
+- [x] The PR accessibility suite, Playwright configuration and both Visual QA shards are unchanged.
+- [x] Spec Kit artifacts are present and the Memory Bank records the change.

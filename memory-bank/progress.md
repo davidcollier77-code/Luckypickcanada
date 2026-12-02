@@ -1,0 +1,82 @@
+# Project Progress — Significant Milestones
+
+This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
+
+## 2026-12-02 — Lucky Meter premium construction and seasonal presentation
+
+- Completed the dimensional twelve-chamber wheel, thick-walled crystal bowl, raised gold detailing and layered arrival-leaf presentation while retaining the established reveal flow.
+- Seeded the first rendered chamber materials from the visitor's local-season palette; selection, persistence, timing, audio and quality tiers remain unchanged.
+- Review repairs added the crystal floor normal guard, explicit pre-drop leaf visibility and first-frame seasonal palette coverage.
+
+## 2026-12-01 — Visual QA reliability and repository runtime
+
+- Split the oversized Lucky Meter browser spec, measured shard weights, removed retry-only races and moved CI Visual QA to the production build served by next start.
+- Extended bounded retries for transient Cloudflare API failures without changing deployment safeguards.
+- Added the Node.js 26 bootstrap and consolidated Chromium runtime setup into one startup step; the repository remains pinned to Node.js 26.x and pnpm 10.30.3.
+- Removed the unwanted DevSkim scanner and its dedicated workflow while retaining CodeQL alert evidence in the QA Checker.
+
+## 2026-11-30 — Accessibility, animation and CI maintenance
+
+- Integrated axe-based WCAG 2.2 A/AA route coverage into the existing Playwright accessibility suite without adding a second browser framework.
+- Consolidated Motion orchestration while retaining the separate roles of GSAP, Three.js and the existing Canvas/WebGL systems.
+- Upgraded GitHub Actions runtimes and replaced redundant pull-request cache entries with trusted default-branch cache seeding.
+
+## 2026-11-29 — Countdown and verification reliability
+
+- Hardened the shared daily-reset countdown against stale callbacks and duplicate timer chains.
+- Corrected report concurrency so the current-head verification run is not cancelled by a refresh.
+- Corrected the production platform documentation to identify Cloudflare Workers/OpenNext.
+
+## 2026-11-28 — QA ownership and Spec Kit governance
+
+- Added an always-on Spec Kit gate for pull requests and clarified trusted automation evidence.
+- Separated checker responsibilities and corrected per-scanner security-alert attribution.
+- Completed the dimensional Lucky Meter artwork reconstruction and associated shader/geometry review repairs.
+
+## 2026-11-27 — Cloudflare toolchain and documentation upkeep
+
+- Revalidated the supported OpenNext Cloudflare/Wrangler combination and reduced the override set to the required compatibility/security boundaries.
+- Stabilized documentation refresh behavior, link normalization and reuse of an existing refresh pull request as its baseline.
+- Kept the production build cap and progressive delivery constraints explicit.
+
+## 2026-11-24 to 2026-11-26 — Lucky Meter implementation and release hardening
+
+- Completed the reveal hand-off, tier-owned number delivery and responsive Lucky Meter experience.
+- Repaired daily-resonance lifecycle, resume, performance and presentation behavior while preserving the Milky Way background, audio and existing assets.
+- Completed production readiness and review repairs for the main Lucky Meter experience.
+
+## 2026-11-23 — Security monitoring and device observability
+
+- Completed the repository security audit and monitoring foundation.
+- Added device capability and observational frame monitoring so rendering quality can adapt to actual browser capabilities.
+
+## 2026-11-20 to 2026-11-21 — Dimensional vessel and approved build
+
+- Rebuilt the Lucky Meter vessel and pour presentation as a dimensional experience.
+- Established the approved production build and responsive evidence set below the 495 MiB build cap.
+
+## 2026-11-18 — Daily Resonance premium experience
+
+- Added the premium medallion, independent percentage/number/colour reveals and the Little Spark finale.
+- Preserved persistence, refresh/resume behavior, reduced-motion handling, WebGL fallback and the existing audio and sharing contracts.
+
+## 2026-11-17 — Adaptive performance and homepage delivery
+
+- Added shared adaptive rendering/performance behavior and measured homepage mobile image-delivery improvements.
+- Preserved the approved hero composition and existing site artwork.
+
+## 2026-11-15 to 2026-11-16 — Graphics, audio and visual QA foundations
+
+- Built the graphics development toolkit and documented the shared renderer/resource-readiness architecture.
+- Added HTML5 audio-reactivity tooling and improved Visual QA timing, classification and checker evidence.
+- Kept manual captures separate from the three committed Playwright screenshot baselines.
+
+## 2026-11-10 — Memory Bank consolidation (Spec 126)
+
+- Consolidated the four Memory Bank files into distinct project brief, active context, technical context and milestone history roles.
+- Established that task transcripts and routine PR/CI logs belong in GitHub history and Spec Kit records, not in the working Memory Bank.
+
+## 2026-11-09 — Core product and trust boundaries
+
+- Established Lucky Pick Canada as a Canada-wide digital entertainment experience for random lucky picks, daily fortunes, stories and optional digital gifts.
+- Preserved the non-lottery, non-wagering boundary and the distinction between entertainment payments and gambling.

@@ -1,0 +1,255 @@
+name: Protected File Changes
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    # Only create this workflow/check when a PR touches one of the protected files.
+    paths:
+      - 'AGENTS.md'
+      - 'next.config.mjs'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'wrangler.jsonc'
+      - 'tailwind.config.js'
+      - 'postcss.config.cjs'
+      - 'app/globals.css'
+      - 'middleware.ts'
+      - '.github/workflows/deploy-open-next.yml'
+      - '.github/workflows/validate-open-next-repair.yml'
+      - '.github/workflows/refresh-docs.yml'
+      - 'scripts/refresh-docs.js'
+      - '.github/workflows/protected-files.yml'
+      - '.github/scripts/agents_md_protection.py'
+      - '.github/scripts/test_agents_md_protection.py'
+      - '__tests__/agent-governance-single-source.test.js'
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  detect:
+    name: Detect protected file changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      protected_changed: ${{ steps.detect.outputs.protected_changed }}
+      protected_files: ${{ steps.detect.outputs.protected_files }}
+      agents_md_mode: ${{ steps.detect.outputs.agents_md_mode }}
+    steps:
+      # pull_request_target runs this workflow from the trusted base branch.
+      # Check out that exact base commit, never the pull request head, so the
+      # classifier is trusted code and the PR cannot rewrite the check.
+      - name: Checkout trusted base revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      # Run tests from the trusted base checkout, never from the pull request head.
+      - name: Test AGENTS.md protection classifier and workflow contract
+        run: python3 .github/scripts/test_agents_md_protection.py
+
+      - name: Inspect changed paths from GitHub
+        id: detect
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+          BASE_REPOSITORY: ${{ github.repository }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          protected_files=(
+            "AGENTS.md"
+            "next.config.mjs"
+            "package.json"
+            "pnpm-lock.yaml"
+            "wrangler.jsonc"
+            "tailwind.config.js"
+            "postcss.config.cjs"
+            "app/globals.css"
+            "middleware.ts"
+            ".github/workflows/deploy-open-next.yml"
+            ".github/workflows/validate-open-next-repair.yml"
+            ".github/workflows/refresh-docs.yml"
+            "scripts/refresh-docs.js"
+            ".github/workflows/protected-files.yml"
+            ".github/scripts/agents_md_protection.py"
+            ".github/scripts/test_agents_md_protection.py"
+            "__tests__/agent-governance-single-source.test.js"
+          )
+
+          protected_changed=()
+          declare -A seen=()
+          api_output="$(mktemp)"
+          changed_paths="$(mktemp)"
+          trap 'rm -f "$api_output" "$changed_paths"' EXIT
+
+          if ! gh api --paginate --slurp \
+            "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
+            | jq -j 'add[] | .filename, "\u0000", (.previous_filename // ""), "\u0000", .status, "\u0000"' \
+            >"$api_output"; then
+            echo "::error::Failed to query the GitHub API for pull request files."
+            {
+              echo "## 🔴 Protected File Detection Failed"
+              echo
+              echo "**The GitHub API request used to inspect changed files failed.**"
+              echo
+              echo "Detection is failing closed. Protected-file authorization cannot be skipped because the changed-file list could not be verified."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          agents_status=""
+          agents_new_path=""
+
+          # NUL delimiters preserve empty previous_filename values. Bash treats
+          # tabs as IFS whitespace and would otherwise shift status into old_path.
+          while IFS= read -r -d '' new_path \
+            && IFS= read -r -d '' old_path \
+            && IFS= read -r -d '' status; do
+            if [[ -n "$old_path" ]]; then
+              printf '%s\t%s\n' "$new_path" "$old_path" >> "$changed_paths"
+            else
+              printf '%s\n' "$new_path" >> "$changed_paths"
+            fi
+
+            for candidate in "$new_path" "$old_path"; do
+              [[ -z "$candidate" ]] && continue
+
+              for protected in "${protected_files[@]}"; do
+                if [[ "$candidate" == "$protected" && -z "${seen[$protected]+x}" ]]; then
+                  protected_changed+=("$protected")
+                  seen["$protected"]=1
+                  break
+                fi
+              done
+            done
+
+            if [[ "$new_path" == "AGENTS.md" || "$old_path" == "AGENTS.md" ]]; then
+              agents_status="$status"
+              agents_new_path="$new_path"
+            fi
+          done < "$api_output"
+
+          agents_md_mode=""
+          if [[ -n "${seen[AGENTS.md]+x}" ]]; then
+            # The baseline is the AGENTS.md committed on the pull request base.
+            # A governance change that has already been approved and merged is
+            # therefore the baseline for every later pull request and is not
+            # reported again. Missing baseline data fails closed.
+            if ! base_agents_sha="$(gh api \
+              "repos/${BASE_REPOSITORY}/contents/AGENTS.md?ref=${BASE_SHA}" \
+              --jq '.sha')"; then
+              echo "::error::Could not read the base-branch AGENTS.md identity; failing closed."
+              exit 1
+            fi
+
+            head_agents_sha=""
+            if [[ "$agents_new_path" == "AGENTS.md" && "$agents_status" != "removed" ]]; then
+              if ! head_agents_sha="$(gh api \
+                "repos/${HEAD_REPOSITORY}/contents/AGENTS.md?ref=${HEAD_SHA}" \
+                --jq '.sha')"; then
+                echo "::error::Could not read the head AGENTS.md identity; failing closed."
+                exit 1
+              fi
+            fi
+
+            set +e
+            python3 .github/scripts/agents_md_protection.py \
+              --changed-files "$changed_paths" \
+              --agents-md-status "${agents_status:-modified}" \
+              --base-agents-sha "$base_agents_sha" \
+              --head-agents-sha "$head_agents_sha" \
+              --summary "$GITHUB_STEP_SUMMARY" \
+              --json "$RUNNER_TEMP/agents-md-protection.json"
+            agents_exit=$?
+            set -e
+
+            if [[ "$agents_exit" -eq 1 ]]; then
+              echo "::error::AGENTS.md changed in a pull request that is not a dedicated governance change. Move the governance edit to its own dedicated pull request that also carries any directly related governance tests and protection changes."
+              exit 1
+            elif [[ "$agents_exit" -ne 0 ]]; then
+              echo "::error::AGENTS.md protection could not be determined from the changed-file list and baseline; failing closed."
+              exit 1
+            fi
+
+            agents_md_mode="$(jq -r '.mode // ""' "$RUNNER_TEMP/agents-md-protection.json" 2>/dev/null || true)"
+          fi
+
+          found=false
+          if (("${#protected_changed[@]}" > 0)); then
+            found=true
+          fi
+
+          {
+            echo "protected_changed=$found"
+            echo "protected_files<<EOF"
+            if (("${#protected_changed[@]}" > 0)); then
+              printf '%s\n' "${protected_changed[@]}"
+            fi
+            echo "EOF"
+            echo "agents_md_mode=$agents_md_mode"
+          } >> "$GITHUB_OUTPUT"
+
+          if [[ "$found" == "false" ]]; then
+            {
+              echo "## Protected File Authorization"
+              echo
+              echo "✅ No protected files were changed."
+              echo
+              echo "The human authorization gate is not required for this pull request."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          {
+            echo "## 🔴 Protected File Modification Detected"
+            echo
+            echo "The following protected file(s) changed:"
+            for file in "${protected_changed[@]}"; do
+              echo "- \`$file\`"
+            done
+            echo
+            echo "**Explicit human authorization is required before this pull request may merge.**"
+            echo
+            echo "The authorization gate will wait for the configured human reviewer."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  authorize:
+    name: Protected File Authorization
+    needs: detect
+    if: needs.detect.outputs.protected_changed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: protected-file-authorization
+      url: ${{ github.event.pull_request.html_url }}
+    steps:
+      - name: Record authorization
+        shell: bash
+        env:
+          PROTECTED_FILES: ${{ needs.detect.outputs.protected_files }}
+          AGENTS_MD_MODE: ${{ needs.detect.outputs.agents_md_mode }}
+        run: |
+          set -euo pipefail
+          echo "Human authorization received for the protected-file change."
+          echo
+          echo "Authorized protected files:"
+          printf '%s\n' "$PROTECTED_FILES"
+          {
+            echo "## ✅ Protected File Authorization Received"
+            echo
+            echo "The configured human reviewer approved this protected-file change."
+            echo
+            printf '%s\n' "$PROTECTED_FILES" | sed 's/^/- /'
+            if [[ -n "${AGENTS_MD_MODE:-}" ]]; then
+              echo
+              echo "AGENTS.md classification: \`${AGENTS_MD_MODE}\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

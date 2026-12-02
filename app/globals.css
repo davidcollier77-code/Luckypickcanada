@@ -1,0 +1,2055 @@
+@config "../tailwind.config.js";
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --lp-night: #02070c;
+  --lp-ink: #07110d;
+  --lp-gold: #eabe52;
+  --lp-gold-light: #fff0ac;
+  --lp-emerald: #18b978;
+  --lp-teal: #57e5d0;
+  --lp-canada-red: #c91624;
+  --lp-bg: #02070c;
+  --lp-text: #fff8de;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  color: var(--lp-text);
+  background-color: var(--lp-bg);
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+
+.text-gold-gradient {
+  background: linear-gradient(180deg, #FFF5C0 0%, #FDC830 30%, #F37335 70%, #904000 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+
+
+/* Cinematic Sweep */
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-150%) skewX(-15deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateX(200%) skewX(-15deg);
+    opacity: 0;
+  }
+}
+
+.shimmer-sweep {
+  animation: shimmer-sweep 2.5s ease-out forwards;
+}
+
+/* Tier Glows */
+.tier-glow-standard {
+  box-shadow: 0 0 20px 2px rgba(255, 255, 255, 0.15);
+}
+.tier-glow-premium {
+  box-shadow: 0 0 35px 5px rgba(105, 184, 255, 0.4);
+}
+.tier-glow-flagship {
+  box-shadow: 0 0 50px 10px rgba(253, 200, 48, 0.6);
+}
+
+/* Cinematic Flicker */
+@keyframes flicker {
+  0% { opacity: 0.4; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1.05); }
+}
+
+.animate-flicker {
+  animation: flicker 0.1s infinite alternate ease-in-out;
+}
+
+@keyframes cinematicPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.45;
+    filter: drop-shadow(0 0 16px rgba(16, 185, 129, 0.35));
+  }
+  50% {
+    transform: scale(1.025);
+    opacity: 0.8;
+    filter: drop-shadow(0 0 32px rgba(52, 211, 153, 0.65));
+  }
+}
+
+@keyframes specularGlint {
+  0% { transform: rotate(0deg); opacity: 0.2; }
+  50% { opacity: 0.65; }
+  100% { transform: rotate(360deg); opacity: 0.2; }
+}
+
+@keyframes moteDrift {
+  0% { transform: translateY(0px) translateX(0px); opacity: 0; }
+  30% { opacity: 0.75; }
+  70% { opacity: 0.45; }
+  100% { transform: translateY(-35px) translateX(15px); opacity: 0; }
+}
+
+.animate-cinematic-pulse {
+  animation: cinematicPulse 4s ease-in-out infinite;
+}
+
+.animate-specular-glint {
+  animation: specularGlint 10s linear infinite;
+}
+
+.animate-mote-1 { animation: moteDrift 5s ease-in-out infinite; }
+.animate-mote-2 { animation: moteDrift 6.5s ease-in-out 1.8s infinite; }
+.animate-mote-3 { animation: moteDrift 8s ease-in-out 3.2s infinite; }
+
+@keyframes moteDrift1 {
+  0% { transform: translate(0, 0) scale(0.8); opacity: 0; }
+  25% { opacity: 1; }
+  75% { opacity: 0.8; }
+  100% { transform: translate(25px, -45px) scale(1.2); opacity: 0; }
+}
+
+@keyframes moteDrift2 {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  30% { opacity: 1; }
+  70% { opacity: 0.7; }
+  100% { transform: translate(-30px, -40px) scale(0.7); opacity: 0; }
+}
+
+@keyframes revealBloom {
+  0% { opacity: 0; transform: scale(0.9); }
+  30% { opacity: 0.9; transform: scale(1.08); filter: drop-shadow(0 0 35px rgba(52, 211, 153, 0.9)); }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+
+.animate-mote-drift-1 {
+  animation: moteDrift1 4.5s ease-in-out infinite;
+}
+
+.animate-mote-drift-2 {
+  animation: moteDrift2 6s ease-in-out 1.5s infinite;
+}
+
+.animate-reveal-bloom {
+  animation: revealBloom 0.75s ease-out forwards;
+}
+
+@keyframes orbitalSpinSmooth {
+  0% { transform: rotate(0deg) translateZ(0); }
+  100% { transform: rotate(360deg) translateZ(0); }
+}
+
+@keyframes orbitalCharge {
+  0% { transform: rotate(0deg) translateZ(0); }
+  100% { transform: rotate(1440deg) translateZ(0); }
+}
+
+@keyframes tierGlowBreathing {
+  0%, 100% {
+    transform: scale(1) translateZ(0);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.03) translateZ(0);
+    opacity: 0.85;
+  }
+}
+
+@keyframes crispBloomFlash {
+  0% { opacity: 0; transform: scale(0.94) translateZ(0); }
+  25% { opacity: 0.95; transform: scale(1.04) translateZ(0); }
+  100% { opacity: 0; transform: scale(1.18) translateZ(0); }
+}
+
+.animate-orbital-smooth {
+  animation: orbitalSpinSmooth 8s linear infinite;
+}
+
+.animate-orbital-charge {
+  animation: orbitalCharge 10s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+
+.animate-tier-breathe {
+  animation: tierGlowBreathing 4s ease-in-out infinite;
+}
+
+.animate-crisp-bloom {
+  animation: crispBloomFlash 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+
+/* Living Blue Energy Border (Plasma Glow - Flickering Blue Fire) */
+@keyframes plasma-glow {
+  0% {
+    box-shadow: 0 0 15px 2px rgba(59, 130, 246, 0.6), inset 0 0 10px rgba(59, 130, 246, 0.4), 0 -5px 25px rgba(56, 189, 248, 0.5);
+    border-color: rgba(59, 130, 246, 0.6);
+    border-radius: 1.5rem 1.5rem 1.5rem 1.5rem;
+    transform: scale(1);
+  }
+  20% {
+    box-shadow: 0 0 30px 8px rgba(96, 165, 250, 0.9), inset 0 0 20px rgba(96, 165, 250, 0.6), -5px -10px 40px rgba(125, 211, 252, 0.7);
+    border-color: rgba(125, 211, 252, 0.8);
+    border-radius: 1.2rem 1.8rem 1.4rem 1.6rem;
+    transform: scale(1.02);
+  }
+  40% {
+    box-shadow: 0 0 20px 4px rgba(37, 99, 235, 0.8), inset 0 0 15px rgba(37, 99, 235, 0.5), 5px -15px 35px rgba(56, 189, 248, 0.6);
+    border-color: rgba(59, 130, 246, 0.7);
+    border-radius: 1.7rem 1.3rem 1.6rem 1.4rem;
+    transform: scale(0.99);
+  }
+  60% {
+    box-shadow: 0 0 45px 12px rgba(125, 211, 252, 1), inset 0 0 25px rgba(125, 211, 252, 0.8), 0 -20px 50px rgba(96, 165, 250, 0.9);
+    border-color: rgba(186, 230, 253, 0.9);
+    border-radius: 1.4rem 1.6rem 1.2rem 1.8rem;
+    transform: scale(1.03) translateY(-2px);
+  }
+  80% {
+    box-shadow: 0 0 25px 6px rgba(59, 130, 246, 0.7), inset 0 0 15px rgba(59, 130, 246, 0.5), -8px -8px 30px rgba(56, 189, 248, 0.5);
+    border-color: rgba(96, 165, 250, 0.6);
+    border-radius: 1.6rem 1.4rem 1.7rem 1.3rem;
+    transform: scale(1.01);
+  }
+  100% {
+    box-shadow: 0 0 15px 2px rgba(59, 130, 246, 0.6), inset 0 0 10px rgba(59, 130, 246, 0.4), 0 -5px 25px rgba(56, 189, 248, 0.5);
+    border-color: rgba(59, 130, 246, 0.6);
+    border-radius: 1.5rem 1.5rem 1.5rem 1.5rem;
+    transform: scale(1);
+  }
+}
+
+.animate-plasma-glow {
+  animation: plasma-glow 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  border: 2px solid rgba(59, 130, 246, 0.5);
+  background-color: rgba(30, 58, 138, 0.1);
+  border-radius: 1.5rem; /* 24px */
+  padding: 1.5rem;
+  transition: all 1s ease-out; /* Smooth transition when classes are removed */
+}
+
+.plasma-glow-settled {
+  border: 2px solid rgba(59, 130, 246, 0.4);
+  background-color: rgba(30, 58, 138, 0.1);
+  border-radius: 1.5rem;
+  padding: 1.5rem;
+  transition: all 1s ease-out;
+  box-shadow: 0 0 15px 2px rgba(59, 130, 246, 0.4), inset 0 0 10px rgba(59, 130, 246, 0.2);
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 15px rgba(251, 191, 36, 0.4);
+  }
+  50% {
+    opacity: 0.85;
+    box-shadow: 0 0 25px rgba(251, 191, 36, 0.8);
+  }
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+
+
+
+@keyframes magic-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+    transform: translate(calc(-50% + (var(--tx) * 0.3)), calc(-50% + (var(--ty) * 0.3))) scale(calc(var(--s) * 1.2)) rotate(calc(var(--r) * 0.3));
+  }
+  100% {
+    transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(var(--s)) rotate(var(--r));
+    opacity: 0;
+  }
+}
+
+.animate-magic-burst {
+  animation: magic-burst ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-magic-burst {
+    animation: none;
+  }
+  .gold-btn-glow {
+    animation: none;
+  }
+}
+
+@keyframes goldBtnGlow {
+  0%, 100% {
+    box-shadow: 0 3px 0 #8a550c, 0 6px 0 rgba(95, 55, 5, 0.45), 0 9px 20px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.72), inset 0 -2px 0 rgba(95, 55, 5, 0.42), 0 0 15px rgba(224, 184, 96, 0.4);
+  }
+  50% {
+    box-shadow: 0 3px 0 #8a550c, 0 6px 0 rgba(95, 55, 5, 0.45), 0 9px 20px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.72), inset 0 -2px 0 rgba(95, 55, 5, 0.42), 0 0 25px rgba(224, 184, 96, 0.8);
+  }
+}
+
+.gold-btn-glow {
+  animation: goldBtnGlow 3s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   Shared metallic gold call-to-action (all primary gold CTAs).
+
+   Palette measured from the golden maple-leaf emblem rather than assumed:
+   - public/assets/golden-maple-leaf.webp (112x122 rendered emblem) saturated
+     gold pixels: specular #fff2a8 (p99), highlight #fbe59a (p95), light
+     #e8c970 (p65), dominant band #e0b860 / #d8b058, dark #c08f27 (p05).
+   - public/assets/golden-maple-leaf.svg authored stops: #b86f12, #89500a and
+     #714006 for the deep/edge metal, #fff0a0 / #e9a92f / #d28a18 for the face.
+   The ramp below only interpolates between those measured stops, so the button
+   reads as the same warmer, slightly less saturated metallic gold as the ring
+   instead of the previous vivid yellow (#facc15 / #fbbf24 / #f59e0b).
+   ========================================================================== */
+.gold-3d-btn {
+  --gold-cta-specular: #fff2a8;
+  --gold-cta-highlight: #fbe59a;
+  --gold-cta-light: #e8c970;
+  --gold-cta-main: #dcae4e;
+  --gold-cta-deep: #b8801f;
+  --gold-cta-edge: #8a550c;
+  --gold-cta-shadow: #5f3705;
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--gold-cta-specular);
+  color: #1c1200;
+  background-color: var(--gold-cta-main);
+  background-image: linear-gradient(
+    180deg,
+    #fff8cc 0%,
+    #fbe9a6 11%,
+    #eecd74 30%,
+    #dcae4e 52%,
+    #c8942c 74%,
+    #bc8622 90%,
+    #b07a1a 100%
+  );
+  transform: translateY(0);
+  box-shadow:
+    /* Machined metal: a bright top bevel, an engraved step just below it, a
+       soft ambient occlusion under the face and the same raised edge as the
+       established button, so its footprint and height are unchanged. */
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    inset 0 2px 1px rgba(255, 250, 214, 0.35),
+    inset 0 -1px 0 rgba(255, 226, 150, 0.22),
+    inset 0 -2px 0 rgba(95, 55, 5, 0.42),
+    inset 0 -8px 14px rgba(95, 55, 5, 0.16),
+    0 3px 0 var(--gold-cta-edge),
+    0 6px 0 rgba(95, 55, 5, 0.45),
+    0 9px 20px rgba(0, 0, 0, 0.42),
+    0 0 22px rgba(224, 184, 96, 0.26);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.gold-3d-btn:hover,
+.gold-3d-btn:focus-visible {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  background-image: linear-gradient(180deg, #fffad2 0%, #fff2b8 11%, #f4dc8e 30%, #e8c266 52%, #d6a63e 74%, #c69029 90%, #b9821e 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    inset 0 2px 1px rgba(255, 252, 222, 0.42),
+    inset 0 -1px 0 rgba(255, 226, 150, 0.24),
+    inset 0 -2px 0 rgba(95, 55, 5, 0.38),
+    inset 0 -8px 14px rgba(95, 55, 5, 0.14),
+    0 5px 0 var(--gold-cta-edge),
+    0 8px 0 rgba(95, 55, 5, 0.42),
+    0 15px 28px rgba(0, 0, 0, 0.45),
+    0 0 30px rgba(232, 201, 112, 0.5);
+}
+
+.gold-3d-btn:focus-visible {
+  outline: 3px solid #fff6c4;
+  outline-offset: 4px;
+}
+
+.gold-3d-btn:active {
+  transform: translateY(2px);
+  filter: brightness(0.98);
+  box-shadow:
+    inset 0 2px 5px rgba(95, 55, 5, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 1px 0 var(--gold-cta-edge),
+    0 2px 5px rgba(0, 0, 0, 0.36);
+  transition-duration: 60ms;
+}
+
+/* Shared subtle sheen and gentle golden pulse for standard gold CTAs. The Tip Jar
+   and Suggestion buttons own their existing shimmer span and 3s glow keyframes,
+   so they are excluded and keep their current effects and timing untouched. */
+.gold-3d-btn:not(.gold-btn-glow)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 0 18px 2px rgba(224, 184, 96, 0.5);
+  opacity: 0.35;
+  pointer-events: none;
+  animation: goldCtaPulse 3.4s ease-in-out infinite;
+}
+
+.gold-3d-btn:not(.gold-btn-glow)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.42) 44%, rgba(255, 255, 255, 0.14) 50%, transparent 64%);
+  background-size: 260% 100%;
+  background-repeat: no-repeat;
+  background-position: 160% 0;
+  animation: goldCtaSheen 6s ease-in-out infinite;
+}
+
+@keyframes goldCtaPulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 0.7; }
+}
+
+@keyframes goldCtaSheen {
+  0%, 58% { background-position: 160% 0; }
+  88%, 100% { background-position: -60% 0; }
+}
+
+/* Decorative shimmer overlay already used by the Tip Jar and Suggestion buttons. */
+.gold-3d-btn .gold-shimmer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Small leading emoji: decorative, balanced with the label, never announced twice. */
+.gold-cta-emoji {
+  display: inline-block;
+  flex: none;
+  margin-right: 0.42em;
+  font-size: 0.92em;
+  line-height: 1;
+  letter-spacing: normal;
+  transform: translateY(-0.06em);
+}
+
+/* Pause the Tip Jar / Suggestion glow pulse while pressed so the flattened edge shows. */
+.gold-3d-btn.gold-btn-glow:active {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gold-3d-btn {
+    transition: none;
+  }
+
+  .gold-3d-btn:hover,
+  .gold-3d-btn:focus-visible,
+  .gold-3d-btn:active {
+    transform: none;
+    filter: none;
+  }
+
+  .gold-3d-btn::before,
+  .gold-3d-btn::after {
+    animation: none !important;
+  }
+
+  .gold-3d-btn::after {
+    opacity: 0;
+  }
+
+  .gold-3d-btn .gold-shimmer {
+    animation: none !important;
+    opacity: 0;
+  }
+}
+
+/* ==========================================================================
+   Daily Resonance (Lucky Meter) result presentation.
+
+   The number lands, flashes two or three times, then stays visible. Details
+   rise in after it. Both animations are disabled under reduced motion.
+   ========================================================================== */
+@keyframes luckyNumberFlash {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  45% { opacity: 0.16; transform: scale(0.965); }
+}
+
+.animate-lucky-flash {
+  animation: luckyNumberFlash 0.2s ease-in-out 3;
+}
+
+@keyframes resonanceRise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-resonance-rise {
+  animation: resonanceRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes resonanceGlow {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.7; }
+}
+
+.resonance-number-glow {
+  animation: resonanceGlow 3.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-lucky-flash,
+  .animate-resonance-rise,
+  .resonance-number-glow {
+    animation: none;
+  }
+}
+
+/* The Home control reuses the shared metallic gold CTA but sits compactly in
+   the top-right corner of the scene. */
+.lucky-home-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.82rem;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+@media (min-width: 640px) {
+  .lucky-home-btn {
+    padding: 0.62rem 1.05rem;
+    font-size: 0.9rem;
+  }
+}
+
+
+
+/* ── Tier plate ─────────────────────────────────────────────────────────────
+   A framed title rather than loose text: hairlines either side, wide tracking
+   and a struck-gold fill that matches the medallion metal. */
+.lucky-tier-plate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+.lucky-tier-plate__rule {
+  display: block;
+  height: 1px;
+  flex: 0 1 clamp(0.25rem, 3cqw, 0.9rem);
+  min-width: 0;
+  background: linear-gradient(90deg, rgba(255, 222, 150, 0), rgba(255, 222, 150, 0.5));
+}
+.lucky-tier-plate__rule:last-child {
+  background: linear-gradient(270deg, rgba(255, 222, 150, 0), rgba(255, 222, 150, 0.5));
+}
+.lucky-tier-plate__label {
+  margin: 0;
+  /* Sized to the well's lower chord, not its square width: the circular clip
+     is narrower where the plate sits. */
+  font-size: clamp(8.5px, 5.4cqw, 10.5px);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  white-space: nowrap;
+  min-width: 0;
+  text-indent: 0.2em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fffbe4 0%, #f8e3a4 38%, #e0b45c 70%, #b6822f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.65));
+}
+
+/* The well is narrow at every stage size; drop the decorative rules before
+   they force "Medium Resonance" to clip. */
+@container (max-width: 210px) {
+  .lucky-tier-plate__rule {
+    display: none;
+  }
+}
+
+/* ── Supporting panels ─────────────────────────────────────────────────────
+   One shared chrome so the Little Spark panel, the next-resonance panel and
+   the share row read as one set. */
+.lucky-panel {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgba(234, 190, 82, 0.17);
+  background: linear-gradient(158deg, rgba(18, 24, 33, 0.8), rgba(5, 9, 15, 0.66));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 190, 0.09),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.4),
+    0 12px 28px -12px rgba(0, 0, 0, 0.75);
+  -webkit-backdrop-filter: blur(7px) saturate(110%);
+  backdrop-filter: blur(7px) saturate(110%);
+}
+.lucky-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(255, 226, 160, 0.08), rgba(255, 226, 160, 0) 60%);
+}
+.lucky-panel-label {
+  color: rgba(255, 228, 168, 0.75);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  line-height: 1.25;
+}
+
+/* ── Countdown ─────────────────────────────────────────────────────────────*/
+.lucky-countdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.15rem 0.6rem;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid rgba(234, 190, 82, 0.14);
+  border-radius: 9999px;
+  background: rgba(2, 7, 12, 0.5);
+}
+.lucky-countdown__value {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.1em;
+  color: #ffe7b0;
+  text-shadow: 0 0 16px rgba(255, 196, 80, 0.4);
+}
+
+/* ── Share ─────────────────────────────────────────────────────────────────*/
+.lucky-share-btn {
+  letter-spacing: 0.05em;
+}
+
+/* ── Little Spark ──────────────────────────────────────────────────────────*/
+.lucky-spark-quote {
+  font-style: italic;
+  color: rgba(255, 247, 228, 0.93);
+  text-wrap: pretty;
+}
+.lucky-spark-quote__mark {
+  font-style: normal;
+  color: rgba(255, 214, 130, 0.55);
+}
+
+/* ==========================================================================
+   Daily Resonance premium presentation: the grounded medallion, the single
+   Lucky Number, the segmented Lucky Colour ring and the Little Spark finale
+   written across the sky by a tiny point of golden light.
+
+   Everything here is presentation only. The values are already selected before
+   any of these elements animate, so no transition can change a result.
+   ========================================================================== */
+
+/* Struck-gold numeral for the independent Lucky Number. */
+.lucky-number-value {
+  background: linear-gradient(180deg, #fffbe4 0%, #f8e3a4 40%, #e2b761 74%, #b6822f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+
+/* ── The held breath after Start ──────────────────────────────────────────
+   A single point of gold gathers while the sky listens. It is the only thing
+   moving during the 500 ms anticipation, so the reveal begins from stillness. */
+@keyframes luckyAnticipationGather {
+  0% { opacity: 0.35; transform: scale(0.55); box-shadow: 0 0 8px rgba(255, 206, 120, 0.35); }
+  55% { opacity: 1; transform: scale(1); box-shadow: 0 0 26px rgba(255, 214, 130, 0.85); }
+  100% { opacity: 0.45; transform: scale(0.7); box-shadow: 0 0 12px rgba(255, 206, 120, 0.45); }
+}
+
+.lucky-anticipation {
+  display: block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 36% 30%, #fffdf0 0%, #ffe4a0 42%, #e0a83f 100%);
+  animation: luckyAnticipationGather 1.15s ease-in-out infinite;
+}
+
+/* ── Little Spark: sky-writing ────────────────────────────────────────────
+   No panel and no travelling leaf. The Spark is written directly into the
+   sky in warm light by a tiny point of gold at the writing edge. The text
+   reserves its height up front so the medallion never jumps, and the finished
+   message stays exactly where it was written. */
+.lucky-sky-writing {
+  position: relative;
+  isolation: isolate;
+  text-align: center;
+  animation: luckySparkFinaleArrive 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* The finale arrives as a lit moment: it lifts out of a soft blur, a warm shaft
+   of sky light opens behind the line and a low aurora blooms as the writing
+   begins. All three are decorative layers; no timing of the Spark changes. */
+@keyframes luckySparkFinaleArrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+    filter: blur(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes luckySparkBloom {
+  0%, 100% { opacity: 0.72; transform: scale(0.985); }
+  50% { opacity: 1; transform: scale(1.025); }
+}
+
+.lucky-sky-writing__aurora {
+  position: absolute;
+  inset: -36% -14% -28%;
+  z-index: -2;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    58% 62% at 50% 56%,
+    rgba(255, 214, 140, 0.26) 0%,
+    rgba(255, 182, 84, 0.13) 42%,
+    rgba(255, 160, 50, 0) 76%
+  );
+  opacity: 0;
+  transition: opacity 1200ms ease;
+}
+
+.lucky-sky-writing__shaft {
+  position: absolute;
+  left: 50%;
+  top: -70%;
+  z-index: -3;
+  width: min(30rem, 88%);
+  height: 190%;
+  transform: translateX(-50%) rotate(7deg);
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 226, 154, 0) 0%,
+    rgba(255, 214, 138, 0.1) 30%,
+    rgba(255, 196, 104, 0.06) 58%,
+    rgba(255, 196, 104, 0) 100%
+  );
+  filter: blur(12px);
+  opacity: 0;
+  transition: opacity 1400ms ease;
+}
+
+.lucky-sky-writing[data-state='writing'] .lucky-sky-writing__aurora {
+  opacity: 1;
+  animation: luckySparkBloom 4.2s ease-in-out infinite;
+}
+
+.lucky-sky-writing[data-state='written'] .lucky-sky-writing__aurora {
+  opacity: 0.9;
+}
+
+.lucky-sky-writing[data-state='writing'] .lucky-sky-writing__shaft,
+.lucky-sky-writing[data-state='written'] .lucky-sky-writing__shaft {
+  opacity: 0.9;
+}
+
+.lucky-sky-writing__header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 0.2rem;
+  opacity: 0.85;
+}
+
+.lucky-sky-writing__rule {
+  display: block;
+  height: 1px;
+  flex: 0 1 2rem;
+  min-width: 0.4rem;
+  background: linear-gradient(90deg, rgba(255, 222, 150, 0), rgba(255, 222, 150, 0.38));
+}
+
+.lucky-sky-writing__rule:last-child {
+  background: linear-gradient(270deg, rgba(255, 222, 150, 0), rgba(255, 222, 150, 0.38));
+}
+
+.lucky-sky-writing__label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff6d8 0%, #f2d38e 55%, #c99a44 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 10px rgba(255, 196, 90, 0.35));
+}
+
+/* The Spark is written in warm gold script, not UI text: a display serif with
+   a real italic, a struck-gold gradient and a fine bloom behind each glyph. */
+.lucky-sky-writing__text {
+  margin: 0 auto;
+  max-width: 42rem;
+  font-family: "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(1.05rem, 1.9vw, 1.42rem);
+  line-height: 1.55;
+  letter-spacing: 0.012em;
+  text-wrap: pretty;
+  min-height: 3.2em;
+  /* A solid warm gold rather than a clipped gradient: the reveal renders each
+     glyph in its own inline box, and a background clip on the paragraph does
+     not paint those boxes in every engine. The glow carries the metal read. */
+  color: #ffe7ae;
+  text-shadow:
+    0 0 6px rgba(255, 214, 140, 0.55),
+    0 0 20px rgba(255, 178, 66, 0.3),
+    0 1px 2px rgba(0, 0, 0, 0.7);
+  filter: drop-shadow(0 0 8px rgba(255, 198, 106, 0.22));
+}
+
+/* Each glyph arrives on its own, so the line is written rather than typed. */
+@keyframes luckySkyChar {
+  from {
+    opacity: 0;
+    transform: translateY(0.3em) rotate(1.4deg) scale(0.94);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.lucky-sky-writing__word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.lucky-sky-writing__space {
+  white-space: pre;
+}
+
+.lucky-sky-writing__char {
+  display: inline-block;
+  white-space: pre;
+  animation: luckySkyChar 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.lucky-sky-writing__flourish {
+  display: block;
+  width: min(15rem, 62%);
+  height: 1px;
+  margin: 0.5rem auto 0;
+  transform: scaleX(0);
+  transform-origin: center;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 214, 130, 0) 0%,
+    rgba(255, 220, 150, 0.55) 42%,
+    rgba(255, 236, 190, 0.85) 50%,
+    rgba(255, 220, 150, 0.55) 58%,
+    rgba(255, 214, 130, 0) 100%
+  );
+  box-shadow: 0 0 12px rgba(255, 196, 90, 0.4);
+}
+
+.lucky-sky-writing[data-state="written"] .lucky-sky-writing__flourish {
+  animation: luckySkyFlourish 1000ms 160ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes luckySkyFlourish {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+.lucky-sky-writing__quote {
+  font-style: normal;
+  color: rgba(255, 214, 130, 0.5);
+}
+
+@keyframes luckySkyEmber {
+  0%, 100% { opacity: 0.35; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+.lucky-sky-writing__waiting {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.2em;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 226, 168, 0.5);
+  text-shadow: 0 0 16px rgba(255, 196, 90, 0.22);
+}
+
+.lucky-sky-writing__ember {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 9999px;
+  background: #ffe0a0;
+  box-shadow: 0 0 12px rgba(255, 208, 122, 0.85);
+  animation: luckySkyEmber 1.8s ease-in-out infinite;
+}
+
+@keyframes luckySkyCursor {
+  0%, 100% { transform: translateY(0) rotate(-12deg) scale(0.92); filter: brightness(1); }
+  50% { transform: translateY(-1px) rotate(8deg) scale(1.06); filter: brightness(1.25); }
+}
+
+/* The writing tip: a small, glowing golden maple leaf. It is the same
+   silhouette as the meter's fixed pointer, so the Spark is visibly written by
+   a maple leaf rather than a dot or a generic point of light. */
+.lucky-sky-writing__cursor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3em;
+  height: 1.3em;
+  margin-left: 0.12em;
+  vertical-align: -0.26em;
+  transform-origin: 50% 78%;
+  animation: luckySkyCursor 900ms ease-in-out infinite;
+}
+
+/* The comet trail behind the writing tip, so the cursor reads as travelling
+   gold rather than a stationary leaf. */
+.lucky-sky-writing__cursor::after {
+  content: '';
+  position: absolute;
+  right: 82%;
+  top: 46%;
+  width: 3rem;
+  height: 0.38em;
+  border-radius: 9999px;
+  pointer-events: none;
+  transform: rotate(-9deg);
+  background: linear-gradient(
+    270deg,
+    rgba(255, 234, 178, 0.72) 0%,
+    rgba(255, 202, 112, 0.32) 42%,
+    rgba(255, 178, 70, 0) 100%
+  );
+  filter: blur(2px);
+}
+
+.lucky-sky-writing__cursor::before {
+  content: '';
+  position: absolute;
+  inset: -55%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 236, 176, 0.55) 0%,
+    rgba(255, 194, 84, 0.22) 46%,
+    rgba(255, 170, 52, 0) 78%
+  );
+  pointer-events: none;
+}
+
+.lucky-sky-writing__cursor-leaf {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: #ffe4a0;
+  stroke: rgba(120, 72, 8, 0.55);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  filter:
+    drop-shadow(0 0 4px rgba(255, 226, 152, 0.95))
+    drop-shadow(0 0 12px rgba(255, 176, 60, 0.65));
+}
+
+/* ── The last row of the results panel ─────────────────────────────────────
+   Home is here from the first paint. Starting the reveal hides it, and it
+   returns with the daily countdown only after the Spark and the final hold.
+   The row never carries one without the other at the end of the reading. */
+@keyframes luckyDockArrive {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.lucky-results-dock {
+  animation: luckyDockArrive 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.lucky-countdown--dock {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.7rem;
+  text-align: left;
+  background: rgba(2, 7, 12, 0.66);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 190, 0.08), 0 10px 24px -14px rgba(0, 0, 0, 0.85);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lucky-anticipation,
+  .lucky-sky-writing__ember,
+  .lucky-sky-writing__cursor,
+  .lucky-sky-writing__char,
+  .lucky-results-dock {
+    animation: none !important;
+  }
+  .lucky-sky-writing[data-state="written"] .lucky-sky-writing__flourish {
+    transform: scaleX(1);
+    opacity: 1;
+    animation: none !important;
+  }
+  .lucky-sky-writing__text {
+    color: rgba(255, 246, 224, 0.96);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.68);
+    filter: none;
+  }
+  .lucky-vessel {
+    transform: rotateX(-9deg) rotateY(-6deg) !important;
+  }
+}
+
+/* ── Tier message at the meter's base ─────────────────────────────────────
+   The exact tier sentence is written, held long enough to read, then settles
+   visibly. It never fades: the line stays at full opacity through the
+   celebration and the finished state. It has no panel, so the celebration
+   keeps the space it occupies and is never obstructed. */
+.lucky-tier-message {
+  position: relative;
+  isolation: isolate;
+}
+
+.lucky-tier-message__rule {
+  display: block;
+  width: min(9rem, 44%);
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 222, 150, 0), rgba(255, 222, 150, 0.55));
+}
+
+.lucky-tier-message__rule--bottom {
+  margin-top: 0.55rem;
+  background: linear-gradient(90deg, rgba(255, 222, 150, 0.55), rgba(255, 222, 150, 0));
+}
+
+.lucky-tier-message__text {
+  margin: 0.45rem 0 0;
+  max-width: 38rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: #fdf3d2;
+  text-wrap: balance;
+  text-shadow:
+    0 0 14px rgba(255, 198, 92, 0.5),
+    0 0 34px rgba(255, 168, 46, 0.28),
+    0 2px 4px rgba(0, 0, 0, 0.9);
+}
+
+.lucky-tier-message__cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  border-radius: 9999px;
+  vertical-align: -0.08em;
+  background: linear-gradient(180deg, #fffbe4, #f2c66d);
+  box-shadow: 0 0 8px rgba(255, 208, 116, 0.9);
+  animation: luckyTierCursor 900ms steps(1) infinite;
+}
+
+@keyframes luckyTierCursor {
+  0%, 55% { opacity: 1; }
+  56%, 100% { opacity: 0.15; }
+}
+
+/* ── Lucky Meter stage ────────────────────────────────────────────────────
+   One canvas draws the whole physical meter: the struck medallion, the twelve
+   seasonal chambers, the central decorative leaf, the fixed 7:30 pointer with
+   its curved arm and spout, the receiving vessel, the pour and the golden
+   transfer beam. These rules own the stage box, the DOM readout that sits over
+   the wheel's centre, and the complete CSS fallback used when WebGL is
+   unavailable or its context is lost.
+
+   The fallback is built from gradients, clip-paths and layers. It contains no
+   SVG artwork, and it keeps every essential object: wheel, pointer, leaf,
+   vessel, pour and beam. */
+.lucky-meter-stage {
+  position: relative;
+  isolation: isolate;
+  /* The instrument is a portrait object: the scene's own aspect sets the box,
+     and both results are drawn inside it rather than stacked below. */
+  max-width: min(28rem, 92vw);
+  margin-inline: auto;
+}
+
+.lucky-meter-stage .lucky-vessel-scene {
+  position: relative;
+  display: block;
+  height: auto;
+  aspect-ratio: 0.76 / 1;
+  margin-bottom: 0;
+  perspective: none;
+  filter: none;
+}
+
+.lucky-meter-stage__canvas-host,
+.lucky-vessel-canvas-host {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+.lucky-meter-stage__canvas-host.is-ready,
+.lucky-vessel-canvas-host.is-ready {
+  opacity: 1;
+}
+
+.lucky-meter-stage__canvas-host canvas,
+.lucky-vessel-canvas-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The readout sits exactly over the wheel's centre in both renderers. */
+.lucky-meter-stage__readout {
+  position: absolute;
+  z-index: 20;
+  width: 42%;
+  container-type: inline-size;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.55),
+    inset 0 -12px 30px rgba(0, 0, 0, 0.4);
+}
+
+/* The well is only a fraction of the stage. Keep every reading label at the
+   12px accessibility floor and let the two idle labels wrap inside the circular
+   readout on narrow phones instead of shrinking below it. */
+.lucky-meter-stage__readout .lucky-meter-stage__label {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+/* A recessed enamel floor behind the reading. It gives the percentage and the
+   resonance plate a surface to sit on instead of floating over flat colour, and
+   it is painted inside the same circular well the geometry draws. The readout
+   isolates, so the recess paints behind its own content without touching the
+   flip wrapper's positioning. */
+.lucky-meter-stage__readout {
+  isolation: isolate;
+}
+
+.lucky-meter-stage__readout::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  z-index: -1;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    rgba(4, 7, 11, 0.72) 0%,
+    rgba(4, 7, 11, 0.46) 58%,
+    rgba(4, 7, 11, 0.12) 82%,
+    rgba(4, 7, 11, 0) 100%
+  );
+  box-shadow:
+    inset 0 1px 2px rgba(255, 220, 160, 0.1),
+    inset 0 -14px 26px rgba(0, 0, 0, 0.5);
+}
+
+/* Struck metal in depth: the percentage and the tier plate sit in front of the
+   recess with a dark contact shadow and a warm bloom from the well. */
+.lucky-meter-stage__readout [data-testid='lucky-meter-value'] {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.72))
+    drop-shadow(0 0 16px rgba(255, 190, 82, 0.26));
+}
+
+.lucky-tier-plate__label {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7))
+    drop-shadow(0 0 8px rgba(255, 196, 96, 0.22));
+}
+
+/* The visible pointer is scene geometry (or the CSS leaf in the fallback).
+   This tiny marker keeps the fixed 7:30 contract observable. */
+.lucky-meter-stage__pointer-hook {
+  position: absolute;
+  left: 28.3%;
+  top: 55.2%;
+  z-index: 21;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.lucky-meter-stage__vessel-highlight {
+  inset: auto;
+  left: 18.4%;
+  top: 73.6%;
+  width: 22%;
+  height: 17%;
+}
+
+/* ── No-WebGL fallback composition ─────────────────────────────────────── */
+.lucky-meter-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* ── The colour bar's readable name and enamel chip ────────────────────────
+   The bar prints the colour's name and season. Its stored HEX is never text:
+   the only place the value appears is this decorative chip. */
+.lucky-colour-bar__text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.lucky-colour-bar__name {
+  color: #ffe8b4;
+  font-weight: 600;
+  text-shadow:
+    0 0 8px rgba(255, 198, 104, 0.35),
+    0 1px 1px rgba(0, 0, 0, 0.75);
+}
+
+.lucky-colour-bar__meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  color: rgba(255, 224, 166, 0.66);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.lucky-colour-bar__chip {
+  display: block;
+  width: 0.46rem;
+  height: 0.46rem;
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.65),
+    0 0 6px rgba(255, 214, 140, 0.55),
+    0 0 0 1px rgba(12, 8, 2, 0.6);
+}
+
+.lucky-meter-fallback__halo {
+  position: absolute;
+  width: 76%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 201, 92, 0.32) 0%,
+    rgba(255, 154, 48, 0.12) 52%,
+    rgba(255, 154, 48, 0) 78%
+  );
+  filter: blur(14px);
+}
+
+.lucky-meter-fallback__wheel {
+  position: absolute;
+  width: 56%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  box-shadow:
+    0 18px 34px -18px rgba(0, 0, 0, 0.85),
+    0 0 40px rgba(255, 196, 80, 0.18);
+  will-change: transform;
+}
+
+.lucky-meter-fallback__wheel::before {
+  content: '';
+  position: absolute;
+  inset: 26.5%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 34%, rgba(30, 24, 12, 0.92), rgba(2, 5, 9, 0.98) 72%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 190, 0.16),
+    inset 0 -12px 24px rgba(0, 0, 0, 0.7);
+}
+
+.lucky-meter-fallback__drain {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transition: opacity 120ms linear;
+}
+
+.lucky-meter-fallback__rim {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 232, 168, 0.55);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.5),
+    0 0 12px rgba(255, 206, 116, 0.35);
+}
+
+.lucky-meter-fallback__well {
+  position: absolute;
+  inset: 27.5%;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 232, 176, 0.22);
+  background: radial-gradient(circle at 50% 32%, rgba(22, 17, 8, 0.72), rgba(1, 4, 8, 0.94) 74%);
+}
+
+.lucky-meter-fallback__leaf {
+  position: absolute;
+  z-index: 4;
+  width: 27%;
+  aspect-ratio: 0.9 / 1;
+  clip-path: polygon(50% 0%, 57% 24%, 72% 17%, 68% 33%, 100% 29%, 84% 47%, 98% 57%, 74% 59%, 80% 82%, 58% 70%, 50% 100%, 42% 70%, 20% 82%, 26% 59%, 2% 57%, 16% 47%, 0% 29%, 32% 33%, 28% 17%, 43% 24%);
+  background: linear-gradient(158deg, #fff8d8 0%, #f3d583 32%, #c9962f 68%, #7d5310 100%);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7));
+}
+
+.lucky-meter-fallback__pointer-wrap {
+  position: absolute;
+  z-index: 6;
+  width: 8.5%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+}
+
+.lucky-meter-fallback__pointer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(50% 0%, 57% 24%, 72% 17%, 68% 33%, 100% 29%, 84% 47%, 98% 57%, 74% 59%, 80% 82%, 58% 70%, 50% 100%, 42% 70%, 20% 82%, 26% 59%, 2% 57%, 16% 47%, 0% 29%, 32% 33%, 28% 17%, 43% 24%);
+  background: linear-gradient(150deg, #fff8d8 0%, #f3d583 34%, #c9962f 70%, #7d5310 100%);
+  transform: rotate(45deg);
+  filter: drop-shadow(0 0 8px rgba(255, 206, 116, 0.65));
+}
+
+.lucky-meter-fallback__arm {
+  position: absolute;
+  z-index: 3;
+  width: 38%;
+  height: 14%;
+  transform: translate(-96%, 46%) rotate(-14deg);
+  border-bottom: 3px solid #d9ad5a;
+  border-radius: 0 0 100% 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.lucky-meter-fallback__stream {
+  position: absolute;
+  z-index: 2;
+  width: 3.5%;
+  height: 12%;
+  transform: translate(-50%, 4%);
+  border-radius: 9999px;
+  box-shadow: 0 0 10px rgba(255, 214, 140, 0.55);
+  transition: opacity 100ms linear;
+}
+
+.lucky-meter-fallback__vessel {
+  position: absolute;
+  z-index: 5;
+  width: 21%;
+  height: 19%;
+  transform: translate(-50%, -50%);
+}
+
+.lucky-meter-fallback__vessel-glass {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(210, 236, 255, 0.42);
+  border-radius: 42% 42% 46% 46% / 9% 9% 12% 12%;
+  background:
+    linear-gradient(112deg, rgba(255, 255, 255, 0.28) 0 7%, rgba(255, 255, 255, 0.02) 7% 24%, rgba(255, 255, 255, 0.14) 24% 27%, rgba(255, 255, 255, 0) 27%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0) 40%);
+  box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.16);
+}
+
+.lucky-meter-fallback__liquid {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 5%;
+  border-radius: 40% 40% 46% 46% / 8% 8% 14% 14%;
+  transition: height 140ms linear;
+}
+
+.lucky-meter-fallback__vessel-rim {
+  position: absolute;
+  top: -2%;
+  left: -3%;
+  right: -3%;
+  height: 7%;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #8c5f18 0%, #f7e0a2 20%, #c9962f 48%, #fff3c8 64%, #8c5f18 100%);
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.5),
+    0 0 12px rgba(255, 214, 130, 0.35);
+}
+
+.lucky-meter-fallback__beam {
+  position: absolute;
+  z-index: 4;
+  left: 30%;
+  top: 79%;
+  width: 34%;
+  height: 3px;
+  transform-origin: left center;
+  transform: rotate(-4deg);
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(255, 246, 220, 0.95), rgba(255, 196, 92, 0));
+  box-shadow: 0 0 14px rgba(255, 214, 140, 0.8);
+  transition: opacity 120ms linear;
+}
+
+/* The receiving vessel is full at the end of the pour; the highlight marks the
+   completed transfer without ever emptying it. */
+.lucky-vessel__highlight {
+  position: absolute;
+  z-index: 15;
+  pointer-events: none;
+  border-radius: 46% 46% 48% 48% / 12% 12% 16% 16%;
+  opacity: 0;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 226, 156, 0.34),
+    rgba(255, 196, 92, 0.12) 56%,
+    transparent 78%
+  );
+  box-shadow: 0 0 26px rgba(255, 206, 116, 0.32);
+}
+
+.lucky-vessel__highlight.is-active {
+  animation: luckyVesselHighlight 1600ms ease-out both;
+}
+
+@keyframes luckyVesselHighlight {
+  0% { opacity: 0; transform: scale(0.94); }
+  18% { opacity: 1; transform: scale(1.02); }
+  62% { opacity: 0.55; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lucky-vessel__highlight.is-active {
+    animation: none;
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* The caption stays flat, so the stored colour is always readable. */
+.lucky-vessel__caption {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: 22rem;
+  margin: 0 auto;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid rgba(234, 190, 82, 0.26);
+  border-radius: 0.75rem;
+  background: linear-gradient(180deg, rgba(6, 12, 18, 0.74), rgba(4, 9, 14, 0.58));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 190, 0.1),
+    0 12px 26px -18px rgba(0, 0, 0, 0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lucky-meter-fallback__wheel,
+  .lucky-meter-fallback__stream,
+  .lucky-meter-fallback__beam,
+  .lucky-meter-fallback__liquid {
+    transition: none;
+  }
+}
+
+/* Stage 7: the revealed number flashes twice, then settles into its placard. */
+.animate-lucky-number-flash {
+  animation: luckyNumberFlash 0.42s ease-in-out 2;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .lucky-tier-message__cursor {
+    animation: none !important;
+  }
+  .animate-lucky-number-flash {
+    animation: none !important;
+  }
+}
+
+/* ── Spec 218 responsive visitor shell ─────────────────────────────────────
+   Mobile is the primary composition. Tablet and desktop are deliberate
+   adaptations, not enlarged phones: the instrument grows into the available
+   square, the results keep a readable width, and the finished controls live in
+   the corners so they can never cover the Spark or a result. */
+.lucky-meter-experience {
+  min-height: clamp(620px, 100svh, 1500px);
+  overflow-x: clip;
+}
+
+.lucky-meter-experience.is-compact {
+  min-height: 200px;
+}
+
+.lucky-finish-controls {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: clamp(0.75rem, 2.4vw, 1.75rem) clamp(0.75rem, 3vw, 2.25rem);
+  pointer-events: none;
+}
+
+.lucky-finish-controls__left,
+.lucky-finish-controls__right {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: auto;
+}
+
+.lucky-finish-controls__right {
+  align-items: flex-end;
+}
+
+.lucky-finish-controls .lucky-countdown--dock {
+  text-align: left;
+}
+
+.lucky-finish-controls .lucky-share-btn--dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 13rem;
+}
+
+.lucky-meter-stage {
+  /* Phones carry the instrument a little larger and lower: the assembly is the
+     hero, and the space it vacates above stays reserved for the meteor,
+     lightning and fireworks presentation. */
+  max-width: min(27rem, 92vw);
+}
+
+.lucky-meter-stage.is-compact {
+  max-width: min(17.5rem, 80vw);
+}
+
+@media (max-width: 640px) {
+  .lucky-meter-stage:not(.is-compact) {
+    transform: translateY(clamp(4px, 1.5vh, 14px));
+  }
+}
+
+/* Tablet portrait and landscape get a larger instrument without changing its
+   geometry or letting the stage push the results off the screen. */
+@media (min-width: 768px) {
+  .lucky-meter-stage {
+    max-width: min(30rem, 68vw);
+  }
+}
+
+@media (min-width: 1024px) {
+  .lucky-meter-stage {
+    max-width: min(34rem, 46vw);
+  }
+}
+
+/* Short landscape phones: shrink the instrument, not the results or controls. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .lucky-meter-experience {
+    min-height: 100svh;
+  }
+
+  .lucky-meter-stage {
+    max-width: min(18rem, 46vh);
+  }
+
+  .lucky-finish-controls {
+    padding-block: 0.5rem;
+  }
+}
+
+/* Very narrow phones: the top controls must never collide. */
+@media (max-width: 360px) {
+  .lucky-finish-controls {
+    gap: 0.4rem;
+    padding-inline: 0.6rem;
+  }
+
+  .lucky-finish-controls .lucky-home-btn,
+  .lucky-finish-controls .lucky-share-btn--dock {
+    padding-inline: 0.65rem;
+    font-size: 0.72rem;
+  }
+
+  .lucky-meter-stage {
+    max-width: min(23rem, 92vw);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lucky-finish-controls,
+  .lucky-results-dock {
+    animation: none;
+  }
+}
+
+/* Landscape phones cannot stack the Spark, a 180 px instrument, the colour
+   caption and two result panels in 390 px. Recompose the finished state into
+   one row: the Spark on the left, the instrument in the centre and the results
+   on the right. Nothing is cropped and the page does not scroll sideways. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .lucky-meter-experience[data-finished="true"] > .relative.z-20 {
+    padding-top: 5.25rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-visits {
+    display: none;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-content {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    max-width: 100%;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-message-slot {
+    width: 30%;
+    min-height: 0;
+    justify-content: center;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-stage {
+    width: 27%;
+    max-width: 12rem;
+    margin-top: 0;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-results {
+    width: 30%;
+    margin-top: 0;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-results > .grid {
+    max-width: none;
+    gap: 0.4rem;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-results > p {
+    display: none;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-sky-writing {
+    margin-block: 0;
+  }
+}
+
+/* The landscape caption is narrow; the season label is the first thing to go,
+   and the colour name must never truncate. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .lucky-meter-experience[data-finished="true"] .lucky-vessel__caption {
+    gap: 0.4rem;
+    padding: 0.35rem 0.5rem;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-vessel__caption > .ml-auto {
+    display: none !important;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-vessel__caption p.truncate {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-results > div > p {
+    display: none;
+  }
+}
+
+/* Desktop is a deliberate three-part composition: the Spark on the left, the
+   centred collectible in the middle and the two separate results on the right.
+   It is not the phone column enlarged; the side space carries the reading. */
+@media (min-width: 1024px) and (min-height: 561px) {
+  .lucky-meter-experience[data-finished="true"] > .relative.z-20 {
+    padding-top: 5.5rem;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-content {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    max-width: 75rem;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-message-slot {
+    width: 24%;
+    min-height: 0;
+    justify-content: center;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-stage {
+    width: 40%;
+    max-width: 34rem;
+    margin-top: 0;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-stage .lucky-vessel__caption {
+    margin-top: -3rem;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-results {
+    width: 24%;
+    margin-top: 0;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-results > .grid {
+    grid-template-columns: 1fr;
+    max-width: none;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-visits {
+    position: absolute;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+  }
+
+  /* READY is a two-column hero on desktop: the invitation on the left, the
+     closed instrument on the right. It shares the width instead of stacking
+     the phone layout in the middle of a wide screen. */
+  .lucky-meter-experience[data-finished="false"] .lucky-meter-content {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    max-width: 75rem;
+  }
+
+  .lucky-meter-experience[data-finished="false"] .lucky-meter-intro {
+    width: 40%;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .lucky-meter-experience[data-finished="false"] .lucky-meter-intro h1,
+  .lucky-meter-experience[data-finished="false"] .lucky-meter-intro p {
+    text-align: left;
+  }
+
+  .lucky-meter-experience[data-finished="false"] .lucky-meter-message-slot {
+    display: none;
+  }
+
+  .lucky-meter-experience[data-finished="false"] .lucky-meter-stage {
+    width: 44%;
+    max-width: 32rem;
+    margin-top: 0;
+  }
+}
+
+/* The site's fixed compass badge sits in the lower-left corner. Give the
+   finished reading enough bottom room that the legal disclaimer is never
+   covered by it on a phone. */
+@media (max-width: 640px) {
+  .lucky-meter-experience[data-finished="true"] > .relative.z-20 {
+    padding-bottom: 4.5rem;
+  }
+}
+
+/* Landscape has vertical room for a larger collectible than 192 px once the
+   season label is dropped. Widen it and keep the legal disclaimer in the
+   results column instead of hiding it. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-message-slot,
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-results {
+    width: 28%;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-stage {
+    width: 30%;
+    max-width: 15rem;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-vessel__caption {
+    padding: 0.3rem 0.55rem;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-vessel__caption p {
+    font-size: 0.8rem;
+  }
+
+  .lucky-meter-experience[data-finished="true"] .lucky-meter-results > p {
+    display: block;
+    font-size: 9px;
+    line-height: 1.3;
+  }
+}
+
+/* ── Spec 227: the instrument's two destinations ────────────────────────────
+   The colour bar and the plaque's value are DOM inlays pinned to the projected
+   faces of the 3D objects behind them. They keep the live attributes and the
+   readable text while the geometry supplies the materials and the light. */
+.lucky-colour-bar {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.1rem 0.2rem;
+  z-index: 6;
+  pointer-events: none;
+  max-width: 62%;
+}
+
+.lucky-colour-bar__swatch {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 236, 190, 0.55);
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.55), 0 0 8px rgba(255, 200, 110, 0.25);
+}
+
+.lucky-colour-bar__text {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.22rem;
+  min-width: 0;
+  line-height: 1;
+}
+
+.lucky-colour-bar__name {
+  font-family: "Cinzel", Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  font-size: clamp(0.6rem, 2.05vw, 0.86rem);
+  color: #ffe9b8;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The hex and the season share the bar's second line, so the caption never
+   adds height to the inlay pinned inside the gold bar. */
+.lucky-colour-bar__meta {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  font-size: 0.48rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 225, 170, 0.62);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lucky-colour-bar__dot {
+  color: rgba(255, 225, 170, 0.45);
+}
+
+.lucky-colour-bar__season {
+  letter-spacing: 0.16em;
+  color: rgba(255, 226, 170, 0.82);
+}
+
+.lucky-number-plaque {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.lucky-number-plaque__value {
+  font-size: clamp(1.25rem, 5.4vw, 2.1rem);
+  line-height: 1;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
+}
+
+.lucky-meter-start-slot {
+  z-index: 20;
+}
+
+/* Landscape phones have height, not width: shrink the instrument so both
+   destinations and the dock still fit without scrolling. */
+@media (max-height: 560px) and (min-width: 640px) {
+  .lucky-meter-stage {
+    max-width: min(16rem, 58vh);
+  }
+}
+
+/* ── Spec 227: the dock's compact clock chip ────────────────────────────────*/
+.lucky-countdown--dock {
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+}
+
+.lucky-countdown--dock .lucky-countdown__value {
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+}
+
+.lucky-countdown__clock {
+  color: rgba(255, 220, 150, 0.8);
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+/* ── Spec 227: Little Spark as a written script ─────────────────────────────*/
+.lucky-sky-writing__text {
+  font-family: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.012em;
+  color: #ffe6ae;
+  /* Layered light reads as depth: a bright inner edge, a warm shadow, a dark
+     contact line, then a broad bloom and a further halo. */
+  text-shadow:
+    0 0 1px rgba(255, 240, 198, 0.9),
+    0 1px 0 rgba(120, 74, 12, 0.65),
+    0 2px 3px rgba(0, 0, 0, 0.72),
+    0 0 16px rgba(255, 210, 136, 0.5),
+    0 0 38px rgba(255, 168, 56, 0.28);
+  filter: drop-shadow(0 0 12px rgba(255, 198, 106, 0.3));
+}
+
+.lucky-sky-writing__ribbon {
+  position: absolute;
+  left: 50%;
+  bottom: -0.5rem;
+  width: 90%;
+  height: 16px;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 1200ms ease;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    rgba(255, 214, 140, 0.5) 0%,
+    rgba(255, 170, 60, 0.16) 45%,
+    rgba(255, 150, 40, 0) 72%
+  );
+  pointer-events: none;
+}
+
+.lucky-sky-writing[data-state='writing'] .lucky-sky-writing__ribbon,
+.lucky-sky-writing[data-state='written'] .lucky-sky-writing__ribbon {
+  opacity: 1;
+}
+
+.lucky-sky-writing__ribbon::before {
+  content: "";
+  position: absolute;
+  left: -0.35rem;
+  top: -0.55rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  background: linear-gradient(160deg, #ffe9a8, #d99a33 62%, #a4621c);
+  clip-path: polygon(50% 0%, 57% 24%, 72% 17%, 68% 33%, 100% 29%, 84% 47%, 98% 57%, 74% 59%, 80% 82%, 58% 70%, 50% 100%, 42% 70%, 20% 82%, 26% 59%, 2% 57%, 16% 47%, 0% 29%, 32% 33%, 28% 17%, 43% 24%);
+}
+
+/* Landscape phones: the compact column still has to fit 390 px of height, so
+   the instrument is sized from the viewport height, not its width. */
+@media (max-height: 560px) {
+  .lucky-meter-experience[data-finished='true'] > .relative.z-20 {
+    padding-top: 3.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  .lucky-meter-experience .lucky-meter-stage {
+    max-width: min(13rem, 42vh) !important;
+  }
+
+  .lucky-meter-experience .lucky-meter-message-slot {
+    min-height: 0;
+  }
+}
+
+/* The Spark finale's arrival lighting is decorative. Reduced motion keeps the
+   complete reading with no bloom, shaft or arrival movement. */
+@media (prefers-reduced-motion: reduce) {
+  .lucky-sky-writing,
+  .lucky-sky-writing__aurora,
+  .lucky-sky-writing__shaft,
+  .lucky-sky-writing__ribbon {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .lucky-sky-writing__aurora {
+    opacity: 0.55;
+  }
+
+  .lucky-sky-writing__shaft {
+    opacity: 0.4;
+  }
+
+  .lucky-sky-writing__ribbon {
+    opacity: 1;
+  }
+}

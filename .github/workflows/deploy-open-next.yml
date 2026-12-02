@@ -1,0 +1,354 @@
+name: Deploy OpenNext to Cloudflare
+
+on:
+  push:
+    branches: [main]
+
+# Least privilege for the workflow token. Cloudflare authentication uses
+# repository secrets, so the GitHub token only needs to read the repository.
+permissions:
+  contents: read
+
+# 🔴 PROTECTED DEPLOYMENT SAFEGUARD — AUTHORIZATION REQUIRED
+#
+# Do not remove or change this concurrency protection unless the task
+# explicitly authorizes a Cloudflare deployment-control change.
+# cancel-in-progress MUST remain false so a newer run waits rather than
+# cancelling an active Cloudflare deployment.
+concurrency:
+  group: "cloudflare-deploy"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy OpenNext Worker
+    runs-on: ubuntu-latest
+    # Bound the whole build and verification path. Every request in the served
+    # CSS check has its own timeout, and this keeps a stalled build or deploy
+    # from occupying the non-cancelling deployment concurrency group for hours.
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Use Node.js 26
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.30.3
+
+      - name: Install dependencies (pnpm install)
+        run: pnpm install --frozen-lockfile
+
+      - name: Clear cache directories
+        run: rm -rf .next/cache .open-next
+
+      # Build once. OpenNext runs the configured `next build --webpack` itself;
+      # a second build in this job used to run without GITHUB_SHA and could
+      # leave the uploaded stylesheets and the HTML from different builds.
+      - name: Build OpenNext for Cloudflare (single deterministic build)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+        run: pnpm exec opennextjs-cloudflare build
+
+      - name: Verify compiled CSS and build identity
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          # Next writes the build ID from `generateBuildId`, which returns
+          # GITHUB_SHA in next.config.mjs. The uploaded artifact must identify
+          # the commit being deployed, not a second build or a timestamp.
+          expected_build_id="${GITHUB_SHA:-}"
+          if [ -z "$expected_build_id" ]; then
+            echo "GITHUB_SHA IS NOT AVAILABLE; THE UPLOADED BUILD CANNOT BE IDENTIFIED";
+            exit 1
+          fi
+          if [ ! -f .open-next/assets/BUILD_ID ]; then
+            echo "BUILD ID FILE MISSING FROM .open-next/assets";
+            exit 1
+          fi
+          build_id="$(tr -d '\r\n' < .open-next/assets/BUILD_ID)"
+          if [ "$build_id" != "$expected_build_id" ]; then
+            echo "BUILD ID MISMATCH: expected $expected_build_id, got ${build_id:-<empty>}";
+            exit 1
+          fi
+          echo "BUILD ID MATCHES THE DEPLOYED COMMIT: $build_id"
+
+          css_dir=".open-next/assets/_next/static/css"
+          if [ ! -d "$css_dir" ]; then
+            echo "COMPILED CSS DIR MISSING";
+            find .open-next/assets -maxdepth 4 -type d | sort | head -100 || true;
+            exit 1;
+          fi
+
+          css_file="$(find "$css_dir" -type f -name '*.css' -print -quit)"
+          if [ -z "$css_file" ]; then
+            echo "NO GENERATED CSS FILE FOUND";
+            find "$css_dir" -maxdepth 2 -type f -print | sort | head -100 || true;
+            exit 1;
+          fi
+
+          if grep -R -n -F '@tailwind base;' "$css_dir"; then
+            echo "UNPROCESSED TAILWIND DIRECTIVE DETECTED";
+            exit 1;
+          else
+            grep_status=$?
+            if [ "$grep_status" -gt 1 ]; then
+              echo "TAILWIND CSS SCAN FAILED (grep exit $grep_status)";
+              exit "$grep_status";
+            fi
+          fi
+
+          echo "TAILWIND CSS COMPILED"
+
+          # A deployment must never upload HTML that references a stylesheet
+          # set without the approved Lucky Meter vessel and dock rules. This
+          # catches a stale or partial build before wrangler uploads it.
+          missing=0
+          for selector in lucky-vessel-scene lucky-vessel-canvas-host lucky-results-dock; do
+            if ! grep -R -q -F ".$selector" "$css_dir"; then
+              echo "MISSING COMPILED CSS RULE: .$selector"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "The compiled CSS does not contain the approved Lucky Meter vessel/dock rules."
+            exit 1
+          fi
+          echo "LUCKY METER VESSEL AND DOCK RULES PRESENT"
+
+      - name: Verify .open-next/worker.js exists
+        run: |
+          if [ -f .open-next/worker.js ]; then
+            echo "WORKER EXISTS";
+          else
+            echo "WORKER MISSING";
+            ls -la .open-next || true;
+            exit 1;
+          fi
+
+      - name: Verify .open-next/assets directory exists
+        run: |
+          if [ -d .open-next/assets ]; then
+            echo "ASSETS DIR EXISTS";
+          else
+            echo "ASSETS DIR MISSING";
+            ls -la .open-next || true;
+            exit 1;
+          fi
+
+      # 🔴 PROTECTED RATE-LIMIT SAFEGUARD — AUTHORIZATION REQUIRED
+      #
+      # Do not remove, disable, broaden, or materially alter this bounded
+      # Cloudflare API retry/backoff unless the task explicitly authorizes a
+      # deployment rate-limit change. The recognized transient failures below —
+      # Cloudflare 429/10500/10013 responses (unchanged) and Cloudflare API 5xx
+      # or connection failures — use the same four bounded waits only. Every
+      # other failure, including 4xx authorization and configuration errors,
+      # must still fail immediately. No attempt is added and nothing is masked.
+      # OpenNext's remote R2 cache population can hang during deploy in CI.
+      # Bypass that step and let the deployed Worker repopulate cache entries lazily.
+      - name: Publish to Cloudflare via Wrangler
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          OPEN_NEXT_DEPLOY: 'true'
+        run: |
+          set -o pipefail
+
+          # Existing rate-limit evidence, unchanged. Kept byte-for-byte so a
+          # later edit cannot quietly drop a pattern that already worked.
+          rate_limit_pattern='429 Too Many Requests|More than 1200 requests per 300 seconds|code: 10500|code: 10013'
+
+          # Transient Cloudflare-side failures: a 5xx response, or a connection
+          # that failed before the API answered. Deliberately narrow. A 4xx
+          # authorization or repository error, a missing binding or a build
+          # error matches none of this and still exits immediately.
+          #
+          # Matched case-insensitively (grep -Eqi). Wrangler renders only
+          # "A request to the Cloudflare API (<resource>) failed." plus the body
+          # messages, and Cloudflare's JSON bodies use lowercase status text, so
+          # a 500 arrives as "internal server error [code: 10001]" with no HTTP
+          # status anywhere. A case-sensitive match would miss that class.
+          # The rate-limit branch below keeps grep -Eq and its exact patterns.
+          transient_pattern='HTTP( status)? 5[0-9][0-9]|status code: 5[0-9][0-9]|Internal Server Error|Bad Gateway|Gateway Timeout|Service Unavailable|Web server is down|fetch failed|socket hang up|other side closed|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|EPIPE|EAI_AGAIN|ENOTFOUND|UND_ERR_(CONNECT_TIMEOUT|HEADERS_TIMEOUT|BODY_TIMEOUT|CONNECT|SOCKET)'
+
+          # Set before the loop so the exhaustion message can never print an
+          # empty class, even if a later edit lets the loop finish without
+          # entering a retry branch (or adds `set -u`).
+          failure_kind='unknown'
+
+          for delay in 60 120 180 300; do
+            set +e
+            output=$(pnpm exec wrangler deploy --config ./wrangler.jsonc 2>&1)
+            status=$?
+            set -e
+            printf '%s\n' "$output"
+
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+
+            if printf '%s\n' "$output" | grep -Eq "$rate_limit_pattern"; then
+              failure_kind='rate limit'
+            elif printf '%s\n' "$output" | grep -Eqi "$transient_pattern"; then
+              failure_kind='transient 5xx or connection failure'
+            else
+              exit "$status"
+            fi
+
+            echo "Cloudflare API ${failure_kind} detected; retrying after ${delay}s."
+            sleep "$delay"
+          done
+
+          echo "Cloudflare API ${failure_kind} persisted after bounded retries."
+          exit 1
+
+      # The page can be served from Next's prerender cache and the stylesheets
+      # are content-addressed. Verify what visitors actually receive, not only
+      # the artifact that was uploaded: the cache-bypassed response, the bare
+      # URL a visitor requests, and the deployed build ID it identifies.
+      - name: Verify served Lucky Meter page and stylesheets
+        env:
+          LUCKY_METER_EXPECTED_BUILD_ID: ${{ github.sha }}
+        run: node scripts/verify-deployed-lucky-meter-css.mjs
+
+  # 🔴 CLOUDFLARE OBSERVABILITY ISSUE RESOLUTION — AUTHORIZATION REQUIRED
+  #
+  # Runs only after the deploy job succeeded for a push to main. It resolves the
+  # Cloudflare Workers Observability issue(s) that the deployed fix names with an
+  # explicit `Cloudflare-Issue: <uuid>` trailer in its commit message or pull
+  # request body, using the `CLOUDFLARE_API_TOKEN` Worker secret held by the
+  # deployed Worker. It fails the run when Cloudflare does not confirm the
+  # resolved status, leaving the issue unresolved. It never runs on pull
+  # requests, never resolves an unreferenced issue, and does not touch the
+  # Workers Observability scanner, webhook, GitHub issue creation, duplicate
+  # protection or notification policy.
+  resolve-observability-issues:
+    name: Resolve Cloudflare observability issues
+    needs: deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Use Node.js 26
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+
+      - name: Collect Cloudflare issue references from the deployed fix
+        id: references
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${BEFORE_SHA:-}" || "${BEFORE_SHA}" =~ ^0+$ ]]; then
+            commit_log="$(git --no-pager log --format=%B "${HEAD_SHA}")"
+          else
+            commit_log="$(git --no-pager log --format=%B "${BEFORE_SHA}..${HEAD_SHA}")"
+          fi
+
+          commits_json="$(printf '%s' "$commit_log" | jq -R -s 'split("\n\n") | map(select(length > 0))')"
+          first_pass="$(jq -cn --argjson commits "$commits_json" '{commitMessages: $commits}' \
+            | node .github/scripts/cloudflare-issue-references.mjs)"
+
+          bodies='[]'
+          while IFS= read -r pr_number; do
+            [[ -z "$pr_number" ]] && continue
+            pr_body="$(gh api "repos/${REPOSITORY}/pulls/${pr_number}" --jq '.body // ""')"
+            bodies="$(jq --arg body "$pr_body" '. + [$body]' <<<"$bodies")"
+          done < <(printf '%s' "$first_pass" | jq -r '.pullRequestNumbers[]?')
+
+          references="$(jq -cn --argjson commits "$commits_json" --argjson bodies "$bodies" \
+            '{commitMessages: $commits, pullRequestBodies: $bodies}' \
+            | node .github/scripts/cloudflare-issue-references.mjs)"
+
+          issue_ids="$(printf '%s' "$references" | jq -r '.issueIds | join(",")')"
+          if [[ -z "$issue_ids" ]]; then
+            echo "::notice::No 'Cloudflare-Issue: <id>' reference found in the deployed commits or their pull requests. Nothing was resolved."
+            exit 0
+          fi
+
+          echo "issue_ids=${issue_ids}" >> "$GITHUB_OUTPUT"
+          printf 'Cloudflare issue reference(s) from the deployed fix: `%s`\n' "$issue_ids" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Ask the deployed Worker to resolve the referenced issues
+        if: steps.references.outputs.issue_ids != ''
+        shell: bash
+        env:
+          RESOLVE_TOKEN: ${{ secrets.CLOUDFLARE_ISSUE_RESOLVE_TOKEN }}
+          ISSUE_IDS: ${{ steps.references.outputs.issue_ids }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${RESOLVE_TOKEN:-}" ]]; then
+            echo "::error::Repository secret CLOUDFLARE_ISSUE_RESOLVE_TOKEN is not configured. The Cloudflare issue was left unresolved."
+            exit 1
+          fi
+
+          payload="$(jq -cn --arg ids "$ISSUE_IDS" '{issueIds: ($ids | split(","))}')"
+          endpoint="https://luckypickcanada.ca/api/cloudflare-issues/resolve"
+          attempt=1
+          max_attempts=5
+
+          while :; do
+            response_file="$(mktemp)"
+            status="$(curl -sS -o "$response_file" -w '%{http_code}' \
+              --max-time 30 \
+              -X POST "$endpoint" \
+              -H "Authorization: Bearer ${RESOLVE_TOKEN}" \
+              -H 'Content-Type: application/json' \
+              --data "$payload" 2>/dev/null || printf '000')"
+            response_body="$(cat "$response_file")"
+            rm -f "$response_file"
+
+            if [[ "$status" == "200" ]] && [[ "$(printf '%s' "$response_body" | jq -r '.resolved // false' 2>/dev/null || printf 'false')" == "true" ]]; then
+              printf '%s\n' "$response_body" | jq -c '.results' || true
+              echo "::notice::Cloudflare confirmed the resolved status for: ${ISSUE_IDS}"
+              exit 0
+            fi
+
+            if [[ "$attempt" -ge "$max_attempts" ]]; then
+              echo "::error::Cloudflare did not confirm the resolved status (HTTP ${status}). The issue(s) ${ISSUE_IDS} remain unresolved."
+              printf '%s\n' "$response_body" | jq -c '.results? // .' || printf '%s\n' "$response_body"
+              exit 1
+            fi
+
+            echo "Resolution not confirmed yet (HTTP ${status}); retrying in 15s (attempt ${attempt}/${max_attempts})."
+            attempt=$((attempt + 1))
+            sleep 15
+          done
+
+      - name: Record the unresolved issue in the run summary
+        if: failure()
+        shell: bash
+        env:
+          ISSUE_IDS: ${{ steps.references.outputs.issue_ids }}
+        run: |
+          {
+            echo "## 🔴 Cloudflare observability issue resolution failed"
+            echo
+            echo "Cloudflare did not confirm a \`resolved\` status for: \`${ISSUE_IDS:-unknown}\`."
+            echo
+            echo "The issue(s) were left unresolved. Resolve them manually in the Cloudflare dashboard after verifying the deployed fix."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Cloudflare issue resolution was not confirmed; ${ISSUE_IDS:-the referenced issue} remains unresolved."
