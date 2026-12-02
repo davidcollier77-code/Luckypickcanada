@@ -1,49 +1,49 @@
-# Active Context — Repository accumulation prevention (Spec 255)
+# Active Context — Unreferenced public image cleanup (Spec 257)
 
 **Updated:** 2026-12-02
-**Base:** `main` at the cleared-history root commit `050ec644` ("chore(repository): drop generated screenshot evidence and restart history")
-**Task branch:** `freebuff/f405d10802b8995fa3f5120e`
-**Spec Kit feature:** `specs/255-accumulation-prevention`
+**Base:** `main` at `2eb78f59` (squash merge of #2103, the accumulation-prevention work)
+**Task branch:** `freebuff/public-image-cleanup-phase-one`
+**Spec Kit feature:** `specs/257-unreferenced-public-image-cleanup`
 
 ## Current task
 
-Stop new image and binary accumulation instead of only cleaning up after it. The
-scope is prevention: repair the retention test that the evidence cleanup left
-broken, add the missing ignore rules, point the fade capture harness at an
-ignored destination, and prepare accumulation awareness as an explicit shared
-requirement for both ChatGPT and Freebuff, which a dedicated governance pull
-request delivers.
+Remove tracked rasters that nothing references, in the order the owner authorized. The
+2026-12-02 measurement found 52 files / 46,322,321 bytes (44.18 MiB) in four tiers; this
+task covers only the responsive derivatives whose widths the components never request
+and the one stray repository-root capture — nine files, 2,123,881 bytes.
 
-## Verified repository state at the start of this task
+Deferred by the owner, and untouched here:
 
-- Tracked raster images: 167 files, 107,374,393 bytes (107.37 MB / 102.40 MiB).
-- `specs/`: 46 images, 73.76 MB. `public/`: 117 images, 29.19 MB. `tests/visual/__screenshots__/`: 3 baselines, 3.33 MB. Repository root: 1 unrelated image, 1.10 MB.
-- 264 Spec Kit feature folders. `specs/217-lucky-meter-reveal-delivery` alone holds 45.39 MB across 15 PNGs.
-- 19 `specs/` images have no reference from any spec, document, source file or test: 32.27 MiB.
-- `artifacts/` no longer exists, yet 183 references to it remain in `specs/`, `docs/` and this Memory Bank.
+- the eleven card WebP fallbacks (836,526 bytes) — an image-delivery decision, because
+  `LUCKY_CARD_IMAGES` maps AVIF only and the documented standard asks for a WebP fallback;
+- the thirteen source PNG masters (9,522,418 bytes) — the only full-quality originals
+  behind the served AVIFs;
+- the nineteen zero-reference `specs/` evidence images (33,839,496 bytes) — a Spec Kit
+  evidence question, not a deployment one.
+
+## Verified repository state after this change
+
+- Tracked rasters: **158 files, 105,250,512 bytes** (was 167 / 107,374,393).
+- `public/`: **109 image files, 28,158,481 bytes** (was 117 / 29,186,029).
+- `specs/`: 46 images, 73.76 MB — unchanged.
+- `tests/visual/__screenshots__/`: the same three baselines, unchanged.
+- Spec Kit feature folders: 266, including this record (was 265).
+- Repository root: no tracked image remains.
 
 ## Completed in this task
 
-- Repaired `__tests__/artifact-retention.test.js`. It previously asserted the presence of ten deleted `artifacts/` captures and read a deleted `artifacts/capture-site-screenshots.cjs`, so it could not pass in the required Application Verification job. It now guards the real invariants: ignored capture destinations, ignored root-level browser captures, ignored Playwright report directories, trackable `public/` assets and baselines, the three present baselines, and the fade harness destination.
-- Added ignore rules for `playwright-report/`, `blob-report/` and browser captures dropped at the repository root, and replaced the comment that described `specs/` as the place to keep captures.
-- Changed `specs/217-lucky-meter-reveal-delivery/evidence/fade-bench.cjs` so `--capture` writes into ignored `test-results/lucky-meter-reveal-delivery/fade-visual/` instead of beside the committed JSON, and so a Git-tracked `--shot-dir` is refused unless `--allow-tracked-target` is passed. Its README reproduction note now matches.
-- Prepared the shared accumulation-awareness requirement as a 🟢 `[BOTH — CHATGPT AND FREEBUFF]` subsection of `AGENTS.md`, together with the governance-test assertions and the 215-line budget it needs. It is deliberately not part of this change set: `AGENTS.md` may change only in a dedicated governance pull request, so it ships separately (`specs/256-accumulation-awareness-governance`) and awaits owner authorization.
-- Corrected this Memory Bank: the `artifacts/` capture policy, the stale public-image and feature-folder counts, and the once-outstanding history question.
+- Deleted the eight superseded responsive derivatives: `homepage-hero-lucky-pick-canada-1024w` (a duplicate of the 1024 w master the ladder already names), `homepage-hero-lucky-pick-canada-400w`, `FB_IMG_1785107325979-1100w` in all three formats, and `assets/lucky-meter-artwork-480w.webp`.
+- Deleted the stray root capture `copilot_image_1785515250260.jpeg`. Its one remaining reference, the historical sentence in `specs/064-sitewide-gold-cta/spec.md`, is recorded here for a separate change: the Spec Kit gate allows one feature directory per pull request, so `specs/064` cannot be corrected in this one.
+- Re-measured the counts above from the tree instead of decrementing them by assumption.
 
 ## Explicitly preserved
 
-- All 117 `public/` image assets and every AVIF/WebP derivative the site references.
-- All three committed Playwright baselines under `tests/visual/__screenshots__/`.
-- All 46 `specs/` evidence images. No image was deleted, moved or regenerated in this task.
-- Application code, artwork, workflows, dependencies, deployment configuration and existing Playwright assertions.
-- `.specify/` and `.docs/`, which stay read-only during normal tasks.
-
-## Git history
-
-The owner cleared repository history on 2026-12-02. Verified state: remote `main` is the single root commit `050ec644`, byte-identical to the local tree, with no ancestors and no `artifacts/` paths. Old objects remain reachable only from local Freebuff workspace refs in this sandbox; they are not part of the repository. No history work is part of this task.
+- Every width each component actually declares: the hero at 669 w / 768 w / 1024 w master, the homepage artwork at 551 w / 800 w / master, the Lucky Meter artwork at its 716 w masters.
+- All three approved visual regression baselines, all 46 `specs/` evidence images, the card WebP fallbacks, the source PNG masters, and every other `public/` asset.
+- Application code, components, styles, workflows, dependencies and deployment configuration.
 
 ## Verification status
 
-- The retention test and the governance test were executed locally; results are recorded in the task report.
-- Local Node.js is 24.x while the repository pins 26.x, so any Node-26-only verification is reported as unverified rather than passed.
-- Playwright and Visual QA are PR-triggered and are not claimed locally.
+- The full unit suite and the type check were run against the deletions; results are recorded in the task report.
+- Local Node.js is 24.x while the repository pins 26.x; CI is the authority.
+- Visual QA and the production build are PR-triggered and are not claimed locally. `public/` is a visually classified path, so this change declares `visual_impact.required: true` rather than asserting it cannot render differently.

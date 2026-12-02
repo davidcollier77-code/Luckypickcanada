@@ -2,6 +2,13 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-02 — Unreferenced public image cleanup, phase one
+
+- Removed nine tracked files that nothing references: the four `homepage-hero-lucky-pick-canada` derivatives outside the declared responsive ladder, the three `FB_IMG_1785107325979-1100w` derivatives, the 480 w Lucky Meter WebP and the stray repository-root capture. 2,123,881 bytes left the tree; tracked rasters went from 167 to 158 and `public/` images from 117 to 109.
+- Corrected the one record that described the stray capture as present (`specs/064-sitewide-gold-cta/spec.md`) instead of leaving it pointing at a deleted path.
+- Left the eleven card WebP fallbacks and the thirteen source PNG masters untouched: the first is an image-delivery decision and the second is the only full-quality original behind each served AVIF. Both stay measured in `specs/257-unreferenced-public-image-cleanup` so a later decision starts from numbers rather than a fresh audit.
+- The repository-root capture class is already covered by the ignore rules from `specs/255`; this change removed the last tracked instance of it.
+
 ## 2026-12-02 — Repository history clearance and accumulation prevention
 
 - Cleared repository history to a single root commit after the generated-screenshot cleanup. The remote `main` is that root commit, byte-identical to the intended tree, and no longer carries any `artifacts/` capture in its ancestry.
