@@ -24,8 +24,8 @@ export const STAGE_ASPECT = 0.76;
 /** The cup window inside each gold spoke, in world units. */
 // The compartment fills the punched window rather than floating inside it, so
 // the ring of glass segments is the wheel's dominant surface, as in the
-// reference. The twelve circles sit 0.41 units apart at radius 0.79, which a
-// 0.344-wide cup and a 0.372-wide window both clear.
+// reference. The twelve circles sit about 0.45 units apart at radius 0.775,
+// which a 0.38-wide cup and a 0.392-wide window both clear.
 export const CHAMBER_CUP = Object.freeze({
   radius: 0.19,
   height: 0.26,
@@ -42,7 +42,11 @@ export const METER_LAYOUT = Object.freeze({
     z: 0,
     outerRadius: 1.06,
     chamberOuterRadius: 1,
-    chamberInnerRadius: 0.58,
+    // The cups reach further into the wheel than the previous pass, so every
+    // compartment is longer and reads as a substantial glass block. The
+    // reading well and its stepped bezel shrink to match, and the selection
+    // maths follows this one value.
+    chamberInnerRadius: 0.55,
     chamberDepth: 0.12,
   }),
   pointer: Object.freeze({
@@ -77,7 +81,9 @@ export const METER_LAYOUT = Object.freeze({
     // cylinder. It starts just above the glass floor and stops short of the
     // rim, and `liquidInset` keeps it inside the shell at every level, so the
     // finished bowl always reads as cut crystal holding liquid.
-    liquidFloor: 0.018,
+    // The bowl is a real thick-walled shell, so its liquid starts on top of
+    // the glass floor rather than below it.
+    liquidFloor: 0.062,
     liquidTop: 0.355,
     liquidInset: 0.965,
   }),

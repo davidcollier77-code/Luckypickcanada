@@ -573,8 +573,11 @@ export default function LuckyMeterStage({
               flexDirection: 'row',
               alignItems: 'center',
               gap: '0.28rem',
-              paddingTop: '0.78rem',
+              // The plaque prints its own caption, so the reading sits as one
+              // line in the plaque's lower body, clear of the engraving.
+              paddingTop: 0,
               paddingBottom: 0,
+              marginTop: '0.45rem',
               justifyContent: 'center',
             }}
           >
@@ -582,9 +585,10 @@ export default function LuckyMeterStage({
             <span className="lucky-colour-bar__text">
               <span
                 className="lucky-colour-bar__name"
+                data-colour-name={colour?.name ?? undefined}
                 style={{
                   opacity: colour ? 0.45 + fillRatio * 0.55 : 0.6,
-                  fontSize: '0.58rem',
+                  fontSize: '0.54rem',
                   lineHeight: 1,
                   letterSpacing: '0.06em',
                   whiteSpace: 'nowrap',
@@ -594,16 +598,21 @@ export default function LuckyMeterStage({
               </span>
               <span
                 className="lucky-colour-bar__meta"
-                style={{ fontSize: '0.5rem', lineHeight: 1.05, whiteSpace: 'nowrap' }}
+                style={{ fontSize: '0.42rem', lineHeight: 1, whiteSpace: 'nowrap' }}
               >
-                <span>{colour ? colour.hex : '—'}</span>
+                {/* The stored colour is shown only as a small enamel chip and
+                    its readable season; the raw HEX is a diagnostic, never
+                    visitor-facing text. */}
+                {colour ? (
+                  <span
+                    aria-hidden="true"
+                    data-testid="lucky-colour-chip"
+                    className="lucky-colour-bar__chip"
+                    style={{ background: colour.hex }}
+                  />
+                ) : null}
                 {seasonName ? (
-                  <>
-                    <span aria-hidden="true" className="lucky-colour-bar__dot">
-                      ·
-                    </span>
-                    <span className="lucky-colour-bar__season">{seasonName}</span>
-                  </>
+                  <span className="lucky-colour-bar__season">{seasonName}</span>
                 ) : null}
               </span>
             </span>

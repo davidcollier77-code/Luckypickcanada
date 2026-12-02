@@ -287,7 +287,9 @@ describe('Lucky Meter stage surface', () => {
     expect(panel).toHaveAttribute('data-vessel-phase', 'settled');
     expect(panel).toHaveAttribute('data-vessel-fill', '1.000');
     expect(panel).toHaveTextContent(PALETTE[6].name);
-    expect(panel).toHaveTextContent(PALETTE[6].hex);
+    // The value is visitor-facing by name only; a raw HEX is a diagnostic.
+    expect(panel).not.toHaveTextContent(PALETTE[6].hex);
+    expect(screen.getByTestId('lucky-colour-chip')).toBeInTheDocument();
     expect(screen.getByTestId('lucky-vessel-highlight')).toHaveClass('is-active');
 
     const liquid = document.querySelector('.lucky-meter-fallback__liquid');

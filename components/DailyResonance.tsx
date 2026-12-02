@@ -563,7 +563,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         duration,
       );
       setAnnouncement(
-        `Today's resonance is ${next.percentage} percent. ${next.tier.message} Lucky Number ${next.luckyNumber}. Lucky Colour ${next.colour.name}, ${next.colour.hex}.`,
+        // The stored HEX is a diagnostic, not a visitor-facing value: the
+        // announcement names the colour exactly as the reading does.
+        `Today's resonance is ${next.percentage} percent. ${next.tier.message} Lucky Number ${next.luckyNumber}. Lucky Colour ${next.colour.name}.`,
       );
       auroraRef.current?.setPhase('gather');
     },
@@ -718,7 +720,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
           duration,
         );
         setAnnouncement(
-          `Today's resonance is ${next.percentage} percent. ${next.tier.label}. Lucky Number ${next.luckyNumber}. Lucky Colour ${next.colour.name}, ${next.colour.hex}.`,
+          `Today's resonance is ${next.percentage} percent. ${next.tier.label}. Lucky Number ${next.luckyNumber}. Lucky Colour ${next.colour.name}.`,
         );
       };
 

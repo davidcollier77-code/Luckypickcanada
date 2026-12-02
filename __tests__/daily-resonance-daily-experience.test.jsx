@@ -245,7 +245,8 @@ describe('Daily Resonance daily experience', () => {
     const vessel = screen.getByTestId('lucky-colour-panel');
     expect(vessel).toHaveAttribute('data-vessel-phase', 'filling');
     expect(screen.getByText(result.colour.name)).toBeInTheDocument();
-    expect(screen.getByText(result.colour.hex)).toBeInTheDocument();
+    // The visitor sees the readable colour, never the stored HEX.
+    expect(screen.queryByText(result.colour.hex)).not.toBeInTheDocument();
     expect(screen.queryByTestId('lucky-number-panel')).not.toBeInTheDocument();
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-number-reveal', '0.00');
 

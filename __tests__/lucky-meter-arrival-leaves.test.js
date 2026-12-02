@@ -55,6 +55,35 @@ describe('arrival leaves composition', () => {
     }
   });
 
+  it('lays the pile in visible overlapping layers with a staggered landing', () => {
+    const leaves = createArrivalLeaves(still, 34, { width: 1440, height: 900 });
+
+    // The mound is layered, not scattered: many pairs are close enough to
+    // overlap, and each leaf carries its own fall into the pile.
+    let overlaps = 0;
+    for (let a = 0; a < leaves.length; a += 1) {
+      for (let b = a + 1; b < leaves.length; b += 1) {
+        const first = leaves[a];
+        const second = leaves[b];
+        if (
+          Math.abs(first.x - second.x) * 1440 < (first.size + second.size) * 0.5 &&
+          Math.abs(first.y - second.y) * 900 < (first.size + second.size) * 0.5
+        ) {
+          overlaps += 1;
+        }
+      }
+    }
+    expect(overlaps).toBeGreaterThan(leaves.length);
+
+    for (const leaf of leaves) {
+      expect(leaf.dropDelay).toBeGreaterThanOrEqual(0);
+      expect(leaf.dropDelay).toBeLessThan(ARRIVAL_TIMING.assembleMs);
+      expect(leaf.dropMs).toBeGreaterThan(0);
+      expect(leaf.dropDelay + leaf.dropMs).toBeLessThan(ARRIVAL_TIMING.restMs);
+      expect(leaf.dropDistance).toBeGreaterThan(0);
+    }
+  });
+
   it('is deterministic for a fixed random source and varies otherwise', () => {
     const first = createArrivalLeaves(still, 34, { width: 1440, height: 900 });
     const second = createArrivalLeaves(still, 34, { width: 1440, height: 900 });
@@ -87,11 +116,54 @@ describe('arrival leaves motion', () => {
     swayPhase: 0.5,
   };
 
-  it('rests for the first second without lifting', () => {
-    for (const elapsed of [0, 500, ARRIVAL_TIMING.restMs]) {
+  it('assembles the pile before it rests: leaves fall in and settle', () => {
+    // The arrival is a sequence, not a still image: the leaf enters above its
+    // place invisible, falls in and lands before the hold begins.
+    const entering = sampleArrivalLeaf(leaf, 0, { gust: 0, cross: 0 });
+    expect(entering.visible).toBe(true);
+    expect(entering.lifted).toBe(false);
+    expect(entering.settled).toBe(false);
+    expect(entering.alpha).toBeLessThan(0.2);
+    expect(entering.y).toBeLessThan(leaf.y);
+
+    const landing = sampleArrivalLeaf(leaf, 500, { gust: 0, cross: 0 });
+    expect(landing.lifted).toBe(false);
+    expect(landing.alpha).toBeGreaterThan(0.9);
+    expect(landing.y).toBeLessThanOrEqual(leaf.y);
+
+    const settled = sampleArrivalLeaf(
+      leaf,
+      ARRIVAL_TIMING.assembleMs + 200,
+      { gust: 0, cross: 0 },
+    );
+    expect(settled.settled).toBe(true);
+    expect(settled.alpha).toBe(1);
+    expect(settled.y).toBeCloseTo(leaf.y, 6);
+    expect(settled.lifted).toBe(false);
+    expect(settled.progress).toBe(0);
+  });
+
+  it('keeps a leaf hidden until its own fall begins', () => {
+    const waiting = sampleArrivalLeaf({ ...leaf, dropDelay: 500, dropMs: 300 }, 0, {
+      gust: 0,
+      cross: 0,
+    });
+    expect(waiting.visible).toBe(false);
+    expect(waiting.alpha).toBe(0);
+    expect(waiting.settled).toBe(false);
+    expect(waiting.progress).toBe(0);
+  });
+
+  it('keeps the assembled pile inside the existing hold window', () => {
+    // The whole assembly has to finish before the gust, so the total arrival
+    // duration and the storyboard gate are unchanged.
+    expect(ARRIVAL_TIMING.assembleMs).toBeLessThan(ARRIVAL_TIMING.restMs);
+
+    for (const elapsed of [ARRIVAL_TIMING.restMs - 1, ARRIVAL_TIMING.restMs]) {
       const state = sampleArrivalLeaf(leaf, elapsed, { gust: 0, cross: 0 });
       expect(state.visible).toBe(true);
       expect(state.lifted).toBe(false);
+      expect(state.settled).toBe(true);
       expect(state.alpha).toBe(1);
       expect(state.progress).toBe(0);
     }

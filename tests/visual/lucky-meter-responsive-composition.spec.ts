@@ -194,7 +194,8 @@ test.describe('Daily Resonance visual evidence', () => {
         'data-state',
         'written',
       );
-      await expect(page.getByTestId('lucky-colour-panel')).toContainText(colour.hex);
+      await expect(page.getByTestId('lucky-colour-panel')).toContainText(colour.name);
+      await expect(page.getByTestId('lucky-colour-panel')).not.toContainText(colour.hex);
       await page.screenshot({ path: `${directory}/${prefix}-${season}.png` });
     }
   });

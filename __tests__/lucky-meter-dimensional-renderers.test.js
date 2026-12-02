@@ -30,7 +30,10 @@ import {
   revolvedRingGeometry,
 } from '../app/lib/lucky-meter/meter-scene';
 import { numberTransferPath, sampleNumberPath } from '../app/lib/lucky-meter/meter-layout';
-import { getPaletteForSeasonKey } from '../app/lib/lucky-meter/sparks-and-seasonal-colours';
+import {
+  getPaletteForDate,
+  getPaletteForSeasonKey,
+} from '../app/lib/lucky-meter/sparks-and-seasonal-colours';
 
 /**
  * The reveal gate runs inside the real meter scene. The shared surface is the
@@ -466,6 +469,24 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     expect(liquid.scale.y).toBeCloseTo(0.8, 6);
     // The level follows the mesh scale: the cut edge stays inside the cell.
     expect(liquid.material.uniforms.uLevel.value).toBeCloseTo(0.078 * 0.8, 6);
+  });
+
+  it('seeds the twelve chambers from the local date\u2019s seasonal palette', async () => {
+    await createScene();
+    const palette = getPaletteForDate();
+    expect(palette).toHaveLength(12);
+
+    for (let index = 0; index < palette.length; index += 1) {
+      const expected = new THREE.Color(palette[index].hex).getHex();
+      const liquid = surface.stage.scene.getObjectByName(`chamber-liquid-${index}`);
+      const glass = surface.stage.scene.getObjectByName(`chamber-glass-${index}`);
+      expect(liquid).toBeDefined();
+      expect(glass).toBeDefined();
+      // Both the opaque fill and its glass face start seasonal, before any
+      // parent palette arrives through setState.
+      expect(liquid.material.uniforms.uColor.value.getHex()).toBe(expected);
+      expect(glass.material.uniforms.uColor.value.getHex()).toBe(expected);
+    }
   });
 
   it('does not announce before a frame and announces only after two animation frames', async () => {

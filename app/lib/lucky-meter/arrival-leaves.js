@@ -17,8 +17,16 @@ import { pickLeafColour, sampleWindField } from './leaf-wind';
 
 /** When the breeze arrives, and how the crossing is shaped. */
 export const ARRIVAL_TIMING = Object.freeze({
-  /** Stages 1–2: the resting pile holds long enough to register. */
+  /** Stages 1–2: the pile has settled and holds long enough to register. */
   restMs: 2400,
+  /**
+   * The pile assembles inside this window, before the hold: every leaf falls
+   * into its place, lands and stays there. The total arrival duration is
+   * unchanged, so the storyboard gate is untouched.
+   */
+  assembleMs: 900,
+  /** One leaf's fall, from its entry point to its place in the pile. */
+  dropMs: 700,
   /** The breeze reaches each leaf inside this window. */
   liftSpreadMs: 220,
   /** A short, accelerating lift before the crossing carries the leaf away. */
@@ -33,10 +41,10 @@ export const ARRIVAL_TIMING = Object.freeze({
  * so a leaf never covers a headline or the Start control.
  */
 const PILE_LAYERS = Object.freeze([
-  { x: [0.3, 0.7], y: [0.685, 0.735], size: [24, 32], depth: [0.5, 0.66], weight: 7 },
-  { x: [0.22, 0.78], y: [0.722, 0.792], size: [30, 40], depth: [0.62, 0.8], weight: 9 },
-  { x: [0.16, 0.84], y: [0.772, 0.852], size: [36, 48], depth: [0.76, 0.92], weight: 9 },
-  { x: [0.11, 0.89], y: [0.828, 0.932], size: [42, 56], depth: [0.88, 1], weight: 7 },
+  { x: [0.34, 0.66], y: [0.682, 0.73], size: [24, 32], depth: [0.5, 0.66], weight: 7 },
+  { x: [0.27, 0.73], y: [0.716, 0.784], size: [30, 40], depth: [0.62, 0.8], weight: 9 },
+  { x: [0.2, 0.8], y: [0.764, 0.85], size: [36, 48], depth: [0.76, 0.92], weight: 9 },
+  { x: [0.14, 0.86], y: [0.822, 0.93], size: [42, 56], depth: [0.88, 1], weight: 7 },
 ]);
 
 /** Loose leaves either side of the mound, still clear of the copy column. */
@@ -122,6 +130,14 @@ export function createArrivalLeaves(
       tilt: randomBetween(random, 0.58, 0.94),
       colour: pickLeafColour(random),
       depth: randomBetween(random, band.depth[0], band.depth[1]),
+      // Assembly: the leaf enters above the pile, falls into its place and
+      // stays. Later bands land later, so the mound builds from the back
+      // forward and the near leaves settle over the far ones.
+      dropDelay: randomBetween(random, 0, ARRIVAL_TIMING.assembleMs * 0.2),
+      dropMs: ARRIVAL_TIMING.dropMs * randomBetween(random, 0.88, 1.06),
+      dropDistance: randomBetween(random, 0.06, 0.16) * (mobile ? 1.25 : 1),
+      dropSpin: (random() > 0.5 ? 1 : -1) * randomBetween(random, 0.18, 0.5),
+      entryX: randomBetween(random, -0.035, 0.035),
       liftDelay: randomBetween(random, 0, ARRIVAL_TIMING.liftSpreadMs),
       flightMs: ARRIVAL_TIMING.flightMs * randomBetween(random, 0.88, 1.12),
       driftX: randomBetween(random, 0.16, 0.34),
@@ -173,7 +189,8 @@ export function getArrivalDurationMs(leaves) {
  * @param {{ gust?: number, cross?: number }} [wind]
  * @returns {{
  *   x: number, y: number, rotation: number, scaleX: number, scaleY: number,
- *   alpha: number, visible: boolean, lifted: boolean, progress: number,
+ *   alpha: number, visible: boolean, lifted: boolean, settled: boolean,
+ *   progress: number,
  * }}
  */
 export function sampleArrivalLeaf(leaf, elapsedMs, wind = null) {
@@ -191,15 +208,63 @@ export function sampleArrivalLeaf(leaf, elapsedMs, wind = null) {
   const tilt = Number.isFinite(leaf?.tilt) ? leaf.tilt : 0.75;
 
   if (age <= 0) {
+    const dropDelay = Number.isFinite(leaf?.dropDelay) ? leaf.dropDelay : 0;
+    const dropMs =
+      Number.isFinite(leaf?.dropMs) && leaf.dropMs > 0
+        ? leaf.dropMs
+        : ARRIVAL_TIMING.dropMs;
+    const dropAge = elapsed - dropDelay;
+
+    if (dropAge < 0) {
+      // This leaf's fall has not begun: hold it hidden at its entry pose so the
+      // renderer skips it, rather than leaning on a zero alpha to hide it.
+      return {
+        x: baseX + (leaf?.entryX ?? 0),
+        y: baseY - (leaf?.dropDistance ?? 0.1),
+        rotation: baseRotation + (leaf?.dropSpin ?? 0.3),
+        scaleX: tilt * 0.62,
+        scaleY: 0.9,
+        alpha: 0,
+        visible: false,
+        lifted: false,
+        settled: false,
+        progress: 0,
+      };
+    }
+
+    if (dropAge < dropMs) {
+      // The pile assembles: each leaf falls in from above its own place,
+      // rights itself and lands, with one soft wobble as it comes to rest. The
+      // near bands land last, so the mound builds back to front.
+      const drop = clamp(dropAge / dropMs, 0, 1);
+      const eased = 1 - Math.pow(1 - drop, 3);
+      const wobble = Math.sin(drop * Math.PI * 2.6) * 0.012 * (1 - drop);
+      return {
+        x: baseX + (leaf?.entryX ?? 0) * (1 - eased) + wobble,
+        y: baseY - (leaf?.dropDistance ?? 0.1) * (1 - eased),
+        rotation: baseRotation + (leaf?.dropSpin ?? 0.3) * (1 - eased),
+        scaleX: tilt * (0.62 + 0.38 * eased),
+        scaleY: 0.9 + 0.1 * eased,
+        alpha: clamp(drop * 2.2, 0, 1),
+        visible: true,
+        lifted: false,
+        settled: false,
+        progress: 0,
+      };
+    }
+
+    // Settled: the pile holds still apart from a barely visible breath, which
+    // is what makes the later gust read as a lift rather than a fade.
     return {
       x: baseX + sway * (leaf?.swayAmp ?? 0.002),
       y: baseY,
-      rotation: baseRotation + sway * 0.035,
+      rotation: baseRotation + sway * 0.026,
       scaleX: tilt,
       scaleY: 1,
       alpha: 1,
       visible: true,
       lifted: false,
+      settled: true,
       progress: 0,
     };
   }
@@ -247,6 +312,7 @@ export function sampleArrivalLeaf(leaf, elapsedMs, wind = null) {
     alpha,
     visible: progress < 1,
     lifted: true,
+    settled: false,
     progress,
   };
 }

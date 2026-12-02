@@ -119,6 +119,12 @@ export default function LuckyMeterSkyWriting({
       }`}
       aria-live="polite"
     >
+      {/* Presentation layers only. The Spark itself, its saved artwork, its
+          character clock and its choreography are untouched: these give the
+          finale a lit pocket of sky to arrive in. */}
+      <span aria-hidden="true" className="lucky-sky-writing__shaft" />
+      <span aria-hidden="true" className="lucky-sky-writing__aurora" />
+
       {isWritten && <span className="sr-only">{message}</span>}
 
       {state === 'waiting' ? (
