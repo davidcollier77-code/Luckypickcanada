@@ -81,14 +81,43 @@ const allowTrackedTarget = flag('allow-tracked-target');
 const DEFAULT_SHOT_DIR = path.join('test-results', 'lucky-meter-reveal-delivery', 'fade-visual');
 const shotDir = path.resolve(option('shot-dir', DEFAULT_SHOT_DIR));
 
+// The guard decides whether a capture destination would become repository
+// content, so it must be judged against the repository that would receive the
+// destination rather than against the process working directory. Passing an
+// absolute --shot-dir from outside the repository otherwise makes Git exit 128,
+// which the fail-open rule below would read as "ignored" and skip the guard
+// entirely - the exact accumulation this guard exists to prevent.
+function gitAnchor(target) {
+  let candidate = target;
+  while (!fs.existsSync(candidate)) {
+    const parent = path.dirname(candidate);
+    if (parent === candidate) return null;
+    candidate = parent;
+  }
+  return fs.statSync(candidate).isDirectory() ? candidate : path.dirname(candidate);
+}
+
 function isGitIgnored(target) {
+  const anchor = gitAnchor(target);
+  // Nothing exists that could be judged (for example another volume).
+  if (!anchor) return true;
+
   try {
-    execFileSync('git', ['check-ignore', '--quiet', target], { stdio: 'ignore' });
+    // --no-index matches the .gitignore rules themselves. Without it Git reports
+    // an already-committed path as not ignored, which would refuse a directory
+    // that an ignore rule covers only because an older file is tracked inside it.
+    execFileSync('git', ['check-ignore', '--no-index', '--quiet', target], {
+      cwd: anchor,
+      stdio: 'ignore',
+    });
     return true;
   } catch (error) {
-    // Exit code 1 means "not ignored". A non-worktree run (or a host without Git)
+    // Exit code 1 means "not ignored": the destination is judgeable and no rule
+    // covers it, so the capture is refused.
+    if (error && error.status === 1) return false;
+    // Git is unavailable, or the destination sits outside every worktree. It
     // cannot be judged here, so the guard stays out of the way.
-    return Boolean(error) && error.status !== 1;
+    return true;
   }
 }
 

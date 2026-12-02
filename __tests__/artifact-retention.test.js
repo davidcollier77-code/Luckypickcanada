@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 
 const root = process.cwd();
@@ -117,5 +118,37 @@ describe('generated visual evidence retention', () => {
 
     // Permanent evidence stays possible, but only as an explicit opt-in.
     expect(source).toContain('--allow-tracked-target');
+  });
+
+  test('the harness refuses a tracked capture target even when run from outside the repository', () => {
+    const harness = resolve(
+      root,
+      'specs/217-lucky-meter-reveal-delivery/evidence/fade-bench.cjs',
+    );
+    const trackedTarget = resolve(
+      root,
+      'specs/217-lucky-meter-reveal-delivery/evidence/fade-visual',
+    );
+
+    // Running from a directory that is not a worktree with an absolute tracked
+    // destination is the case a source-text assertion cannot reach: the guard
+    // must judge the target against the repository that contains it, not the
+    // process working directory. It exits before Playwright is used, so no
+    // browser binary is required.
+    let status = 0;
+    let stderr = '';
+    try {
+      execFileSync(
+        process.execPath,
+        [harness, 'http://127.0.0.1:9/lucky-meter', '--capture', `--shot-dir=${trackedTarget}`],
+        { cwd: tmpdir(), encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] },
+      );
+    } catch (error) {
+      status = error.status;
+      stderr = String(error.stderr || '');
+    }
+
+    expect(status).toBe(2);
+    expect(stderr).toContain('Refusing to capture into');
   });
 });

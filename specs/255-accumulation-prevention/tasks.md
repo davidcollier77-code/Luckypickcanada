@@ -44,3 +44,5 @@ governance test; no new test framework is introduced.
 - T001–T004 are independent of T007–T009.
 - T005–T006 depend on T002–T003 (the asserted strings).
 - T016 depends on a Node.js 26.x environment; the local host provides 24.x.
+
+- [x] T010 Address the three submitted reviews: match `.gitignore` rules with `--no-index` so the harness agrees with the test helper, judge the destination against the repository that contains it instead of the process working directory (the silent-skip defect), add an execution-level guard test, correct the README capture note and the removed transfer probe, and mark the governance files as deferred in `plan.md`.

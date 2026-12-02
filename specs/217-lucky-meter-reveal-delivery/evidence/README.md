@@ -97,26 +97,27 @@ NODE_PATH="$PWD/node_modules" node \
   --runs=1 \
   --out=specs/217-lucky-meter-reveal-delivery/evidence/fade-visual/captures.json
 
-# 5. Post-change transfer comparison (three cold mobile runs)
-for i in 1 2 3; do
-  NODE_PATH="$PWD/node_modules" node \
-    artifacts/lucky-meter-performance-20261124/probe.cjs \
-    http://127.0.0.1:3100/lucky-meter \
-    "specs/217-lucky-meter-reveal-delivery/evidence/reveal-transfer-local-$i.json" \
-    --label="local-reveal-$i"
-done
+# 5. Post-change transfer comparison - recorded results only
+# The Phase 0 transfer probe lived in artifacts/lucky-meter-performance-20261124/,
+# which was removed with the generated-evidence cleanup, so this comparison can no
+# longer be re-run from the repository. The runs it produced are kept as
+# reveal-transfer-local-{1,2,3}.json and reveal-transfer-final-local-{1,2,3}.json.
 ```
 
-The `--capture` PNGs are written to the ignored
+A new `--capture` run writes its PNGs to the ignored
 `test-results/lucky-meter-reveal-delivery/fade-visual/` directory rather than
-beside the JSON, because they are temporary capture evidence. Only
-`captures.json` is committed. The harness refuses a Git-tracked `--shot-dir`
-unless `--allow-tracked-target` is passed, so a routine capture run cannot add
-images to the feature record.
+beside the JSON, because those screenshots are temporary evidence. The 15 sample
+frames already committed in `evidence/fade-visual/`, with `captures.json`, are
+this record's referenced evidence and stay where they are. The harness refuses a
+Git-tracked `--shot-dir` unless `--allow-tracked-target` is passed, so a routine
+capture run cannot add further images to the feature record.
 
-`NODE_PATH` is required because the harness lives outside the repository root's
-module resolution path when run from a temporary working directory; running it
-from the repository root with the command above is equivalent.
+`NODE_PATH` is required only when the harness is executed from a temporary
+working directory, because it then sits outside the repository root's module
+resolution path. Run the commands above from the repository root: only there does
+the default `--shot-dir` resolve to the ignored `test-results/` path inside the
+repository. An absolute `--shot-dir` is judged against the repository that
+contains it, wherever the command is started.
 
 ## Recording rules
 
