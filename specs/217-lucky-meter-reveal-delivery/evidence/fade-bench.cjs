@@ -33,7 +33,10 @@
  *   --simulate=retain-until-visible
  *                           reinsert a fallback clone until the canvas is
  *                           visible, to evaluate the proposed hand-off fix
- *   --shot-dir=<path>       screenshot directory (default: ./fade-visual)
+ *   --shot-dir=<path>       screenshot directory; defaults to the ignored
+ *                           test-results/lucky-meter-reveal-delivery/fade-visual
+ *   --allow-tracked-target  permit a screenshot directory that Git tracks; use
+ *                           only for permanent evidence the feature record cites
  *   --merge                 merge this batch into an existing output file
  *   --slowmo=<factor>       slow the CSS transition only for midpoint captures
  *                           (runtime-only CDP playback rate; default 1)
@@ -42,6 +45,7 @@
  * the script is executed outside the repository root's resolution path.
  */
 const { chromium } = require('playwright-chromium');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -69,7 +73,63 @@ const capture = flag('capture');
 const merge = flag('merge');
 const slowmo = Math.max(0.001, Math.min(1, Number(option('slowmo', '1')) || 1));
 const simulate = option('simulate', '');
-const shotDir = path.resolve(option('shot-dir', path.join(path.dirname(outputFile), 'fade-visual')));
+const allowTrackedTarget = flag('allow-tracked-target');
+
+// Captures are temporary evidence. They default to the ignored test-results/
+// tree rather than the directory holding the committed measurement JSON, so a
+// routine --capture run cannot add full-page mobile PNGs to the repository.
+const DEFAULT_SHOT_DIR = path.join('test-results', 'lucky-meter-reveal-delivery', 'fade-visual');
+const shotDir = path.resolve(option('shot-dir', DEFAULT_SHOT_DIR));
+
+// The guard decides whether a capture destination would become repository
+// content, so it must be judged against the repository that would receive the
+// destination rather than against the process working directory. Passing an
+// absolute --shot-dir from outside the repository otherwise makes Git exit 128,
+// which the fail-open rule below would read as "ignored" and skip the guard
+// entirely - the exact accumulation this guard exists to prevent.
+function gitAnchor(target) {
+  let candidate = target;
+  while (!fs.existsSync(candidate)) {
+    const parent = path.dirname(candidate);
+    if (parent === candidate) return null;
+    candidate = parent;
+  }
+  return fs.statSync(candidate).isDirectory() ? candidate : path.dirname(candidate);
+}
+
+function isGitIgnored(target) {
+  const anchor = gitAnchor(target);
+  // Nothing exists that could be judged (for example another volume).
+  if (!anchor) return true;
+
+  try {
+    // --no-index matches the .gitignore rules themselves. Without it Git reports
+    // an already-committed path as not ignored, which would refuse a directory
+    // that an ignore rule covers only because an older file is tracked inside it.
+    execFileSync('git', ['check-ignore', '--no-index', '--quiet', target], {
+      cwd: anchor,
+      stdio: 'ignore',
+    });
+    return true;
+  } catch (error) {
+    // Exit code 1 means "not ignored": the destination is judgeable and no rule
+    // covers it, so the capture is refused.
+    if (error && error.status === 1) return false;
+    // Git is unavailable, or the destination sits outside every worktree. It
+    // cannot be judged here, so the guard stays out of the way.
+    return true;
+  }
+}
+
+if (capture && !allowTrackedTarget && !isGitIgnored(shotDir)) {
+  console.error(
+    `Refusing to capture into ${shotDir}: that path is Git-tracked, so the screenshots would become repository content.\n` +
+      'Leave --shot-dir at its default (an ignored test-results/ path), or pass\n' +
+      '--allow-tracked-target when the images are permanent evidence that the\n' +
+      'feature record references.',
+  );
+  process.exit(2);
+}
 
 const MOBILE = {
   viewport: { width: 390, height: 844 },
