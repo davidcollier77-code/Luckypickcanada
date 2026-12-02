@@ -1,6 +1,6 @@
 # Neon Postgres
 
-> Neon is a complete set of cloud backend primitives built around Lakebase Postgres, for developers, startups, and agent platforms, from Databricks. Services include Lakebase Postgres, Managed Better Auth, Realtime, Data API, Functions, Object Storage, AI Gateway. Lakebase Postgres on Neon includes autoscaling, instant restore, and scale-to-zero, with native branching, realtime and a fully reactive DX and works with any language, framework, or ORM that supports Postgres.
+> Neon is a serverless backend platform for apps and agents: Lakebase Postgres, Managed Better Auth, a Data API, S3-compatible Object Storage, long-running Functions, an AI Gateway for LLMs, and Realtime, all branching together with your data. Pricing: https://neon.com/pricing.md. Plans and limits: https://neon.com/docs/introduction/plans.md. Lakebase Postgres on Neon, from Databricks, includes autoscaling, instant restore, and scale-to-zero, and works with any language, framework, or ORM that supports Postgres.
 
 **Get started.** The user needs a Neon account. If they cannot create one right now, [Claimable Neon](https://neon.com/auth.md) provisions a Postgres project without signup, and the user claims it later.
 
@@ -27,6 +27,7 @@ Neon docs are available as markdown. Append `.md` to any doc URL or set `Accept:
 - [Add users and authentication](https://neon.com/docs/auth/overview.md)
 - [Explore the full platform: functions, object storage, AI Gateway, and more](https://neon.com/docs/get-started/backend-overview.md)
 - [Choose a connection method (drivers, pooling, serverless)](https://neon.com/docs/connect/choose-connection.md)
+- [Deploy on Vercel: pick an integration, or connect from the CLI](https://neon.com/docs/guides/vercel-overview.md)
 - [Troubleshoot connection errors and timeouts](https://neon.com/docs/connect/connection-errors.md)
 - [Neon API reference (projects, branches, databases, endpoints)](https://neon.com/docs/reference/api.md)
 - [Neon CLI reference (neon commands, options, and usage)](https://neon.com/docs/cli.md)
@@ -161,7 +162,7 @@ S3-compatible object storage that branches with your projects.
 
 ## AI Gateway
 
-Access frontier and open-source models through a single API.
+Access frontier and open-source models through a single API. Requests need prepaid AI Gateway credits ($5 minimum, any plan), which a person buys in the Neon Console.
 
 - [All 13 AI Gateway pages](https://neon.com/docs/ai-gateway/llms.txt) — key pages below
 
