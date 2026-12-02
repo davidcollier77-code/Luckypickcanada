@@ -29,8 +29,24 @@ act_output.log
 .playwright-cli/
 test-results/
 
-# Generated raster captures under artifacts/ are local-only evidence.
-# Keep curated captures in specs/, public/ assets and Visual QA baselines tracked.
+# Playwright writes an HTML report and, when enabled, blob reports on every run.
+# They embed screenshots and traces, are rebuilt each run, and belong in CI
+# artifacts (visual-qa.yml uploads playwright-report/ and test-results/ for 14 days).
+playwright-report/
+blob-report/
+
+# Captures dropped straight into the repository root by ad-hoc browser tooling.
+# A real asset belongs in public/ and an approved baseline in tests/visual/__screenshots__/.
+/*.png
+/*.jpg
+/*.jpeg
+/*.webm
+/*.mp4
+
+# Generated raster captures under artifacts/ are local-only evidence. Curated
+# evidence belongs in specs/<feature>/evidence/ and must be referenced by that
+# feature's record; production assets live in public/ and approved baselines in
+# tests/visual/__screenshots__/.
 artifacts/**/*.png
 artifacts/**/*.jpg
 artifacts/**/*.jpeg
