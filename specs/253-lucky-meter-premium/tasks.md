@@ -65,3 +65,15 @@ behaviour replaces what they asserted; no check is skipped.
 - [X] T051 Verify the seasonal colours in the rendered wheel: focused Vitest (seasonal colours,
       stage, arrival leaves), `tsc --noEmit`, and a live WebGL capture on the current date sampled
       for all twelve palette HEX values.
+
+## Phase 7: Review follow-ups
+
+- [X] T060 Guard the crystal shader's inner-wall term against a zero-length radial normal, which
+      the closed bowl's upward-facing floor triangles produce, so the bowl floor can no longer take
+      a NaN colour or alpha.
+- [X] T061 Return a pre-drop arrival leaf as explicitly hidden (`visible: false`, `alpha: 0`) instead
+      of relying on the renderer's alpha threshold, with a focused test for a leaf still waiting.
+- [X] T062 Remove the unused `drawSpacedText` helper and correct the wreath comment to the actual
+      per-side counts: nine on the high tier, six on the constrained one.
+- [X] T063 Assert on the built scene that all twelve chamber fill and glass materials carry the
+      palette the local date resolves, before any parent palette arrives.

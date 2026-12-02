@@ -215,6 +215,23 @@ export function sampleArrivalLeaf(leaf, elapsedMs, wind = null) {
         : ARRIVAL_TIMING.dropMs;
     const dropAge = elapsed - dropDelay;
 
+    if (dropAge < 0) {
+      // This leaf's fall has not begun: hold it hidden at its entry pose so the
+      // renderer skips it, rather than leaning on a zero alpha to hide it.
+      return {
+        x: baseX + (leaf?.entryX ?? 0),
+        y: baseY - (leaf?.dropDistance ?? 0.1),
+        rotation: baseRotation + (leaf?.dropSpin ?? 0.3),
+        scaleX: tilt * 0.62,
+        scaleY: 0.9,
+        alpha: 0,
+        visible: false,
+        lifted: false,
+        settled: false,
+        progress: 0,
+      };
+    }
+
     if (dropAge < dropMs) {
       // The pile assembles: each leaf falls in from above its own place,
       // rights itself and lands, with one soft wobble as it comes to rest. The

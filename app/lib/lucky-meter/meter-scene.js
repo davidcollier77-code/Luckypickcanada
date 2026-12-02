@@ -705,8 +705,14 @@ function createCrystalMaterial(THREE, options = {}) {
         vUv = uv;
         vHeight = clamp(position.y / max(uHeight, 0.0001), 0.0, 1.0);
         float radial = length(position.xz);
-        // +1 on the outer wall, -1 on the inner wall, ~0 across the rim.
-        vInner = radial > 0.0001 ? dot(normalize(normal.xz), position.xz / radial) : 1.0;
+        // +1 on the outer wall, -1 on the inner wall, ~0 across the rim. The
+        // closed shell's floor triangles face straight up, so their normal.xz
+        // is zero; normalising that would hand the fragment stage a NaN.
+        vec2 radialNormal = normal.xz;
+        float normalLength = length(radialNormal);
+        vInner = radial > 0.0001 && normalLength > 0.0001
+          ? dot(radialNormal / normalLength, position.xz / radial)
+          : 1.0;
         gl_Position = projectionMatrix * viewPosition;
       }
     `,
@@ -1092,17 +1098,6 @@ function instancedCopies(THREE, geometry, material, count, place) {
   }
   mesh.instanceMatrix.needsUpdate = true;
   return mesh;
-}
-
-function drawSpacedText(context, text, x, y, spacing) {
-  const characters = Array.from(text);
-  const widths = characters.map((character) => context.measureText(character).width);
-  const total = widths.reduce((sum, width) => sum + width, 0) + spacing * (characters.length - 1);
-  let cursor = x - total / 2;
-  for (let index = 0; index < characters.length; index += 1) {
-    context.fillText(characters[index], cursor + widths[index] / 2, y);
-    cursor += widths[index] + spacing;
-  }
 }
 
 /**
@@ -1913,8 +1908,9 @@ export async function createLuckyMeterScene({
       curveSegments: constrained ? 4 : 10,
     }),
   );
-  // A fuller wreath frames the reading: two branches of nine slim leaves climb
-  // the sides of the well and leave the crown clear for the maple.
+  // A fuller wreath frames the reading: two branches of slim laurel leaves
+  // climb the sides of the well and leave the crown clear for the maple, nine a
+  // side on the high tier and six on the constrained one.
   const wreathCount = high ? 18 : 12;
   const wreathPerSide = wreathCount / 2;
   const wreath = new THREE.InstancedMesh(wreathLeafGeometry, warmGold, wreathCount);

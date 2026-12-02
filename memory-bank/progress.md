@@ -1319,3 +1319,9 @@ This file is a concise record of meaningful completed work, not a chronological 
 
 - The twelve chamber fill and glass materials are now constructed from `getPaletteForDate()` rather than a single fixed gold, so the scene's first frame wears the season resolved from the visitor's local date. The parent's palette continues to replace them through `setState`, and the four seasonal palettes, local-date resolution, selection and persistence are unchanged.
 - Verified on the real WebGL scene at `/lucky-meter` on 2026-12-02 (Winter): the stage reported the twelve winter ids, and every winter HEX was found in the rendered wheel within 14 RGB units of its exact value. Focused Vitest 29/29, full `tsc --noEmit` exit 0.
+
+### 2026-12-02 — Lucky Meter review follow-ups
+
+- Checked every inline reviewer finding on PR #2100 against the source. The crystal shader's `normalize(normal.xz)` had no zero-length guard, and the closed bowl's flat floor triangles face straight up, so the bowl floor could take a NaN colour; the term is now guarded by the normal's length. Pre-drop arrival leaves now return `visible: false` instead of leaning on the renderer's alpha threshold, with a focused test. Removed the unused `drawSpacedText` helper and corrected the wreath comment to the real per-side counts. The reported division by zero in the wreath climb was already guarded.
+- Added first-frame coverage that the twelve chamber liquid and glass uniforms match `getPaletteForDate()`, the one part of the seasonal seeding that had only a manual capture.
+- Verified: focused Vitest 50/50, `./freebuff-verify.sh` PASS (frozen install, Spec Kit gate, Python suites, TypeScript, 123 files / 1,434 tests, production build under the cap), clean production build 426,217,472 bytes (406.47 MiB). No visual change: the repaired states were already invisible or NaN-free in the rendered wheel.

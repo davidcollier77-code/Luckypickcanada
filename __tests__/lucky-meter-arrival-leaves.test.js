@@ -143,6 +143,17 @@ describe('arrival leaves motion', () => {
     expect(settled.progress).toBe(0);
   });
 
+  it('keeps a leaf hidden until its own fall begins', () => {
+    const waiting = sampleArrivalLeaf({ ...leaf, dropDelay: 500, dropMs: 300 }, 0, {
+      gust: 0,
+      cross: 0,
+    });
+    expect(waiting.visible).toBe(false);
+    expect(waiting.alpha).toBe(0);
+    expect(waiting.settled).toBe(false);
+    expect(waiting.progress).toBe(0);
+  });
+
   it('keeps the assembled pile inside the existing hold window', () => {
     // The whole assembly has to finish before the gust, so the total arrival
     // duration and the storyboard gate are unchanged.
