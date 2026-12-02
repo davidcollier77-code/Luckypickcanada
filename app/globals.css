@@ -700,6 +700,79 @@ body {
   position: relative;
   isolation: isolate;
   text-align: center;
+  animation: luckySparkFinaleArrive 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* The finale arrives as a lit moment: it lifts out of a soft blur, a warm shaft
+   of sky light opens behind the line and a low aurora blooms as the writing
+   begins. All three are decorative layers; no timing of the Spark changes. */
+@keyframes luckySparkFinaleArrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+    filter: blur(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes luckySparkBloom {
+  0%, 100% { opacity: 0.72; transform: scale(0.985); }
+  50% { opacity: 1; transform: scale(1.025); }
+}
+
+.lucky-sky-writing__aurora {
+  position: absolute;
+  inset: -36% -14% -28%;
+  z-index: -2;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    58% 62% at 50% 56%,
+    rgba(255, 214, 140, 0.26) 0%,
+    rgba(255, 182, 84, 0.13) 42%,
+    rgba(255, 160, 50, 0) 76%
+  );
+  opacity: 0;
+  transition: opacity 1200ms ease;
+}
+
+.lucky-sky-writing__shaft {
+  position: absolute;
+  left: 50%;
+  top: -70%;
+  z-index: -3;
+  width: min(30rem, 88%);
+  height: 190%;
+  transform: translateX(-50%) rotate(7deg);
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 226, 154, 0) 0%,
+    rgba(255, 214, 138, 0.1) 30%,
+    rgba(255, 196, 104, 0.06) 58%,
+    rgba(255, 196, 104, 0) 100%
+  );
+  filter: blur(12px);
+  opacity: 0;
+  transition: opacity 1400ms ease;
+}
+
+.lucky-sky-writing[data-state='writing'] .lucky-sky-writing__aurora {
+  opacity: 1;
+  animation: luckySparkBloom 4.2s ease-in-out infinite;
+}
+
+.lucky-sky-writing[data-state='written'] .lucky-sky-writing__aurora {
+  opacity: 0.9;
+}
+
+.lucky-sky-writing[data-state='writing'] .lucky-sky-writing__shaft,
+.lucky-sky-writing[data-state='written'] .lucky-sky-writing__shaft {
+  opacity: 0.9;
 }
 
 .lucky-sky-writing__header {
@@ -1103,6 +1176,46 @@ body {
   text-wrap: balance;
 }
 
+/* A recessed enamel floor behind the reading. It gives the percentage and the
+   resonance plate a surface to sit on instead of floating over flat colour, and
+   it is painted inside the same circular well the geometry draws. The readout
+   isolates, so the recess paints behind its own content without touching the
+   flip wrapper's positioning. */
+.lucky-meter-stage__readout {
+  isolation: isolate;
+}
+
+.lucky-meter-stage__readout::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  z-index: -1;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    rgba(4, 7, 11, 0.72) 0%,
+    rgba(4, 7, 11, 0.46) 58%,
+    rgba(4, 7, 11, 0.12) 82%,
+    rgba(4, 7, 11, 0) 100%
+  );
+  box-shadow:
+    inset 0 1px 2px rgba(255, 220, 160, 0.1),
+    inset 0 -14px 26px rgba(0, 0, 0, 0.5);
+}
+
+/* Struck metal in depth: the percentage and the tier plate sit in front of the
+   recess with a dark contact shadow and a warm bloom from the well. */
+.lucky-meter-stage__readout [data-testid='lucky-meter-value'] {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.72))
+    drop-shadow(0 0 16px rgba(255, 190, 82, 0.26));
+}
+
+.lucky-tier-plate__label {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7))
+    drop-shadow(0 0 8px rgba(255, 196, 96, 0.22));
+}
+
 /* The visible pointer is scene geometry (or the CSS leaf in the fallback).
    This tiny marker keeps the fixed 7:30 contract observable. */
 .lucky-meter-stage__pointer-hook {
@@ -1129,6 +1242,46 @@ body {
   inset: 0;
   z-index: 5;
   pointer-events: none;
+}
+
+/* ── The colour bar's readable name and enamel chip ────────────────────────
+   The bar prints the colour's name and season. Its stored HEX is never text:
+   the only place the value appears is this decorative chip. */
+.lucky-colour-bar__text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.lucky-colour-bar__name {
+  color: #ffe8b4;
+  font-weight: 600;
+  text-shadow:
+    0 0 8px rgba(255, 198, 104, 0.35),
+    0 1px 1px rgba(0, 0, 0, 0.75);
+}
+
+.lucky-colour-bar__meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  color: rgba(255, 224, 166, 0.66);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.lucky-colour-bar__chip {
+  display: block;
+  width: 0.46rem;
+  height: 0.46rem;
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.65),
+    0 0 6px rgba(255, 214, 140, 0.55),
+    0 0 0 1px rgba(12, 8, 2, 0.6);
 }
 
 .lucky-meter-fallback__halo {
@@ -1426,24 +1579,33 @@ body {
 }
 
 .lucky-meter-stage {
-  max-width: min(24rem, 84vw);
+  /* Phones carry the instrument a little larger and lower: the assembly is the
+     hero, and the space it vacates above stays reserved for the meteor,
+     lightning and fireworks presentation. */
+  max-width: min(27rem, 92vw);
 }
 
 .lucky-meter-stage.is-compact {
   max-width: min(17.5rem, 80vw);
 }
 
+@media (max-width: 640px) {
+  .lucky-meter-stage:not(.is-compact) {
+    transform: translateY(clamp(4px, 1.5vh, 14px));
+  }
+}
+
 /* Tablet portrait and landscape get a larger instrument without changing its
    geometry or letting the stage push the results off the screen. */
 @media (min-width: 768px) {
   .lucky-meter-stage {
-    max-width: min(27rem, 66vw);
+    max-width: min(30rem, 68vw);
   }
 }
 
 @media (min-width: 1024px) {
   .lucky-meter-stage {
-    max-width: min(30rem, 42vw);
+    max-width: min(34rem, 46vw);
   }
 }
 
@@ -1476,7 +1638,7 @@ body {
   }
 
   .lucky-meter-stage {
-    max-width: min(21rem, 88vw);
+    max-width: min(23rem, 92vw);
   }
 }
 
@@ -1586,8 +1748,8 @@ body {
   }
 
   .lucky-meter-experience[data-finished="true"] .lucky-meter-stage {
-    width: 38%;
-    max-width: 30rem;
+    width: 40%;
+    max-width: 34rem;
     margin-top: 0;
   }
 
@@ -1711,9 +1873,11 @@ body {
 
 .lucky-colour-bar__text {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.22rem;
   min-width: 0;
-  line-height: 1.05;
+  line-height: 1;
 }
 
 .lucky-colour-bar__name {
@@ -1803,7 +1967,15 @@ body {
   font-weight: 600;
   letter-spacing: 0.012em;
   color: #ffe6ae;
-  text-shadow: 0 0 18px rgba(255, 186, 70, 0.35), 0 1px 2px rgba(0, 0, 0, 0.7);
+  /* Layered light reads as depth: a bright inner edge, a warm shadow, a dark
+     contact line, then a broad bloom and a further halo. */
+  text-shadow:
+    0 0 1px rgba(255, 240, 198, 0.9),
+    0 1px 0 rgba(120, 74, 12, 0.65),
+    0 2px 3px rgba(0, 0, 0, 0.72),
+    0 0 16px rgba(255, 210, 136, 0.5),
+    0 0 38px rgba(255, 168, 56, 0.28);
+  filter: drop-shadow(0 0 12px rgba(255, 198, 106, 0.3));
 }
 
 .lucky-sky-writing__ribbon {
@@ -1813,6 +1985,8 @@ body {
   width: 90%;
   height: 16px;
   transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 1200ms ease;
   border-radius: 50%;
   background: radial-gradient(
     ellipse at 50% 0%,
@@ -1821,6 +1995,11 @@ body {
     rgba(255, 150, 40, 0) 72%
   );
   pointer-events: none;
+}
+
+.lucky-sky-writing[data-state='writing'] .lucky-sky-writing__ribbon,
+.lucky-sky-writing[data-state='written'] .lucky-sky-writing__ribbon {
+  opacity: 1;
 }
 
 .lucky-sky-writing__ribbon::before {
@@ -1848,5 +2027,29 @@ body {
 
   .lucky-meter-experience .lucky-meter-message-slot {
     min-height: 0;
+  }
+}
+
+/* The Spark finale's arrival lighting is decorative. Reduced motion keeps the
+   complete reading with no bloom, shaft or arrival movement. */
+@media (prefers-reduced-motion: reduce) {
+  .lucky-sky-writing,
+  .lucky-sky-writing__aurora,
+  .lucky-sky-writing__shaft,
+  .lucky-sky-writing__ribbon {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .lucky-sky-writing__aurora {
+    opacity: 0.55;
+  }
+
+  .lucky-sky-writing__shaft {
+    opacity: 0.4;
+  }
+
+  .lucky-sky-writing__ribbon {
+    opacity: 1;
   }
 }

@@ -171,16 +171,19 @@ test.describe('Daily Resonance seasonal palettes', () => {
       // navigation to finish). Read it with the same budget the sibling
       // stored-state assertion in this block uses instead of the 5 s default.
       const paletteTimeout = { timeout: 30_000 };
-      await expect(page.getByTestId('lucky-colour-panel')).toContainText(colour.name, paletteTimeout);
-      await expect(page.getByTestId('lucky-colour-panel')).toContainText(colour.hex, paletteTimeout);
-      await expect(page.getByTestId('lucky-colour-panel')).toContainText(
+      const panel = page.getByTestId('lucky-colour-panel');
+      await expect(panel).toContainText(colour.name, paletteTimeout);
+      // The colour is presented by its readable name only. The stored HEX must
+      // never reach the visitor as text.
+      await expect(panel).not.toContainText(colour.hex, paletteTimeout);
+      await expect(panel).toContainText(
         season.charAt(0).toUpperCase() + season.slice(1),
         paletteTimeout,
       );
     });
   }
 
-  test('keeps a legacy stored HEX intact instead of rerolling it', async ({ page }) => {
+  test('keeps a legacy stored colour intact instead of rerolling it', async ({ page }) => {
     test.slow();
     await pinNoon(page);
     const legacy = {
@@ -192,10 +195,11 @@ test.describe('Daily Resonance seasonal palettes', () => {
     };
     await seed(page, buildState({ tierId: 'medium', colour: legacy, started: true }));
 
-    await expect(page.getByTestId('lucky-colour-panel')).toContainText('#B52B32', {
-      timeout: 30_000,
-    });
-    await expect(page.getByTestId('lucky-colour-panel')).toContainText('Maple Red');
+    const panel = page.getByTestId('lucky-colour-panel');
+    await expect(panel).toContainText('Maple Red', { timeout: 30_000 });
+    // The legacy value is preserved in storage and as the chip's colour, but it
+    // is never printed: visitors read the name.
+    await expect(panel).not.toContainText('#B52B32');
   });
 });
 

@@ -388,7 +388,8 @@ test.describe('Daily Resonance storyboard', () => {
     await expect(panel).toHaveAttribute('data-vessel-fill', '1.000');
     await expect(panel).toHaveAttribute('data-vessel-phase', /holding|transferring|settled/);
     await expect(panel).toContainText(stored.colour.name);
-    await expect(panel).toContainText(stored.colour.hex);
+    // Name only: the stored HEX is never visitor-facing text.
+    await expect(panel).not.toContainText(stored.colour.hex);
     await expect(ring).toHaveAttribute('data-number-reveal', '1.00');
 
     // Twelve seasonal chambers are described by the stage's data contract, and

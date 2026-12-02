@@ -203,9 +203,24 @@ function drawLeaf(ctx, leaf, state, width, height) {
 function drawScene(ctx, leaves, elapsedMs, width, height) {
   ctx.clearRect(0, 0, width, height);
   if (!Array.isArray(leaves)) return;
+
+  // A soft ground pool beneath the mound. It is what seats the pile in the
+  // scene: without it the leaves read as stickers floating over the sky.
+  const shadowW = Math.max(1, width * 0.46);
+  const shadowH = Math.max(1, height * 0.085);
+  ctx.save();
+  ctx.globalAlpha = 0.9;
+  ctx.translate(width * 0.5, height * 0.885);
+  ctx.scale(shadowW, shadowH);
+  ctx.fillStyle = getShadowGradient(ctx, 1);
+  ctx.beginPath();
+  ctx.arc(0, 0, 1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
   const wind = sampleArrivalWind(elapsedMs);
   // The composition is already back-to-front; drawing in that order keeps the
-  // mound's overlap stable while the leaves are lifted one by one.
+  // mound's overlap stable while the leaves fall in and are lifted one by one.
   for (const leaf of leaves) {
     const state = sampleArrivalLeaf(leaf, elapsedMs, wind);
     if (state.visible) drawLeaf(ctx, leaf, state, width, height);

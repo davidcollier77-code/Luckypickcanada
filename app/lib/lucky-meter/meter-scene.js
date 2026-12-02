@@ -46,9 +46,8 @@ const CAMERA_FOV = 32;
 const CHAMBER_LIQUID_LEVEL = 0.078;
 
 /**
- * The crystal bowl's open cross-section: a deep, flared cup rather than a
- * shallow dish, so a full bowl reads as a filled vessel with a real liquid
- * column.
+ * The crystal bowl's outer wall: a deep, flared cup rather than a shallow dish,
+ * so a full bowl reads as a filled vessel with a real liquid column.
  */
 const BOWL_PROFILE = Object.freeze([
   [0.0, 0.0],
@@ -62,12 +61,35 @@ const BOWL_PROFILE = Object.freeze([
   [METER_LAYOUT.vessel.radius, METER_LAYOUT.vessel.height],
 ]);
 
+/** Real crystal thickness, in world units, and the solid floor it stands on. */
+const BOWL_WALL = 0.036;
+const BOWL_FLOOR = 0.058;
+
 /**
- * The bowl's inner wall radius at a local height. The profile is piecewise
- * linear, so interpolating it keeps the liquid exactly inside the glass shell
- * at every level instead of ballooning past the flare near the foot.
+ * The bowl's closed cross-section, revolved once into a solid vessel: outer
+ * wall, a rounded rim, the inner wall and the floor. One closed profile gives
+ * real wall thickness, a visible rim and depth behind the glass, without a
+ * second transparent shell or an extra render pass.
  */
-function bowlInnerRadiusAt(y) {
+const BOWL_SHELL_PROFILE = Object.freeze([
+  ...BOWL_PROFILE,
+  [0.598, 0.449],
+  [0.578, 0.454],
+  [0.566, 0.447],
+  // The inner wall descends at the outer radius minus the wall thickness, so
+  // the two surfaces never touch and the liquid column stays inside the glass.
+  [0.549, 0.425],
+  [0.494, 0.35],
+  [0.414, 0.24],
+  [0.3176, 0.152],
+  [0.224, 0.09],
+  [0.1785, 0.064],
+  [0.06, BOWL_FLOOR],
+  [0.0, BOWL_FLOOR],
+]);
+
+/** The outer wall radius at a local height, by interpolating the profile. */
+function bowlOuterRadiusAt(y) {
   const height = METER_LAYOUT.vessel.height;
   const level = Math.max(0, Math.min(height, Number(y) || 0));
   for (let index = 1; index < BOWL_PROFILE.length; index += 1) {
@@ -80,6 +102,15 @@ function bowlInnerRadiusAt(y) {
     }
   }
   return METER_LAYOUT.vessel.radius;
+}
+
+/**
+ * The bowl's inner wall radius at a local height. The liquid is revolved from
+ * this radius, so it stays exactly inside the glass at every level instead of
+ * ballooning past the flare near the foot or poking through the wall.
+ */
+function bowlInnerRadiusAt(y) {
+  return Math.max(0.02, bowlOuterRadiusAt(y) - BOWL_WALL);
 }
 
 /** The liquid's own band inside the bowl, shared by the body and its surface. */
@@ -296,6 +327,12 @@ function createEnvironment(THREE, renderer, artwork) {
     // hard, bright facet highlights.
     addPanel(0xfff3d6, 6.4, 5.0, [0, 1.4, 7.0]);
     addPanel(0xbfe0ff, 3.6, 3.0, [3.2, -0.2, 5.5]);
+    // Narrow, very bright strips. A wide panel only lifts the whole gold face;
+    // a strip leaves a hard travelling highlight along the rolled edges and the
+    // machined bands, which is what separates polished metal from flat colour.
+    addPanel(0xfff8e4, 0.34, 9, [-3.6, 2.2, 6.2]);
+    addPanel(0xffe6b4, 0.22, 7, [4.6, 0.8, 5.4]);
+    addPanel(0xdcefff, 0.18, 6, [-1.2, -1.6, 6.8]);
 
     // The supplied artwork as a soft-box: its gold, red enamel and seasonal
     // glass become the highlights travelling across the instrument's metal and
@@ -556,13 +593,16 @@ function createFillMaterial(THREE, colourHex) {
         // Enamel depth: the colour deepens in the block's shadowed lower half
         // and lifts toward the light at the top, without leaving the palette.
         float depth = clamp(vLocalY / max(uLevel, 0.0001), 0.0, 1.0);
-        vec3 colour = mix(uColor * 0.6, uColor * 1.06, pow(depth, 1.2));
-        colour *= 0.92 + 0.2 * diffuse;
-        colour += uColor * (0.05 + 0.12 * uGlow) * (0.35 + 0.65 * depth);
+        // The seasonal colour is the hero: the block keeps its own hue, deepens
+        // toward the shaded foot and lifts toward the lit top, and gains a warm
+        // internal glow instead of washing out toward white.
+        vec3 colour = mix(uColor * 0.8, uColor * 1.3, pow(depth, 1.05));
+        colour *= 0.96 + 0.18 * diffuse;
+        colour += uColor * (0.12 + 0.2 * uGlow) * (0.35 + 0.65 * depth);
         // A thick glass wall deepens toward its outline; the thin skin over the
         // top face picks up a bright sheen instead.
-        colour *= 1.0 - fresnel * 0.45;
-        colour += mix(uColor, vec3(1.0), 0.3) * fresnel * 0.12;
+        colour *= 1.0 - fresnel * 0.3;
+        colour += mix(uColor, vec3(1.0), 0.24) * fresnel * 0.14;
         colour += vec3(1.0, 0.97, 0.9) * specularA * 0.13;
         colour += vec3(1.0) * specularB * 0.32;
 
@@ -644,18 +684,28 @@ function createCrystalMaterial(THREE, options = {}) {
       // top" on a lathe shell. A torus wraps `uv.y` around the tube, so the rim
       // opts out and keeps one continuous alpha around its section.
       uBodyGradient: { value: options.bodyGradient === true ? 1 : 0 },
+      // The closed bowl shell measures depth from its own height, not from the
+      // uv that runs through the rim.
+      uHeight: { value: Number.isFinite(options.height) ? options.height : METER_LAYOUT.vessel.height },
       uTime: { value: 0 },
     },
     vertexShader: `
+      uniform float uHeight;
       varying vec3 vNormalView;
       varying vec3 vViewDirection;
       varying vec2 vUv;
+      varying float vHeight;
+      varying float vInner;
 
       void main() {
         vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
         vNormalView = normalize(normalMatrix * normal);
         vViewDirection = normalize(-viewPosition.xyz);
         vUv = uv;
+        vHeight = clamp(position.y / max(uHeight, 0.0001), 0.0, 1.0);
+        float radial = length(position.xz);
+        // +1 on the outer wall, -1 on the inner wall, ~0 across the rim.
+        vInner = radial > 0.0001 ? dot(normalize(normal.xz), position.xz / radial) : 1.0;
         gl_Position = projectionMatrix * viewPosition;
       }
     `,
@@ -671,6 +721,8 @@ function createCrystalMaterial(THREE, options = {}) {
       varying vec3 vNormalView;
       varying vec3 vViewDirection;
       varying vec2 vUv;
+      varying float vHeight;
+      varying float vInner;
 
       float hash21(vec2 value) {
         vec2 seeded = fract(value * vec2(123.34, 456.21));
@@ -708,13 +760,26 @@ function createCrystalMaterial(THREE, options = {}) {
         // A thick glass wall absorbs light as it deepens. This is what keeps
         // an empty bowl reading as tinted crystal instead of a clear void: the
         // body carries its own cool cast, strongest where the wall is deepest.
-        float body = 1.0 - clamp(vUv.y, 0.0, 1.0);
+        // The closed shell's uv runs through the rim, so depth comes from the
+        // object's own height instead, and the inner wall is distinguished by
+        // the sign of its radial normal.
+        float body = 1.0 - clamp(vHeight, 0.0, 1.0);
+        float innerWall = 1.0 - smoothstep(-0.08, 0.08, vInner);
         // The terms stay summed below 1.0 until uBrightness lifts them: any
         // brighter and every plate clipped to white, erasing the cut.
         vec3 colour = uTint * (0.34 + 0.4 * specularB) + refractionTint * 0.18;
         colour += vec3(1.0, 0.97, 0.88) * specularA * 0.95;
         colour += uTintDeep * fresnel * 0.34;
         colour += uTintDeep * body * body * 0.3 * uBodyGradient;
+        // A hard reflected strip from the environment's bright panels, so the
+        // curved outer wall carries a moving highlight instead of one flat tint.
+        vec3 reflected = reflect(-view, facetNormal);
+        float strip = pow(max(dot(reflected, normalize(vec3(-0.36, 0.62, 0.7))), 0.0), 34.0);
+        colour += vec3(1.0, 0.97, 0.88) * strip * 0.5 * uBodyGradient;
+        // The inner wall is darker and cooler where the glass doubles through the
+        // liquid column; the outer wall keeps the bright cut highlights.
+        colour *= mix(1.0, 0.72, innerWall * 0.9 * uBodyGradient);
+        colour += uTintDeep * innerWall * 0.05;
 
         // A facet occasionally throws a hard sparkle as the light crosses it.
         float twinkle = pow(max(sin(uTime * 0.9 + facetId * 6.28318), 0.0), 22.0);
@@ -751,7 +816,8 @@ function createCrystalMaterial(THREE, options = {}) {
         }
 
         alpha *= uAlpha;
-        gl_FragColor = vec4(colour * uBrightness, clamp(alpha, 0.0, 0.8));
+        alpha *= mix(1.0, 1.18, innerWall * uBodyGradient);
+        gl_FragColor = vec4(colour * uBrightness, clamp(alpha, 0.0, 0.82));
         #include <colorspace_fragment>
       }
     `,
@@ -759,6 +825,154 @@ function createCrystalMaterial(THREE, options = {}) {
     depthWrite: false,
     side: THREE.DoubleSide,
   });
+}
+
+/**
+ * The rounded glass face that caps each seasonal compartment.
+ *
+ * The colour block beneath it stays opaque and exact, so the visitor's stored
+ * HEX is never shifted. This layer adds what a flat block cannot show: a domed
+ * sheen that follows the rounded face in screen space, a refracted pick-up of
+ * the cool sky and warm key light, a hard specular strike, and a bright edge
+ * where the glass meets its gold frame. It is one transparent pass with no
+ * texture and no render target.
+ */
+function createChamberGlassMaterial(THREE, colourHex) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(colourHex) },
+      uTime: { value: 0 },
+      uOpacity: { value: 1 },
+    },
+    vertexShader: `
+      varying vec3 vNormalView;
+      varying vec3 vViewDirection;
+      varying vec2 vCell;
+
+      void main() {
+        vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
+        vNormalView = normalize(normalMatrix * normal);
+        vViewDirection = normalize(-viewPosition.xyz);
+        // Screen-space face coordinates: the dome's sheen stays upright while
+        // the wheel turns, exactly as the liquid level does.
+        vCell = (viewPosition.xy - (modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xy) /
+          vec2(0.2, 0.21);
+        gl_Position = projectionMatrix * viewPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uTime;
+      uniform float uOpacity;
+      varying vec3 vNormalView;
+      varying vec3 vViewDirection;
+      varying vec2 vCell;
+
+      void main() {
+        vec3 normal = normalize(vNormalView);
+        vec3 view = normalize(vViewDirection);
+        float facing = abs(dot(normal, view));
+        float fresnel = pow(1.0 - facing, 2.4);
+        vec3 lightA = normalize(vec3(-0.42, 0.55, 0.95));
+        vec3 lightB = normalize(vec3(0.55, 0.3, 0.9));
+        float specularA = pow(max(dot(normal, normalize(lightA + view)), 0.0), 78.0);
+        float specularB = pow(max(dot(normal, normalize(lightB + view)), 0.0), 24.0);
+
+        // The rounded face bulges toward the viewer: a broad, soft sheen sits
+        // high on the block, and the sides fall away into the frame.
+        float dome = 1.0 - smoothstep(
+          0.0,
+          1.0,
+          length((vCell - vec2(-0.06, 0.4)) / vec2(0.98, 0.58))
+        );
+        float side = 1.0 - smoothstep(0.72, 1.04, abs(vCell.x));
+
+        // Refraction: bend the view ray through the glass and read a cool sky
+        // and a warm panel, so the block has depth behind its surface.
+        vec3 refracted = refract(-view, normal, 0.62);
+        float sky = clamp(refracted.y * 0.5 + 0.5, 0.0, 1.0);
+        vec3 refractedTint = mix(vec3(0.4, 0.58, 0.86), vec3(1.0, 0.88, 0.66), sky);
+
+        // The glass is a thin skin over the colour, not a milky pane: the
+        // seasonal hue stays the dominant colour and only the rounded sheen and
+        // the highlights are allowed to whiten it.
+        vec3 colour = uColor * (0.5 + 0.38 * dome) + refractedTint * 0.1;
+        colour += vec3(1.0, 0.98, 0.92) * (specularA * 0.5 + specularB * 0.14);
+        colour += uColor * fresnel * 0.24;
+        colour += mix(uColor, vec3(1.0), 0.28) * side * 0.06;
+
+        // Thin skin, strong jewel: the veil whitens only where the glass is
+        // nearly edge-on, so the seasonal hue stays saturated face-on.
+        float alpha = 0.05 + dome * 0.08 + fresnel * 0.22 + specularA * 0.3 +
+          specularB * 0.05 + side * 0.06;
+        alpha *= uOpacity;
+        gl_FragColor = vec4(colour, clamp(alpha, 0.0, 0.45));
+        #include <colorspace_fragment>
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+  });
+}
+
+/**
+ * The enamel well's surface: near-black lacquer, fine engine-turned rings and a
+ * faint sunburst, drawn once into one canvas. It gives the centre its turned,
+ * crafted surface instead of a flat dark disc, at the cost of a single texture.
+ */
+function makeWellTexture(THREE) {
+  if (typeof document === 'undefined') return null;
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const centre = size / 2;
+
+  const base = context.createRadialGradient(centre, centre * 0.82, 8, centre, centre, centre);
+  base.addColorStop(0, '#111722');
+  base.addColorStop(0.45, '#0a0e15');
+  base.addColorStop(1, '#04060a');
+  context.fillStyle = base;
+  context.fillRect(0, 0, size, size);
+
+  // Engine turning: concentric hairlines that catch the environment map.
+  context.lineWidth = 1;
+  for (let radius = 26; radius < centre - 6; radius += 5) {
+    const strength = 0.05 - (radius / centre) * 0.03;
+    context.strokeStyle = `rgba(255, 216, 150, ${Math.max(0.012, strength).toFixed(3)})`;
+    context.beginPath();
+    context.arc(centre, centre, radius, 0, Math.PI * 2);
+    context.stroke();
+  }
+
+  // A subtle sunburst, fading out before the laurel so the relief stays legible.
+  for (let ray = 0; ray < 96; ray += 1) {
+    const angle = (ray / 96) * Math.PI * 2;
+    const inner = centre * 0.34;
+    const outer = centre * 0.86;
+    context.strokeStyle = 'rgba(255, 226, 170, 0.028)';
+    context.lineWidth = ray % 2 === 0 ? 1.6 : 0.8;
+    context.beginPath();
+    context.moveTo(centre + Math.cos(angle) * inner, centre + Math.sin(angle) * inner);
+    context.lineTo(centre + Math.cos(angle) * outer, centre + Math.sin(angle) * outer);
+    context.stroke();
+  }
+
+  // The bright turned ring that frames the maple relief.
+  context.strokeStyle = 'rgba(255, 214, 144, 0.14)';
+  context.lineWidth = 3;
+  context.beginPath();
+  context.arc(centre, centre, centre * 0.35, 0, Math.PI * 2);
+  context.stroke();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /**
@@ -845,6 +1059,34 @@ function beadRingGeometry(THREE, options, material) {
       centreY + Math.sin(angle) * radius,
       z + Math.abs(Math.sin(angle)) * bulge,
     );
+    mesh.setMatrixAt(index, matrix);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  return mesh;
+}
+
+/**
+ * Places one shared geometry and material as many instanced copies, so the
+ * twelve identical gold parts on the wheel cost one draw call each instead of
+ * twelve. `place` receives the index and the scratch matrices it should fill,
+ * which keeps the build allocation-free per instance.
+ *
+ * @param {any} THREE
+ * @param {any} geometry
+ * @param {any} material
+ * @param {number} count
+ * @param {(index: number, matrix: any, rotation: any, offset: any) => void} place
+ */
+function instancedCopies(THREE, geometry, material, count, place) {
+  const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, count));
+  // Instances sit far from the geometry's origin, so its bounding sphere is not
+  // a valid cull volume for the batch.
+  mesh.frustumCulled = false;
+  const matrix = new THREE.Matrix4();
+  const rotation = new THREE.Matrix4();
+  const offset = new THREE.Matrix4();
+  for (let index = 0; index < count; index += 1) {
+    place(index, matrix, rotation, offset);
     mesh.setMatrixAt(index, matrix);
   }
   mesh.instanceMatrix.needsUpdate = true;
@@ -1160,12 +1402,15 @@ export async function createLuckyMeterScene({
   wheelGroup.position.set(METER_LAYOUT.wheel.x, METER_LAYOUT.wheel.y, METER_LAYOUT.wheel.z);
   root.add(wheelGroup);
 
+  // The housing has to stay bright gold at every camera distance and against
+  // the night sky, so it carries its own warm lift rather than relying on the
+  // two-light budget to pick out thin frames and rims.
   const gold = materials.gold({
-    color: 0xdc951f,
-    roughness: 0.18,
-    envMapIntensity: 2.0,
-    emissive: 0x2a1400,
-    emissiveIntensity: 0.3,
+    color: 0xe3a029,
+    roughness: 0.16,
+    envMapIntensity: 2.4,
+    emissive: 0x3a1e02,
+    emissiveIntensity: 0.5,
   });
   // Two more metals give the housing its layered construction: a hot polished
   // band that takes a hard highlight, and a deep bronze case that reads as the
@@ -1260,12 +1505,12 @@ export async function createLuckyMeterScene({
       revolvedRingGeometry(
         THREE,
         [
-          [0.51, 0.15],
-          [0.548, 0.16],
-          [0.578, 0.134],
-          [0.586, 0.096],
-          [0.562, 0.07],
-          [0.522, 0.078],
+          [0.48, 0.15],
+          [0.518, 0.16],
+          [0.548, 0.134],
+          [0.556, 0.096],
+          [0.532, 0.07],
+          [0.492, 0.078],
         ],
         housingSegments,
       ),
@@ -1275,25 +1520,30 @@ export async function createLuckyMeterScene({
   wheelGroup.add(innerBezel);
   const innerBeads = beadRingGeometry(
     THREE,
-    { count: high ? 56 : 36, radius: 0.552, z: 0.158, size: 0.0085 },
+    { count: high ? 56 : 36, radius: 0.522, z: 0.158, size: 0.0085 },
     polishedGold,
   );
   wheelGroup.add(innerBeads);
 
   // The dark enamel well behind the central leaf.
+  // The well's turned surface: one canvas of fine concentric rings and a faint
+  // sunburst, so the centre has a crafted depth behind the relief instead of a
+  // flat dark disc.
+  const wellTexture = makeWellTexture(THREE);
   const wellMaterial = trackMaterial(
     new THREE.MeshPhysicalMaterial({
-      color: 0x070b11,
-      metalness: 0.42,
-      roughness: 0.34,
+      color: 0xffffff,
+      map: wellTexture,
+      metalness: 0.52,
+      roughness: 0.38,
       clearcoat: 0.7,
       clearcoatRoughness: 0.24,
-      envMapIntensity: 0.6,
+      envMapIntensity: 0.85,
     }),
   );
   // Only the face of the well is ever seen: the plate's hole wall forms the
   // recess, so a disc is enough and a capped cylinder is wasted geometry.
-  const wellGeometry = trackGeometry(new THREE.CircleGeometry(0.505, high ? 80 : 48));
+  const wellGeometry = trackGeometry(new THREE.CircleGeometry(0.475, high ? 80 : 48));
   const well = new THREE.Mesh(wellGeometry, wellMaterial);
   well.position.z = 0.035;
   wheelGroup.add(well);
@@ -1333,7 +1583,7 @@ export async function createLuckyMeterScene({
   // triangles lying across the reading well. One window per piece cannot do it.
   // tucks the pieces' inner ends under the stepped bezel (0.51–0.586), so the
   // gaps between them cannot show as a serrated ring around the well.
-  const plateInnerRadius = 0.52;
+  const plateInnerRadius = 0.49;
   const plateOuterRadius = METER_LAYOUT.wheel.outerRadius - 0.03;
   // The pieces nearly meet: at 1.3° a side the gap reached 0.047 units at the
   // rim and showed as a dark crack between compartments. The spokes still sit
@@ -1367,13 +1617,20 @@ export async function createLuckyMeterScene({
   })();
   // The plate is the dark metal the windows are punched through; the polished
   // gold lives on the bezels and spokes, so the twelve compartments carry the
-  // colour instead of a wide field of flat gold.
-  for (let index = 0; index < CHAMBER_COUNT; index += 1) {
-    const plateSegment = new THREE.Mesh(plateGeometry, gold);
-    plateSegment.rotation.z = -index * CHAMBER_DEGREES * DEG2RAD;
-    plateSegment.position.z = 0.02;
-    wheelGroup.add(plateSegment);
-  }
+  // colour instead of a wide field of flat gold. All twelve pieces are one
+  // instanced draw call because they share geometry and material.
+  const plateSegments = instancedCopies(
+    THREE,
+    plateGeometry,
+    gold,
+    CHAMBER_COUNT,
+    (index, matrix, rotation, offset) => {
+      rotation.makeRotationZ(-index * CHAMBER_DEGREES * DEG2RAD);
+      offset.makeTranslation(0, 0, 0.02);
+      matrix.multiplyMatrices(rotation, offset);
+    },
+  );
+  wheelGroup.add(plateSegments);
 
   // A dark bronze well behind the plate: every window becomes a deep
   // compartment instead of a hole punched through a flat disc.
@@ -1385,24 +1642,47 @@ export async function createLuckyMeterScene({
   wheelGroup.add(plateRecess);
 
   // Radial gold spokes between the windows keep the plate reading as a wheel
-  // and separate the cups into individual compartments.
-  const spokeGeometry = trackGeometry(new THREE.BoxGeometry(0.05, 0.4, 0.11));
-  for (let index = 0; index < CHAMBER_COUNT; index += 1) {
-    const angle = toMathAngle(index * CHAMBER_DEGREES + CHAMBER_DEGREES / 2);
+  // and separate the cups into individual compartments. Each is a cast bar with
+  // a raised centre rib; both sets are one instanced draw call.
+  const spokeGeometry = trackGeometry(new THREE.BoxGeometry(0.055, 0.42, 0.13));
+  const spokeRibGeometry = trackGeometry(new THREE.BoxGeometry(0.018, 0.34, 0.024));
+  const spokeMesh = new THREE.InstancedMesh(spokeGeometry, polishedGold, CHAMBER_COUNT);
+  const spokeRibMesh = new THREE.InstancedMesh(spokeRibGeometry, warmGold, CHAMBER_COUNT);
+  spokeMesh.frustumCulled = false;
+  spokeRibMesh.frustumCulled = false;
+  {
+    const matrix = new THREE.Matrix4();
+    const position = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+    const euler = new THREE.Euler();
+    const scale = new THREE.Vector3(1, 1, 1);
     const radius = METER_LAYOUT.wheel.chamberOuterRadius - 0.25;
-    const spoke = new THREE.Mesh(spokeGeometry, polishedGold);
-    spoke.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, 0.055);
-    spoke.rotation.z = angle - Math.PI / 2;
-    wheelGroup.add(spoke);
+    for (let index = 0; index < CHAMBER_COUNT; index += 1) {
+      const angle = toMathAngle(index * CHAMBER_DEGREES + CHAMBER_DEGREES / 2);
+      position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, 0.055);
+      euler.set(0, 0, angle - Math.PI / 2);
+      quaternion.setFromEuler(euler);
+      matrix.compose(position, quaternion, scale);
+      spokeMesh.setMatrixAt(index, matrix);
+      position.z = 0.142;
+      matrix.compose(position, quaternion, scale);
+      spokeRibMesh.setMatrixAt(index, matrix);
+    }
+    spokeMesh.instanceMatrix.needsUpdate = true;
+    spokeRibMesh.instanceMatrix.needsUpdate = true;
   }
+  wheelGroup.add(spokeMesh, spokeRibMesh);
 
-
-  // Each chamber is a wedge-shaped glazed cell, the shape the reference draws:
-  // a radial block that widens outward, with a rounded gold frame around it.
+  // Each chamber is a wedge-shaped glass compartment, the shape the reference
+  // draws: a radial block that widens outward, seated on bronze, filled with the
+  // seasonal colour, capped by a rounded glass face and held in a raised gold
+  // frame with a dark gasket between metal and glass.
   const cellInnerRadius = METER_LAYOUT.wheel.chamberInnerRadius + 0.004;
   const cellOuterRadius = METER_LAYOUT.wheel.chamberOuterRadius - 0.006;
   const cellMidRadius = (cellInnerRadius + cellOuterRadius) / 2;
-  const cellHalfAngle = (CHAMBER_DEGREES / 2 - 1.3) * DEG2RAD;
+  // The cups nearly meet at their side walls; the gold spokes sit over the
+  // remaining hairline so a compartment never bleeds into its neighbour.
+  const cellHalfAngle = (CHAMBER_DEGREES / 2 - 1.05) * DEG2RAD;
   const cellShape = (inset) => {
     const shape = new THREE.Shape();
     chamberWedgePath(shape, {
@@ -1410,19 +1690,19 @@ export async function createLuckyMeterScene({
       inner: cellInnerRadius + inset,
       outer: cellOuterRadius - inset,
       halfAngle: cellHalfAngle,
-      corner: 0.028,
+      corner: 0.034,
     });
     return shape;
   };
-  const extrudeCell = (inset, depth, bevel) => {
+  const extrudeCell = (inset, depth, bevel, bevelSegments = 2) => {
     const geometry = trackGeometry(
       new THREE.ExtrudeGeometry(cellShape(inset), {
         depth,
         bevelEnabled: bevel > 0,
         bevelThickness: bevel,
         bevelSize: bevel,
-        bevelSegments: 2,
-        curveSegments: constrained ? 6 : 10,
+        bevelSegments,
+        curveSegments: constrained ? 6 : 12,
       }),
     );
     // The cell's origin becomes its own centre, so the shader's vertical axis
@@ -1431,52 +1711,98 @@ export async function createLuckyMeterScene({
     return geometry;
   };
 
-  const cupLiquidGeometry = extrudeCell(0.006, 0.085, 0.012);
-
-  const cupBackGeometry = extrudeCell(0.012, 0.03, 0);
+  // Three rounding passes on the colour block and the glass face turn their
+  // front edges over, which is what makes a lit block read as glass with depth
+  // instead of a flat extruded shape.
+  const cupLiquidGeometry = extrudeCell(0.007, 0.088, 0.02, 3);
+  const cupGlassGeometry = extrudeCell(0.0045, 0.042, 0.019, 3);
+  const cupBackGeometry = extrudeCell(0.012, 0.03, 0, 1);
+  // The gasket: a thin shadow ring between the glass face and the gold frame.
+  const cupGasketGeometry = (() => {
+    const shape = cellShape(-0.016);
+    const hole = new THREE.Path();
+    chamberWedgePath(hole, {
+      angle: 0,
+      inner: cellInnerRadius + 0.0045,
+      outer: cellOuterRadius - 0.0045,
+      halfAngle: cellHalfAngle,
+      corner: 0.03,
+    });
+    shape.holes.push(hole);
+    const geometry = trackGeometry(
+      new THREE.ExtrudeGeometry(shape, {
+        depth: 0.014,
+        bevelEnabled: false,
+        curveSegments: constrained ? 6 : 12,
+      }),
+    );
+    geometry.translate(0, -cellMidRadius, 0);
+    return geometry;
+  })();
   // The frame is a real ring: the cell's wedge with its own opening cut out, so
   // gold shows around every segment instead of a solid plate in front of it.
   const cupFrameGeometry = (() => {
-    const shape = cellShape(-0.018);
+    const shape = cellShape(-0.024);
     const hole = new THREE.Path();
     chamberWedgePath(hole, {
       angle: 0,
       inner: cellInnerRadius + 0.001,
       outer: cellOuterRadius - 0.001,
       halfAngle: cellHalfAngle,
-      corner: 0.026,
+      corner: 0.03,
     });
     shape.holes.push(hole);
     const geometry = trackGeometry(
       new THREE.ExtrudeGeometry(shape, {
-        depth: 0.03,
+        depth: 0.046,
         bevelEnabled: true,
-        bevelThickness: 0.008,
-        bevelSize: 0.008,
-        bevelSegments: 2,
-        curveSegments: constrained ? 6 : 10,
+        bevelThickness: 0.012,
+        bevelSize: 0.011,
+        bevelSegments: 3,
+        curveSegments: constrained ? 6 : 12,
       }),
     );
     geometry.translate(0, -cellMidRadius, 0);
     return geometry;
   })();
 
-  const cupCentreRadius =
-    (METER_LAYOUT.wheel.chamberInnerRadius + METER_LAYOUT.wheel.chamberOuterRadius) / 2;
+  const gasketMaterial = trackMaterial(
+    new THREE.MeshStandardMaterial({
+      color: 0x0b0703,
+      metalness: 0.55,
+      roughness: 0.5,
+      envMapIntensity: 0.8,
+    }),
+  );
+
+  // The seat, gasket and frame are identical for all twelve chambers, so each
+  // is one instanced draw call rather than twelve.
+  wheelGroup.add(
+    instancedCopies(THREE, cupBackGeometry, bronze, CHAMBER_COUNT, (index, matrix, rotation, offset) => {
+      rotation.makeRotationZ(-index * CHAMBER_DEGREES * DEG2RAD);
+      offset.makeTranslation(0, cellMidRadius, 0.105);
+      matrix.multiplyMatrices(rotation, offset);
+    }),
+  );
+  wheelGroup.add(
+    instancedCopies(THREE, cupGasketGeometry, gasketMaterial, CHAMBER_COUNT, (index, matrix, rotation, offset) => {
+      rotation.makeRotationZ(-index * CHAMBER_DEGREES * DEG2RAD);
+      offset.makeTranslation(0, cellMidRadius, 0.198);
+      matrix.multiplyMatrices(rotation, offset);
+    }),
+  );
+  wheelGroup.add(
+    instancedCopies(THREE, cupFrameGeometry, polishedGold, CHAMBER_COUNT, (index, matrix, rotation, offset) => {
+      rotation.makeRotationZ(-index * CHAMBER_DEGREES * DEG2RAD);
+      offset.makeTranslation(0, cellMidRadius, 0.186);
+      matrix.multiplyMatrices(rotation, offset);
+    }),
+  );
 
   for (let index = 0; index < CHAMBER_COUNT; index += 1) {
     const group = new THREE.Group();
     group.rotation.z = -index * CHAMBER_DEGREES * DEG2RAD;
     wheelGroup.add(group);
-
-    // A raised gold frame holds the cell, then the bronze cell itself.
-    const frame = new THREE.Mesh(cupFrameGeometry, polishedGold);
-    frame.position.set(0, cellMidRadius, 0.185);
-    group.add(frame);
-
-    const back = new THREE.Mesh(cupBackGeometry, bronze);
-    back.position.set(0, cellMidRadius, 0.12);
-    group.add(back);
 
     const rimMaterial = trackMaterial(
       new THREE.MeshBasicMaterial({
@@ -1492,8 +1818,8 @@ export async function createLuckyMeterScene({
     // the cell's gold frame, which reads as light catching the bezel.
     const rim = new THREE.Mesh(cupFrameGeometry, rimMaterial);
     rim.name = `chamber-rim-${index}`;
-    rim.position.set(0, cellMidRadius, 0.196);
-    rim.scale.set(1.02, 1.02, 1);
+    rim.position.set(0, cellMidRadius, 0.248);
+    rim.scale.set(1.016, 1.016, 1);
     rim.renderOrder = 4;
     group.add(rim);
 
@@ -1502,20 +1828,28 @@ export async function createLuckyMeterScene({
     // never clipped: the whole cell is filled and the level is drawn as a line.
     fillMaterial.uniforms.uGlow.value = 1;
     // Bubbles are hashed per fragment, so the constrained tier keeps them off.
-    fillMaterial.uniforms.uBubbles.value = constrained ? 0 : 0.4;
+    fillMaterial.uniforms.uBubbles.value = constrained ? 0 : 0.45;
     fillMaterial.uniforms.uSurface.value = 1;
     fillMaterial.uniforms.uLevel.value = CHAMBER_LIQUID_LEVEL;
     fillMaterial.uniforms.uClip.value = 0;
     animatedMaterials.push(fillMaterial);
     const liquid = new THREE.Mesh(cupLiquidGeometry, fillMaterial);
-    liquid.position.set(0, cellMidRadius, 0.132);
+    liquid.position.set(0, cellMidRadius, 0.128);
     liquid.name = `chamber-liquid-${index}`;
     liquid.renderOrder = 1;
     group.add(liquid);
 
-    // The reference's segments are bare enamel, not covered by a lens, so the
-    // cell has no glazed face: the rim highlight is the only gloss.
-    chamberFills.push({ material: fillMaterial, mesh: liquid, rimMaterial });
+    // The rounded glass face: the block beneath keeps the exact palette HEX,
+    // while this layer adds the dome, refraction and rim gloss of real glass.
+    const glassMaterial = trackMaterial(createChamberGlassMaterial(THREE, '#f5c451'));
+    animatedMaterials.push(glassMaterial);
+    const glass = new THREE.Mesh(cupGlassGeometry, glassMaterial);
+    glass.name = `chamber-glass-${index}`;
+    glass.position.set(0, cellMidRadius, 0.196);
+    glass.renderOrder = 2;
+    group.add(glass);
+
+    chamberFills.push({ material: fillMaterial, mesh: liquid, rimMaterial, glassMaterial });
   }
 
   // ── Central medallion and the reading well ─────────────────────────────
@@ -1548,7 +1882,7 @@ export async function createLuckyMeterScene({
   centreGroup.add(wellRing);
   const wellBeads = beadRingGeometry(
     THREE,
-    { count: high ? 44 : 30, radius: 0.478, z: 0.116, size: 0.0075 },
+    { count: high ? 44 : 30, radius: 0.462, z: 0.116, size: 0.0075 },
     polishedGold,
   );
   centreGroup.add(wellBeads);
@@ -1570,7 +1904,11 @@ export async function createLuckyMeterScene({
       curveSegments: constrained ? 4 : 10,
     }),
   );
-  const wreath = new THREE.InstancedMesh(wreathLeafGeometry, warmGold, 12);
+  // A fuller wreath frames the reading: two branches of nine slim leaves climb
+  // the sides of the well and leave the crown clear for the maple.
+  const wreathCount = high ? 18 : 12;
+  const wreathPerSide = wreathCount / 2;
+  const wreath = new THREE.InstancedMesh(wreathLeafGeometry, warmGold, wreathCount);
   wreath.frustumCulled = false;
   {
     const matrix = new THREE.Matrix4();
@@ -1578,18 +1916,18 @@ export async function createLuckyMeterScene({
     const quaternion = new THREE.Quaternion();
     const scale = new THREE.Vector3();
     const euler = new THREE.Euler();
-    for (let index = 0; index < 12; index += 1) {
-      // A laurel wreath around the relief, with a gap at the top for the crown.
-      // Two laurel branches climb the sides of the well, as in the reference:
-      // eight slim leaves each, turning outward as they rise, leaving the crown
-      // clear for the maple.
-      const side = index < 6 ? 1 : -1;
-      const climb = (index % 6) / 5;
-      const angle = (side === 1 ? 38 + climb * 78 : 244 + climb * 78) * DEG2RAD;
-      position.set(Math.sin(angle) * 0.452, Math.cos(angle) * 0.452, 0.128);
+    for (let index = 0; index < wreathCount; index += 1) {
+      const side = index < wreathPerSide ? 1 : -1;
+      const climb = (index % wreathPerSide) / Math.max(1, wreathPerSide - 1);
+      const angle = (side === 1 ? 34 + climb * 82 : 248 + climb * 82) * DEG2RAD;
+      position.set(Math.sin(angle) * 0.438, Math.cos(angle) * 0.438, 0.128);
       euler.set(0, 0, angle + Math.PI / 2 + side * 0.3);
       quaternion.setFromEuler(euler);
-      scale.set(0.19, 0.26, 1);
+      // The leaves are largest where the branches leave the base and taper as
+      // they climb, so the wreath reads as a drawn sprig rather than a ring of
+      // copies.
+      const taper = 1 - climb * 0.34;
+      scale.set(0.17 * taper, 0.235 * taper, 1);
       matrix.compose(position, quaternion, scale);
       wreath.setMatrixAt(index, matrix);
     }
@@ -1804,46 +2142,41 @@ export async function createLuckyMeterScene({
   bowlGroup.scale.setScalar(1.12);
   root.add(bowlGroup);
 
-  // A single open shell, not a thick double wall: the liquid stays visible and
-  // the twelve radial segments read as cut crystal instead of frosted glass.
+  // A solid, thick-walled vessel rather than an open shell: one closed profile
+  // revolved once gives the outer wall, a rounded rim, the inner wall and the
+  // floor. Higher tiers spend the extra segments on the silhouette, and the
+  // low-segment profile is deliberately faceted so it reads as cut crystal.
   const bowlGlassMaterial = trackMaterial(
-    createCrystalMaterial(THREE, { facet: true, facets: 2.4, brightness: 1.08, bodyGradient: true }),
+    createCrystalMaterial(THREE, {
+      facet: true,
+      facets: constrained ? 1.8 : 2.4,
+      brightness: 1.08,
+      bodyGradient: true,
+      height: METER_LAYOUT.vessel.height,
+    }),
   );
   animatedMaterials.push(bowlGlassMaterial);
+  const bowlSegments = high ? 28 : constrained ? 12 : 20;
   const bowlGlassSource = trackGeometry(
     new THREE.LatheGeometry(
-      BOWL_PROFILE.map(([x, y]) => new THREE.Vector2(x, y)),
-      constrained ? 10 : 12,
+      BOWL_SHELL_PROFILE.map(([x, y]) => new THREE.Vector2(x, y)),
+      bowlSegments,
     ),
   );
-  // Per-triangle normals make the low-segment lathe read as cut facets even
-  // though the glass itself is almost clear.
+  // Per-triangle normals turn the lathe into glass plates that each catch the
+  // light on their own, which is what a cut crystal bowl actually does.
   const bowlFacetGeometry = trackGeometry(bowlGlassSource.toNonIndexed());
   bowlFacetGeometry.computeVertexNormals();
   const bowlGlass = new THREE.Mesh(bowlFacetGeometry, bowlGlassMaterial);
   bowlGlass.renderOrder = 2;
   bowlGroup.add(bowlGlass);
 
-  const bowlEdges = new THREE.LineSegments(
-    trackGeometry(new THREE.EdgesGeometry(bowlGlassSource, 24)),
-    trackMaterial(
-      new THREE.LineBasicMaterial({
-        color: 0xdff4ff,
-        transparent: true,
-        opacity: 0.55,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    ),
-  );
-  bowlEdges.renderOrder = 3;
-  bowlGroup.add(bowlEdges);
-
   // A crisp glass rim catches the light even when the body is almost
-  // transparent; with the facet edges it defines the crystal.
+  // transparent. There is deliberately no wireframe overlay: the facet normals
+  // and the cut lattice do that work without reading as an outline drawing.
   const bowlGlassRim = new THREE.Mesh(
     trackGeometry(
-      new THREE.TorusGeometry(METER_LAYOUT.vessel.radius - 0.008, 0.006, 6, high ? 72 : 40),
+      new THREE.TorusGeometry(METER_LAYOUT.vessel.radius + 0.001, 0.005, 6, high ? 72 : 40),
     ),
     trackMaterial(
       new THREE.MeshBasicMaterial({
@@ -1867,12 +2200,17 @@ export async function createLuckyMeterScene({
   animatedMaterials.push(bowlRimMaterial);
   const bowlRim = new THREE.Mesh(
     trackGeometry(
-      new THREE.TorusGeometry(METER_LAYOUT.vessel.radius - 0.004, 0.032, 10, high ? 72 : 40),
+      new THREE.TorusGeometry(
+        METER_LAYOUT.vessel.radius - BOWL_WALL / 2,
+        BOWL_WALL * 0.72,
+        12,
+        high ? 72 : 40,
+      ),
     ),
     bowlRimMaterial,
   );
   bowlRim.rotation.x = Math.PI / 2;
-  bowlRim.position.y = METER_LAYOUT.vessel.height;
+  bowlRim.position.y = METER_LAYOUT.vessel.height - 0.002;
   bowlRim.renderOrder = 4;
   bowlGroup.add(bowlRim);
 
@@ -2200,13 +2538,15 @@ export async function createLuckyMeterScene({
 
   const bannerTextMaterial = trackMaterial(
     new THREE.MeshBasicMaterial({
-      map: engraving('Lucky Meter', { width: 960, height: 200, fontSize: 112, spacing: 3 }),
+      // The plate is wide, so the lettering has to fill it: a small title in
+      // a large arch is what made the banner read as a printed sticker.
+      map: engraving('Lucky Meter', { width: 1024, height: 200, fontSize: 138, spacing: 2 }),
       transparent: true,
       depthWrite: false,
       toneMapped: false,
     }),
   );
-  const bannerText = new THREE.Mesh(trackGeometry(new THREE.PlaneGeometry(1.22, 0.31)), bannerTextMaterial);
+  const bannerText = new THREE.Mesh(trackGeometry(new THREE.PlaneGeometry(1.32, 0.33)), bannerTextMaterial);
   // In front of the raised enamel field (which reaches z ≈ 0.108 with its
   // bevel), so the arched lettering is never swallowed by the second layer.
   bannerText.position.set(0, -0.01, 0.132);
@@ -2534,13 +2874,15 @@ export async function createLuckyMeterScene({
   barGroup.add(barLabel);
 
   // ── Lucky Number inside the selected chamber ───────────────────────────
+  const numberCentreRadius =
+    (METER_LAYOUT.wheel.chamberInnerRadius + METER_LAYOUT.wheel.chamberOuterRadius) / 2;
   const numberCentre = {
     x:
       METER_LAYOUT.wheel.x +
-      0.79 * Math.sin((POINTER_ANGLE_DEGREES * Math.PI) / 180),
+      numberCentreRadius * Math.sin((POINTER_ANGLE_DEGREES * Math.PI) / 180),
     y:
       METER_LAYOUT.wheel.y +
-      0.79 * Math.cos((POINTER_ANGLE_DEGREES * Math.PI) / 180),
+      numberCentreRadius * Math.cos((POINTER_ANGLE_DEGREES * Math.PI) / 180),
   };
   // A world-space horizontal clip reveals the number from the top down as the
   // chamber drains, exactly as the liquid falls.
@@ -2805,6 +3147,7 @@ export async function createLuckyMeterScene({
       // it. Depth and gloss come from the material and its lighting, never from
       // shifting the hue, saturation or lightness of the visitor's colour.
       chamberFills[index].material.uniforms.uColor.value.set(colour.hex);
+      chamberFills[index].glassMaterial.uniforms.uColor.value.set(colour.hex);
     }
   }
 
@@ -3241,6 +3584,7 @@ export async function createLuckyMeterScene({
       for (const texture of engravingTextures) texture?.dispose?.();
       bowlShadowTexture?.dispose();
       liquidSheenTexture?.dispose();
+      wellTexture?.dispose();
       surface.dispose();
       materials.dispose();
       lights.dispose();

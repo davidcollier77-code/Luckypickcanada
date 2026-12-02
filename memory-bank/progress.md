@@ -1305,3 +1305,12 @@ This file is a concise record of meaningful completed work, not a chronological 
 - Merged `main` `6ae06342` (PR #2092) into the branch. Resolution: `.specify/feature.json` points back at `specs/249-transient-deploy-retry`, and the `memory-bank/activeContext.md`, `progress.md` and `techContext.md` conflicts keep both sides' sections. The retry patch itself needed no change.
 - Re-ran on the merged tree: `__tests__/deploy-workflow-retry.test.js` 12/12, Python checker suites 368 tests OK (the DevSkim suites left with #2092), full Vitest 121 files / 1,412 tests, `tsc --noEmit` exit 0, the workflow parses with 11 deploy steps and the extracted publish step still passes `bash -n`. The Next.js build was not re-run because no changed path can affect it.
 - Why it still matters: deploy runs 1424–1427 all succeeded after the transient 1423 failure, so this is defensive hardening for a proven three-second failure mode, not a fix for a current outage.
+
+### 2026-12-02 — Lucky Meter premium construction and reveal presentation (Spec 253)
+
+- Rebuilt the twelve-chamber wheel's dimensional construction: bevel-rounded liquid blocks with a separate per-cell glass shader, gaskets, raised gold frames, instanced plate/cup/frame/spoke geometry, a fuller laurel and an engraved well.
+- Rebuilt the crystal bowl as one closed thick-walled lathe with cut facets and a thicker polished rim; removed the wireframe edge overlay; the liquid body stays inside the inner wall.
+- The colour readout and announcements now use the readable colour name and season only, with a decorative chip; raw HEX is no longer visitor-facing. Selection, persistence and legacy stored values are unchanged.
+- Phones carry a larger, slightly lower stage; desktop, tablet, landscape and the finished three-column layout keep their composition.
+- Opening leaves assemble into a layered pile inside the existing hold and then lift on the existing wind; the Spark finale gained presentation-only sky lighting. No timing, audio, palette, renderer or quality-tier behaviour changed.
+- Verified: Python checker suites OK, `tsc` exit 0, Vitest 123 files / 1,432 tests, clean production build 426,176,512 bytes (406.44 MiB) including `public`, responsive-composition Playwright 8/8. The visual-coverage capture was not re-baselined (the meter has no screenshot baseline).
