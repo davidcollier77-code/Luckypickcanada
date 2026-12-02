@@ -107,6 +107,13 @@ for i in 1 2 3; do
 done
 ```
 
+The `--capture` PNGs are written to the ignored
+`test-results/lucky-meter-reveal-delivery/fade-visual/` directory rather than
+beside the JSON, because they are temporary capture evidence. Only
+`captures.json` is committed. The harness refuses a Git-tracked `--shot-dir`
+unless `--allow-tracked-target` is passed, so a routine capture run cannot add
+images to the feature record.
+
 `NODE_PATH` is required because the harness lives outside the repository root's
 module resolution path when run from a temporary working directory; running it
 from the repository root with the command above is equivalent.

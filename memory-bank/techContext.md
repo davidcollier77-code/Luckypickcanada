@@ -17,7 +17,7 @@
 - **Browser:** Playwright Test with Chromium projects desktop, mobile-390 and mobile-412.
 - **Accessibility:** @axe-core/playwright is integrated into the existing mobile accessibility suite for the documented routes.
 - **Visual baselines:** Exactly three committed homepage baselines: desktop, mobile-390 and mobile-412 under tests/visual/__screenshots__/. They are not the same as opt-in evidence captures.
-- **Capture policy:** CI screenshots, traces and videos are failure diagnostics uploaded as temporary workflow artifacts. Opt-in/manual screenshots are not production assets. Generated captures belong in ignored test-results/; curated evidence retained under artifacts/ must be intentional and referenced by its feature evidence record.
+- **Capture policy:** CI screenshots, traces and videos are failure diagnostics uploaded as temporary workflow artifacts. Opt-in/manual screenshots are not production assets. Generated captures default to ignored destinations (`test-results/`, and `artifacts/` rasters); curated images are retained only under `specs/<feature>/evidence/` where the feature record references them.
 - **Visual QA:** The classifier determines whether browser checks apply; unknown or unclassified paths fail closed and keep Visual QA required. The Playwright tests and their three projects remain enabled.
 
 ## Architecture and data boundaries
@@ -40,6 +40,8 @@
 ## Repository evidence retention
 
 - Keep committed images when they are public application assets, approved visual baselines or curated screenshots explicitly used by a Spec Kit evidence record.
-- Generated raster captures under artifacts/ are ignored for new files. Manual or opt-in captures and reports that are not part of a feature's retained evidence should be written under ignored test-results/.
+- Ignored generated-capture destinations are `test-results/`, `playwright-report/`, `blob-report/`, rasters under `artifacts/`, and browser captures dropped at the repository root. The `artifacts/` tree itself no longer exists; curated evidence now lives in `specs/<feature>/evidence/`.
+- Capture harnesses default into ignored paths, and a harness refuses a Git-tracked screenshot directory unless permanent evidence is explicitly requested. Repeated captures overwrite their previous output when historical retention is not required.
 - Retain capture scripts, useful JSON performance measurements and concise evidence summaries; do not keep repeated intermediate frames merely because a capture script generated them.
+- Accumulation is assessed whenever the Memory Bank or a Spec Kit evidence collection is touched, per the shared accumulation-awareness requirement being added to `AGENTS.md` in its dedicated governance pull request: measure image and binary counts, duplication, obsolete evidence and stale references, and clean up only what is demonstrably redundant.
 - Deleting a file from the current tree does not remove its older Git objects. Repository history size must be assessed separately from current-tree file size.

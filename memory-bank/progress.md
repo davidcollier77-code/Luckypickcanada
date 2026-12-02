@@ -2,6 +2,13 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-02 — Repository history clearance and accumulation prevention
+
+- Cleared repository history to a single root commit after the generated-screenshot cleanup. The remote `main` is that root commit, byte-identical to the intended tree, and no longer carries any `artifacts/` capture in its ancestry.
+- Made the durable decision that temporary captures are produced by a harness into ignored storage or CI artifacts, never into the repository: the fade benchmark defaults to `test-results/`, and a Git-tracked capture directory must now be requested explicitly with `--allow-tracked-target`.
+- Repaired the artifact-retention regression test, which the evidence cleanup had left asserting deleted `artifacts/` paths, and covered the Playwright report directories and repository-root browser captures with ignore rules.
+- Prepared accumulation awareness as a shared ChatGPT/Freebuff requirement — any task that touches the Memory Bank or a Spec Kit evidence collection measures what has accumulated and cleans up only what is demonstrably redundant, obsolete or unreferenced — for delivery in a dedicated governance pull request, because `AGENTS.md` may change only in one. Pending owner authorization.
+
 ## 2026-12-02 — Lucky Meter premium construction and seasonal presentation
 
 - Completed the dimensional twelve-chamber wheel, thick-walled crystal bowl, raised gold detailing and layered arrival-leaf presentation while retaining the established reveal flow.
