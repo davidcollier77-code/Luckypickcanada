@@ -1759,7 +1759,7 @@ Link makes a best effort to return the phone number registered to the wallet, bu
     - `applePay`
       Specify Apple Pay specific options. These are passed through to the Apple Pay API.
       - `recurringPaymentRequest`
-        Specify a request to set up a recurring payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
+        Specify a recurring payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `regularBilling`
@@ -1778,7 +1778,7 @@ Link makes a best effort to return the phone number registered to the wallet, bu
           - `recurringPaymentIntervalCount`
         - `billingAgreement`
       - `deferredPaymentRequest`
-        Specify a request to set up a deferred payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
+        Specify a deferred payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `deferredBilling`
@@ -1795,7 +1795,7 @@ Link makes a best effort to return the phone number registered to the wallet, bu
 
 These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) timezones such as `America/Los_Angeles`, `Europe/Dublin`, and `Asia/Singapore`.
       - `automaticReloadPaymentRequest`
-        Specify a request to set up an automatic reload payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
+        Specify an automatic reload payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `automaticReloadBilling`
@@ -1884,7 +1884,7 @@ You can specify which countries are allowed for shipping in the Express Checkout
     - `applePay`
       Specify Apple Pay specific options. These are passed through to the Apple Pay API.
       - `recurringPaymentRequest`
-        Specify a request to set up a recurring payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
+        Specify a recurring payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `regularBilling`
@@ -1903,7 +1903,7 @@ You can specify which countries are allowed for shipping in the Express Checkout
           - `recurringPaymentIntervalCount`
         - `billingAgreement`
       - `deferredPaymentRequest`
-        Specify a request to set up a deferred payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
+        Specify a deferred payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `deferredBilling`
@@ -1920,7 +1920,7 @@ You can specify which countries are allowed for shipping in the Express Checkout
 
 These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) timezones such as `America/Los_Angeles`, `Europe/Dublin`, and `Asia/Singapore`.
       - `automaticReloadPaymentRequest`
-        Specify a request to set up an automatic reload payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
+        Specify an automatic reload payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `automaticReloadBilling`
@@ -2163,7 +2163,7 @@ You can specify which countries are allowed for shipping in the Express Checkout
       - `applePay`
         Specify Apple Pay specific options. These are passed through to the Apple Pay API.
         - `recurringPaymentRequest`
-          Specify a request to set up a recurring payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
+          Specify a recurring payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
           - `paymentDescription`
           - `managementURL`
           - `regularBilling`
@@ -2182,7 +2182,7 @@ You can specify which countries are allowed for shipping in the Express Checkout
             - `recurringPaymentIntervalCount`
           - `billingAgreement`
         - `deferredPaymentRequest`
-          Specify a request to set up a deferred payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
+          Specify a deferred payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
           - `paymentDescription`
           - `managementURL`
           - `deferredBilling`
@@ -2199,7 +2199,7 @@ You can specify which countries are allowed for shipping in the Express Checkout
 
 These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) timezones such as `America/Los_Angeles`, `Europe/Dublin`, and `Asia/Singapore`.
         - `automaticReloadPaymentRequest`
-          Specify a request to set up an automatic reload payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
+          Specify an automatic reload payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
           - `paymentDescription`
           - `managementURL`
           - `automaticReloadBilling`
@@ -2449,7 +2449,7 @@ with the following properties:
       - `applePay`
         Specify Apple Pay specific options. These are passed through to the Apple Pay API.
         - `recurringPaymentRequest`
-          Specify a request to set up a recurring payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
+          Specify a recurring payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
           - `paymentDescription`
           - `managementURL`
           - `regularBilling`
@@ -2466,8 +2466,24 @@ with the following properties:
             - `recurringPaymentEndDate`
             - `recurringPaymentIntervalUnit`
             - `recurringPaymentIntervalCount`
+        - `deferredPaymentRequest`
+          Specify a deferred payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
+          - `paymentDescription`
+          - `managementURL`
+          - `deferredBilling`
+            - `amount`
+            - `amountType`
+              Indicates whether the billing amount is known at request time. When set to 'final', the Apple Pay payment sheet shows the configured amount.
+            - `label`
+            - `deferredPaymentDate`
+          - `freeCancellationDate`
+            If set, you must also supply a freeCancellationDateTimeZone.
+          - `freeCancellationDateTimeZone`
+            If set, you must also supply a freeCancellationDate.
+
+These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) timezones such as `America/Los_Angeles`, `Europe/Dublin`, and `Asia/Singapore`.
         - `automaticReloadPaymentRequest`
-          Specify a request to set up an automatic reload payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
+          Specify an automatic reload payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
           - `paymentDescription`
           - `managementURL`
           - `automaticReloadBilling`
@@ -2550,7 +2566,7 @@ with the following properties:
       - `applePay`
         Specify Apple Pay specific options. These are passed through to the Apple Pay API.
         - `recurringPaymentRequest`
-          Specify a request to set up a recurring payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
+          Specify a recurring payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
           - `paymentDescription`
           - `managementURL`
           - `regularBilling`
@@ -2567,8 +2583,24 @@ with the following properties:
             - `recurringPaymentEndDate`
             - `recurringPaymentIntervalUnit`
             - `recurringPaymentIntervalCount`
+        - `deferredPaymentRequest`
+          Specify a deferred payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
+          - `paymentDescription`
+          - `managementURL`
+          - `deferredBilling`
+            - `amount`
+            - `amountType`
+              Indicates whether the billing amount is known at request time. When set to 'final', the Apple Pay payment sheet shows the configured amount.
+            - `label`
+            - `deferredPaymentDate`
+          - `freeCancellationDate`
+            If set, you must also supply a freeCancellationDateTimeZone.
+          - `freeCancellationDateTimeZone`
+            If set, you must also supply a freeCancellationDate.
+
+These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) timezones such as `America/Los_Angeles`, `Europe/Dublin`, and `Asia/Singapore`.
         - `automaticReloadPaymentRequest`
-          Specify a request to set up an automatic reload payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
+          Specify an automatic reload payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
           - `paymentDescription`
           - `managementURL`
           - `automaticReloadBilling`
@@ -4108,12 +4140,11 @@ every 3 months.
 bills the quantity set when adding it to a subscription.
 `metered` aggregates the total usage based on usage records.
     - `adjustableQuantity`
-      Configuration for this item's quantity to be adjusted by the
-customer during checkout.
+      Configuration for the customer to adjust this item's quantity during Checkout. This value is `null` when the customer can't adjust the quantity.
       - `maximum`
-        The maximum quantity the customer can purchase for the Checkout Session.
+        The maximum quantity the customer can purchase.
       - `minimum`
-        The minimum quantity the customer can purchase for the Checkout Session.
+        The minimum quantity the customer can purchase.
 
 - `livemode`
   Has the value `true` if the object exists in live mode or the value `false` if the object exists in a sandbox.
@@ -5776,12 +5807,11 @@ every 3 months.
 bills the quantity set when adding it to a subscription.
 `metered` aggregates the total usage based on usage records.
     - `adjustableQuantity`
-      Configuration for this item's quantity to be adjusted by the
-customer during checkout.
+      Configuration for the customer to adjust this item's quantity during Checkout. This value is `null` when the customer can't adjust the quantity.
       - `maximum`
-        The maximum quantity the customer can purchase for the Checkout Session.
+        The maximum quantity the customer can purchase.
       - `minimum`
-        The minimum quantity the customer can purchase for the Checkout Session.
+        The minimum quantity the customer can purchase.
 
 - `livemode`
   Has the value `true` if the object exists in live mode or the value `false` if the object exists in a sandbox.
@@ -6361,12 +6391,11 @@ every 3 months.
 bills the quantity set when adding it to a subscription.
 `metered` aggregates the total usage based on usage records.
     - `adjustableQuantity`
-      Configuration for this item's quantity to be adjusted by the
-customer during checkout.
+      Configuration for the customer to adjust this item's quantity during Checkout. This value is `null` when the customer can't adjust the quantity.
       - `maximum`
-        The maximum quantity the customer can purchase for the Checkout Session.
+        The maximum quantity the customer can purchase.
       - `minimum`
-        The minimum quantity the customer can purchase for the Checkout Session.
+        The minimum quantity the customer can purchase.
 
 - `livemode`
   Has the value `true` if the object exists in live mode or the value `false` if the object exists in a sandbox.
@@ -8015,12 +8044,11 @@ every 3 months.
 bills the quantity set when adding it to a subscription.
 `metered` aggregates the total usage based on usage records.
     - `adjustableQuantity`
-      Configuration for this item's quantity to be adjusted by the
-customer during checkout.
+      Configuration for the customer to adjust this item's quantity during Checkout. This value is `null` when the customer can't adjust the quantity.
       - `maximum`
-        The maximum quantity the customer can purchase for the Checkout Session.
+        The maximum quantity the customer can purchase.
       - `minimum`
-        The minimum quantity the customer can purchase for the Checkout Session.
+        The minimum quantity the customer can purchase.
 
 - `livemode`
   Has the value `true` if the object exists in live mode or the value `false` if the object exists in a sandbox.
@@ -8600,12 +8628,11 @@ every 3 months.
 bills the quantity set when adding it to a subscription.
 `metered` aggregates the total usage based on usage records.
     - `adjustableQuantity`
-      Configuration for this item's quantity to be adjusted by the
-customer during checkout.
+      Configuration for the customer to adjust this item's quantity during Checkout. This value is `null` when the customer can't adjust the quantity.
       - `maximum`
-        The maximum quantity the customer can purchase for the Checkout Session.
+        The maximum quantity the customer can purchase.
       - `minimum`
-        The minimum quantity the customer can purchase for the Checkout Session.
+        The minimum quantity the customer can purchase.
 
 - `livemode`
   Has the value `true` if the object exists in live mode or the value `false` if the object exists in a sandbox.
@@ -9758,12 +9785,12 @@ The `useStripe` hook returns the initialized [Stripe.js](https://docs.stripe.com
 Use it to [confirm payments](https://docs.stripe.com/js/payment_intents/confirm_payment.md) and call other Stripe.js methods from inside
 your React components.
 
-If you need to access the Stripe object from a class component, use [ElementsConsumer](https://docs.stripe.com/react_stripe_js/elements/elements_consumer.md) instead.
+If you need to access the Stripe object from a class component, use [ElementsConsumer](https://docs.stripe.com/js/react_stripe_js/elements/elements_consumer.md) instead.
 
 ### Return value
 
 - `result`
-  Returns the `Stripe` instance configured on the [provider](https://docs.stripe.com/js/elements/elements_provider.md), or `null` while it is still loading.
+  Returns the `Stripe` instance configured on the [provider](https://docs.stripe.com/js/react_stripe_js/elements/elements_provider.md), or `null` while it is still loading.
 
 ### Example
 
@@ -9776,7 +9803,7 @@ Call useStripe
 To safely pass the payment information collected by the Payment Element to the Stripe API,
 access the `Elements` instance so that you can use it with `stripe.confirmPayment`.
 
-If you need to access an Element from a class component, use [ElementsConsumer](https://docs.stripe.com/react_stripe_js/elements/elements_consumer.md) instead.
+If you need to access an Element from a class component, use [ElementsConsumer](https://docs.stripe.com/js/react_stripe_js/elements/elements_consumer.md) instead.
 
 ### Return value
 
@@ -9791,7 +9818,7 @@ Call useElements
 
 ## ElementsConsumer
 
-`ElementsConsumer` exposes the same `Stripe` and `Elements` instances as the [hooks](https://docs.stripe.com/js/elements/use_stripe.md), but uses a render
+`ElementsConsumer` exposes the same `Stripe` and `Elements` instances as the [hooks](https://docs.stripe.com/js/react_stripe_js/elements/use_stripe.md), but uses a render
 prop instead of React hooks. This is useful when building class components or when you prefer the
 render-prop pattern.
 
@@ -10133,7 +10160,7 @@ You can specify which countries are allowed for shipping in the Express Checkout
     - `applePay`
       Specify Apple Pay specific options. These are passed through to the Apple Pay API.
       - `recurringPaymentRequest`
-        Specify a request to set up a recurring payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
+        Specify a recurring payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `regularBilling`
@@ -10152,7 +10179,7 @@ You can specify which countries are allowed for shipping in the Express Checkout
           - `recurringPaymentIntervalCount`
         - `billingAgreement`
       - `deferredPaymentRequest`
-        Specify a request to set up a deferred payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
+        Specify a deferred payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `deferredBilling`
@@ -10169,7 +10196,7 @@ You can specify which countries are allowed for shipping in the Express Checkout
 
 These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) timezones such as `America/Los_Angeles`, `Europe/Dublin`, and `Asia/Singapore`.
       - `automaticReloadPaymentRequest`
-        Specify a request to set up an automatic reload payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
+        Specify an automatic reload payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `automaticReloadBilling`
@@ -16024,7 +16051,7 @@ Use this option to disable Apple Pay, Google Pay, Link (also known as Onelink in
     - `applePay`
       Specify Apple Pay specific options. These are passed through to the Apple Pay API.
       - `recurringPaymentRequest`
-        Specify a request to set up a recurring payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
+        Specify a recurring payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `regularBilling`
@@ -16043,7 +16070,7 @@ Use this option to disable Apple Pay, Google Pay, Link (also known as Onelink in
           - `recurringPaymentIntervalCount`
         - `billingAgreement`
       - `deferredPaymentRequest`
-        Specify a request to set up a deferred payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
+        Specify a deferred payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `deferredBilling`
@@ -16060,7 +16087,7 @@ Use this option to disable Apple Pay, Google Pay, Link (also known as Onelink in
 
 These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) timezones such as `America/Los_Angeles`, `Europe/Dublin`, and `Asia/Singapore`.
       - `automaticReloadPaymentRequest`
-        Specify a request to set up an automatic reload payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
+        Specify an automatic reload payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `automaticReloadBilling`
@@ -16162,7 +16189,7 @@ The first shipping option listed appears in the browser payment interface as the
     - `applePay`
       Specify Apple Pay specific options. These are passed through to the Apple Pay API.
       - `recurringPaymentRequest`
-        Specify a request to set up a recurring payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
+        Specify a recurring payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `regularBilling`
@@ -16181,7 +16208,7 @@ The first shipping option listed appears in the browser payment interface as the
           - `recurringPaymentIntervalCount`
         - `billingAgreement`
       - `deferredPaymentRequest`
-        Specify a request to set up a deferred payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
+        Specify a deferred payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `deferredBilling`
@@ -16198,7 +16225,7 @@ The first shipping option listed appears in the browser payment interface as the
 
 These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) timezones such as `America/Los_Angeles`, `Europe/Dublin`, and `Asia/Singapore`.
       - `automaticReloadPaymentRequest`
-        Specify a request to set up an automatic reload payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
+        Specify an automatic reload payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
         - `paymentDescription`
         - `managementURL`
         - `automaticReloadBilling`
@@ -16905,7 +16932,7 @@ The first shipping option listed appears in the browser payment interface as the
 - `applePay`
   Specify Apple Pay specific options. These are passed through to the Apple Pay API.
     - `recurringPaymentRequest`
-      Specify a request to set up a recurring payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
+      Specify a recurring payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayrecurringpaymentrequest) for more details.
       - `paymentDescription`
       - `managementURL`
       - `regularBilling`
@@ -16922,8 +16949,24 @@ The first shipping option listed appears in the browser payment interface as the
         - `recurringPaymentEndDate`
         - `recurringPaymentIntervalUnit`
         - `recurringPaymentIntervalCount`
+    - `deferredPaymentRequest`
+      Specify a deferred payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepaydeferredpaymentrequest) for more details.
+      - `paymentDescription`
+      - `managementURL`
+      - `deferredBilling`
+        - `amount`
+        - `amountType`
+          Indicates whether the billing amount is known at request time. When set to 'final', the Apple Pay payment sheet shows the configured amount.
+        - `label`
+        - `deferredPaymentDate`
+      - `freeCancellationDate`
+        If set, you must also supply a freeCancellationDateTimeZone.
+      - `freeCancellationDateTimeZone`
+        If set, you must also supply a freeCancellationDate.
+
+These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) timezones such as `America/Los_Angeles`, `Europe/Dublin`, and `Asia/Singapore`.
     - `automaticReloadPaymentRequest`
-      Specify a request to set up an automatic reload payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
+      Specify an automatic reload payment request. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
       - `paymentDescription`
       - `managementURL`
       - `automaticReloadBilling`
