@@ -106,6 +106,18 @@ that each of those specs reads no viewport.
 - **FR-008**: A regression test MUST fail if the report's wait becomes shorter than the slowest check, or if the
   scoped spec list stops matching the evidence that justifies it.
 
+- **FR-009**: A browser spec MUST load a route through the shared `visitRoute` helper in
+  `tests/visual/helpers/navigation.ts`, which repeats the document load once when the dev server's Fast Refresh
+  reload aborts the navigation with `net::ERR_ABORTED`. The race is absorbed by the loader, never by dropping an
+  assertion.
+- **FR-010**: The skip-link check MUST read the link's settled position from animation frames — waiting for the
+  element's own animation list to report nothing running *and* for its rectangle to hold still across consecutive
+  frames — because a transition that has been created but not yet started does not move the element at all.
+- **FR-011**: Both repairs MUST change how a reading is taken, not what is required: the focused link, its fully
+  in-viewport visible placement, the focus hand-off to `main#main-content`, retries, workers, projects and every
+  committed baseline stay exactly as they are.
+- **FR-012**: After both repairs a Visual QA run MUST report no test that passed only on retry.
+
 ## Success Criteria *(mandatory)*
 
 - **SC-001**: Planner output shows the heaviest spec at or below half of a shard's estimate, with sums within 1.1×.

@@ -51,6 +51,9 @@ the Memory Bank.
 | Estimated weights for the split files | Per-file timings arrive only from a run's `timings.json`. The three estimates sum to the measured 1 092 610 ms exactly, and the plan records that they must be refreshed. |
 | 1560 s, not "20 minutes" | 1500 s (shard bound) + 15 s poll + margin; the checker test derives the shard bound from `visual-qa.yml`, so a future shard-timeout change fails the test instead of silently re-introducing the race. |
 
+| Frames, not a wall clock, for the skip-link settle | The failing reading was `onScreen: false, running: true` with the link visible moments later: the transition had been created but not started, so the element sat at its off-screen start position and a wall-clock poll had nothing to observe. Waiting on `requestAnimationFrame` both advances and observes the transition, and requiring *both* an empty running list and a rectangle that holds still separates "pending" from "finished". |
+| One shared route loader | The same `net::ERR_ABORTED` tolerance already lived inside `mobile-accessibility.spec.ts`; moving it to `tests/visual/helpers/navigation.ts` lets the homepage spec reuse it instead of copying the comment and the retry into a second file. |
+
 ## Phase Plan
 
 - **Phase 1 — Report settlement.** Workflow wait and job budget; checker regression test; run the Python checker
@@ -59,6 +62,8 @@ the Memory Bank.
   Vitest and `tsc --noEmit`.
 - **Phase 3 — Project scoping.** Config list plus the new regression assertions; re-run the focused suites.
 - **Phase 4 — Verification and handoff.** `./freebuff-verify.sh`, build-size measurement, PR body, non-draft PR.
+- **Phase 5 — Retry-only test repairs.** Shared route loader; frame-driven skip-link settle; re-run both affected
+  suites on every available project.
 
 ## Complexity Tracking
 

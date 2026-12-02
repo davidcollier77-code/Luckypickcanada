@@ -73,6 +73,24 @@ suites in `__tests__/playwright-smart-scheduling.test.js`, and the scoping regre
 - [X] T053 Re-measure the six desktop-only weights from run 46747551769 (57 200 / 15 300 / 21 000 / 20 800 /
       65 000 / 7 400 ms) and make the homepage CTA snapshot poll until all eight report the committed treatment.
 
+## Phase 7: The last two retry-only visual tests (owner follow-up)
+
+- [X] T060 Trace both retry-only passes from the Playwright reports uploaded by run 46769833114: shard 1's
+      `skip link is keyboard-visible …` (desktop) expired its 15 s settle poll while the renderer had produced no
+      frames for the transition to start on, and shard 2's `shared sky backdrop remains styled …` (desktop) died on
+      `page.goto('/map')` with `net::ERR_ABORTED` when the dev server's Fast Refresh reload superseded the
+      navigation.
+- [X] T061 Move the documented `net::ERR_ABORTED` tolerance into `tests/visual/helpers/navigation.ts` as
+      `visitRoute`, and use it for every route load in `mobile-accessibility.spec.ts` and in the homepage spec's
+      three-route loop, so a spec cannot re-introduce the race with a bare `page.goto`.
+- [X] T062 Drive the skip-link settle reading with `requestAnimationFrame`: wait until the element's own animation
+      list reports nothing running *and* its rectangle holds still across consecutive frames. A pending transition
+      does not move the element at all, so geometry alone cannot tell "not started" from "finished". The three
+      assertions are unchanged.
+- [X] T063 Re-run both affected suites on this image: `mobile-accessibility.spec.ts` 11 passed / 1 mobile-only skip
+      on `desktop` and 12/12 on `mobile-390`; `homepage.spec.ts` 8 passed / 1 mobile-only skip on `desktop`;
+      `tsc --noEmit` 0. `mobile-412` was not run locally and is left to the Visual QA shards.
+
 ## Follow-ups (out of this scope)
 
 - Consider scoping `lucky-meter-responsive-composition.spec.ts` to the desktop project: every test there calls
