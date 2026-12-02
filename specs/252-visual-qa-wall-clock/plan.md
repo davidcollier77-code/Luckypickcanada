@@ -66,7 +66,9 @@ the Memory Bank.
   suites on every available project.
 - **Phase 6 — Dev-server reload class.** A `globalSetup` that compiles the discovered static route graph through an
   API request context before the first page opens, so `next dev` has no first compile left to reload a page for;
-  route discovery and its drift test live next to the browser helpers.
+  route discovery and its drift test live next to the browser helpers. Warming was then measured to be insufficient
+  (a server action compiled on first use reloads pages too), so CI serves the production build with `next start`
+  after a build step in both browser jobs; local runs keep `next dev`.
 
 ## Complexity Tracking
 

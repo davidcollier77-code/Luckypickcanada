@@ -118,8 +118,19 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `pnpm dev --hostname 127.0.0.1 --port ${PORT}`,
-    url: `http://127.0.0.1:${PORT}`,
+    // CI serves the production build; only local runs use `next dev`. The dev
+    // server compiles a route on its first request and pushes a Fast Refresh
+    // reload to every connected page while it does. With two workers that reload
+    // lands in the other worker's page and destroys its execution context, which
+    // is what produced retry-only passes on three unrelated spec files. Warming
+    // the route graph (tests/visual/global-setup.ts) removes the first-request
+    // compile, but a server action compiled on first use still reloads connected
+    // pages, so CI runs the same build the site deploys. `next dev` stays the
+    // local default because it starts in a second instead of a build.
+    command: process.env.CI
+      ? `pnpm start --hostname 127.0.0.1 --port ${PORT}`
+      : `pnpm dev --hostname 127.0.0.1 --port ${PORT}`,
+    url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

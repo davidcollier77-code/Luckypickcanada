@@ -116,6 +116,17 @@ suites in `__tests__/playwright-smart-scheduling.test.js`, and the scoping regre
       `homepage.spec.ts` ran 57 passed / 6 skipped with `retries: 0`; the warmer compiled all 13 routes first
       (35 s including the spec).
 - [X] T076 Confirm on the Visual QA run for the new head that no job records a retry-only pass.
+- [X] T077 Measured on run 46822787871 (`b1d4bf1e`) that warming alone is not enough: shard 2's first attempt on
+      `crystal-ball-daily-limit` still failed with `Execution context was destroyed, most likely because of a
+      navigation`, and its retry then failed a real assertion (countdown drift 2.666 s against `<= 2`). A server action
+      compiled on first use reloads connected pages exactly like a first-request page compile, so the CI server, not
+      the warmer, has to change.
+- [X] T078 Run the suite against the production build: `webServer` starts `pnpm start` when `CI` is set and keeps
+      `next dev` locally, and both browser jobs build the app before testing. Validated locally against
+      `next start`: the committed homepage baseline matched unchanged, the countdown case passed, and every warmed
+      route answered in 7-24 ms because there is nothing left to compile.
+- [X] T079 Confirm on the Visual QA run for the new head that all three jobs succeed and no job records a retry-only
+      pass.
 
 ## Follow-ups (out of this scope)
 

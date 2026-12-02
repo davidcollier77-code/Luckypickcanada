@@ -353,6 +353,16 @@ jobs:
           fi
           echo "Committed visual baselines: $snapshot_count PNG files."
 
+      # The browser suite runs against the production build, not `next dev`.
+      # The dev server reloads every connected page while it compiles a route
+      # on first request, which destroyed the other worker's execution context
+      # and made unrelated specs pass only on retry; a server action compiled
+      # on first use reloads pages the same way, so warming the route graph
+      # alone did not remove the class. This is the same build `next start`
+      # serves and the OpenNext validation measures.
+      - name: Build the app for the browser suite
+        run: pnpm run build
+
       - name: Run visual regression tests (shard ${{ matrix.shard }} of 2)
         env:
           # The json reporter writes the per-spec timings summarized below. The
@@ -453,6 +463,11 @@ jobs:
             exit 1
           fi
           echo "Committed visual baselines: $snapshot_count PNG files."
+
+      # Same production build as the shards: the dev server's first-request
+      # compile and its Fast Refresh reloads are the class this removes.
+      - name: Build the app for the browser suite
+        run: pnpm run build
 
       # One worker on four CPUs: the three projects of this file run in
       # sequence, so every animation assertion gets the whole runner.

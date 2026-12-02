@@ -127,6 +127,11 @@ that each of those specs reads no viewport.
   MUST report the abort that led to it and keep the original error as the cause; no error may be swallowed.
 - **FR-015**: The skip-link settle MUST be bounded by Playwright rather than by a deadline computed inside the page,
   so a starved or destroyed renderer fails with a named assertion instead of hanging inside an `evaluate` call.
+- **FR-016**: In CI the browser suite MUST run against the production build (`pnpm build` followed by `next start`)
+  rather than `next dev`. Warming the route graph was measured to be insufficient: on head `b1d4bf1e` shard 2 still
+  lost an execution context, because a server action compiled on first use reloads connected pages the same way a
+  first-request page compile does. The warmer stays as a preflight and as the local-dev fix; local runs keep
+  `next dev` for its one-second start.
 
 ## Success Criteria *(mandatory)*
 
