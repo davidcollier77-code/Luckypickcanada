@@ -44,11 +44,12 @@ describe('compact single-source agent governance', () => {
     const agents = readAgents();
     const lines = agents.split(/\r?\n/).length;
 
-    // The budget keeps AGENTS.md a compact single source. It moved from 200 to
-    // 215 when the shared accumulation-awareness section was added: that section
-    // is required for both agents and cannot be compressed further without
-    // losing the preservation rules it carries.
-    expect(lines).toBeLessThanOrEqual(215);
+    // The budget keeps AGENTS.md a compact single source. The shared
+    // accumulation-awareness section added 11 lines, taking the document from 196
+    // to 207, so the ceiling is the measured head rather than slack above it: any
+    // further growth has to be a deliberate edit of this number with a recorded
+    // reason, never an accidental one.
+    expect(lines).toBeLessThanOrEqual(207);
     expect(agents).toContain('Read this entire document before any repository work.');
     expect(agents).toContain('ChatGPT follows 🟢 and 🟣 sections. Freebuff follows 🟢 and 🔵 sections.');
     expect(agents).toContain('A section inherits its parent\'s classification unless explicitly reclassified.');
@@ -89,10 +90,9 @@ describe('compact single-source agent governance', () => {
     expect(sharedEnd).toBeGreaterThan(sharedStart);
     expect(accumulationStart).toBeGreaterThan(sharedStart);
     expect(accumulationStart).toBeLessThan(sharedEnd);
-    const accumulation = agents.slice(
-      accumulationStart,
-      agents.indexOf('### Pull-request requirements', accumulationStart),
-    );
+    const accumulationEnd = agents.indexOf('### Pull-request requirements', accumulationStart);
+    expect(accumulationEnd).toBeGreaterThan(accumulationStart);
+    const accumulation = agents.slice(accumulationStart, accumulationEnd);
     expect(accumulation).toContain('[BOTH — CHATGPT AND FREEBUFF]');
     expect(accumulation).toContain('Measure it from the repository; never rely on a remembered or previously written count.');
     expect(accumulation).toContain('never substitute an arbitrary byte or line cap for that assessment');

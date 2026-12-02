@@ -85,14 +85,14 @@ permanent evidence.
 - **FR-004**: It MUST require acting early, within the task that touches the collection.
 - **FR-005**: It MUST preserve essential reference images, production artwork, approved baselines, durable decisions, implementation context and history, and forbid deletion for size alone or substitution of an arbitrary cap.
 - **FR-006**: It MUST place temporary captures in ignored storage or CI artifacts, require overwrite-on-repeat when history is not needed, and require justification plus a citing document for permanent evidence.
-- **FR-007**: It MUST require reporting the assessment and cleanup, and flagging broader cleanup for separate authorization without opening a separate task.
+- **FR-007**: It MUST require reporting the assessment and cleanup, and flagging broader cleanup for separate authorization without opening a separate task unless the owner directs one.
 - **FR-008**: It MUST record that removing a file from the tree does not remove its Git objects.
 - **FR-009**: `__tests__/agent-governance-single-source.test.js` MUST assert the section's placement, label and clauses, and the compact-document budget must accommodate it.
 
 ## Success Criteria *(mandatory)*
 
 - **SC-001**: The governance test asserts the section is inside the 🟢 block and not inside either agent's operating section.
-- **SC-002**: `AGENTS.md` stays within its documented compact budget (215 lines at this revision).
+- **SC-002**: `AGENTS.md` stays within its documented compact budget (207 lines at this revision: the 196-line base plus the 11 lines this section adds).
 - **SC-003**: No requirement in the new section contradicts the existing "no arbitrary byte or line limits" rule.
 - **SC-004**: The full unit suite passes, including the extended governance test.
 

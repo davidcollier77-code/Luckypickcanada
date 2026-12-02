@@ -6,9 +6,9 @@
 
 Add one 🟢 `[BOTH — CHATGPT AND FREEBUFF]` subsection to `AGENTS.md` immediately after
 the Memory Bank maintenance section, and extend the governance test to anchor its
-placement and clauses. Raise that test's line budget from 200 to 215 with the reason
-recorded, because the section cannot be compressed further without losing the
-preservation rules it exists to carry.
+placement and clauses. Raise that test's line budget from 200 to the measured 207 with
+the arithmetic recorded, because the section adds 11 lines to the 196-line document and
+cannot be compressed further without losing the preservation rules it exists to carry.
 
 ## Technical Context
 
@@ -48,4 +48,4 @@ None. The change is documentation plus assertions.
 | --- | --- |
 | The section is edited into one agent's block later | The test asserts it lies between the 🟢 and 🔵 headings |
 | "Act early" is read as licence for unsolicited deletion | The preservation list, the no-cap clause and the separate-authorization clause are asserted |
-| The document grows unbounded | The compact budget is asserted at 215 lines with the reason recorded |
+| The document grows unbounded | The compact budget is asserted at the measured 207 lines with the arithmetic recorded |

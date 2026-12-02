@@ -13,11 +13,12 @@
 ## Phase 2: Anchoring
 
 - [x] T004 Assert in `__tests__/agent-governance-single-source.test.js` that the section lies between the 🟢 and 🔵 headings and carries the `[BOTH — CHATGPT AND FREEBUFF]` label.
-- [x] T005 Assert the section's clauses: measurement from the repository, no arbitrary cap, temporary captures ignored or CI-only, overwrite-on-repeat, approved baselines preserved, separate authorization, no separate task.
-- [x] T006 Raise the compact-document budget from 200 to 215 lines with the reason recorded in the test.
+- [x] T005 Assert the section's clauses: measurement from the repository, no arbitrary cap, temporary captures ignored or CI-only, overwrite-on-repeat, approved baselines preserved, separate authorization, and no separate task without owner direction.
+- [x] T006 Raise the compact-document budget from 200 to 207 lines — the measured head — with the arithmetic recorded in the test.
 
 ## Phase 3: Verification
 
 - [x] T007 Run the governance test and the full unit suite.
 - [x] T008 Run `.github/scripts/agents_md_protection.py` against this change set and confirm `dedicated`.
 - [ ] T009 PR-triggered checks (Protected File Authorization, consolidated report) — PENDING, run after PR creation.
+- [x] T010 Review-driven repair after the first report: align the separate-task clause with the Memory Bank wording (a separate task only when the owner directs one), guard the section end index before slicing, and record the measured 207-line budget with its arithmetic.
