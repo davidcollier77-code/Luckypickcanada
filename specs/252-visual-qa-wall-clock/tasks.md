@@ -90,6 +90,11 @@ suites in `__tests__/playwright-smart-scheduling.test.js`, and the scoping regre
 - [X] T063 Re-run both affected suites on this image: `mobile-accessibility.spec.ts` 11 passed / 1 mobile-only skip
       on `desktop` and 12/12 on `mobile-390`; `homepage.spec.ts` 8 passed / 1 mobile-only skip on `desktop`;
       `tsc --noEmit` 0. `mobile-412` was not run locally and is left to the Visual QA shards.
+- [X] T064 The refreshed run kept both target tests green but retried one more: the autumn palette case in
+      `lucky-meter-daily-resonance-resume.spec.ts` (desktop) found no `lucky-colour-panel` while Playwright waited
+      for a dev-server navigation to finish, against the 5 s default expect budget. The three panel assertions now
+      use the same 30 s budget as the sibling stored-state assertion in that block, and the block passes 4/4 on
+      desktop in two consecutive runs (10-22 s each).
 
 ## Follow-ups (out of this scope)
 

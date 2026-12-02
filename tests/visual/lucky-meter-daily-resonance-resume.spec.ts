@@ -165,10 +165,17 @@ test.describe('Daily Resonance seasonal palettes', () => {
       const ids = (await ring.getAttribute('data-chamber-ids'))?.split(' ') ?? [];
       for (const entry of palette) expect(ids).toContain(entry.id);
 
-      await expect(page.getByTestId('lucky-colour-panel')).toContainText(colour.name);
-      await expect(page.getByTestId('lucky-colour-panel')).toContainText(colour.hex);
+      // The panel is committed in the same hydration the chamber wait above
+      // observes, but the dev server can still navigate the page afterwards
+      // (run 46813451482: the panel was missing while Playwright waited for a
+      // navigation to finish). Read it with the same budget the sibling
+      // stored-state assertion in this block uses instead of the 5 s default.
+      const paletteTimeout = { timeout: 30_000 };
+      await expect(page.getByTestId('lucky-colour-panel')).toContainText(colour.name, paletteTimeout);
+      await expect(page.getByTestId('lucky-colour-panel')).toContainText(colour.hex, paletteTimeout);
       await expect(page.getByTestId('lucky-colour-panel')).toContainText(
         season.charAt(0).toUpperCase() + season.slice(1),
+        paletteTimeout,
       );
     });
   }
