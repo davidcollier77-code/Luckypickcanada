@@ -57,6 +57,7 @@ Vitest and Playwright specs, Spec Kit artifacts and the Memory Bank.
 | Mobile presence through CSS width and a translate offset | The camera, geometry and `stageFraming` stay identical, so canvas, DOM overlays and fallback remain aligned at every viewport. |
 | Arrival leaves gain an assembly phase inside `restMs` | The total arrival duration is pinned by the storyboard; accumulating, settling and lifting inside it changes choreography without changing reveal timing. |
 | Spark finale stays CSS/DOM | The Spark is deliberately sky-written text; a WebGL substitute would replace the established effect, which the owner forbids. |
+| Seed the twelve chamber materials from the current season at construction | The wheel's first frame is then the season's twelve colours instead of one highlight gold. The parent's palette still arrives through `setState` and takes over, so nothing about automatic seasonal change moves. |
 
 ## Phase Plan
 

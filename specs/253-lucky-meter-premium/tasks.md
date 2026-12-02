@@ -56,3 +56,12 @@ behaviour replaces what they asserted; no check is skipped.
       exposed a 2 px overflow that the final phone sizing fixes. The cinematic stored-state suites
       are exercised by the repository's Visual QA workflow on the pull request.
 - [X] T044 Memory Bank update and the owner handoff.
+
+## Phase 6: Seasonal palette follow-up
+
+- [X] T050 Construct the twelve chamber fill and glass materials from the palette the visitor's
+      local date resolves, keeping the fixed highlight colour only as the no-palette fallback and
+      leaving the parent palette path untouched.
+- [X] T051 Verify the seasonal colours in the rendered wheel: focused Vitest (seasonal colours,
+      stage, arrival leaves), `tsc --noEmit`, and a live WebGL capture on the current date sampled
+      for all twelve palette HEX values.

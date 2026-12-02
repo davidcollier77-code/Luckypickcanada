@@ -38,6 +38,7 @@ import {
   sampleNumberPath,
   stageFraming,
 } from './meter-layout.js';
+import { getPaletteForDate } from './sparks-and-seasonal-colours.js';
 
 const DEG2RAD = Math.PI / 180;
 const CAMERA_FOV = 32;
@@ -1799,6 +1800,14 @@ export async function createLuckyMeterScene({
     }),
   );
 
+  // The twelve compartments wear the season's twelve Lucky Colours. Seeding
+  // them here means the scene's first frame already shows the palette the
+  // visitor's local date resolves, instead of one fixed highlight colour. The
+  // parent's palette still arrives through setState and takes over unchanged,
+  // so the wheel keeps changing with the seasons.
+  const seasonPalette = getPaletteForDate();
+  const chamberColour = (index) => seasonPalette[index]?.hex ?? '#f5c451';
+
   for (let index = 0; index < CHAMBER_COUNT; index += 1) {
     const group = new THREE.Group();
     group.rotation.z = -index * CHAMBER_DEGREES * DEG2RAD;
@@ -1823,7 +1832,7 @@ export async function createLuckyMeterScene({
     rim.renderOrder = 4;
     group.add(rim);
 
-    const fillMaterial = trackMaterial(createFillMaterial(THREE, '#f5c451'));
+    const fillMaterial = trackMaterial(createFillMaterial(THREE, chamberColour(index)));
     // Internal illumination, suspended bubbles and the liquid line. The face is
     // never clipped: the whole cell is filled and the level is drawn as a line.
     fillMaterial.uniforms.uGlow.value = 1;
@@ -1841,7 +1850,7 @@ export async function createLuckyMeterScene({
 
     // The rounded glass face: the block beneath keeps the exact palette HEX,
     // while this layer adds the dome, refraction and rim gloss of real glass.
-    const glassMaterial = trackMaterial(createChamberGlassMaterial(THREE, '#f5c451'));
+    const glassMaterial = trackMaterial(createChamberGlassMaterial(THREE, chamberColour(index)));
     animatedMaterials.push(glassMaterial);
     const glass = new THREE.Mesh(cupGlassGeometry, glassMaterial);
     glass.name = `chamber-glass-${index}`;

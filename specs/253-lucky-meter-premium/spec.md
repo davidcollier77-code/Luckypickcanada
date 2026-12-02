@@ -163,3 +163,17 @@ layers.
   readout and the fallback; only the CSS size and mobile offset change.
 - The opt-in `LUCKY_METER_CAPTURE` evidence pack is refreshed by the owner when needed; no
   committed screenshot baseline covers the meter, so none is updated.
+
+## Follow-up — Seasonal palette ownership (2026-12-02)
+
+- **FR-014**: The twelve chamber materials MUST be constructed from the season the visitor's
+  local date resolves, so the scene's first rendered frame already wears that season's twelve
+  Lucky Colours. The previous fixed highlight colour may remain only as the fallback used when
+  no palette resolves at all.
+- **FR-015**: The parent palette MUST keep replacing those colours through the existing state
+  path, so the wheel continues to change with the seasons automatically.
+- **FR-016**: The seasonal system itself MUST NOT change: four seasonal palettes, local-date
+  resolution, selection, persistence and stored-HEX fidelity stay exactly as they are.
+
+**SC-005**: The rendered wheel is checked against the palette the current date resolves, and
+all twelve seasonal HEX values are present in the rendered instrument.

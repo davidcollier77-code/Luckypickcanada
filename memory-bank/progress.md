@@ -1314,3 +1314,8 @@ This file is a concise record of meaningful completed work, not a chronological 
 - Phones carry a larger, slightly lower stage; desktop, tablet, landscape and the finished three-column layout keep their composition.
 - Opening leaves assemble into a layered pile inside the existing hold and then lift on the existing wind; the Spark finale gained presentation-only sky lighting. No timing, audio, palette, renderer or quality-tier behaviour changed.
 - Verified: Python checker suites OK, `tsc` exit 0, Vitest 123 files / 1,432 tests, clean production build 426,176,512 bytes (406.44 MiB) including `public`, responsive-composition Playwright 8/8. The visual-coverage capture was not re-baselined (the meter has no screenshot baseline).
+
+### 2026-12-02 — Lucky Meter seasonal palette follow-up
+
+- The twelve chamber fill and glass materials are now constructed from `getPaletteForDate()` rather than a single fixed gold, so the scene's first frame wears the season resolved from the visitor's local date. The parent's palette continues to replace them through `setState`, and the four seasonal palettes, local-date resolution, selection and persistence are unchanged.
+- Verified on the real WebGL scene at `/lucky-meter` on 2026-12-02 (Winter): the stage reported the twelve winter ids, and every winter HEX was found in the rendered wheel within 14 RGB units of its exact value. Focused Vitest 29/29, full `tsc --noEmit` exit 0.
