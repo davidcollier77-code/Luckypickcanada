@@ -5,6 +5,8 @@
 - [X] All 116 public/ images remain untouched.
 - [X] All three committed Playwright screenshot baselines remain untouched.
 - [X] All 46 images under Spec Kit feature records remain untouched.
+- [X] Only the three-file, 58-byte placeholder-only Spec 010 shell is removed; all 262 remaining Spec Kit feature folders retain their core trio.
+- [X] The 16 duplicated numeric prefixes across 32 feature folders are documented and not blindly renumbered.
 - [X] Only the 82 inventoried low-value/redundant raster captures and two generated report JSON files are removed.
 - [X] The 10 retained Spec 170 sample frames are linked from its screenshot index and the four measurement reports remain.
 - [X] Spec 192 before-image links use the byte-identical canonical Spec 184 files.

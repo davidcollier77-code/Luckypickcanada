@@ -13,11 +13,19 @@
 
 ## Removed files
 
-- 84 tracked files removed: 82 raster screenshots and two generated report JSON files.
-- Removed byte size: 97,463,607 bytes (92.95 MiB).
+- 87 tracked files removed: 82 raster screenshots, two generated report JSON files and three placeholder-only Spec Kit files.
+- Removed byte size: 97,463,665 bytes (92.95 MiB).
 - The Spec 170 capture set now retains ten representative before/after screenshots; the four report JSON files preserve the original complete measured frame-rate and debug results.
 - Four seasonal before-image duplicates were checked by Git blob SHA and redirected to existing identical Spec 184 files before deletion.
 - All 116 public assets, 46 Spec Kit images and three screenshot baselines were excluded from deletion.
+
+## Spec Kit archive hygiene
+
+- Audited 263 feature folders: all 263 had `spec.md`, `plan.md` and `tasks.md`.
+- Removed `specs/010-enhance-homepage-golden/` (three placeholder-only files, 58 bytes).
+- Preserved the other 262 folders, including all 46 images in seven image-bearing feature records.
+- Found 16 duplicated numeric prefixes across 32 folders: 141, 156, 164, 175, 200, 222, 227, 230, 241, 249, 033, 034, 052, 055, 060 and 064. They are documented but not renumbered in this task because folder references and historical records need a dedicated reconciliation.
+- Preserved Spec 217's 15 fade-visual samples because its evidence README and captures.json use them as measured transition checkpoints for the 300 ms decision.
 
 ## New safeguards
 

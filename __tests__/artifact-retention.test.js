@@ -39,6 +39,13 @@ describe('generated visual evidence retention', () => {
     expect(isGitIgnored(file)).toBe(false);
   });
 
+  test.each([
+    'test-results/browser-proof/luckypickcanada-desktop-1440x900.png',
+    'test-results/lucky-meter-dimensional-20261123/after/desktop.png',
+  ])('%s remains ignored as a generated capture destination', (file) => {
+    expect(isGitIgnored(file)).toBe(true);
+  });
+
   test('the responsive-composition capture writes into ignored test-results', () => {
     const source = readFileSync(
       resolve(root, 'tests/visual/lucky-meter-responsive-composition.spec.ts'),

@@ -14,7 +14,7 @@ Retire only verified low-value/redundant screenshots and generated output, preve
 - **Testing**: Vitest, repository verification gate, Spec Kit gate and Playwright Visual QA.
 - **Target**: GitHub repository davidcollier77-code/Luckypickcanada, current base main at 82b041e6c024400bbfa1d152e9cd7715334f4c34.
 - **Performance constraints**: No production build or runtime impact. Repository build cap remains 495 MiB.
-- **Scope**: Curated evidence cleanup, generated-output routing, regression coverage and Memory Bank consolidation only.
+- **Scope**: Curated evidence cleanup, generated-output routing, regression coverage, one placeholder-only Spec Kit shell removal, Spec Kit health reporting and Memory Bank consolidation.
 
 ## Constitution / Governance Check
 
@@ -23,6 +23,14 @@ Retire only verified low-value/redundant screenshots and generated output, preve
 - Do not modify AGENTS.md, .docs/, protected configuration, application visuals, production settings or user data.
 - Do not change Playwright tests' assertions or disable any Visual QA coverage.
 - Do not rewrite Git history through an ordinary PR or a partial API reconstruction.
+
+## Spec Kit archive health
+
+- Audited all 263 feature directories. Every directory contained its required `spec.md`, `plan.md` and `tasks.md`.
+- Removed only `specs/010-enhance-homepage-golden/`: its three files were 19/19/20 bytes and each contained only a title plus `Placeholder`.
+- Found 16 duplicated numeric prefixes across 32 folders (141, 156, 164, 175, 200, 222, 227, 230, 241, 249, 033, 034, 052, 055, 060 and 064). The paths remain untouched because reference-safe renumbering requires a separate complete cross-reference migration.
+- Kept `specs/036-deep-dive-apps/`: its originating commit records a completed evidence-based GitHub Marketplace app investigation and a historical report, so its brief Spec Kit wrapper is not an empty placeholder.
+- Kept the 15 fade experiment images in Spec 217: its evidence README and `captures.json` identify the frames as measured checkpoints across 150–600 ms durations, and they support the measured 300 ms decision.
 
 ## Evidence classification and decisions
 

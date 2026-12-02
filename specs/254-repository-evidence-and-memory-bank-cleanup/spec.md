@@ -53,6 +53,8 @@ The owner can distinguish current-tree cleanup from actual removal of historical
 - **FR-008**: Preserve all four Memory Bank core files. Keep projectBrief.md unchanged; consolidate activeContext.md, techContext.md and progress.md into their distinct responsibilities.
 - **FR-009**: Do not modify AGENTS.md, .docs/, Playwright configuration, baseline images, application artwork, application behavior, dependencies, workflows, deployment configuration or production data.
 - **FR-010**: Do not claim a Git-history purge from a current-tree deletion commit. Any historical rewrite must first have a full mirror and recovery bundle, an exhaustive ref inventory, a reviewed branch/tag disposition and a separately verified rewrite procedure.
+- **FR-011**: Remove only the placeholder-only shell at `specs/010-enhance-homepage-golden/`, whose three files contain no useful content. Preserve all other substantive Spec Kit records.
+- **FR-012**: Inventory Spec Kit ID collisions without renumbering folders in this cleanup. The audit must identify each duplicate numeric prefix and preserve all affected source records until cross-references and branch history can be reconciled.
 
 ## Success Criteria
 
@@ -62,11 +64,13 @@ The owner can distinguish current-tree cleanup from actual removal of historical
 - **SC-004**: New screenshot outputs from the adjusted capture utilities and the responsive-composition evidence test go to ignored test-results/; the regression test protects this contract.
 - **SC-005**: The Memory Bank remains four files with distinct purposes; the project brief is unchanged and obsolete task transcripts are removed from the other three.
 - **SC-006**: The PR and report explicitly state that historical Git objects have not been purged. The full history rewrite remains a separate migration until its backup/ref prerequisites are met.
+- **SC-007**: Remove only the 3 placeholder-only files (58 bytes) in Spec 010; preserve the remaining 262 Spec Kit feature folders, each with its spec, plan and tasks.
+- **SC-008**: Record all 16 duplicate numeric IDs (32 folders) without renumbering them or breaking historical references.
 
 ## Assumptions and Scope Boundaries
 
 - The repository's three Playwright baselines and the 46 raster images under Spec Kit feature evidence folders are useful and must remain.
 - A screenshot is not disposable solely because it is old; evidence references, byte identity, capture purpose and usefulness determine retention.
-- This task does not renumber, delete or truncate historical Spec Kit specification folders.
+- This task does not renumber or truncate valid historical Spec Kit folders. The only Spec Kit deletion is the 58-byte, placeholder-only Spec 010 shell.
 - No application UI, artwork, runtime functionality, external service, deployment or production data is changed.
 - A normal PR deleting files does not itself remove prior Git objects. A history rewrite is a separate, high-impact operation and is not disguised as part of the current-tree cleanup.

@@ -12,6 +12,8 @@ Reduce tracked, generated screenshot clutter without removing approved site artw
 ## Completed in this task branch
 
 - Removed 82 generated or redundant raster screenshots and two generated report JSON files: 97,463,607 bytes (92.95 MiB) from the current tree.
+- Removed three placeholder-only files under specs/010-enhance-homepage-golden/ (58 bytes); no useful specification content was present and no current source reference depended on the directory.
+- Audited 263 Spec Kit feature folders: all had spec.md, plan.md and tasks.md before cleanup. The remaining 262 folders are preserved. The audit found 16 duplicated numeric IDs across 32 folders; they are documented for a separate reference-safe renumbering decision, not changed blindly.
 - Removed the four browser-proof captures and report; those were a general live-site capture from 2026-11-02 with no current Spec Kit evidence reference. The capture utility now writes to ignored test-results/browser-proof/.
 - Removed four unreferenced Lucky Meter live captures from 2026-11-16.
 - Reduced the Spec 170 cinematic capture folder from 70 raster screenshots to 10 indexed representative before/after frames. The four retained reports continue to hold the full recorded performance/debug measurements; their captured-image lists now match the retained sample files.
@@ -32,6 +34,7 @@ Reduce tracked, generated screenshot clutter without removing approved site artw
 ## Verification status
 
 - The live GitHub base tree and all changed files were inspected before edits. The six PR checker categories, visual classifier, Playwright config and relevant workflows were reviewed.
+- The 15 Spec 217 fade-visual screenshots were inspected against evidence/README.md and captures.json: they represent named 150–600 ms/opacity checkpoints in the approved fade experiment and remain intact.
 - A new Vitest regression test covers the artifact ignore rules, non-ignored public assets/baselines, capture output paths and the retained Spec 170/192 references.
 - Local Node-dependent project verification has not been run in this ChatGPT environment: the Library startup preflight reports Node.js 22.16.0 and no pnpm CLI, while the repository requires Node.js 26.x and pnpm 10.30.3. PR-triggered CI results must be read on this exact head; no local pass is claimed.
 
