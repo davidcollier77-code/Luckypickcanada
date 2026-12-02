@@ -70,11 +70,17 @@ export const VIEWPORT_INDEPENDENT_SPECS = [
   '**/lucky-reveal-selection.spec.ts',
 ];
 
-const PORT = 3000;
+export const PORT = 3000;
+export const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: './tests/visual',
   testMatch: '**/*.spec.ts',
+  // Compiles every static route before the first test opens a page. `next dev`
+  // reloads each connected page when it compiles a route, which destroyed the
+  // other worker's execution context and produced retry-only passes that moved
+  // from file to file. See tests/visual/global-setup.ts.
+  globalSetup: './tests/visual/global-setup.ts',
   snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{arg}{ext}',
   fullyParallel: false,
   // Run independent spec files concurrently; keep tests within each file ordered.
@@ -91,7 +97,7 @@ export default defineConfig({
     ? [['github'], ['html', { outputFolder: 'playwright-report', open: 'never' }], ['list']]
     : 'list',
   use: {
-    baseURL: `http://127.0.0.1:${PORT}`,
+    baseURL: BASE_URL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

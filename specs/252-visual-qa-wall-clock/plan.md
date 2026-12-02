@@ -64,6 +64,9 @@ the Memory Bank.
 - **Phase 4 — Verification and handoff.** `./freebuff-verify.sh`, build-size measurement, PR body, non-draft PR.
 - **Phase 5 — Retry-only test repairs.** Shared route loader; frame-driven skip-link settle; re-run both affected
   suites on every available project.
+- **Phase 6 — Dev-server reload class.** A `globalSetup` that compiles the discovered static route graph through an
+  API request context before the first page opens, so `next dev` has no first compile left to reload a page for;
+  route discovery and its drift test live next to the browser helpers.
 
 ## Complexity Tracking
 

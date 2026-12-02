@@ -96,6 +96,27 @@ suites in `__tests__/playwright-smart-scheduling.test.js`, and the scoping regre
       use the same 30 s budget as the sibling stored-state assertion in that block, and the block passes 4/4 on
       desktop in two consecutive runs (10-22 s each).
 
+## Phase 8: The dev-server reload class (owner follow-up)
+
+- [X] T070 Read the retries again on `a9eb69e3`: shard 1 retried `lucky-meter-daily-resonance-resume` (desktop) and
+      shard 2 retried `crystal-ball-daily-limit` and `lucky-meter-responsive-composition` (both desktop). The first
+      attempts reported `Execution context was destroyed, most likely because of a navigation` or a countdown reading
+      `--:--:--` with an audio state back at `writing` — one page reload, three different victims.
+- [X] T071 Add `tests/visual/helpers/dev-route-graph.ts`, which discovers every statically addressable page under
+      `app/` (route groups folded, dynamic and private segments skipped), and `tests/visual/global-setup.ts`, which
+      requests each one through an API request context before any page is open.
+- [X] T072 Wire it as `globalSetup` in `playwright.config.ts` (inherited by the SwiftShader configuration) and export
+      `PORT`/`BASE_URL` so the warmer and the web server cannot disagree about the origin.
+- [X] T073 Add `__tests__/dev-route-graph.test.js`: URL mapping, group folding, dynamic/private exclusion, the exact
+      route set of this repository, every literal route a spec addresses, and the warmer wiring.
+- [X] T074 Validate the reviewer's two findings on `7b09f0b9` and repair both: `visitRoute` now reports a failed
+      settle or repeat load with the abort that caused it instead of `.catch(() => {})`, and the skip-link settle is
+      driven by `expect.poll` over frame reads so Playwright owns the deadline.
+- [X] T075 Prove it locally from a deleted `.next` with two workers: `mobile-accessibility.spec.ts` together with
+      `homepage.spec.ts` ran 57 passed / 6 skipped with `retries: 0`; the warmer compiled all 13 routes first
+      (35 s including the spec).
+- [X] T076 Confirm on the Visual QA run for the new head that no job records a retry-only pass.
+
 ## Follow-ups (out of this scope)
 
 - Consider scoping `lucky-meter-responsive-composition.spec.ts` to the desktop project: every test there calls

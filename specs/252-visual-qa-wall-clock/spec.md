@@ -118,6 +118,16 @@ that each of those specs reads no viewport.
   committed baseline stay exactly as they are.
 - **FR-012**: After both repairs a Visual QA run MUST report no test that passed only on retry.
 
+- **FR-013**: Every Playwright run MUST compile the static route graph before the first test opens a page, because
+  `next dev` reloads each connected page while it compiles a route and that reload is what destroyed the other
+  worker's execution context. The route list MUST be discovered from `app/` rather than written into the config, so a
+  new page cannot be added without being warmed, and a warmed route that answers 5xx MUST fail the run before any
+  browser work starts.
+- **FR-014**: The shared route loader MUST tolerate only `net::ERR_ABORTED`. A settle wait or repeat load that fails
+  MUST report the abort that led to it and keep the original error as the cause; no error may be swallowed.
+- **FR-015**: The skip-link settle MUST be bounded by Playwright rather than by a deadline computed inside the page,
+  so a starved or destroyed renderer fails with a named assertion instead of hanging inside an `evaluate` call.
+
 ## Success Criteria *(mandatory)*
 
 - **SC-001**: Planner output shows the heaviest spec at or below half of a shard's estimate, with sums within 1.1×.
@@ -127,7 +137,10 @@ that each of those specs reads no viewport.
 
 ## Assumptions
 
-- The committed per-file weights for the three split files are estimates derived from the measured 1 092 610 ms of
-  the former single spec; they are refreshed from the first run that produces per-file timings.
+- The committed per-file weights for the three split files are the measured durations from run 46726886715, and the
+  six desktop-only weights are the measured desktop-only durations from run 46747551769; both are refreshed with
+  `.github/scripts/update-playwright-shard-plan.mjs` from a run's timings artifact.
 - The six scoped specs assert state, storage or HTTP contracts; this was checked by reading each one (no `viewport`,
   no `testInfo.project.name`, no touch API).
+- Warming the route graph removes the reload class only for routes a spec addresses statically. No visual spec opens
+  the dynamic `/reveal/[revealId]` route, which the regression test pins.

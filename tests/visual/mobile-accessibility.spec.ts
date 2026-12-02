@@ -48,7 +48,8 @@ test('Lucky Meter begins with an H1 in the rendered heading sequence', async ({ 
 });
 
 test('skip link is keyboard-visible and moves focus to the shared main landmark', async ({ page }) => {
-  // A cold `/map` compile plus the settle wait below.
+  // A route load, a Tab press and the settle poll below; keep headroom for a
+  // loaded runner without loosening the settle bound.
   test.slow();
   await visitRoute(page, '/map');
   await page.keyboard.press('Tab');
@@ -69,50 +70,54 @@ test('skip link is keyboard-visible and moves focus to the shared main landmark'
    * time, and while it is pending the element does not move at all, so geometry
    * alone cannot distinguish "not started yet" from "finished".
    *
-   * Waiting on animation frames both advances and observes the transition, so
-   * the loop below waits for the element's own animation list to report nothing
-   * running *and* for the rectangle to hold still across consecutive frames.
+   * Waiting on animation frames both advances and observes the transition. Each
+   * poll attempt below reads one renderer frame, so the settle still waits for
+   * the element's own animation list to report nothing running *and* for the
+   * rectangle to hold still across consecutive frames, while Playwright - not
+   * the page - owns the deadline.
    */
-  const settleState = () => skipLink.evaluate(async (element) => {
-    const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    const read = () => {
-      const rect = element.getBoundingClientRect();
-      const style = getComputedStyle(element);
-      const running = element.getAnimations().some((animation) => animation.playState === 'running');
-      const onScreen = rect.width > 0 && rect.height > 0 && rect.top >= 0 &&
-        rect.bottom <= window.innerHeight && style.visibility !== 'hidden' && style.display !== 'none';
-      return {
-        top: rect.top,
-        bottom: rect.bottom,
-        width: rect.width,
-        height: rect.height,
-        viewportHeight: window.innerHeight,
-        running,
-        onScreen,
-      };
-    };
+  const readState = () => skipLink.evaluate(async (element) => {
+    // Read only after the renderer produced a frame: the transition advances on
+    // frames, not on the wall clock.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const running = element.getAnimations().some((animation) => animation.playState === 'running');
+    const onScreen = rect.width > 0 && rect.height > 0 && rect.top >= 0 &&
+      rect.bottom <= window.innerHeight && style.visibility !== 'hidden' && style.display !== 'none';
+    return { top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height, running, onScreen };
+  });
 
-    let previous = read();
-    let stableFrames = 0;
-    const deadline = performance.now() + 10_000;
-    while (performance.now() < deadline && (previous.running || stableFrames < 2)) {
-      await nextFrame();
-      const current = read();
-      const held = Math.abs(current.top - previous.top) <= 0.5 &&
+  // `expect.poll` owns the clock. Every attempt reads one frame, so the reading
+  // is still frame-driven, but the wait is bounded by Playwright: a starved or
+  // destroyed page fails with this assertion and its condition instead of
+  // hanging inside an unbounded `evaluate` until the whole test times out.
+  let previous: Awaited<ReturnType<typeof readState>> | undefined;
+  let stableFrames = 0;
+  let settled: Awaited<ReturnType<typeof readState>> | undefined;
+
+  await expect
+    .poll(async () => {
+      const current = await readState();
+      const held = previous !== undefined &&
+        Math.abs(current.top - previous.top) <= 0.5 &&
         Math.abs(current.bottom - previous.bottom) <= 0.5 &&
         Math.abs(current.width - previous.width) <= 0.5 &&
         Math.abs(current.height - previous.height) <= 0.5;
       stableFrames = held ? stableFrames + 1 : 0;
       previous = current;
-    }
-    return previous;
-  });
+      settled = current;
+      return { running: current.running, stable: stableFrames >= 2 };
+    }, {
+      message: 'skip link should finish its focus transition and hold a stable position',
+      timeout: 15_000,
+      intervals: [50, 100, 100, 250],
+    })
+    .toEqual({ running: false, stable: true });
 
   // The requirement is unchanged: the link must end up fully inside the viewport
-  // and visible, with its focus transition finished. Only the way the settled
-  // reading is taken changed, so this can no longer sample a frame the renderer
-  // has not produced yet.
-  expect(await settleState()).toMatchObject({ onScreen: true, running: false });
+  // and visible, with its focus transition finished.
+  expect(settled).toMatchObject({ onScreen: true, running: false });
   await page.keyboard.press('Enter');
   await expect(page.locator('main#main-content')).toBeFocused();
 });
