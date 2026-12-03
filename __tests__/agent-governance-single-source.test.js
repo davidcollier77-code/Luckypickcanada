@@ -246,6 +246,9 @@ describe('compact single-source agent governance', () => {
     const application = readFileSync(join(root, '.github', 'workflows', 'visual-qa.yml'), 'utf8');
     const specKit = readFileSync(join(root, '.github', 'workflows', 'spec-kit-gate.yml'), 'utf8');
     const openNext = readFileSync(join(root, '.github', 'workflows', 'validate-open-next-repair.yml'), 'utf8');
+    const protectedFiles = readFileSync(join(root, '.github', 'workflows', 'protected-files.yml'), 'utf8');
+    const scope = readFileSync(join(root, '.github', 'workflows', 'pr-scope-verification.yml'), 'utf8');
+    const integrity = readFileSync(join(root, '.github', 'workflows', 'verification-integrity.yml'), 'utf8');
     expect(application).toContain('name: Application Verification');
     expect(application).toContain('pnpm run test');
     expect(application).toContain('pnpm exec tsc --noEmit');
@@ -254,7 +257,10 @@ describe('compact single-source agent governance', () => {
     expect(openNext).toContain('name: Validate OpenNext build artifacts');
     expect(openNext).toContain("needs.changes.outputs.build_required != 'false'");
     expect(application).toContain("if: needs.changes.outputs.visual_required == 'true'");
-    expect(readAgents()).toContain('run `./freebuff-verify.sh --pre-submit`');
+    expect(protectedFiles).toContain('protected_file_approval.py verify');
+    expect(scope).toContain('check_qa_pr_scope.py');
+    expect(integrity).toContain('verify_pr_verification_status.py');
+    expect(readAgents()).toContain('Use `./freebuff-verify.sh --pre-submit`');
   });
 
   it('keeps ChatGPT-only browser, startup and repository-execution boundaries explicit', () => {
