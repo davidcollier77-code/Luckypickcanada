@@ -1,12 +1,67 @@
 #!/bin/bash
 # freebuff-verify.sh
-# A local zero-cost verification script to validate builds and configurations.
-# This script should be run before finalizing code changes.
+# Full local verification remains the legacy default; --pre-submit is the
+# dependency-free routine path for checks that do not duplicate PR CI.
+
+usage() {
+  cat <<'USAGE'
+Usage: ./freebuff-verify.sh [--pre-submit | --full]
+
+  --pre-submit  Run lightweight local checks before opening a pull request.
+  --full        Run the complete local verification suite.
+  --help        Show this help.
+  no arguments  Preserve the complete legacy verification suite.
+USAGE
+}
+
+VERIFY_MODE="full"
+if [[ $# -gt 1 ]]; then
+  echo "Expected at most one argument." >&2
+  usage >&2
+  exit 2
+fi
+if [[ $# -eq 1 ]]; then
+  case "$1" in
+    --pre-submit) VERIFY_MODE="pre-submit" ;;
+    --full) VERIFY_MODE="full" ;;
+    --help|-h) usage; exit 0 ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+fi
 
 echo "Starting verification..."
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR" || exit 1
+
+if [[ "$VERIFY_MODE" == "pre-submit" ]]; then
+  set -euo pipefail
+  echo -e "\n--- Lightweight pre-submission checks ---"
+
+  if ! command -v git >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
+    echo "❌ The pre-submission path requires Git and Python 3." >&2
+    exit 1
+  fi
+
+  echo -e "\n--- Checking staged and unstaged whitespace ---"
+  git diff --check
+  git diff --cached --check
+
+  echo -e "\n--- Verifying current Spec Kit task artifacts ---"
+  bash "$SCRIPT_DIR/scripts/verify-speckit-task.sh"
+
+  echo -e "\n--- Testing all Python QA checker suites ---"
+  python3 -m unittest discover -s "$SCRIPT_DIR/.github/scripts" -p 'test_*.py'
+
+  echo -e "\n✅ Lightweight pre-submission checks passed."
+  echo "PR-triggered GitHub Actions remain responsible for the full unit suite, TypeScript, production build and size limit, OpenNext/Wrangler validation, and applicable Playwright checks."
+  echo "Use --full only when deliberately running the complete local verification suite."
+  exit 0
+fi
 
 echo -e "\n--- Bootstrapping the pinned package manager ---"
 # Fails closed when package.json stops pinning pnpm, when the pinned version

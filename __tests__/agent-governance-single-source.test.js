@@ -220,6 +220,43 @@ describe('compact single-source agent governance', () => {
     }
   });
 
+  it('keeps routine pre-submission verification lightweight without weakening PR CI', () => {
+    const verifier = readFileSync(join(root, 'freebuff-verify.sh'), 'utf8');
+    const preStart = verifier.indexOf('if [[ "$VERIFY_MODE" == "pre-submit" ]]');
+    const fullStart = verifier.indexOf('--- Bootstrapping the pinned package manager ---');
+
+    expect(verifier).toContain('VERIFY_MODE="full"');
+    expect(verifier).toContain('--pre-submit');
+    expect(verifier).toContain('--full');
+    expect(preStart).toBeGreaterThanOrEqual(0);
+    expect(fullStart).toBeGreaterThan(preStart);
+
+    const preSubmit = verifier.slice(preStart, fullStart);
+    expect(preSubmit).toContain('git diff --check');
+    expect(preSubmit).toContain('git diff --cached --check');
+    expect(preSubmit).toContain('scripts/verify-speckit-task.sh');
+    expect(preSubmit).toContain("python3 -m unittest discover");
+    expect(preSubmit).not.toMatch(/\b(pnpm|npm|node)\b/);
+
+    const submission = readFileSync(prSubmissionPath, 'utf8');
+    expect(submission).toContain('./freebuff-verify.sh --pre-submit');
+    expect(submission).toContain('no-argument invocation');
+    expect(submission).not.toContain('Run `./freebuff-verify.sh` and applicable');
+
+    const application = readFileSync(join(root, '.github', 'workflows', 'visual-qa.yml'), 'utf8');
+    const specKit = readFileSync(join(root, '.github', 'workflows', 'spec-kit-gate.yml'), 'utf8');
+    const openNext = readFileSync(join(root, '.github', 'workflows', 'validate-open-next-repair.yml'), 'utf8');
+    expect(application).toContain('name: Application Verification');
+    expect(application).toContain('pnpm run test');
+    expect(application).toContain('pnpm exec tsc --noEmit');
+    expect(specKit).toContain('name: Spec Kit Task Artifacts');
+    expect(specKit).toContain('bash scripts/test-verify-speckit-task.sh');
+    expect(openNext).toContain('name: Validate OpenNext build artifacts');
+    expect(openNext).toContain("needs.changes.outputs.build_required != 'false'");
+    expect(application).toContain("if: needs.changes.outputs.visual_required == 'true'");
+    expect(readAgents()).toContain('run `./freebuff-verify.sh --pre-submit`');
+  });
+
   it('keeps ChatGPT-only browser, startup and repository-execution boundaries explicit', () => {
     const agents = readAgents();
     const start = agents.indexOf('## 🟣 CHATGPT OPERATING INSTRUCTIONS');
