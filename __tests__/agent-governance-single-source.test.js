@@ -44,7 +44,12 @@ describe('compact single-source agent governance', () => {
     const agents = readAgents();
     const lines = agents.split(/\r?\n/).length;
 
-    expect(lines).toBeLessThanOrEqual(200);
+    // The budget keeps AGENTS.md a compact single source. The shared
+    // accumulation-awareness section added 11 lines, taking the document from 196
+    // to 207, so the ceiling is the measured head rather than slack above it: any
+    // further growth has to be a deliberate edit of this number with a recorded
+    // reason, never an accidental one.
+    expect(lines).toBeLessThanOrEqual(207);
     expect(agents).toContain('Read this entire document before any repository work.');
     expect(agents).toContain('ChatGPT follows 🟢 and 🟣 sections. Freebuff follows 🟢 and 🔵 sections.');
     expect(agents).toContain('A section inherits its parent\'s classification unless explicitly reclassified.');
@@ -75,6 +80,27 @@ describe('compact single-source agent governance', () => {
     }
     expect(agents).toContain('There are no arbitrary byte or line limits for Memory Bank files or Spec Kit artifacts.');
     expect(agents).toContain('Never store secrets or sensitive configuration.');
+
+    // Accumulation awareness is a shared requirement, so it must live inside the
+    // 🟢 block that both agents follow, not in one agent's operating section.
+    const sharedStart = agents.indexOf('## 🟢 SHARED REPOSITORY REQUIREMENTS');
+    const sharedEnd = agents.indexOf('## 🔵 FREEBUFF OPERATING INSTRUCTIONS', sharedStart);
+    const accumulationStart = agents.indexOf('### Accumulation awareness and collection maintenance');
+    expect(sharedStart).toBeGreaterThanOrEqual(0);
+    expect(sharedEnd).toBeGreaterThan(sharedStart);
+    expect(accumulationStart).toBeGreaterThan(sharedStart);
+    expect(accumulationStart).toBeLessThan(sharedEnd);
+    const accumulationEnd = agents.indexOf('### Pull-request requirements', accumulationStart);
+    expect(accumulationEnd).toBeGreaterThan(accumulationStart);
+    const accumulation = agents.slice(accumulationStart, accumulationEnd);
+    expect(accumulation).toContain('[BOTH — CHATGPT AND FREEBUFF]');
+    expect(accumulation).toContain('Measure it from the repository; never rely on a remembered or previously written count.');
+    expect(accumulation).toContain('never substitute an arbitrary byte or line cap for that assessment');
+    expect(accumulation).toContain('temporary captures belong in ignored temporary storage or CI artifacts');
+    expect(accumulation).toContain('Repeated captures overwrite their previous output when historical retention is not required.');
+    expect(accumulation).toContain('approved visual regression baselines');
+    expect(accumulation).toContain('flag it as needing separate authorization');
+    expect(accumulation).toContain('do not open a separate task for it');
   });
 
   it('keeps scripts/verify-startup.sh in step with the AGENTS.md initialization instruction', () => {

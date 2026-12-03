@@ -130,6 +130,17 @@ Update only durable facts, meaningful milestones, current state or technical con
 
 There are no arbitrary byte or line limits for Memory Bank files or Spec Kit artifacts. Maintain them for usefulness, not by truncating valid context. Include small, directly related cleanup; defer broader consolidation to a separate task. Report that the health check was done, any cleanup and its purpose, and any Memory Bank changes.
 
+### Accumulation awareness and collection maintenance
+
+[BOTH — CHATGPT AND FREEBUFF]
+
+- Whenever you populate, update, reorganize or maintain the Memory Bank, a Spec Kit artifact or an evidence collection, measure what has accumulated there: image and binary counts and sizes, duplicated or superseded captures, obsolete evidence, stale references to deleted paths, and overall organization. Measure it from the repository; never rely on a remembered or previously written count.
+- Act early, within the task that touches the collection. Recognize when it is growing out of proportion to its usefulness and organize it then; do not wait for it to become a repository-size, clone-size or build-size problem.
+- Clean up deliberately. Preserve essential reference images, production artwork, approved visual regression baselines, durable decisions, implementation context and important history. Remove, consolidate or rewrite only material that is demonstrably redundant, obsolete, unreferenced or contradicted by the current repository. Never delete material merely to reduce bytes, and never substitute an arbitrary byte or line cap for that assessment: a file's size alone is not evidence that it is unnecessary.
+- Screenshots and captures: temporary captures belong in ignored temporary storage or CI artifacts, never in Git. Repeated captures overwrite their previous output when historical retention is not required. Permanent evidence committed to Git needs a stated justification and a reference from the document it supports.
+- Report the assessment and any cleanup with its purpose in the task report. When a collection needs cleanup beyond the current task's authorization, flag it as needing separate authorization; do not perform it unasked and do not open a separate task for it unless the owner directs one.
+- Removing a file from the current tree does not remove its Git objects. Assess history size separately from current-tree size.
+
 ### Pull-request requirements
 
 `PR_SUBMISSION.md` is mandatory and is the single source of truth for PR preparation, required declarations, verification, submission, post-submission report review, owner handoff and stopping rules.
