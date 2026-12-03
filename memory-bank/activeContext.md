@@ -33,6 +33,11 @@ Give the existing development-only Creative Workbench the tools to audition, tem
 - Auditioning replaces the previous audition: layering cues doubled the level and pushed a peak above full scale.
 - Measurement harnesses must not assume a cue's loud part is early — `segmentOpen`'s body starts around 1.2 s.
 
+## Review repairs (owner-authorized follow-up)
+
+- `workbench-resources-released` was tautological: recovery cleared the tap and cache refs and then asserted they were `null`. It now disposes them, asks the disposed objects whether they let go (a disposed tap reports no analyser; a disposed cache holds no entries) and fails on a thrown disposal. Both object-level facts already have unit tests.
+- The capture-store sweep compared `metadata.pid === pid`; a session file written with the pid as a string would have made the running session look abandoned and let it sweep its own live captures. It now compares numerically, matching `processAlive`, with a regression test that only the pid keeps a two-day-old session alive.
+
 ## Boundaries kept
 
 - No change to the shared sound-reactivity analyser, the Resource-Readiness Hub, production audio, artwork, animation timing or visitor routes.

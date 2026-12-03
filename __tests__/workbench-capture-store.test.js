@@ -117,6 +117,20 @@ describe('abandoned-session sweep', () => {
     expect(fs.existsSync(live)).toBe(true);
   });
 
+  it('protects the running session even when its metadata carries the pid as a string', () => {
+    const stringPid = path.join(root, 'session-string-2026-12-03T00-00-00-000Z');
+    // Old enough to look abandoned by age alone: only the pid keeps it alive.
+    writeSession(stringPid, {
+      pid: String(process.pid),
+      startedAt: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
+    });
+
+    const removed = sweepAbandonedSessions({ root });
+
+    expect(removed).toEqual([]);
+    expect(fs.existsSync(stringPid)).toBe(true);
+  });
+
   it('gives a metadata-less directory a startup grace window, then sweeps it', () => {
     const starting = path.join(root, 'session-new-2026-12-03T00-00-00-000Z');
     const abandoned = path.join(root, 'session-old-2026-12-03T00-00-00-000Z');

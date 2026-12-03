@@ -595,14 +595,33 @@ export default function WorkbenchAudioPanel({ onAudition, apiRef }) {
           : 'nothing playing',
     });
 
-    measurementRef.current?.dispose();
+    // Release, then ask the objects themselves whether they let go. Clearing a
+    // ref and asserting it is null would pass even if `dispose()` threw, which
+    // is the one failure this check exists to catch.
+    const tap = measurementRef.current;
+    const cache = cacheRef.current;
+    let releaseError = null;
+    try {
+      tap?.dispose();
+      cache?.dispose();
+    } catch (error) {
+      releaseError = error instanceof Error ? error.message : String(error);
+    }
     measurementRef.current = null;
-    cacheRef.current?.dispose();
     cacheRef.current = null;
+    // A disposed tap reports no analyser; a disposed cache holds no entries.
+    const tapReleased = !tap || tap.capabilities().supported === false;
+    const cacheReleased = !cache || cache.size === 0;
     checks.push({
       id: 'workbench-resources-released',
-      pass: measurementRef.current === null && cacheRef.current === null,
-      detail: 'analyser tap and reference cache released',
+      pass: releaseError === null && tapReleased && cacheReleased,
+      detail: releaseError
+        ? `release failed: ${releaseError}`
+        : tap
+          ? `analyser ${tapReleased ? 'released' : 'still attached'}, cache ${
+              cache ? `${cache.size} entr${cache.size === 1 ? 'y' : 'ies'} kept` : 'not created'
+            }`
+          : 'no tap or cache to release',
     });
 
     const context = howler?.ctx ?? null;

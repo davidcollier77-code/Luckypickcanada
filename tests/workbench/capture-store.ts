@@ -103,10 +103,10 @@ function processAlive(pid: number): boolean {
   }
 }
 
-function readSessionMetadata(directory: string): { pid?: number; startedAt?: string } | null {
+function readSessionMetadata(directory: string): { pid?: number | string; startedAt?: string } | null {
   try {
     const raw = fs.readFileSync(path.join(directory, 'session.json'), 'utf8');
-    const parsed = JSON.parse(raw) as { pid?: number; startedAt?: string };
+    const parsed = JSON.parse(raw) as { pid?: number | string; startedAt?: string };
     return parsed && typeof parsed === 'object' ? parsed : null;
   } catch {
     return null;
@@ -157,7 +157,10 @@ export function sweepAbandonedSessions({
         continue;
       }
     } else {
-      if (metadata.pid === pid) continue;
+      // Compare numerically: the running session must never sweep itself, and a
+      // metadata file written by another serializer could carry the pid as a
+      // string. `processAlive` below already reads it the same way.
+      if (Number(metadata.pid) === pid) continue;
       const startedAt = metadata.startedAt ? Date.parse(metadata.startedAt) : Number.NaN;
       const age = Number.isFinite(startedAt) ? now.getTime() - startedAt : Number.POSITIVE_INFINITY;
       const abandoned = !processAlive(Number(metadata.pid)) || age > limits.abandonedAfterMs;
