@@ -1,35 +1,44 @@
-# Active Context — Lightweight Pre-Submission Verification (Spec 259)
+# Active Context — Workbench Audio Output Quality (Spec 261)
 
-**Updated:** 2026-12-03  
-**Base:** `main` at `1859127d650376377b21b15ca2d5befc72f647ec`  
-**Task branch:** `chatgpt/lightweight-pre-submit-verification`  
-**Spec Kit feature:** `specs/259-lightweight-pre-submit-verification`
+**Updated:** 2026-12-03
+
+- **Base:** `main` at `a9ce8475`
+- **Task branch:** `freebuff/d808c3b22b7b2e7b066c214e`
+- **Spec Kit feature:** `specs/261-workbench-audio-quality`
 
 ## Current task
 
-Reduce repeated heavyweight local verification in Freebuff Cloud without removing the full local verification path or changing any GitHub Actions gate.
+Give the existing development-only Creative Workbench the tools to audition, temporarily tune and measure the real Lucky Meter audio output, without touching the visitor playback path or any existing checker.
 
 ## Implemented
 
-- `freebuff-verify.sh --pre-submit` is the routine local path: staged/unstaged whitespace checks, the current Spec Kit task-artifact gate and all Python QA-checker regression modules.
-- No argument and `--full` continue to run the full legacy verification sequence.
-- `AGENTS.md` and `PR_SUBMISSION.md` now distinguish local pre-submission work from checks owned by GitHub Actions.
-- A Vitest governance contract covers the mode boundary and confirms that Application Verification, Spec Kit Gate, OpenNext validation and Visual QA remain present.
-- GitHub workflow files, classifiers, branch rules, package manifests, app code, assets and baselines are unchanged.
+- `app/lib/graphics/audio-measurement.js` — a development-only `AnalyserNode` tap on `Howler.masterGain` (`masterGain → analyser(2048) → gain(0) → destination`), a pure radix-2 FFT analysis core, the documented tolerance table, a two-entry decoded-reference cache on Howler's own context, and the `volume()`/`rate()`-only preview tuning helpers.
+- `components/graphics/WorkbenchAudioPanel.jsx` — cue audition for all twelve Lucky Meter cues, preview volume/rate, measurement readout, reference comparison, A/B snapshots, capability reporting, recovery checks and explicit sound-set ownership.
+- `components/graphics/CreativeWorkbench.jsx` — panel mount and `window.__creativeWorkbench` API version 3 (`audioQuality` group) with every version 2 field and method preserved.
+- `app/lib/lucky-meter/audio.js` — one additive frozen `LUCKY_METER_SOUND_SOURCES` export.
+- `app/lib/graphics/workbench.js` — `isWorkbenchCue` now accepts the whole Lucky Meter catalogue. With only the four scene cues, `playCue('segmentOpen')` fell back to the mounted scene's cue and every measurement was of `colourPour`.
+- `tests/workbench/` — `capture-store.ts` (temporary root outside the repository, quotas, sweep, session teardown), global setup/teardown, and the isolated regression + axe suite; `playwright.workbench.config.ts`; `vitest.config.mts` gained one `tests/workbench/**` exclusion.
 
-## Verification boundaries
+## Verified in this environment
 
-- The isolated Bash fixture passed syntax, help, invalid-argument and `--pre-submit` smoke checks. It used a temporary Git repository, a stub task gate and one fixture Python test; it is not a run of the actual repository checker inventory.
-- The complete `--pre-submit` command has not been run against a repository checkout in this environment.
-- Node.js 26-dependent project checks are not run locally under ChatGPT's Node.js 22 runtime. The repository's PR Actions provide the pinned Node.js 26 environment.
-- The root-level `freebuff-verify.sh` path is not exempted by the current fail-closed build or visual classifiers, so OpenNext build validation and Playwright Visual QA are expected to run for this PR.
-- Main is protected by the active Main Branch Protection ruleset. The ruleset requires pull requests and blocks branch deletion/non-fast-forward updates. The available integration could not read the classic required-status-check endpoint (403), so additional required check contexts remain unverified; no existing CI workflow has been removed or bypassed.
-- Protected-file and governance approvals remain separate, digest-bound owner actions.
+- Real measurement works: 12 of 12 cues within tolerance of their own recordings (level, clipping, band shares, centroid), `sampleRate` 44100, context running.
+- Workbench suite: 8 of 8 pass, including the WCAG 2.2 A/AA axe scan (two pre-existing scrollable `<pre>` regions were made focusable and named rather than excluded).
+- Unit tests for the analysis core, comparison contract, preview tuning, tap and capture store pass.
 
-## Separate follow-up retained
+## Decisions worth keeping
 
-The previous public-image cleanup remains complete. The known stale references to the removed 480 w Lucky Meter WebP derivative remain in `specs/230-lucky-meter-dimensional-artwork/spec.md` and `plan.md`; they were not changed because this task has one Spec Kit feature scope and this repair needs its own focused PR.
+- The measurement tap is never shared with the visual analyser: raising its `fftSize` would move every envelope band boundary.
+- Level uses the cue's loudest frame; band shares and centroid use an energy-weighted average over the whole cue. A single transient frame is the wrong window for brightness.
+- A cue must be seen playing before "finished" can end a sample window, and a signal floor keeps denormal noise from counting as a measurement.
+- Auditioning replaces the previous audition: layering cues doubled the level and pushed a peak above full scale.
+- Measurement harnesses must not assume a cue's loud part is early — `segmentOpen`'s body starts around 1.2 s.
+
+## Boundaries kept
+
+- No change to the shared sound-reactivity analyser, the Resource-Readiness Hub, production audio, artwork, animation timing or visitor routes.
+- No change to the visual suite, shard planner, impact map, shard plan, scheduler contract, Visual QA, accessibility monitoring, `freebuff-verify.sh` or any workflow.
+- Lucky Meter only; other experiences are integrated individually later.
 
 ## Collection health snapshot
 
-Measured from the current Git tree before adding this task's text-only Spec Kit records: 157 tracked image files (105,243,988 bytes) repository-wide; 46 images (73,761,509 bytes) under `specs/`; 1,099 existing Spec Kit files. No byte-identical image blobs were found. This task adds no images or other binary files and does not alter evidence captures or baselines.
+This task adds text artifacts only (three Spec Kit documents plus one text evidence JSON). No images, binaries or baselines were added, and no capture enters the repository: the Workbench capture store lives in `os.tmpdir()`.

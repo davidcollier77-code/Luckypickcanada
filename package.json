@@ -10,7 +10,8 @@
     "postbuild": "echo 'Build completed successfully'",
     "test": "vitest run",
     "test:visual": "playwright test",
-    "test:visual:swiftshader": "playwright test --config=playwright.swiftshader.config.ts"
+    "test:visual:swiftshader": "playwright test --config=playwright.swiftshader.config.ts",
+    "test:workbench": "playwright test --config=playwright.workbench.config.ts"
   },
   "dependencies": {
     "@marsidev/react-turnstile": "1.6.3",

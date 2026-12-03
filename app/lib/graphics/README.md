@@ -240,10 +240,12 @@ feature uses, at a forced tier and seed, with deterministic controls:
 - choose a scene, tier (`high`/`balanced`/`constrained`), seed and reduced motion;
 - scrub the scene clock to freeze one composed frame;
 - play an existing Lucky Meter recording and watch the envelope drive lights,
+  particles and exposure;
 - play that recording through Howler's `html5: true` path (`playHtml5Cue`) to
   verify media-element capture, and read `audio.html5Sources` /
   `audio.html5Playing` from the inspection state;
-  particles and exposure;
+- audition any of the Lucky Meter's twelve cues, tune preview volume and rate,
+  and measure the output against its recording (`audioQuality`, see below);
 - capture a PNG and download it.
 
 Two behaviours keep the sandbox trustworthy. `capture()` pauses through the same
@@ -266,13 +268,75 @@ await __creativeWorkbench.capture();       // { ok, filename, width, height, byt
 __creativeWorkbench.readCapture();         // PNG data URL, or null
 ```
 
-`getState()` is version 2. Its `diagnostics` object is the shared adaptive
+`getState()` is version 3. Every version 2 field and method is unchanged; the
+audio-quality tools are one new `audioQuality` group, so a harness can tell which
+set of capabilities it is talking to without anything being replaced.
+
+Its `diagnostics` object is the shared adaptive
 payload: `plan` (tier, frame rate, animation budget, reduced-motion/visibility
 and reasons), `monitor` (the plan-aware status, evidence, measured fps, target,
 thresholds, warnings and per-source samples) and `device` (capability tier,
 confidence, unknown signals, memory and cores). The Performance health panel
 shows the same monitor, and a 30 fps adaptive plan is expected to report 30 fps
 as healthy rather than strained.
+
+### Audio output quality
+
+The panel below the stage auditions each Lucky Meter cue, applies a temporary
+preview volume multiplier and playback rate, and measures the output the site
+actually produces — so a claim about "too loud" or "muddy" is a number.
+
+**The tap.** `app/lib/graphics/audio-measurement.js` adds one `AnalyserNode` to
+the graph Howler already built:
+
+```text
+Howler.masterGain → AnalyserNode(fftSize 2048, smoothing 0) → GainNode(0) → destination
+```
+
+The zero gain keeps the audible mix intact, and the path to the destination is
+what makes the browser pull the analyser. Nothing is monkey-patched, no
+`AudioContext` is created, and no `AudioWorklet` ships: a worklet would need a
+wider CSP and a production file for a development tool. The shared analyser that
+drives the visuals is deliberately untouched — it runs at `fftSize` 64 because
+its envelope bands are tuned to that bin count.
+
+**Preview tuning.** `volume()` and `rate()` are called on the already-loaded
+`Howl`, and nothing else: no reload, no second decode, no new sound. Resetting
+restores every touched cue's authored volume and rate 1.
+
+**What is compared.** The decoded recording is analysed for its loudest
+2048-sample window (level, peak, clipping) and an energy-weighted average over
+the whole file (band shares, centroid). The live tap is sampled the same way for
+as long as the cue plays. Level uses the loudest frame; spectral balance uses the
+energy-weighted average, because a cue's brightness is a property of the cue and
+not of whichever 46 ms happens to be loudest. The comparison applies the cue's
+authored volume and the preview multiplier as gain, so a quiet cue is not failed
+for being authored quiet. It refuses to compare at a rate other than 1, where a
+rate change moves level, bands and centroid by design.
+
+| Check | Tolerance |
+| --- | --- |
+| Level | \|ΔRMS\| ≤ 4 dB against the decoded recording at the applied gain |
+| Clipping | share of \|x\| ≥ 0.999 ≤ 0.1 % |
+| Silence | −60 dBFS when the reference is below −45 dBFS |
+| Band shares | ±0.10 absolute, per band |
+| Centroid | ±25 % relative |
+
+**Capability.** A machine that cannot produce samples reports it instead of a
+false pass: `supported: false` with `reason` `no-graph`, `context-suspended`,
+`no-samples` or `unsupported`. A suspended context is never measured as silence,
+and the numeric thresholds then stay unverified rather than being relaxed.
+
+**Captures and the suite.** The Workbench's browser suite is
+`tests/workbench/workbench-audio-quality.spec.ts` with its own
+`playwright.workbench.config.ts`, run only by
+`pnpm run test:workbench`. It is outside the standard `testDir`, so the visual
+suite, the shard planner, the impact map, the scheduler contract, Visual QA and
+the accessibility monitor never collect it. Temp captures live in
+`os.tmpdir()/lucky-pick-workbench/<session>/` (25 MiB per file, 128 MiB per
+session, 512 MiB total, a 12-hour abandoned-session sweep and removal at session
+end); nothing is written inside the repository, and the one-slot-per-slot A/B
+capture overwrites rather than accumulates.
 
 The route is `/workbench/creative`. It is development only: production answers
 404 unless the deployment sets `CREATIVE_WORKBENCH=1` for a deliberate review

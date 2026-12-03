@@ -1,0 +1,247 @@
+{
+  "feature": "261-workbench-audio-quality",
+  "route": "/workbench/creative",
+  "capturedAt": "2026-12-03T22:17:39.889Z",
+  "command": "pnpm exec playwright test --config=playwright.workbench.config.ts --grep \"auditions every Lucky Meter cue\"",
+  "environment": {
+    "browser": "Playwright Chromium 1255 (Chromium 159)",
+    "node": "26.14.0",
+    "os": "linux",
+    "audioGraph": "Web Audio through Howler masterGain, launch args --autoplay-policy=no-user-gesture-required --mute-audio"
+  },
+  "capability": {
+    "supported": true,
+    "reason": null,
+    "sampleRate": 44100,
+    "contextState": "running",
+    "fftSize": 2048
+  },
+  "referenceDecoding": {
+    "supported": true,
+    "reason": null,
+    "decoded": 1
+  },
+  "tolerances": {
+    "levelDb": 4,
+    "clippingShare": 0.001,
+    "referenceFloorDb": -45,
+    "silenceFloorDb": -60,
+    "bandShare": 0.1,
+    "centroid": 0.25
+  },
+  "result": {
+    "measuredCues": 12,
+    "withinTolerance": 12,
+    "unmeasured": []
+  },
+  "note": "Measurements are of the real Howler mix through one development-only AnalyserNode on masterGain (fftSize 2048). Each cue was auditioned from a clean recovery state; the comparison applies the cue authored volume and the preview multiplier as gain, and compares the cue loudest frame for level and an energy-weighted average for spectral balance. Captures are temporary; this file is the retained text evidence.",
+  "cues": [
+    {
+      "frames": 103,
+      "framesWithSignal": 90,
+      "rmsDb": -18.95,
+      "peak": 0.325952,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.0029,
+        "mid": 0.888,
+        "high": 0.1092
+      },
+      "centroidHz": 1831.4,
+      "referenceRmsDb": null,
+      "comparisonPass": null
+    },
+    {
+      "cue": "buildup",
+      "frames": 400,
+      "framesWithSignal": 395,
+      "rmsDb": -5.58,
+      "peak": 0.740018,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.7618,
+        "mid": 0.1871,
+        "high": 0.0511
+      },
+      "centroidHz": 415.9,
+      "referenceRmsDb": -2.75,
+      "comparisonPass": true
+    },
+    {
+      "cue": "segmentOpen",
+      "frames": 102,
+      "framesWithSignal": 89,
+      "rmsDb": -18.95,
+      "peak": 0.325952,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.0029,
+        "mid": 0.888,
+        "high": 0.1092
+      },
+      "centroidHz": 1831.4,
+      "referenceRmsDb": -15.86,
+      "comparisonPass": true
+    },
+    {
+      "cue": "colourPour",
+      "frames": 400,
+      "framesWithSignal": 384,
+      "rmsDb": -12.19,
+      "peak": 0.504883,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.379,
+        "mid": 0.3583,
+        "high": 0.2626
+      },
+      "centroidHz": 2608.7,
+      "referenceRmsDb": -7.46,
+      "comparisonPass": true
+    },
+    {
+      "cue": "dockChime",
+      "frames": 61,
+      "framesWithSignal": 60,
+      "rmsDb": -41.34,
+      "peak": 0.023973,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.0084,
+        "mid": 0.9863,
+        "high": 0.0053
+      },
+      "centroidHz": 580.2,
+      "referenceRmsDb": -35.57,
+      "comparisonPass": true
+    },
+    {
+      "cue": "impactMeteor",
+      "frames": 106,
+      "framesWithSignal": 103,
+      "rmsDb": -10.72,
+      "peak": 0.709383,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.293,
+        "mid": 0.3172,
+        "high": 0.3898
+      },
+      "centroidHz": 2440.9,
+      "referenceRmsDb": -9.55,
+      "comparisonPass": true
+    },
+    {
+      "cue": "impactLightning",
+      "frames": 400,
+      "framesWithSignal": 399,
+      "rmsDb": -11.7,
+      "peak": 0.628888,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.3983,
+        "mid": 0.2382,
+        "high": 0.3636
+      },
+      "centroidHz": 2022.1,
+      "referenceRmsDb": -9.75,
+      "comparisonPass": true
+    },
+    {
+      "cue": "fireworkBurst",
+      "frames": 400,
+      "framesWithSignal": 399,
+      "rmsDb": -12.7,
+      "peak": 0.519057,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.4718,
+        "mid": 0.4053,
+        "high": 0.1229
+      },
+      "centroidHz": 792.1,
+      "referenceRmsDb": -12.65,
+      "comparisonPass": true
+    },
+    {
+      "cue": "fireworkBurstAlt",
+      "frames": 225,
+      "framesWithSignal": 224,
+      "rmsDb": -19.2,
+      "peak": 0.371954,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.0009,
+        "mid": 0.0348,
+        "high": 0.9644
+      },
+      "centroidHz": 9559.9,
+      "referenceRmsDb": -17.75,
+      "comparisonPass": true
+    },
+    {
+      "cue": "willowCrackle",
+      "frames": 400,
+      "framesWithSignal": 398,
+      "rmsDb": -9.44,
+      "peak": 0.92709,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.3625,
+        "mid": 0.619,
+        "high": 0.0185
+      },
+      "centroidHz": 522.6,
+      "referenceRmsDb": -6.84,
+      "comparisonPass": true
+    },
+    {
+      "cue": "fireworkLaunch",
+      "frames": 59,
+      "framesWithSignal": 31,
+      "rmsDb": -21.05,
+      "peak": 0.427681,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.0069,
+        "mid": 0.0662,
+        "high": 0.9269
+      },
+      "centroidHz": 5371.1,
+      "referenceRmsDb": -13.64,
+      "comparisonPass": true
+    },
+    {
+      "cue": "finaleBoom",
+      "frames": 113,
+      "framesWithSignal": 97,
+      "rmsDb": -10.99,
+      "peak": 0.898526,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.0425,
+        "mid": 0.7477,
+        "high": 0.2098
+      },
+      "centroidHz": 1645.5,
+      "referenceRmsDb": -10.99,
+      "comparisonPass": true
+    },
+    {
+      "cue": "thunderRumble",
+      "frames": 389,
+      "framesWithSignal": 388,
+      "rmsDb": -20.77,
+      "peak": 0.201987,
+      "clippingShare": 0,
+      "bandShares": {
+        "low": 0.6142,
+        "mid": 0.3476,
+        "high": 0.0382
+      },
+      "centroidHz": 740.2,
+      "referenceRmsDb": -8.06,
+      "comparisonPass": true
+    }
+  ]
+}
