@@ -249,16 +249,22 @@ describe('Dependency management policy', () => {
 
   it('keeps only the overrides that a verified requirement still justifies', () => {
     // The Undici majors each have a patched security floor that no consumer
-    // range selects on its own (GHSA-scoped per major). Every other historical
-    // workaround was removed because normal upstream resolution now selects a
-    // supported, patched, within-range version: no bare global pin, no cross-
-    // major force, and no override that merely restates a direct dependency.
+    // range selects on its own (GHSA-scoped per major). Terser is pinned
+    // because GHSA-6jpm-p5cq-9q44 (CVE-2026-140012) is fixed only in 5.51.3+,
+    // one copy is held at 5.46.0 by an exact transitive pin and the other is an
+    // optional Vite peer, so no consumer range selects a patched release on its
+    // own. Every other historical workaround was removed because normal
+    // upstream resolution now selects a supported, patched, within-range
+    // version: no cross-major force, and no override that merely restates a
+    // direct dependency.
     expect(Object.keys(pkg.pnpm.overrides).sort()).toEqual([
+      'terser',
       'undici@6',
       'undici@7',
       'undici@8',
     ]);
     expect(pkg.pnpm.overrides).toMatchObject({
+      terser: '5.51.4',
       'undici@6': '6.29.1',
       'undici@7': '7.30.2',
       'undici@8': '8.13.1',
