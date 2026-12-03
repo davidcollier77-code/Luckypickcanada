@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -222,6 +222,7 @@ describe('compact single-source agent governance', () => {
 
   it('keeps routine pre-submission verification lightweight without weakening PR CI', () => {
     const verifier = readFileSync(join(root, 'freebuff-verify.sh'), 'utf8');
+    expect(statSync(join(root, 'freebuff-verify.sh')).mode & 0o111).not.toBe(0);
     const preStart = verifier.indexOf('if [[ "$VERIFY_MODE" == "pre-submit" ]]');
     const fullStart = verifier.indexOf('--- Bootstrapping the pinned package manager ---');
 
@@ -357,6 +358,9 @@ describe('compact single-source agent governance', () => {
       'specs/207-compact-agent-governance/spec.md',
       'specs/207-compact-agent-governance/plan.md',
       'specs/207-compact-agent-governance/tasks.md',
+      'specs/259-lightweight-pre-submit-verification/spec.md',
+      'specs/259-lightweight-pre-submit-verification/plan.md',
+      'specs/259-lightweight-pre-submit-verification/tasks.md',
     ]);
     expect(dedicated.exitCode).toBe(0);
     expect(dedicated.report.mode).toBe('dedicated');
