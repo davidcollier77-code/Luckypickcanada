@@ -185,7 +185,10 @@ class InputValidationTests(unittest.TestCase):
         self.assertIn("read -r -d '' new_path", workflow)
         self.assertIn('(.previous_filename // ""), "\\u0000"', workflow)
         self.assertIn("gh api --paginate --slurp", workflow)
-        self.assertIn("| jq -j", workflow)
+        # The NUL-delimited jq output is what preserves an empty
+        # previous_filename. The invocation reads the fetched file list
+        # directly instead of piping into it; both forms use `jq -j`.
+        self.assertIn("jq -j", workflow)
         self.assertNotIn("--jq -j", workflow)
         self.assertNotIn('IFS="$TAB" read -r new_path old_path status', workflow)
 

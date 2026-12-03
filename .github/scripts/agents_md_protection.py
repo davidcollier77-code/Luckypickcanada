@@ -336,10 +336,11 @@ def render_markdown(result):
         )
         lines.append("")
         lines.append(
-            "Human authorization remains mandatory: the configured "
-            "`protected-file-authorization` environment must approve this run "
-            "before merge. A title, description, label or comment cannot "
-            "replace that approval."
+            "Human authorization remains mandatory: the repository owner must "
+            "post the exact `/approve-protected-files <digest>` command this "
+            "pull request's gate emits for the current head and description. A "
+            "title, description, label or any other comment cannot replace that "
+            "approval, and a new commit or description edit invalidates it."
         )
         lines.append("")
 

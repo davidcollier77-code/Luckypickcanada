@@ -1,8 +1,29 @@
 name: Protected File Changes
 
+# Detects protected-file changes and records the explicit repository-owner
+# authorization for them.
+#
+# Authorization is ONE exact comment the repository owner posts in the
+# pull-request conversation:
+#
+#     /approve-protected-files <digest>
+#
+# The digest binds the current head SHA, the complete pull-request description
+# text and the exact protected files this pull request changes. A new commit, a
+# description edit or a different set of protected files produces a different
+# digest, so an earlier approval stops applying instead of authorizing a state
+# the owner never saw. The `Human Authorization` declaration in the description
+# stays required as a submitter attestation, but it is never authorization on
+# its own: the checker never reads it.
+#
+# pull_request_target and issue_comment only: the pull-request code is never
+# checked out or executed. The classifier, the approval checker and every other
+# script run from the trusted default branch, and the pull-request head is only
+# ever read through the API.
+
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
     # Only create this workflow/check when a PR touches one of the protected files.
     paths:
       - 'AGENTS.md'
@@ -21,11 +42,25 @@ on:
       - '.github/workflows/protected-files.yml'
       - '.github/scripts/agents_md_protection.py'
       - '.github/scripts/test_agents_md_protection.py'
+      - '.github/scripts/protected_file_approval.py'
+      - '.github/scripts/test_protected_file_approval.py'
       - '__tests__/agent-governance-single-source.test.js'
+  # The owner's approval command is a comment, so the gate must re-evaluate when
+  # one is posted. The job-level condition below ignores every other comment.
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: read
   pull-requests: read
+  issues: read
+
+# One gate per pull request. A newer head, description edit or approval comment
+# supersedes an in-flight evaluation; the newest run is the one that describes
+# the current state.
+concurrency:
+  group: protected-files-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
 
 jobs:
   detect:
@@ -36,18 +71,26 @@ jobs:
       protected_changed: ${{ steps.detect.outputs.protected_changed }}
       protected_files: ${{ steps.detect.outputs.protected_files }}
       agents_md_mode: ${{ steps.detect.outputs.agents_md_mode }}
+      authorization_digest: ${{ steps.detect.outputs.authorization_digest }}
+    # A comment-triggered run is only useful for the owner's approval command on
+    # a pull request; anything else leaves the gate untouched.
+    if: >-
+      github.event_name != 'issue_comment' ||
+      (github.event.issue.pull_request != null &&
+       github.event.comment.user.login == github.repository_owner &&
+       startsWith(github.event.comment.body, '/approve-'))
     steps:
-      # pull_request_target runs this workflow from the trusted base branch.
-      # Check out that exact base commit, never the pull request head, so the
-      # classifier is trusted code and the PR cannot rewrite the check.
-      - name: Checkout trusted base revision
+      # pull_request_target and issue_comment both run this file from the
+      # trusted default branch. Check out that exact branch, never the pull
+      # request head, so the classifier and the gate are trusted code.
+      - name: Checkout trusted default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: main
           fetch-depth: 1
           persist-credentials: false
 
-      # Run tests from the trusted base checkout, never from the pull request head.
+      # Run tests from the trusted checkout, never from the pull request head.
       - name: Test AGENTS.md protection classifier and workflow contract
         run: python3 .github/scripts/test_agents_md_protection.py
 
@@ -56,12 +99,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           REPOSITORY: ${{ github.repository }}
-          BASE_REPOSITORY: ${{ github.repository }}
-          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
         run: |
           set -euo pipefail
 
@@ -82,6 +121,8 @@ jobs:
             ".github/workflows/protected-files.yml"
             ".github/scripts/agents_md_protection.py"
             ".github/scripts/test_agents_md_protection.py"
+            ".github/scripts/protected_file_approval.py"
+            ".github/scripts/test_protected_file_approval.py"
             "__tests__/agent-governance-single-source.test.js"
           )
 
@@ -91,10 +132,13 @@ jobs:
           changed_paths="$(mktemp)"
           trap 'rm -f "$api_output" "$changed_paths"' EXIT
 
+          if ! gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > "${RUNNER_TEMP}/pr.json"; then
+            echo "::error::Failed to query the GitHub API for the pull request."
+            exit 1
+          fi
           if ! gh api --paginate --slurp \
             "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
-            | jq -j 'add[] | .filename, "\u0000", (.previous_filename // ""), "\u0000", .status, "\u0000"' \
-            >"$api_output"; then
+            | jq 'add // []' > "${RUNNER_TEMP}/files.json"; then
             echo "::error::Failed to query the GitHub API for pull request files."
             {
               echo "## 🔴 Protected File Detection Failed"
@@ -106,11 +150,28 @@ jobs:
             exit 1
           fi
 
+          # Read the pull request's own commit identities, so the gate works for
+          # every event type without trusting event payload fields.
+          BASE_SHA="$(jq -r '.base.sha // ""' "${RUNNER_TEMP}/pr.json")"
+          HEAD_SHA="$(jq -r '.head.sha // ""' "${RUNNER_TEMP}/pr.json")"
+          BASE_REPOSITORY="$(jq -r '.base.repo.full_name // ""' "${RUNNER_TEMP}/pr.json")"
+          HEAD_REPOSITORY="$(jq -r '.head.repo.full_name // ""' "${RUNNER_TEMP}/pr.json")"
+          if [[ -z "$BASE_SHA" || -z "$HEAD_SHA" || -z "$BASE_REPOSITORY" || -z "$HEAD_REPOSITORY" ]]; then
+            echo "::error::The pull request evidence is missing its repository or commit identity; failing closed."
+            exit 1
+          fi
+
           agents_status=""
           agents_new_path=""
 
           # NUL delimiters preserve empty previous_filename values. Bash treats
           # tabs as IFS whitespace and would otherwise shift status into old_path.
+          if ! jq -j '.[] | .filename, "\u0000", (.previous_filename // ""), "\u0000", .status, "\u0000"' \
+            "${RUNNER_TEMP}/files.json" > "$api_output"; then
+            echo "::error::The changed-file evidence could not be read; failing closed."
+            exit 1
+          fi
+
           while IFS= read -r -d '' new_path \
             && IFS= read -r -d '' old_path \
             && IFS= read -r -d '' status; do
@@ -204,52 +265,70 @@ jobs:
               echo
               echo "✅ No protected files were changed."
               echo
-              echo "The human authorization gate is not required for this pull request."
+              echo "The owner authorization gate is not required for this pull request."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
-          {
-            echo "## 🔴 Protected File Modification Detected"
-            echo
-            echo "The following protected file(s) changed:"
-            for file in "${protected_changed[@]}"; do
-              echo "- \`$file\`"
-            done
-            echo
-            echo "**Explicit human authorization is required before this pull request may merge.**"
-            echo
-            echo "The authorization gate will wait for the configured human reviewer."
-          } >> "$GITHUB_STEP_SUMMARY"
+          # The digest binds this head, this description and exactly these
+          # protected files. The same module renders the command in the
+          # consolidated report, so the owner is shown one identical line.
+          printf '%s\n' "${protected_changed[@]}" > "${RUNNER_TEMP}/protected-files.txt"
+          python3 .github/scripts/protected_file_approval.py digest \
+            --pull-request "${RUNNER_TEMP}/pr.json" \
+            --protected-files "${RUNNER_TEMP}/protected-files.txt" \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --github-output "$GITHUB_OUTPUT"
 
   authorize:
     name: Protected File Authorization
     needs: detect
     if: needs.detect.outputs.protected_changed == 'true'
     runs-on: ubuntu-latest
-    environment:
-      name: protected-file-authorization
-      url: ${{ github.event.pull_request.html_url }}
+    timeout-minutes: 10
     steps:
-      - name: Record authorization
+      - name: Checkout trusted default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+
+      # The owner's own comment, carrying the exact command for this head and
+      # description, is the authorization. The declaration in the description is
+      # an attestation and is never read here.
+      - name: Confirm the repository owner authorized these exact protected files
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          OWNER: ${{ github.repository_owner }}
           PROTECTED_FILES: ${{ needs.detect.outputs.protected_files }}
           AGENTS_MD_MODE: ${{ needs.detect.outputs.agents_md_mode }}
+          EXPECTED_DIGEST: ${{ needs.detect.outputs.authorization_digest }}
         run: |
           set -euo pipefail
-          echo "Human authorization received for the protected-file change."
-          echo
-          echo "Authorized protected files:"
-          printf '%s\n' "$PROTECTED_FILES"
-          {
-            echo "## ✅ Protected File Authorization Received"
-            echo
-            echo "The configured human reviewer approved this protected-file change."
-            echo
-            printf '%s\n' "$PROTECTED_FILES" | sed 's/^/- /'
-            if [[ -n "${AGENTS_MD_MODE:-}" ]]; then
-              echo
-              echo "AGENTS.md classification: \`${AGENTS_MD_MODE}\`."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > "${RUNNER_TEMP}/pr.json"
+          gh api --paginate --slurp \
+            "repos/${REPOSITORY}/issues/${PR_NUMBER}/comments?per_page=100" \
+            | jq 'add // []' > "${RUNNER_TEMP}/comments.json"
+          printf '%s\n' "$PROTECTED_FILES" | sed '/^$/d' > "${RUNNER_TEMP}/protected-files.txt"
+
+          set +e
+          python3 .github/scripts/protected_file_approval.py verify \
+            --pull-request "${RUNNER_TEMP}/pr.json" \
+            --protected-files "${RUNNER_TEMP}/protected-files.txt" \
+            --comments "${RUNNER_TEMP}/comments.json" \
+            --owner "$OWNER" \
+            --expected-digest "$EXPECTED_DIGEST" \
+            --summary "$GITHUB_STEP_SUMMARY"
+          status=$?
+          set -e
+          if [[ "$status" -ne 0 ]]; then
+            echo "::error::Protected-file authorization is missing. The repository owner must post the exact /approve-protected-files <digest> command for the current head and description, as shown in the job summary and the consolidated report."
+            exit "$status"
+          fi
+          if [[ -n "${AGENTS_MD_MODE:-}" ]]; then
+            printf '\nAGENTS.md classification: `%s`.\n' "$AGENTS_MD_MODE" >> "$GITHUB_STEP_SUMMARY"
+          fi

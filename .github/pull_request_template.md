@@ -62,7 +62,7 @@ The approval digest is bound to the current PR head SHA, the complete PR descrip
 
 ### Protected file authorization
 
-Required only when the assigned task explicitly authorizes changes to protected files. Detection, the environment-protected human approval gate and fail-closed behaviour remain mandatory; this declaration never replaces that gate, and it is never inferred from the title or description.
+Required only when the assigned task explicitly authorizes changes to protected files. Detection, the repository owner's `/approve-protected-files <digest>` command and fail-closed behaviour remain mandatory; this declaration never replaces that authorization, and it is never inferred from the title or description.
 
 <!-- Add the exact line below as plain text only when the task explicitly authorizes the protected-file change. It is guidance inside an HTML comment and does not count as the declaration while it stays here.
 Human Authorization: APPROVED — Protected-file changes are explicitly authorized by the user as part of the assigned task.

@@ -195,10 +195,38 @@ describe('preserved automated QA', () => {
     expect(scopeWorkflow).not.toContain('<!-- qa-review-report -->');
     expect(scopeWorkflow).toContain('review_pr_changes.py');
 
-    expect(protectedWorkflow).toContain('environment:');
-    expect(protectedWorkflow).toContain('name: protected-file-authorization');
+    // Authorization is the repository owner's digest-bound command comment, not
+    // an Actions environment deployment. The digest binds the head, the complete
+    // description and the exact protected files, so a later commit, a
+    // description edit or a different file set invalidates an earlier approval.
+    expect(protectedWorkflow).not.toContain('environment:');
+    expect(protectedWorkflow).toContain('issue_comment:');
+    expect(protectedWorkflow).toContain('types: [opened, synchronize, reopened, edited]');
+    expect(protectedWorkflow).toContain('protected_file_approval.py verify');
+    expect(protectedWorkflow).toContain('--expected-digest "$EXPECTED_DIGEST"');
     expect(protectedWorkflow).toContain('protected_changed');
     expect(protectedWorkflow).toContain('failing closed');
+    // The command the report shows the owner and the command the gate verifies
+    // are produced by one shared module, so the owner is never given a stale or
+    // different line.
+    expect(reportScript).toContain('protected_file_approval');
+    expect(reportScript).toContain('owner_approved');
+    expect(read('.github/scripts/protected_file_approval.py')).toContain(
+      '"/%s %s" % (COMMAND, digest)',
+    );
+  });
+
+  it('keeps the protected-file list identical in the gate and the report', () => {
+    const workflowBlock = protectedWorkflow.split('protected_files=(')[1].split(')')[0];
+    const workflowPaths = [...workflowBlock.matchAll(/"([^"]+)"/g)]
+      .map((match) => match[1])
+      .sort();
+    const reportBlock = reportScript.split('PROTECTED_FILES = (')[1].split(')')[0];
+    const reportPaths = [...reportBlock.matchAll(/"([^"]+)"/g)]
+      .map((match) => match[1])
+      .sort();
+    expect(workflowPaths.length).toBeGreaterThan(10);
+    expect(workflowPaths).toEqual(reportPaths);
 
     expect(integrityWorkflow).toContain('verify_pr_verification_status.py');
     expect(integrityWorkflow).toContain('--wait-seconds');

@@ -250,7 +250,7 @@ describe('compact single-source agent governance', () => {
     expect(submission).toContain("Confirm the report's full current-head SHA exactly matches the live PR head SHA.");
     expect(submission).toContain('Inspect all six categories');
     expect(submission).toContain('Missing reports, missing categories, stale head SHAs, skipped or cancelled checks, incomplete evidence, unavailable source data and timeouts must never be described as PASSED.');
-    expect(submission).toContain('The governance digest approval (`/approve-governance <digest>`) and the protected-file GitHub Environment authorization are separate requirements.');
+    expect(submission).toContain('The governance digest approval (`/approve-governance <digest>`) and the protected-file authorization command (`/approve-protected-files <digest>`) are separate requirements.');
     expect(submission).toContain('Do not automatically repair failed checks or findings after PR creation.');
     expect(submission).toContain('Merge, enable auto-merge or otherwise complete the PR.');
   });
@@ -261,11 +261,17 @@ describe('compact single-source agent governance', () => {
 
     expect(workflow).toMatch(/paths:[\s\S]*?-\s*['"]AGENTS\.md['"]/);
     expect(workflow).toMatch(/protected_files=\([\s\S]*?"AGENTS\.md"[\s\S]*?\)/);
-    expect(workflow).toContain('name: protected-file-authorization');
-    expect(workflow).toContain('Explicit human authorization is required before this pull request may merge.');
+    // The owner authorization is one digest-bound command comment, not an
+    // Actions environment deployment, and the gate re-evaluates it whenever the
+    // owner posts it or the pull-request description changes.
+    expect(workflow).toContain('protected_file_approval.py verify');
+    expect(workflow).toContain('--expected-digest "$EXPECTED_DIGEST"');
+    expect(workflow).toContain('issue_comment:');
+    expect(workflow).toContain('authorization_digest');
+    expect(workflow).not.toContain('environment:');
     expect(workflow).toContain('Detection is failing closed.');
     expect(workflow).toContain('agents_md_protection.py');
-    expect(workflow).toContain('pull_request.base.sha');
+    expect(workflow).toContain('ref: main');
     expect(codeowners).toMatch(/^\/AGENTS\.md\s+@davidcollier77-code$/m);
   });
 
