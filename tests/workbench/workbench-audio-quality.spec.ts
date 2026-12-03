@@ -370,6 +370,21 @@ test.describe('Creative Workbench audio output quality', () => {
     expect(preview.rate).toBeCloseTo(1.25, 3);
     expect(preview.rateError).toBeNull();
 
+    // Returning to 1x has to reach the loaded Howl: a measurement taken after
+    // the round trip must compare at unit rate instead of measuring a stale
+    // 1.25x signal while claiming rate 1.
+    const afterRateReset = await page.evaluate(async () => {
+      const api = window.__creativeWorkbench!.audioQuality!;
+      await api.preview('segmentOpen', { volume: 0.5, rate: 1 });
+      return api.measure('segmentOpen', { volume: 0.5, rate: 1 });
+    });
+    expect(afterRateReset.tuning.rate).toBe(1);
+    if (!afterRateReset.sample?.supported) {
+      test.skip(true, `No samples (${afterRateReset.reason}); the rate reset is unverified.`);
+    }
+    expect(afterRateReset.comparison.reason).not.toBe('non-unit-rate');
+    expect(afterRateReset.comparison.pass).toBe(true);
+
     const reset = await page.evaluate(async () =>
       window.__creativeWorkbench!.audioQuality!.resetPreview(),
     );

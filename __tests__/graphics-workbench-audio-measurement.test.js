@@ -248,6 +248,19 @@ describe('preview tuning', () => {
     expect(quiet.rate).toBe(0.5);
   });
 
+  it('returns the loaded sound to 1x instead of only reporting it', () => {
+    const sound = fakeSound();
+    applyPreviewTuning(sound, { authoredVolume: 0.7, volume: 1, rate: 1.5 });
+
+    const reset = applyPreviewTuning(sound, { authoredVolume: 0.7, volume: 1, rate: 1 });
+
+    // The sound itself must be sent back to unit rate, not just the returned object.
+    expect(reset).toMatchObject({ rate: 1, rateError: null });
+    expect(sound.rate).toHaveBeenCalledWith(1.5);
+    expect(sound.rate).toHaveBeenCalledWith(1);
+    expect(sound.rate).toHaveBeenCalledTimes(2);
+  });
+
   it('restores the authored volume and the authored rate', () => {
     const sound = fakeSound();
     const restored = restoreAuthoredTuning(sound, { authoredVolume: 0.7 });

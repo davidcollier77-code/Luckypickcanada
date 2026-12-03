@@ -858,6 +858,22 @@ export function createReferenceCache({
  * @param {{ authoredVolume?: number, volume?: number, rate?: number }} [tuning]
  * @returns {object|null} The applied tuning, or null for a missing sound.
  */
+/**
+ * The rate a Howl reports, or `fallback` when the sound cannot answer.
+ *
+ * @param {any} sound
+ * @param {number} fallback
+ * @returns {number}
+ */
+function currentRate(sound, fallback) {
+  try {
+    const reported = sound.rate();
+    return Number.isFinite(reported) && reported > 0 ? reported : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function applyPreviewTuning(sound, { authoredVolume = 1, volume = 1, rate = 1 } = {}) {
   if (!sound || typeof sound.volume !== 'function') return null;
 
@@ -868,19 +884,27 @@ export function applyPreviewTuning(sound, { authoredVolume = 1, volume = 1, rate
 
   sound.volume(targetVolume);
 
+  // Apply the requested rate even when it is 1. A preview at 1.25x that is set
+  // back to 1x has to return the loaded sound to its authored speed: reporting
+  // `rate: 1` without calling `rate(1)` left the Howl playing fast while the
+  // comparison believed it was unit-rate and skipped its own guard.
   let appliedRate = 1;
   let rateError = null;
-  if (targetRate !== 1) {
-    if (typeof sound.rate === 'function') {
-      try {
-        sound.rate(targetRate);
-        appliedRate = targetRate;
-      } catch (error) {
-        rateError = error instanceof Error ? error.message : String(error);
-      }
-    } else {
-      rateError = 'rate-unsupported';
+  if (typeof sound.rate === 'function') {
+    try {
+      sound.rate(targetRate);
+      // Howler queues a rate change until the sound is loaded, so the rate that
+      // will apply is the requested one. Reading it back inside that window
+      // would report the stale value and look like the change was refused.
+      appliedRate = targetRate;
+    } catch (error) {
+      rateError = error instanceof Error ? error.message : String(error);
+      // A refused change leaves whatever rate the sound already had, so report
+      // that instead of assuming the requested one took effect.
+      appliedRate = currentRate(sound, 1);
     }
+  } else if (targetRate !== 1) {
+    rateError = 'rate-unsupported';
   }
 
   return {

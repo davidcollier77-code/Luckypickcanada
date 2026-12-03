@@ -37,6 +37,8 @@ Give the existing development-only Creative Workbench the tools to audition, tem
 
 - `workbench-resources-released` was tautological: recovery cleared the tap and cache refs and then asserted they were `null`. It now disposes them, asks the disposed objects whether they let go (a disposed tap reports no analyser; a disposed cache holds no entries) and fails on a thrown disposal. Both object-level facts already have unit tests.
 - The capture-store sweep compared `metadata.pid === pid`; a session file written with the pid as a string would have made the running session look abandoned and let it sweep its own live captures. It now compares numerically, matching `processAlive`, with a regression test that only the pid keeps a two-day-old session alive.
+- `applyPreviewTuning` skipped `sound.rate()` when the target was 1, so returning a preview from 1.25× to 1× left the Howl fast while the result said `rate: 1` and the comparison skipped its non-unit-rate guard. The rate is now always applied, including 1. Howler queues a rate change until the sound is loaded, so the result reports the requested rate (the one that will apply) rather than reading back a stale value, and a refused change still reports the rate the sound actually holds.
+- The committed evidence file had been generated from an older run whose results still began with the summary sample, so it held 13 entries for a claimed 12. It is regenerated from the recorded command, every entry is a measured cue, and `measuredCues`, `withinTolerance` and the entry count agree.
 
 ## Boundaries kept
 
