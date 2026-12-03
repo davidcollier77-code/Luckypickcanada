@@ -1,0 +1,80 @@
+# TEMPORARY workflow — regenerates pnpm-lock.yaml after the terser 5.51.4
+# override was added to package.json, then removes itself in the same commit.
+# The lockfile has to come from pnpm's resolver, so it is produced on a GitHub
+# runner instead of by hand.
+name: Regenerate lockfile for terser 5.51.4
+
+on:
+  push:
+    branches: [fix/terser-5.51.4-override]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: terser-lockfile-regen
+  cancel-in-progress: false
+
+jobs:
+  regen:
+    name: Resolve lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 26
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+
+      - name: Regenerate pnpm-lock.yaml (resolution only)
+        run: pnpm install --lockfile-only
+
+      - name: Commit the lockfile and report the resolution
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          terser_entries="$(grep -nE '^[[:space:]]+terser@|^[[:space:]]+terser:' pnpm-lock.yaml || true)"
+          count_546="$(grep -c 'terser@5\.46\.0' pnpm-lock.yaml || true)"
+          count_5512="$(grep -c 'terser@5\.51\.2' pnpm-lock.yaml || true)"
+          count_5514="$(grep -c 'terser@5\.51\.4' pnpm-lock.yaml || true)"
+          override_block="$(sed -n '/^overrides:/,/^[^[:space:]]/p' pnpm-lock.yaml)"
+          undici_entries="$(grep -nE 'undici' pnpm-lock.yaml || true)"
+
+          if git diff --quiet -- pnpm-lock.yaml; then
+            lockfile_action="unchanged"
+          else
+            lockfile_action="updated"
+          fi
+
+          {
+            echo "chore: regenerate pnpm-lock.yaml for terser 5.51.4 override"
+            echo
+            echo "lockfile: ${lockfile_action}"
+            echo
+            echo "terser entries:"
+            echo "${terser_entries:-none}"
+            echo
+            echo "counts: 5.46.0=${count_546} 5.51.2=${count_5512} 5.51.4=${count_5514}"
+            echo
+            echo "lockfile overrides block:"
+            echo "${override_block:-none}"
+            echo
+            echo "undici entries:"
+            echo "${undici_entries:-none}"
+          } > /tmp/commit-message.txt
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/regen-terser-lockfile.yml
+          git add pnpm-lock.yaml
+          git commit -F /tmp/commit-message.txt
+          git push
