@@ -178,9 +178,9 @@ These instructions govern Freebuff's repository workflow. They do not prescribe 
 
 ### C — VERIFY AND SUBMIT
 
-1. Run `./freebuff-verify.sh` and applicable task-group checks, tests, builds, browser QA and integration checks when supported.
+1. Use `./freebuff-verify.sh --pre-submit` for routine local checks before a PR. The no-argument mode and `--full` preserve full local verification for deliberate use; GitHub Actions owns per-PR Application Verification, Spec Kit, trusted scope/protection/integrity gates, and fail-closed conditional OpenNext/Playwright checks.
 2. Review the completed implementation and full diff against every applicable QA checker requirement and `PR_SUBMISSION.md`. Resolve unmet in-scope requirements or record the exact blocker; CI does not replace this review.
-3. Measure the production build and confirm it is strictly below 495 MiB. Report any unavailable measurement.
+3. Confirm an applicable GitHub build check reports combined production output strictly below 495 MiB; use full local mode only when deliberately reproducing it. Report any unavailable measurement.
 4. Follow `PR_SUBMISSION.md` to prepare, open and hand off the PR. For every owner-authorized repository change, opening a regular, non-draft PR is mandatory; do not wait for a separate request. If the owner explicitly says not to open one, follow that instruction. Read-only investigations, audits, recommendations and advice do not require a PR.
 5. If a PR cannot safely be opened, report the exact blocker and preserve the work for owner direction. A repository-changing task is not complete until the PR is open and handed off. Leave it open and unmerged for the owner.
 

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -220,6 +220,50 @@ describe('compact single-source agent governance', () => {
     }
   });
 
+  it('keeps routine pre-submission verification lightweight without weakening PR CI', () => {
+    const verifier = readFileSync(join(root, 'freebuff-verify.sh'), 'utf8');
+    expect(statSync(join(root, 'freebuff-verify.sh')).mode & 0o111).not.toBe(0);
+    const preStart = verifier.indexOf('if [[ "$VERIFY_MODE" == "pre-submit" ]]');
+    const fullStart = verifier.indexOf('--- Bootstrapping the pinned package manager ---');
+
+    expect(verifier).toContain('VERIFY_MODE="full"');
+    expect(verifier).toContain('--pre-submit');
+    expect(verifier).toContain('--full');
+    expect(preStart).toBeGreaterThanOrEqual(0);
+    expect(fullStart).toBeGreaterThan(preStart);
+
+    const preSubmit = verifier.slice(preStart, fullStart);
+    expect(preSubmit).toContain('git diff --check');
+    expect(preSubmit).toContain('git diff --cached --check');
+    expect(preSubmit).toContain('scripts/verify-speckit-task.sh');
+    expect(preSubmit).toContain("python3 -m unittest discover");
+    expect(preSubmit).not.toMatch(/\b(pnpm|npm|node)\b/);
+
+    const submission = readFileSync(prSubmissionPath, 'utf8');
+    expect(submission).toContain('./freebuff-verify.sh --pre-submit');
+    expect(submission).toContain('no-argument invocation');
+    expect(submission).not.toContain('Run `./freebuff-verify.sh` and applicable');
+
+    const application = readFileSync(join(root, '.github', 'workflows', 'visual-qa.yml'), 'utf8');
+    const specKit = readFileSync(join(root, '.github', 'workflows', 'spec-kit-gate.yml'), 'utf8');
+    const openNext = readFileSync(join(root, '.github', 'workflows', 'validate-open-next-repair.yml'), 'utf8');
+    const protectedFiles = readFileSync(join(root, '.github', 'workflows', 'protected-files.yml'), 'utf8');
+    const scope = readFileSync(join(root, '.github', 'workflows', 'pr-scope-verification.yml'), 'utf8');
+    const integrity = readFileSync(join(root, '.github', 'workflows', 'verification-integrity.yml'), 'utf8');
+    expect(application).toContain('name: Application Verification');
+    expect(application).toContain('pnpm run test');
+    expect(application).toContain('pnpm exec tsc --noEmit');
+    expect(specKit).toContain('name: Spec Kit Task Artifacts');
+    expect(specKit).toContain('bash scripts/test-verify-speckit-task.sh');
+    expect(openNext).toContain('name: Validate OpenNext build artifacts');
+    expect(openNext).toContain("needs.changes.outputs.build_required != 'false'");
+    expect(application).toContain("if: needs.changes.outputs.visual_required == 'true'");
+    expect(protectedFiles).toContain('protected_file_approval.py verify');
+    expect(scope).toContain('check_qa_pr_scope.py');
+    expect(integrity).toContain('verify_pr_verification_status.py');
+    expect(readAgents()).toContain('Use `./freebuff-verify.sh --pre-submit`');
+  });
+
   it('keeps ChatGPT-only browser, startup and repository-execution boundaries explicit', () => {
     const agents = readAgents();
     const start = agents.indexOf('## 🟣 CHATGPT OPERATING INSTRUCTIONS');
@@ -314,6 +358,9 @@ describe('compact single-source agent governance', () => {
       'specs/207-compact-agent-governance/spec.md',
       'specs/207-compact-agent-governance/plan.md',
       'specs/207-compact-agent-governance/tasks.md',
+      'specs/259-lightweight-pre-submit-verification/spec.md',
+      'specs/259-lightweight-pre-submit-verification/plan.md',
+      'specs/259-lightweight-pre-submit-verification/tasks.md',
     ]);
     expect(dedicated.exitCode).toBe(0);
     expect(dedicated.report.mode).toBe('dedicated');
