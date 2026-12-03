@@ -30,3 +30,6 @@
       Homepage appears instead as served-markup + compiled-CSS evidence.
 - [ ] T015 CI Playwright run of `gold-cta.spec.ts` and
       `sitewide-gold-cta.spec.ts` on a working Chromium — pending.
+- [x] T016 Correct the spec's colour-derivation note now that the unreferenced
+      root capture is retired by PR #2105: no root-level image is named. Method,
+      palette and implementation are unchanged.

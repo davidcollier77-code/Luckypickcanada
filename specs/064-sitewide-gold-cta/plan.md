@@ -60,3 +60,11 @@ use it.
 compiled-CSS/markup inspection, and Playwright desktop/mobile checks for the
 shared treatment, emoji placement, hover/press/release and the preserved
 Tip Jar/Suggestion and Explore Your Luck behaviour.
+
+## Post-implementation correction
+
+The spec's colour-derivation note described `copilot_image_1785515250260.jpeg`
+as the repository's only root-level image. That unrelated crystal-ball capture
+is being retired by the unreferenced-image cleanup in PR #2105, so the note no
+longer names a root-level image at all. The measurement method, the measured
+palette and every implementation decision are unchanged.

@@ -16,10 +16,11 @@ clover emblem's ring, not the current vivid yellow.
 
 ## Colour derivation (measured, not assumed)
 
-The supplied button-design reference image is not present in this worktree (the
-only root-level image, `copilot_image_1785515250260.jpeg`, is an unrelated
-crystal-ball render). The request names the emblem ring as the primary colour
-reference, so the palette was measured from the emblem assets:
+The supplied button-design reference image is not present in this worktree, and
+no root-level image belongs in it: the unrelated crystal-ball capture that used
+to sit there, `copilot_image_1785515250260.jpeg`, is being retired by the
+unreferenced-image cleanup in PR #2105. The request names the emblem ring as the
+primary colour reference, so the palette was measured from the emblem assets:
 
 - `public/assets/golden-maple-leaf.webp` (112 x 122 rendered emblem) — saturated
   gold pixels (hue 25–55°, saturation ≥ 0.45): specular `#fff2a8` (p99),
