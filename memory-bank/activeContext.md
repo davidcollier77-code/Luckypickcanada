@@ -1,49 +1,68 @@
-# Active Context — Repository accumulation prevention (Spec 255)
+# Active Context — Automation reliability and owner authorization (Spec 257)
 
-**Updated:** 2026-12-02
-**Base:** `main` at the cleared-history root commit `050ec644` ("chore(repository): drop generated screenshot evidence and restart history")
-**Task branch:** `freebuff/f405d10802b8995fa3f5120e`
-**Spec Kit feature:** `specs/255-accumulation-prevention`
+**Updated:** 2026-12-03
+**Base:** `main` at `2eb78f59a4cf9084bd47baeb9a8f4476c16dcf53`
+**Task branch:** `freebuff/automation-reliability`
+**Spec Kit feature:** `specs/257-automation-reliability`
 
 ## Current task
 
-Stop new image and binary accumulation instead of only cleaning up after it. The
-scope is prevention: repair the retention test that the evidence cleanup left
-broken, add the missing ignore rules, point the fade capture harness at an
-ignored destination, and prepare accumulation awareness as an explicit shared
-requirement for both ChatGPT and Freebuff, which a dedicated governance pull
-request delivers.
+Restore reliable operation of the repository's GitHub Actions automation and
+replace the protected-file Environment deployment approval with an
+equally-strong owner command in the pull-request conversation.
 
 ## Verified repository state at the start of this task
 
-- Tracked raster images: 167 files, 107,374,393 bytes (107.37 MB / 102.40 MiB).
-- `specs/`: 46 images, 73.76 MB. `public/`: 117 images, 29.19 MB. `tests/visual/__screenshots__/`: 3 baselines, 3.33 MB. Repository root: 1 unrelated image, 1.10 MB.
-- 264 Spec Kit feature folders. `specs/217-lucky-meter-reveal-delivery` alone holds 45.39 MB across 15 PNGs.
-- 19 `specs/` images have no reference from any spec, document, source file or test: 32.27 MiB.
-- `artifacts/` no longer exists, yet 183 references to it remain in `specs/`, `docs/` and this Memory Bank.
+- The four `pull_request_target` gates (PR Scope Verification, PR Verification
+  Report, Protected File Changes, Verification Integrity) produce check suites
+  with conclusion `STARTUP_FAILURE` and zero check runs on every current head.
+  Every non-`pull_request_target` workflow (CodeQL default setup, Application
+  Verification, Visual QA, Spec Kit Gate, Validate OpenNext, schedules, pushes)
+  still runs. GitHub enforces a default block on `pull_request_target` in public
+  repositories from 2026-12-02 unless an Actions event policy allows it.
+- Repository Actions settings: Actions enabled, `allowed_actions: all`,
+  `default_workflow_permissions: write`. No `UPDATER_SCHEDULER_ACTIVE`
+  repository variable, so both updaters keep their native schedules.
+- Repository secrets present: `CLOUDFLARE_API_TOKEN`, `UPDATER_DISPATCH_TOKEN`
+  and four AI/context keys. No secret value is read or recorded here.
+- Scheduled runs completed successfully in the last 48 hours (Update Spec Kit
+  2026-12-01T23:37Z; Refresh Documentation 2026-12-02T08:02Z and 12:28Z). Their
+  observed wall-clock times do not line up tightly with the declared
+  Tuesday/Friday Atlantic crons, which is why every updater run now records its
+  trigger time (T009).
 
 ## Completed in this task
 
-- Repaired `__tests__/artifact-retention.test.js`. It previously asserted the presence of ten deleted `artifacts/` captures and read a deleted `artifacts/capture-site-screenshots.cjs`, so it could not pass in the required Application Verification job. It now guards the real invariants: ignored capture destinations, ignored root-level browser captures, ignored Playwright report directories, trackable `public/` assets and baselines, the three present baselines, and the fade harness destination.
-- Added ignore rules for `playwright-report/`, `blob-report/` and browser captures dropped at the repository root, and replaced the comment that described `specs/` as the place to keep captures.
-- Changed `specs/217-lucky-meter-reveal-delivery/evidence/fade-bench.cjs` so `--capture` writes into ignored `test-results/lucky-meter-reveal-delivery/fade-visual/` instead of beside the committed JSON, and so a Git-tracked `--shot-dir` is refused unless `--allow-tracked-target` is passed. Its README reproduction note now matches.
-- Prepared the shared accumulation-awareness requirement as a 🟢 `[BOTH — CHATGPT AND FREEBUFF]` subsection of `AGENTS.md`, together with the governance-test assertions and the 215-line budget it needs. It is deliberately not part of this change set: `AGENTS.md` may change only in a dedicated governance pull request, so it ships separately (`specs/256-accumulation-awareness-governance`) and awaits owner authorization.
-- Corrected this Memory Bank: the `artifacts/` capture policy, the stale public-image and feature-folder counts, and the once-outstanding history question.
+- Added `.github/scripts/protected_file_approval.py`: one shared implementation
+  of the owner authorization digest (head SHA + complete description text +
+  exact sorted protected files) and the single authorizing command
+  `/approve-protected-files <digest>`.
+- Replaced the `protected-file-authorization` Environment deployment approval in
+  `.github/workflows/protected-files.yml` with that command, kept trusted
+  default-branch checkout and fail-closed detection, and added `edited` and
+  `issue_comment` triggers so a description edit or an approval re-evaluates the
+  gate. The `AGENTS.md` classifier is unchanged.
+- The consolidated report now publishes the identical command, says whether the
+  owner command for the current digest is already present, and no longer
+  describes an Environment gate.
+- Updated `PR_SUBMISSION.md`, `.github/pull_request_template.md`,
+  `.github/CODEOWNERS` and the AGENTS.md protection report to match.
+- Added trigger-time recording to the Spec Kit updater.
 
 ## Explicitly preserved
 
-- All 117 `public/` image assets and every AVIF/WebP derivative the site references.
-- All three committed Playwright baselines under `tests/visual/__screenshots__/`.
-- All 46 `specs/` evidence images. No image was deleted, moved or regenerated in this task.
-- Application code, artwork, workflows, dependencies, deployment configuration and existing Playwright assertions.
-- `.specify/` and `.docs/`, which stay read-only during normal tasks.
+- Every existing workflow, schedule, required check, security scan and
+  notification. Nothing was disabled, skipped or weakened to obtain a green
+  result.
+- The pull-request head is still never checked out or executed by any privileged
+  gate; only the trusted default branch is.
+- Application code, artwork, assets, dependencies, deployment configuration and
+  data boundaries.
 
-## Git history
+## Outstanding
 
-The owner cleared repository history on 2026-12-02. Verified state: remote `main` is the single root commit `050ec644`, byte-identical to the local tree, with no ancestors and no `artifacts/` paths. Old objects remain reachable only from local Freebuff workspace refs in this sandbox; they are not part of the repository. No history work is part of this task.
-
-## Verification status
-
-- The retention test and the governance test were executed locally; results are recorded in the task report.
-- Local Node.js is 24.x while the repository pins 26.x, so any Node-26-only verification is reported as unverified rather than passed.
-- Playwright and Visual QA are PR-triggered and are not claimed locally.
+- The four `pull_request_target` gates need an account-level Actions event policy
+  that allows the event for those four workflow files. Only the repository owner
+  can make that change; no repository change can substitute for it without
+  weakening the trust boundary.
+- Live verification of this pull request's own gates waits on that policy.

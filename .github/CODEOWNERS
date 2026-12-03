@@ -14,4 +14,6 @@
 /scripts/refresh-docs.js @davidcollier77-code
 /.github/scripts/agents_md_protection.py @davidcollier77-code
 /.github/scripts/test_agents_md_protection.py @davidcollier77-code
+/.github/scripts/protected_file_approval.py @davidcollier77-code
+/.github/scripts/test_protected_file_approval.py @davidcollier77-code
 /__tests__/agent-governance-single-source.test.js @davidcollier77-code

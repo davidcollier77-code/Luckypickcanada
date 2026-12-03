@@ -26,6 +26,7 @@ from pathlib import PurePosixPath
 
 import check_qa_pr_scope as scope
 import checker_suite
+import protected_file_approval as protected_approval
 import qa_skip
 import review_pr_changes
 
@@ -114,6 +115,8 @@ PROTECTED_FILES = (
     ".github/workflows/protected-files.yml",
     ".github/scripts/agents_md_protection.py",
     ".github/scripts/test_agents_md_protection.py",
+    ".github/scripts/protected_file_approval.py",
+    ".github/scripts/test_protected_file_approval.py",
     "__tests__/agent-governance-single-source.test.js",
 )
 
@@ -1199,8 +1202,29 @@ def protected_files_category(evidence):
         )
 
     details.append("Protected file(s) changed: %s." % ", ".join(protected_changed))
+    # The owner authorizes exactly this head, this description and this file
+    # list. The digest is built with the same module the gate verifies, so the
+    # command rendered here is byte-identical to the one the gate checks.
+    digest = protected_approval.authorization_digest(
+        _head_sha(evidence),
+        (evidence.get("pull_request") or {}).get("body"),
+        protected_changed,
+    )
+    command = protected_approval.approval_command(digest)
     declaration_present = PROTECTED_DECLARATION in body
     gate_status, gate_detail, gate_run = _check_state(evidence, PROTECTED_AUTHORIZATION_CHECK)
+    approval_present = False
+    try:
+        approval_present = protected_approval.owner_approved(
+            evidence.get("comments"), evidence.get("owner") or "", digest
+        )
+    except protected_approval.ApprovalError:
+        approval_present = False
+    details.append(
+        "Authorization is the repository owner's exact `/approve-protected-files <digest>` "
+        "command, bound to this head, this description and these files; the description "
+        "declaration is never authorization on its own."
+    )
     maintenance, maintenance_reason = qa_skip.dependabot_maintenance(
         evidence.get("pull_request") or {},
         evidence.get("commits"),
@@ -1215,7 +1239,7 @@ def protected_files_category(evidence):
         )
     elif maintenance:
         # The submitter declaration cannot apply to a verified Dependabot update.
-        # The environment-protected human authorization gate is never skipped.
+        # The repository owner's authorization gate is never skipped.
         declaration_skip = qa_skip.record(
             qa_skip.VERIFIED_DEPENDABOT_MAINTENANCE,
             "a Dependabot maintenance update carries no human submitter declaration",
@@ -1242,8 +1266,18 @@ def protected_files_category(evidence):
         )
     else:
         details.append(
-            "`%s` has no completed run on the current head; the environment-protected human "
-            "approval is still required." % PROTECTED_AUTHORIZATION_CHECK
+            "`%s` has no completed run on the current head, so the owner authorization "
+            "gate has not recorded a result." % PROTECTED_AUTHORIZATION_CHECK
+        )
+    if approval_present:
+        details.append(
+            "The repository owner's authorization command for this head and description is "
+            "present in the conversation."
+        )
+    else:
+        details.append(
+            "No authorization command for this head and description was found; the exact "
+            "line to post is `%s`." % command
         )
 
     if gate_status == FAILED:
@@ -1264,11 +1298,13 @@ def protected_files_category(evidence):
     else:
         status = WARNING
         summary = (
-            "Protected change; the separate human authorization gate is not yet recorded."
+            "Protected change; the repository owner's authorization is not yet recorded."
         )
         attention.append(
-            "Obtain repository-owner approval in the environment-protected human authorization "
-            "gate; the declaration alone is not approval and does not replace that gate."
+            "Post this exact command in the pull-request conversation as the repository "
+            "owner, then let this report refresh: `%s`. This human authorization gate is "
+            "separate from the description declaration, which is not approval. A new commit "
+            "or a description edit requires a fresh command." % command
         )
     return _category(
         "protected-files",
