@@ -94,7 +94,7 @@ When the task explicitly authorizes changes to protected files, the PR descripti
 Human Authorization: APPROVED — Protected-file changes are explicitly authorized by the user as part of the assigned task.
 ```
 
-This declaration is required in addition to — never instead of — the existing environment-protected human authorization gate. It is not inferred from a PR title, branch name or narrative description. Protected-file detection remains fail-closed, and the owner approval gate remains mandatory before merge.
+This declaration is required in addition to — never instead of — the repository owner's authorization command. It is not inferred from a PR title, branch name or narrative description. Protected-file detection remains fail-closed, and the owner's exact `/approve-protected-files <digest>` command remains mandatory before merge.
 
 ### Explicit Approval Commands
 
@@ -103,8 +103,9 @@ Only the repository owner can authorize an expansion by posting the exact comman
 - Scope expansion: `/approve-scope <digest>`
 - Visual baseline update: `/approve-visual-baselines <digest>`
 - Governance change: `/approve-governance <digest>`
+- Protected-file change: `/approve-protected-files <digest>`
 
-The approval digest is bound to the current PR head SHA, the complete PR description text, features, exact paths, per-file purposes, shared dependencies, and the relevant baseline/scope/governance entries. Any new commit or PR description edit invalidates prior digest approvals. Editing the PR description is not approval. Protected-file and Agent MD authorization checks remain separate and mandatory.
+The approval digest is bound to the current PR head SHA, the complete PR description text, features, exact paths, per-file purposes, shared dependencies, and the relevant baseline/scope/governance entries. The protected-file digest additionally binds the exact sorted list of protected files the pull request changes. Any new commit or PR description edit invalidates prior digest approvals. Editing the PR description is not approval. The protected-file authorization remains separate from the governance and scope digests, and every one of them is mandatory where it applies.
 
 ### Visual Baseline Changes
 
@@ -162,7 +163,7 @@ After the PR exists, the **PR Verification Report** workflow publishes one conso
 | --- | --- | --- |
 | 1 | QA Checker | Exact pre-submission declaration; automated changed-code review; test quality; performance/resource cleanup; full unit suite; TypeScript check; production build and build-size gate; both Playwright shards and automated visual results as supporting evidence; CodeQL code-scanning evidence (open alerts, severity breakdown and per-scanner attribution) |
 | 2 | PR Scope Verification | Exact-path declaration, per-file purposes, scope-expansion wording and owner approval digests, optional visual metadata |
-| 3 | Protected File Changes | Protected-file detection, required authorization declaration, and the separate human authorization gate result |
+| 3 | Protected File Changes | Protected-file detection, the required authorization declaration, and the separate repository-owner authorization command result |
 | 4 | Verification Integrity | Whether the results belong to the exact current HEAD SHA; missing, skipped, cancelled, incomplete, stale or outdated results are never reported as passed |
 | 5 | Governance and Workflow Verification | Spec Kit stages and artifact evidence, selected task group, Library documents consulted and Memory Bank reporting |
 | 6 | Dependency Health & Vulnerability Review | Runs on every PR: changed dependency manifests and lockfiles are checked for consistency and for matching open dependency advisories; unrelated or unchanged outdated dependencies are context only and never fail the PR; the weekly Dependabot schedule is unchanged and not required to have run |
@@ -208,7 +209,7 @@ Creating the complete, non-draft PR does not mean its checks have passed and doe
 
 - The repository owner reviews and decides how to handle human review comments, inline suggestions and advisory external-review findings. The agent must not autonomously implement or reply to reviewer suggestions merely because they appear on the PR.
 - Do not post approval commands on the owner's behalf. When the report emits an approval command, provide the exact command and its current digest to the owner for the owner to post. A new commit or PR-description edit invalidates digest-bound approvals.
-- The governance digest approval (`/approve-governance <digest>`) and the protected-file GitHub Environment authorization are separate requirements. Satisfying one does not satisfy the other.
+- The governance digest approval (`/approve-governance <digest>`) and the protected-file authorization command (`/approve-protected-files <digest>`) are separate requirements. Satisfying one does not satisfy the other, and each is bound to the current head and description, so a new commit or description edit invalidates both.
 - Do not automatically repair failed checks or findings after PR creation. Any post-submission code change requires a new, explicit instruction from the repository owner. A user instruction may authorize specified fixes, but does not waive scope declarations, digest approvals, protected-file gates or required verification.
 
 ### Stop after the report handoff

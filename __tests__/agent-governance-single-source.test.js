@@ -44,7 +44,12 @@ describe('compact single-source agent governance', () => {
     const agents = readAgents();
     const lines = agents.split(/\r?\n/).length;
 
-    expect(lines).toBeLessThanOrEqual(200);
+    // The budget keeps AGENTS.md a compact single source. The shared
+    // accumulation-awareness section added 11 lines, taking the document from 196
+    // to 207, so the ceiling is the measured head rather than slack above it: any
+    // further growth has to be a deliberate edit of this number with a recorded
+    // reason, never an accidental one.
+    expect(lines).toBeLessThanOrEqual(207);
     expect(agents).toContain('Read this entire document before any repository work.');
     expect(agents).toContain('ChatGPT follows 🟢 and 🟣 sections. Freebuff follows 🟢 and 🔵 sections.');
     expect(agents).toContain('A section inherits its parent\'s classification unless explicitly reclassified.');
@@ -75,6 +80,27 @@ describe('compact single-source agent governance', () => {
     }
     expect(agents).toContain('There are no arbitrary byte or line limits for Memory Bank files or Spec Kit artifacts.');
     expect(agents).toContain('Never store secrets or sensitive configuration.');
+
+    // Accumulation awareness is a shared requirement, so it must live inside the
+    // 🟢 block that both agents follow, not in one agent's operating section.
+    const sharedStart = agents.indexOf('## 🟢 SHARED REPOSITORY REQUIREMENTS');
+    const sharedEnd = agents.indexOf('## 🔵 FREEBUFF OPERATING INSTRUCTIONS', sharedStart);
+    const accumulationStart = agents.indexOf('### Accumulation awareness and collection maintenance');
+    expect(sharedStart).toBeGreaterThanOrEqual(0);
+    expect(sharedEnd).toBeGreaterThan(sharedStart);
+    expect(accumulationStart).toBeGreaterThan(sharedStart);
+    expect(accumulationStart).toBeLessThan(sharedEnd);
+    const accumulationEnd = agents.indexOf('### Pull-request requirements', accumulationStart);
+    expect(accumulationEnd).toBeGreaterThan(accumulationStart);
+    const accumulation = agents.slice(accumulationStart, accumulationEnd);
+    expect(accumulation).toContain('[BOTH — CHATGPT AND FREEBUFF]');
+    expect(accumulation).toContain('Measure it from the repository; never rely on a remembered or previously written count.');
+    expect(accumulation).toContain('never substitute an arbitrary byte or line cap for that assessment');
+    expect(accumulation).toContain('temporary captures belong in ignored temporary storage or CI artifacts');
+    expect(accumulation).toContain('Repeated captures overwrite their previous output when historical retention is not required.');
+    expect(accumulation).toContain('approved visual regression baselines');
+    expect(accumulation).toContain('flag it as needing separate authorization');
+    expect(accumulation).toContain('do not open a separate task for it');
   });
 
   it('keeps scripts/verify-startup.sh in step with the AGENTS.md initialization instruction', () => {
@@ -250,7 +276,7 @@ describe('compact single-source agent governance', () => {
     expect(submission).toContain("Confirm the report's full current-head SHA exactly matches the live PR head SHA.");
     expect(submission).toContain('Inspect all six categories');
     expect(submission).toContain('Missing reports, missing categories, stale head SHAs, skipped or cancelled checks, incomplete evidence, unavailable source data and timeouts must never be described as PASSED.');
-    expect(submission).toContain('The governance digest approval (`/approve-governance <digest>`) and the protected-file GitHub Environment authorization are separate requirements.');
+    expect(submission).toContain('The governance digest approval (`/approve-governance <digest>`) and the protected-file authorization command (`/approve-protected-files <digest>`) are separate requirements.');
     expect(submission).toContain('Do not automatically repair failed checks or findings after PR creation.');
     expect(submission).toContain('Merge, enable auto-merge or otherwise complete the PR.');
   });
@@ -261,11 +287,17 @@ describe('compact single-source agent governance', () => {
 
     expect(workflow).toMatch(/paths:[\s\S]*?-\s*['"]AGENTS\.md['"]/);
     expect(workflow).toMatch(/protected_files=\([\s\S]*?"AGENTS\.md"[\s\S]*?\)/);
-    expect(workflow).toContain('name: protected-file-authorization');
-    expect(workflow).toContain('Explicit human authorization is required before this pull request may merge.');
+    // The owner authorization is one digest-bound command comment, not an
+    // Actions environment deployment, and the gate re-evaluates it whenever the
+    // owner posts it or the pull-request description changes.
+    expect(workflow).toContain('protected_file_approval.py verify');
+    expect(workflow).toContain('--expected-digest "$EXPECTED_DIGEST"');
+    expect(workflow).toContain('issue_comment:');
+    expect(workflow).toContain('authorization_digest');
+    expect(workflow).not.toContain('environment:');
     expect(workflow).toContain('Detection is failing closed.');
     expect(workflow).toContain('agents_md_protection.py');
-    expect(workflow).toContain('pull_request.base.sha');
+    expect(workflow).toContain('ref: main');
     expect(codeowners).toMatch(/^\/AGENTS\.md\s+@davidcollier77-code$/m);
   });
 

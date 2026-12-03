@@ -41,6 +41,20 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # The observed trigger time is the only durable evidence that the
+      # Tuesday/Friday Atlantic schedule still fires as declared, so it is
+      # recorded before the daily guard can skip the rest of the run.
+      - name: Record Trigger Timing
+        env:
+          DISPATCH_SOURCE: ${{ github.event.inputs.dispatch_source || github.event_name }}
+          SCHEDULER_SLOT: ${{ github.event.inputs.scheduler_slot || 'scheduled' }}
+        run: |
+          echo "Trigger kind: $GITHUB_EVENT_NAME"
+          echo "Dispatch source: $DISPATCH_SOURCE"
+          echo "Scheduler slot: $SCHEDULER_SLOT"
+          echo "Runner UTC: $(date -u --iso-8601=seconds)"
+          echo "Atlantic time: $(TZ=America/Halifax date --iso-8601=seconds)"
+
       - name: Skip if a successful update PR was already submitted today
         id: daily_guard
         env:
