@@ -41,6 +41,7 @@ A maintainer changes a shared adaptive-performance, readiness, audio or graphics
 1. **Given** `app/lib/adaptive-performance.js`, `app/lib/use-adaptive-plan.js`, `app/lib/resource-readiness.js`, `app/lib/audio.js`, any `app/lib/graphics/**` file, or `middleware.ts`, **When** the selector runs, **Then** it selects every spec.
 2. **Given** a change under the committed map directory `app/lucky-map-of-canada/`, **When** the selector runs, **Then** it selects the map-marker and lucky-stories pagination specs plus the always-run specs only.
 3. **Given** the always-run list, **When** the map is loaded, **Then** it still contains `homepage.spec.ts`, `homepage-content-refresh.spec.ts` and `mobile-accessibility.spec.ts`.
+4. **Given** a change under `app/lucky-meter/**` or `components/lucky-meter*`, **When** the selector runs, **Then** it also selects `crystal-ball-daily-limit.spec.ts`, which loads `/lucky-meter` and asserts its reveal countdown.
 
 ---
 
@@ -146,7 +147,7 @@ A maintainer needs confidence that the committed Spec Kit evidence images are st
 
 ## Success Criteria
 
-- **SC-001**: A Crystal Ball-only change runs 8 of 18 spec files and no cinematic suite; a Lucky Meter change runs 7 of 18 plus the cinematic suite.
+- **SC-001**: A Crystal Ball-only change runs 8 of 18 spec files and no cinematic suite; a Lucky Meter change runs 8 of 18 plus the cinematic suite.
 - **SC-002**: Every fail-closed input still runs all 18 spec files and the cinematic suite.
 - **SC-003**: Every selected spec is assigned exactly once across the two shards, and the cinematic spec is assigned to neither.
 - **SC-004**: A proven-inapplicable cinematic skip leaves the head VERIFIED; a required one leaves it NOT VERIFIED.

@@ -59,6 +59,12 @@
 - [x] T030 Add cinematic applicability, skip, failure and wait tests to `.github/scripts/test_verify_pr_verification_status.py`.
 - [x] T031 Update the Memory Bank and record the accumulation assessment with fresh measurements.
 
+## Phase 9: Review repairs
+
+- [x] T032 Forward `--visual-cinematic-required` from `pr-verification-report.yml`, so the consolidated report receives the same trusted cinematic decision as `verification-integrity.yml` instead of treating a proven-inapplicable skip as a blocking `NOT RUN`.
+- [x] T033 Make an absent cinematic job blocking under `unknown` applicability, matching US3 scenario 2, and wait for it there too; update the pinned tests.
+- [x] T034 Add `crystal-ball-daily-limit.spec.ts` to the Lucky Meter rule, because it loads `/lucky-meter` and asserts the reveal countdown; pin it in the selector test.
+
 ## Verification record
 
 | Check | Result |
@@ -71,11 +77,11 @@
 | `bash scripts/test-verify-speckit-task.sh` | all fixtures passed |
 | YAML parse of the three edited workflows | `changes`/`verify`/`visual`/`visual-cinematic` jobs and all outputs present |
 | Classifier probes (root `*.sh`, `scripts/*.sh`, `scripts/*.mjs`, nested `sub/*.sh`, mixed, unknown) | root scripts non-rendering; everything else fail-closed |
-| Selector probes (Crystal Ball, Lucky Meter, shared module, unmapped, unknown mode) | subset 8/18 without cinematic; subset 7/18 with cinematic; all 18 with cinematic otherwise |
+| Selector probes (Crystal Ball, Lucky Meter, shared module, unmapped, unknown mode) | subset 8/18 without cinematic; subset 8/18 with cinematic; all 18 with cinematic otherwise |
 | Planner probes (8-spec selection, single-spec selection, unknown name, cinematic-only selection) | exact assignment, `spec_count=0` with an empty filter, refusal, empty shard |
 | Evidence hashes and reference grep | 15 unique file digests and 15 unique pixel digests; no candidate removed |
 | `./freebuff-verify.sh --pre-submit` | local whitespace and Spec Kit gate only, with `SPEC_KIT_BASE_REF` set to the pre-commit head because this shallow workspace has no `origin/main` ancestry; recorded in the PR body |
-| GitHub Actions (Visual QA, Verification Integrity, Application Verification) | pending; the workflow behaviour is verified only by local probes and the PR run |
+| GitHub Actions (Visual QA, Verification Integrity, Application Verification) | the pull request run; its results are published in the consolidated PR report |
 
 ## Notes
 

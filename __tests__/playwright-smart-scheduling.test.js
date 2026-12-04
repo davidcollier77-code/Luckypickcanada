@@ -341,6 +341,9 @@ describe('visual spec selection', () => {
       mode: 'subset',
     });
     expect(luckyMeter.specs).toContain(CINEMATIC_SPEC);
+    // crystal-ball-daily-limit.spec.ts loads /lucky-meter and asserts its
+    // "Next Reveal In" countdown, so a Lucky Meter change must run it too.
+    expect(luckyMeter.specs).toContain('crystal-ball-daily-limit.spec.ts');
     expect(luckyMeter.cinematic_required).toBe(true);
   });
 

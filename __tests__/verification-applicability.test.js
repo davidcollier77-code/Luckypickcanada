@@ -48,6 +48,11 @@ describe('trusted applicability recomputation', () => {
     expect(reportWorkflow).toContain('--visual-required');
     expect(integrity).toContain('--build-required');
     expect(integrity).toContain('--visual-required');
+    // Both audits consume the same trusted cinematic decision: omitting it in
+    // the consolidated report let a legitimately skipped cinematic job turn
+    // its two green shards into a blocking NOT RUN.
+    expect(reportWorkflow).toContain('--visual-cinematic-required');
+    expect(integrity).toContain('--visual-cinematic-required');
   });
 
   it('fails closed when the classifier, file list or declaration cannot be read', () => {

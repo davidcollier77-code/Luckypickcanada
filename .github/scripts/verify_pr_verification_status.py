@@ -476,9 +476,11 @@ def audit_verification(
         conditional.append(record)
         if cinematic_applicable is False:
             conditional.append(_cinematic_record(cinematic_runs, head_directives))
-        elif cinematic_applicable is True and not cinematic_runs:
-            # A required job that never reported on this head is a missing
-            # requirement, not a pass for the shards that did run.
+        elif not cinematic_runs:
+            # A required (or unclassifiable) job that never reported on this
+            # head is a missing requirement, not a pass for the shards that did
+            # run. Only a positive inapplicability proof may excuse it, which is
+            # why ``unknown`` is blocking here exactly as it is for a skip.
             conditional.append(
                 {
                     "name": CINEMATIC_CHECK,
@@ -486,9 +488,9 @@ def audit_verification(
                     "conclusion": "",
                     "head_sha": "",
                     "detail": (
-                        "the trusted classifier requires the cinematic Lucky Meter "
-                        "suite for this change set, but no run was recorded on the "
-                        "current head"
+                        "the trusted classifier did not prove the cinematic Lucky "
+                        "Meter suite inapplicable for this change set, but no run "
+                        "was recorded on the current head"
                     ),
                     "requirement": "conditional",
                     "applicable": True,
@@ -812,11 +814,11 @@ def expected_blocking_checks(
     if applicability(visual_required) is True:
         names.append(VISUAL_CHECK)
         # A cinematic job that was never created is indistinguishable from one
-        # that has not started, so an applicable cinematic suite is waited for.
-        # An inapplicable one is never waited for: GitHub reports its skipped
-        # run almost immediately, and treating it as expected would only hold
-        # the audit open.
-        if applicability(visual_cinematic_required) is True:
+        # that has not started, so a cinematic suite that is not proven
+        # inapplicable is waited for. An inapplicable one is never waited for:
+        # GitHub reports its skipped run almost immediately, and treating it as
+        # expected would only hold the audit open.
+        if applicability(visual_cinematic_required) is not False:
             names.append(CINEMATIC_CHECK)
     return tuple(names)
 
