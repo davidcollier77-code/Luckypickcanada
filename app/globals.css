@@ -1943,10 +1943,91 @@ body {
   }
 }
 
-/* ── Spec 227: the dock's compact clock chip ────────────────────────────────*/
+/* ── Spec 264: page composition and the shared container family ────────────
+   The page is one deliberate column, in this order: the reserved band above
+   the instrument (where the meteor, lightning and fireworks appear), the
+   Spark's written line, the instrument itself, its colour bar and Lucky
+   Number destinations, then the closing note. The band, the corner controls
+   and the closing note share one material: a rounded, dark enamel field
+   inside a warm gold hairline, with a single hairline highlight along its
+   top edge.
+
+   Phones compose from the viewport height, so a short phone gives the band
+   and the instrument less room instead of pushing a destination below the
+   viewport. Tablet and desktop keep the same column and grow only the
+   instrument. Nothing here selects a value, moves a reading or changes a
+   palette. */
+.lucky-meter-experience {
+  /* One beat between the page's blocks; every block below uses it. */
+  --lucky-meter-rhythm: clamp(0.4rem, 1.1vh, 0.85rem);
+  --lucky-meter-edge: clamp(0.85rem, 3.4vw, 1.5rem);
+  /* The corner controls and the closing note are one chip height. */
+  --lucky-meter-chip-height: 2.15rem;
+}
+
+/* The written line's band: enough room for the Spark above the instrument,
+   and a soft field that seats the line without drawing a box of its own. */
+.lucky-meter-message-slot {
+  position: relative;
+  padding-inline: var(--lucky-meter-edge);
+  padding-block: clamp(0.15rem, 0.8vh, 0.4rem);
+}
+
+.lucky-meter-message-slot::before {
+  content: '';
+  position: absolute;
+  inset: -12% -3% -8%;
+  z-index: -1;
+  border-radius: 46% 46% 40% 40%;
+  pointer-events: none;
+  background: radial-gradient(
+    56% 52% at 50% 58%,
+    rgba(3, 7, 12, 0.5) 0%,
+    rgba(3, 7, 12, 0.2) 56%,
+    rgba(3, 7, 12, 0) 78%
+  );
+}
+
+/* The corner controls: the countdown, Home and Share are one family of
+   chips, so the finished reading's top row reads as a single deliberately
+   placed group rather than three unrelated controls. */
+.lucky-finish-controls {
+  gap: clamp(0.4rem, 1.4vw, 0.75rem);
+  padding: clamp(0.7rem, 2.4vw, 1.15rem) clamp(0.7rem, 3vw, 1.6rem);
+}
+
+/* This row is declared after the short-landscape and 360 px safeguards, and
+   equal specificity means the later declaration renders. Their tighter
+   spacing is restated here so those layouts keep it, and one rule below owns
+   the chip itself. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .lucky-finish-controls {
+    padding-block: 0.5rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .lucky-finish-controls {
+    gap: 0.4rem;
+    padding-inline: 0.6rem;
+  }
+}
+
 .lucky-countdown--dock {
+  min-height: var(--lucky-meter-chip-height);
   gap: 0.35rem;
   padding: 0.3rem 0.65rem;
+  border: 1px solid rgba(234, 190, 82, 0.2);
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(10, 16, 24, 0.82), rgba(4, 8, 13, 0.68));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 190, 0.1),
+    0 10px 22px -14px rgba(0, 0, 0, 0.9);
+}
+
+.lucky-countdown--dock p {
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
 }
 
 .lucky-countdown--dock .lucky-countdown__value {
@@ -1954,6 +2035,72 @@ body {
   letter-spacing: 0.06em;
 }
 
+.lucky-finish-controls .lucky-home-btn,
+.lucky-finish-controls .lucky-share-btn--dock {
+  min-height: var(--lucky-meter-chip-height);
+  padding-block: 0.35rem;
+  justify-content: center;
+}
+
+/* The closing note is a container of the same family, so the page ends on a
+   deliberate panel rather than loose text under the instrument. */
+.lucky-meter-note {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgba(234, 190, 82, 0.16);
+  border-radius: 1.35rem;
+  background: linear-gradient(158deg, rgba(11, 17, 25, 0.74), rgba(4, 8, 13, 0.58));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 190, 0.08),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.42),
+    0 22px 48px -28px rgba(0, 0, 0, 0.95);
+  -webkit-backdrop-filter: blur(9px) saturate(108%);
+  backdrop-filter: blur(9px) saturate(108%);
+}
+
+.lucky-meter-note::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    120% 84% at 50% 0%,
+    rgba(255, 226, 160, 0.09) 0%,
+    rgba(255, 226, 160, 0) 64%
+  );
+}
+
+/* Phones reserve the band above the instrument from the viewport height. A
+   taller phone gets a little more room and sits the composition slightly
+   lower; a short phone gives the band less room instead of clipping a
+   destination. */
+@media (max-width: 639px) {
+  .lucky-meter-experience[data-finished='true'] > .relative.z-20 {
+    padding-top: clamp(7rem, 16vh, 8.5rem);
+  }
+
+  .lucky-meter-experience[data-finished='false'] > .relative.z-20 {
+    padding-top: clamp(5.6rem, 12.5vh, 6.9rem);
+  }
+
+  .lucky-meter-stage:not(.is-compact) {
+    margin-top: clamp(0.5rem, 1.2vh, 0.9rem);
+  }
+}
+
+/* Short phones: the instrument and its two destinations must fit together
+   above the fold, so the stage is sized from the width that is left. */
+@media (max-width: 639px) and (max-height: 700px) {
+  .lucky-meter-stage:not(.is-compact) {
+    max-width: min(21rem, 84vw);
+  }
+}
+
+/* ── Spec 227: the dock clock's icon ─────────────────────────────────────────
+   The chip's size and value type are owned by the Spec 264 container family
+   above, so they are declared once instead of twice. */
 .lucky-countdown__clock {
   color: rgba(255, 220, 150, 0.8);
   font-size: 0.8rem;
