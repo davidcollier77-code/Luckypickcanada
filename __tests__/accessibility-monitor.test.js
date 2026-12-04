@@ -551,7 +551,9 @@ describe('weekly workflow contract', () => {
       /permissions:\n {2}contents: read\n(?: {2}#.*\n)* {2}issues: write/,
     );
     expect(workflow).toContain('name: accessibility-monitor-report-${{ github.run_number }}');
-    expect(workflow).toContain('retention-days: 30');
+    // The agreed artifact policy keeps the weekly report for two weeks.
+    expect(workflow).toContain('retention-days: 14');
+    expect(workflow).not.toContain('retention-days: 30');
     expect(workflow).toContain('node .github/scripts/accessibility-monitor/index.mjs');
   });
 

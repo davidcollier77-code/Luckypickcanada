@@ -31,7 +31,8 @@ test-results/
 
 # Playwright writes an HTML report and, when enabled, blob reports on every run.
 # They embed screenshots and traces, are rebuilt each run, and belong in CI
-# artifacts (visual-qa.yml uploads playwright-report/ and test-results/ for 14 days).
+# artifacts. visual-qa.yml uploads playwright-report/ and test-results/ only for
+# a failed run, with a 3-day retention, so a green run stores nothing bulky.
 playwright-report/
 blob-report/
 

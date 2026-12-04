@@ -94,4 +94,32 @@ fi
 if ! grep -q '^build_required=' <<<"$decision" || ! grep -q '^visual_required=' <<<"$decision"; then
   fail_closed "The applicability classifier returned no decision"
 fi
+
+# The cinematic Lucky Meter job may be skipped, so the audit needs the same
+# trusted answer the selector gives: run from this base copy of the selector
+# against the pull request's file list. Anything short of a positive
+# ``cinematic_required=false`` stays ``unknown``, which keeps the suite
+# required. A pull request that changes the selector or the impact map could
+# disagree with the base copy, so its own selection inputs also keep the suite
+# required instead of being judged by a stale map.
+cinematic="unknown"
+paths_file="$(mktemp)"
+selection_file="$(mktemp)"
+if jq -r '.[].filename // empty' "$FILES_JSON" >"$paths_file" 2>/dev/null; then
+  if [[ -s "$paths_file" ]] \
+     && ! grep -Fxq 'tests/visual/impact-map.json' "$paths_file" \
+     && ! grep -Fxq '.github/scripts/select-visual-specs.mjs' "$paths_file" \
+     && ! grep -Fxq '.github/scripts/plan-playwright-shards.mjs' "$paths_file"; then
+    if GITHUB_OUTPUT="$selection_file" node .github/scripts/select-visual-specs.mjs \
+         --files "$paths_file" --mode subset >/dev/null 2>&1; then
+      case "$(sed -n 's/^cinematic_required=//p' "$selection_file" | tail -n 1)" in
+        true) cinematic="true" ;;
+        false) cinematic="false" ;;
+        *) cinematic="unknown" ;;
+      esac
+    fi
+  fi
+fi
+rm -f "$paths_file" "$selection_file"
+printf 'visual_cinematic_required=%s\n' "$cinematic"
 printf '%s\n' "$decision"

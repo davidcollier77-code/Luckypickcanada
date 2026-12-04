@@ -120,6 +120,9 @@ class CurrentHeadAuditTests(unittest.TestCase):
             {
                 **{name: "NOT RUN" for name in auditor.REQUIRED_CHECKS},
                 **{name: "NOT RUN" for name in auditor.CONDITIONAL_CHECKS},
+                # A skipped head cannot produce the cinematic job either, and
+                # `unknown` applicability never excuses a missing run.
+                auditor.CINEMATIC_CHECK: "NOT RUN",
             },
         )
         self.assertIn("skip ci", " ".join(report["blocking_reasons"]))
@@ -157,6 +160,7 @@ class CurrentHeadAuditTests(unittest.TestCase):
                 commit(HEAD, "fix: current head"),
             ],
             green_checks(),
+            visual_cinematic_required="false",
         )
 
         self.assertEqual(report["overall_status"], "VERIFIED")
@@ -421,6 +425,9 @@ class ApplicabilityAuditTests(unittest.TestCase):
             self._green_without_build(),
             build_required="true",
             visual_required="true",
+            # This test is about the shard group; the cinematic suite is proven
+            # inapplicable so its absence cannot mask the shard decision.
+            visual_cinematic_required="false",
         )
 
         build = next(
@@ -444,6 +451,9 @@ class ApplicabilityAuditTests(unittest.TestCase):
             runs,
             build_required="true",
             visual_required="true",
+            # This test is about the shard group; the cinematic suite is proven
+            # inapplicable so its absence cannot mask the shard decision.
+            visual_cinematic_required="false",
         )
 
         self.assertEqual(report["conditional_checks"][0]["status"], "PASS")
@@ -455,9 +465,150 @@ class ApplicabilityAuditTests(unittest.TestCase):
             runs,
             build_required="true",
             visual_required="true",
+            # This test is about the shard group; the cinematic suite is proven
+            # inapplicable so its absence cannot mask the shard decision.
+            visual_cinematic_required="false",
         )
         self.assertEqual(report["conditional_checks"][0]["status"], "FAIL")
         self.assertEqual(report["overall_status"], "NOT VERIFIED")
+
+
+class CinematicApplicabilityTests(unittest.TestCase):
+    """The cinematic Lucky Meter job is conditionally required on its own."""
+
+    def _shards(self):
+        return [
+            check_run("Visual QA (shard 1/2)", run_id=21),
+            check_run("Visual QA (shard 2/2)", run_id=22),
+        ]
+
+    def _audit(self, runs, **applicability):
+        options = {"build_required": "true", "visual_required": "true"}
+        options.update(applicability)
+        return auditor.audit_verification(
+            pull_request(),
+            [commit(HEAD, "fix: crystal ball copy")],
+            green_checks() + runs,
+            **options,
+        )
+
+    def _record(self, report, name):
+        return next(
+            record
+            for record in report["conditional_checks"]
+            if record["name"] == name
+        )
+
+    def test_a_proven_inapplicable_cinematic_suite_is_a_labelled_skip(self):
+        report = self._audit(self._shards(), visual_cinematic_required="false")
+
+        group = self._record(report, auditor.VISUAL_CHECK)
+        cinematic = self._record(report, auditor.CINEMATIC_CHECK)
+        # The shards still decide the group; the absent cinematic job cannot
+        # turn a green group into NOT RUN.
+        self.assertEqual(group["status"], "PASS")
+        self.assertEqual(cinematic["status"], "NOT RUN")
+        self.assertEqual(cinematic["skip"]["label"], auditor.qa_skip.LABEL)
+        self.assertFalse(cinematic["applicable"])
+        self.assertFalse(cinematic["blocking"])
+        self.assertEqual(report["overall_status"], "VERIFIED")
+        self.assertNotEqual(cinematic["status"], "PASS")
+
+    def test_a_skipped_cinematic_run_is_accepted_only_when_proven_inapplicable(self):
+        runs = self._shards() + [
+            check_run(auditor.CINEMATIC_CHECK, conclusion="skipped", run_id=23)
+        ]
+        report = self._audit(runs, visual_cinematic_required="false")
+
+        cinematic = self._record(report, auditor.CINEMATIC_CHECK)
+        self.assertEqual(cinematic["status"], "NOT RUN")
+        self.assertEqual(cinematic["skip"]["label"], auditor.qa_skip.LABEL)
+        self.assertFalse(cinematic["blocking"])
+        self.assertEqual(report["overall_status"], "VERIFIED")
+        self.assertIn("SKIPPED — NOT APPLICABLE", auditor.render_markdown(report))
+
+    def test_a_required_cinematic_suite_that_was_skipped_still_blocks(self):
+        runs = self._shards() + [
+            check_run(auditor.CINEMATIC_CHECK, conclusion="skipped", run_id=23)
+        ]
+        for required in ("true", "unknown"):
+            report = self._audit(runs, visual_cinematic_required=required)
+            group = self._record(report, auditor.VISUAL_CHECK)
+            self.assertEqual(group["status"], "NOT RUN", required)
+            self.assertNotIn("skip", group)
+            self.assertTrue(group["blocking"])
+            self.assertEqual(report["overall_status"], "NOT VERIFIED", required)
+            self.assertIn("Visual QA", " ".join(report["blocking_reasons"]))
+
+    def test_a_required_cinematic_job_that_never_ran_blocks(self):
+        report = self._audit(self._shards(), visual_cinematic_required="true")
+
+        group = self._record(report, auditor.VISUAL_CHECK)
+        self.assertEqual(group["status"], "PASS")
+        cinematic = self._record(report, auditor.CINEMATIC_CHECK)
+        self.assertEqual(cinematic["status"], "NOT RUN")
+        self.assertTrue(cinematic["blocking"])
+        self.assertNotIn("skip", cinematic)
+        self.assertEqual(report["overall_status"], "NOT VERIFIED")
+        self.assertIn(auditor.CINEMATIC_CHECK, " ".join(report["blocking_reasons"]))
+
+    def test_unknown_cinematic_applicability_still_requires_a_run(self):
+        # `unknown` is not an inapplicability proof: Spec 263 US3 scenario 2
+        # keeps a missing or skipped cinematic run blocking for `true` and
+        # `unknown` alike. Only a positive `false` may excuse it.
+        report = self._audit(self._shards(), visual_cinematic_required="unknown")
+
+        cinematic = self._record(report, auditor.CINEMATIC_CHECK)
+        self.assertEqual(cinematic["status"], "NOT RUN")
+        self.assertTrue(cinematic["blocking"])
+        self.assertNotIn("skip", cinematic)
+        self.assertEqual(report["overall_status"], "NOT VERIFIED")
+        self.assertIn(auditor.CINEMATIC_CHECK, " ".join(report["blocking_reasons"]))
+
+    def test_an_observed_cinematic_failure_outranks_the_inapplicability_proof(self):
+        runs = self._shards() + [
+            check_run(auditor.CINEMATIC_CHECK, conclusion="failure", run_id=23)
+        ]
+        report = self._audit(runs, visual_cinematic_required="false")
+
+        cinematic = self._record(report, auditor.CINEMATIC_CHECK)
+        self.assertEqual(cinematic["status"], "FAIL")
+        self.assertTrue(cinematic["blocking"])
+        self.assertNotIn("skip", cinematic)
+        self.assertEqual(report["overall_status"], "NOT VERIFIED")
+
+    def test_a_passing_cinematic_run_is_reported_as_a_pass(self):
+        runs = self._shards() + [check_run(auditor.CINEMATIC_CHECK, run_id=23)]
+        report = self._audit(runs, visual_cinematic_required="false")
+
+        cinematic = self._record(report, auditor.CINEMATIC_CHECK)
+        self.assertEqual(cinematic["status"], "PASS")
+        self.assertNotIn("skip", cinematic)
+        self.assertFalse(cinematic["blocking"])
+        self.assertEqual(report["overall_status"], "VERIFIED")
+
+    def test_the_wait_expects_a_required_cinematic_job_and_not_an_inapplicable_one(self):
+        self.assertIn(
+            auditor.CINEMATIC_CHECK,
+            auditor.expected_blocking_checks("true", "true", "true"),
+        )
+        # Only a positive inapplicability proof removes it from the wait. An
+        # unknown classification can still be required, so it is waited for
+        # too; otherwise the audit could publish NOT VERIFIED before the job
+        # GitHub is about to create has had a chance to register.
+        self.assertIn(
+            auditor.CINEMATIC_CHECK,
+            auditor.expected_blocking_checks("true", "true", "unknown"),
+        )
+        self.assertNotIn(
+            auditor.CINEMATIC_CHECK,
+            auditor.expected_blocking_checks("true", "true", "false"),
+        )
+        # An inapplicable browser group is never waited for at all.
+        self.assertNotIn(
+            auditor.CINEMATIC_CHECK,
+            auditor.expected_blocking_checks("true", "false", "false"),
+        )
 
 
 class EmptyHeadShaTests(unittest.TestCase):
@@ -720,14 +871,18 @@ class SettlingWaitTests(unittest.TestCase):
             [
                 (pull_request(), [commit(HEAD, "fix: head")], pending),
                 (pull_request(), [commit(HEAD, "fix: head")], settled),
-            ]
+            ],
+            visual_cinematic_required="false",
         )
 
         self.assertEqual(len(run["polls"]), 2)
         self.assertEqual(len(run["sleeps"]), 1)
         self.assertEqual(
             auditor.audit_verification(
-                pull_request(), [commit(HEAD, "fix: head")], settled
+                pull_request(),
+                [commit(HEAD, "fix: head")],
+                settled,
+                visual_cinematic_required="false",
             )["overall_status"],
             "VERIFIED",
         )
@@ -742,10 +897,15 @@ class SettlingWaitTests(unittest.TestCase):
         # that snapshot would report every required check NOT RUN.
         self.assertEqual(auditor.audit_verification(*empty)["overall_status"], "NOT VERIFIED")
 
-        run = self._harness([empty, empty, settled])
+        run = self._harness(
+            [empty, empty, settled], visual_cinematic_required="false"
+        )
         self.assertEqual(len(run["polls"]), 3)
         self.assertEqual(
-            auditor.audit_verification(*settled)["overall_status"], "VERIFIED"
+            auditor.audit_verification(
+                *settled, visual_cinematic_required="false"
+            )["overall_status"],
+            "VERIFIED",
         )
 
     def test_wait_continues_until_every_required_check_has_been_created(self):
@@ -799,19 +959,27 @@ class SettlingWaitTests(unittest.TestCase):
         settled = (pull_request(), [commit(HEAD, "test: visual")], with_shards)
 
         self.assertEqual(
-            auditor.audit_verification(*snapshot, visual_required="true")[
-                "overall_status"
-            ],
+            auditor.audit_verification(
+                *snapshot,
+                visual_required="true",
+                visual_cinematic_required="false",
+            )["overall_status"],
             "NOT VERIFIED",
         )
 
-        run = self._harness([snapshot, settled], visual_required="true")
+        run = self._harness(
+            [snapshot, settled],
+            visual_required="true",
+            visual_cinematic_required="false",
+        )
 
         self.assertEqual(len(run["polls"]), 2)
         self.assertEqual(
-            auditor.audit_verification(*settled, visual_required="true")[
-                "overall_status"
-            ],
+            auditor.audit_verification(
+                *settled,
+                visual_required="true",
+                visual_cinematic_required="false",
+            )["overall_status"],
             "VERIFIED",
         )
 
@@ -937,7 +1105,7 @@ class CommandLineTests(unittest.TestCase):
                 json.dump(payload, handle)
         return directory
 
-    def _run(self, fixture_dir, summary_path):
+    def _run(self, fixture_dir, summary_path, *extra):
         return subprocess.run(
             [
                 sys.executable,
@@ -946,6 +1114,7 @@ class CommandLineTests(unittest.TestCase):
                 fixture_dir,
                 "--summary",
                 summary_path,
+                *extra,
             ],
             capture_output=True,
             text=True,
@@ -972,7 +1141,9 @@ class CommandLineTests(unittest.TestCase):
             green_checks(),
         )
         summary = os.path.join(fixture, "summary.md")
-        result = self._run(fixture, summary)
+        result = self._run(
+            fixture, summary, "--visual-cinematic-required", "false"
+        )
 
         self.assertEqual(result.returncode, 0, result.stderr)
         with open(summary, encoding="utf-8") as handle:

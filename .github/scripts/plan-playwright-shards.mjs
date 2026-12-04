@@ -10,6 +10,13 @@
  * rather than silently shrinking coverage. The shard is passed to Playwright
  * as an anchored regular expression: Playwright treats positional arguments as
  * regex filters, so a bare filename could also match a longer sibling spec.
+ *
+ * ``--select`` narrows the planner to the spec files a change was proven to
+ * affect. A selected name that is not discovered is refused, exactly like an
+ * unknown ``--exclude``, so a typo or a rename can never shrink the run. A
+ * shard that receives no selected file reports ``spec_count=0`` and an empty
+ * filter, which the workflow uses to skip its install, build and browser run
+ * instead of launching an empty shard.
  */
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -121,6 +128,7 @@ function parseArguments(argv) {
     plan: PLAN_PATH,
     summary: null,
     exclude: [],
+    select: [],
   };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
@@ -133,6 +141,13 @@ function parseArguments(argv) {
       options.exclude.push(
         ...String(argv[++index])
           .split(',')
+          .map((name) => name.trim())
+          .filter(Boolean),
+      );
+    else if (argument === '--select')
+      options.select.push(
+        ...String(argv[++index])
+          .split(/[,\s]+/)
           .map((name) => name.trim())
           .filter(Boolean),
       );
@@ -153,7 +168,41 @@ function main() {
       `--exclude names files that are not discovered: ${unknown.join(', ')}; refusing to plan`,
     );
   }
-  const files = discovered.filter((file) => !options.exclude.includes(file));
+  // A selection that names something the planner cannot find is a typo or a
+  // stale map, not a reason to run less: refuse it instead of narrowing.
+  const selection = [...new Set(options.select)];
+  const unknownSelected = selection.filter((name) => !discovered.includes(name));
+  if (unknownSelected.length) {
+    throw new Error(
+      `--select names files that are not discovered: ${unknownSelected.join(', ')}; refusing to plan`,
+    );
+  }
+  const selectedNames = selection.length ? new Set(selection) : null;
+  let files = discovered.filter((file) => !options.exclude.includes(file));
+  if (selectedNames) {
+    files = files.filter((file) => selectedNames.has(file));
+  }
+  if (!files.length) {
+    // Nothing this run owns. Say so and report an empty filter so the job can
+    // skip its dependency install, build and browser run explicitly.
+    const empty = [
+      `Shard ${options.shard}/${options.shards}: 0 selected spec file(s); nothing to run.`,
+      '',
+      selection.length
+        ? `Selection: ${selection.join(', ')}`
+        : 'Selection: every discovered spec',
+      '',
+      '::notice::No Playwright spec file is assigned to this run; its dependencies, build and browser suite are skipped.',
+    ];
+    console.log(empty.join('\n'));
+    if (options.summary) appendFileSync(options.summary, empty.join('\n') + '\n');
+    if (process.env.GITHUB_OUTPUT) {
+      appendFileSync(process.env.GITHUB_OUTPUT, 'filter=\n');
+      appendFileSync(process.env.GITHUB_OUTPUT, 'estimated_ms=0\n');
+      appendFileSync(process.env.GITHUB_OUTPUT, 'spec_count=0\n');
+    }
+    return;
+  }
   const { weights, problem } = loadShardPlan(options.plan);
   if (problem) console.warn(`::warning::Playwright shard planner: ${problem}; using equal weights.`);
   const buckets = planShards(files, weights, options.shards);
@@ -182,8 +231,12 @@ function main() {
   console.log(lines.join('\n'));
   if (options.summary) appendFileSync(options.summary, lines.join('\n') + '\n');
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `filter=${buildFileFilter(selected.files)}\n`);
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `filter=${selected.files.length ? buildFileFilter(selected.files) : ''}\n`,
+    );
     appendFileSync(process.env.GITHUB_OUTPUT, `estimated_ms=${Math.round(selected.estimated_ms)}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `spec_count=${selected.files.length}\n`);
   }
 }
 

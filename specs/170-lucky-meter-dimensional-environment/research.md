@@ -12,11 +12,11 @@ production Next.js build at 1440 × 900 (the `desktop` project viewport) with th
 | Observation | Evidence |
 | --- | --- |
 | The medallion is CSS only: `resonance-ring-rim` conic gradient, three masked `resonance-ring-arc` layers and a flat `bg-[radial-gradient(...)]` disc. | `components/LuckyMeterRing.jsx`, `app/globals.css:537-723` |
-| The rim's brightest band sits at the bottom-left of the circle, which is lighting from below. There is no bevel edge, no thickness and no perspective. | `desktop-welcome.png` |
-| Both maple leaves are the same static `/assets/golden-maple-leaf.svg` at 44 px and 36 px. The silhouette is a symmetric radial starburst, not a maple leaf. | `components/LuckyMeterRing.jsx:88-110`, `desktop-welcome.png` |
-| A meteor renders as a thin, dead-straight, uniform white line with a round dot at the head. | `desktop-meteor-045.png` |
-| A red firework renders as a small ragged cluster of uniform dots in one corner; the sky around it is unchanged. | `desktop-fireworks-042.png` |
-| A lightning frame sampled between strikes is visually identical to the welcome frame — no haze, no afterglow, no atmosphere. | `desktop-lightning-045.png` |
+| The rim's brightest band sits at the bottom-left of the circle, which is lighting from below. There is no bevel edge, no thickness and no perspective. | `screens/desktop-welcome.png` |
+| Both maple leaves are the same static `/assets/golden-maple-leaf.svg` at 44 px and 36 px. The silhouette is a symmetric radial starburst, not a maple leaf. | `components/LuckyMeterRing.jsx:88-110`, `screens/desktop-welcome.png` |
+| A meteor renders as a thin, dead-straight, uniform white line with a round dot at the head. | `screens/desktop-meteor.png` |
+| A red firework renders as a small ragged cluster of uniform dots in one corner; the sky around it is unchanged. | `screens/desktop-fireworks-finale.png` |
+| A lightning frame sampled between strikes is visually identical to the welcome frame — no haze, no afterglow, no atmosphere. | `screens/desktop-lightning.png` |
 | Frame timing on this host is software rendered (ANGLE/SwiftShader, no `/dev/dri`): 24–29 FPS at 1440 × 900 during an event. | `before/report.json` |
 
 Conclusion: the effects are additive 2D point sprites on two canvases. Depth is

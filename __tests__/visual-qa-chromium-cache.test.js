@@ -267,6 +267,41 @@ describe('visual QA change classification', () => {
     expect(classify(['LICENSE'])).toBe('visual_required=true');
   });
 
+  it('skips visual QA for a root-level maintenance shell script', () => {
+    for (const path of [
+      'freebuff-verify.sh',
+      'pre_commit.sh',
+      'pre_commit_hook.sh',
+      'start_app.sh',
+      'fix_feature_json.sh',
+      'read_comments.sh',
+      'read_pr.sh',
+    ]) {
+      expect(classify([path]), path).toBe('visual_required=false');
+    }
+  });
+
+  it('keeps a root-level shell script from hiding a rendering change', () => {
+    expect(classify(['freebuff-verify.sh', 'components/Hero.jsx'])).toBe(
+      'visual_required=true',
+    );
+    expect(classify(['freebuff-verify.sh', 'app/globals.css'])).toBe('visual_required=true');
+  });
+
+  it('keeps repository scripts in subdirectories fail-closed', () => {
+    // Only the repository root is exempt: a script can render, capture or
+    // measure the application, so nothing here is proven non-rendering.
+    for (const path of [
+      'scripts/setup-chromium-libs.sh',
+      'scripts/playwright-cli.sh',
+      'scripts/unknown-tool.sh',
+      'scripts/measure-performance.mjs',
+      'tools/freebuff-verify.sh',
+    ]) {
+      expect(classify([path]), path).toBe('visual_required=true');
+    }
+  });
+
   it('tolerates CRLF input and ignores blank lines', () => {
     expect(classify('README.md\r\n\r\nspecs/x/tasks.md\r\n')).toBe('visual_required=false');
   });
@@ -579,9 +614,13 @@ describe('visual QA workflow wiring', () => {
     const install = stepBlock('Install Chromium with its system dependencies');
     expect(install).not.toBeNull();
     expect(install).toContain('pnpm exec playwright install --with-deps chromium');
-    // The install is unconditional: Playwright itself skips a download when the
-    // pinned revision is already present and provisions deps either way.
-    expect(install).not.toContain('if:');
+    // The install is unconditional for a shard that has specs to run:
+    // Playwright itself skips a download when the pinned revision is already
+    // present and provisions deps either way. The only step condition is the
+    // empty-shard guard, never a cache-hit branch.
+    expect(install).not.toContain('cache-hit');
+    expect(install).not.toContain('steps.playwright-cache.outputs');
+    expect(install).toContain("if: steps.shard-plan.outputs.spec_count != '0'");
     expect(workflow).not.toContain('playwright-browser.outputs');
 
     // No workflow step may pull in Firefox or WebKit.
@@ -631,6 +670,75 @@ describe('visual QA workflow wiring', () => {
     const installStep = stepBlock('Install dependencies');
     expect(installStep).not.toBeNull();
     expect(installStep).toContain('pnpm install --frozen-lockfile');
+  });
+
+  it('uploads Playwright diagnostics only for a failure and keeps them three days', () => {
+    const uploads = workflow
+      .split('      - name: Upload Playwright report\n')
+      .slice(1)
+      .map((block) => block.split(/\n {6}- /)[0]);
+    // Both regular shards (one step shared by the matrix) and the cinematic job.
+    expect(uploads).toHaveLength(2);
+    for (const block of uploads) {
+      expect(block).toContain('if: failure()');
+      expect(block).not.toContain('!cancelled()');
+      expect(block).toContain('retention-days: 3');
+      expect(block).toContain('playwright-report/');
+      expect(block).toContain('test-results/');
+      expect(block).toContain('if-no-files-found: warn');
+    }
+    // Failure diagnostics stay complete: traces, screenshots and video are
+    // produced by playwright.config.ts retains on failure and are uploaded.
+    expect(playwrightConfig).toContain("trace: 'retain-on-failure'");
+  });
+
+  it('keeps the weekly accessibility monitor on its own retention', () => {
+    const monitor = read('.github/workflows/accessibility-monitor.yml');
+    expect(monitor).toContain('retention-days: 14');
+    expect(monitor).not.toContain('retention-days: 30');
+    // Its schedule and monitoring behaviour are unchanged.
+    expect(monitor).toContain("cron: '17 9 * * 3'");
+    // It stays a scheduled monitor: no pull-request trigger was added.
+    expect(monitor).not.toMatch(/^ {2}pull_request(_target)?:/m);
+  });
+
+  it('computes the spec selection once and publishes it to both jobs', () => {
+    const selectStep = stepBlock('Select affected visual specs');
+    expect(selectStep).not.toBeNull();
+    expect(selectStep).toContain('node .github/scripts/select-visual-specs.mjs');
+    expect(selectStep).toContain('--mode subset');
+    // Fail closed: both fallbacks restore the full suite and the cinematic job.
+    expect(selectStep.match(/mode=all\\ncinematic_required=true/g) ?? []).toHaveLength(2);
+    expect(workflow).toContain('selection_mode: ${{ steps.select.outputs.mode || \'all\' }}');
+    expect(workflow).toContain('selected_specs: ${{ steps.select.outputs.specs }}');
+    expect(workflow).toContain(
+      'cinematic_required: ${{ steps.select.outputs.cinematic_required || \'true\' }}',
+    );
+  });
+
+  it('plans the shard before installing anything and skips an empty shard', () => {
+    const visual = jobBlock('visual');
+    const planIndex = visual.indexOf('name: Plan Playwright shard');
+    const installIndex = visual.indexOf('name: Install dependencies');
+    const buildIndex = visual.indexOf('name: Build the app for the browser suite');
+    expect(planIndex).toBeGreaterThan(-1);
+    expect(planIndex).toBeLessThan(installIndex);
+    expect(planIndex).toBeLessThan(buildIndex);
+    // Every expensive step is gated on the planned spec count.
+    for (const step of [
+      'Install Chromium with its system dependencies',
+      'Build the app for the browser suite',
+    ]) {
+      expect(stepBlock(step), step).toContain("if: steps.shard-plan.outputs.spec_count != '0'");
+    }
+    // The shard's own dependency install carries the same guard, which is why
+    // it is matched inside the visual job rather than by the shared step name.
+    expect(visual).toMatch(
+      /- name: Install dependencies\n {8}if: steps\.shard-plan\.outputs\.spec_count != '0'/,
+    );
+    expect(stepBlock('Run visual regression tests (shard ${{ matrix.shard }} of 2)')).toContain(
+      "if: steps.shard-plan.outputs.spec_count != '0'",
+    );
   });
 
   it('keeps all Playwright projects on Chromium', () => {

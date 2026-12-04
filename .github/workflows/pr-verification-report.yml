@@ -258,6 +258,7 @@ jobs:
             --pr "$PR_NUMBER" \
             --build-required "${{ steps.applicability.outputs.build_required || 'unknown' }}" \
             --visual-required "${{ steps.applicability.outputs.visual_required || 'unknown' }}" \
+            --visual-cinematic-required "${{ steps.applicability.outputs.visual_cinematic_required || 'unknown' }}" \
             --json "$RUNNER_TEMP/verification.json" \
             --summary "$RUNNER_TEMP/verification.md"
           status=$?

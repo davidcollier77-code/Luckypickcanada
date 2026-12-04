@@ -112,15 +112,15 @@ that read the deleted ring engine now reads its replacement.
 
 ## Screenshot index
 
+The five committed captures are the after-reconstruction frames under
+`screens/`. Earlier drafts of this section listed `after-*/` and `before/`
+paths; those captures were not committed with this task, so only the committed
+filenames are cited here.
+
 | File | Shows |
 | --- | --- |
-| `after-desktop/desktop-welcome.png` | Lit medallion, far and near leaf layers over the intact Milky Way |
-| `after-desktop/desktop-meteor-045.png` | Meteors with graded trails and heads, gold ornaments at several depths |
-| `after-desktop/desktop-lightning-045.png` | Branching strike, tier plate, panel chrome |
-| `after-desktop/desktop-fireworks-062.png` | Golden finale over the interface |
-| `after-390/mobile-390-fireworks-062.png` | Golden finale and lit sky at 390 px |
-| `after-412/mobile-412-meteor-045.png` | Meteors at 412 px |
-| `before/desktop-welcome.png` | Original welcome state before the dimensional reconstruction |
-| `before/desktop-meteor-045.png` | Original meteor state at the matching cinematic beat |
-| `before/desktop-lightning-045.png` | Original lightning state at the matching cinematic beat |
-| `before/desktop-fireworks-062.png` | Original fireworks state at the matching cinematic beat |
+| `screens/desktop-welcome.png` | Lit medallion, far and near leaf layers over the intact Milky Way |
+| `screens/desktop-meteor.png` | Meteors with graded trails and heads, gold ornaments at several depths |
+| `screens/desktop-lightning.png` | Branching strike, tier plate, panel chrome |
+| `screens/desktop-fireworks-finale.png` | Golden finale over the interface |
+| `screens/mobile-390-fireworks-finale.png` | Golden finale and lit sky at 390 px |
