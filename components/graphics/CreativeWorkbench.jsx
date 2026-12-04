@@ -20,7 +20,13 @@
  *   - `playHtml5Cue(name)` — play the same recording through Howler's
  *     `html5: true` path, to verify media-element capture by the shared
  *     analyser;
- *   - `capture()` and `readCapture()` — PNG download plus its data URL.
+ *   - `capture()` and `readCapture()` — PNG download plus its data URL;
+ *   - `audioQuality.*` — audition, preview tuning and measurement of the real
+ *     Lucky Meter output (API version 3, see `WorkbenchAudioPanel.jsx`).
+ *
+ * The published API is version 3. Every version 2 field and method is still
+ * present and unchanged: the version exists so a harness can tell which set of
+ * capabilities it is talking to, not to replace anything.
  *
  * Playwright remains the browser tool for this repository; the page only gives
  * it a stable surface to inspect and photograph. Nothing here is mounted by a
@@ -32,6 +38,7 @@ import { getPerformanceDiagnostics } from '../../app/lib/adaptive-performance.js
 import { getHtml5AnalyserCount } from '../../app/lib/graphics/audio-reactivity.js';
 import { createCreativeSurface } from '../../app/lib/graphics/runtime.js';
 import { buildWorkbenchScene } from '../../app/lib/graphics/workbench-runtime.js';
+import WorkbenchAudioPanel from './WorkbenchAudioPanel.jsx';
 import {
   WORKBENCH_SCENES,
   WORKBENCH_STAGES,
@@ -58,6 +65,9 @@ export default function CreativeWorkbench() {
   const playingRef = useRef(true);
   const captureRef = useRef(null);
   const html5CueRef = useRef(null);
+  // The audio-quality panel publishes its own inspection methods here; the page
+  // API forwards to them so a harness drives one surface, not two.
+  const audioPanelRef = useRef(null);
   const statsRef = useRef({ frames: 0, fps: 0, windowStart: 0 });
 
   const [state, setState] = useState({
@@ -447,6 +457,19 @@ export default function CreativeWorkbench() {
   /* ------------------------------------------------------------------ *
    * Inspection surface for agents and the on-page inspector.
    * ------------------------------------------------------------------ */
+  /**
+   * Forwards one call to the audio panel. A panel that is not mounted answers a
+   * structured failure instead of `undefined`, so a harness never has to guess
+   * whether a missing result means "not measured" or "not available".
+   */
+  const audioPanelCall = useCallback(async (method, ...args) => {
+    const panel = audioPanelRef.current;
+    if (!panel || typeof panel[method] !== 'function') {
+      return { ok: false, reason: 'panel-unavailable' };
+    }
+    return panel[method](...args);
+  }, []);
+
   const getState = useCallback(() => {
     const current = stateRef.current;
     const currentStatus = statusRef.current;
@@ -462,7 +485,7 @@ export default function CreativeWorkbench() {
     }
 
     return {
-      version: 2,
+      version: 3,
       ready: readyRef.current,
       sceneId: current.sceneId,
       stage: activeStage?.id ?? null,
@@ -498,6 +521,9 @@ export default function CreativeWorkbench() {
         html5Sources: getHtml5AnalyserCount(),
         html5Playing,
       },
+      // Version 3: the panel's latest measurement, comparison and recovery
+      // report. Read from refs, so this stays a cheap synchronous snapshot.
+      audioQuality: audioPanelRef.current?.report?.() ?? null,
       fps: statsRef.current.fps,
       canvas: {
         width: canvasRef.current?.width ?? 0,
@@ -512,7 +538,7 @@ export default function CreativeWorkbench() {
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const api = {
-      version: 2,
+      version: 3,
       get ready() {
         return readyRef.current;
       },
@@ -539,12 +565,26 @@ export default function CreativeWorkbench() {
       playHtml5Cue,
       capture,
       readCapture,
+      // Version 3 additions. `audioQuality` is a group rather than more
+      // top-level names so the version 2 surface keeps its exact shape.
+      audioQuality: {
+        capabilities: () => audioPanelCall('capabilities'),
+        measure: (name, options) => audioPanelCall('measure', name, options),
+        preview: (name, patch) => audioPanelCall('preview', name, patch),
+        resetPreview: () => audioPanelCall('resetPreview'),
+        captureSnapshot: (slot) => audioPanelCall('captureSnapshot', slot),
+        compareSnapshots: () => audioPanelCall('compareSnapshots'),
+        compareReference: (name) => audioPanelCall('compareReference', name),
+        recovery: () => audioPanelCall('recovery'),
+        report: () => audioPanelRef.current?.report?.() ?? null,
+      },
     };
     window.__creativeWorkbench = api;
     return () => {
       if (window.__creativeWorkbench === api) delete window.__creativeWorkbench;
     };
   }, [
+    audioPanelCall,
     capture,
     getState,
     pause,
@@ -767,20 +807,34 @@ export default function CreativeWorkbench() {
             <p className="mt-1 text-xs text-slate-400">
               Every control is also available on <code>window.__creativeWorkbench</code>.
             </p>
-            <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-300">
+            {/* A scrollable region has to be reachable and named, or keyboard
+                users cannot read past its edge (axe: scrollable-region-focusable). */}
+            <pre
+              tabIndex={0}
+              role="group"
+              aria-label="Workbench API examples"
+              className="mt-2 overflow-x-auto rounded-lg bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-300"
+            >
 {`__creativeWorkbench.getState()
 __creativeWorkbench.selectScene('reactive-aurora')
 __creativeWorkbench.setTier('constrained')
 __creativeWorkbench.setReducedMotion(true)
 __creativeWorkbench.setTime(2.5)
 __creativeWorkbench.playCue('colourPour')
-await __creativeWorkbench.capture()`}
+await __creativeWorkbench.capture()
+await __creativeWorkbench.audioQuality.measure('segmentOpen')
+__creativeWorkbench.audioQuality.report()`}
             </pre>
           </div>
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
             <h2 className="text-sm font-semibold text-white">State</h2>
-            <pre className="mt-2 max-h-[420px] overflow-auto rounded-lg bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-300">
+            <pre
+              tabIndex={0}
+              role="group"
+              aria-label="Workbench state"
+              className="mt-2 max-h-[420px] overflow-auto rounded-lg bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-300"
+            >
               {inspector}
             </pre>
           </div>
@@ -856,6 +910,8 @@ await __creativeWorkbench.capture()`}
           </div>
         </aside>
       </div>
+
+      <WorkbenchAudioPanel onAudition={playCue} apiRef={audioPanelRef} />
     </main>
   );
 }

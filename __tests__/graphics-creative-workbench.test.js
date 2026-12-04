@@ -35,6 +35,7 @@ import {
   workbenchCaptureName,
 } from '../app/lib/graphics/workbench.js';
 import { buildWorkbenchScene } from '../app/lib/graphics/workbench-runtime.js';
+import { LUCKY_METER_SOUND_KEYS } from '../app/lib/lucky-meter/audio.js';
 
 beforeEach(() => {
   probe.webgl = true;
@@ -181,6 +182,18 @@ describe('route gate', () => {
 });
 
 describe('cue allowlist', () => {
+  it('accepts every Lucky Meter cue, not only the four the scenes reference', () => {
+    // Regression: with the narrower list, `playCue('segmentOpen')` failed the
+    // check and silently fell back to the mounted scene's cue, so the audio
+    // panel measured colourPour while reporting segmentOpen.
+    for (const key of LUCKY_METER_SOUND_KEYS) {
+      expect(isWorkbenchCue(key)).toBe(true);
+    }
+    expect(LUCKY_METER_SOUND_KEYS).toHaveLength(12);
+    expect(isWorkbenchCue('colourPour')).toBe(true);
+    expect(isWorkbenchCue('segmentOpen')).toBe(true);
+  });
+
   it('accepts only the cue names the catalogue declares', () => {
     for (const scene of WORKBENCH_SCENES) {
       expect(isWorkbenchCue(scene.cue)).toBe(true);
