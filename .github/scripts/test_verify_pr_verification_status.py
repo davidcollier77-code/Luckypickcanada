@@ -460,6 +460,133 @@ class ApplicabilityAuditTests(unittest.TestCase):
         self.assertEqual(report["overall_status"], "NOT VERIFIED")
 
 
+class CinematicApplicabilityTests(unittest.TestCase):
+    """The cinematic Lucky Meter job is conditionally required on its own."""
+
+    def _shards(self):
+        return [
+            check_run("Visual QA (shard 1/2)", run_id=21),
+            check_run("Visual QA (shard 2/2)", run_id=22),
+        ]
+
+    def _audit(self, runs, **applicability):
+        options = {"build_required": "true", "visual_required": "true"}
+        options.update(applicability)
+        return auditor.audit_verification(
+            pull_request(),
+            [commit(HEAD, "fix: crystal ball copy")],
+            green_checks() + runs,
+            **options,
+        )
+
+    def _record(self, report, name):
+        return next(
+            record
+            for record in report["conditional_checks"]
+            if record["name"] == name
+        )
+
+    def test_a_proven_inapplicable_cinematic_suite_is_a_labelled_skip(self):
+        report = self._audit(self._shards(), visual_cinematic_required="false")
+
+        group = self._record(report, auditor.VISUAL_CHECK)
+        cinematic = self._record(report, auditor.CINEMATIC_CHECK)
+        # The shards still decide the group; the absent cinematic job cannot
+        # turn a green group into NOT RUN.
+        self.assertEqual(group["status"], "PASS")
+        self.assertEqual(cinematic["status"], "NOT RUN")
+        self.assertEqual(cinematic["skip"]["label"], auditor.qa_skip.LABEL)
+        self.assertFalse(cinematic["applicable"])
+        self.assertFalse(cinematic["blocking"])
+        self.assertEqual(report["overall_status"], "VERIFIED")
+        self.assertNotEqual(cinematic["status"], "PASS")
+
+    def test_a_skipped_cinematic_run_is_accepted_only_when_proven_inapplicable(self):
+        runs = self._shards() + [
+            check_run(auditor.CINEMATIC_CHECK, conclusion="skipped", run_id=23)
+        ]
+        report = self._audit(runs, visual_cinematic_required="false")
+
+        cinematic = self._record(report, auditor.CINEMATIC_CHECK)
+        self.assertEqual(cinematic["status"], "NOT RUN")
+        self.assertEqual(cinematic["skip"]["label"], auditor.qa_skip.LABEL)
+        self.assertFalse(cinematic["blocking"])
+        self.assertEqual(report["overall_status"], "VERIFIED")
+        self.assertIn("SKIPPED — NOT APPLICABLE", auditor.render_markdown(report))
+
+    def test_a_required_cinematic_suite_that_was_skipped_still_blocks(self):
+        runs = self._shards() + [
+            check_run(auditor.CINEMATIC_CHECK, conclusion="skipped", run_id=23)
+        ]
+        for required in ("true", "unknown"):
+            report = self._audit(runs, visual_cinematic_required=required)
+            group = self._record(report, auditor.VISUAL_CHECK)
+            self.assertEqual(group["status"], "NOT RUN", required)
+            self.assertNotIn("skip", group)
+            self.assertTrue(group["blocking"])
+            self.assertEqual(report["overall_status"], "NOT VERIFIED", required)
+            self.assertIn("Visual QA", " ".join(report["blocking_reasons"]))
+
+    def test_a_required_cinematic_job_that_never_ran_blocks(self):
+        report = self._audit(self._shards(), visual_cinematic_required="true")
+
+        group = self._record(report, auditor.VISUAL_CHECK)
+        self.assertEqual(group["status"], "PASS")
+        cinematic = self._record(report, auditor.CINEMATIC_CHECK)
+        self.assertEqual(cinematic["status"], "NOT RUN")
+        self.assertTrue(cinematic["blocking"])
+        self.assertNotIn("skip", cinematic)
+        self.assertEqual(report["overall_status"], "NOT VERIFIED")
+        self.assertIn(auditor.CINEMATIC_CHECK, " ".join(report["blocking_reasons"]))
+
+    def test_unknown_cinematic_applicability_does_not_invent_a_missing_job(self):
+        report = self._audit(self._shards())
+
+        self.assertEqual(report["overall_status"], "VERIFIED")
+        self.assertNotIn(
+            auditor.CINEMATIC_CHECK,
+            [record["name"] for record in report["conditional_checks"]],
+        )
+
+    def test_an_observed_cinematic_failure_outranks_the_inapplicability_proof(self):
+        runs = self._shards() + [
+            check_run(auditor.CINEMATIC_CHECK, conclusion="failure", run_id=23)
+        ]
+        report = self._audit(runs, visual_cinematic_required="false")
+
+        cinematic = self._record(report, auditor.CINEMATIC_CHECK)
+        self.assertEqual(cinematic["status"], "FAIL")
+        self.assertTrue(cinematic["blocking"])
+        self.assertNotIn("skip", cinematic)
+        self.assertEqual(report["overall_status"], "NOT VERIFIED")
+
+    def test_a_passing_cinematic_run_is_reported_as_a_pass(self):
+        runs = self._shards() + [check_run(auditor.CINEMATIC_CHECK, run_id=23)]
+        report = self._audit(runs, visual_cinematic_required="false")
+
+        cinematic = self._record(report, auditor.CINEMATIC_CHECK)
+        self.assertEqual(cinematic["status"], "PASS")
+        self.assertNotIn("skip", cinematic)
+        self.assertFalse(cinematic["blocking"])
+        self.assertEqual(report["overall_status"], "VERIFIED")
+
+    def test_the_wait_expects_a_required_cinematic_job_and_not_an_inapplicable_one(self):
+        self.assertIn(
+            auditor.CINEMATIC_CHECK,
+            auditor.expected_blocking_checks("true", "true", "true"),
+        )
+        for cinematic in ("false", "unknown"):
+            self.assertNotIn(
+                auditor.CINEMATIC_CHECK,
+                auditor.expected_blocking_checks("true", "true", cinematic),
+            )
+        # An inapplicable browser group is never waited for at all.
+        self.assertNotIn(
+            auditor.CINEMATIC_CHECK,
+            auditor.expected_blocking_checks("true", "false", "false"),
+        )
+
+
 class EmptyHeadShaTests(unittest.TestCase):
     def test_empty_head_sha_never_matches_runs_without_a_sha(self):
         runs = [

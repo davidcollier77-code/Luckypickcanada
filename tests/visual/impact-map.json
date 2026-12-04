@@ -25,7 +25,6 @@
       "match": [
         "app/lucky-meter/**",
         "app/lib/lucky-meter/**",
-        "app/lib/adaptive-performance.js",
         "components/lucky-meter/**",
         "components/lucky-meter*",
         "components/cosmic-event-engine.js"
@@ -46,21 +45,31 @@
       "specs": ["lucky-stories-pagination.spec.ts"]
     },
     {
-      "match": ["app/lucky-map/**", "components/lucky-map/**", "components/LuckyMap*"],
-      "specs": ["map-marker-interaction.spec.ts"]
+      "match": [
+        "app/lucky-map-of-canada/**",
+        "components/lucky-map/**",
+        "components/LuckyMap*"
+      ],
+      "specs": ["map-marker-interaction.spec.ts", "lucky-stories-pagination.spec.ts"]
     },
     {
       "match": ["components/gold-cta*", "components/GoldCta*", "components/SitewideGoldCta*"],
       "specs": ["gold-cta.spec.ts", "sitewide-gold-cta.spec.ts"]
     },
     {
-      "match": ["middleware.ts", "components/Turnstile*", "app/**/turnstile*"],
+      "match": ["components/Turnstile*", "app/**/turnstile*"],
       "specs": ["security-headers.spec.ts", "turnstile-loading.spec.ts"]
     },
     {
       "match": [
         "app/globals.css",
         "app/layout.js",
+        "app/lib/adaptive-performance.js",
+        "app/lib/audio.js",
+        "app/lib/graphics/**",
+        "app/lib/resource-readiness.js",
+        "app/lib/use-adaptive-plan.js",
+        "middleware.ts",
         "next.config.mjs",
         "tailwind.config.js",
         "themes/**",

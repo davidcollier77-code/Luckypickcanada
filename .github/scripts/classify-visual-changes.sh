@@ -13,10 +13,15 @@
 # documentation/task records, agent skill and Playwright documentation, CI
 # configuration and scripts, OpenNext queue/runtime configuration, backend API route handlers,
 # the classifier itself,
-# unit tests directly under __tests__/, and standalone Playwright configuration
-# files that CI visual QA does not use. Frontend application paths, browser/e2e
-# tests, the QA Playwright configuration, visual assets and unknown paths still
-# request visual QA.
+# unit tests directly under __tests__/, root-level maintenance shell scripts, and
+# standalone Playwright configuration files that CI visual QA does not use.
+# Frontend application paths, browser/e2e tests, the QA Playwright
+# configuration, visual assets and unknown paths still request visual QA.
+#
+# The root-level shell-script exemption is deliberately narrow: only a file that
+# sits at the repository root and ends in .sh. `scripts/**` stays fail-closed,
+# because a repository script can render, capture or measure the application and
+# nothing positively proves it cannot.
 #
 # package.json is never exempt by path. It is non-rendering only when the caller
 # positively establishes, with PACKAGE_JSON_SCRIPTS_ONLY=true, that the manifest
@@ -27,6 +32,14 @@
 set -euo pipefail
 
 non_rendering_path() {
+  # Root-level maintenance shell scripts (freebuff-verify.sh, pre_commit.sh and
+  # the other local helpers) never enter the Next.js build or the browser, and a
+  # change to one of them alone cannot alter rendered output. A path in a
+  # subdirectory, including scripts/*.sh, is not exempt.
+  if [[ "$1" != */* && "$1" == *.sh ]]; then
+    return 0
+  fi
+
   case "$1" in
     # Documentation at any depth, task records and the reference library.
     *.md) return 0 ;;

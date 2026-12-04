@@ -82,6 +82,7 @@ jobs:
             --wait-seconds 1800 \
             --build-required "${{ steps.applicability.outputs.build_required || 'unknown' }}" \
             --visual-required "${{ steps.applicability.outputs.visual_required || 'unknown' }}" \
+            --visual-cinematic-required "${{ steps.applicability.outputs.visual_cinematic_required || 'unknown' }}" \
             --summary "$SUMMARY_FILE"
           status=$?
           set -e

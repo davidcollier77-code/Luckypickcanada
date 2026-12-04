@@ -2,6 +2,14 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-04 — Selective Playwright execution and evidence audit
+
+- Visual QA now plans and runs only the specs a change can affect, from one selection computed in the `changes` job: a Crystal Ball-only change runs 8 of 18 specs without the cinematic suite, a Lucky Meter change runs 7 of 18 plus it, and every fail-closed input still runs all 18 plus it. Both shards keep running, each with its share, and a shard with no assigned spec reports `spec_count=0` instead of installing, building and launching an empty run.
+- The impact map was corrected against the real import graph: the adaptive-performance, adaptive-plan, readiness, audio and graphics modules select the full suite, and the map rule matches the committed `app/lucky-map-of-canada/**` directory. The cinematic Lucky Meter job is now conditional, and the verification audit accepts its absence only with a trusted inapplicability proof, reported as `SKIPPED — NOT APPLICABLE`, never as a pass.
+- Playwright diagnostics are uploaded only for a failure, with three-day retention; the weekly accessibility report moved from 30 to 14 days. A green run now stores no bulky artifact.
+- Evidence audit: the 46 committed Spec Kit images (70.34 MiB) were hashed as files and as decoded pixels. All fifteen Spec 217 fade captures are unique, so no candidate was redundant enough to delete; the six were retained, Spec 147's captures gained their citation and Spec 170's index was corrected to the committed filenames.
+- Root-level shell scripts no longer trigger browser QA while `scripts/**` still does, and the changed-code review mirrors that decision.
+
 ## 2026-12-02 — Unreferenced public image cleanup, phase one
 
 - Removed nine tracked files that no code or test references: the four `homepage-hero-lucky-pick-canada` derivatives outside the declared responsive ladder, the three `FB_IMG_1785107325979-1100w` derivatives, the 480 w Lucky Meter WebP and the stray repository-root capture. 2,123,881 bytes left the tree; tracked rasters went from 163 to 154 and `public/` images from 113 to 105, both re-measured rather than decremented.

@@ -24,6 +24,12 @@ jobs:
     timeout-minutes: 5
     outputs:
       visual_required: ${{ steps.classify.outputs.visual_required }}
+      # The selection is computed once here and consumed by both downstream
+      # jobs. Every fallback is the full suite plus the cinematic suite, so a
+      # missing or failed decision can only widen the run.
+      selection_mode: ${{ steps.select.outputs.mode || 'all' }}
+      selected_specs: ${{ steps.select.outputs.specs }}
+      cinematic_required: ${{ steps.select.outputs.cinematic_required || 'true' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -144,11 +150,14 @@ jobs:
           printf '%s\n' "$classification" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$classification" >> "$GITHUB_STEP_SUMMARY"
 
-      # Report the specs this change would affect. Selection is shadow-only:
-      # it never narrows the browser run, because every discovered spec still
-      # runs until the owner changes this step to --mode subset after
-      # reviewing this evidence.
-      - name: Report affected visual specs (shadow)
+      # The single spec decision every downstream job consumes. It fails closed
+      # at each level: an unreadable file list, a selector error or a missing
+      # output leaves `mode=all`, so both shards plan the complete suite and the
+      # cinematic job stays required. Only a positive `mode=subset` narrows a
+      # run, and the selector itself returns `all` for unmapped paths, shared
+      # code and any spec the impact map cannot reach.
+      - name: Select affected visual specs
+        id: select
         if: steps.classify.outputs.visual_required == 'true'
         continue-on-error: true
         shell: bash
@@ -159,11 +168,24 @@ jobs:
         run: |
           set -euo pipefail
           files="$(mktemp)"
-          trap 'rm -f "$files"' EXIT
-          gh api --paginate \
+          selection="$(mktemp)"
+          trap 'rm -f "$files" "$selection"' EXIT
+          if ! gh api --paginate \
             "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
-            --jq '.[].filename' >"$files"
-          node .github/scripts/select-visual-specs.mjs --files "$files" --mode shadow
+            --jq '.[].filename' >"$files"; then
+            echo "::warning::The pull request file list could not be read for spec selection; running every spec and requiring the cinematic suite (fail closed)."
+            printf 'mode=all\ncinematic_required=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if GITHUB_OUTPUT="$selection" \
+                node .github/scripts/select-visual-specs.mjs --files "$files" --mode subset \
+             && grep -q '^mode=' "$selection" \
+             && grep -q '^cinematic_required=' "$selection"; then
+            cat "$selection" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Visual spec selection failed; running every spec and requiring the cinematic suite (fail closed)."
+            printf 'mode=all\ncinematic_required=true\n' >> "$GITHUB_OUTPUT"
+          fi
 
   # Application verification that every pull request needs, independent of
   # whether a browser is involved. This keeps one stable check for
@@ -245,10 +267,11 @@ jobs:
 
   # Browser verification runs in two Playwright-native shards, only when the
   # change set can affect rendered output or the visual tests. Documentation,
-  # CI, backend-only and other non-rendering changes skip both shards. Sharding
-  # splits spec files across runners, so every test still runs and every
-  # committed baseline is still compared. Both shards must pass; the
-  # verification-integrity audit treats any failed shard as a failed group.
+  # CI, backend-only and other non-rendering changes skip both shards. The
+  # planning step assigns only the selected spec files, so an isolated change
+  # runs the specs that cover it while the always-run homepage and accessibility
+  # specs still run. Both shards must pass; the verification-integrity audit
+  # treats any failed shard as a failed group.
   visual:
     name: Visual QA (shard ${{ matrix.shard }}/2)
     needs: changes
@@ -263,13 +286,46 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Assign whole spec files to this shard using committed duration weights.
+      # The planner discovers the files itself and refuses to continue if any
+      # file is dropped or duplicated, so coverage cannot shrink silently. It
+      # also refuses a selected name it cannot find. The cinematic suite is
+      # excluded here because the visual-cinematic job runs it on its own
+      # runner, where its wall-clock animation assertions no longer share a CPU
+      # with a second browser; the planner fails if the exclusion names a file
+      # that does not exist, so the two cannot drift apart.
+      #
+      # The plan runs before any dependency or browser installation: a shard
+      # that owns no spec reports `spec_count=0` and the remaining steps are
+      # skipped, rather than installing, building and launching an empty run.
+      - name: Plan Playwright shard ${{ matrix.shard }}
+        id: shard-plan
+        shell: bash
+        env:
+          SELECTION_MODE: ${{ needs.changes.outputs.selection_mode }}
+          SELECTED_SPECS: ${{ needs.changes.outputs.selected_specs }}
+        run: |
+          set -euo pipefail
+          select_args=()
+          if [[ "${SELECTION_MODE:-all}" == "subset" && -n "${SELECTED_SPECS:-}" ]]; then
+            select_args=(--select "$SELECTED_SPECS")
+          fi
+          node .github/scripts/plan-playwright-shards.mjs \
+            --shard "${{ matrix.shard }}" \
+            --shards 2 \
+            --exclude lucky-meter-daily-resonance.spec.ts \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            ${select_args[@]+"${select_args[@]}"}
+
       # setup-node's pnpm cache requires pnpm to be available on PATH first.
       - name: Setup pnpm
+        if: steps.shard-plan.outputs.spec_count != '0'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.30.3
 
       - name: Use Node.js 26
+        if: steps.shard-plan.outputs.spec_count != '0'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
@@ -277,6 +333,7 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
+        if: steps.shard-plan.outputs.spec_count != '0'
         env:
           # Skip playwright-chromium's postinstall download. It runs before the
           # version-keyed browser cache is restored and would duplicate the
@@ -291,6 +348,7 @@ jobs:
       # projects in playwright.config.ts all use Chromium.
       - name: Resolve installed Playwright version
         id: playwright-version
+        if: steps.shard-plan.outputs.spec_count != '0'
         shell: bash
         run: |
           set -euo pipefail
@@ -308,6 +366,7 @@ jobs:
       # of the same browser for every pull request.
       - name: Restore cached Playwright Chromium
         id: playwright-cache
+        if: steps.shard-plan.outputs.spec_count != '0'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
@@ -318,28 +377,14 @@ jobs:
       # revision is present, installs it when the cache missed or was partial,
       # and always provisions the matching system dependencies. That removes the
       # custom cache validator and its version-specific assumptions; the
-      # installed Playwright remains the only source of truth.
+      # installed Playwright remains the only source of truth. The only step
+      # condition is the empty-shard guard, never a cache-hit branch.
       - name: Install Chromium with its system dependencies
+        if: steps.shard-plan.outputs.spec_count != '0'
         run: pnpm exec playwright install --with-deps chromium
 
-      # Assign whole spec files to this shard using committed duration weights.
-      # The planner discovers the files itself and refuses to continue if any
-      # file is dropped or duplicated, so coverage cannot shrink silently. The
-      # cinematic suite is excluded here because the visual-cinematic job runs it
-      # on its own runner, where its wall-clock animation assertions no longer
-      # share a CPU with a second browser; the planner fails if the exclusion
-      # names a file that does not exist, so the two cannot drift apart.
-      - name: Plan Playwright shard ${{ matrix.shard }}
-        id: shard-plan
-        shell: bash
-        run: |
-          node .github/scripts/plan-playwright-shards.mjs \
-            --shard "${{ matrix.shard }}" \
-            --shards 2 \
-            --exclude lucky-meter-daily-resonance.spec.ts \
-            --summary "$GITHUB_STEP_SUMMARY"
-
       - name: Verify committed visual baselines
+        if: steps.shard-plan.outputs.spec_count != '0'
         shell: bash
         run: |
           set -euo pipefail
@@ -361,9 +406,11 @@ jobs:
       # alone did not remove the class. This is the same build `next start`
       # serves and the OpenNext validation measures.
       - name: Build the app for the browser suite
+        if: steps.shard-plan.outputs.spec_count != '0'
         run: pnpm run build
 
       - name: Run visual regression tests (shard ${{ matrix.shard }} of 2)
+        if: steps.shard-plan.outputs.spec_count != '0'
         env:
           # The json reporter writes the per-spec timings summarized below. The
           # configured github/html/list reporters are kept by passing them too.
@@ -374,7 +421,7 @@ jobs:
           --reporter=github --reporter=html --reporter=list --reporter=json
 
       - name: Summarize Playwright timings
-        if: always()
+        if: always() && steps.shard-plan.outputs.spec_count != '0'
         shell: bash
         run: >-
           node .github/scripts/summarize-playwright-timings.mjs
@@ -382,15 +429,20 @@ jobs:
           --shard "${{ matrix.shard }}/2"
           --json test-results/timings.json
 
+      # Diagnostics are uploaded only for a failure. A passing shard keeps its
+      # GitHub job summary and annotations, and leaves no bulky screenshots,
+      # traces or reports behind. GitHub deletes the artifacts at the retention
+      # limit; no separate cleanup job is needed.
       - name: Upload Playwright report
-        if: ${{ !cancelled() }}
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-visual-report-shard-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
-          retention-days: 14
+          retention-days: 3
+          if-no-files-found: warn
 
   # The cinematic suite animates on a wall clock, so its assertions sample
   # requestAnimationFrame and CSS transitions while the page is starved only by
@@ -400,10 +452,18 @@ jobs:
   # three projects run one after another instead of competing. Both shards
   # exclude this file, and the planner refuses an exclusion that matches nothing,
   # so the suite still runs exactly once per pull request.
+  #
+  # The job runs only when the selection requires it. A job skipped at this
+  # level reports `skipped`, which the trusted audit can only accept when the
+  # trusted base classifier independently proves the suite inapplicable; a
+  # required or unclassifiable change keeps it blocking, so the skip can never
+  # hide a missing run.
   visual-cinematic:
     name: Visual QA (cinematic)
     needs: changes
-    if: needs.changes.outputs.visual_required == 'true'
+    if: >-
+      needs.changes.outputs.visual_required == 'true' &&
+      needs.changes.outputs.cinematic_required == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -489,12 +549,15 @@ jobs:
           --shard "cinematic"
           --json test-results/timings.json
 
+      # Failure-only, like the shards: diagnostics are kept for a failure and
+      # nothing bulky is stored for a green cinematic run.
       - name: Upload Playwright report
-        if: ${{ !cancelled() }}
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-visual-report-cinematic
           path: |
             playwright-report/
             test-results/
-          retention-days: 14
+          retention-days: 3
+          if-no-files-found: warn

@@ -418,6 +418,11 @@ def _finding(
 
 def _is_non_rendering_path(path: str) -> bool:
     """Mirror the non-rendering exemptions of classify-visual-changes.sh."""
+    # Root-level maintenance shell scripts only: a repository script in any
+    # subdirectory (scripts/*.sh included) stays fail-closed, exactly as the
+    # shell classifier decides.
+    if "/" not in path and path.endswith(".sh"):
+        return True
     if any(fnmatch.fnmatchcase(path, pattern) for pattern in NON_RENDERING_ANY_DEPTH):
         return True
     if any(fnmatch.fnmatchcase(path, pattern) for pattern in NON_RENDERING_EXACT_GLOBS):

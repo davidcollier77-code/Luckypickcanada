@@ -118,5 +118,5 @@ jobs:
         with:
           name: accessibility-monitor-report-${{ github.run_number }}
           path: accessibility-report/
-          retention-days: 30
+          retention-days: 14
           if-no-files-found: warn

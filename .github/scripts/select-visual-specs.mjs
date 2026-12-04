@@ -2,19 +2,32 @@
 /**
  * Select the Playwright specs a change can plausibly affect.
  *
- * Fail-closed and shadow-first:
+ * Fail-closed:
  *  - any unmapped changed path selects every spec;
  *  - any discovered spec that is not reachable from a rule is reported and
  *    selects every spec (a new spec can never be silently excluded);
- *  - shadow mode (the committed default) reports the affected specs and the
- *    job still runs every spec;
+ *  - an unrecognised mode selects every spec;
+ *  - shadow mode (the library default) reports the affected specs and the job
+ *    still runs every spec; subset mode is the decision CI uses;
  *  - full-sweep runs (merge group, dispatch, weekly) always select everything.
+ *
+ * The selection also decides whether the cinematic Lucky Meter suite is
+ * required. Every fail-closed branch selects that spec, so an unknown change
+ * always keeps the cinematic job.
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { discoverSpecFiles } from './plan-playwright-shards.mjs';
 
 export const DEFAULT_MAP_PATH = 'tests/visual/impact-map.json';
 export const DEFAULT_MODE = 'shadow';
+// The one spec that runs in its own dedicated job. The regular shards exclude
+// it, so the selection decides whether that job is required.
+export const CINEMATIC_SPEC = 'lucky-meter-daily-resonance.spec.ts';
+export const SELECTION_MODES = ['shadow', 'subset'];
+
+export function cinematicRequired(specs) {
+  return Array.isArray(specs) && specs.includes(CINEMATIC_SPEC);
+}
 
 export function loadImpactMap(path = DEFAULT_MAP_PATH) {
   if (!existsSync(path)) return { map: null, problem: `no impact map at ${path}` };
@@ -40,7 +53,15 @@ function globToRegExp(pattern) {
 
 export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE, fullSweep = false } = {}) {
   const all = [...new Set(discovered)].sort();
-  const everything = (reason) => ({ mode: 'all', specs: all, reason });
+  const everything = (reason) => ({
+    mode: 'all',
+    specs: all,
+    cinematic_required: cinematicRequired(all),
+    reason,
+  });
+  if (!SELECTION_MODES.includes(mode)) {
+    return everything(`the selection mode '${mode}' is not recognised; fail-closed`);
+  }
   if (fullSweep) return everything('a full Playwright sweep is required for this event');
   if (!map) return everything('the impact map is unavailable; fail-closed');
   if (!Array.isArray(changedPaths) || changedPaths.length === 0) {
@@ -90,9 +111,20 @@ export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE
   const specs = all.filter((spec) => selected.has(spec));
   if (specs.length === 0) return everything('the selection is empty; fail-closed');
   if (mode !== 'subset') {
-    return { mode: 'shadow', specs: all, would_run: specs, reason: 'shadow mode reports the selection but runs every spec' };
+    return {
+      mode: 'shadow',
+      specs: all,
+      would_run: specs,
+      cinematic_required: cinematicRequired(all),
+      reason: 'shadow mode reports the selection but runs every spec',
+    };
   }
-  return { mode: 'subset', specs, reason: `selected ${specs.length} of ${all.length} spec file(s)` };
+  return {
+    mode: 'subset',
+    specs,
+    cinematic_required: cinematicRequired(specs),
+    reason: `selected ${specs.length} of ${all.length} spec file(s)`,
+  };
 }
 
 export function renderSummary(selection, discovered) {
@@ -109,6 +141,10 @@ export function renderSummary(selection, discovered) {
   } else {
     lines.push(`Specs (${selection.specs.length}/${discovered.length}): ${selection.specs.join(', ')}`);
   }
+  lines.push(
+    '',
+    `Cinematic Lucky Meter suite (${CINEMATIC_SPEC}): ${selection.cinematic_required ? 'required' : 'not required'}`,
+  );
   return lines;
 }
 
@@ -143,6 +179,10 @@ function main() {
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `mode=${selection.mode}\n`);
     appendFileSync(process.env.GITHUB_OUTPUT, `specs=${selection.specs.join(' ')}\n`);
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `cinematic_required=${selection.cinematic_required ? 'true' : 'false'}\n`,
+    );
   }
 }
 

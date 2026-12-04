@@ -67,6 +67,14 @@ REQUIRED_CHECKS = (
 # changed path can affect the build. ``unknown`` keeps today's required result.
 BUILD_CHECK = "Validate OpenNext build artifacts"
 VISUAL_CHECK = "Visual QA"
+# The cinematic Lucky Meter suite reports as its own job inside the browser
+# group. It can be proven inapplicable on its own, so it is audited separately
+# from the shards: a genuinely not-applicable skip is an authorized skip, while
+# a required, failed or unclassifiable one still blocks.
+CINEMATIC_CHECK = "Visual QA (cinematic)"
+CINEMATIC_SKIP_REASON = (
+    "no changed path can affect the cinematic Lucky Meter experience"
+)
 
 # Checks that legitimately do not run for every pull request (for example
 # Visual QA, whose own workflow classifies documentation-only changes). They are
@@ -220,6 +228,43 @@ def _audit_conditional(name, head_runs, stale_runs, head_directives):
     }
 
 
+def _cinematic_record(runs, head_directives):
+    """Audit the cinematic job as a separate conditionally required check.
+
+    Only called when the trusted classifier proved the suite inapplicable. An
+    observed failure still fails and an observed pass is a pass; a missing run,
+    or one GitHub reports as skipped, is recorded as an authorized
+    inapplicability skip and is never a pass.
+    """
+    if runs:
+        record = _audit_conditional(CINEMATIC_CHECK, runs, [], head_directives)
+        record["requirement"] = "conditional"
+        if record["status"] in ("PASS", "PENDING"):
+            record["applicable"] = True
+            record["blocking"] = False
+        elif record["status"] == "FAIL":
+            record["applicable"] = True
+            record["blocking"] = True
+        else:
+            record["skip"] = qa_skip.record(
+                qa_skip.TRUSTED_CLASSIFIER, CINEMATIC_SKIP_REASON
+            )
+            record["applicable"] = False
+            record["blocking"] = False
+        return record
+    return {
+        "name": CINEMATIC_CHECK,
+        "status": "NOT RUN",
+        "conclusion": "",
+        "head_sha": "",
+        "detail": CINEMATIC_SKIP_REASON,
+        "skip": qa_skip.record(qa_skip.TRUSTED_CLASSIFIER, CINEMATIC_SKIP_REASON),
+        "requirement": "conditional",
+        "applicable": False,
+        "blocking": False,
+    }
+
+
 def _audit_check(name, head_runs, stale_runs, head_directives):
     if head_runs:
         latest = _latest_run(head_runs)
@@ -255,7 +300,14 @@ def _audit_check(name, head_runs, stale_runs, head_directives):
     }
 
 
-def audit_verification(pr, commits, check_runs, build_required="unknown", visual_required="unknown"):
+def audit_verification(
+    pr,
+    commits,
+    check_runs,
+    build_required="unknown",
+    visual_required="unknown",
+    visual_cinematic_required="unknown",
+):
     """Build an evidence report for the pull request's current head.
 
     ``pr``, ``commits`` and ``check_runs`` use the GitHub REST response shapes.
@@ -267,6 +319,12 @@ def audit_verification(pr, commits, check_runs, build_required="unknown", visual
     blocking. ``unknown`` preserves the documented default: the build is
     required (fail-closed) and the conditional browser group is audited but not
     blocking.
+
+    ``visual_cinematic_required`` is the same tri-state for the cinematic Lucky
+    Meter job alone. Only ``false`` accepts that job's skip as an authorized
+    inapplicability; ``true`` and ``unknown`` keep it inside the audited browser
+    group, so a required or unclassifiable cinematic suite that did not run
+    remains a failure.
     """
     build_applicable = applicability(build_required)
     visual_applicable = applicability(visual_required)
@@ -384,9 +442,25 @@ def audit_verification(pr, commits, check_runs, build_required="unknown", visual
             conditional.append(record)
             continue
         group_on_head = runs_in_group(name, on_head)
+        cinematic_applicable = applicability(visual_cinematic_required)
+        # Split the cinematic job out of the group only when it is proven
+        # inapplicable; otherwise it stays a member of the group exactly as
+        # before, so a required run that was skipped still fails the audit.
+        cinematic_runs = [
+            run for run in group_on_head if (run.get("name") or "") == CINEMATIC_CHECK
+        ]
+        audited_runs = (
+            [
+                run
+                for run in group_on_head
+                if (run.get("name") or "") != CINEMATIC_CHECK
+            ]
+            if cinematic_applicable is False
+            else group_on_head
+        )
         record = _audit_conditional(
             name,
-            group_on_head,
+            audited_runs,
             runs_in_group(name, stale),
             head_directives,
         )
@@ -397,9 +471,30 @@ def audit_verification(pr, commits, check_runs, build_required="unknown", visual
         # A run that did exist and was skipped, cancelled or neutral is also a
         # real unexplained skip: without a trusted inapplicability proof it can
         # never make the current head verified.
-        unexplained_skip = bool(group_on_head) and record["status"] == "NOT RUN"
+        unexplained_skip = bool(audited_runs) and record["status"] == "NOT RUN"
         record["blocking"] = visual_applicable is True or unexplained_skip
         conditional.append(record)
+        if cinematic_applicable is False:
+            conditional.append(_cinematic_record(cinematic_runs, head_directives))
+        elif cinematic_applicable is True and not cinematic_runs:
+            # A required job that never reported on this head is a missing
+            # requirement, not a pass for the shards that did run.
+            conditional.append(
+                {
+                    "name": CINEMATIC_CHECK,
+                    "status": "NOT RUN",
+                    "conclusion": "",
+                    "head_sha": "",
+                    "detail": (
+                        "the trusted classifier requires the cinematic Lucky Meter "
+                        "suite for this change set, but no run was recorded on the "
+                        "current head"
+                    ),
+                    "requirement": "conditional",
+                    "applicable": True,
+                    "blocking": True,
+                }
+            )
 
     other_checks = []
     for run in on_head:
@@ -699,7 +794,11 @@ def expected_required_checks(build_required="unknown"):
     return REQUIRED_CHECKS
 
 
-def expected_blocking_checks(build_required="unknown", visual_required="unknown"):
+def expected_blocking_checks(
+    build_required="unknown",
+    visual_required="unknown",
+    visual_cinematic_required="unknown",
+):
     """Checks that must be observed and settled before the wait may return.
 
     The browser group is blocking only when the trusted classifier proves the
@@ -712,6 +811,13 @@ def expected_blocking_checks(build_required="unknown", visual_required="unknown"
     names = list(expected_required_checks(build_required))
     if applicability(visual_required) is True:
         names.append(VISUAL_CHECK)
+        # A cinematic job that was never created is indistinguishable from one
+        # that has not started, so an applicable cinematic suite is waited for.
+        # An inapplicable one is never waited for: GitHub reports its skipped
+        # run almost immediately, and treating it as expected would only hold
+        # the audit open.
+        if applicability(visual_cinematic_required) is True:
+            names.append(CINEMATIC_CHECK)
     return tuple(names)
 
 
@@ -736,6 +842,7 @@ def wait_for_current_head(
     *,
     build_required="unknown",
     visual_required="unknown",
+    visual_cinematic_required="unknown",
     loader=None,
     clock=None,
     sleep=None,
@@ -759,7 +866,9 @@ def wait_for_current_head(
     sleep = sleep or time.sleep
 
     deadline = clock() + max(0, timeout_seconds)
-    expected = expected_blocking_checks(build_required, visual_required)
+    expected = expected_blocking_checks(
+        build_required, visual_required, visual_cinematic_required
+    )
     while True:
         try:
             pr, commits, check_runs = loader(repo, pr_number, token)
@@ -836,6 +945,15 @@ def build_parser():
         default="unknown",
         help="trusted visual applicability; true makes the browser group blocking",
     )
+    parser.add_argument(
+        "--visual-cinematic-required",
+        choices=("true", "false", "unknown"),
+        default="unknown",
+        help=(
+            "trusted cinematic Lucky Meter applicability; only false accepts "
+            "its skip as an authorized inapplicability"
+        ),
+    )
     return parser
 
 
@@ -866,6 +984,7 @@ def main(argv=None):
                     args.poll_interval,
                     build_required=args.build_required,
                     visual_required=args.visual_required,
+                    visual_cinematic_required=args.visual_cinematic_required,
                 )
             pr, commits, check_runs = load_live(args.repo, args.pr, token)
     except RuntimeError as error:
@@ -878,6 +997,7 @@ def main(argv=None):
         check_runs,
         build_required=args.build_required,
         visual_required=args.visual_required,
+        visual_cinematic_required=args.visual_cinematic_required,
     )
     markdown = render_markdown(report)
     print(markdown)

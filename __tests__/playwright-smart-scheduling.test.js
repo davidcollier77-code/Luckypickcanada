@@ -12,7 +12,12 @@ import {
   planShards,
 } from '../.github/scripts/plan-playwright-shards.mjs';
 import { summarize } from '../.github/scripts/summarize-playwright-timings.mjs';
-import { loadImpactMap, renderSummary, selectSpecs } from '../.github/scripts/select-visual-specs.mjs';
+import {
+  CINEMATIC_SPEC,
+  loadImpactMap,
+  renderSummary,
+  selectSpecs,
+} from '../.github/scripts/select-visual-specs.mjs';
 import { mergeTimings } from '../.github/scripts/update-playwright-shard-plan.mjs';
 
 const root = process.cwd();
@@ -87,6 +92,94 @@ describe('Playwright shard planning', () => {
       expect(matched).toEqual([...bucket.files].sort());
     }
     expect(new RegExp(buildFileFilter(['gold-cta.spec.ts'])).test('tests/visual/sitewide-gold-cta.spec.ts')).toBe(false);
+  });
+});
+
+describe('Playwright shard selection', () => {
+  const runPlanner = (args, environment = {}) => {
+    const directory = mkdtempSync(join(tmpdir(), 'playwright-select-'));
+    try {
+      const output = join(directory, 'output');
+      writeFileSync(output, '');
+      const result = spawnSync(
+        process.execPath,
+        [join(root, '.github/scripts/plan-playwright-shards.mjs'), ...args],
+        { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: output, ...environment } },
+      );
+      const outputs = Object.fromEntries(
+        readFileSync(output, 'utf8')
+          .split('\n')
+          .filter(Boolean)
+          .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
+      );
+      return { ...result, outputs };
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  };
+
+  const selected = [
+    'crystal-ball.spec.ts',
+    'crystal-ball-greeting.spec.ts',
+    'homepage.spec.ts',
+  ];
+
+  it('assigns each selected spec exactly once across the shards', () => {
+    const assigned = [];
+    for (const shard of [1, 2]) {
+      const result = runPlanner(['--shard', String(shard), '--select', selected.join(' ')]);
+      expect(result.status).toBe(0);
+      expect(Number(result.outputs.spec_count)).toBeGreaterThan(0);
+      assigned.push(...result.stdout.match(/Files: (.*)/)[1].split(', '));
+    }
+    expect([...new Set(assigned)].sort()).toEqual([...selected].sort());
+  });
+
+  it('reports the selected spec count and never plans a spec outside the selection', () => {
+    const result = runPlanner(['--shard', '1', '--select', selected.join(' ')]);
+    expect(result.status).toBe(0);
+    expect(Number(result.outputs.spec_count)).toBeLessThan(selected.length);
+    for (const spec of discovered.filter((file) => !selected.includes(file))) {
+      expect(result.outputs.filter).not.toContain(spec);
+    }
+  });
+
+  it('refuses a selected spec that is not discovered', () => {
+    const result = runPlanner(['--shard', '1', '--select', 'absent.spec.ts']);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('absent.spec.ts');
+    expect(result.stderr).toContain('refusing to plan');
+  });
+
+  it('still excludes the cinematic suite from a selection that names it', () => {
+    const result = runPlanner([
+      '--shard',
+      '1',
+      '--exclude',
+      CINEMATIC_SPEC,
+      '--select',
+      CINEMATIC_SPEC,
+    ]);
+    expect(result.status).toBe(0);
+    expect(result.outputs.spec_count).toBe('0');
+    expect(result.outputs.filter).toBe('');
+    expect(result.stdout).toContain('nothing to run');
+  });
+
+  it('reports an empty shard instead of failing or running everything', () => {
+    const result = runPlanner(['--shard', '2', '--shards', '2', '--select', 'homepage.spec.ts']);
+    expect(result.status).toBe(0);
+    expect(result.outputs.spec_count).toBe('0');
+    // An empty filter would make Playwright run every spec, so it must be empty
+    // and the workflow must gate the run on the count instead.
+    expect(result.outputs.filter).toBe('');
+    expect(workflow).toContain("steps.shard-plan.outputs.spec_count != '0'");
+  });
+
+  it('preserves the cinematic exclusion when no selection is supplied', () => {
+    const result = runPlanner(['--shard', '1', '--select', 'homepage.spec.ts mobile-accessibility.spec.ts']);
+    expect(result.status).toBe(0);
+    expect(result.outputs.filter).not.toContain(CINEMATIC_SPEC);
   });
 });
 
@@ -236,6 +329,87 @@ describe('visual spec selection', () => {
     expect(selection.mode).toBe('all');
     expect(selectSpecs(['app/page.js'], null, discovered, { mode: 'subset' }).mode).toBe('all');
   });
+
+  it('decides the cinematic Lucky Meter suite from the selected set', () => {
+    const crystalBall = selectSpecs(['app/crystal-ball/page.js'], map, discovered, {
+      mode: 'subset',
+    });
+    expect(crystalBall.cinematic_required).toBe(false);
+    expect(crystalBall.specs).not.toContain(CINEMATIC_SPEC);
+
+    const luckyMeter = selectSpecs(['components/lucky-meter/Stage.jsx'], map, discovered, {
+      mode: 'subset',
+    });
+    expect(luckyMeter.specs).toContain(CINEMATIC_SPEC);
+    expect(luckyMeter.cinematic_required).toBe(true);
+  });
+
+  it('requires the cinematic suite for every fail-closed selection', () => {
+    for (const [paths, options] of [
+      [['data/unknown.bin'], {}],
+      [['app/lib/adaptive-performance.js'], {}],
+      [[], {}],
+      [['app/crystal-ball/page.js'], { fullSweep: true }],
+      [['app/crystal-ball/page.js'], { mode: 'not-a-mode' }],
+    ]) {
+      const selection = selectSpecs(paths, map, discovered, { mode: 'subset', ...options });
+      expect(selection.mode, JSON.stringify(paths)).toBe('all');
+      expect(selection.cinematic_required, JSON.stringify(paths)).toBe(true);
+      expect(selection.specs).toContain(CINEMATIC_SPEC);
+    }
+  });
+
+  it('selects the full suite for the shared modules imported across experiences', () => {
+    // These modules are imported by the homepage, the reveal, the map and the
+    // workbench, so a change to one can move every rendered experience.
+    for (const path of [
+      'app/lib/adaptive-performance.js',
+      'app/lib/use-adaptive-plan.js',
+      'app/lib/resource-readiness.js',
+      'app/lib/audio.js',
+      'app/lib/graphics/stage.js',
+      'app/lib/graphics/canvas-surface.js',
+      'middleware.ts',
+    ]) {
+      const selection = selectSpecs([path], map, discovered, { mode: 'subset' });
+      expect(selection.mode, path).toBe('all');
+      expect(selection.specs, path).toEqual([...discovered].sort());
+    }
+  });
+
+  it('keeps the isolated map experience on its own specs', () => {
+    // The pagination spec drives the real map component and its province feed,
+    // so a map change selects it as well as the marker spec. Nothing else. The
+    // match uses the committed directory name.
+    const stories = selectSpecs(['app/lucky-map-of-canada/panel.js'], map, discovered, {
+      mode: 'subset',
+    });
+    expect(stories.mode).toBe('subset');
+    expect(stories.specs).toContain('lucky-stories-pagination.spec.ts');
+    expect(stories.specs).toContain('map-marker-interaction.spec.ts');
+    expect(stories.specs).not.toContain('crystal-ball.spec.ts');
+    expect(stories.cinematic_required).toBe(false);
+  });
+
+  it('does not narrow Turnstile code the repository shares with other pages', () => {
+    // app/turnstile-field.jsx is imported by the homepage and the map page as
+    // well as the Turnstile specs, so it is not an isolated component: no map
+    // rule claims it and the change fails closed to the full suite.
+    const turnstile = selectSpecs(['app/turnstile-field.jsx'], map, discovered, {
+      mode: 'subset',
+    });
+    expect(turnstile.mode).toBe('all');
+    expect(turnstile.specs).toEqual([...discovered].sort());
+    expect(turnstile.cinematic_required).toBe(true);
+  });
+
+  it('reports the cinematic decision in the summary', () => {
+    const selection = selectSpecs(['app/crystal-ball/page.js'], map, discovered, {
+      mode: 'subset',
+    });
+    const summary = renderSummary(selection, discovered).join('\n');
+    expect(summary).toContain('not required');
+  });
 });
 
 describe('Playwright workflow wiring', () => {
@@ -257,7 +431,11 @@ describe('Playwright workflow wiring', () => {
     expect(workflow).toContain('--forbid-only');
     expect(workflow).toContain('--reporter=github --reporter=html --reporter=list --reporter=json');
     expect(workflow).toContain('summarize-playwright-timings.mjs');
-    expect(workflow).toContain('select-visual-specs.mjs --files "$files" --mode shadow');
+    expect(workflow).toContain('select-visual-specs.mjs --files "$files" --mode subset');
+    // The one selection is computed in the changes job and published as job
+    // outputs that both downstream jobs consume.
+    expect(workflow).toContain('selection_mode: ${{ steps.select.outputs.mode || \'all\' }}');
+    expect(workflow).toContain('cinematic_required: ${{ steps.select.outputs.cinematic_required || \'true\' }}');
     expect(workflow).toContain('steps.shard-plan.outputs.filter');
     expect(workflow).toContain('shard: [1, 2]');
   });
@@ -272,6 +450,8 @@ describe('Playwright workflow wiring', () => {
     expect(workflow).toContain('--workers=1');
     expect(workflow).toContain('playwright-visual-report-cinematic');
     expect(workflow.match(/--exclude lucky-meter-daily-resonance\.spec\.ts/g)).toHaveLength(1);
+    // The dedicated job runs only when the selection requires it.
+    expect(workflow).toContain("needs.changes.outputs.cinematic_required == 'true'");
   });
 
   it('refuses an exclusion that matches no discovered spec', () => {
