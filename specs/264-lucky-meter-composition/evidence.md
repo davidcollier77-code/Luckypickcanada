@@ -2,7 +2,8 @@
 
 **Date**: 2026-12-04
 
-**Build**: clean production build, measured at 408.35 MiB (`.next` + `public`, 428,187,648 bytes)
+**Build**: clean production build, measured at 398.16 MiB (`.next` + `public`,
+417,495,833 bytes)
 
 **Renderer**: production build served by `next start`; Chromium through
 `./scripts/playwright-cli.sh` (WebGL active, canvas host ready at every measured size).
@@ -38,6 +39,27 @@ the reserved band above the instrument.
   test at its own viewport, so it covers desktop, tablet, landscape phone,
   320 px and the four phone widths.
 - `pnpm build` — succeeded; 408.35 MiB, strictly below the 495 MiB limit.
+
+## Reviewer repairs
+
+Pullfrog's review found two CSS cascade conflicts in the new Spec 264
+section. Both were real and are now repaired:
+
+- The countdown chip's padding and value type were declared in Spec 264 and then
+declared again in the later Spec 227 block, so the Spec 227 values were the ones
+rendering. The chip is now declared once, in the Spec 264 container family; the
+Spec 227 block keeps only the dock clock's icon.
+- The new `.lucky-finish-controls` row spacing was declared after the
+short-landscape and ≤360 px safeguards, so equal specificity made it override
+their tighter padding and gap. Those two adjustments are now restated after the
+Spec 264 rule, so the narrow and short layouts keep their intended spacing.
+
+The result was unchanged at 390, 1440 and the 320 px fold (the chip previously
+rendered with the Spec 227 values), and re-verified after the repair:
+`CI=1 ./scripts/playwright-cli.sh test tests/visual/lucky-meter-responsive-composition.spec.ts --project=desktop`
+— 8 passed, 2 opt-in evidence tests skipped (5.0 min), and the full suite —
+126 files, 1,529 tests passed. The clean build after the repair measured
+398.16 MiB.
 
 ## Limitations
 
