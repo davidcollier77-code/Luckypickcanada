@@ -154,7 +154,30 @@ const WINTER_COLOURS = Object.freeze([
   colour('winter-wool-red', 'Wool Red', '#B4463F', 'matte'),
 ]);
 
+/**
+ * @typedef {Object} SeasonalColourRecord
+ * @property {string} id
+ * @property {string} name
+ * @property {string} hex
+ * @property {boolean} light
+ * @property {{ finish: string, grain: number, sheen: number, highlight: number }} texture
+ */
+
+/**
+ * @typedef {Object} SeasonRecord
+ * @property {string} key
+ * @property {string} name
+ * @property {string} label
+ * @property {string} accent
+ * @property {number} startMonth
+ * @property {number} startDay
+ * @property {number} endMonth
+ * @property {number} endDay
+ * @property {ReadonlyArray<SeasonalColourRecord>} colours
+ */
+
 /** The four seasons, their local date spans and their complete palettes. */
+/** @type {ReadonlyArray<SeasonRecord>} */
 export const SEASONS = Object.freeze([
   Object.freeze({
     key: 'winter',
@@ -286,7 +309,7 @@ export function getSeasonKeyForDate(date, ranges = SEASON_DATE_RANGES) {
  *
  * @param {Date} date
  * @param {Record<string, object>} [ranges]
- * @returns {object | null}
+ * @returns {SeasonRecord | null}
  */
 export function getSeasonForDate(date, ranges = SEASON_DATE_RANGES) {
   const key = getSeasonKeyForDate(date, ranges);
@@ -331,7 +354,12 @@ export function dateFromLocalKey(dateKey) {
   return date;
 }
 
-/** The season record for a local date key, or null when the key is invalid. */
+/**
+ * The season record for a local date key, or null when the key is invalid.
+ *
+ * @param {string} dateKey
+ * @returns {SeasonRecord | null}
+ */
 export function getSeasonForDateKey(dateKey) {
   const date = dateFromLocalKey(dateKey);
   return date ? getSeasonForDate(date) : null;

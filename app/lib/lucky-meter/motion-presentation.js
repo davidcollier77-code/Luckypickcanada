@@ -182,7 +182,7 @@ export function buildMeterMilestones({ landedBeatMs = METER_LANDED_BEAT_MS } = {
  * @param {'result' | 'plate' | 'dock'} name
  * @param {boolean} shouldReduceMotion
  * @param {object} [to] The final values; defaults to a settled identity state.
- * @returns {{ initial: object | false, animate: object, transition: object }}
+ * @returns {Pick<import('motion/react').MotionProps, 'initial' | 'animate' | 'transition'>}
  */
 export function meterEntrance(name, shouldReduceMotion, to = { opacity: 1, y: 0, scaleX: 1 }) {
   const preset = METER_MOTION_PRESETS[name];
