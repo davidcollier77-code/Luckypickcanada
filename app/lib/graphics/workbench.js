@@ -18,6 +18,8 @@
  */
 
 import { LUCKY_METER_SOUND_KEYS } from '../lucky-meter/audio.js';
+import { CHAMBER_COUNT } from '../lucky-meter/meter-layout.js';
+import { SEASONS_BY_KEY } from '../lucky-meter/sparks-and-seasonal-colours.js';
 import { selectGraphicsTechnologies } from './technologies.js';
 
 /** Quality tiers the workbench can force, with the same caps the runtime uses. */
@@ -122,6 +124,31 @@ export const WORKBENCH_SCENES = Object.freeze([
       reactiveAudio: true,
     }),
   }),
+  Object.freeze({
+    id: 'lucky-meter-wheel',
+    label: 'Lucky Meter wheel and materials',
+    description:
+      'Spec 265 replica: the twelve-chamber wheel on its own — housing, case, bezel, plate, compartment band, cell glass and the reflections across them — with finish studies and seasonal palettes, so a material change is judged before the production wheel adopts it.',
+    duration: 6,
+    cue: 'colourPour',
+    seed: 265,
+    stage: 'desktop',
+    stages: Object.freeze(['mobile', 'tablet', 'desktop']),
+    // The replica exposes the two controls its evaluation needs: the finish
+    // study and the seasonal palette of its twelve cells.
+    studies: Object.freeze(['classic', 'polished', 'deep']),
+    palettes: true,
+    landing: true,
+    requirements: Object.freeze({
+      renderer: 'three',
+      dimension: '3d',
+      postProcessing: false,
+      particles: false,
+      timeline: true,
+      audio: true,
+      reactiveAudio: true,
+    }),
+  }),
 ]);
 
 /**
@@ -175,6 +202,9 @@ export const DEFAULT_WORKBENCH_STATE = Object.freeze({
   time: 0,
   playing: true,
   reducedMotion: false,
+  study: null,
+  palette: null,
+  landing: null,
 });
 
 function clamp(value, min, max) {
@@ -183,6 +213,37 @@ function clamp(value, min, max) {
 
 function tierFor(id) {
   return WORKBENCH_TIERS.find((tier) => tier.id === id) ?? WORKBENCH_TIERS[1];
+}
+
+/** The finish studies a scene offers; empty for a scene with none. */
+function studiesFor(scene) {
+  return Array.isArray(scene?.studies) ? scene.studies : [];
+}
+
+/** A study the scene offers, preferring the patch and then the base value. */
+function normalizeStudy(patch, base, scene) {
+  const studies = studiesFor(scene);
+  if (studies.length === 0) return null;
+  if (studies.includes(patch.study)) return patch.study;
+  if (studies.includes(base.study)) return base.study;
+  return studies[0];
+}
+
+/** A season key the scene can paint, or null for "the visitor's own season". */
+function normalizePalette(patch, base, scene) {
+  if (scene?.palettes !== true) return null;
+  const valid = (value) => typeof value === 'string' && SEASONS_BY_KEY.has(value);
+  if (valid(patch.palette)) return patch.palette;
+  if (valid(base.palette)) return base.palette;
+  return null;
+}
+
+/** A landing chamber index the scene can hold, or null for the resting pose. */
+function normalizeLanding(patch, base, scene) {
+  if (scene?.landing !== true) return null;
+  const valid = (value) => Number.isInteger(value) && value >= 0 && value < CHAMBER_COUNT;
+  if (valid(patch.landing)) return patch.landing;
+  return valid(base.landing) ? base.landing : null;
 }
 
 /**
@@ -208,6 +269,11 @@ export function normalizeWorkbenchState(patch = {}, base = DEFAULT_WORKBENCH_STA
     playing: typeof patch.playing === 'boolean' ? patch.playing : base.playing,
     reducedMotion:
       typeof patch.reducedMotion === 'boolean' ? patch.reducedMotion : base.reducedMotion,
+    // The Spec 265 replica's own controls. A scene that does not declare them
+    // normalises to null, so every existing scene keeps its exact state shape.
+    study: normalizeStudy(patch, base, scene),
+    palette: normalizePalette(patch, base, scene),
+    landing: normalizeLanding(patch, base, scene),
   };
 }
 

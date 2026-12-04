@@ -38,6 +38,7 @@ import { getPerformanceDiagnostics } from '../../app/lib/adaptive-performance.js
 import { getHtml5AnalyserCount } from '../../app/lib/graphics/audio-reactivity.js';
 import { createCreativeSurface } from '../../app/lib/graphics/runtime.js';
 import { buildWorkbenchScene } from '../../app/lib/graphics/workbench-runtime.js';
+import { SEASONS } from '../../app/lib/lucky-meter/sparks-and-seasonal-colours.js';
 import WorkbenchAudioPanel from './WorkbenchAudioPanel.jsx';
 import {
   WORKBENCH_SCENES,
@@ -77,6 +78,10 @@ export default function CreativeWorkbench() {
     time: 0,
     playing: true,
     reducedMotion: false,
+    // The wheel replica's own controls; every other scene normalises them away.
+    study: null,
+    palette: null,
+    landing: null,
   });
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -184,7 +189,12 @@ export default function CreativeWorkbench() {
         return;
       }
 
-      builder = await buildWorkbenchScene({ scene: activeScene, surface, seed });
+      builder = await buildWorkbenchScene({
+        scene: activeScene,
+        surface,
+        seed,
+        state: stateRef.current,
+      });
       if (disposed) {
         builder?.dispose?.();
         surface.dispose();
@@ -223,7 +233,7 @@ export default function CreativeWorkbench() {
     };
     // Playing and time are applied separately so scrubbing does not rebuild.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.sceneId, stagePreset?.id, state.tier, state.seed, state.reducedMotion, pushError]);
+  }, [state.sceneId, stagePreset?.id, state.tier, state.seed, state.study, state.reducedMotion, pushError]);
 
   /* ------------------------------------------------------------------ *
    * Playback and scene clock.
@@ -300,6 +310,40 @@ export default function CreativeWorkbench() {
       const next = normalizeWorkbenchState({ reducedMotion: Boolean(value) }, stateRef.current);
       applyState(next);
       return { reducedMotion: next.reducedMotion };
+    },
+    [applyState],
+  );
+
+  const setStudy = useCallback(
+    (study) => {
+      const next = normalizeWorkbenchState({ study }, stateRef.current);
+      applyState(next);
+      return { study: next.study };
+    },
+    [applyState],
+  );
+
+  const setPalette = useCallback(
+    (palette) => {
+      const next = normalizeWorkbenchState({ palette: palette || null }, stateRef.current);
+      applyState(next);
+      // Repainting twelve cells does not need a new surface: the replica applies
+      // the palette to its existing materials.
+      builderRef.current?.setPalette?.(next.palette);
+      surfaceRef.current?.render?.();
+      return { palette: next.palette };
+    },
+    [applyState],
+  );
+
+  const setLanding = useCallback(
+    (landing) => {
+      const value = landing === null || landing === undefined || landing === '' ? null : Number(landing);
+      const next = normalizeWorkbenchState({ landing: value }, stateRef.current);
+      applyState(next);
+      builderRef.current?.setLanding?.(next.landing);
+      surfaceRef.current?.render?.();
+      return { landing: next.landing };
     },
     [applyState],
   );
@@ -499,6 +543,9 @@ export default function CreativeWorkbench() {
       time: round(current.time),
       playing: current.playing,
       reducedMotion: current.reducedMotion,
+      study: current.study ?? null,
+      palette: current.palette ?? null,
+      landing: current.landing ?? null,
       surface: currentStatus.surface,
       surfaceKind: currentStatus.kind,
       plan: resolveWorkbenchPlan(current.sceneId, current),
@@ -557,6 +604,9 @@ export default function CreativeWorkbench() {
       setStage,
       setTier,
       setSeed,
+      setStudy,
+      setPalette,
+      setLanding,
       setReducedMotion,
       setTime,
       play,
@@ -593,9 +643,12 @@ export default function CreativeWorkbench() {
     playHtml5Cue,
     readCapture,
     selectScene,
+    setLanding,
+    setPalette,
     setReducedMotion,
     setSeed,
     setStage,
+    setStudy,
     setTier,
     setTime,
   ]);
@@ -653,7 +706,7 @@ export default function CreativeWorkbench() {
             {/* A canvas can only ever hold one context type, so a scene change
                 gets a fresh element rather than a refused 2D context. */}
             <canvas
-              key={`${state.sceneId}-${stagePreset?.id ?? 'standard'}-${state.tier}-${state.seed}-${state.reducedMotion ? 'calm' : 'motion'}`}
+              key={`${state.sceneId}-${stagePreset?.id ?? 'standard'}-${state.tier}-${state.seed}-${state.study ?? 'default'}-${state.reducedMotion ? 'calm' : 'motion'}`}
               ref={canvasRef}
               className="h-full w-full"
               aria-hidden="true"
@@ -739,6 +792,59 @@ export default function CreativeWorkbench() {
                   className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100"
                 />
               </label>
+
+              {scene.studies?.length ? (
+                <label className="block text-xs font-medium uppercase tracking-wide text-slate-400">
+                  Finish study
+                  <select
+                    value={state.study ?? scene.studies[0]}
+                    onChange={(event) => setStudy(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100"
+                  >
+                    {scene.studies.map((id) => (
+                      <option key={id} value={id}>
+                        {id.charAt(0).toUpperCase() + id.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+
+              {scene.palettes ? (
+                <label className="block text-xs font-medium uppercase tracking-wide text-slate-400">
+                  Seasonal palette
+                  <select
+                    value={state.palette ?? ''}
+                    onChange={(event) => setPalette(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100"
+                  >
+                    <option value="">Today’s season</option>
+                    {SEASONS.map((season) => (
+                      <option key={season.key} value={season.key}>
+                        {season.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+
+              {scene.landing ? (
+                <label className="block text-xs font-medium uppercase tracking-wide text-slate-400">
+                  Landing chamber
+                  <select
+                    value={state.landing ?? ''}
+                    onChange={(event) => setLanding(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100"
+                  >
+                    <option value="">Resting</option>
+                    {Array.from({ length: 12 }, (_, index) => (
+                      <option key={index} value={index}>
+                        Chamber {index + 1}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
 
               <label className="flex items-center gap-2 self-end text-xs font-medium uppercase tracking-wide text-slate-400">
                 <input
