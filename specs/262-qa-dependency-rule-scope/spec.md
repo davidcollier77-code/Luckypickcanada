@@ -60,6 +60,8 @@ A maintainer needs the rest of the changed-code review to behave exactly as befo
 - Multiple hunks in one `package.json` patch: the tracked block resets at each hunk, so a stale section cannot leak across hunks.
 - A wholly added `package.json` includes the document's own opening brace: it is ignored so root keys still resolve to their objects.
 - An entry that shares its line with the closing brace of its block is still inside that block when the line begins.
+- A dependency block that opens, holds and closes its entries on one line has no per-line entry and is an accepted miss.
+- A removed line exists only in the old file, so its braces never change the new file's tracked depth.
 - A string value that contains `{` or `}`: braces inside quoted strings are ignored, so section tracking is not corrupted.
 - A nested object inside a non-dependency block: the top-level section remains the outer key, so its string entries are still not dependencies.
 - Removed lines: only added lines are reported, and they do not advance the new-file line counter incorrectly.

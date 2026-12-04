@@ -35,12 +35,17 @@
 - [x] T012 Verify the second P2 variant: an entry sharing its line with the block's closing brace was dropped (confirmed).
 - [x] T013 Ignore the document's own opening brace and decide membership from the section at the start of the line; add both regressions.
 
+## Phase 7: Second review round
+
+- [x] T014 Verify Pullfrog's remaining P2: a fully inline dependency block is not reported. Confirmed; it is a per-line rule with no per-line entry, so it is documented as an accepted miss and pinned.
+- [x] T015 Verify Graphite's removed-line finding by simulating its suggested change: skipped removed lines are required, and counting their braces drops a real addition when a block header replaces a different one. Added a regression that would fail under that suggestion.
+
 ## Verification record
 
 | Check | Result |
 | --- | --- |
-| `PYTHONPATH=.github/scripts python3 -m unittest test_review_pr_changes` | 79 tests, OK |
-| `python3 -m unittest discover -s .github/scripts -p 'test_*.py'` | 425 tests, OK |
+| `PYTHONPATH=.github/scripts python3 -m unittest test_review_pr_changes` | 81 tests, OK |
+| `python3 -m unittest discover -s .github/scripts -p 'test_*.py'` | 427 tests, OK |
 | Hand-built probes (added file with root brace, entry closing its block, scripts under root brace, invisible block) | warnings exactly where expected |
 | `review_files` on the real PR #2110 `package.json` hunk | `PASS`, 0 findings (previously 2 script-entry warnings) |
 | `git diff --check` / `./freebuff-verify.sh --pre-submit` | Recorded in the PR description |

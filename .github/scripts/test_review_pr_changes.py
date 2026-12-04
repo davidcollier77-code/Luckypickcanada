@@ -221,6 +221,36 @@ class FalsePositiveControlTests(unittest.TestCase):
         self.assertEqual(result["findings"][0]["rule"], "dependency-addition")
         self.assertEqual(result["findings"][0]["line"], 2)
 
+    def test_package_fully_inline_dependency_block_is_not_reported(self):
+        # The rule reports one entry per added line. A block that opens, holds
+        # and closes its entries on a single line has no per-line entry, so this
+        # is an accepted miss alongside the header-outside-hunk trade-off.
+        result = review_files(
+            [record("package.json", '  "dependencies": { "left-pad": "^1.3.0" },')]
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["findings"], [])
+
+    def test_package_dependency_header_replacing_a_non_dependency_header_is_a_warning(self):
+        # Removed lines belong to the old file only. Counting their braces would
+        # shift the new file's depth and hide this entry, so they stay skipped.
+        result = review_files(
+            [
+                {
+                    "filename": "package.json",
+                    "status": "modified",
+                    "patch": raw_patch(
+                        '-  "scripts": {',
+                        '+  "dependencies": {',
+                        '+    "left-pad": "^1.3.0"',
+                    ),
+                }
+            ]
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["findings"][0]["rule"], "dependency-addition")
+        self.assertEqual(result["findings"][0]["line"], 2)
+
     def test_package_dependency_entry_inside_a_context_block_is_a_warning(self):
         result = review_files(
             [
