@@ -34,7 +34,9 @@ The changed-code review treated any added `"key": "value"` line in a `package.js
 `_dependency_entry_lines(patch)` walks the patch once and returns the new-file line numbers that sit inside a dependency block:
 
 - Each hunk resets the tracked section and brace depth, so state cannot leak between hunks.
+- The document's own opening `{` is ignored, so a wholly added `package.json` still exposes its root keys at depth 0.
 - At depth 0 a line matching `"<key>": {` sets the current section; braces are counted outside quoted strings so a `{` inside a script command cannot corrupt the depth.
+- Membership is decided from the section at the start of the line, so an entry that shares its line with the block's closing brace is still reported.
 - Depth returning to 0 clears the section.
 - Only `dependencies`, `devDependencies`, `peerDependencies` and `optionalDependencies` count as dependency blocks.
 
@@ -68,7 +70,7 @@ No workflow, dependency, application source, production asset, classifier or vis
 
 ## Risks and trade-offs
 
-- **Missed dependency additions.** When a package is added deep inside an alphabetically sorted block, the header is outside the three context lines and the rule stays silent. This is accepted: the advisory must be evidence-backed, and the lockfile plus the Dependency Health category remain the authoritative dependency signals.
+- **Missed dependency additions and version changes.** When a dependency is added or its version changes deep inside an alphabetically sorted block, the header is outside the three context lines and the rule stays silent. This is accepted: the advisory must be evidence-backed, and the lockfile plus the Dependency Health category remain the authoritative dependency signals.
 - **Section detection in unusual JSON.** Braces are counted outside quoted strings; a value spanning lines with an unclosed string would confuse depth, which yields no section and therefore no finding rather than a false positive.
 
 ## Complexity Tracking

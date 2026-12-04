@@ -29,12 +29,19 @@
 - [x] T009 Record the current task and the durable rule scope in `memory-bank/activeContext.md` and `memory-bank/techContext.md`.
 - [x] T010 Complete the Spec Kit artifacts and run `./freebuff-verify.sh --pre-submit`.
 
+## Phase 6: Post-submission review repair
+
+- [x] T011 Verify Pullfrog's P2 finding: an added `package.json` whose hunk includes the document's opening brace reported no dependencies (confirmed with a hand-built patch).
+- [x] T012 Verify the second P2 variant: an entry sharing its line with the block's closing brace was dropped (confirmed).
+- [x] T013 Ignore the document's own opening brace and decide membership from the section at the start of the line; add both regressions.
+
 ## Verification record
 
 | Check | Result |
 | --- | --- |
-| `PYTHONPATH=.github/scripts python3 -m unittest test_review_pr_changes` | 77 tests, OK |
-| `python3 -m unittest discover -s .github/scripts -p 'test_*.py'` | 423 tests, OK |
+| `PYTHONPATH=.github/scripts python3 -m unittest test_review_pr_changes` | 79 tests, OK |
+| `python3 -m unittest discover -s .github/scripts -p 'test_*.py'` | 425 tests, OK |
+| Hand-built probes (added file with root brace, entry closing its block, scripts under root brace, invisible block) | warnings exactly where expected |
 | `review_files` on the real PR #2110 `package.json` hunk | `PASS`, 0 findings (previously 2 script-entry warnings) |
 | `git diff --check` / `./freebuff-verify.sh --pre-submit` | Recorded in the PR description |
 

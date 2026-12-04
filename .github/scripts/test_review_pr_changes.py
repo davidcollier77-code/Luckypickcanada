@@ -190,6 +190,37 @@ class FalsePositiveControlTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["findings"], [])
 
+    def test_package_dependency_entry_in_an_added_file_with_the_root_brace_is_a_warning(self):
+        # A wholly added package.json includes the document's own opening brace;
+        # it must not hide the dependency block that follows it.
+        result = review_files(
+            [
+                {
+                    "filename": "package.json",
+                    "status": "added",
+                    "patch": raw_patch(
+                        "+{",
+                        '+  "name": "x",',
+                        '+  "dependencies": {',
+                        '+    "left-pad": "^1.3.0"',
+                        "+  }",
+                        "+}",
+                    ),
+                }
+            ]
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["findings"][0]["rule"], "dependency-addition")
+        self.assertEqual(result["findings"][0]["line"], 4)
+
+    def test_package_dependency_entry_that_closes_its_block_is_a_warning(self):
+        result = review_files(
+            [record("package.json", '  "dependencies": {', '    "left-pad": "^1.3.0" },')]
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["findings"][0]["rule"], "dependency-addition")
+        self.assertEqual(result["findings"][0]["line"], 2)
+
     def test_package_dependency_entry_inside_a_context_block_is_a_warning(self):
         result = review_files(
             [

@@ -12,13 +12,14 @@ The automated changed-code review reported every added `"key": "value"` line in 
 ## Implemented
 
 - `.github/scripts/review_pr_changes.py` reports `dependency-addition` only for an entry the patch shows inside `dependencies`, `devDependencies`, `peerDependencies` or `optionalDependencies`. `_dependency_entry_lines` tracks the enclosing top-level key across a hunk's context and added lines, ignores braces inside quoted strings and resets at every hunk.
-- An entry whose block header is outside the hunk is not guessed at: the rule can miss a dependency added deep inside a sorted block, but it never invents one. The lockfile and the Dependency Health category remain the authoritative dependency signals.
+- An entry whose block header is outside the hunk is not guessed at: the rule can miss a dependency added or version-bumped deep inside a sorted block, but it never invents one. The lockfile and the Dependency Health category remain the authoritative dependency signals.
+- The document's own opening brace is ignored and membership is decided from the section at the start of the line, so a wholly added `package.json` and an entry sharing its line with the block's closing brace are still reported. Both were Pullfrog's P2 findings and are pinned by regression tests.
 - No workflow, severity, finding format, threshold or other rule changed; the reviewer is still advisory, offline and standard-library only.
 
 ## Verification
 
-- Focused module: `PYTHONPATH=.github/scripts python3 -m unittest test_review_pr_changes` — 77 tests, OK.
-- Complete suite: `python3 -m unittest discover -s .github/scripts -p 'test_*.py'` — 423 tests, OK.
+- Focused module: `PYTHONPATH=.github/scripts python3 -m unittest test_review_pr_changes` — 79 tests, OK.
+- Complete suite: `python3 -m unittest discover -s .github/scripts -p 'test_*.py'` — 425 tests, OK.
 - The real PR #2110 `package.json` hunk now returns `PASS` with zero findings (previously two script-entry warnings).
 
 ## Open handoff

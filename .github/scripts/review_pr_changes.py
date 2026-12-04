@@ -333,9 +333,10 @@ def _dependency_entry_lines(patch: str) -> set[int]:
     """Return added package.json line numbers that sit inside a dependency block.
 
     Only the patch is available, so the enclosing top-level key is tracked
-    through the hunk's context and added lines. An entry whose block header is
-    outside the hunk has no evidence that it is a dependency and is not
-    reported: the rule may miss an addition, but it never invents one.
+    through the hunk's context and added lines, ignoring the document's own
+    braces. An entry whose block header is outside the hunk has no evidence that
+    it is a dependency and is not reported: the rule may miss an addition, but it
+    never invents one.
     """
     dependency_lines: set[int] = set()
     section = None
@@ -361,6 +362,16 @@ def _dependency_entry_lines(patch: str) -> set[int]:
             continue
         added = raw.startswith("+")
         text = raw[1:]
+        if depth == 0 and text.strip() == "{":
+            # The document's own opening brace is not one of its objects: root
+            # keys stay at depth 0, so a dependency header in the same hunk (for
+            # example a newly added package.json) is still recognised.
+            new_line += 1
+            continue
+        # The enclosing section at the start of the line decides membership, so
+        # an entry that shares its line with the block's closing brace is not
+        # dropped when that brace clears the section.
+        entry_section = section
         if depth == 0:
             match = PACKAGE_SECTION_PATTERN.match(text)
             if match:
@@ -368,7 +379,7 @@ def _dependency_entry_lines(patch: str) -> set[int]:
         depth = max(0, depth + _brace_delta(text))
         if depth == 0:
             section = None
-        if added and section in DEPENDENCY_SECTIONS:
+        if added and entry_section in DEPENDENCY_SECTIONS:
             dependency_lines.add(new_line)
         new_line += 1
     return dependency_lines

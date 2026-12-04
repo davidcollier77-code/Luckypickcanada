@@ -58,6 +58,8 @@ A maintainer needs the rest of the changed-code review to behave exactly as befo
 
 - The enclosing block header is outside the hunk (GitHub supplies three context lines): the entry is not guessed to be a dependency. The rule may miss an addition but never invents one.
 - Multiple hunks in one `package.json` patch: the tracked block resets at each hunk, so a stale section cannot leak across hunks.
+- A wholly added `package.json` includes the document's own opening brace: it is ignored so root keys still resolve to their objects.
+- An entry that shares its line with the closing brace of its block is still inside that block when the line begins.
 - A string value that contains `{` or `}`: braces inside quoted strings are ignored, so section tracking is not corrupted.
 - A nested object inside a non-dependency block: the top-level section remains the outer key, so its string entries are still not dependencies.
 - Removed lines: only added lines are reported, and they do not advance the new-file line counter incorrectly.
