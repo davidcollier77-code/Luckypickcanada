@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import React from 'react';
 import LuckyMeterSkyWriting from '../components/LuckyMeterSkyWriting';
@@ -9,6 +11,10 @@ import {
 
 const MESSAGE = 'A small light is enough.';
 const SCHEDULE = getSparkCharacterScheduleMs(MESSAGE);
+
+const readSource = (path) => readFileSync(resolve(process.cwd(), path), 'utf8');
+const css = readSource('app/globals.css');
+const fonts = readSource('app/fonts.js');
 
 describe('Lucky Meter sky-writing', () => {
   beforeEach(() => {
@@ -31,11 +37,13 @@ describe('Lucky Meter sky-writing', () => {
     );
 
     expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute('data-state', 'waiting');
+    expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute('data-revealed', '0');
     expect(screen.getByTestId('lucky-spark-waiting')).toHaveTextContent(/gathering/i);
     expect(screen.queryByTestId('lucky-spark-message')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('lucky-spark-flourish')).not.toBeInTheDocument();
   });
 
-  it('writes one character at a time with a golden cursor and completes once', () => {
+  it('reveals one character at a time with a golden cursor and completes once', () => {
     const onComplete = vi.fn();
     const view = render(
       <LuckyMeterSkyWriting
@@ -45,30 +53,32 @@ describe('Lucky Meter sky-writing', () => {
       />,
     );
 
-    expect(screen.getByTestId('lucky-spark-message')).toBeInTheDocument();
+    const finale = screen.getByTestId('lucky-spark-finale');
+    const message = screen.getByTestId('lucky-spark-message');
+    expect(finale).toHaveAttribute('data-revealed', '0');
+    expect(message).toHaveTextContent('');
     expect(screen.getByTestId('lucky-spark-cursor')).toBeInTheDocument();
-    expect(screen.getByTestId('lucky-spark-visible')).toHaveTextContent('');
 
     act(() => {
       vi.advanceTimersByTime(SCHEDULE[0]);
     });
-    expect(screen.getByTestId('lucky-spark-visible')).toHaveTextContent(/^A$/);
+    expect(finale).toHaveAttribute('data-revealed', '1');
+    expect(message.textContent).toMatch(/^A/);
 
     act(() => {
       vi.advanceTimersByTime(SCHEDULE[5] - SCHEDULE[0]);
     });
-    expect(screen.getByTestId('lucky-spark-visible').textContent?.length).toBeGreaterThan(1);
-    expect(screen.getByTestId('lucky-spark-visible').textContent?.length).toBeLessThan(
-      MESSAGE.length,
-    );
+    const revealed = Number(finale.getAttribute('data-revealed'));
+    expect(revealed).toBeGreaterThan(1);
+    expect(revealed).toBeLessThan(MESSAGE.length);
 
     act(() => {
       vi.advanceTimersByTime(10_000);
     });
     expect(onComplete).toHaveBeenCalledTimes(1);
 
-    // The parent promotes the finished writing; the cursor and quotes remain,
-    // the completed message is exposed and it stays in place.
+    // The parent promotes the finished writing; the cursor is gone, the closing
+    // flourish is drawn and the completed message stays in place.
     view.rerender(
       <LuckyMeterSkyWriting
         message={MESSAGE}
@@ -77,8 +87,51 @@ describe('Lucky Meter sky-writing', () => {
       />,
     );
     expect(screen.queryByTestId('lucky-spark-cursor')).not.toBeInTheDocument();
+    expect(screen.getByTestId('lucky-spark-flourish')).toBeInTheDocument();
     expect(screen.getByTestId('lucky-spark-message')).toHaveTextContent(MESSAGE);
     expect(screen.getAllByText(MESSAGE).length).toBeGreaterThan(0);
+  });
+
+  it('reserves a started word so no completed glyph can move', () => {
+    render(
+      <LuckyMeterSkyWriting message={MESSAGE} state="writing" onComplete={vi.fn()} />,
+    );
+
+    // "A small…" has started after five characters, so the rest of "small" is
+    // already laid out and hidden: the word's final width is reserved.
+    act(() => {
+      vi.advanceTimersByTime(SCHEDULE[4]);
+    });
+    const finale = screen.getByTestId('lucky-spark-finale');
+    const revealed = Number(finale.getAttribute('data-revealed'));
+    const message = screen.getByTestId('lucky-spark-message');
+    const pending = document.querySelectorAll(
+      '.lucky-sky-writing__char[data-state="pending"]',
+    );
+
+    expect(revealed).toBe(5);
+    expect(pending.length).toBeGreaterThan(0);
+    // The line has reached exactly the revealed prefix, and the pending glyphs
+    // of the started word are already laid out after it.
+    expect(message.textContent.startsWith(MESSAGE.slice(0, revealed))).toBe(true);
+    expect(message.textContent.length).toBeGreaterThan(revealed);
+  });
+
+  it('shows the flourish only once the line is written and unannounced', () => {
+    render(
+      <LuckyMeterSkyWriting message={MESSAGE} state="writing" onComplete={vi.fn()} />,
+    );
+
+    expect(screen.queryByTestId('lucky-spark-flourish')).not.toBeInTheDocument();
+
+    cleanup();
+    render(
+      <LuckyMeterSkyWriting message={MESSAGE} state="written" onComplete={vi.fn()} />,
+    );
+    expect(screen.getByTestId('lucky-spark-flourish')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
   });
 
   it('shows a restored completed Spark immediately without replaying it', () => {
@@ -86,7 +139,9 @@ describe('Lucky Meter sky-writing', () => {
       <LuckyMeterSkyWriting message={MESSAGE} state="written" onComplete={vi.fn()} />,
     );
 
+    expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute('data-revealed', `${MESSAGE.length}`);
     expect(screen.getByTestId('lucky-spark-message')).toHaveTextContent(MESSAGE);
+    expect(screen.getByTestId('lucky-spark-flourish')).toBeInTheDocument();
     expect(screen.queryByTestId('lucky-spark-cursor')).not.toBeInTheDocument();
   });
 
@@ -176,7 +231,7 @@ describe('Lucky Meter sky-writing', () => {
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
-  it('presents the whole message at once under reduced motion', () => {
+  it('presents the whole message and flourish at once under reduced motion', () => {
     const onComplete = vi.fn();
     render(
       <LuckyMeterSkyWriting
@@ -187,8 +242,49 @@ describe('Lucky Meter sky-writing', () => {
       />,
     );
 
+    expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute(
+      'data-revealed',
+      `${MESSAGE.length}`,
+    );
     expect(screen.getByTestId('lucky-spark-message')).toHaveTextContent(MESSAGE);
     expect(screen.queryByTestId('lucky-spark-cursor')).not.toBeInTheDocument();
     expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('declares the writing line once in the loaded display face at display scale', () => {
+    expect(css.match(/font-family: var\(--font-playfair\)/g) ?? []).toHaveLength(1);
+    expect(css).not.toContain('Cormorant');
+
+    const start = css.indexOf('.lucky-sky-writing__text {');
+    const base = css.slice(start, css.indexOf('\n}', start));
+    expect(base).toContain('font-family: var(--font-playfair)');
+    expect(base).toContain('font-style: italic');
+    expect(base).toContain('font-size: clamp(1.05rem, 2.4vw, 1.85rem)');
+    expect(base).toContain('line-height: 1.45');
+    expect(css.match(/font-size: clamp\(1\.05rem, 2\.4vw, 1\.85rem\)/g) ?? []).toHaveLength(1);
+  });
+
+  it('removes the dead panel selectors from the sky-writing CSS', () => {
+    for (const selector of [
+      '.lucky-sky-writing__header',
+      '.lucky-sky-writing__rule',
+      '.lucky-sky-writing__label',
+      '.lucky-sky-writing__quote',
+    ]) {
+      expect(css).not.toContain(selector);
+    }
+  });
+
+  it('draws the closing flourish without adding layout', () => {
+    const start = css.indexOf('.lucky-sky-writing__flourish {');
+    const base = css.slice(start, css.indexOf('\n}', start));
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(base).toContain('position: absolute');
+    expect(base).toContain('translateX(-50%)');
+    expect(base).toContain('bottom: 0.1rem');
+  });
+
+  it('loads the genuine italic cut of the display face', () => {
+    expect(fonts).toContain("style: ['normal', 'italic']");
   });
 });

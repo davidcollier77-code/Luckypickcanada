@@ -1,87 +1,77 @@
-# Active Context — Lucky Meter Spout and Vessel Materials (Spec 267)
+# Active Context — The Little Spark Finale (Spec 268)
 
 **Updated:** 2026-12-04
-**Base:** `main` at `84ed26fe` (PR #2121, the TypeScript 7 bump). The PR branch is merged with
-`main`, so it also contains the wheel phase (Spec 265, #2118) and builds on top of it instead of
-on `dad5d743`. The pre-submit comparison base is now `84ed26fe`; `origin/main-live` described
-only the earlier checkout, and this chat's `origin/main` remote-tracking ref is a diverged,
-stale copy that was left untouched.
-**Task branch:** `freebuff/de975cee3a5a1fa1a3a9d487-receptacle-materials`
-**Spec Kit feature:** `specs/267-lucky-meter-receptacle-materials`
+**Base:** `main` at `62d55c89` (PR #2122, the spout and vessel finish family), verified locally as
+`FETCH_HEAD` before branching. The wheel phase (Spec 265, #2118) is in that base through the earlier
+merge; the receptacle phase's own PR is merged as #2122 and left untouched.
+**Task branch:** `freebuff/de975cee3a5a1fa1a3a9d487-spark-finale`
+**Spec Kit feature:** `specs/268-lucky-meter-spark-finale`
 
 ## Current task
 
-Phase 3 of the Lucky Meter instrument work: the supporting components, scoped to the fixed 7:30
-spout and the receiving crystal vessel. The owner removed the Lucky Spark finale workstream (the
-flourish, the Sky Writing CSS and the related tests) from this task; it stays Phase 4.
+Phase 4 is the grand finale of the whole Lucky Meter refinement: the moment the Crystal Ball's
+GoldenLeaf writes the Little Spark across the night sky. The line itself is the centrepiece — warm
+illuminated italic gold in the loaded display face at display scale, arriving as written ink, in a sky
+that never moves while the sentence is written into it, closed by a drawn gold flourish. The missing
+flourish and the Sky Writing CSS cleanup are supporting work, not the definition.
 
-## Merge with `main` (`84ed26fe`)
+The thirty Little Sparks, their selection (uniform, excluding only the newest), their one-entry daily
+history, their punctuation weighting and the 3,800–5,200 ms writing window are frozen: the phase only
+consumes them.
 
-`main` moved while this PR was open: it merged the wheel phase (Spec 265, #2118) and the
-TypeScript 7 bump (#2121), so the merge conflicted in four files. They are resolved into one
-instrument that keeps both finish families.
+## Browser verification of the current font (gate, done)
 
-- `app/lib/graphics/materials.js` exports the wheel's `WHEEL_FINISHES`, `WHEEL_FINISH_ROLES`,
-  `metal` and `coated` **and** the receptacle's `RECEPTACLE_FINISHES`,
-  `RECEPTACLE_FINISH_ROLES`, `finish`, `bore` and `edge`. The merge left two identical
-  `capabilities` keys; they are one record again, read by both phases.
-- `app/lib/lucky-meter/meter-scene.js` builds the wheel from `materials.metal(...)` exactly as
-  #2118 does and the spout and vessel from `materials.finish(...)`/`bore`/`edge` as this phase
-  does. The wheel cells and the crystal read the single
-  `materials.capabilities.shaderDetail` decision: the receptacle phase's duplicate
-  `crystalDetail` read was dropped in favour of the wheel's `chamberShading` name.
-- The `gold` comment now lists only the parts `gold` still owns: the plaque, the banner and the
-  colour bar. The spout and the vessel are no longer gold surfaces.
-- The receptacle suite's catalogue assertion no longer requires the wheel replica to be absent:
-  each phase catalogues exactly one scene (`lucky-meter-instrument`, `lucky-meter-wheel`).
+Measured in real Chromium against the production `https://luckypickcanada.ca/lucky-meter` before any
+change:
+
+- The finale renders in the loaded **Playfair Display** (`PlayfairDisplay-Regular`, `isCustomFont: true`);
+  **no fallback to Iowan Old Style or Georgia**, so the family declaration was left alone.
+- Of 25 Playfair faces, **0 are italic**; italic text rendered from `PlayfairDisplay-Regular` — a
+  synthesised oblique.
+
+The font fix was therefore limited to requesting the genuine italic cut in `app/fonts.js`; the built CSS
+now registers 24 italic Playfair faces with real woff2 files. The new build's browser measurement could
+not run (workspace loopback unreachable from the automation browser, preview host requires sign-in), and
+`evidence.md` records that limitation.
 
 ## Implemented
 
-- **One receptacle finish family.** `app/lib/graphics/materials.js` gained
-  `RECEPTACLE_FINISHES` (spout, trim, bore, rimEdge, glass, rim), `RECEPTACLE_FINISH_ROLES`, a
-  role resolver, and `finish`, `bore`, `edge` and `capabilities`. The four existing presets keep
-  every value; the wheel's family and every wheel surface are unchanged.
-- **Production spout adoption.** Every socket, socket ring, tube, mouth and lip now comes from the
-  family, the throat from the cold bore, and the pour channel keeps its reveal-driven material.
-- **Production vessel adoption.** The glass, rim, foot and mirror foot ring come from the family
-  and the glass edge from the additive edge catch; the crystal records keep their exact tints.
-- **Real tier contract.** The crystal stays a `ShaderMaterial` at every tier. Its constrained
-  source is a different, reduced fragment program with no refraction, diamond-lattice hash,
-  twinkle or reflected strip; `capabilities.shaderDetail` is the single decision the scene reads.
-- **Inspection names.** `lucky-meter-spout` / `lucky-meter-vessel` and every spout/vessel surface
-  are named, including the liquid body, its surface, meniscus and sheen.
-- **Existing Workbench adoption.** `instrument-prototype.js` reads the shared family and the
-  exported crystal factory, and its duplicate crystal factory is gone. The catalogue offers the
-  instrument scene once and the wheel phase's own `lucky-meter-wheel` replica stays separate; no
-  replica, route or registry entry was added by this phase.
-
-## Decisions worth keeping
-
-- The spout mouth shares the socket's `spoutMetal` instance, so a family retune can never leave
-  the mouth on the wheel's generic gold.
-- The crystal's tier decision is read, not inferred from a tier string in the shader.
+- **One sky-writing line declaration.** `.lucky-sky-writing__text` now holds the values that render today
+  in the loaded family through `var(--font-playfair)`, at `clamp(1.05rem, 2.4vw, 1.85rem)` with a 1.45
+  line-height. The stale Cormorant duplicate is gone.
+- **Written into still sky.** Every started word renders all its glyphs, revealed ones as
+  `data-state="revealed"` and the rest as `data-state="pending"` with `visibility: hidden`, so the word's
+  full box is reserved from its first glyph and no completed glyph can move. The finale exposes
+  `data-revealed`, and the maple-leaf tip waits at the start of the line and then sits on the writing edge.
+- **A short directional ink-in.** Each glyph arrives with 300 ms of opacity and `translateX`/`scaleX` from
+  the writing edge, with no blur filter, while the storyboard's schedule and completion are untouched.
+- **The closing stroke.** In the written state a decorative, unannounced gold flourish is drawn under the
+  line; it is absolutely positioned so it adds no height to the finale or the meter, and it completes
+  inside the existing 2,800 ms hold (160 ms delay + 1,000 ms), before Home and the countdown.
+- **One reduced-motion block.** The sky-writing overrides now sit after every sky-writing base rule, so
+  reduced motion actually presents the complete line and the complete flourish.
+- **Sky Writing CSS cleanup.** The dead `__header`, `__rule`, `__label` and `__quote` rules and the
+  stale duplicate `__text` are removed; `.lucky-sky-writing__ribbon` and the aurora/shaft layers are kept.
 
 ## Verification
 
-On the merged head, with Node 26.14.0 and TypeScript 7.0.2 installed from the lockfile:
+With Node 26.14.0 and TypeScript 7.0.2:
 
-- `pnpm exec vitest run __tests__/lucky-meter-receptacle-materials.test.js` — 9 passed.
-- `pnpm exec vitest run __tests__/lucky-meter-receptacle-materials.test.js
-  __tests__/lucky-meter-wheel-materials.test.js` — 23 passed after the catalogue repair.
-- `pnpm run test` — 128 files, 1,554 tests passed.
-- `pnpm exec tsc --noEmit` — clean on TypeScript 7.0.2.
+- `pnpm exec vitest run __tests__/lucky-meter-sky-writing.test.jsx` — 13 passed.
+- `pnpm run test` — 128 files, 1,560 tests passed.
+- `pnpm exec tsc --noEmit` — clean.
+- `SPEC_KIT_BASE_REF=62d55c89 ./freebuff-verify.sh --pre-submit` — passed; one pre-existing advisory
+  focused-test finding in `__tests__/hero.test.js`, outside this diff.
+- `pnpm run build` — succeeded; combined `.next` + `public` measured at 454.74 MiB (476,827,648 bytes),
+  strictly below 495 MiB. The number includes this workspace's persistent build cache.
 
-The production build size, the four Workbench captures and both Playwright Lucky Meter suites were
-measured at `1fee1f37`. They have **not** been re-run on this merged head and are not claimed
-here; the PR records them as NOT RUN for this head.
+Not run locally: Playwright (CI Visual QA owns the layout, composition and rendered checks) and the new
+build's browser platform-font measurement, for the reason above.
 
 ## Open handoff
 
-- PR #2122 is open and unmerged. The branch is merged with `main` (`84ed26fe`), so the conflict
-  is resolved and the PR is merge-ready; nothing is force-pushed or merged.
-- The owner authorized the renumbering: because `main` merged
-  `specs/266-typescript-7-compatibility`, this feature directory moved from
-  `specs/266-lucky-meter-receptacle-materials` to `specs/267-lucky-meter-receptacle-materials`.
-  `plan.md`, `tasks.md`, `evidence/capture-report.json` and `.specify/feature.json` now declare the
-  267 path; the 266 number belongs only to `main`'s TypeScript spec.
-- Spec 265 wheel materials (#2118) is merged on `main` and is the base this phase now extends.
+- One regular, non-draft PR against `main`, left open and unmerged.
+- `app/globals.css` is protected: the PR description carries the authorization attestation and needs the
+  owner's `/approve-protected-files <digest>` for the final head and description.
+- The merged receptacle branch and its history were not rewritten, and `specs/267-lucky-meter-receptacle-materials`
+  was not touched.

@@ -32,17 +32,23 @@ interface LuckyMeterSkyWritingProps {
 /**
  * The Little Spark, written in the sky.
  *
- * This replaces the raised letter-panel and the oversized travelling leaf. The
- * message is plain sky text with a warm glow, revealed one character at a time
- * by a small glowing golden maple leaf at the writing edge. It owns its own
- * character clock, so the rest of the page does not re-render per character —
- * which matters on a phone. The schedule comes from the storyboard, so every
- * Spark takes the approved 3,800–5,200 ms however long the saved line is. The
- * completed message stays exactly where it was written, and the whole line is
- * exposed to assistive technology only once the writing has finished.
+ * The centrepiece of the finale: the message is one sentence being written
+ * across a still night sky in warm illuminated italic gold, revealed one
+ * character at a time by a small glowing golden maple leaf at the writing edge.
+ * It owns its own character clock, so the rest of the page does not re-render
+ * per character. The schedule comes from the storyboard, so every Spark takes
+ * the approved 3,800–5,200 ms however long the saved line is.
  *
- * Reduced motion presents the complete message immediately and reports
- * completion once, with no cursor.
+ * Every started word reserves its final width, so a completed glyph can never
+ * move and the line can never wrap mid-word: the sky is still while the
+ * sentence is written into it. Once the sentence is written, a single gold
+ * flourish is drawn beneath it as the closing stroke, and only then do Home and
+ * the countdown return. The completed message stays exactly where it was
+ * written, and the whole line is exposed to assistive technology only once the
+ * writing has finished.
+ *
+ * Reduced motion presents the complete message and the complete flourish
+ * immediately and reports completion once, with no cursor and no glyph animation.
  */
 export default function LuckyMeterSkyWriting({
   message,
@@ -56,6 +62,21 @@ export default function LuckyMeterSkyWriting({
   const [visibleCount, setVisibleCount] = useState(state === 'written' ? chars.length : 0);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
+
+  /**
+   * The words and the spaces between them, each with the index of its first
+   * character, so a revealed count can be mapped onto the exact glyphs the line
+   * has reached.
+   */
+  const tokens = useMemo(() => {
+    const parts = message ? message.split(/(\s+)/) : [];
+    let offset = 0;
+    return parts.map((text) => {
+      const start = offset;
+      offset += text.length;
+      return { text, start, isSpace: /^\s+$/.test(text) };
+    });
+  }, [message]);
 
   useEffect(() => {
     if (state === 'written') {
@@ -114,6 +135,7 @@ export default function LuckyMeterSkyWriting({
     <section
       data-testid="lucky-spark-finale"
       data-state={state}
+      data-revealed={visibleCount}
       className={`lucky-sky-writing relative w-full ${
         isCompact ? 'mb-2 mt-1' : 'mb-3 mt-1 max-w-2xl sm:mb-4'
       }`}
@@ -139,30 +161,9 @@ export default function LuckyMeterSkyWriting({
           className="lucky-sky-writing__text"
           style={isCompact ? { fontSize: '1.02rem' } : undefined}
         >
-          <span data-testid="lucky-spark-visible">
-            {/* Words are kept whole so a line never breaks mid-word, while each
-                glyph still arrives on its own writing beat. */}
-            {chars
-              .slice(0, visibleCount)
-              .join('')
-              .split(/(\s+)/)
-              .map((part, partIndex) =>
-                /^\s+$/.test(part) ? (
-                  <span key={`space-${partIndex}`} className="lucky-sky-writing__space">
-                    {part}
-                  </span>
-                ) : (
-                  <span key={`word-${partIndex}`} className="lucky-sky-writing__word">
-                    {Array.from(part).map((character, index) => (
-                      <span key={`${partIndex}-${index}`} className="lucky-sky-writing__char">
-                        {character}
-                      </span>
-                    ))}
-                  </span>
-                ),
-              )}
-          </span>
-          {isWriting && (
+          {/* Before the first glyph is drawn the tip waits at the very start of
+              the line, where the writing will begin. */}
+          {isWriting && visibleCount === 0 && (
             <span
               aria-hidden="true"
               data-testid="lucky-spark-cursor"
@@ -173,7 +174,60 @@ export default function LuckyMeterSkyWriting({
               </svg>
             </span>
           )}
+
+          {tokens.map((token, tokenIndex) => {
+            const revealed = Math.max(
+              0,
+              Math.min(token.text.length, visibleCount - token.start),
+            );
+            if (revealed === 0) return null;
+
+            if (token.isSpace) {
+              return (
+                <span key={`space-${tokenIndex}`} className="lucky-sky-writing__space">
+                  {token.text.slice(0, revealed)}
+                </span>
+              );
+            }
+
+            // Every glyph of a started word is present, so the word's full
+            // width is reserved from its first glyph and no completed glyph
+            // can move when the line later wraps.
+            return (
+              <span key={`word-${tokenIndex}`} className="lucky-sky-writing__word">
+                {Array.from(token.text).map((character, index) => (
+                  <React.Fragment key={`${tokenIndex}-${index}`}>
+                    <span
+                      className="lucky-sky-writing__char"
+                      data-state={index < revealed ? 'revealed' : 'pending'}
+                    >
+                      {character}
+                    </span>
+                    {isWriting && index === revealed - 1 && (
+                      <span
+                        aria-hidden="true"
+                        data-testid="lucky-spark-cursor"
+                        className="lucky-sky-writing__cursor"
+                      >
+                        <svg viewBox="0 0 100 100" className="lucky-sky-writing__cursor-leaf">
+                          <path d={MAPLE_LEAF_PATH} />
+                        </svg>
+                      </span>
+                    )}
+                  </React.Fragment>
+                ))}
+              </span>
+            );
+          })}
         </p>
+      )}
+
+      {isWritten && (
+        <span
+          aria-hidden="true"
+          data-testid="lucky-spark-flourish"
+          className="lucky-sky-writing__flourish"
+        />
       )}
 
       <span aria-hidden="true" className="lucky-sky-writing__ribbon" />

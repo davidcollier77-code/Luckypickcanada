@@ -775,74 +775,18 @@ body {
   opacity: 0.9;
 }
 
-.lucky-sky-writing__header {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-bottom: 0.2rem;
-  opacity: 0.85;
-}
-
-.lucky-sky-writing__rule {
-  display: block;
-  height: 1px;
-  flex: 0 1 2rem;
-  min-width: 0.4rem;
-  background: linear-gradient(90deg, rgba(255, 222, 150, 0), rgba(255, 222, 150, 0.38));
-}
-
-.lucky-sky-writing__rule:last-child {
-  background: linear-gradient(270deg, rgba(255, 222, 150, 0), rgba(255, 222, 150, 0.38));
-}
-
-.lucky-sky-writing__label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
-  background: linear-gradient(180deg, #fff6d8 0%, #f2d38e 55%, #c99a44 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 10px rgba(255, 196, 90, 0.35));
-}
-
-/* The Spark is written in warm gold script, not UI text: a display serif with
-   a real italic, a struck-gold gradient and a fine bloom behind each glyph. */
-.lucky-sky-writing__text {
-  margin: 0 auto;
-  max-width: 42rem;
-  font-family: "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  font-style: italic;
-  font-weight: 500;
-  font-size: clamp(1.05rem, 1.9vw, 1.42rem);
-  line-height: 1.55;
-  letter-spacing: 0.012em;
-  text-wrap: pretty;
-  min-height: 3.2em;
-  /* A solid warm gold rather than a clipped gradient: the reveal renders each
-     glyph in its own inline box, and a background clip on the paragraph does
-     not paint those boxes in every engine. The glow carries the metal read. */
-  color: #ffe7ae;
-  text-shadow:
-    0 0 6px rgba(255, 214, 140, 0.55),
-    0 0 20px rgba(255, 178, 66, 0.3),
-    0 1px 2px rgba(0, 0, 0, 0.7);
-  filter: drop-shadow(0 0 8px rgba(255, 198, 106, 0.22));
-}
-
-/* Each glyph arrives on its own, so the line is written rather than typed. */
+/* Each glyph is revealed once it is drawn, so the line reads as written rather
+   than typed. A pending glyph already holds its place in the word, so a completed
+   glyph can never move, and the arrival is a short directional ink-in of opacity
+   and transform rather than a blurred fade. */
 @keyframes luckySkyChar {
   from {
     opacity: 0;
-    transform: translateY(0.3em) rotate(1.4deg) scale(0.94);
-    filter: blur(4px);
+    transform: translateX(-0.14em) scaleX(0.92);
   }
   to {
     opacity: 1;
-    transform: translateY(0) rotate(0) scale(1);
-    filter: blur(0);
+    transform: translateX(0) scaleX(1);
   }
 }
 
@@ -858,15 +802,29 @@ body {
 .lucky-sky-writing__char {
   display: inline-block;
   white-space: pre;
-  animation: luckySkyChar 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: 0 50%;
 }
 
+.lucky-sky-writing__char[data-state='pending'] {
+  visibility: hidden;
+}
+
+.lucky-sky-writing__char[data-state='revealed'] {
+  animation: luckySkyChar 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* The closing stroke: one drawn gold line under the written sentence. It is
+   absolutely positioned inside the finale, so the finale's box, the meter below
+   it and every viewport composition stay exactly where they are. */
 .lucky-sky-writing__flourish {
-  display: block;
-  width: min(15rem, 62%);
+  position: absolute;
+  left: 50%;
+  bottom: 0.1rem;
+  width: min(18rem, 64%);
   height: 1px;
-  margin: 0.5rem auto 0;
-  transform: scaleX(0);
+  margin: 0;
+  pointer-events: none;
+  transform: translateX(-50%) scaleX(0);
   transform-origin: center;
   background: linear-gradient(
     90deg,
@@ -884,13 +842,8 @@ body {
 }
 
 @keyframes luckySkyFlourish {
-  from { transform: scaleX(0); opacity: 0; }
-  to { transform: scaleX(1); opacity: 1; }
-}
-
-.lucky-sky-writing__quote {
-  font-style: normal;
-  color: rgba(255, 214, 130, 0.5);
+  from { transform: translateX(-50%) scaleX(0); opacity: 0; }
+  to { transform: translateX(-50%) scaleX(1); opacity: 1; }
 }
 
 @keyframes luckySkyEmber {
@@ -1018,21 +971,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .lucky-anticipation,
-  .lucky-sky-writing__ember,
-  .lucky-sky-writing__cursor,
-  .lucky-sky-writing__char,
   .lucky-results-dock {
     animation: none !important;
-  }
-  .lucky-sky-writing[data-state="written"] .lucky-sky-writing__flourish {
-    transform: scaleX(1);
-    opacity: 1;
-    animation: none !important;
-  }
-  .lucky-sky-writing__text {
-    color: rgba(255, 246, 224, 0.96);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.68);
-    filter: none;
   }
   .lucky-vessel {
     transform: rotateX(-9deg) rotateY(-6deg) !important;
@@ -2108,11 +2048,21 @@ body {
 }
 
 /* ── Spec 227: Little Spark as a written script ─────────────────────────────*/
+/* The sky-writing line: one declaration, so the finale can be tuned in one
+   place. It keeps the values that render today and the approved display size;
+   `var(--font-playfair)` names the loaded face in the production and the
+   preview build alike, and the genuine italic cut is requested in `app/fonts.js`. */
 .lucky-sky-writing__text {
-  font-family: "Playfair Display", "Iowan Old Style", Georgia, serif;
+  margin: 0 auto;
+  max-width: 42rem;
+  font-family: var(--font-playfair), "Playfair Display", "Iowan Old Style", Georgia, serif;
   font-style: italic;
   font-weight: 600;
+  font-size: clamp(1.05rem, 2.4vw, 1.85rem);
+  line-height: 1.45;
   letter-spacing: 0.012em;
+  text-wrap: pretty;
+  min-height: 3.2em;
   color: #ffe6ae;
   /* Layered light reads as depth: a bright inner edge, a warm shadow, a dark
      contact line, then a broad bloom and a further halo. */
@@ -2180,10 +2130,15 @@ body {
 /* The Spark finale's arrival lighting is decorative. Reduced motion keeps the
    complete reading with no bloom, shaft or arrival movement. */
 @media (prefers-reduced-motion: reduce) {
+  /* Ordered after every sky-writing base rule, so these overrides take effect. */
   .lucky-sky-writing,
   .lucky-sky-writing__aurora,
   .lucky-sky-writing__shaft,
-  .lucky-sky-writing__ribbon {
+  .lucky-sky-writing__ribbon,
+  .lucky-sky-writing__ember,
+  .lucky-sky-writing__cursor,
+  .lucky-sky-writing__char,
+  .lucky-sky-writing__flourish {
     animation: none !important;
     transition: none !important;
   }
@@ -2198,5 +2153,16 @@ body {
 
   .lucky-sky-writing__ribbon {
     opacity: 1;
+  }
+
+  .lucky-sky-writing__flourish {
+    transform: translateX(-50%) scaleX(1);
+    opacity: 1;
+  }
+
+  .lucky-sky-writing__text {
+    color: rgba(255, 246, 224, 0.96);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.68);
+    filter: none;
   }
 }
