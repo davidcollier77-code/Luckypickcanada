@@ -103,7 +103,7 @@ Install: `npm i -g neon`. Use this for terminal-first workflows, scripts, and CI
 
 Agent Skills, MCP integrations, vector search, and tools for building AI-powered applications with Neon.
 
-- [All 24 AI & Agents pages](https://neon.com/docs/ai/llms.txt) — key pages below
+- [All 25 AI & Agents pages](https://neon.com/docs/ai/llms.txt) — key pages below
 
 - [Neon MCP Server overview](https://neon.com/docs/ai/neon-mcp-server.md): Connect your AI assistant to Neon to manage projects, run queries, and make schema changes
 - [Set up other agents and MCP clients](https://neon.com/docs/ai/connect-mcp-clients-to-neon.md): Install Neon's agent skills and the Neon MCP Server in Devin Desktop, Cline, Zed, Gemini CLI, Kiro, Kimi Code, and other agents
