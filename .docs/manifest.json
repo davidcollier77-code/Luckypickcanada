@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-04T11:06:15-04:00",
+  "lastUpdated": "2026-12-04T15:12:29-04:00",
   "groups": {
     "creation": [
       "/github/docs",
@@ -497,7 +497,7 @@
     "/numpy/numpy"
   ],
   "githubShas": {
-    "/github/docs": "707d9c9489fffe7a9bc294cc372767a62030bfed",
+    "/github/docs": "9a68bea47d8a4340de90165aa5a989a747a97b3b",
     "/vercel/next.js": "0755a3810e1bc63a5632f2b236e1b936d8d40477",
     "/reactjs/react.dev": "2e6dca162985d438d7a834b339d89177cf0a92b9",
     "/microsoft/typescript": "6aa91ad4015c3e6d0a8dc00ada77bbe842c1dc18",
@@ -506,11 +506,11 @@
     "/react-hook-form/resolvers": "f6ffeedf003b5f806240fe5f95cafbde95b480a9",
     "/emilkowalski/sonner": "8e4662b39255120b62138312058f5d77c0139a5e",
     "/bvaughn/react-error-boundary": "797fe9c1174b375aa454806b90d80145515eb8db",
-    "/cloudflare/cloudflare-docs/turnstile": "244a2f0e063b0ce62255d897021723059c0340b6",
-    "/cloudflare/cloudflare-docs/pages": "244a2f0e063b0ce62255d897021723059c0340b6",
+    "/cloudflare/cloudflare-docs/turnstile": "db55f75e35f46efc112011fc9e44dc7706d71633",
+    "/cloudflare/cloudflare-docs/pages": "db55f75e35f46efc112011fc9e44dc7706d71633",
     "/dequelabs/axe-core": "2bd3ec7644555f7c0d075e300a9f512b6bf0c104",
     "/testing-library/react-testing-library": "20ce75f2907ca0e5c5a8ae595c0e9a4e368c7800",
-    "/microsoft/playwright": "2b9f878491699cbf85272fa8a36959174c2b4911",
+    "/microsoft/playwright": "dbe62f6949134a315b097a7ca1aafa3cf8372224",
     "/vitest-dev/vitest": "f21f224bad11e738840bda1f4b6d64dd7de4a425",
     "/colinhacks/zod": "19c40d2072288b4cafec851e9d056a72a88e5973",
     "/cure53/dompurify": "c94ccaa959f7bf37c56b54b7694ad86108234357",
@@ -524,7 +524,7 @@
     "/getsentry/sentry-docs": "c363ae896db4672454ba646266e7611458385d21",
     "/marsidev/react-turnstile": "bf378ba2fcaac1564f55430864d56e6de66c0a17",
     "/dropbox/zxcvbn": "67c4ece9efc40c9d0a1d7d995b2b22a91be500c2",
-    "/resend/resend-node": "290dd223bc6d222e048b259af8c86829dba70a7c",
+    "/resend/resend-node": "3ee859735f5adfa3e02bad6313fbd49e68d55862",
     "/numpy/numpy": "c60f172b3330f76d6592362137f34c4a3030a001",
     "/lovell/sharp": "249971a743ebf1044a1a7b0d709e610e8b74fa02",
     "/google/eng-practices": "3bb3ec25b3b0199f4940b1aa75f0ac5c5753301c",
