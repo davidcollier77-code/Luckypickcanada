@@ -160,7 +160,7 @@ const WINTER_COLOURS = Object.freeze([
  * @property {string} name
  * @property {string} hex
  * @property {boolean} light
- * @property {{ finish: string, grain: number, sheen: number, highlight: number }} texture
+ * @property {{ finish: string, grain: number, sheen: number, highlight?: number }} texture
  */
 
 /**

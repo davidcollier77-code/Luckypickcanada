@@ -38,6 +38,7 @@ A visitor uses the Lucky Meter with the existing seasonal palettes, saved result
 - Invalid date keys continue to return null from the seasonal resolver.
 - An unknown Motion preset continues to throw the existing RangeError.
 - Reduced-motion entrances continue to use initial false and the existing zero-duration transition returned by the shared helper.
+- Previously saved colour records remain valid when their texture omits the later optional highlight value.
 
 ## Success Criteria
 

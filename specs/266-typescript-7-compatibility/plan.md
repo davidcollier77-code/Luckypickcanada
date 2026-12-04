@@ -6,7 +6,7 @@
 
 ## Summary
 
-Keep the existing TypeScript 7.0.2 update and repair the two helper contracts responsible for all 11 reported errors. Give the season resolver a concrete record return type and type the meter entrance return as the corresponding Motion props. Keep the component, package set, seasonal data and runtime behaviour unchanged.
+Keep the existing TypeScript 7.0.2 update and repair the two helper contracts responsible for all 11 reported errors. Give the season resolver a concrete record return type and type the meter entrance return as the corresponding Motion props. Keep the component, package set, seasonal data and runtime behaviour unchanged; the colour texture highlight remains optional so older saved records without it stay compatible.
 
 ## Technical Context
 

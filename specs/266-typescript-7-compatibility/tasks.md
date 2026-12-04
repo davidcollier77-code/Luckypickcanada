@@ -11,7 +11,7 @@
 
 ## Phase 2 — Implement the type contracts
 
-- [x] T003 Add explicit seasonal colour and season-record JSDoc typedefs; type the SEASONS collection and both date-based season resolver return values.
+- [x] T003 Add explicit seasonal colour and season-record JSDoc typedefs, keep the legacy texture highlight optional, and type the SEASONS collection and both date-based season resolver return values.
 - [x] T004 Replace the generic meterEntrance return annotation with the public MotionProps subset for initial, animate and transition.
 - [x] T005 Add this feature's specification, implementation plan and task list.
 
