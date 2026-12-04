@@ -2,6 +2,22 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-04 — Lucky Meter spout and vessel materials (Spec 266)
+
+- The fixed spout and the receiving vessel moved into one shared `RECEPTACLE_FINISHES` family
+  (spout, trim, bore, rim edge, vessel glass, vessel rim); every spout and vessel surface is now
+  built from it and named for inspection, while the four presets and every wheel surface keep their
+  current values.
+- The vessel's crystal stays a shader material at every tier: the constrained tier compiles a reduced
+  fragment source with no refraction, diamond-lattice hash, twinkle or reflected strip, and the high and
+  balanced tiers keep the full source unchanged.
+- The existing development-only `lucky-meter-instrument` Workbench scene now evaluates the same family
+  and crystal factory; its duplicate crystal factory was removed and no second replica, route or
+  catalogue entry was added.
+- Four Workbench captures record the spout and vessel at both tiers, finished and mid-pour, on a
+  397.14 MiB production build; the 1,538-test suite, the type check, the pre-submit gate and the
+  responsive composition suite passed.
+
 ## 2026-12-04 — Selective Playwright execution and evidence audit
 
 - Visual QA now plans and runs only the specs a change can affect, from one selection computed in the `changes` job: a Crystal Ball-only change runs 8 of 18 specs without the cinematic suite, a Lucky Meter change runs 8 of 18 plus it, and every fail-closed input still runs all 18 plus it. Both shards keep running, each with its share, and a shard with no assigned spec reports `spec_count=0` instead of installing, building and launching an empty run.

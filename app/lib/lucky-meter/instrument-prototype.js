@@ -26,7 +26,8 @@
 
 import { buildMapleLeafGeometry } from '../gpu-geometry.js';
 import { createLightRig } from '../graphics/lighting.js';
-import { createMaterialLibrary } from '../graphics/materials.js';
+import { RECEPTACLE_FINISHES, createMaterialLibrary } from '../graphics/materials.js';
+import { createCrystalMaterial } from './meter-scene.js';
 import { createParticleField } from '../graphics/particles.js';
 import {
   CHAMBER_COUNT,
@@ -374,55 +375,6 @@ function createFillMaterial(THREE, colour) {
 }
 
 /**
- * Clear faceted crystal: nearly invisible face-on, bright where a cut facet
- * turns away from the camera. This fakes refraction with a Fresnel alpha and a
- * hard specular glint, so the bowl stays legible without a transmission pass.
- */
-function createCrystalMaterial(THREE) {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uTint: { value: new THREE.Color(0xdffcff) },
-    },
-    vertexShader: `
-      varying vec3 vNormalView;
-      varying vec3 vViewDirection;
-
-      void main() {
-        vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
-        vNormalView = normalize(normalMatrix * normal);
-        vViewDirection = normalize(-viewPosition.xyz);
-        gl_Position = projectionMatrix * viewPosition;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uTint;
-      varying vec3 vNormalView;
-      varying vec3 vViewDirection;
-
-      void main() {
-        vec3 normal = normalize(vNormalView);
-        vec3 view = normalize(vViewDirection);
-        float facing = abs(dot(normal, view));
-        float fresnel = pow(1.0 - facing, 2.4);
-        vec3 lightA = normalize(vec3(-0.45, 0.55, 0.9));
-        vec3 lightB = normalize(vec3(0.55, 0.25, 0.95));
-        float specularA = pow(max(dot(normal, normalize(lightA + view)), 0.0), 80.0);
-        float specularB = pow(max(dot(normal, normalize(lightB + view)), 0.0), 24.0);
-        vec3 colour =
-          uTint * (0.62 + 0.38 * specularB) +
-          vec3(1.0, 0.98, 0.9) * specularA * 0.85;
-        float alpha = 0.018 + fresnel * 0.5 + specularA * 0.38 + specularB * 0.03;
-        gl_FragColor = vec4(colour, clamp(alpha, 0.0, 0.72));
-        #include <colorspace_fragment>
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-}
-
-/**
  * Builds the prototype on an already-created Creative Workbench surface.
  *
  * @param {{ surface: object, seed?: number }} options
@@ -492,6 +444,9 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     emissive: 0x2a1606,
     emissiveIntensity: 0.06,
   });
+  // The receptacle's own gold, so the Workbench studies the production spout
+  // rather than a second finish invented for the sandbox.
+  const receptacleGold = trackMaterial(materials.finish('spout'));
 
   const faceLight = constrained
     ? null
@@ -963,7 +918,7 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
 
   const spoutLip = new THREE.Mesh(
     trackGeometry(new THREE.TorusGeometry(0.05, 0.012, 8, 28)),
-    gold,
+    receptacleGold,
   );
   spoutLip.position.set(-0.78, -0.62, 0.05);
   spoutLip.rotation.x = Math.PI / 2.4;
@@ -987,7 +942,13 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     [0.59, 0.28],
     [BOWL_RADIUS, BOWL_HEIGHT],
   ];
-  const bowlGlassMaterial = trackMaterial(createCrystalMaterial(THREE));
+  const bowlGlassMaterial = trackMaterial(
+    createCrystalMaterial(
+      THREE,
+      { ...RECEPTACLE_FINISHES.glass, facet: true, height: BOWL_HEIGHT },
+      materials.capabilities.shaderDetail,
+    ),
+  );
   const bowlGlassSource = trackGeometry(
     new THREE.LatheGeometry(
       bowlProfile.map(([x, y]) => new THREE.Vector2(x, y)),

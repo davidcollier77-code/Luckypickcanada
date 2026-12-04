@@ -25,7 +25,7 @@
 
 import { buildMapleLeafGeometry } from '../gpu-geometry.js';
 import { createCreativeSurface } from '../graphics/runtime.js';
-import { createMaterialLibrary } from '../graphics/materials.js';
+import { RECEPTACLE_FINISHES, createMaterialLibrary } from '../graphics/materials.js';
 import { createLightRig } from '../graphics/lighting.js';
 import { createParticleField } from '../graphics/particles.js';
 import {
@@ -666,11 +666,68 @@ function createFillMaterial(THREE, colourHex) {
 }
 
 /**
+ * The constrained tier's vessel crystal.
+ *
+ * The palette tint, the depth body, the inner wall and the hard highlights
+ * remain; the refracted sky, the diamond lattice and its twinkle are absent from
+ * this source rather than present and switched off. Declaring a costlier effect
+ * here and disabling it with a uniform would still compile and link it on the
+ * device that can least afford it.
+ */
+const CRYSTAL_FRAGMENT_REDUCED = `
+  // LUCKY_METER_REDUCED_DETAIL
+  uniform vec3 uTint;
+  uniform vec3 uTintDeep;
+  uniform float uBrightness;
+  uniform float uAlpha;
+  uniform float uBodyGradient;
+  varying vec3 vNormalView;
+  varying vec3 vViewDirection;
+  varying float vHeight;
+  varying float vInner;
+
+  void main() {
+    vec3 normal = normalize(vNormalView);
+    vec3 view = normalize(vViewDirection);
+    float facing = abs(dot(normal, view));
+    float fresnel = pow(1.0 - facing, 2.6);
+    vec3 lightA = normalize(vec3(-0.45, 0.55, 0.9));
+    vec3 lightB = normalize(vec3(0.55, 0.25, 0.95));
+    float specularA = pow(max(dot(normal, normalize(lightA + view)), 0.0), 90.0);
+    float specularB = pow(max(dot(normal, normalize(lightB + view)), 0.0), 26.0);
+
+    // The thick wall keeps its cool cast, strongest where it is deepest, and
+    // the inner wall stays darker where the glass doubles through the column.
+    float body = 1.0 - clamp(vHeight, 0.0, 1.0);
+    float innerWall = 1.0 - smoothstep(-0.08, 0.08, vInner);
+    vec3 colour = uTint * (0.34 + 0.4 * specularB);
+    colour += vec3(1.0, 0.97, 0.88) * specularA * 0.95;
+    colour += uTintDeep * fresnel * 0.34;
+    colour += uTintDeep * body * body * 0.3 * uBodyGradient;
+    colour *= mix(1.0, 0.72, innerWall * 0.9 * uBodyGradient);
+    colour += uTintDeep * innerWall * 0.05;
+
+    // A solid block of glass, not a film: the body carries visible mass and
+    // thickens toward the base where the wall is deepest.
+    float alpha = 0.2 + fresnel * 0.4 + specularA * 0.3 + specularB * 0.05;
+    alpha += body * 0.16 * uBodyGradient;
+    alpha *= uAlpha;
+    alpha *= mix(1.0, 1.18, innerWall * uBodyGradient);
+    gl_FragColor = vec4(colour * uBrightness, clamp(alpha, 0.0, 0.82));
+    #include <colorspace_fragment>
+  }
+`;
+
+/**
  * Clear faceted crystal: nearly invisible face-on, bright where a cut facet
  * turns away from the camera. This fakes refraction with a Fresnel alpha and a
  * hard specular glint, so the bowl stays legible without a transmission pass.
+ *
+ * @param {'full'|'reduced'} [detail] The tier's shader detail; `reduced`
+ *   compiles the lean source above.
  */
-function createCrystalMaterial(THREE, options = {}) {
+export function createCrystalMaterial(THREE, options = {}, detail = 'full') {
+  const reduced = detail === 'reduced';
   return new THREE.ShaderMaterial({
     uniforms: {
       uTint: { value: new THREE.Color(options.tint ?? 0xdffcff) },
@@ -716,7 +773,7 @@ function createCrystalMaterial(THREE, options = {}) {
         gl_Position = projectionMatrix * viewPosition;
       }
     `,
-    fragmentShader: `
+    fragmentShader: reduced ? CRYSTAL_FRAGMENT_REDUCED : `
       uniform vec3 uTint;
       uniform vec3 uTintDeep;
       uniform float uFacet;
@@ -1428,6 +1485,16 @@ export async function createLuckyMeterScene({
       emissiveIntensity: 0.6,
     }),
   );
+  // The receptacle's finishes live in the shared library too. `gold` above stays
+  // the wheel's and the plaque's metal; these are the fixed pour's own gold, its
+  // cold bore, the vessel's mirror foot ring and glass edge, so every spout and
+  // vessel surface can be tuned in one place.
+  const spoutMetal = trackMaterial(materials.finish('spout'));
+  const spoutTrim = trackMaterial(materials.finish('trim'));
+  const spoutBore = trackMaterial(materials.bore('bore'));
+  const vesselEdge = trackMaterial(materials.edge('rimEdge'));
+  const crystalDetail = materials.capabilities.shaderDetail;
+
   const animatedMaterials = [];
   const housingSegments = high ? 96 : constrained ? 40 : 64;
 
@@ -2029,6 +2096,7 @@ export async function createLuckyMeterScene({
   // read by the mouth, and the same mouth pours that cup's colour into the bowl
   // below. It never rotates, so the selection maths is unchanged.
   const spoutAssembly = new THREE.Group();
+  spoutAssembly.name = 'lucky-meter-spout';
   root.add(spoutAssembly);
 
   const socketPosition = METER_LAYOUT.spout.socket;
@@ -2036,12 +2104,14 @@ export async function createLuckyMeterScene({
     new THREE.CylinderGeometry(0.1, 0.118, 0.12, high ? 40 : 24),
   );
   socketOuterGeometry.rotateX(Math.PI / 2);
-  const socket = new THREE.Mesh(socketOuterGeometry, gold);
+  const socket = new THREE.Mesh(socketOuterGeometry, spoutMetal);
+  socket.name = 'spout-socket';
   socket.position.set(socketPosition[0], socketPosition[1], socketPosition[2]);
   spoutAssembly.add(socket);
 
   const socketRingGeometry = trackGeometry(new THREE.TorusGeometry(0.105, 0.017, 8, 36));
-  const socketRing = new THREE.Mesh(socketRingGeometry, gold);
+  const socketRing = new THREE.Mesh(socketRingGeometry, spoutTrim);
+  socketRing.name = 'spout-socket-ring';
   socketRing.position.set(socketPosition[0], socketPosition[1], socketPosition[2] + 0.06);
   spoutAssembly.add(socketRing);
 
@@ -2060,7 +2130,8 @@ export async function createLuckyMeterScene({
   const spoutTubeGeometry = trackGeometry(
     new THREE.TubeGeometry(spoutCurve, high ? 72 : 48, METER_LAYOUT.pointer.tubeRadius, 14, false),
   );
-  const spoutTube = new THREE.Mesh(spoutTubeGeometry, gold);
+  const spoutTube = new THREE.Mesh(spoutTubeGeometry, spoutMetal);
+  spoutTube.name = 'spout-tube';
   spoutAssembly.add(spoutTube);
 
   // The channel inside the pipe: dark at rest, lit by the colour while pouring.
@@ -2086,6 +2157,7 @@ export async function createLuckyMeterScene({
     ),
     spoutChannelMaterial,
   );
+  spoutChannel.name = 'spout-channel';
   spoutChannel.renderOrder = 6;
   spoutAssembly.add(spoutChannel);
 
@@ -2114,6 +2186,7 @@ export async function createLuckyMeterScene({
     ),
     gold,
   );
+  spoutMouth.name = 'spout-mouth';
   spoutMouth.rotation.x = METER_LAYOUT.spout.mouthAngleDegrees * DEG2RAD;
   mouthGroup.add(spoutMouth);
 
@@ -2121,10 +2194,8 @@ export async function createLuckyMeterScene({
     new THREE.CircleGeometry(METER_LAYOUT.pointer.mouthRadius * 0.9, high ? 24 : 16),
   );
   mouthInnerGeometry.rotateX(-Math.PI / 2);
-  const spoutThroat = new THREE.Mesh(
-    mouthInnerGeometry,
-    trackMaterial(new THREE.MeshBasicMaterial({ color: 0x1a0c03, side: THREE.DoubleSide })),
-  );
+  const spoutThroat = new THREE.Mesh(mouthInnerGeometry, spoutBore);
+  spoutThroat.name = 'spout-throat';
   spoutThroat.position.y = 0.055;
   spoutThroat.rotation.x = METER_LAYOUT.spout.mouthAngleDegrees * DEG2RAD;
   mouthGroup.add(spoutThroat);
@@ -2133,13 +2204,15 @@ export async function createLuckyMeterScene({
     new THREE.TorusGeometry(METER_LAYOUT.pointer.mouthRadius, 0.016, 8, high ? 32 : 20),
   );
   mouthRimGeometry.rotateX(Math.PI / 2);
-  const spoutLip = new THREE.Mesh(mouthRimGeometry, gold);
+  const spoutLip = new THREE.Mesh(mouthRimGeometry, spoutMetal);
+  spoutLip.name = 'spout-lip';
   spoutLip.position.y = -0.075;
   spoutLip.rotation.x = METER_LAYOUT.spout.mouthAngleDegrees * DEG2RAD;
   mouthGroup.add(spoutLip);
 
   // ── Faceted crystal receiving bowl ─────────────────────────────────────
   const bowlGroup = new THREE.Group();
+  bowlGroup.name = 'lucky-meter-vessel';
   bowlGroup.position.set(METER_LAYOUT.vessel.x, METER_LAYOUT.vessel.y, METER_LAYOUT.vessel.z);
   // The reference's vessel is a generous serving bowl; its depth and cut are
   // tied to the wheel, so the whole vessel scales together rather than growing
@@ -2152,13 +2225,18 @@ export async function createLuckyMeterScene({
   // floor. Higher tiers spend the extra segments on the silhouette, and the
   // low-segment profile is deliberately faceted so it reads as cut crystal.
   const bowlGlassMaterial = trackMaterial(
-    createCrystalMaterial(THREE, {
-      facet: true,
-      facets: constrained ? 1.8 : 2.4,
-      brightness: 1.08,
-      bodyGradient: true,
-      height: METER_LAYOUT.vessel.height,
-    }),
+    createCrystalMaterial(
+      THREE,
+      {
+        ...RECEPTACLE_FINISHES.glass,
+        facet: true,
+        facets: constrained ? 1.8 : 2.4,
+        brightness: 1.08,
+        bodyGradient: true,
+        height: METER_LAYOUT.vessel.height,
+      },
+      crystalDetail,
+    ),
   );
   animatedMaterials.push(bowlGlassMaterial);
   const bowlSegments = high ? 28 : constrained ? 12 : 20;
@@ -2173,6 +2251,7 @@ export async function createLuckyMeterScene({
   const bowlFacetGeometry = trackGeometry(bowlGlassSource.toNonIndexed());
   bowlFacetGeometry.computeVertexNormals();
   const bowlGlass = new THREE.Mesh(bowlFacetGeometry, bowlGlassMaterial);
+  bowlGlass.name = 'vessel-glass';
   bowlGlass.renderOrder = 2;
   bowlGroup.add(bowlGlass);
 
@@ -2183,16 +2262,9 @@ export async function createLuckyMeterScene({
     trackGeometry(
       new THREE.TorusGeometry(METER_LAYOUT.vessel.radius + 0.001, 0.005, 6, high ? 72 : 40),
     ),
-    trackMaterial(
-      new THREE.MeshBasicMaterial({
-        color: 0xeaffff,
-        transparent: true,
-        opacity: 0.72,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    ),
+    vesselEdge,
   );
+  bowlGlassRim.name = 'vessel-glass-rim';
   bowlGlassRim.rotation.x = Math.PI / 2;
   bowlGlassRim.position.y = METER_LAYOUT.vessel.height - 0.004;
   bowlGlassRim.renderOrder = 4;
@@ -2200,7 +2272,7 @@ export async function createLuckyMeterScene({
 
   // The crystal rim itself: a real polished edge around the glass mouth.
   const bowlRimMaterial = trackMaterial(
-    createCrystalMaterial(THREE, { facet: false, brightness: 1.4, tint: 0xf2ffff }),
+    createCrystalMaterial(THREE, { ...RECEPTACLE_FINISHES.rim }, crystalDetail),
   );
   animatedMaterials.push(bowlRimMaterial);
   const bowlRim = new THREE.Mesh(
@@ -2216,6 +2288,7 @@ export async function createLuckyMeterScene({
   );
   bowlRim.rotation.x = Math.PI / 2;
   bowlRim.position.y = METER_LAYOUT.vessel.height - 0.002;
+  bowlRim.name = 'vessel-rim';
   bowlRim.renderOrder = 4;
   bowlGroup.add(bowlRim);
 
@@ -2236,14 +2309,16 @@ export async function createLuckyMeterScene({
         constrained ? 18 : 36,
       ),
     ),
-    gold,
+    spoutMetal,
   );
+  bowlFoot.name = 'vessel-foot';
   bowlGroup.add(bowlFoot);
 
   const bowlFootRing = new THREE.Mesh(
     trackGeometry(new THREE.TorusGeometry(0.288, 0.011, 6, high ? 48 : 28)),
-    polishedGold,
+    spoutTrim,
   );
+  bowlFootRing.name = 'vessel-foot-ring';
   bowlFootRing.rotation.x = Math.PI / 2;
   bowlFootRing.position.y = -0.118;
   bowlGroup.add(bowlFootRing);
@@ -2309,6 +2384,7 @@ export async function createLuckyMeterScene({
     ),
     liquidMaterial,
   );
+  liquid.name = 'vessel-liquid';
   liquid.renderOrder = 1;
   liquid.visible = false;
   bowlGroup.add(liquid);
@@ -2329,6 +2405,7 @@ export async function createLuckyMeterScene({
     trackGeometry(new THREE.CircleGeometry(1, 12)),
     liquidSurfaceMaterial,
   );
+  liquidSurface.name = 'vessel-liquid-surface';
   liquidSurface.rotation.x = -Math.PI / 2;
   liquidSurface.position.y = BOWL_LIQUID_BASE + 0.004;
   liquidSurface.renderOrder = 3;
@@ -2347,6 +2424,7 @@ export async function createLuckyMeterScene({
     trackGeometry(new THREE.TorusGeometry(1, 0.018, 6, 24)),
     meniscusMaterial,
   );
+  meniscus.name = 'vessel-liquid-meniscus';
   meniscus.rotation.x = Math.PI / 2;
   meniscus.position.y = BOWL_LIQUID_BASE + 0.006;
   meniscus.renderOrder = 4;
@@ -2374,6 +2452,7 @@ export async function createLuckyMeterScene({
     trackGeometry(new THREE.PlaneGeometry(2, 2)),
     liquidSheenMaterial,
   );
+  liquidSheen.name = 'vessel-liquid-sheen';
   liquidSheen.rotation.x = -Math.PI / 2;
   liquidSheen.renderOrder = 5;
   bowlGroup.add(liquidSheen);
