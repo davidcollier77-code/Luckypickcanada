@@ -121,6 +121,13 @@ test.describe('production responsive composition', () => {
     expect(stage!.x + stage!.width).toBeLessThanOrEqual(320);
     // The corner controls stop above the Spark, and the Spark above the meter.
     expect(spark!.y).toBeGreaterThanOrEqual(dock!.y + dock!.height);
+    expect(stage!.y).toBeGreaterThan(spark!.y + spark!.height);
+    // The short phone keeps both destinations above the fold: the instrument
+    // is scaled from the remaining width, so neither reading is ever clipped.
+    expect(colour!.y).toBeGreaterThanOrEqual(0);
+    expect(number!.y).toBeGreaterThanOrEqual(0);
+    expect(colour!.y + colour!.height).toBeLessThanOrEqual(568);
+    expect(number!.y + number!.height).toBeLessThanOrEqual(568);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
 
