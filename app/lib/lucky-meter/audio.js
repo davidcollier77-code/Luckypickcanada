@@ -135,3 +135,21 @@ export function releaseLuckyMeterAudio() {
 export const LUCKY_METER_AUDIO_FILES = Object.freeze(
   Array.from(new Set(Object.values(SOUND_SOURCES).flatMap((source) => source.src))),
 );
+
+/**
+ * The cue → recording map, for development tooling.
+ *
+ * The Creative Workbench needs a cue's authored volume and its same-origin
+ * source to compare measured output with the decoded file. Exporting the map
+ * keeps that data in one place instead of duplicating paths in the sandbox. It
+ * is a frozen copy: the sound set, its paths and its authored volumes are not
+ * changed by reading it, and nothing here is imported by a visitor route.
+ */
+export const LUCKY_METER_SOUND_SOURCES = Object.freeze(
+  Object.fromEntries(
+    Object.entries(SOUND_SOURCES).map(([key, source]) => [
+      key,
+      Object.freeze({ src: Object.freeze([...source.src]), volume: source.volume }),
+    ]),
+  ),
+);

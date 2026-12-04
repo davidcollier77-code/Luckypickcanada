@@ -17,6 +17,7 @@
  * development-only and returns 404 in production unless explicitly enabled.
  */
 
+import { LUCKY_METER_SOUND_KEYS } from '../lucky-meter/audio.js';
 import { selectGraphicsTechnologies } from './technologies.js';
 
 /** Quality tiers the workbench can force, with the same caps the runtime uses. */
@@ -249,16 +250,22 @@ export function workbenchCaptureName(sceneId, { tier = 'balanced', time = 0, see
 }
 
 /**
- * Whether a cue name belongs to the workbench catalogue. The sandbox can play
- * existing Lucky Meter recordings, but it only exposes the cue names it
- * declares instead of forwarding any caller-supplied string to the audio
- * module.
+ * Whether a cue name belongs to the Lucky Meter catalogue the sandbox may play.
+ *
+ * The allowlist is the sound set's own key list rather than the four cues the
+ * catalogue scenes happen to reference. Auditioning the audio-quality panel's
+ * cue selector must play the cue that was asked for: with the narrower list,
+ * `playCue('segmentOpen')` failed the check and fell back to the mounted
+ * scene's cue, so every measurement was of the wrong recording.
+ *
+ * It stays an allowlist — an arbitrary caller-supplied string is still never
+ * forwarded to the audio module.
  *
  * @param {unknown} name
  * @returns {boolean}
  */
 export function isWorkbenchCue(name) {
-  return WORKBENCH_SCENES.some((scene) => scene.cue === name);
+  return typeof name === 'string' && LUCKY_METER_SOUND_KEYS.includes(name);
 }
 
 /**
