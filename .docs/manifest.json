@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-01T23:08:15-04:00",
+  "lastUpdated": "2026-12-04T02:21:56-04:00",
   "groups": {
     "creation": [
       "/github/docs",
@@ -497,20 +497,20 @@
     "/numpy/numpy"
   ],
   "githubShas": {
-    "/github/docs": "eef35892c2911937eb411fd91871f3ba2dfe799f",
+    "/github/docs": "c6821311120f69980bf7a6964d116d7bb11eb68d",
     "/vercel/next.js": "0755a3810e1bc63a5632f2b236e1b936d8d40477",
     "/reactjs/react.dev": "2e6dca162985d438d7a834b339d89177cf0a92b9",
     "/microsoft/typescript": "6aa91ad4015c3e6d0a8dc00ada77bbe842c1dc18",
-    "/lucide-icons/lucide": "15253adef3e5be3406c94eea90b2d929370bfae8",
+    "/lucide-icons/lucide": "8e3f283942b76e31d97515695d2cc250db1f2fa4",
     "/react-hook-form/documentation": "fa89d47d63ea202a066a1df3e30cbaf5e146d458",
     "/react-hook-form/resolvers": "f6ffeedf003b5f806240fe5f95cafbde95b480a9",
     "/emilkowalski/sonner": "8e4662b39255120b62138312058f5d77c0139a5e",
     "/bvaughn/react-error-boundary": "797fe9c1174b375aa454806b90d80145515eb8db",
-    "/cloudflare/cloudflare-docs/turnstile": "bda3433d385dc35e6aee0c35df337a45255601fd",
-    "/cloudflare/cloudflare-docs/pages": "bda3433d385dc35e6aee0c35df337a45255601fd",
-    "/dequelabs/axe-core": "32d9bd503128d4b52d818ca89140c1debe5d70d5",
+    "/cloudflare/cloudflare-docs/turnstile": "151382389c3bd750d9907326c5b323e8d01d5982",
+    "/cloudflare/cloudflare-docs/pages": "151382389c3bd750d9907326c5b323e8d01d5982",
+    "/dequelabs/axe-core": "b1f3ffcbcbb229a1d25d3a1e00c43b3dc0a08d9f",
     "/testing-library/react-testing-library": "20ce75f2907ca0e5c5a8ae595c0e9a4e368c7800",
-    "/microsoft/playwright": "469ba81b64feb6da82d3e4ecbc2d0435c84f98f4",
+    "/microsoft/playwright": "2b9f878491699cbf85272fa8a36959174c2b4911",
     "/vitest-dev/vitest": "f21f224bad11e738840bda1f4b6d64dd7de4a425",
     "/colinhacks/zod": "19c40d2072288b4cafec851e9d056a72a88e5973",
     "/cure53/dompurify": "c94ccaa959f7bf37c56b54b7694ad86108234357",
