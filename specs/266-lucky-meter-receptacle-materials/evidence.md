@@ -2,16 +2,17 @@
 
 **Date**: 2026-12-04
 
-**Base**: live `main` at `dad5d743` — PR #2116, with PR #2115 included as its squashed merge
-`89b57e1a`. The checkout's `origin/main` ref belongs to a rebased history with no merge base, so
-the task's comparison base is `origin/main-live`. The open wheel branch
-`freebuff/de975cee3a5a1fa1a3a9d487-wheel-materials` (PR #2118) was not checked out, edited or
-pushed.
+**Base**: `main` at `84ed26fe` — PR #2121, the TypeScript 7 bump, with the wheel phase (Spec 265,
+#2118) merged beneath it. This phase was written on `dad5d743` (PR #2116, with #2115 as its
+squashed merge `89b57e1a`), so the branch was merged with `84ed26fe` and its four conflicts were
+resolved; the pre-submit comparison base is that merge base, not `origin/main-live`. The wheel
+branch was never checked out, edited or pushed by this phase.
 
 **Branch**: `freebuff/de975cee3a5a1fa1a3a9d487-receptacle-materials`
 
 **Build**: clean production build, measured at **397.14 MiB** (`.next` + `public`,
-416,428,820 bytes), strictly below the 495 MiB limit.
+416,428,820 bytes) at `1fee1f37`, strictly below the 495 MiB limit. It was not re-measured on the
+merged head.
 
 **Renderer**: the production build served by `next start` with `CREATIVE_WORKBENCH=1`;
 Playwright Chromium with `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`
@@ -57,6 +58,37 @@ The raw measurements (WebGL, canvas size, capture result and errors) are in
   spout channel lit; the channel stays reveal-driven, not a finish.
 - **Fixed geometry unchanged.** The spout stays at 7:30 and the wheel's selection maths, the
   palettes, the plaque, the banner and the audio are untouched.
+
+## Merge resolution (`84ed26fe`)
+
+`main` merged the wheel phase and the TypeScript 7 bump while this PR was open. The merge
+conflicted in `app/lib/graphics/materials.js`, `app/lib/lucky-meter/meter-scene.js`,
+`memory-bank/activeContext.md` and `memory-bank/progress.md`; all four are resolved.
+
+- One material library now carries both finish families: the wheel's `WHEEL_FINISHES`, `metal`
+  and `coated`, and the receptacle's `RECEPTACLE_FINISHES`, `finish`, `bore` and `edge`. The
+  merge's duplicate `capabilities` record is one object again.
+- One scene builds the wheel from `materials.metal(...)` and the spout and vessel from
+  `materials.finish(...)`/`bore`/`edge`. The wheel's cells and the crystal read the same
+  `capabilities.shaderDetail`; this phase's duplicate `crystalDetail` read is gone.
+- The receptacle suite's catalogue assertion expected the wheel replica to be absent. Each phase
+  now catalogues exactly one scene, so it asserts one `lucky-meter-instrument` and one
+  `lucky-meter-wheel` instead of an unrelated catalogue size.
+- The `gold` comment now lists the plaque, the banner and the colour bar: the spout and the vessel
+  are no longer gold surfaces.
+- The prior reviewer repairs hold on the merged head: `spout-mouth` uses `spoutMetal`, the test
+  asserts the mouth material is the socket's instance, and the mock renderer has `render()`.
+
+## Verification on the merged head
+
+Node 26.14.0, TypeScript 7.0.2 installed from the lockfile:
+
+- `pnpm exec vitest run __tests__/lucky-meter-receptacle-materials.test.js` — 9 passed.
+- `pnpm run test` — 128 files, 1,554 tests passed.
+- `pnpm exec tsc --noEmit` — clean.
+
+The build size, the four Workbench captures and the Playwright suites in this record were measured
+at `1fee1f37` and were not re-run on the merged head; the PR reports them as NOT RUN for this head.
 
 ## Design decisions
 

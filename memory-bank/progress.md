@@ -4,19 +4,44 @@ This file records durable project milestones and decisions, not a chronological 
 
 ## 2026-12-04 — Lucky Meter spout and vessel materials (Spec 266)
 
-- The fixed spout and the receiving vessel moved into one shared `RECEPTACLE_FINISHES` family
+- The fixed spout and the receiving vessel moved into a shared `RECEPTACLE_FINISHES` family
   (spout, trim, bore, rim edge, vessel glass, vessel rim); every spout and vessel surface is now
-  built from it and named for inspection, while the four presets and every wheel surface keep their
-  current values.
-- The vessel's crystal stays a shader material at every tier: the constrained tier compiles a reduced
-  fragment source with no refraction, diamond-lattice hash, twinkle or reflected strip, and the high and
-  balanced tiers keep the full source unchanged.
-- The existing development-only `lucky-meter-instrument` Workbench scene now evaluates the same family
-  and crystal factory; its duplicate crystal factory was removed and no second replica, route or
-  catalogue entry was added.
+  built from it and named for inspection, while the four presets and every wheel surface keep
+  their current values.
+- The vessel's crystal stays a shader material at every tier: the constrained tier compiles a
+  reduced fragment source with no refraction, diamond-lattice hash, twinkle or reflected strip,
+  and the high and balanced tiers keep the full source unchanged.
+- The existing development-only `lucky-meter-instrument` Workbench scene evaluates the same
+  family and crystal factory; its duplicate crystal factory was removed and this phase added no
+  second replica, route or catalogue entry.
+- The branch was merged with `main` (`84ed26fe`), which brought Spec 265's wheel family and the
+  TypeScript 7 bump; both finish families now share one material library, one scene and one
+  `capabilities` record, and the whole suite passes on TypeScript 7.0.2.
 - Four Workbench captures record the spout and vessel at both tiers, finished and mid-pour, on a
-  397.14 MiB production build; the 1,538-test suite, the type check, the pre-submit gate and the
-  responsive composition suite passed.
+  397.14 MiB production build at `1fee1f37`; they were not re-taken on the merged head.
+
+## 2026-12-04 — Lucky Meter wheel and material language (Spec 265, merged as #2118)
+
+- The wheel's finish family moved into the shared material library (`WHEEL_FINISHES`,
+  `metal`, `coated`, `capabilities`); the production wheel builds every metal, gasket,
+  cavity and enamel from it, and the four existing presets are unchanged.
+- The tier contract became real: off the high tier the cavity and enamel are standard
+  materials with no clear-coat keys, and the constrained tier compiles a reduced cell
+  fragment source with no refraction, bubble, sheen or twinkle paths. Tests check material
+  class, absent keys and shader source rather than property values alone.
+- All four palettes were pinned by value and all 48 colours exercised through the fill and
+  glass uniforms at both extreme tiers; eight palette captures and two landing captures
+  record the wheel at each tier.
+- A development-only Workbench replica of the twelve-chamber wheel evaluates finish
+  studies, palettes and landings; the production scene never imports it and the sandbox
+  still answers 404 without its opt-in.
+
+## 2026-12-04 — Lucky Meter page composition (Spec 264, merged as #2115)
+
+- Unified the corner controls, written band and closing note as one container family and
+  reserved the effects band above the instrument from the viewport height.
+- Scaled the instrument on short phones so both destinations stay above the fold; two
+  cascade conflicts found in review were repaired before merge.
 
 ## 2026-12-04 — Selective Playwright execution and evidence audit
 

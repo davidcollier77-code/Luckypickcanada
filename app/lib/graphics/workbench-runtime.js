@@ -16,6 +16,7 @@
  */
 
 import { buildInstrumentPrototype } from '../lucky-meter/instrument-prototype.js';
+import { buildWheelWorkbench } from '../lucky-meter/wheel-workbench.js';
 import { createLightRig } from './lighting.js';
 import { createMaterialLibrary } from './materials.js';
 import { createParticleField } from './particles.js';
@@ -39,10 +40,22 @@ function mulberry32(seed) {
  * @param {{ scene: object, surface: object, seed?: number }} options
  * @returns {Promise<null | { update: (frame?: { delta?: number, envelope?: object|null }) => void, setTime: (seconds: number) => void, dispose: () => void }>}
  */
-export async function buildWorkbenchScene({ scene, surface, seed = 11 } = {}) {
+export async function buildWorkbenchScene({ scene, surface, seed = 11, state = null } = {}) {
   if (!scene || !surface) return null;
   if (scene.id === 'lucky-meter-instrument' && surface.kind === GRAPHICS_TECHNOLOGY.THREE) {
     return buildInstrumentPrototype({ surface, seed });
+  }
+  // The Spec 265 wheel replica is a separate scene from the production meter:
+  // it exists so a finish, bezel or glass change can be judged before the
+  // visitor's wheel adopts it.
+  if (scene.id === 'lucky-meter-wheel' && surface.kind === GRAPHICS_TECHNOLOGY.THREE) {
+    return buildWheelWorkbench({
+      surface,
+      seed,
+      study: state?.study ?? scene.studies?.[0],
+      palette: state?.palette ?? null,
+      landing: state?.landing ?? null,
+    });
   }
   if (surface.kind === GRAPHICS_TECHNOLOGY.THREE) return buildThreeScene({ scene, surface, seed });
   if (surface.kind === GRAPHICS_TECHNOLOGY.CANVAS2D) return buildCanvasScene({ scene, surface, seed });

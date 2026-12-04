@@ -310,6 +310,9 @@ describe('the existing Workbench instrument', () => {
 
   it('still offers exactly one Lucky Meter instrument scene', () => {
     const ids = WORKBENCH_SCENES.map((scene) => scene.id);
-    expect(ids.filter((id) => id.includes('meter'))).toEqual(['lucky-meter-instrument']);
+    // The wheel phase catalogues its own replica; each phase contributes one
+    // scene, so the merge must not duplicate either of them.
+    expect(ids.filter((id) => id === 'lucky-meter-instrument')).toHaveLength(1);
+    expect(ids.filter((id) => id === 'lucky-meter-wheel')).toHaveLength(1);
   });
 });
