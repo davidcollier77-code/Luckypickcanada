@@ -24,6 +24,11 @@
 - **Workbench captures:** `os.tmpdir()/lucky-pick-workbench/<session>/`, outside the repository. 25 MiB per file, 128 MiB per session, 512 MiB total, 12-hour abandoned-session sweep, stable filenames (overwrite), removal at session end; a root inside the repository is refused.
 - **Visual QA:** The classifier determines whether browser checks apply; unknown or unclassified paths fail closed and keep Visual QA required. The Playwright tests and their three projects remain enabled.
 
+## PR changed-code review
+
+- `.github/scripts/review_pr_changes.py` is advisory: private keys, provider tokens and merge markers are hard findings, and every other rule is a warning that never fails the check. Its `dependency-addition` rule reports an added `package.json` entry only when the patch shows it inside a `dependencies`, `devDependencies`, `peerDependencies` or `optionalDependencies` block; an entry in `scripts`, `engines`, `pnpm` or any other object is never reported, and an entry whose block header is outside the hunk is not guessed at because a patch carries only three context lines.
+- The PR Verification Report and the other PR checkers run from the trusted `main` checkout, so a checker change takes effect for a pull request only after it merges.
+
 ## Architecture and data boundaries
 
 - Next.js App Router provides the visitor experiences and server routes.
