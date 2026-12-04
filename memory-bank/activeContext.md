@@ -1,35 +1,30 @@
-# Active Context — Lightweight Pre-Submission Verification (Spec 259)
+# Active Context — Dependency-Entry Scope for the Changed-Code Review (Spec 262)
 
-**Updated:** 2026-12-03  
-**Base:** `main` at `1859127d650376377b21b15ca2d5befc72f647ec`  
-**Task branch:** `chatgpt/lightweight-pre-submit-verification`  
-**Spec Kit feature:** `specs/259-lightweight-pre-submit-verification`
+**Updated:** 2026-12-04
+**Base:** `main` at `a9ce8475ee825f434a94a85fbc763a84f40306b5`
+**Task branch:** `freebuff/qa-dependency-rule-scope`
+**Spec Kit feature:** `specs/262-qa-dependency-rule-scope`
 
 ## Current task
 
-Reduce repeated heavyweight local verification in Freebuff Cloud without removing the full local verification path or changing any GitHub Actions gate.
+The automated changed-code review reported every added `"key": "value"` line in a `package.json` patch as `dependency-addition`. On PR #2110 it flagged both the new `test:workbench` script and the unrelated `test:visual:swiftshader` rewrite, and suggested `pnpm add test:workbench`. The owner asked for script entries to stop being reported.
 
 ## Implemented
 
-- `freebuff-verify.sh --pre-submit` is the routine local path: staged/unstaged whitespace checks, the current Spec Kit task-artifact gate and all Python QA-checker regression modules.
-- No argument and `--full` continue to run the full legacy verification sequence.
-- `AGENTS.md` and `PR_SUBMISSION.md` now distinguish local pre-submission work from checks owned by GitHub Actions.
-- A Vitest governance contract covers the mode boundary and confirms that Application Verification, Spec Kit Gate, OpenNext validation and Visual QA remain present.
-- GitHub workflow files, classifiers, branch rules, package manifests, app code, assets and baselines are unchanged.
+- `.github/scripts/review_pr_changes.py` reports `dependency-addition` only for an entry the patch shows inside `dependencies`, `devDependencies`, `peerDependencies` or `optionalDependencies`. `_dependency_entry_lines` tracks the enclosing top-level key across a hunk's context and added lines, ignores braces inside quoted strings and resets at every hunk.
+- An entry whose block header is outside the hunk is not guessed at: the rule can miss a dependency added deep inside a sorted block, but it never invents one. The lockfile and the Dependency Health category remain the authoritative dependency signals.
+- No workflow, severity, finding format, threshold or other rule changed; the reviewer is still advisory, offline and standard-library only.
 
-## Verification boundaries
+## Verification
 
-- The isolated Bash fixture passed syntax, help, invalid-argument and `--pre-submit` smoke checks. It used a temporary Git repository, a stub task gate and one fixture Python test; it is not a run of the actual repository checker inventory.
-- The complete `--pre-submit` command has not been run against a repository checkout in this environment.
-- Node.js 26-dependent project checks are not run locally under ChatGPT's Node.js 22 runtime. The repository's PR Actions provide the pinned Node.js 26 environment.
-- The root-level `freebuff-verify.sh` path is not exempted by the current fail-closed build or visual classifiers, so OpenNext build validation and Playwright Visual QA are expected to run for this PR.
-- Main is protected by the active Main Branch Protection ruleset. The ruleset requires pull requests and blocks branch deletion/non-fast-forward updates. The available integration could not read the classic required-status-check endpoint (403), so additional required check contexts remain unverified; no existing CI workflow has been removed or bypassed.
-- Protected-file and governance approvals remain separate, digest-bound owner actions.
+- Focused module: `PYTHONPATH=.github/scripts python3 -m unittest test_review_pr_changes` — 77 tests, OK.
+- Complete suite: `python3 -m unittest discover -s .github/scripts -p 'test_*.py'` — 423 tests, OK.
+- The real PR #2110 `package.json` hunk now returns `PASS` with zero findings (previously two script-entry warnings).
 
-## Separate follow-up retained
+## Open handoff
 
-The previous public-image cleanup remains complete. The known stale references to the removed 480 w Lucky Meter WebP derivative remain in `specs/230-lucky-meter-dimensional-artwork/spec.md` and `plan.md`; they were not changed because this task has one Spec Kit feature scope and this repair needs its own focused PR.
+PR #2110 (`specs/261-workbench-audio-quality`) remains open, non-draft and unmerged for the owner, with its own approvals and report. Its QA Checker category is `PASSED` and carries the two advisory warnings this task removes; the report runs the trusted `main` copy of the checker, so those warnings clear only after this fix merges.
 
 ## Collection health snapshot
 
-Measured from the current Git tree before adding this task's text-only Spec Kit records: 157 tracked image files (105,243,988 bytes) repository-wide; 46 images (73,761,509 bytes) under `specs/`; 1,099 existing Spec Kit files. No byte-identical image blobs were found. This task adds no images or other binary files and does not alter evidence captures or baselines.
+Measured from the current Git tree: 157 tracked images repository-wide (105,243,988 bytes), 46 images under `specs/` (73,761,509 bytes) and 1,105 files under `specs/`. This task adds three text-only Spec Kit files, a Python checker edit, its regression test and Memory Bank text; it adds no image, binary or capture and does not change any evidence collection or baseline. No cleanup was needed.

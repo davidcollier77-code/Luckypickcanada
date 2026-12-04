@@ -8,7 +8,8 @@ reviewer adds narrow, patch-level evidence for:
 
 * private key blocks, recognizable provider tokens and merge markers (hard);
 * unsafe HTML/code-execution sinks, insecure links, hardcoded credential
-  assignments and dependency additions (advisory warnings);
+  assignments and dependency additions that the patch shows inside a dependency
+  block (advisory warnings);
 * focused tests, floating promises in `forEach`, empty catch blocks, conditions
   that assign instead of compare, and unused imports in fully added files
   (advisory warnings).
@@ -71,6 +72,16 @@ INSECURE_URL_PATTERN = re.compile(
 TARGET_BLANK_PATTERN = re.compile(r"(?i)target\s*=\s*[\"']_blank[\"']")
 NOOPENER_PATTERN = re.compile(r"(?i)rel\s*=\s*[\"'][^\"']*noopener")
 PACKAGE_ENTRY_PATTERN = re.compile(r'^\s*"([^"]+)"\s*:\s*"[^"]+"')
+# A package.json entry is only a dependency entry when the patch shows it inside
+# one of these blocks. A scripts, engines or pnpm block also holds string
+# entries, so an entry whose block is not visible is not guessed to be a
+# dependency: rough evidence produced "dependency-addition" warnings for the
+# script entries that a normal package.json change adds or re-writes.
+DEPENDENCY_SECTIONS = frozenset(
+    {"dependencies", "devDependencies", "peerDependencies", "optionalDependencies"}
+)
+PACKAGE_SECTION_PATTERN = re.compile(r'^\s*"([^"]+)"\s*:\s*\{')
+HUNK_HEADER_PATTERN = re.compile(r"\+(\d+)(?:,\d+)?")
 # Match the directive itself; comment context is required separately so an
 # example inside a string literal or documentation prose is not reported.
 QUALITY_SUPPRESSION_PATTERN = re.compile(
@@ -296,6 +307,73 @@ def _added_lines(patch: str):
             continue
 
 
+def _brace_delta(text: str) -> int:
+    """Count unquoted { and } on one line of JSON."""
+    delta = 0
+    in_string = False
+    escaped = False
+    for char in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+        elif char == "{":
+            delta += 1
+        elif char == "}":
+            delta -= 1
+    return delta
+
+
+def _dependency_entry_lines(patch: str) -> set[int]:
+    """Return added package.json line numbers that sit inside a dependency block.
+
+    Only the patch is available, so the enclosing top-level key is tracked
+    through the hunk's context and added lines. An entry whose block header is
+    outside the hunk has no evidence that it is a dependency and is not
+    reported: the rule may miss an addition, but it never invents one.
+    """
+    dependency_lines: set[int] = set()
+    section = None
+    depth = 0
+    new_line = 0
+    in_hunk = False
+    for raw in patch.splitlines():
+        if raw.startswith("@@"):
+            match = HUNK_HEADER_PATTERN.search(raw)
+            if not match:
+                in_hunk = False
+                continue
+            new_line = int(match.group(1))
+            in_hunk = True
+            section = None
+            depth = 0
+            continue
+        if not in_hunk or raw.startswith(("+++", "---", "\\")):
+            continue
+        if raw.startswith("-"):
+            continue
+        if not raw.startswith(("+", " ")):
+            continue
+        added = raw.startswith("+")
+        text = raw[1:]
+        if depth == 0:
+            match = PACKAGE_SECTION_PATTERN.match(text)
+            if match:
+                section = match.group(1)
+        depth = max(0, depth + _brace_delta(text))
+        if depth == 0:
+            section = None
+        if added and section in DEPENDENCY_SECTIONS:
+            dependency_lines.add(new_line)
+        new_line += 1
+    return dependency_lines
+
+
 def _finding(
     path: str,
     line: int,
@@ -460,7 +538,13 @@ def _insecure_http_match(text: str):
     return None
 
 
-def _line_findings(path: str, line: int, text: str, nearby_text: str = "") -> list[dict]:
+def _line_findings(
+    path: str,
+    line: int,
+    text: str,
+    nearby_text: str = "",
+    dependency_entry: bool = False,
+) -> list[dict]:
     findings = []
     stripped = text.strip()
     if not stripped:
@@ -701,7 +785,7 @@ def _line_findings(path: str, line: int, text: str, nearby_text: str = "") -> li
                 )
             )
 
-    if path.endswith("package.json"):
+    if path.endswith("package.json") and dependency_entry:
         package_match = PACKAGE_ENTRY_PATTERN.match(text)
         if package_match and package_match.group(1) not in EXCLUDED_PACKAGE_KEYS:
             findings.append(
@@ -836,10 +920,21 @@ def review_files(file_records) -> dict:
             continue
         reviewed.append(path)
         added = list(_added_lines(patch))
+        dependency_lines = (
+            _dependency_entry_lines(patch) if path.endswith("package.json") else set()
+        )
         for idx, (line_number, text) in enumerate(added):
             window = added[max(0, idx - 5):idx + 6]
             nearby_text = "\n".join(line for _, line in window)
-            findings.extend(_line_findings(path, line_number, text, nearby_text))
+            findings.extend(
+                _line_findings(
+                    path,
+                    line_number,
+                    text,
+                    nearby_text,
+                    dependency_entry=line_number in dependency_lines,
+                )
+            )
         if str(record.get("status") or "").lower() == "added" and not _documentation_path(path):
             findings.extend(_unused_import_findings(path, added))
 

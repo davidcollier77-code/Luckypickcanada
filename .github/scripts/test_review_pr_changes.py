@@ -19,6 +19,13 @@ def record(path, *lines, start=1):
     return {"filename": path, "status": "modified", "patch": patch(*lines, start=start)}
 
 
+def raw_patch(*lines, start=1):
+    """A patch whose lines already carry their unified-diff prefix."""
+    return "@@ -%d,0 +%d,%d @@\n" % (start, start, len(lines)) + "".join(
+        line + "\n" for line in lines
+    )
+
+
 def findings_for(path, *lines, start=1):
     return review_files([record(path, *lines, start=start)])["findings"]
 
@@ -111,10 +118,17 @@ class AdvisoryFindingTests(unittest.TestCase):
 
     def test_package_dependency_addition_is_a_warning(self):
         result = review_files(
-            [record("package.json", '  "new-package": "^1.0.0",')]
+            [
+                record(
+                    "package.json",
+                    '  "devDependencies": {',
+                    '    "new-package": "^1.0.0",',
+                )
+            ]
         )
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["findings"][0]["rule"], "dependency-addition")
+        self.assertEqual(result["findings"][0]["line"], 2)
 
 
 class FalsePositiveControlTests(unittest.TestCase):
@@ -135,6 +149,65 @@ class FalsePositiveControlTests(unittest.TestCase):
         result = review_files([record("package.json", '  "node": ">=20",')])
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["findings"], [])
+
+    def test_package_script_entry_is_not_a_dependency_warning(self):
+        result = review_files(
+            [
+                record(
+                    "package.json",
+                    '  "scripts": {',
+                    '    "test:workbench": "playwright test --config=playwright.workbench.config.ts"',
+                )
+            ]
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["findings"], [])
+
+    def test_package_entry_without_a_visible_block_is_not_a_dependency_warning(self):
+        # GitHub supplies three context lines, so a script entry whose block
+        # header is outside the hunk has no evidence that it is a dependency.
+        result = review_files([record("package.json", '    "prepare": "husky install",')])
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["findings"], [])
+
+    def test_package_script_comma_rewrite_is_not_a_dependency_warning(self):
+        result = review_files(
+            [
+                {
+                    "filename": "package.json",
+                    "status": "modified",
+                    "patch": raw_patch(
+                        '     "test:visual": "playwright test",',
+                        '-    "test:visual:swiftshader": "playwright test --config=playwright.swiftshader.config.ts"',
+                        '+    "test:visual:swiftshader": "playwright test --config=playwright.swiftshader.config.ts",',
+                        '+    "test:workbench": "playwright test --config=playwright.workbench.config.ts"',
+                        "   },",
+                        '   "dependencies": {',
+                    ),
+                }
+            ]
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["findings"], [])
+
+    def test_package_dependency_entry_inside_a_context_block_is_a_warning(self):
+        result = review_files(
+            [
+                {
+                    "filename": "package.json",
+                    "status": "modified",
+                    "patch": raw_patch(
+                        '   "dependencies": {',
+                        '     "existing": "1.0.0",',
+                        '+    "new-package": "^1.0.0",',
+                        "   },",
+                    ),
+                }
+            ]
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["findings"][0]["rule"], "dependency-addition")
+        self.assertEqual(result["findings"][0]["line"], 3)
 
     def test_local_development_http_url_is_not_a_warning(self):
         url = "http" + "://localhost:3000/api/health"
@@ -463,7 +536,14 @@ class SuggestedFixTests(unittest.TestCase):
     """Every finding must carry a correction the developer can act on."""
 
     def test_every_finding_carries_a_specific_suggestion(self):
-        result = review_files([record(path, line) for path, line in FLAGGED_LINES])
+        records = []
+        for path, line in FLAGGED_LINES:
+            if path == "package.json":
+                # A dependency is only reported inside a visible dependency block.
+                records.append(record(path, '  "devDependencies": {', "  " + line))
+            else:
+                records.append(record(path, line))
+        result = review_files(records)
         self.assertEqual(len(result["findings"]), len(FLAGGED_LINES))
         for finding in result["findings"]:
             self.assertTrue(finding["suggestion"].strip(), finding["rule"])
@@ -497,7 +577,9 @@ class SuggestedFixTests(unittest.TestCase):
         self.assertIn("navigator.clipboard", finding["suggestion"])
 
     def test_dependency_suggestion_names_the_package(self):
-        finding = findings_for("package.json", '"left-pad": "^1.3.0"')[0]
+        finding = findings_for(
+            "package.json", '  "devDependencies": {', '  "left-pad": "^1.3.0"'
+        )[0]
         self.assertIn("left-pad", finding["suggestion"])
 
     def test_markdown_states_the_suggested_fix_for_each_finding(self):
