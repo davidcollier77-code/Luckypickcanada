@@ -58,7 +58,11 @@ the Little Spark finale and animation/audio refinements stay in later phases.
 
 ## Verification
 
-- `pnpm run test` — 127 files, 1,544 tests. `pnpm exec tsc --noEmit` clean.
+- `pnpm run test` — 127 files, 1,545 tests. `pnpm exec tsc --noEmit` clean.
+- Amazon Q's three review findings were repaired in `caed2f31`: the unused ring-wedge
+  helper is gone, the replica housing lip reads `METER_LAYOUT.wheel.lipRadius` (pinned by
+  a test), and `uBubbles` is created and written only for the full program, so the
+  constrained material carries no entry it cannot bind.
 - `SPEC_KIT_BASE_REF=origin/main-live ./freebuff-verify.sh --pre-submit` — passed. The
   checkout's `origin/main` ref belongs to a rebased history with no merge base here.
 - Lucky Meter Playwright: daily-resonance 5 passed; responsive composition 8 passed with 2
