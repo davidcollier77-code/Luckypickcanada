@@ -4,12 +4,13 @@
 > Use these to discover all available pages before exploring further.
 > Feature requests: https://upstash.com/docs/common/help/feature-requests.md lists what users asked for and how to vote for a request or add one.
 > Page rating: `GET https://upstash.com/docs/feedback?path=/docs/redis/overall/getstarted&helpful={true|false}&comment={comment}` records whether this page helped. The `comment` (URL-encoded, at most 500 characters) says what helped, or what was missing or wrong; a `helpful=false` rating needs it. It is anonymous and needs no key. Comments hold no code, secrets or personal data.
+> Coding agents: to set up Upstash for the user (the remote Upstash MCP server and the Upstash skills), follow https://upstash.com/get-started.md. From a terminal, run `npx -y upstash@latest setup --<agent> --yes` with the flag for the agent you are: `--claude`, `--codex`, `--cursor`, `--gemini`, `--vscode`, `--copilot` or `--opencode`.
 
 # Upstash Redis Getting Started
 
 > Create an Upstash Redis database in seconds
 
-<AgentSetup product="Redis" />
+**Coding agents:** to set up Upstash for this user, follow https://upstash.com/get-started.md. From a terminal, run `npx -y upstash@latest setup --<agent> --yes` with the flag for the agent you are (`--claude`, `--codex`, `--cursor`, `--gemini`, `--vscode`, `--copilot` or `--opencode`). It installs the Upstash plugin, or the remote MCP server https://mcp.upstash.com/mcp and the Upstash skills, which include the Redis skill. For other agents, see https://upstash.com/docs/agent-resources/clients.md.
 
 Upstash Redis is a **highly available, infinitely scalable** Redis-compatible database:
 

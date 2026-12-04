@@ -63,7 +63,7 @@ Want to learn more about these features?
 * [**Session Replay**](https://docs.sentry.io/product/session-replay.md): Get to the root cause of an issue faster by viewing a video-like reproduction of what users saw in your app before, during, and after the problem.
 * [**Logs**](https://docs.sentry.io/product/logs.md): Centralize and analyze your application logs to correlate them with errors and performance issues. Search, filter, and visualize log data to understand what's happening in your applications.
 * [**Application Metrics**](https://docs.sentry.io/product/metrics.md) (always enabled): Track and analyze custom application metrics, such as response times and database query durations, to understand trends and patterns in your application's performance and behavior over time.
-* [**User Feedback**](https://docs.sentry.io/product/user-feedback.md): Collect feedback directly from users when they encounter errors, allowing them to describe what happened and provide context that helps you understand and resolve issues faster.
+* [**Feedback**](https://docs.sentry.io/product/user-feedback.md): Collect feedback directly from users when they encounter errors, allowing them to describe what happened and provide context that helps you understand and resolve issues faster.
 
 How does sentry init work?
 
@@ -196,7 +196,7 @@ Need help locating captured data in your Sentry project?
 * Open the [**Replays**](https://sentry.io/orgredirect/organizations/:orgslug/replays/) page and select an entry from the list to get a detailed view where you can replay the interaction and get more information to help you troubleshoot.
 * Open the [**Logs**](https://sentry.io/orgredirect/organizations/:orgslug/explore/logs/) page and filter by service, environment, or search keywords to view log entries from your application. For an interactive UI walkthrough, click [here](https://docs.sentry.io/product/logs.md#overview).
 * Open the [**Application Metrics**](https://sentry.io/orgredirect/organizations/:orgslug/explore/metrics) page to view and analyze your metrics. For more details, see this [interactive walkthrough](https://docs.sentry.io/product/metrics.md#overview).
-* Open the [**User Feedback**](https://sentry.io/orgredirect/organizations/:orgslug/feedback/) page and click on individual feedback to see more details all in one view. For more information, click [here](https://docs.sentry.io/product/user-feedback.md).
+* Open the [**Feedback**](https://sentry.io/orgredirect/organizations/:orgslug/issues/feedback/) page and click on individual feedback to see more details all in one view. For more information, click [here](https://docs.sentry.io/product/user-feedback.md).
 
 ## [Next Steps](https://docs.sentry.io/platforms/javascript/guides/nextjs.md#next-steps)
 
@@ -267,7 +267,7 @@ Are you having problems setting up the SDK?
 - [MCP Monitoring](https://docs.sentry.io/platforms/javascript/guides/nextjs/mcp-monitoring.md)
 - [Profiling](https://docs.sentry.io/platforms/javascript/guides/nextjs/profiling.md)
 - [Crons](https://docs.sentry.io/platforms/javascript/guides/nextjs/crons.md)
-- [User Feedback](https://docs.sentry.io/platforms/javascript/guides/nextjs/user-feedback.md)
+- [Feedback](https://docs.sentry.io/platforms/javascript/guides/nextjs/user-feedback.md)
 - [Sampling](https://docs.sentry.io/platforms/javascript/guides/nextjs/sampling.md)
 - [Enriching Events](https://docs.sentry.io/platforms/javascript/guides/nextjs/enriching-events.md)
 - [Extended Configuration](https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration.md)
