@@ -61,6 +61,18 @@ describe('workbench catalogue', () => {
 
     expect(WORKBENCH_TIERS.map((tier) => tier.id)).toEqual(['high', 'balanced', 'constrained']);
   });
+
+  it('describes the wheel replica and its evaluation controls', () => {
+    const scene = getWorkbenchScene('lucky-meter-wheel');
+    expect(scene).not.toBeNull();
+    expect(scene.studies).toEqual(['classic', 'polished', 'deep']);
+    expect(scene.palettes).toBe(true);
+    expect(scene.landing).toBe(true);
+    expect(scene.stages).toEqual(['mobile', 'tablet', 'desktop']);
+    expect(scene.requirements.renderer).toBe('three');
+    // The production scene never reaches the sandbox.
+    expect(getWorkbenchScene('lucky-meter-wheel').id).not.toBe('lucky-meter-instrument');
+  });
 });
 
 describe('responsive stage presets', () => {
@@ -103,6 +115,33 @@ describe('deterministic state', () => {
     const next = normalizeWorkbenchState({ playing: 'yes', reducedMotion: 1 }, DEFAULT_WORKBENCH_STATE);
     expect(next.playing).toBe(DEFAULT_WORKBENCH_STATE.playing);
     expect(next.reducedMotion).toBe(DEFAULT_WORKBENCH_STATE.reducedMotion);
+  });
+
+  it('keeps the replica\u2019s study, palette and landing inside their real ranges', () => {
+    const wheel = normalizeWorkbenchState({ sceneId: 'lucky-meter-wheel' });
+    expect(wheel.study).toBe('classic');
+    expect(wheel.palette).toBeNull();
+    expect(wheel.landing).toBeNull();
+
+    const chosen = normalizeWorkbenchState(
+      { study: 'deep', palette: 'autumn', landing: 7 },
+      wheel,
+    );
+    expect(chosen).toMatchObject({ study: 'deep', palette: 'autumn', landing: 7 });
+
+    // An unknown study, season or chamber falls back instead of throwing.
+    const fallback = normalizeWorkbenchState(
+      { study: 'chrome', palette: 'monsoon', landing: 90 },
+      chosen,
+    );
+    expect(fallback).toMatchObject({ study: 'deep', palette: 'autumn', landing: 7 });
+    expect(normalizeWorkbenchState({ landing: -1 }, chosen).landing).toBe(7);
+
+    // Every other scene normalises the replica's controls away.
+    const motes = normalizeWorkbenchState({ sceneId: 'golden-motes', study: 'deep', palette: 'autumn' });
+    expect(motes.study).toBeNull();
+    expect(motes.palette).toBeNull();
+    expect(motes.landing).toBeNull();
   });
 });
 

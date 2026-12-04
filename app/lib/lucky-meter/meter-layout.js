@@ -32,6 +32,26 @@ export const CHAMBER_CUP = Object.freeze({
   innerRadius: 0.142,
   liquidRadius: 0.172,
   liquidDepth: 0.232,
+  // The compartment band: how far each layer of a cell is inset from the cell's
+  // own wedge, and how deep each piece is extruded. The colour block sits proud
+  // of its seat, the glass face caps it, and the gasket and frame close the ring
+  // between metal and glass. These are the geometry's construction values; the
+  // shaders never read them.
+  compartment: Object.freeze({
+    liquidInset: 0.007,
+    glassInset: 0.0045,
+    backInset: 0.012,
+    gasketInset: 0.016,
+    frameInset: 0.024,
+    liquidDepth: 0.088,
+    glassDepth: 0.042,
+    backDepth: 0.03,
+    gasketDepth: 0.014,
+    frameDepth: 0.046,
+    liquidBevel: 0.02,
+    glassBevel: 0.019,
+    frameBevel: 0.012,
+  }),
 });
 
 /** Every world-space anchor the scene builds from. */
@@ -41,6 +61,9 @@ export const METER_LAYOUT = Object.freeze({
     y: 0.62,
     z: 0,
     outerRadius: 1.06,
+    // The outermost point of the sculpted housing, not the plate's datum: the
+    // revolved profile reaches 1.116 and the case is turned just inside it.
+    lipRadius: 1.116,
     chamberOuterRadius: 1,
     // The cups reach further into the wheel than the previous pass, so every
     // compartment is longer and reads as a substantial glass block. The

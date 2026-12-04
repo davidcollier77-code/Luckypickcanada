@@ -510,12 +510,104 @@ function mapleSilhouetteGeometry(THREE, options = {}) {
 }
 
 /**
+ * The constrained tier's cell fill.
+ *
+ * This is the reduced program the wheel compiles below the high and balanced
+ * tiers: the palette block, its depth gradient, its internal glow and its liquid
+ * line, with none of the bubble, refraction or sheen paths present in the source
+ * at all. Declaring a costlier effect here and disabling it with a uniform would
+ * still compile and link it on the device that can least afford it.
+ */
+const FILL_FRAGMENT_REDUCED = `
+  // LUCKY_METER_REDUCED_DETAIL
+  uniform vec3 uColor;
+  uniform float uLevel;
+  uniform float uOpacity;
+  uniform float uClip;
+  uniform float uDeepen;
+  uniform float uGlow;
+  uniform float uSurface;
+  varying vec3 vNormalView;
+  varying vec3 vViewDirection;
+  varying float vLocalY;
+  varying vec2 vCell;
+
+  void main() {
+    if (uClip > 0.5 && vLocalY > uLevel) discard;
+    vec3 normal = normalize(vNormalView);
+    vec3 view = normalize(vViewDirection);
+    vec3 lightA = normalize(vec3(-0.34, 0.5, 0.95));
+    float diffuse = max(dot(normal, lightA), 0.0);
+    float fresnel = pow(1.0 - max(dot(normal, view), 0.0), 2.0);
+    float depth = clamp(vLocalY / max(uLevel, 0.0001), 0.0, 1.0);
+
+    // The seasonal colour stays the hero: it deepens toward the shaded foot and
+    // lifts toward the lit top, gaining a warm internal glow instead of washing
+    // out toward white.
+    vec3 colour = mix(uColor * 0.8, uColor * 1.3, pow(depth, 1.05));
+    colour *= 0.96 + 0.18 * diffuse;
+    colour += uColor * (0.12 + 0.2 * uGlow) * (0.35 + 0.65 * depth);
+    colour *= 1.0 - fresnel * 0.3;
+
+    // The liquid level is the cell's readable surface, so it stays even here.
+    float surfaceY = uLevel - clamp(uLevel * 0.16, 0.012, 0.05);
+    float line = smoothstep(0.03, 0.0, abs(vLocalY - surfaceY)) * uSurface;
+    colour += mix(uColor, vec3(1.0), 0.75) * line * 0.5;
+
+    if (uDeepen > 0.5) {
+      colour *= mix(0.72, 1.0, depth);
+    }
+    gl_FragColor = vec4(colour, uOpacity);
+    #include <colorspace_fragment>
+  }
+`;
+
+/**
+ * The constrained tier's cell glass.
+ *
+ * A thin tinted skin with a Fresnel lift and one hard highlight. The refracted
+ * sky pick-up, the screen-space dome sheen and the facet twinkle are absent from
+ * this source rather than present and switched off.
+ */
+const GLASS_FRAGMENT_REDUCED = `
+  // LUCKY_METER_REDUCED_DETAIL
+  uniform vec3 uColor;
+  uniform float uTime;
+  uniform float uOpacity;
+  varying vec3 vNormalView;
+  varying vec3 vViewDirection;
+  varying vec2 vCell;
+
+  void main() {
+    vec3 normal = normalize(vNormalView);
+    vec3 view = normalize(vViewDirection);
+    float facing = abs(dot(normal, view));
+    float fresnel = pow(1.0 - facing, 2.4);
+    vec3 lightA = normalize(vec3(-0.42, 0.55, 0.95));
+    float specularA = pow(max(dot(normal, normalize(lightA + view)), 0.0), 78.0);
+
+    // The seasonal hue stays dominant face-on; only the rounded rim and the
+    // strike are allowed to whiten it.
+    vec3 colour = uColor * 0.62 + uColor * fresnel * 0.24;
+    colour += vec3(1.0, 0.98, 0.92) * specularA * 0.4;
+
+    float alpha = (0.06 + fresnel * 0.2 + specularA * 0.28) * uOpacity;
+    gl_FragColor = vec4(colour, clamp(alpha, 0.0, 0.45));
+    #include <colorspace_fragment>
+  }
+`;
+
+/**
  * The selected chamber's enamel. A horizontal wheel-space level cuts only that
  * chamber as it drains; the gold frame and floor are untouched. The two-lobe
  * specular and Fresnel edge keep the seasonal colours saturated instead of
  * washing them toward white.
+ *
+ * @param {'full'|'reduced'} [detail] The tier's shader detail; `reduced` compiles
+ *   the lean program above.
  */
-function createFillMaterial(THREE, colourHex) {
+function createFillMaterial(THREE, colourHex, detail = 'full') {
+  const reduced = detail === 'reduced';
   return new THREE.ShaderMaterial({
     uniforms: {
       uColor: { value: new THREE.Color(colourHex) },
@@ -531,7 +623,9 @@ function createFillMaterial(THREE, colourHex) {
       // own point light), one for the back-lit glass compartments.
       uGlow: { value: 0 },
       // Suspended micro-bubbles and a bright cut edge, both compartment-only.
-      uBubbles: { value: 0 },
+      // The reduced program declares no bubbles, so the entry is not created
+      // there at all rather than left unbound in the uniforms map.
+      ...(reduced ? {} : { uBubbles: { value: 0 } }),
       uSurface: { value: 0 },
       uTime: { value: 0 },
     },
@@ -558,7 +652,7 @@ function createFillMaterial(THREE, colourHex) {
         gl_Position = projectionMatrix * viewPosition;
       }
     `,
-    fragmentShader: `
+    fragmentShader: reduced ? FILL_FRAGMENT_REDUCED : `
       uniform vec3 uColor;
       uniform float uLevel;
       uniform float uOpacity;
@@ -844,7 +938,8 @@ function createCrystalMaterial(THREE, options = {}) {
  * where the glass meets its gold frame. It is one transparent pass with no
  * texture and no render target.
  */
-function createChamberGlassMaterial(THREE, colourHex) {
+function createChamberGlassMaterial(THREE, colourHex, detail = 'full') {
+  const reduced = detail === 'reduced';
   return new THREE.ShaderMaterial({
     uniforms: {
       uColor: { value: new THREE.Color(colourHex) },
@@ -867,7 +962,7 @@ function createChamberGlassMaterial(THREE, colourHex) {
         gl_Position = projectionMatrix * viewPosition;
       }
     `,
-    fragmentShader: `
+    fragmentShader: reduced ? GLASS_FRAGMENT_REDUCED : `
       uniform vec3 uColor;
       uniform float uTime;
       uniform float uOpacity;
@@ -1395,12 +1490,17 @@ export async function createLuckyMeterScene({
 
   // ── Wheel medallion ────────────────────────────────────────────────────
   const wheelGroup = new THREE.Group();
+  // Named so the wheel can be inspected as one subtree: its tier contract is
+  // the part this scene owns, and the vessel's materials are a later phase.
+  wheelGroup.name = 'lucky-meter-wheel';
   wheelGroup.position.set(METER_LAYOUT.wheel.x, METER_LAYOUT.wheel.y, METER_LAYOUT.wheel.z);
   root.add(wheelGroup);
 
-  // The housing has to stay bright gold at every camera distance and against
-  // the night sky, so it carries its own warm lift rather than relying on the
-  // two-light budget to pick out thin frames and rims.
+  // The wheel's material language lives in the shared library. One finish
+  // family supplies its cast housing, polished lip and bezel, deep bronze case
+  // and small warm ornaments, so the instrument is tuned in one place and every
+  // wheel surface follows the same tier contract. `gold` remains the metal of the
+  // parts this phase does not own: the spout, the vessel and the plaque.
   const gold = materials.gold({
     color: 0xe3a029,
     roughness: 0.16,
@@ -1408,26 +1508,13 @@ export async function createLuckyMeterScene({
     emissive: 0x3a1e02,
     emissiveIntensity: 0.5,
   });
-  // Two more metals give the housing its layered construction: a hot polished
-  // band that takes a hard highlight, and a deep bronze case that reads as the
-  // instrument's body behind the goldwork.
-  const polishedGold = trackMaterial(
-    materials.gold({ color: 0xffcf7a, roughness: 0.11, envMapIntensity: 2.4 }),
-  );
-  const bronze = trackMaterial(
-    materials.gold({ color: 0x6b4a1a, roughness: 0.46, envMapIntensity: 0.85 }),
-  );
-  // Small ornaments sit far from the key light; a warm self-lit gold keeps
-  // laurels, screws and veins reading as metal instead of black shapes.
-  const warmGold = trackMaterial(
-    materials.gold({
-      color: 0xffc65e,
-      roughness: 0.3,
-      envMapIntensity: 1.3,
-      emissive: 0x2e1c05,
-      emissiveIntensity: 0.6,
-    }),
-  );
+  const housingMetal = trackMaterial(materials.metal('housing'));
+  const polishedGold = trackMaterial(materials.metal('polished'));
+  const bronze = trackMaterial(materials.metal('bronze'));
+  const warmGold = trackMaterial(materials.metal('ornament'));
+  // One tier decision for both cell shaders: the constrained tier compiles the
+  // reduced fragment sources instead of the full ones with effects switched off.
+  const chamberShading = materials.capabilities.shaderDetail;
   const animatedMaterials = [];
   const housingSegments = high ? 96 : constrained ? 40 : 64;
 
@@ -1458,7 +1545,7 @@ export async function createLuckyMeterScene({
           [1.058, 0.198],
           [1.088, 0.152],
           [1.106, 0.088],
-          [1.116, 0.0],
+          [METER_LAYOUT.wheel.lipRadius, 0.0],
           [1.104, -0.096],
           [1.076, -0.16],
           [1.03, -0.2],
@@ -1469,7 +1556,7 @@ export async function createLuckyMeterScene({
         housingSegments,
       ),
     ),
-    gold,
+    housingMetal,
   );
   housing.position.z = -0.03;
   wheelGroup.add(housing);
@@ -1511,7 +1598,7 @@ export async function createLuckyMeterScene({
         housingSegments,
       ),
     ),
-    gold,
+    housingMetal,
   );
   wheelGroup.add(innerBezel);
   const innerBeads = beadRingGeometry(
@@ -1526,21 +1613,15 @@ export async function createLuckyMeterScene({
   // sunburst, so the centre has a crafted depth behind the relief instead of a
   // flat dark disc.
   const wellTexture = makeWellTexture(THREE);
-  const wellMaterial = trackMaterial(
-    new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      map: wellTexture,
-      metalness: 0.52,
-      roughness: 0.38,
-      clearcoat: 0.7,
-      clearcoatRoughness: 0.24,
-      envMapIntensity: 0.85,
-    }),
-  );
+  // The well is a coated cavity on the high tier only. Below it the library
+  // returns a standard material, so the physical shader is never compiled for a
+  // wheel that cannot afford it.
+  const wellMaterial = trackMaterial(materials.coated('well', { map: wellTexture }));
   // Only the face of the well is ever seen: the plate's hole wall forms the
   // recess, so a disc is enough and a capped cylinder is wasted geometry.
   const wellGeometry = trackGeometry(new THREE.CircleGeometry(0.475, high ? 80 : 48));
   const well = new THREE.Mesh(wellGeometry, wellMaterial);
+  well.name = 'wheel-well';
   well.position.z = 0.035;
   wheelGroup.add(well);
 
@@ -1618,7 +1699,7 @@ export async function createLuckyMeterScene({
   const plateSegments = instancedCopies(
     THREE,
     plateGeometry,
-    gold,
+    housingMetal,
     CHAMBER_COUNT,
     (index, matrix, rotation, offset) => {
       rotation.makeRotationZ(-index * CHAMBER_DEGREES * DEG2RAD);
@@ -1710,12 +1791,23 @@ export async function createLuckyMeterScene({
   // Three rounding passes on the colour block and the glass face turn their
   // front edges over, which is what makes a lit block read as glass with depth
   // instead of a flat extruded shape.
-  const cupLiquidGeometry = extrudeCell(0.007, 0.088, 0.02, 3);
-  const cupGlassGeometry = extrudeCell(0.0045, 0.042, 0.019, 3);
-  const cupBackGeometry = extrudeCell(0.012, 0.03, 0, 1);
+  const compartment = CHAMBER_CUP.compartment;
+  const cupLiquidGeometry = extrudeCell(
+    compartment.liquidInset,
+    compartment.liquidDepth,
+    compartment.liquidBevel,
+    3,
+  );
+  const cupGlassGeometry = extrudeCell(
+    compartment.glassInset,
+    compartment.glassDepth,
+    compartment.glassBevel,
+    3,
+  );
+  const cupBackGeometry = extrudeCell(compartment.backInset, compartment.backDepth, 0, 1);
   // The gasket: a thin shadow ring between the glass face and the gold frame.
   const cupGasketGeometry = (() => {
-    const shape = cellShape(-0.016);
+    const shape = cellShape(-compartment.gasketInset);
     const hole = new THREE.Path();
     chamberWedgePath(hole, {
       angle: 0,
@@ -1727,7 +1819,7 @@ export async function createLuckyMeterScene({
     shape.holes.push(hole);
     const geometry = trackGeometry(
       new THREE.ExtrudeGeometry(shape, {
-        depth: 0.014,
+        depth: compartment.gasketDepth,
         bevelEnabled: false,
         curveSegments: constrained ? 6 : 12,
       }),
@@ -1738,7 +1830,7 @@ export async function createLuckyMeterScene({
   // The frame is a real ring: the cell's wedge with its own opening cut out, so
   // gold shows around every segment instead of a solid plate in front of it.
   const cupFrameGeometry = (() => {
-    const shape = cellShape(-0.024);
+    const shape = cellShape(-compartment.frameInset);
     const hole = new THREE.Path();
     chamberWedgePath(hole, {
       angle: 0,
@@ -1750,9 +1842,9 @@ export async function createLuckyMeterScene({
     shape.holes.push(hole);
     const geometry = trackGeometry(
       new THREE.ExtrudeGeometry(shape, {
-        depth: 0.046,
+        depth: compartment.frameDepth,
         bevelEnabled: true,
-        bevelThickness: 0.012,
+        bevelThickness: compartment.frameBevel,
         bevelSize: 0.011,
         bevelSegments: 3,
         curveSegments: constrained ? 6 : 12,
@@ -1762,14 +1854,7 @@ export async function createLuckyMeterScene({
     return geometry;
   })();
 
-  const gasketMaterial = trackMaterial(
-    new THREE.MeshStandardMaterial({
-      color: 0x0b0703,
-      metalness: 0.55,
-      roughness: 0.5,
-      envMapIntensity: 0.8,
-    }),
-  );
+  const gasketMaterial = trackMaterial(materials.metal('gasket'));
 
   // The seat, gasket and frame are identical for all twelve chambers, so each
   // is one instanced draw call rather than twelve.
@@ -1827,12 +1912,15 @@ export async function createLuckyMeterScene({
     rim.renderOrder = 4;
     group.add(rim);
 
-    const fillMaterial = trackMaterial(createFillMaterial(THREE, chamberColour(index)));
+    const fillMaterial = trackMaterial(
+      createFillMaterial(THREE, chamberColour(index), chamberShading),
+    );
     // Internal illumination, suspended bubbles and the liquid line. The face is
     // never clipped: the whole cell is filled and the level is drawn as a line.
     fillMaterial.uniforms.uGlow.value = 1;
-    // Bubbles are hashed per fragment, so the constrained tier keeps them off.
-    fillMaterial.uniforms.uBubbles.value = constrained ? 0 : 0.45;
+    // Bubbles are hashed per fragment, so the reduced program has no entry to
+    // write: it never declared one.
+    if (chamberShading !== 'reduced') fillMaterial.uniforms.uBubbles.value = 0.45;
     fillMaterial.uniforms.uSurface.value = 1;
     fillMaterial.uniforms.uLevel.value = CHAMBER_LIQUID_LEVEL;
     fillMaterial.uniforms.uClip.value = 0;
@@ -1845,7 +1933,9 @@ export async function createLuckyMeterScene({
 
     // The rounded glass face: the block beneath keeps the exact palette HEX,
     // while this layer adds the dome, refraction and rim gloss of real glass.
-    const glassMaterial = trackMaterial(createChamberGlassMaterial(THREE, chamberColour(index)));
+    const glassMaterial = trackMaterial(
+      createChamberGlassMaterial(THREE, chamberColour(index), chamberShading),
+    );
     animatedMaterials.push(glassMaterial);
     const glass = new THREE.Mesh(cupGlassGeometry, glassMaterial);
     glass.name = `chamber-glass-${index}`;
@@ -1946,16 +2036,7 @@ export async function createLuckyMeterScene({
     mapleSilhouetteGeometry(THREE, { thickness: 0.11, bevel: 0.022 }),
   );
   const medallionMaterial = trackMaterial(
-    materials
-      .gold({
-        roughness: 0.22,
-        metalness: 0.74,
-        envMapIntensity: 1.65,
-        emissive: 0x3a2408,
-        emissiveIntensity: 0.34,
-        side: THREE.DoubleSide,
-      })
-      .clone(),
+    materials.metal('medallion', { side: THREE.DoubleSide }),
   );
   const medallion = new THREE.Mesh(leafGeometry, medallionMaterial);
   medallion.scale.setScalar(MEDALLION_SCALE);
@@ -1968,20 +2049,9 @@ export async function createLuckyMeterScene({
     trackGeometry(
       mapleSilhouetteGeometry(THREE, { thickness: 0.04, bevel: 0.008, inset: 0.052 }),
     ),
-    trackMaterial(
-      new THREE.MeshPhysicalMaterial({
-        color: 0xc21d10,
-        metalness: 0.4,
-        roughness: 0.22,
-        clearcoat: 1,
-        clearcoatRoughness: 0.12,
-        emissive: 0x5e0c04,
-        emissiveIntensity: 0.9,
-        envMapIntensity: 1.2,
-        side: THREE.DoubleSide,
-      }),
-    ),
+    trackMaterial(materials.coated('enamel', { side: THREE.DoubleSide })),
   );
+  medallionInlay.name = 'wheel-medallion-inlay';
   medallionInlay.position.z = 0.062;
   medallion.add(medallionInlay);
 

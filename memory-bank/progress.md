@@ -2,6 +2,29 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-04 — Lucky Meter wheel and material language (Spec 265)
+
+- The wheel's finish family moved into the shared material library (`WHEEL_FINISHES`,
+  `metal`, `coated`, `capabilities`); the production wheel builds every metal, gasket,
+  cavity and enamel from it, and the four existing presets are unchanged.
+- The tier contract became real: off the high tier the cavity and enamel are standard
+  materials with no clear-coat keys, and the constrained tier compiles a reduced cell
+  fragment source with no refraction, bubble, sheen or twinkle paths. Tests check material
+  class, absent keys and shader source rather than property values alone.
+- All four palettes were pinned by value and all 48 colours exercised through the fill and
+  glass uniforms at both extreme tiers; eight palette captures and two landing captures
+  record the wheel at each tier.
+- A development-only Workbench replica of the twelve-chamber wheel evaluates finish
+  studies, palettes and landings; the production scene never imports it and the sandbox
+  still answers 404 without its opt-in.
+
+## 2026-12-04 — Lucky Meter page composition (Spec 264, merged as #2115)
+
+- Unified the corner controls, written band and closing note as one container family and
+  reserved the effects band above the instrument from the viewport height.
+- Scaled the instrument on short phones so both destinations stay above the fold; two
+  cascade conflicts found in review were repaired before merge.
+
 ## 2026-12-04 — Selective Playwright execution and evidence audit
 
 - Visual QA now plans and runs only the specs a change can affect, from one selection computed in the `changes` job: a Crystal Ball-only change runs 8 of 18 specs without the cinematic suite, a Lucky Meter change runs 8 of 18 plus it, and every fail-closed input still runs all 18 plus it. Both shards keep running, each with its share, and a shard with no assigned spec reports `spec_count=0` instead of installing, building and launching an empty run.
