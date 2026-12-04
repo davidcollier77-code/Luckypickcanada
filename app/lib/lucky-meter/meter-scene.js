@@ -2184,7 +2184,7 @@ export async function createLuckyMeterScene({
         true,
       ),
     ),
-    gold,
+    spoutMetal,
   );
   spoutMouth.name = 'spout-mouth';
   spoutMouth.rotation.x = METER_LAYOUT.spout.mouthAngleDegrees * DEG2RAD;

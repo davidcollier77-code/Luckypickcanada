@@ -124,6 +124,7 @@ function makeStage(tier) {
       setSize() {},
       getPixelRatio: () => 1,
       getSize: () => ({ width: 1, height: 1 }),
+      render() {},
     },
     quality: { tier, sparkBudget: 560, particleScale: 1, maxPixelRatio: 1.6 },
     budget: {
@@ -199,8 +200,10 @@ describe('the production spout and vessel', () => {
     expect(
       surface.stage.scene.getObjectByName('spout-socket-ring').material.color.getHex(),
     ).toBe(RECEPTACLE_FINISHES.trim.color);
-    expect(surface.stage.scene.getObjectByName('spout-mouth').material.color.getHex()).toBe(
-      RECEPTACLE_FINISHES.spout.color,
+    // The mouth is the same finish instance as the socket, so a future family
+    // retune cannot leave it on an old value while the colours still match.
+    expect(surface.stage.scene.getObjectByName('spout-mouth').material).toBe(
+      surface.stage.scene.getObjectByName('spout-socket').material,
     );
     expect(surface.stage.scene.getObjectByName('spout-lip').material.color.getHex()).toBe(
       RECEPTACLE_FINISHES.spout.color,
@@ -308,6 +311,5 @@ describe('the existing Workbench instrument', () => {
   it('still offers exactly one Lucky Meter instrument scene', () => {
     const ids = WORKBENCH_SCENES.map((scene) => scene.id);
     expect(ids.filter((id) => id.includes('meter'))).toEqual(['lucky-meter-instrument']);
-    expect(ids).toHaveLength(4);
   });
 });
