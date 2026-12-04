@@ -10,7 +10,7 @@
   "captures": [
     {
       "name": "high-spout-vessel",
-      "file": "specs/266-lucky-meter-receptacle-materials/evidence/high-spout-vessel.png",
+      "file": "specs/267-lucky-meter-receptacle-materials/evidence/high-spout-vessel.png",
       "state": {
         "sceneId": "lucky-meter-instrument",
         "tier": "high",
@@ -33,7 +33,7 @@
     },
     {
       "name": "high-pour",
-      "file": "specs/266-lucky-meter-receptacle-materials/evidence/high-pour.png",
+      "file": "specs/267-lucky-meter-receptacle-materials/evidence/high-pour.png",
       "state": {
         "sceneId": "lucky-meter-instrument",
         "tier": "high",
@@ -56,7 +56,7 @@
     },
     {
       "name": "constrained-spout-vessel",
-      "file": "specs/266-lucky-meter-receptacle-materials/evidence/constrained-spout-vessel.png",
+      "file": "specs/267-lucky-meter-receptacle-materials/evidence/constrained-spout-vessel.png",
       "state": {
         "sceneId": "lucky-meter-instrument",
         "tier": "constrained",
@@ -79,7 +79,7 @@
     },
     {
       "name": "constrained-pour",
-      "file": "specs/266-lucky-meter-receptacle-materials/evidence/constrained-pour.png",
+      "file": "specs/267-lucky-meter-receptacle-materials/evidence/constrained-pour.png",
       "state": {
         "sceneId": "lucky-meter-instrument",
         "tier": "constrained",

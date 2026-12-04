@@ -1,4 +1,4 @@
-# Active Context — Lucky Meter Spout and Vessel Materials (Spec 266)
+# Active Context — Lucky Meter Spout and Vessel Materials (Spec 267)
 
 **Updated:** 2026-12-04
 **Base:** `main` at `84ed26fe` (PR #2121, the TypeScript 7 bump). The PR branch is merged with
@@ -7,7 +7,7 @@ on `dad5d743`. The pre-submit comparison base is now `84ed26fe`; `origin/main-li
 only the earlier checkout, and this chat's `origin/main` remote-tracking ref is a diverged,
 stale copy that was left untouched.
 **Task branch:** `freebuff/de975cee3a5a1fa1a3a9d487-receptacle-materials`
-**Spec Kit feature:** `specs/266-lucky-meter-receptacle-materials`
+**Spec Kit feature:** `specs/267-lucky-meter-receptacle-materials`
 
 ## Current task
 
@@ -79,7 +79,9 @@ here; the PR records them as NOT RUN for this head.
 
 - PR #2122 is open and unmerged. The branch is merged with `main` (`84ed26fe`), so the conflict
   is resolved and the PR is merge-ready; nothing is force-pushed or merged.
-- `main` also merged `specs/266-typescript-7-compatibility`, so two feature directories now carry
-  the 266 number. This branch's declared paths stay as submitted; renumbering the receptacle spec
-  is an owner decision for a follow-up rather than silent scope expansion.
+- The owner authorized the renumbering: because `main` merged
+  `specs/266-typescript-7-compatibility`, this feature directory moved from
+  `specs/266-lucky-meter-receptacle-materials` to `specs/267-lucky-meter-receptacle-materials`.
+  `plan.md`, `tasks.md`, `evidence/capture-report.json` and `.specify/feature.json` now declare the
+  267 path; the 266 number belongs only to `main`'s TypeScript spec.
 - Spec 265 wheel materials (#2118) is merged on `main` and is the base this phase now extends.

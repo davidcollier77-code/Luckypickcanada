@@ -4,7 +4,7 @@ description: "Task list for the Lucky Meter spout and vessel material language"
 
 # Tasks: Lucky Meter Spout and Vessel Material Language
 
-**Feature**: `specs/266-lucky-meter-receptacle-materials`
+**Feature**: `specs/267-lucky-meter-receptacle-materials`
 
 **Prerequisites**: spec.md, plan.md
 

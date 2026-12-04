@@ -1,10 +1,10 @@
 # Implementation Plan: Lucky Meter Spout and Vessel Material Language
 
-**Feature**: `specs/266-lucky-meter-receptacle-materials`
+**Feature**: `specs/267-lucky-meter-receptacle-materials`
 
 **Branch**: `freebuff/de975cee3a5a1fa1a3a9d487-receptacle-materials`
 
-**Base**: live `main` at `dad5d743` (PR #2116; PR #2115 is included as its squashed merge `89b57e1a`). The checkout's `origin/main` ref belongs to a rebased history with no merge base here, so the live base is `origin/main-live`. The open wheel branch `freebuff/de975cee3a5a1fa1a3a9d487-wheel-materials` (PR #2118) is untouched.
+**Base**: `main` at `84ed26fe` (PR #2121, the TypeScript 7 bump). The wheel phase (Spec 265, PR #2118) merged as `6ab0eed6` and is included in that base; the earlier base was `dad5d743`. The checkout's `origin/main` remote-tracking ref belongs to a diverged history and was left untouched. This feature directory was renumbered from `specs/266-lucky-meter-receptacle-materials` to `specs/267-lucky-meter-receptacle-materials` after `main` merged `specs/266-typescript-7-compatibility`.
 
 ## Summary
 
@@ -82,8 +82,8 @@ The pour channel keeps its reveal-driven material; it is behaviour, not a finish
 | `app/lib/lucky-meter/meter-scene.js` | Spout and vessel adopt the family; crystal factory gains the reduced source and `detail`; stable names |
 | `app/lib/lucky-meter/instrument-prototype.js` | Existing Workbench scene reads the family and the exported crystal factory; its duplicate crystal factory is removed |
 | `__tests__/lucky-meter-receptacle-materials.test.js` | New: roles, tier contract, names, Workbench adoption |
-| `specs/266-lucky-meter-receptacle-materials/{spec,plan,tasks,evidence}.md` | This task's artifacts |
-| `specs/266-lucky-meter-receptacle-materials/evidence/` | Workbench captures for both tiers |
+| `specs/267-lucky-meter-receptacle-materials/{spec,plan,tasks,evidence}.md` | This task's artifacts |
+| `specs/267-lucky-meter-receptacle-materials/evidence/` | Workbench captures for both tiers |
 
 ## Shared-file overlap with PR #2118
 

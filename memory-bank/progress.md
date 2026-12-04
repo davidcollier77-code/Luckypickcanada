@@ -2,7 +2,7 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
-## 2026-12-04 — Lucky Meter spout and vessel materials (Spec 266)
+## 2026-12-04 — Lucky Meter spout and vessel materials (Spec 267)
 
 - The fixed spout and the receiving vessel moved into a shared `RECEPTACLE_FINISHES` family
   (spout, trim, bore, rim edge, vessel glass, vessel rim); every spout and vessel surface is now
