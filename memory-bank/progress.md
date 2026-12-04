@@ -2,7 +2,25 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
-## 2026-12-04 — Lucky Meter wheel and material language (Spec 265)
+## 2026-12-04 — Lucky Meter spout and vessel materials (Spec 267)
+
+- The fixed spout and the receiving vessel moved into a shared `RECEPTACLE_FINISHES` family
+  (spout, trim, bore, rim edge, vessel glass, vessel rim); every spout and vessel surface is now
+  built from it and named for inspection, while the four presets and every wheel surface keep
+  their current values.
+- The vessel's crystal stays a shader material at every tier: the constrained tier compiles a
+  reduced fragment source with no refraction, diamond-lattice hash, twinkle or reflected strip,
+  and the high and balanced tiers keep the full source unchanged.
+- The existing development-only `lucky-meter-instrument` Workbench scene evaluates the same
+  family and crystal factory; its duplicate crystal factory was removed and this phase added no
+  second replica, route or catalogue entry.
+- The branch was merged with `main` (`84ed26fe`), which brought Spec 265's wheel family and the
+  TypeScript 7 bump; both finish families now share one material library, one scene and one
+  `capabilities` record, and the whole suite passes on TypeScript 7.0.2.
+- Four Workbench captures record the spout and vessel at both tiers, finished and mid-pour, on a
+  397.14 MiB production build at `1fee1f37`; they were not re-taken on the merged head.
+
+## 2026-12-04 — Lucky Meter wheel and material language (Spec 265, merged as #2118)
 
 - The wheel's finish family moved into the shared material library (`WHEEL_FINISHES`,
   `metal`, `coated`, `capabilities`); the production wheel builds every metal, gasket,

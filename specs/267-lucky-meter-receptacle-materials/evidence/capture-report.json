@@ -1,0 +1,105 @@
+{
+  "webgl": {
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "renderer": "WebKit WebGL"
+  },
+  "canvas": {
+    "width": 1406,
+    "height": 878
+  },
+  "captures": [
+    {
+      "name": "high-spout-vessel",
+      "file": "specs/267-lucky-meter-receptacle-materials/evidence/high-spout-vessel.png",
+      "state": {
+        "sceneId": "lucky-meter-instrument",
+        "tier": "high",
+        "time": 4.6,
+        "capture": {
+          "ok": true,
+          "filename": "creative-workbench-lucky-meter-instrument-high-t4.60-seed218.png",
+          "width": 1406,
+          "height": 878,
+          "bytes": 630912,
+          "reason": null
+        }
+      },
+      "result": {
+        "width": 1406,
+        "height": 878,
+        "bytes": 630912
+      },
+      "bytes": 630910
+    },
+    {
+      "name": "high-pour",
+      "file": "specs/267-lucky-meter-receptacle-materials/evidence/high-pour.png",
+      "state": {
+        "sceneId": "lucky-meter-instrument",
+        "tier": "high",
+        "time": 2.9,
+        "capture": {
+          "ok": true,
+          "filename": "creative-workbench-lucky-meter-instrument-high-t2.90-seed218.png",
+          "width": 1406,
+          "height": 878,
+          "bytes": 636774,
+          "reason": null
+        }
+      },
+      "result": {
+        "width": 1406,
+        "height": 878,
+        "bytes": 636774
+      },
+      "bytes": 636773
+    },
+    {
+      "name": "constrained-spout-vessel",
+      "file": "specs/267-lucky-meter-receptacle-materials/evidence/constrained-spout-vessel.png",
+      "state": {
+        "sceneId": "lucky-meter-instrument",
+        "tier": "constrained",
+        "time": 4.6,
+        "capture": {
+          "ok": true,
+          "filename": "creative-workbench-lucky-meter-instrument-constrained-t4.60-seed218.png",
+          "width": 1406,
+          "height": 878,
+          "bytes": 563856,
+          "reason": null
+        }
+      },
+      "result": {
+        "width": 1406,
+        "height": 878,
+        "bytes": 563856
+      },
+      "bytes": 563856
+    },
+    {
+      "name": "constrained-pour",
+      "file": "specs/267-lucky-meter-receptacle-materials/evidence/constrained-pour.png",
+      "state": {
+        "sceneId": "lucky-meter-instrument",
+        "tier": "constrained",
+        "time": 2.9,
+        "capture": {
+          "ok": true,
+          "filename": "creative-workbench-lucky-meter-instrument-constrained-t2.90-seed218.png",
+          "width": 1406,
+          "height": 878,
+          "bytes": 566055,
+          "reason": null
+        }
+      },
+      "result": {
+        "width": 1406,
+        "height": 878,
+        "bytes": 566055
+      },
+      "bytes": 566055
+    }
+  ],
+  "errors": []
+}
