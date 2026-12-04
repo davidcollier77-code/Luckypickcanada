@@ -25,14 +25,18 @@ import { createMaterialLibrary, WHEEL_FINISHES } from '../graphics/materials.js'
 
 const DEG2RAD = Math.PI / 180;
 
-/** The housing's revolved cross-section: the production wheel's own profile. */
-const HOUSING_PROFILE = Object.freeze([
+/**
+ * The housing's revolved cross-section: the production wheel's own profile.
+ * The lip is read from the shared layout, so tuning `meter-layout.js` moves the
+ * replica with production instead of leaving the two to drift apart.
+ */
+export const HOUSING_PROFILE = Object.freeze([
   [0.966, 0.2],
   [1.012, 0.218],
   [1.058, 0.198],
   [1.088, 0.152],
   [1.106, 0.088],
-  [1.116, 0.0],
+  [METER_LAYOUT.wheel.lipRadius, 0.0],
   [1.104, -0.096],
   [1.076, -0.16],
   [1.03, -0.2],
@@ -124,26 +128,6 @@ function wedgeShape(THREE, { inner, outer, halfAngle }) {
   shape.moveTo(corners[0][0], corners[0][1]);
   for (const [x, y] of corners.slice(1)) shape.lineTo(x, y);
   shape.closePath();
-  return shape;
-}
-
-/** A wedge with a matching opening, so a frame reads as a real ring. */
-function ringWedgeShape(THREE, { inner, outer, halfAngle, inset }) {
-  const shape = wedgeShape(THREE, { inner, outer, halfAngle });
-  const hole = new THREE.Path();
-  const points = [
-    [Math.sin(-halfAngle) * (inner + inset), Math.cos(-halfAngle) * (inner + inset)],
-    [Math.sin(-halfAngle * 0.9) * (outer - inset), Math.cos(-halfAngle * 0.9) * (outer - inset)],
-    [Math.sin(halfAngle * 0.9) * (outer - inset), Math.cos(halfAngle * 0.9) * (outer - inset)],
-    [Math.sin(halfAngle) * (inner + inset), Math.cos(halfAngle) * (inner + inset)],
-  ];
-  // A hole must wind opposite to its outline, or the triangulator treats the
-  // frame as solid gold and covers the chamber it is meant to open.
-  const wound = [...points].reverse();
-  hole.moveTo(wound[0][0], wound[0][1]);
-  for (const [x, y] of wound.slice(1)) hole.lineTo(x, y);
-  hole.closePath();
-  shape.holes.push(hole);
   return shape;
 }
 

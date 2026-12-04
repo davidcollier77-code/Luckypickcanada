@@ -623,7 +623,9 @@ function createFillMaterial(THREE, colourHex, detail = 'full') {
       // own point light), one for the back-lit glass compartments.
       uGlow: { value: 0 },
       // Suspended micro-bubbles and a bright cut edge, both compartment-only.
-      uBubbles: { value: 0 },
+      // The reduced program declares no bubbles, so the entry is not created
+      // there at all rather than left unbound in the uniforms map.
+      ...(reduced ? {} : { uBubbles: { value: 0 } }),
       uSurface: { value: 0 },
       uTime: { value: 0 },
     },
@@ -1916,8 +1918,9 @@ export async function createLuckyMeterScene({
     // Internal illumination, suspended bubbles and the liquid line. The face is
     // never clipped: the whole cell is filled and the level is drawn as a line.
     fillMaterial.uniforms.uGlow.value = 1;
-    // Bubbles are hashed per fragment, so the constrained tier keeps them off.
-    fillMaterial.uniforms.uBubbles.value = constrained ? 0 : 0.45;
+    // Bubbles are hashed per fragment, so the reduced program has no entry to
+    // write: it never declared one.
+    if (chamberShading !== 'reduced') fillMaterial.uniforms.uBubbles.value = 0.45;
     fillMaterial.uniforms.uSurface.value = 1;
     fillMaterial.uniforms.uLevel.value = CHAMBER_LIQUID_LEVEL;
     fillMaterial.uniforms.uClip.value = 0;

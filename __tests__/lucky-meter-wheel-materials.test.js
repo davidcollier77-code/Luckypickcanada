@@ -9,12 +9,13 @@ import {
   createMaterialLibrary,
 } from '../app/lib/graphics/materials.js';
 import { createLuckyMeterScene } from '../app/lib/lucky-meter/meter-scene.js';
-import { CHAMBER_COUNT } from '../app/lib/lucky-meter/meter-layout.js';
+import { CHAMBER_COUNT, METER_LAYOUT } from '../app/lib/lucky-meter/meter-layout.js';
 import {
   SEASONS,
   getPaletteForSeasonKey,
 } from '../app/lib/lucky-meter/sparks-and-seasonal-colours.js';
 import {
+  HOUSING_PROFILE,
   WHEEL_STUDY_IDS,
   resolveWheelPalette,
   studyFinish,
@@ -304,8 +305,18 @@ describe('the production wheel and its tier contract', () => {
       expect(constrainedFill.material.fragmentShader).not.toContain(path);
     }
 
+    // A uniform the reduced program does not declare is not created either, so
+    // no frame writes an entry Three.js cannot bind.
+    expect(constrainedFill.material.uniforms).not.toHaveProperty('uBubbles');
+    expect(constrainedGlass.material.uniforms).not.toHaveProperty('uBubbles');
+
     // The palette is still the wheel's hero at this tier.
     expect(constrainedFill.material.uniforms.uColor.value).toBeInstanceOf(THREE.Color);
+  });
+
+  it('builds the replica housing lip from the shared layout', () => {
+    const lip = HOUSING_PROFILE.reduce((widest, [radius]) => Math.max(widest, radius), 0);
+    expect(lip).toBe(METER_LAYOUT.wheel.lipRadius);
   });
 
   it('keeps the full cell shader on the balanced and high tiers', async () => {
@@ -316,6 +327,8 @@ describe('the production wheel and its tier contract', () => {
       expect(glass.material.fragmentShader).not.toContain('LUCKY_METER_REDUCED_DETAIL');
       expect(glass.material.fragmentShader).toContain('refract(');
       expect(fill.material.fragmentShader).toContain('hash21(');
+      // The full program declares the bubbles, so the entry exists and is live.
+      expect(fill.material.uniforms.uBubbles.value).toBe(0.45);
     }
   });
 

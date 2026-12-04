@@ -80,7 +80,7 @@ All captures show the twelve chambers in palette order clockwise from 12 o'clock
 
 ## Automated verification actually run
 
-- `pnpm run test` — **127 files, 1,544 tests passed** (the previous phase recorded 126 and
+- `pnpm run test` — **127 files, 1,545 tests passed** (the previous phase recorded 126 and
   1,529; the added file is `__tests__/lucky-meter-wheel-materials.test.js`).
 - `pnpm exec tsc --noEmit` — clean.
 - `SPEC_KIT_BASE_REF=origin/main-live ./freebuff-verify.sh --pre-submit` — passed. The
@@ -101,7 +101,9 @@ The 48-colour checks and the tier/shader checks are in
 48 colours are driven through the production scene's fill **and** glass uniforms at the
 high and constrained tiers, and the constrained tier is inspected for material class,
 absent clear-coat/transmission keys and a fragment source that lacks `refract(`, `hash21(`
-and the twinkle path.
+and the twinkle path. The tier is also checked on the runtime contract: the reduced
+program declares no `uBubbles`, so the material's uniforms map must have no such entry,
+and the full program at both upper tiers must carry it live.
 
 ## Limitations
 
