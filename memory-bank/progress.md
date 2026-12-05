@@ -20,9 +20,13 @@ This file records durable project milestones and decisions, not a chronological 
   four live sliders. The preview has no canvas, surface, builder or capture, hides the clock and
   Play/Pause, keeps the cue control and returns `preview-scene` from `capture()`; the dev gate and the
   reduced-motion/resting behaviour are unchanged.
-- Focused 91 tests, the full 1,586-test suite, TypeScript and the pre-submission gate pass. The
-  production build measures 445.79 MiB, strictly below 495 MiB. Playwright/Visual QA and the
+- Focused 119 tests, the full 1,588-test suite, TypeScript and the pre-submission gate pass. The
+  production build measures 445.67 MiB, strictly below 495 MiB. Playwright/Visual QA and the
   PR-triggered checks remain CI work; no screenshot was inspected.
+- The first push's automated reviews (Amazon Q Developer: no blocking defects; Pullfrog: approved with
+  two P2 findings) were verified. Both valid findings were repaired: the preview now promotes the
+  finale to `written` so the flourish renders and the loop stops, and the workbench imports the scene
+  module's own tuning bands, default and normaliser instead of keeping a copy.
 
 ## 2026-12-05 — The sky answers (Spec 270)
 

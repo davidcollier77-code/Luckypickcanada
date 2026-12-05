@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -264,5 +266,28 @@ describe('scene builders', () => {
     await expect(
       buildWorkbenchScene({ scene, surface: { kind: 'webgl' } }),
     ).resolves.toBeNull();
+  });
+});
+
+describe('workbench finale preview', () => {
+  const readSource = (path) => readFileSync(resolve(process.cwd(), path), 'utf8');
+  const workbench = readSource('components/graphics/CreativeWorkbench.jsx');
+
+  it('promotes the mounted finale to written so it can close itself', () => {
+    // The visitor page promotes the Spark when the writer finishes; a fixed
+    // \u201cwriting\u201d prop would leave the flourish unrendered and the scene loop
+    // running for as long as the sandbox is open.
+    expect(workbench).toContain('state={previewState}');
+    expect(workbench).toContain("setPreviewState('written')");
+    expect(workbench).toContain("setPreviewState('writing')");
+    expect(workbench).not.toContain('handlePreviewComplete = useCallback(() => {}, [])');
+  });
+
+  it('tunes with the scene module\u2019s own bands instead of a second copy', () => {
+    expect(workbench).toContain('SKY_AUDIO_TUNING_BANDS as SKY_TUNING_BANDS');
+    expect(workbench).toContain('SKY_AUDIO_TUNING_DEFAULT as DEFAULT_SKY_TUNING');
+    expect(workbench).toContain('normalizeTuning as normalizeSkyTuning');
+    expect(workbench).not.toContain('function normalizeSkyTuning');
+    expect(workbench).not.toContain("const SKY_TUNING_BANDS = ['level'");
   });
 });

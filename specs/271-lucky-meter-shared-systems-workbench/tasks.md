@@ -95,6 +95,9 @@ four sliders and the refused capture; switch scenes and assert the canvas return
 - [ ] T018 Run `SPEC_KIT_BASE_REF=e3c6ada0 ./freebuff-verify.sh --pre-submit`.
 - [ ] T019 Run `pnpm build` and measure the combined `.next` + `public` strictly below 495 MiB.
 - [ ] T020 Update the Memory Bank and record the verification evidence.
+- [x] T022 Address the automated review findings: promote the preview finale to `written` and import
+      the scene module's own tuning bands/default/normaliser; re-run every check and update the
+      evidence.
 - [ ] T021 Prepare the PR against `main` (after the merged #2126) with the complete description, exact
       paths and per-file purposes.
 

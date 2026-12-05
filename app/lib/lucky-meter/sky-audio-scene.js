@@ -66,7 +66,7 @@ function clamp01(value) {
  * @param {{ level?: number, bass?: number, highs?: number, transient?: number }} [base]
  * @returns {{ level: number, bass: number, highs: number, transient: number }}
  */
-function normalizeTuning(patch, base = SKY_AUDIO_TUNING_DEFAULT) {
+export function normalizeTuning(patch, base = SKY_AUDIO_TUNING_DEFAULT) {
   const next = { ...base };
   if (patch && typeof patch === 'object') {
     for (const band of SKY_AUDIO_TUNING_BANDS) {

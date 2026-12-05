@@ -71,7 +71,7 @@ protected file; reduced motion and resting state preserved; one frame loop and o
 | `app/lib/lucky-meter/sky-audio-scene.js` | Add the tuning bands, normaliser, `tuning` argument and `setTuning`. |
 | `components/LuckyMeterSkyWriting.tsx` | Add `audioTuning`, the scene ref and the tuning effect. |
 | `components/graphics/CreativeWorkbench.jsx` | Mount the real finale for a preview scene, add four sliders, `setAudioTuning`, the capture guard and the `getState()` field. |
-| `__tests__/graphics-creative-workbench.test.js` | Accept the `dom` renderer and assert the finale descriptor. |
+| `__tests__/graphics-creative-workbench.test.js` | Accept the `dom` renderer, assert the finale descriptor and guard the preview's completion and shared tuning. |
 | `__tests__/lucky-meter-sky-audio-scene.test.js` | Tuning scaling/clamping and a live patch without restart. |
 | `__tests__/lucky-meter-sky-writing.test.jsx` | The tuning prop threads through without restarting. |
 | `__tests__/playwright-smart-scheduling.test.js` | The finale rule selects the four specs and requires the cinematic suite. |
@@ -114,9 +114,11 @@ The catalogue gains one descriptor: id `sky-answers`, `preview: 'sky-writing'`, 
 preview, the page marks itself ready, clears the surface, builder and capture refs and renders the real
 `LuckyMeterSkyWriting` in the existing stage frame with `state="writing"`, the live tuning, compact
 layout and the reduced-motion state. The state normaliser, plan resolver and stage presets are unchanged;
-other scenes keep the exact canvas path. `setAudioTuning(patch)` clamps and stores the four bands, and
-the sliders call it. The capture returns `preview-scene` without a canvas. The page's existing
-development gate is untouched.
+other scenes keep the exact canvas path. `setAudioTuning(patch)` clamps and stores the four bands
+through the scene module's own normaliser, and the sliders call it. The preview tracks the finale's
+`writing`/`written` state and promotes it when the writer finishes, so the closing flourish renders and
+the scene loop stops exactly as it does for a visitor. The capture returns `preview-scene` without a
+canvas. The page's existing development gate is untouched.
 
 ## Risks
 

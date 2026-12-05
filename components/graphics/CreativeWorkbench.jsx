@@ -54,21 +54,16 @@ import {
   workbenchHtml5CueSource,
 } from '../../app/lib/graphics/workbench.js';
 import { SPARKS_BY_ID } from '../../app/lib/lucky-meter/sparks-and-seasonal-colours.js';
+import {
+  normalizeTuning as normalizeSkyTuning,
+  SKY_AUDIO_TUNING_BANDS as SKY_TUNING_BANDS,
+  SKY_AUDIO_TUNING_DEFAULT as DEFAULT_SKY_TUNING,
+} from '../../app/lib/lucky-meter/sky-audio-scene.js';
 
 // The preview's sentence is an existing Little Spark, not new copy: the sandbox
-// writes the same line the visitor can receive.
+// writes the same line the visitor can receive. Its tuning bands and clamp come
+// from the scene module itself, so a band added there gets a slider here.
 const PREVIEW_MESSAGE = SPARKS_BY_ID.get('spark-01')?.message ?? '';
-const SKY_TUNING_BANDS = ['level', 'bass', 'highs', 'transient'];
-const DEFAULT_SKY_TUNING = { level: 1, bass: 1, highs: 1, transient: 1 };
-
-function normalizeSkyTuning(patch, base = DEFAULT_SKY_TUNING) {
-  const next = { ...base };
-  for (const band of SKY_TUNING_BANDS) {
-    const value = patch?.[band];
-    if (Number.isFinite(value)) next[band] = Math.min(1, Math.max(0, value));
-  }
-  return next;
-}
 
 function round(value) {
   return Math.round((Number(value) || 0) * 1000) / 1000;
@@ -110,6 +105,11 @@ export default function CreativeWorkbench() {
   // through the scene's own `setTuning`, so a slider never restarts the loop.
   const [audioTuning, setAudioTuningState] = useState(DEFAULT_SKY_TUNING);
   const audioTuningRef = useRef(DEFAULT_SKY_TUNING);
+  // The preview promotes its own finale state, exactly as the visitor page
+  // promotes the Spark when the writer finishes a line: only then can the
+  // closing flourish render and the scene loop stop.
+  const [previewState, setPreviewState] = useState('writing');
+  const handlePreviewComplete = useCallback(() => setPreviewState('written'), []);
 
   const [status, setStatus] = useState({
     surface: 'building',
@@ -140,7 +140,12 @@ export default function CreativeWorkbench() {
   const scene = getWorkbenchScene(state.sceneId) ?? WORKBENCH_SCENES[0];
   const stagePreset = resolveWorkbenchStage(scene, stageId);
   const isPreviewScene = scene.preview === 'sky-writing';
-  const handlePreviewComplete = useCallback(() => {}, []);
+
+  useEffect(() => {
+    // A new scene or a motion change starts the preview again from its waiting
+    // line; the animation frame loop is keyed to the state it promotes.
+    setPreviewState('writing');
+  }, [state.sceneId, state.reducedMotion]);
   // Resolve after mount, never during render: the capability probes answer
   // differently on the server (no WebGL, no audio) than in the browser, and a
   // plan rendered from the server's answer would hydrate a different tree.
@@ -763,7 +768,7 @@ export default function CreativeWorkbench() {
               <div className="absolute inset-0 flex items-center justify-center px-4">
                 <LuckyMeterSkyWriting
                   message={PREVIEW_MESSAGE}
-                  state="writing"
+                  state={previewState}
                   reducedMotion={state.reducedMotion}
                   isCompact
                   audioTuning={audioTuning}
