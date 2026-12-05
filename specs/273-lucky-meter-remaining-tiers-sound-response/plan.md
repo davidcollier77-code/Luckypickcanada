@@ -2,9 +2,9 @@
 
 ## Base
 
-**Base**: the Spec 272 branch at `c28f550f8e59a2f7f7806eb32ba2c643ddaf4fe1` (PR 2 of the
-approved three-PR plan). Spec 273 stacks on PR 2 and targets that branch; `main`, the merged
-Spec 270 and PR 1, and PR 2 are not rewritten.
+**Base**: the Spec 272 branch at `ffaa4447` (PR 2 of the approved three-PR plan). Spec 273
+stacks on PR 2 and targets that branch; `main`, the merged Spec 270 and PR 1, and PR 2 are not
+rewritten.
 
 ## Approach
 
@@ -18,10 +18,13 @@ Spec 270 and PR 1, and PR 2 are not rewritten.
    - the cells, selected chamber and crystal through `tuned()`;
    - the motes' sparkle addition;
    - the light rig's level and transient pulse strength.
+5. Bind the cells and crystal from the authored `1`, so silence never dims the resting
+   artwork; the positive response still scales per tier.
 5. Leave the six bindings, the shared normaliser, the identity default and the
    disposal path untouched.
-6. Extend the focused suite: every 3D tier binds six systems, and the balanced
-   deviation is smaller than high while constrained is smaller than balanced.
+6. Extend the focused suite: every 3D tier binds six systems, silent frames keep the
+   authored values, the balanced deviation is smaller than high and the constrained
+   deviation is smaller than balanced.
 
 ## Risks and mitigations
 

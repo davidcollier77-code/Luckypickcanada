@@ -31,10 +31,12 @@ or CSS-fallback-only substitute is introduced.
 
 ### US3 — The high tier is unchanged
 
-The high tier keeps the exact response Spec 272 established: the tier scale is
-`1` there, so the cells, selected chamber, crystal, motes and rig behave exactly
-as before. The Workbench tuning still scales the live preview, and the visitor
-route still passes no tuning and gets the identity response.
+The high tier keeps Spec 272's exact tier scale and positive sound response:
+the scale is `1` there, so the cells, selected chamber, crystal, motes and rig
+respond exactly as before while a cue plays. A silent envelope now resolves to
+the authored value on every tier, so attaching the analyser never dims the
+resting meter. The Workbench tuning still scales the live preview, and the
+visitor route still passes no tuning and gets the identity response.
 
 ## Behaviour
 
@@ -49,6 +51,9 @@ route still passes no tuning and gets the identity response.
 - A per-tier scale is applied to every multiplicative deviation:
   `high = 1`, `balanced = 0.82`, `constrained = 0.62`. Identity `1` is exactly
   the production response; `0` would leave the authored value.
+- Silence maps to the authored multiplier: the cells and crystal start at `1`
+  and only lift while the mix is audible, so analysis cannot dim the resting
+  artwork.
 - The constrained tier's material and shader reductions are preserved; the
   scale only changes how far each response travels, never the scene graph.
 - Live tuning, the clamped shared normaliser, the identity default, disposal and
@@ -66,8 +71,10 @@ route still passes no tuning and gets the identity response.
 
 1. A balanced and a constrained scene both request `reactiveAudio` and register
    six bindings.
-2. With no reactive surface, every tier renders the authored values exactly.
+2. With no reactive surface, or with an attached but silent envelope, every
+   tier renders the authored values exactly.
 3. With the same envelope, the balanced deviation is smaller than high and the
    constrained deviation is smaller than balanced; all are greater than zero.
 4. Disposal releases every binding exactly once on every tier.
-5. High-tier behaviour and the Workbench preview are unchanged.
+5. The high tier's scale and positive response are unchanged; silent frames keep
+   the authored value on every tier, and the Workbench preview is unchanged.

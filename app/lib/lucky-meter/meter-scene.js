@@ -3325,9 +3325,11 @@ export async function createLuckyMeterScene({
   if (audio) {
     const { reactive } = surface;
     audio.unbind.push(
+      // Silence stays the authored 1, so attaching the analyser never dims
+      // the resting meter; the sound only lifts it from there.
       reactive.bindValue(audio.cells, 'glow', {
         band: 'level',
-        min: 0.72,
+        min: 1,
         max: 1.32,
         smoothing: 0.3,
       }),
@@ -3337,9 +3339,11 @@ export async function createLuckyMeterScene({
         max: 1.18,
         smoothing: 0.26,
       }),
+      // The crystal keeps its authored brightness while the mix is silent;
+      // the level only lifts it while a cue is playing.
       reactive.bindValue(audio.vessel, 'glow', {
         band: 'level',
-        min: 0.82,
+        min: 1,
         max: 1.24,
         smoothing: 0.34,
       }),

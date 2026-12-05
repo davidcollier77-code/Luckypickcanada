@@ -187,7 +187,7 @@ export default function CreativeWorkbench() {
     const palette = getPaletteForDate();
     setStageReading({
       palette,
-      seasonName: getSeasonForDate()?.name ?? '',
+      seasonName: getSeasonForDate(new Date())?.name ?? '',
       colourId: palette[STAGE_READING_INDEX]?.id ?? null,
     });
   }, []);
@@ -487,11 +487,14 @@ export default function CreativeWorkbench() {
       };
       sound.once?.('end', finish, playId);
       // A cue that never reports its end still releases the stage; the bound is
-      // a guard, not a second timer for the sound.
+      // a guard, not a second timer for the sound. Howler reports a duration of
+      // 0 until the file has loaded, so a zero or unknown duration keeps the
+      // 12 s cap instead of collapsing to the 2 s floor and sleeping mid-cue.
       const seconds = Number(sound.duration?.());
+      const knownSeconds = Number.isFinite(seconds) && seconds > 0;
       audition.timer = window.setTimeout(
         finish,
-        Math.min(12, Math.max(2, (Number.isFinite(seconds) ? seconds : 6) + 0.5)) * 1000,
+        (knownSeconds ? Math.min(12, seconds + 0.5) : 12) * 1000,
       );
 
       // A paused scene would never advance the envelope, so resume and ask for

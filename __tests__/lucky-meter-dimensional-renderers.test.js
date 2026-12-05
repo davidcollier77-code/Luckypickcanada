@@ -866,6 +866,29 @@ describe('Lucky Meter high-tier sound response', () => {
     expect(crystalBrightness()).toBeCloseTo(1.08, 6);
   });
 
+  it('keeps the authored brightness when an attached envelope is silent', async () => {
+    for (const quality of [HIGH_QUALITY, BALANCED_QUALITY, CONSTRAINED_QUALITY]) {
+      // Each tier gets its own stage, so its named objects belong to the scene
+      // under test rather than to a previously built one.
+      surface.stage = makeStage();
+      const rig = makeReactive();
+      surface.reactive = rig.reactive;
+      const scene = await createScene({ quality });
+      scene.setState({ colourIndex: 0, phase: 'revealed', drain: 1, vesselFill: 1 });
+
+      pump(rig, 0);
+      callbacks.onFrame({ elapsed: 0.016 });
+
+      // An analyser that attaches before the first cue must not dim the
+      // resting artwork; the authored values still describe silence.
+      expect(glow('chamber-liquid-1')).toBeCloseTo(1, 6);
+      expect(crystalBrightness()).toBeCloseTo(1.08, 6);
+
+      scene.dispose();
+      surface.reactive = null;
+    }
+  });
+
   it('lifts the cells, the selected chamber and the crystal with the envelope', async () => {
     const rig = makeReactive();
     surface.reactive = rig.reactive;
