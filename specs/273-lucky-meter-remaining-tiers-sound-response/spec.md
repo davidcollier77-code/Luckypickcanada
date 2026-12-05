@@ -29,14 +29,16 @@ existing material and shader reductions. The meter answers the sound with smalle
 deviations than balanced, and no new scene node, second analyser, second renderer
 or CSS-fallback-only substitute is introduced.
 
-### US3 — The high tier is unchanged
+### US3 — The high tier keeps its scale and peaks
 
-The high tier keeps Spec 272's exact tier scale and positive sound response:
-the scale is `1` there, so the cells, selected chamber, crystal, motes and rig
-respond exactly as before while a cue plays. A silent envelope now resolves to
-the authored value on every tier, so attaching the analyser never dims the
-resting meter. The Workbench tuning still scales the live preview, and the
-visitor route still passes no tuning and gets the identity response.
+The high tier keeps Spec 272's exact tier scale and peak brightness: the scale
+is `1` there, so the cells, selected chamber, crystal, motes and rig reach the
+same peaks while a cue plays. A silent envelope now resolves to the authored
+value on every tier, so attaching the analyser never dims the resting meter;
+because the silence floor is now `1` rather than Spec 272's `0.72`/`0.82`, the
+positive response below each peak is lifted by the revised mapping. The
+Workbench tuning still scales the live preview, and the visitor route still
+passes no tuning and gets the identity response.
 
 ## Behaviour
 
@@ -76,5 +78,6 @@ visitor route still passes no tuning and gets the identity response.
 3. With the same envelope, the balanced deviation is smaller than high and the
    constrained deviation is smaller than balanced; all are greater than zero.
 4. Disposal releases every binding exactly once on every tier.
-5. The high tier's scale and positive response are unchanged; silent frames keep
-   the authored value on every tier, and the Workbench preview is unchanged.
+5. The high tier's scale and peak brightness are unchanged; silent frames keep
+   the authored value on every tier, its positive response below each peak
+   follows the revised silence mapping, and the Workbench preview is unchanged.
