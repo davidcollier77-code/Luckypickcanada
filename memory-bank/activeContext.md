@@ -187,3 +187,18 @@ build's browser platform-font measurement, for the reason above.
   verification.
 - Next: hand off the regular, non-draft PR 2 against `main` after reviewing the consolidated report.
   Do not merge or approve any PR on the owner's behalf.
+
+## Current work — Spec 273, PR 3 of the approved three
+
+- Branch `freebuff/de975cee3a5a1fa1a3a9d487-spec-273` is based on the Spec 272 head `c28f550f`;
+  it targets the Spec 272 branch and does not rewrite the merged work, PR 1 or PR 2.
+- Every 3D tier now requests the same `reactiveAudio` plan and reuses PR 2's six bindings. One
+  frozen `REACTIVE_TIER_SCALE` scales every multiplicative deviation: high stays exactly `1`,
+  balanced is `0.82` and constrained `0.62`, so balanced keeps a fuller response and constrained a
+  smaller, cheaper one. The constrained tier's material and shader reductions are untouched, and no
+  node, loop, material, analyser or shader work is added.
+- The identity default, the clamped shared normaliser, the Workbench tuning and disposal are
+  unchanged from PR 2.
+- Next: run the focused suites, TypeScript, the gate, the full suite and the build, then hand off
+  the regular, non-draft PR 3 against the Spec 272 branch. Do not merge or approve any PR on the
+  owner's behalf.

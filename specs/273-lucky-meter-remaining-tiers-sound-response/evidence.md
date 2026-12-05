@@ -1,0 +1,27 @@
+# Spec 273 evidence
+
+## Base
+
+**Base**: the Spec 272 branch at `c28f550f8e59a2f7f7806eb32ba2c643ddaf4fe1` (PR 2 of the approved
+three-PR plan). Spec 273 stacks on PR 2 and targets it; the merged Spec 270, PR 1 and PR 2 are not
+rewritten.
+
+## Change set
+
+- `app/lib/lucky-meter/meter-scene.js`: the frozen per-tier scale, the scale-aware `tuned`, the
+  gate change and the scaled mote and rig responses.
+- `__tests__/lucky-meter-dimensional-renderers.test.js`: the all-tier binding test and the
+  tier-scaling test.
+- `specs/273-lucky-meter-remaining-tiers-sound-response/*`, `.specify/feature.json` and the Memory
+  Bank.
+
+## Checks
+
+| Check | Result |
+| --- | --- |
+| Focused Vitest suites | PASS — 3 files, 70 tests. |
+| `pnpm exec tsc --noEmit` | PASS — no diagnostics. |
+| `SPEC_KIT_BASE_REF=c28f550f ./freebuff-verify.sh --pre-submit` | PASS — whitespace, the changed Spec Kit artifacts and the Python QA-checker suites pass; one pre-existing `focused-test` advisory in `__tests__/hero.test.js`, outside this diff. |
+| `pnpm run test` | PASS — 130 of 130 test files. |
+| `pnpm build` and size | PASS — `.next` + `public` = 467,630,397 bytes = 445.97 MiB, strictly below 495 MiB. |
+| Browser check of the development route | NOT RUN — no browser was opened; CI Visual QA owns rendered verification. |
