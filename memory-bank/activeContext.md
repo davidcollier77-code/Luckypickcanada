@@ -1,31 +1,38 @@
-# Active Context — The Spark Resumes (Spec 269)
+# Active Context — The Sky Answers (Spec 270)
 
 **Updated:** 2026-12-05
-**Base:** `main` at `2727525a` (squash merge of #2124, "write the Little Spark across a still sky"),
-verified through GitHub as `MERGED` and as the fetched `FETCH_HEAD`. The stale `origin/main`
-(`6ae06342`, #2092) was not used.
-**Task branch:** `freebuff/de975cee3a5a1fa1a3a9d487-spec-269`
-**Spec Kit feature:** `specs/269-lucky-meter-spark-resume`
+**Base:** `main` at `5e90045205807cba04c007304ddada6c7a81e4a4`, the squash merge of PR #2125
+(Spec 269). PR #2125 was handed over and then merged by the owner; Spec 270 follows it and is
+rebased onto that `main` head.
+**Task branch:** `freebuff/de975cee3a5a1fa1a3a9d487-spec-270`
+**Spec Kit feature:** `specs/270-lucky-meter-sky-audio-scene`
 
 ## Current task
+
+Spec 270 gives the written Spark a sky that answers the sound the visitor already hears. One new
+lucky-meter module reuses the existing shared `createAudioReactive` envelope, writes four clamped CSS
+custom properties on the finale and runs at most one animation frame while the Spark is `writing`. Two
+new decorative layers — a star field and a low horizon glow — follow those properties with opacity and
+transform only. No sound, player, analyser, renderer, asset or dependency is added, and the message,
+timings, typography, flourish, storyboard, storage, selection and history remain unchanged.
+
+The approved scope also includes the owner-authorized CSS-variable hooks in the protected
+`app/globals.css`; the exact human-authorization declaration and the owner's
+`/approve-protected-files <digest>` command are required before merge.
+
+## Previous phase
 
 Spec 269 makes the Little Spark survive a refresh: the writing's one wall-clock start is saved, the
 Spark resumes at the exact revealed glyph from that start, an elapsed window completes once, a legacy
 payload restarts once, and the genuine italic face is settled before the first glyph inside the
-existing 1,300 ms start delay. The message, selection, weighting, daily history, 3,800–5,200 ms window,
-audio and CSS are frozen. Audio and the DOM/CSS scene expansion belong to the stacked Spec 270.
+existing 1,300 ms start delay. Its PR #2125 is handed over and remains the base of Spec 270.
 
-## Current task
+## Prior finale foundation
 
-Phase 4 is the grand finale of the whole Lucky Meter refinement: the moment the Crystal Ball's
-GoldenLeaf writes the Little Spark across the night sky. The line itself is the centrepiece — warm
-illuminated italic gold in the loaded display face at the measured composition-safe size, arriving as written ink, in a sky
-that never moves while the sentence is written into it, closed by a drawn gold flourish. The missing
-flourish and the Sky Writing CSS cleanup are supporting work, not the definition.
-
-The thirty Little Sparks, their selection (uniform, excluding only the newest), their one-entry daily
-history, their punctuation weighting and the 3,800–5,200 ms writing window are frozen: the phase only
-consumes them.
+Spec 268 is the grand finale of the Lucky Meter refinement: warm illuminated italic gold writing in the
+loaded display face, a still sky while the sentence is written, a drawn gold flourish and the
+reduced-motion presentation. The thirty Little Sparks, their selection, daily history, punctuation
+weighting and 3,800–5,200 ms window are frozen and only consumed by later phases.
 
 ## Browser verification of the current font (gate, done)
 
@@ -41,6 +48,36 @@ The font fix was therefore limited to requesting the genuine italic cut in `app/
 now registers 24 italic Playfair faces with real woff2 files. The new build's browser measurement could
 not run (workspace loopback unreachable from the automation browser, preview host requires sign-in), and
 `evidence.md` records that limitation.
+
+## Implemented (Spec 270)
+
+- `app/lib/lucky-meter/sky-audio-scene.js` exports the four hook names, a clamped writer/clearer
+  and `createSkyAudioScene`: one idempotent frame loop over the existing shared envelope, with
+  idempotent cancellation, reactive disposal, CSS cleanup and no-throw fallbacks. Reduced motion
+  creates no reactive object and starts no loop; a missing or throwing analyser, a malformed value or
+  an unavailable scheduler leaves the authored resting sky.
+- `LuckyMeterSkyWriting` attaches the scene only while `state === 'writing'` and cleans it up on
+  `written` or unmount. The decorative `__horizon` and `__stars` layers sit behind the sentence and
+  are `aria-hidden`.
+- The protected `app/globals.css` now has the four `0` defaults on `.lucky-sky-writing`, the two
+  absolute and pointer-transparent layer rules, and both layers in the existing reduced-motion block.
+- `__tests__/lucky-meter-sky-audio-scene.test.js` covers clamping/clearing, one-loop and frame
+  cancellation, reduced motion, unavailable/throwing audio and a throwing envelope update. The
+  existing sky-writing suite covers the decorative layers, mount/cleanup while writing, CSS defaults,
+  absolute positioning and reduced-motion coverage.
+
+## Verification (Spec 270)
+
+- Focused scene + finale: 2 files, 24 tests passed.
+- `pnpm exec tsc --noEmit`: clean.
+- `pnpm run test`: 130 files, 1,580 tests passed.
+- `SPEC_KIT_BASE_REF=8fa1a63a ./freebuff-verify.sh --pre-submit`: passed; it reported one
+  `test-quality` advisory finding within its output.
+- `pnpm build`: succeeded; combined `.next` + `public` measured 467,055,504 bytes = 445.42 MiB,
+  strictly below 495 MiB. The build emitted one CSS optimisation warning about a generated
+  `w-[var(<custom-property>)]` utility.
+- Not run locally: Playwright/Visual QA and the PR-triggered checks; they remain CI/PR work, and no
+  screenshot or baselines were inspected.
 
 ## Implemented (Spec 269)
 
@@ -106,8 +143,12 @@ build's browser platform-font measurement, for the reason above.
 
 ## Open handoff
 
-- Spec 269's one regular, non-draft PR is being prepared against `main`, left open and unmerged.
-- Spec 270 (DOM scene and audio) stacks on Spec 269 after this PR is handed over; its approved
-  CSS-variable hooks do not touch `app/globals.css` in this phase.
-- The merged #2124 branch and its history are not rewritten, and the 268 feature artifacts are not
-  touched.
+- PR #2125 was handed over and squash-merged into `main` at `5e900452`; its history is not
+  rewritten. Spec 270 follows it, targets `main`, and is rebased onto that merge.
+- Spec 270 is implemented and locally verified; its regular, non-draft PR is the next handoff step.
+  The PR must carry the exact human-authorization declaration for the approved protected CSS changes,
+  and the owner's `/approve-protected-files <digest>` command remains mandatory before merge.
+- Playwright/Visual QA and all PR-triggered GitHub Actions remain to be observed after PR creation.
+  No screenshot, baseline, CI pass or owner approval is claimed locally.
+- The merged #2124 branch and its history are not rewritten, and the 268/269 feature artifacts are
+  not touched.

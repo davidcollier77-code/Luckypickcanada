@@ -10,6 +10,14 @@ import {
   getSparkWritingMs,
 } from '../app/lib/lucky-meter/storyboard';
 
+const skyScene = vi.hoisted(() => ({
+  start: vi.fn(),
+  stop: vi.fn(),
+}));
+vi.mock('../app/lib/lucky-meter/sky-audio-scene', () => ({
+  createSkyAudioScene: vi.fn(() => skyScene),
+}));
+
 const MESSAGE = 'A small light is enough.';
 const SCHEDULE = getSparkCharacterScheduleMs(MESSAGE);
 
@@ -19,6 +27,7 @@ const fonts = readSource('app/fonts.js');
 
 describe('Lucky Meter sky-writing', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     vi.useFakeTimers();
   });
 
@@ -42,6 +51,25 @@ describe('Lucky Meter sky-writing', () => {
     expect(screen.getByTestId('lucky-spark-waiting')).toHaveTextContent(/gathering/i);
     expect(screen.queryByTestId('lucky-spark-message')).not.toBeInTheDocument();
     expect(screen.queryByTestId('lucky-spark-flourish')).not.toBeInTheDocument();
+  });
+
+  it('mounts the sound-lit scene only while writing and layers it decoratively', () => {
+    const view = render(
+      <LuckyMeterSkyWriting message={MESSAGE} state="writing" onComplete={vi.fn()} />,
+    );
+    const finale = screen.getByTestId('lucky-spark-finale');
+    const stars = finale.querySelector('.lucky-sky-writing__stars');
+    const horizon = finale.querySelector('.lucky-sky-writing__horizon');
+
+    expect(stars).toHaveAttribute('aria-hidden', 'true');
+    expect(horizon).toHaveAttribute('aria-hidden', 'true');
+    expect(skyScene.start).toHaveBeenCalledTimes(1);
+
+    view.rerender(
+      <LuckyMeterSkyWriting message={MESSAGE} state="written" onComplete={vi.fn()} />,
+    );
+    expect(skyScene.stop).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('lucky-spark-message')).toHaveTextContent(MESSAGE);
   });
 
   it('reveals one character at a time with a golden cursor and completes once', () => {
@@ -387,5 +415,36 @@ describe('Lucky Meter sky-writing', () => {
 
   it('loads the genuine italic cut of the display face', () => {
     expect(fonts).toContain("style: ['normal', 'italic']");
+  });
+
+  it('anchors the sound-lit sky behind the line without adding layout', () => {
+    for (const hook of [
+      '--lucky-sky-audio-level: 0;',
+      '--lucky-sky-audio-bass: 0;',
+      '--lucky-sky-audio-highs: 0;',
+      '--lucky-sky-audio-transient: 0;',
+    ]) {
+      expect(css).toContain(hook);
+    }
+
+    const horizonStart = css.indexOf('.lucky-sky-writing__horizon {');
+    expect(horizonStart).toBeGreaterThanOrEqual(0);
+    const horizon = css.slice(horizonStart, css.indexOf('\n}', horizonStart));
+    expect(horizon).toContain('position: absolute');
+    expect(horizon).toContain('pointer-events: none');
+    expect(horizon).toContain('z-index: -1');
+    expect(horizon).toContain('opacity: calc(');
+
+    const starsStart = css.indexOf('.lucky-sky-writing__stars {');
+    expect(starsStart).toBeGreaterThanOrEqual(0);
+    const stars = css.slice(starsStart, css.indexOf('\n}', starsStart));
+    expect(stars).toContain('position: absolute');
+    expect(stars).toContain('pointer-events: none');
+    expect(stars).toContain('background-image:');
+    expect(stars).toContain('animation: luckySkyStarDrift');
+
+    const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(reduced).toContain('.lucky-sky-writing__stars');
+    expect(reduced).toContain('.lucky-sky-writing__horizon');
   });
 });

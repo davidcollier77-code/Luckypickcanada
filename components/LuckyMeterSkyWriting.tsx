@@ -5,6 +5,7 @@ import {
   getSparkCharacterScheduleMs,
   getSparkRevealedCountAt,
 } from '../app/lib/lucky-meter/storyboard';
+import { createSkyAudioScene } from '../app/lib/lucky-meter/sky-audio-scene';
 
 export type SkyWritingState = 'waiting' | 'writing' | 'written';
 
@@ -74,6 +75,7 @@ export default function LuckyMeterSkyWriting({
   );
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
+  const finaleRef = useRef<HTMLElement | null>(null);
 
   /**
    * The words and the spaces between them, each with the index of its first
@@ -155,6 +157,14 @@ export default function LuckyMeterSkyWriting({
     };
   }, [state, reducedMotion, chars, schedule, resumedElapsedMs]);
 
+  useEffect(() => {
+    const element = finaleRef.current;
+    if (!element || state !== 'writing') return undefined;
+    const scene = createSkyAudioScene({ element, reducedMotion });
+    scene.start();
+    return () => scene.stop();
+  }, [state, reducedMotion]);
+
   // Reduced motion shows the finished line at once, so it never shows a
   // writing cursor even while the state is being promoted.
   const isWriting = state === 'writing' && !reducedMotion;
@@ -191,6 +201,7 @@ export default function LuckyMeterSkyWriting({
 
   return (
     <section
+      ref={finaleRef}
       data-testid="lucky-spark-finale"
       data-state={state}
       data-revealed={visibleCount}
@@ -204,6 +215,8 @@ export default function LuckyMeterSkyWriting({
           finale a lit pocket of sky to arrive in. */}
       <span aria-hidden="true" className="lucky-sky-writing__shaft" />
       <span aria-hidden="true" className="lucky-sky-writing__aurora" />
+      <span aria-hidden="true" className="lucky-sky-writing__horizon" />
+      <span aria-hidden="true" className="lucky-sky-writing__stars" />
 
       {isWritten && <span className="sr-only">{message}</span>}
 
