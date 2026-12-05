@@ -1,7 +1,8 @@
 ---
 files:
-  - "app/lib/lucky-meter/*.js"
+  - "app/lib/lucky-meter/meter-scene.js"
   - "app/lib/graphics/materials.js"
+  - "components/LuckyMeterStage.jsx"
 ---
 
 # Lucky Meter: high-only paths must be absent below their tier, not switched off

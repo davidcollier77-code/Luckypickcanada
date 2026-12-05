@@ -6,7 +6,7 @@ files:
   - "app/lib/graphics/workbench-runtime.js"
   - "components/graphics/CreativeWorkbench.jsx"
   - "components/graphics/WorkbenchAudioPanel.jsx"
-  - "components/LuckyMeter*.tsx"
+  - "components/LuckyMeter*"
 ---
 
 # Lucky Meter: one source for every tunable value, shared with the Workbench
