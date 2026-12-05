@@ -77,7 +77,7 @@ mechanism, with the existing forced tier and reduced motion.
 selected with the workbench tier while the prototype descriptor is unchanged.
 
 - [x] T012 [US3] Add the production-stage descriptor with `preview: 'lucky-meter-stage'` and the
-      existing `dom` renderer to the workbench catalogue.
+      `three` renderer with its 3d dimension to the workbench catalogue.
 - [x] T013 [US3] Mount the production stage in the existing stage frame for that descriptor, with the
       forced tier, reduced motion, a palette resolved after mount and the existing four sliders as its
       tuning patch.

@@ -12,7 +12,7 @@ rewrite the merged Spec 270 or PR 1.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Focused scene, stage and workbench suites | `pnpm exec vitest run __tests__/lucky-meter-dimensional-renderers.test.js __tests__/lucky-meter-stage.test.jsx __tests__/graphics-creative-workbench.test.js` | PASS — 3 files, 68 tests |
+| Focused scene, stage and workbench suites | `pnpm exec vitest run __tests__/lucky-meter-dimensional-renderers.test.js __tests__/lucky-meter-stage.test.jsx __tests__/graphics-creative-workbench.test.js` | PASS — 3 files, 71 tests |
 | Standalone TypeScript | `pnpm exec tsc --noEmit` | PASS — no diagnostics |
 | Whitespace | `git diff --check` | PASS — no whitespace errors |
 | Full unit suite | `pnpm run test` | PASS — 130 files, 1,596 tests |
@@ -41,9 +41,9 @@ rewrite the merged Spec 270 or PR 1.
 - Disposal releases all six bindings exactly once and then disposes the shared surface.
 - The production stage forwards an explicit `quality`, an initial `audioTuning` and later patches
   through the live seam, and passes `null` for both on a visitor route.
-- The workbench catalogue exposes the `lucky-meter-stage` descriptor with the `dom` renderer and no
-  capture, keeps the Spec 218 prototype untouched, and the page mounts the real component with its
-  forced tier and tuning.
+- The workbench catalogue exposes the `lucky-meter-stage` descriptor with the `three` renderer and
+  its 3d dimension and no capture, keeps the Spec 218 prototype untouched, and the page mounts the
+  real component with its forced tier and tuning.
 
 ## Deliberate binding choices
 
@@ -63,4 +63,8 @@ envelope.
 
 ## Review repairs
 
-_None recorded yet; automated reviews run after the pull request is opened._
+- The audition backstop no longer treats a cue that has not finished loading as zero-length: a zero
+  or unknown `duration()` keeps the 12 s cap, so the first play of a deferred cue stays awake for
+  the recording instead of letting the settled meter stop mid-cue.
+- The Spec Kit artifacts name the descriptor's real `three` renderer and 3d dimension, and record the
+  current 71 focused tests.
