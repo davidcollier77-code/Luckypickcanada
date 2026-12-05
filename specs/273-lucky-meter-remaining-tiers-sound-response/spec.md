@@ -8,10 +8,10 @@ tiers still render a silent instrument while the rest of the page plays the
 existing cues. This spec extends the same bindings and envelope behaviour to
 those tiers, scaled to each performance budget.
 
-**Follows**: PR #2128 (Spec 272, PR 2 of the approved three-PR plan). That PR is
-based on `main` at `7fc502a2900658f6c71e5b2f4425e25ece4d4586`; Spec 273 stacks
-on it and targets the Spec 272 branch, not `main`. The merged Spec 270, PR 1 and
-PR 2 are not rewritten or altered.
+**Follows**: PR #2128 (Spec 272, PR 2 of the approved three-PR plan), merged into `main` as
+`56ffc52e`. This PR now targets `main`; the merged Spec 270, PR 1 and PR 2 are not rewritten
+or altered. The Spec 272 review repairs are folded into this branch's code instead of changing
+the merged Spec 272 artifacts.
 
 ## User stories
 

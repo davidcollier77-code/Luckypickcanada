@@ -2,9 +2,9 @@
 
 ## Base
 
-**Base**: the Spec 272 branch at `ffaa4447` (PR 2 of the approved three-PR plan). Spec 273
-stacks on PR 2 and targets that branch; `main`, the merged Spec 270 and PR 1, and PR 2 are not
-rewritten.
+**Base**: `main` at `56ffc52e`, the squash merge of Spec 272. This PR now targets `main`; the
+merged Spec 270 and PR 1, and PR 2 are not rewritten. The Spec 272 review repairs are folded
+into this branch's code instead of changing the merged Spec 272 artifacts.
 
 ## Approach
 

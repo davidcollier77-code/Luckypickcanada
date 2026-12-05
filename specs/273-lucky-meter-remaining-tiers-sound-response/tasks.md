@@ -1,7 +1,7 @@
 # Spec 273 tasks
 
-- [x] T001 Verify the branch base is the Spec 272 head `ffaa4447` and create the Spec 273 branch
-      from it; PR 2 and the merged work are not rewritten.
+- [x] T001 Verify the branch base is `main` at the Spec 272 squash merge `56ffc52e` and retarget
+      Spec 273 to it; the merged work is not rewritten.
 - [x] T002 Add the frozen per-tier response scale next to the scene constants.
 - [x] T003 Request `reactiveAudio` whenever the resolved tier has a non-zero scale, and gate the
       bindings on that instead of the high tier alone.
