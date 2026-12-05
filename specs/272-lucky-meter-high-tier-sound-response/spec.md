@@ -161,7 +161,8 @@ behaviour and the workbench route remains development-only.
 **Acceptance Scenarios**:
 
 1. **Given** the workbench catalogue, **When** the meter descriptor is read, **Then** it declares the
-   existing `dom` renderer with a `preview` marker and the forced-tier, seed and stage capabilities.
+   `three` renderer and 3d dimension with a `preview` marker and the forced-tier, seed and stage
+   capabilities.
 2. **Given** that descriptor, **When** the page mounts it, **Then** the production `LuckyMeterStage`
    renders in the existing stage frame with the workbench tier and reduced-motion state.
 3. **Given** that descriptor, **When** capture is requested, **Then** it is refused exactly as the
