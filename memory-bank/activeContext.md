@@ -152,3 +152,19 @@ build's browser platform-font measurement, for the reason above.
   No screenshot, baseline, CI pass or owner approval is claimed locally.
 - The merged #2124 branch and its history are not rewritten, and the 268/269 feature artifacts are
   not touched.
+
+## Current work — Spec 271, PR 1 of the approved three
+
+- Branch `freebuff/de975cee3a5a1fa1a3a9d487-spec-271` is based on `main` at `e3c6ada0`, the merged
+  Spec 270 (PR #2126). PR 1 is implemented and locally verified; it targets `main` and does not
+  rewrite the merged work.
+- PR 1 changed only the `lucky-meter` registry flag, one precise impact-map rule, the live tuning seam
+  in the existing scene module and finale, the development-only workbench preview and their tests. No
+  protected file, route, asset, dependency or production visual changed.
+- The first push's automated reviews were checked. Amazon Q Developer found no blocking defects;
+  Pullfrog approved with two valid P2 findings, and both are repaired: the preview promotes the
+  finale to `written`, and the workbench imports the scene module's own bands, default and
+  normaliser. Every check was re-run afterwards.
+- Next: hand off the regular, non-draft PR 1 with the complete description. PR 2 (the high-tier 3D
+  meter) stacks on this branch after the handoff, and PR 3 (the constrained tier) stacks on PR 2.
+  Do not merge or approve any of them on the owner's behalf.

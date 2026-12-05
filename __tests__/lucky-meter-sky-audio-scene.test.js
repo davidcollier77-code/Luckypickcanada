@@ -136,4 +136,70 @@ describe('Lucky Meter sky audio scene', () => {
     expect(element.style.getPropertyValue(SKY_AUDIO_VARIABLES.highs)).toBe('0.000');
     scene.stop();
   });
+
+  it('scales each property by its tuning before clamping', () => {
+    const element = document.createElement('div');
+
+    expect(
+      writeSkyAudioVariables(
+        element,
+        { level: 0.8, bass: 0.8, highs: 0.8, transient: 0.8 },
+        { level: 0.5, bass: 0.25, highs: 2, transient: -1 },
+      ),
+    ).toBe(true);
+    expect(element.style.getPropertyValue(SKY_AUDIO_VARIABLES.level)).toBe('0.400');
+    expect(element.style.getPropertyValue(SKY_AUDIO_VARIABLES.bass)).toBe('0.200');
+    // A tuning is itself clamped to 0…1, so it can only scale a band down.
+    expect(element.style.getPropertyValue(SKY_AUDIO_VARIABLES.highs)).toBe('0.800');
+    expect(element.style.getPropertyValue(SKY_AUDIO_VARIABLES.transient)).toBe('0.000');
+
+    // An identity tuning is exactly the production response.
+    expect(writeSkyAudioVariables(element, ENVELOPE)).toBe(true);
+    expect(element.style.getPropertyValue(SKY_AUDIO_VARIABLES.level)).toBe('0.500');
+    expect(element.style.getPropertyValue(SKY_AUDIO_VARIABLES.bass)).toBe('0.250');
+  });
+
+  it('applies a live tuning patch without restarting the loop', () => {
+    const element = document.createElement('div');
+    const scheduled = [];
+    const createReactive = vi.fn(() => ({
+      update: () => ({ level: 0.8, bass: 0.8, highs: 0.8, transient: 0.8 }),
+      dispose: vi.fn(),
+    }));
+    const scene = createSkyAudioScene({
+      element,
+      createReactive,
+      scheduleFrame: (callback) => {
+        scheduled.push(callback);
+        return scheduled.length;
+      },
+    });
+
+    scene.start();
+    expect(scheduled).toHaveLength(1);
+
+    expect(scene.setTuning({ level: 0.5 })).toMatchObject({
+      level: 0.5,
+      bass: 1,
+      highs: 1,
+      transient: 1,
+    });
+    expect(scheduled).toHaveLength(1);
+
+    scheduled.shift()(16);
+    expect(element.style.getPropertyValue(SKY_AUDIO_VARIABLES.level)).toBe('0.400');
+    expect(scheduled).toHaveLength(1);
+    expect(createReactive).toHaveBeenCalledTimes(1);
+
+    // Clamping and unknown keys keep a slider or an agent safe.
+    expect(scene.setTuning({ bass: 9, highs: -2, unknown: 0.5 })).toMatchObject({
+      level: 0.5,
+      bass: 1,
+      highs: 0,
+      transient: 1,
+    });
+    scheduled.shift()(16);
+    expect(element.style.getPropertyValue(SKY_AUDIO_VARIABLES.bass)).toBe('0.800');
+    expect(element.style.getPropertyValue(SKY_AUDIO_VARIABLES.highs)).toBe('0.000');
+  });
 });

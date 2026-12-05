@@ -149,6 +149,25 @@ export const WORKBENCH_SCENES = Object.freeze([
       reactiveAudio: true,
     }),
   }),
+  Object.freeze({
+    id: 'sky-answers',
+    label: 'Sky answers the sound',
+    description:
+      'The production finale writing the Little Spark: the stars and horizon follow the existing mix, and four live controls scale its response.',
+    duration: 5,
+    cue: 'segmentOpen',
+    seed: 270,
+    // This scene is the production finale itself, not a second scene or a copy
+    // of its markup. The workbench mounts the real component in its own stage
+    // frame, so what the sandbox shows is what the visitor sees.
+    preview: 'sky-writing',
+    requirements: Object.freeze({
+      renderer: 'dom',
+      dimension: '2d',
+      audio: true,
+      reactiveAudio: true,
+    }),
+  }),
 ]);
 
 /**

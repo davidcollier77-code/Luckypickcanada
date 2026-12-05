@@ -34,6 +34,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import LuckyMeterSkyWriting from '../LuckyMeterSkyWriting';
 import { getPerformanceDiagnostics } from '../../app/lib/adaptive-performance.js';
 import { getHtml5AnalyserCount } from '../../app/lib/graphics/audio-reactivity.js';
 import { createCreativeSurface } from '../../app/lib/graphics/runtime.js';
@@ -52,6 +53,17 @@ import {
   workbenchCaptureName,
   workbenchHtml5CueSource,
 } from '../../app/lib/graphics/workbench.js';
+import { SPARKS_BY_ID } from '../../app/lib/lucky-meter/sparks-and-seasonal-colours.js';
+import {
+  normalizeTuning as normalizeSkyTuning,
+  SKY_AUDIO_TUNING_BANDS as SKY_TUNING_BANDS,
+  SKY_AUDIO_TUNING_DEFAULT as DEFAULT_SKY_TUNING,
+} from '../../app/lib/lucky-meter/sky-audio-scene.js';
+
+// The preview's sentence is an existing Little Spark, not new copy: the sandbox
+// writes the same line the visitor can receive. Its tuning bands and clamp come
+// from the scene module itself, so a band added there gets a slider here.
+const PREVIEW_MESSAGE = SPARKS_BY_ID.get('spark-01')?.message ?? '';
 
 function round(value) {
   return Math.round((Number(value) || 0) * 1000) / 1000;
@@ -89,6 +101,15 @@ export default function CreativeWorkbench() {
   // ref keeps getState() current without re-registering the whole API.
   const [stageId, setStageId] = useState(null);
   const stageIdRef = useRef(null);
+  // Live tuning for the preview scene's four sky properties. It is applied
+  // through the scene's own `setTuning`, so a slider never restarts the loop.
+  const [audioTuning, setAudioTuningState] = useState(DEFAULT_SKY_TUNING);
+  const audioTuningRef = useRef(DEFAULT_SKY_TUNING);
+  // The preview promotes its own finale state, exactly as the visitor page
+  // promotes the Spark when the writer finishes a line: only then can the
+  // closing flourish render and the scene loop stop.
+  const [previewState, setPreviewState] = useState('writing');
+  const handlePreviewComplete = useCallback(() => setPreviewState('written'), []);
 
   const [status, setStatus] = useState({
     surface: 'building',
@@ -118,6 +139,13 @@ export default function CreativeWorkbench() {
 
   const scene = getWorkbenchScene(state.sceneId) ?? WORKBENCH_SCENES[0];
   const stagePreset = resolveWorkbenchStage(scene, stageId);
+  const isPreviewScene = scene.preview === 'sky-writing';
+
+  useEffect(() => {
+    // A new scene or a motion change starts the preview again from its waiting
+    // line; the animation frame loop is keyed to the state it promotes.
+    setPreviewState('writing');
+  }, [state.sceneId, state.reducedMotion]);
   // Resolve after mount, never during render: the capability probes answer
   // differently on the server (no WebGL, no audio) than in the browser, and a
   // plan rendered from the server's answer would hydrate a different tree.
@@ -130,6 +158,19 @@ export default function CreativeWorkbench() {
    * Mount one surface + builder for the selected scene, tier and seed.
    * ------------------------------------------------------------------ */
   useEffect(() => {
+    // The production finale is mounted directly, so this scene has no surface to
+    // build and no scene builder to run: the stage is the real component.
+    const mountScene = getWorkbenchScene(state.sceneId) ?? WORKBENCH_SCENES[0];
+    if (mountScene.preview) {
+      readyRef.current = true;
+      builderRef.current = null;
+      surfaceRef.current = null;
+      captureRef.current = null;
+      statsRef.current = { frames: 0, fps: 0, windowStart: 0 };
+      setStatus({ surface: 'ready', kind: 'dom', cue: null, capture: null, error: null });
+      return undefined;
+    }
+
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
 
@@ -360,6 +401,18 @@ export default function CreativeWorkbench() {
     };
   }, []);
 
+  /**
+   * Scales the preview scene's four sky properties live. It never restarts the
+   * scene: the mounted finale applies the patch through `setTuning` before its
+   * next frame, exactly as a visitor-side change would.
+   */
+  const setAudioTuning = useCallback((patch = {}) => {
+    const next = normalizeSkyTuning(patch, audioTuningRef.current);
+    audioTuningRef.current = next;
+    setAudioTuningState(next);
+    return { audioTuning: { ...next } };
+  }, []);
+
   /* ------------------------------------------------------------------ *
    * Sound: play an existing recording and let the envelope react.
    * ------------------------------------------------------------------ */
@@ -444,6 +497,8 @@ export default function CreativeWorkbench() {
    * Capture.
    * ------------------------------------------------------------------ */
   const capture = useCallback(async () => {
+    const activeScene = getWorkbenchScene(stateRef.current.sceneId);
+    if (activeScene?.preview) return { ok: false, reason: 'preview-scene' };
     const surface = surfaceRef.current;
     const canvas = canvasRef.current;
     if (!surface || !canvas) {
@@ -543,6 +598,7 @@ export default function CreativeWorkbench() {
       time: round(current.time),
       playing: current.playing,
       reducedMotion: current.reducedMotion,
+      audioTuning: { ...audioTuningRef.current },
       study: current.study ?? null,
       palette: current.palette ?? null,
       landing: current.landing ?? null,
@@ -601,6 +657,7 @@ export default function CreativeWorkbench() {
         })),
       getState,
       selectScene,
+      setAudioTuning,
       setStage,
       setTier,
       setSeed,
@@ -643,6 +700,7 @@ export default function CreativeWorkbench() {
     playHtml5Cue,
     readCapture,
     selectScene,
+    setAudioTuning,
     setLanding,
     setPalette,
     setReducedMotion,
@@ -703,14 +761,30 @@ export default function CreativeWorkbench() {
                 : undefined
             }
           >
-            {/* A canvas can only ever hold one context type, so a scene change
-                gets a fresh element rather than a refused 2D context. */}
-            <canvas
-              key={`${state.sceneId}-${stagePreset?.id ?? 'standard'}-${state.tier}-${state.seed}-${state.study ?? 'default'}-${state.reducedMotion ? 'calm' : 'motion'}`}
-              ref={canvasRef}
-              className="h-full w-full"
-              aria-hidden="true"
-            />
+            {isPreviewScene ? (
+              // The production finale itself, mounted in the workbench's stage
+              // frame. There is no canvas and no second scene: the sandbox shows
+              // exactly the component the visitor route renders.
+              <div className="absolute inset-0 flex items-center justify-center px-4">
+                <LuckyMeterSkyWriting
+                  message={PREVIEW_MESSAGE}
+                  state={previewState}
+                  reducedMotion={state.reducedMotion}
+                  isCompact
+                  audioTuning={audioTuning}
+                  onComplete={handlePreviewComplete}
+                />
+              </div>
+            ) : (
+              /* A canvas can only ever hold one context type, so a scene change
+                 gets a fresh element rather than a refused 2D context. */
+              <canvas
+                key={`${state.sceneId}-${stagePreset?.id ?? 'standard'}-${state.tier}-${state.seed}-${state.study ?? 'default'}-${state.reducedMotion ? 'calm' : 'motion'}`}
+                ref={canvasRef}
+                className="h-full w-full"
+                aria-hidden="true"
+              />
+            )}
             {status.surface !== 'ready' ? (
               <p className="absolute inset-x-0 bottom-0 bg-slate-950/80 px-4 py-2 text-xs text-slate-300">
                 {status.surface === 'building'
@@ -857,33 +931,57 @@ export default function CreativeWorkbench() {
               </label>
             </div>
 
-            <div className="mt-4">
-              <label
-                htmlFor="workbench-time"
-                className="text-xs font-medium uppercase tracking-wide text-slate-400"
-              >
-                Scene clock — {state.time.toFixed(2)} s
-              </label>
-              <input
-                id="workbench-time"
-                type="range"
-                min={0}
-                max={scene.duration}
-                step={0.05}
-                value={state.time}
-                onChange={(event) => setTime(Number(event.target.value))}
-                className="mt-2 w-full accent-amber-300"
-              />
-            </div>
+            {isPreviewScene ? (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {SKY_TUNING_BANDS.map((band) => (
+                  <label
+                    key={band}
+                    className="block text-xs font-medium uppercase tracking-wide text-slate-400"
+                  >
+                    {band.charAt(0).toUpperCase() + band.slice(1)} ×{audioTuning[band].toFixed(2)}
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={audioTuning[band]}
+                      onChange={(event) => setAudioTuning({ [band]: Number(event.target.value) })}
+                      className="mt-1 w-full accent-amber-300"
+                    />
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-4">
+                <label
+                  htmlFor="workbench-time"
+                  className="text-xs font-medium uppercase tracking-wide text-slate-400"
+                >
+                  Scene clock — {state.time.toFixed(2)} s
+                </label>
+                <input
+                  id="workbench-time"
+                  type="range"
+                  min={0}
+                  max={scene.duration}
+                  step={0.05}
+                  value={state.time}
+                  onChange={(event) => setTime(Number(event.target.value))}
+                  className="mt-2 w-full accent-amber-300"
+                />
+              </div>
+            )}
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => (state.playing ? pause() : play())}
-                className="rounded-full border border-slate-700 px-3 py-1.5 text-sm text-slate-200 hover:border-slate-500"
-              >
-                {state.playing ? 'Pause' : 'Play'}
-              </button>
+              {isPreviewScene ? null : (
+                <button
+                  type="button"
+                  onClick={() => (state.playing ? pause() : play())}
+                  className="rounded-full border border-slate-700 px-3 py-1.5 text-sm text-slate-200 hover:border-slate-500"
+                >
+                  {state.playing ? 'Pause' : 'Play'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => playCue(scene.cue)}
@@ -891,19 +989,29 @@ export default function CreativeWorkbench() {
               >
                 Play cue “{scene.cue}”
               </button>
-              <button
-                type="button"
-                onClick={handleCapture}
-                className="rounded-full border border-amber-300/70 bg-amber-300/10 px-3 py-1.5 text-sm text-amber-100 hover:bg-amber-300/20"
-              >
-                Capture PNG
-              </button>
+              {isPreviewScene ? null : (
+                <button
+                  type="button"
+                  onClick={handleCapture}
+                  className="rounded-full border border-amber-300/70 bg-amber-300/10 px-3 py-1.5 text-sm text-amber-100 hover:bg-amber-300/20"
+                >
+                  Capture PNG
+                </button>
+              )}
             </div>
 
-            <p className="mt-3 text-xs text-slate-500">
-              The capture button downloads a PNG. WebGL canvases may refuse a direct read-back; use
-              a Playwright screenshot of the stage for those, after <code>setTime()</code>.
-            </p>
+            {isPreviewScene ? (
+              <p className="mt-3 text-xs text-slate-500">
+                The finale is mounted as it is on the visitor route; the four controls scale the
+                sky’s response live. Freeze a composed frame with a Playwright screenshot of the
+                stage; the canvas capture controls do not apply to this DOM scene.
+              </p>
+            ) : (
+              <p className="mt-3 text-xs text-slate-500">
+                The capture button downloads a PNG. WebGL canvases may refuse a direct read-back; use
+                a Playwright screenshot of the stage for those, after <code>setTime()</code>.
+              </p>
+            )}
           </div>
         </section>
 
