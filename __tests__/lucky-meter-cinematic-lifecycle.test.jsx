@@ -155,6 +155,54 @@ describe('Lucky Meter cinematic lifecycle', () => {
     vi.restoreAllMocks();
   });
 
+  it('resumes the Spark from its saved start and finishes it exactly once', () => {
+    const result = createDailyResult({ dateKey: TODAY, random: () => 0.5 });
+    const history = appendResultToHistory(emptyMeterHistory(), result);
+    const sparkTotal = getSparkWritingMs(result.spark.message);
+    const startedAt = Date.now() - Math.floor(sparkTotal * 0.45);
+    saveMeterState({
+      result,
+      history,
+      revealCompleted: true,
+      messageCompleted: true,
+      eventCompleted: true,
+      sparkCompleted: false,
+      sparkStartedAt: startedAt,
+      stageDurationMs: CELEBRATION_MS,
+    });
+
+    render(<DailyResonance />);
+
+    const finale = screen.getByTestId('lucky-spark-finale');
+    const revealed = Number(finale.getAttribute('data-revealed'));
+    expect(revealed).toBeGreaterThan(0);
+    expect(revealed).toBeLessThan(result.spark.message.length);
+    const resumedGlyphs = Array.from(
+      result.spark.message.slice(0, revealed),
+    ).filter((character) => !/\s/.test(character)).length;
+    expect(
+      document.querySelectorAll('.lucky-sky-writing__char[data-resumed="true"]'),
+    ).toHaveLength(resumedGlyphs);
+    expect(readStoredResult().sparkStartedAt).toBe(startedAt);
+
+    // The remaining half of the line finishes, and completion is written once.
+    advance(sparkTotal + 100);
+    expect(readStoredResult().sparkCompleted).toBe(true);
+    expect(readStoredResult().sparkStartedAt).toBeNull();
+    expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute(
+      'data-state',
+      'written',
+    );
+
+    // Completion keeps the already-written prefix inert: the whole line must not
+    // replay its entrance when the Spark is promoted to its finished state.
+    const resumedAfterCompletion = document.querySelectorAll(
+      '.lucky-sky-writing__char[data-resumed="true"]',
+    );
+    expect(resumedAfterCompletion).toHaveLength(resumedGlyphs);
+    expect(resumedAfterCompletion[0].style.animation).toBe('none');
+  });
+
   it('shows the meter, Home and Start in the welcome state without a reading', () => {
     render(<DailyResonance />);
 

@@ -198,6 +198,54 @@ describe('Lucky Meter Local Storage', () => {
     expect(loaded.stageDurationMs).toBe(10_000);
   });
 
+  it('round-trips the Spark start and clears it with the completion', () => {
+    const storage = createMemoryStorage();
+    const result = makeResult();
+    const history = appendResultToHistory(emptyMeterHistory(), result);
+    const startedAt = 1_790_000_000_000;
+
+    saveMeterState(
+      {
+        result,
+        history,
+        revealCompleted: true,
+        messageCompleted: true,
+        eventCompleted: true,
+        sparkCompleted: false,
+        sparkStartedAt: startedAt,
+        stageDurationMs: 10_000,
+      },
+      storage,
+    );
+
+    const payload = JSON.parse(storage.map.get(METER_STORAGE_KEY));
+    expect(payload.sparkStartedAt).toBe(startedAt);
+    expect(loadMeterState(storage).sparkStartedAt).toBe(startedAt);
+
+    saveMeterState(
+      {
+        result,
+        history,
+        revealCompleted: true,
+        messageCompleted: true,
+        eventCompleted: true,
+        sparkCompleted: true,
+        sparkStartedAt: null,
+        stageDurationMs: 10_000,
+      },
+      storage,
+    );
+    expect(loadMeterState(storage).sparkStartedAt).toBeNull();
+
+    // A damaged or absent start is no start; it must never resume the Spark
+    // from a negative elapsed time or a different day.
+    storage.setItem(
+      METER_STORAGE_KEY,
+      JSON.stringify({ ...payload, sparkStartedAt: 'not-a-clock' }),
+    );
+    expect(loadMeterState(storage).sparkStartedAt).toBeNull();
+  });
+
   it('treats missing lifecycle fields as unfinished for backward compatibility', () => {
     const storage = createMemoryStorage();
     const result = makeResult();

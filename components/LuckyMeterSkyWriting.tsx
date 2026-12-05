@@ -1,7 +1,10 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getSparkCharacterScheduleMs } from '../app/lib/lucky-meter/storyboard';
+import {
+  getSparkCharacterScheduleMs,
+  getSparkRevealedCountAt,
+} from '../app/lib/lucky-meter/storyboard';
 
 export type SkyWritingState = 'waiting' | 'writing' | 'written';
 
@@ -26,6 +29,8 @@ interface LuckyMeterSkyWritingProps {
   state: SkyWritingState;
   reducedMotion?: boolean;
   isCompact?: boolean;
+  /** Milliseconds since the saved first glyph, for a refresh mid-writing. */
+  resumedElapsedMs?: number;
   onComplete: () => void;
 }
 
@@ -55,11 +60,18 @@ export default function LuckyMeterSkyWriting({
   state,
   reducedMotion = false,
   isCompact = false,
+  resumedElapsedMs = 0,
   onComplete,
 }: LuckyMeterSkyWritingProps) {
   const chars = useMemo(() => (message ? Array.from(message) : []), [message]);
   const schedule = useMemo(() => getSparkCharacterScheduleMs(message), [message]);
-  const [visibleCount, setVisibleCount] = useState(state === 'written' ? chars.length : 0);
+  const resumedCount = useMemo(
+    () => getSparkRevealedCountAt(schedule, resumedElapsedMs),
+    [schedule, resumedElapsedMs],
+  );
+  const [visibleCount, setVisibleCount] = useState(
+    state === 'written' ? chars.length : resumedCount,
+  );
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
@@ -93,10 +105,20 @@ export default function LuckyMeterSkyWriting({
       return undefined;
     }
 
-    let index = 0;
+    // A refresh resumes from the exact glyph the saved start has reached.
+    // Every already-written glyph is presented immediately with no entrance
+    // animation, so the line never rewrites itself from the beginning.
+    const initial = getSparkRevealedCountAt(schedule, resumedElapsedMs);
+    if (initial >= chars.length) {
+      setVisibleCount(chars.length);
+      onCompleteRef.current();
+      return undefined;
+    }
+
+    let index = initial;
     let cancelled = false;
     let timer = 0;
-    setVisibleCount(0);
+    setVisibleCount(initial);
 
     // Every character is scheduled against one absolute start time instead of
     // the previous timer's completion. A frame that arrives late can therefore
@@ -104,7 +126,11 @@ export default function LuckyMeterSkyWriting({
     // deadlines and catch up immediately, so a busy main thread cannot push the
     // line past the storyboard's 3,800–5,200 ms window. The final deadline is
     // exactly getSparkWritingMs(message), so parent and writer never drift.
-    const startedAt = performance.now();
+    // A resumed writer subtracts the saved elapsed time and anchors the same
+    // absolute schedule at the original, pre-refresh start.
+    const startedAt =
+      performance.now() -
+      Math.max(0, Number.isFinite(resumedElapsedMs) ? resumedElapsedMs : 0);
     const delayUntil = (at: number) => Math.max(0, startedAt + at - performance.now());
 
     const tick = () => {
@@ -119,12 +145,15 @@ export default function LuckyMeterSkyWriting({
       timer = window.setTimeout(tick, delayUntil(at));
     };
 
-    timer = window.setTimeout(tick, delayUntil(schedule[0] ?? 0));
+    // A refresh resumes at the next unseen glyph, not the first glyph. For a
+    // fresh start `index` is 0, so this is still schedule[0].
+    const firstAt = schedule[index] ?? schedule[schedule.length - 1] ?? 0;
+    timer = window.setTimeout(tick, delayUntil(firstAt));
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [state, reducedMotion, chars, schedule]);
+  }, [state, reducedMotion, chars, schedule, resumedElapsedMs]);
 
   // Reduced motion shows the finished line at once, so it never shows a
   // writing cursor even while the state is being promoted.
@@ -140,7 +169,7 @@ export default function LuckyMeterSkyWriting({
    * maple leaves glowed at once and a strict locator found more than one.
    */
   const tipTokenIndex = useMemo(() => {
-    if (!isWriting) return -1;
+    if (!isWriting || visibleCount >= chars.length) return -1;
     let index = -1;
     tokens.forEach((token, tokenIndex) => {
       if (visibleCount > token.start) index = tokenIndex;
@@ -192,7 +221,7 @@ export default function LuckyMeterSkyWriting({
         >
           {/* Before the first glyph is drawn the tip waits at the very start of
               the line, where the writing will begin. */}
-          {isWriting && tipTokenIndex === -1 && tip}
+          {isWriting && visibleCount === 0 && tipTokenIndex === -1 && tip}
 
           {tokens.map((token, tokenIndex) => {
             const revealed = Math.max(
@@ -228,6 +257,16 @@ export default function LuckyMeterSkyWriting({
                       <span
                         className="lucky-sky-writing__char"
                         data-state={index < revealed ? 'revealed' : 'pending'}
+                        data-resumed={
+                          resumedCount > 0 && token.start + index < resumedCount
+                            ? 'true'
+                            : undefined
+                        }
+                        style={
+                          resumedCount > 0 && token.start + index < resumedCount
+                            ? { animation: 'none' }
+                            : undefined
+                        }
                       >
                         {character}
                       </span>

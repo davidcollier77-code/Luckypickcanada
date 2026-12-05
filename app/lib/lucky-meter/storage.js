@@ -41,6 +41,10 @@ export function emptyMeterState() {
     // cinematic but before the sky finished writing resumes the writing instead of
     // skipping it or replaying the completed cinematic.
     sparkCompleted: false,
+    // The Spark's writing has not started, or has finished and been cleared.
+    // A refresh during the writing resumes it from this one saved start
+    // instead of restarting the sentence from its first glyph.
+    sparkStartedAt: null,
     // The tier message has not finished writing and fading. A refresh during
     // the message resumes it before the celebration instead of skipping it.
     messageCompleted: false,
@@ -54,6 +58,18 @@ function normalizeStageDuration(value) {
   if (!Number.isFinite(duration)) return 0;
   if (duration < 1200 || duration > 60000) return 0;
   return Math.round(duration);
+}
+
+/**
+ * Accepts only a real positive clock reading for the Spark's start. Anything
+ * absent, invalid or non-positive is treated as no start, so a damaged payload
+ * can neither skip the writing nor resume it from a negative elapsed time.
+ * A start in the future is clamped to zero elapsed time by the caller.
+ */
+function normalizeSparkStartedAt(value) {
+  const startedAt = Number(value);
+  if (!Number.isFinite(startedAt) || startedAt <= 0) return null;
+  return Math.round(startedAt);
 }
 
 function getBrowserStorage() {
@@ -168,6 +184,9 @@ export function loadMeterState(storage = getBrowserStorage(), options = {}) {
       (parsed.messageCompleted === true ||
         (parsed.messageCompleted === undefined && eventCompleted));
     const stageDurationMs = result ? normalizeStageDuration(parsed.stageDurationMs) : 0;
+    // A saved start is restored only when today's result is valid. A stale or
+    // corrupt value is ignored, so the Spark never resumes from another day.
+    const sparkStartedAt = result ? normalizeSparkStartedAt(parsed.sparkStartedAt) : null;
 
 
     // Persist the one migration draw so it can never happen twice.
@@ -184,6 +203,7 @@ export function loadMeterState(storage = getBrowserStorage(), options = {}) {
             revealCompleted,
             messageCompleted,
             sparkCompleted,
+            sparkStartedAt,
             stageDurationMs,
           }),
         );
@@ -200,6 +220,7 @@ export function loadMeterState(storage = getBrowserStorage(), options = {}) {
       revealCompleted,
       messageCompleted,
       sparkCompleted,
+      sparkStartedAt,
       stageDurationMs,
     };
   } catch {
@@ -224,6 +245,7 @@ export function saveMeterState(state, storage = getBrowserStorage()) {
     revealCompleted: state.revealCompleted === true,
     messageCompleted: state.messageCompleted === true,
     sparkCompleted: state.sparkCompleted === true,
+    sparkStartedAt: normalizeSparkStartedAt(state.sparkStartedAt),
     stageDurationMs: normalizeStageDuration(state.stageDurationMs),
   };
 
