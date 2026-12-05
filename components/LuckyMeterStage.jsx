@@ -97,6 +97,8 @@ function formatNumber(value) {
  * @param {{ level?: number, bass?: number, highs?: number, transient?: number }|null} [props.audioTuning]
  *   Scale the four envelope bands; the Workbench's existing sliders pass this and a
  *   visitor page passes nothing, which is the identity response.
+ * @param {boolean} [props.auditioning] Hold the settled meter awake while a cue plays
+ *   (the development-only Workbench passes this; a visitor page passes nothing).
  * @param {React.ReactNode} [props.children]
  * @param {string} [props.className]
  */
@@ -123,6 +125,7 @@ export default function LuckyMeterStage({
   reducedMotion = false,
   quality = null,
   audioTuning = null,
+  auditioning = false,
   children,
   className = '',
 }) {
@@ -169,6 +172,7 @@ export default function LuckyMeterStage({
     numberReveal: reveal,
     choreography,
     reducedMotion,
+    auditioning,
   };
 
   // The DOM readout and the CSS fallback must sit on the same projected wheel
@@ -246,6 +250,7 @@ export default function LuckyMeterStage({
             setRenderMode('fallback');
             return;
           }
+          created.setAuditioning?.(latestStateRef.current.auditioning === true);
           created.setState({ ...latestStateRef.current, instant: true });
         })
         .catch(() => {
@@ -271,6 +276,12 @@ export default function LuckyMeterStage({
   useEffect(() => {
     sceneRef.current?.setAudioTuning?.(audioTuning);
   }, [audioTuning]);
+
+  // A settled meter stops itself; an auditioned cue keeps it awake until the
+  // sound ends. A visitor never passes this, so nothing changes there.
+  useEffect(() => {
+    sceneRef.current?.setAuditioning?.(auditioning);
+  }, [auditioning]);
 
   /**
    * The canvas starts at opacity 0 and fades in. Removing the complete CSS meter

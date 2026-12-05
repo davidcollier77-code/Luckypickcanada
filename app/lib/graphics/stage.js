@@ -207,6 +207,9 @@ function measureCanvas(canvas, cap) {
 export async function createThreeStage({
   canvas,
   quality,
+  // Optional resolved preference from the caller's plan. Absent on a normal
+  // experience, where the visitor's own media query still decides.
+  reducedMotion,
   fov = 45,
   near = 0.1,
   far = 100,
@@ -324,7 +327,7 @@ export async function createThreeStage({
   function start() {
     if (disposed) return;
     wantsAnimation = true;
-    if (prefersReducedMotion()) {
+    if (reducedMotion === true || prefersReducedMotion()) {
       // Reduced motion keeps the composed frame but never animates it.
       draw();
       return;
@@ -371,7 +374,7 @@ export async function createThreeStage({
 
   const stopMotionWatch = onReducedMotionChange((reduced) => {
     if (disposed) return;
-    if (reduced) {
+    if (reduced || reducedMotion === true) {
       loop.cancel();
       if (wantsAnimation) draw();
       return;

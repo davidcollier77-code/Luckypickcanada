@@ -816,6 +816,48 @@ describe('Lucky Meter high-tier sound response', () => {
     expect(constrained).toBeLessThan(balanced);
   });
 
+  it('never binds the envelope when motion is reduced', async () => {
+    const rig = makeReactive();
+    surface.reactive = rig.reactive;
+    const scene = await createScene({ quality: HIGH_QUALITY, reducedMotion: true });
+
+    // The resolved plan turns reactivity off with the motion, so a still frame
+    // is built without a single binding behind it.
+    expect(callbacks.reducedMotion).toBe(true);
+    expect(callbacks.requirements.reactiveAudio).toBe(false);
+    expect(rig.fields).toHaveLength(0);
+
+    scene.dispose();
+    surface.reactive = null;
+  });
+
+  it('keeps a finished meter awake only while a cue is auditioned', async () => {
+    const scene = await createScene({ quality: HIGH_QUALITY });
+    // The Workbench mounts the settled reading the visitor receives.
+    scene.setState({ phase: 'revealed', numberReveal: 1, instant: true });
+
+    callbacks.onFrame({ elapsed: 0.2 });
+    callbacks.onFrame({ elapsed: 1.6 });
+    expect(surface.stop).toHaveBeenCalledTimes(1);
+
+    // Playing a cue wakes the stopped loop and keeps it awake while the sound
+    // lasts, so the envelope can move the visible frame.
+    const startsBeforeCue = surface.start.mock.calls.length;
+    scene.setAuditioning(true);
+    expect(surface.start).toHaveBeenCalledTimes(startsBeforeCue + 1);
+    callbacks.onFrame({ elapsed: 1.7 });
+    callbacks.onFrame({ elapsed: 3.0 });
+    expect(surface.stop).toHaveBeenCalledTimes(1);
+
+    // When the sound ends the settled scene sleeps again on its own delay.
+    scene.setAuditioning(false);
+    callbacks.onFrame({ elapsed: 3.1 });
+    callbacks.onFrame({ elapsed: 4.4 });
+    expect(surface.stop).toHaveBeenCalledTimes(2);
+
+    scene.dispose();
+  });
+
   it('keeps every authored value exactly when no reactive surface exists', async () => {
     await createScene({ quality: HIGH_QUALITY });
     callbacks.onFrame({ elapsed: 0.016 });

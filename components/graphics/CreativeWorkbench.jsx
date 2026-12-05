@@ -112,6 +112,17 @@ export default function CreativeWorkbench() {
   // through the scene's own `setTuning`, so a slider never restarts the loop.
   const [audioTuning, setAudioTuningState] = useState(DEFAULT_SKY_TUNING);
   const audioTuningRef = useRef(DEFAULT_SKY_TUNING);
+  // A settled meter stops rendering 1.25 s after mount. A cue audition holds it
+  // awake for the length of the sound, so the recording drives a visible frame
+  // instead of playing against a still stage.
+  const [auditioning, setAuditioning] = useState(false);
+  const auditionRef = useRef({ token: 0, timer: 0 });
+  useEffect(
+    () => () => {
+      if (auditionRef.current.timer) window.clearTimeout(auditionRef.current.timer);
+    },
+    [],
+  );
   // The date resolves the twelve seasonal colours and the season's name. It is
   // resolved after mount, like the plan: the server's date and the browser's
   // can differ, and a date-resolved palette must not hydrate a different tree.
@@ -455,8 +466,33 @@ export default function CreativeWorkbench() {
         return { ok: false, cue, reason: 'cue-unavailable' };
       }
       sound.stop?.();
-      sound.play();
+      const playId = sound.play();
       setStatus((previous) => ({ ...previous, cue }));
+
+      // Hold the mounted production meter awake while this recording plays. Its
+      // own scene stops a settled reading after 1.25 s, and the preview owns no
+      // surface to resume; the audition flag is the scene's own seam.
+      const audition = auditionRef.current;
+      audition.token += 1;
+      const token = audition.token;
+      if (audition.timer) window.clearTimeout(audition.timer);
+      audition.timer = 0;
+      setAuditioning(true);
+      const finish = () => {
+        sound.off?.('end', finish);
+        if (auditionRef.current.token !== token) return;
+        if (auditionRef.current.timer) window.clearTimeout(auditionRef.current.timer);
+        auditionRef.current.timer = 0;
+        setAuditioning(false);
+      };
+      sound.once?.('end', finish, playId);
+      // A cue that never reports its end still releases the stage; the bound is
+      // a guard, not a second timer for the sound.
+      const seconds = Number(sound.duration?.());
+      audition.timer = window.setTimeout(
+        finish,
+        Math.min(12, Math.max(2, (Number.isFinite(seconds) ? seconds : 6) + 0.5)) * 1000,
+      );
 
       // A paused scene would never advance the envelope, so resume and ask for
       // the analyser immediately: the mix now exists and the next frame reacts.
@@ -814,6 +850,7 @@ export default function CreativeWorkbench() {
                   reducedMotion={state.reducedMotion}
                   quality={{ tier: stageTier.id, maxPixelRatio: stageTier.maxPixelRatio }}
                   audioTuning={audioTuning}
+                  auditioning={auditioning}
                 />
               </div>
             ) : isSkyPreview ? (

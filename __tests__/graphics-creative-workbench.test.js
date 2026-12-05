@@ -93,7 +93,10 @@ describe('workbench catalogue', () => {
     const scene = getWorkbenchScene('lucky-meter-stage');
     expect(scene).not.toBeNull();
     expect(scene.preview).toBe('lucky-meter-stage');
-    expect(scene.requirements.renderer).toBe('dom');
+    // The mounted preview is the production Three.js meter, so the plan the
+    // panel reports has to name that renderer.
+    expect(scene.requirements.renderer).toBe('three');
+    expect(scene.requirements.dimension).toBe('3d');
     expect(scene.requirements.reactiveAudio).toBe(true);
     expect(scene.stages).toEqual(['mobile', 'tablet', 'desktop']);
     expect(resolveWorkbenchStage(scene, 'mobile')).toMatchObject({ width: 390, height: 844 });
@@ -313,5 +316,9 @@ describe('workbench finale preview', () => {
     expect(workbench).toContain('<LuckyMeterStage');
     expect(workbench).toContain('quality={{ tier: stageTier.id');
     expect(workbench).toContain('audioTuning={audioTuning}');
+    // A settled meter stops itself, so a cue audition has to hold the mounted
+    // preview awake or the sandbox plays the recording against a still frame.
+    expect(workbench).toContain('auditioning={auditioning}');
+    expect(workbench).toContain("sound.once?.('end', finish, playId)");
   });
 });
