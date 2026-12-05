@@ -126,8 +126,8 @@ that seam, exactly as the finale's seam does.
 
 ### The Workbench inspects the real meter
 
-The catalogue gains one descriptor with `preview: 'lucky-meter-stage'`, `renderer: 'three'`,
-`dimension: '3d'` and a representative mobile stage. The page renders the production `LuckyMeterStage` in the existing stage
+The catalogue gains one descriptor with `preview: 'lucky-meter-stage'`, `renderer: 'dom'` and a
+representative mobile stage. The page renders the production `LuckyMeterStage` in the existing stage
 frame with the workbench's forced tier, reduced motion and a palette resolved after mount (so the
 local date cannot hydrate a different tree). Capture is refused exactly as the finale preview's is,
 and the route keeps its development-only gate. The Spec 218 prototype descriptor stays as it is; it
