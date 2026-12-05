@@ -2,6 +2,26 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-04 — The Little Spark finale (Spec 268)
+
+- The sky-writing line became the finale it was meant to be: one declaration in the loaded Playfair
+  Display family through `var(--font-playfair)` at the measured `clamp(1.05rem, 1.9vw, 1.42rem)`
+  size and 1.55 line-height, replacing the stale Cormorant duplicate. The larger display-scale trial was
+  reverted after composition measurements showed viewport overflow.
+- The line is now written into still sky: every started word reserves its full width from its first glyph
+  (pending glyphs present and hidden), so no completed glyph moves and the tip stays on the writing edge;
+  each glyph arrives with a 300 ms opacity/transform ink-in and no blur filter.
+- A drawn gold flourish now closes the written line inside the existing 2 800 ms hold; it is absolutely
+  positioned, so the finale's box and the meter never move, and the deck keeps its 320 px composition.
+- Reduced motion actually applies: the sky-writing overrides now come after every sky-writing base rule,
+  and reduced motion presents the complete line and flourish.
+- The dead `__header`, `__rule`, `__label`, `__quote` rules and the duplicate `__text` were removed;
+  the thirty Sparks, their selection, history, weighting and timings were not changed.
+- A browser gate preceded the font work: the production finale renders in the loaded Playfair Display
+  with no serif fallback, but had no italic face; only the genuine italic cut was added, and the built CSS
+  now registers 24 italic faces. The new build's browser re-measurement was blocked by the preview host's
+  sign-in and is left to CI Visual QA.
+
 ## 2026-12-04 — Lucky Meter spout and vessel materials (Spec 267)
 
 - The fixed spout and the receiving vessel moved into a shared `RECEPTACLE_FINISHES` family

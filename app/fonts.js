@@ -22,10 +22,16 @@ export const manrope = Manrope({
 // Playfair is used only by `font-playfair`/`font-serif` content (the About page
 // and the Daily Card Reveal quote), so it is not preloaded on routes that never
 // render it. Pages that do use it still load it from the emitted @font-face.
+//
+// The italic cut is requested because the Lucky Meter writes the Little Spark in
+// italic: without it the browser synthesises an oblique of the regular face. The
+// real italic is fetched only by the route that renders the finale, because
+// `preload` stays false.
 export const playfair = Playfair_Display({
   subsets: ['latin'],
   display: 'swap',
   preload: false,
+  style: ['normal', 'italic'],
   variable: '--font-playfair',
   weight: ['400', '500', '600', '700', '800', '900'],
 });
