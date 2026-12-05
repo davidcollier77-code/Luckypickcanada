@@ -712,6 +712,7 @@ function makeReactive() {
 
 const HIGH_QUALITY = Object.freeze({ tier: 'high', maxPixelRatio: 2 });
 const BALANCED_QUALITY = Object.freeze({ tier: 'balanced', maxPixelRatio: 1.6 });
+const CONSTRAINED_QUALITY = Object.freeze({ tier: 'constrained', maxPixelRatio: 1.2 });
 
 describe('Lucky Meter high-tier sound response', () => {
   let callbacks;
@@ -769,16 +770,47 @@ describe('Lucky Meter high-tier sound response', () => {
       .value;
   }
 
-  it('binds the shared envelope on the high tier only', async () => {
-    await createScene({ quality: BALANCED_QUALITY });
-    expect(callbacks.requirements.reactiveAudio).toBe(false);
+  it('binds the shared envelope on every 3D tier', async () => {
+    for (const quality of [HIGH_QUALITY, BALANCED_QUALITY, CONSTRAINED_QUALITY]) {
+      const rig = makeReactive();
+      surface.reactive = rig.reactive;
+      await createScene({ quality });
+      expect(callbacks.requirements.reactiveAudio).toBe(true);
+      // Cells, the selected chamber, the crystal, the motes and both rig bands.
+      expect(rig.fields).toHaveLength(6);
+      surface.reactive = null;
+    }
+  });
 
-    const rig = makeReactive();
-    surface.reactive = rig.reactive;
-    await createScene({ quality: HIGH_QUALITY });
-    expect(callbacks.requirements.reactiveAudio).toBe(true);
-    // Cells, the selected chamber, the crystal, the motes and both rig bands.
-    expect(rig.fields).toHaveLength(6);
+  it('scales the same response for the balanced and constrained tiers', async () => {
+    async function deviation(quality) {
+      // Each tier gets its own stage, so the named chamber belongs to the
+      // scene under test rather than to a previously built one.
+      surface.stage = makeStage();
+      const rig = makeReactive();
+      surface.reactive = rig.reactive;
+      const scene = await createScene({ quality });
+      scene.setState({ colourIndex: 0, phase: 'revealed', drain: 1, vesselFill: 1 });
+
+      pump(rig, 1);
+      callbacks.onFrame({ elapsed: 0.016 });
+      const lit = glow('chamber-liquid-1');
+      scene.dispose();
+      surface.reactive = null;
+      return lit - 1;
+    }
+
+    const high = await deviation(HIGH_QUALITY);
+    const balanced = await deviation(BALANCED_QUALITY);
+    const constrained = await deviation(CONSTRAINED_QUALITY);
+
+    // Every 3D tier follows the same envelope and the same six bindings.
+    expect(high).toBeGreaterThan(0);
+    expect(balanced).toBeGreaterThan(0);
+    expect(constrained).toBeGreaterThan(0);
+    // Balanced keeps a fuller response; constrained a smaller, cheaper one.
+    expect(balanced).toBeLessThan(high);
+    expect(constrained).toBeLessThan(balanced);
   });
 
   it('keeps every authored value exactly when no reactive surface exists', async () => {

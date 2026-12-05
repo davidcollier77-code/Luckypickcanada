@@ -47,6 +47,10 @@ import { normalizeTuning } from './sky-audio-scene.js';
 
 const DEG2RAD = Math.PI / 180;
 const CAMERA_FOV = 32;
+// How far each sound response travels on its 3D tier: the high tier stays exact,
+// the balanced response is a little fuller and the constrained one smaller and
+// cheaper, with no extra node, binding or shader work on any tier.
+const REACTIVE_TIER_SCALE = Object.freeze({ high: 1, balanced: 0.82, constrained: 0.62 });
 // The compartment's liquid surface, measured from the cell centre. It scales
 // with the cell during a drain so the cut edge stays with the shrinking block.
 const CHAMBER_LIQUID_LEVEL = 0.078;
@@ -1374,10 +1378,11 @@ export async function createLuckyMeterScene({
   }
 
   // Resolve the tier with the same helper the shared surface uses, then pass it
-  // on: the requested reactive plan and the built stage must agree, because
-  // this phase asks for sound reactivity on the high tier only.
+  // on: the requested reactive plan and the built stage must agree. Every 3D
+  // tier follows the sound; the tier only scales how far each response travels.
   const resolvedQuality = quality ?? getRenderQuality();
-  const soundReactive = resolvedQuality?.tier === 'high';
+  const reactiveScale = REACTIVE_TIER_SCALE[resolvedQuality?.tier] ?? 0;
+  const soundReactive = reactiveScale > 0;
   // The identity patch is exactly the production response; a visitor route
   // passes nothing, so only the development-only Workbench scales it.
   let tuning = normalizeTuning(audioTuning);
@@ -1411,8 +1416,8 @@ export async function createLuckyMeterScene({
       postProcessing: false,
       particles: true,
       timeline: true,
-      // The high tier follows the existing celebration sound through the shared
-      // envelope. PR 3 extends the same bindings to the other two tiers.
+      // Every 3D tier follows the existing celebration sound through the same
+      // shared envelope; the tier scales how far each response travels.
       reactiveAudio: soundReactive,
     },
     onFrame: ({ elapsed }) => {
@@ -3292,7 +3297,7 @@ export async function createLuckyMeterScene({
   }
 
   // ── Sound reactivity ──────────────────────────────────────────────────
-  // On the high tier the meter follows the same shared envelope as the rest of
+  // On the 3D tiers the meter follows the same shared envelope as the rest of
   // the creative layer. Four approved visual systems answer the existing mix:
   // the twelve cells' internal glow (level), the selected chamber's liquid
   // (bass), the crystal vessel (level) and the tier light rig with its bounded
@@ -3300,7 +3305,7 @@ export async function createLuckyMeterScene({
   // shared bindings write between frames; `update` reads it where the matching
   // uniform is already published, so no material, node, analyser or frame loop
   // is added here.
-  const audio = high && surface.reactive
+  const audio = soundReactive && surface.reactive
     ? {
         cells: { glow: 1 },
         liquid: { glow: 1 },
@@ -3359,9 +3364,14 @@ export async function createLuckyMeterScene({
     );
   }
 
-  /** Scales a multiplicative response toward the authored value; `0` is authored. */
+  /**
+   * Scales a multiplicative response toward the authored value; `0` is authored.
+   * The tier scale keeps the high tier exact and makes the balanced response a
+   * little fuller than the constrained one, whose material and shader reductions
+   * stay untouched.
+   */
   function tuned(value, factor) {
-    return 1 + (value - 1) * factor;
+    return 1 + (value - 1) * factor * reactiveScale;
   }
 
   // ── State ──────────────────────────────────────────────────────────────
@@ -3465,7 +3475,7 @@ export async function createLuckyMeterScene({
       // The level scale matches the mesh scale, so the cut edge shrinks with
       // the block instead of staying at a fixed screen height as it drains.
       chamber.material.uniforms.uLevel.value = CHAMBER_LIQUID_LEVEL * Math.max(0.001, fill);
-      // The high tier's shared envelope lifts every cell; the selected cup's
+      // The shared envelope lifts every cell; the selected cup's
       // liquid answers a little further, as the approved active chamber, and
       // the Workbench's tuning only scales how far each band travels.
       if (audio) {
@@ -3624,15 +3634,18 @@ export async function createLuckyMeterScene({
     // tier's highs band adds a bounded sparkle, and the Workbench tuning only
     // scales that addition (`0` leaves exactly the authored intensity).
     const motes = clamp01(choreo.dust ?? 0.35) * 0.9 + vesselFill * 0.15;
-    dust.setIntensity(audio ? motes + audio.motes.sparkle * 0.35 * tuning.highs : motes);
+    dust.setIntensity(
+      audio ? motes + audio.motes.sparkle * 0.35 * tuning.highs * reactiveScale : motes,
+    );
     dust.update(0.016, secs);
 
     // The rig breathes with the level and takes a restrained transient accent;
     // its own `pulse` decay stays authored by `lighting.js`.
     if (audio) {
       const strength =
-        audio.rig.level * 0.16 * tuning.level +
-        audio.rig.accent * 0.34 * tuning.transient;
+        (audio.rig.level * 0.16 * tuning.level +
+          audio.rig.accent * 0.34 * tuning.transient) *
+        reactiveScale;
       if (strength > 0.002) lights.pulse(strength);
     }
 
