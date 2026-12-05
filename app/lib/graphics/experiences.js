@@ -84,6 +84,11 @@ export const VISUAL_EXPERIENCES = Object.freeze([
     renderer: 'three',
     dimension: '3d',
     particles: true,
+    // The meter's particles, lights and exposure follow the live mix: the
+    // finale binds them to the existing envelope. The derived plan now says so
+    // instead of reporting a silent scene. No visitor route reads this plan,
+    // so the rendered frames are unchanged.
+    reactiveAudio: true,
     chunks: ['three'],
     // The reference artwork is the instrument's reflection source: the scene
     // loads this exact AVIF (WebP is its fallback) and feeds it to the metal and

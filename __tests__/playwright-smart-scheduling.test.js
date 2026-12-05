@@ -394,6 +394,47 @@ describe('visual spec selection', () => {
     expect(stories.cinematic_required).toBe(false);
   });
 
+  it('sends a finale change to the finale specs and the cinematic suite', () => {
+    // The finale and its daily-resonance wrappers are the components the four
+    // specs exercise. They are not the isolated map experience and not the
+    // shared Turnstile field, so the selection is narrow but still cinematic.
+    const finale = selectSpecs(
+      ['components/LuckyMeterSkyWriting.tsx'],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    expect(finale.mode).toBe('subset');
+    expect(finale.specs).toContain('crystal-ball-daily-limit.spec.ts');
+    expect(finale.specs).toContain('lucky-meter-daily-resonance.spec.ts');
+    expect(finale.specs).toContain('lucky-meter-daily-resonance-resume.spec.ts');
+    expect(finale.specs).toContain('lucky-meter-responsive-composition.spec.ts');
+    expect(finale.specs).not.toContain('turnstile-loading.spec.ts');
+    expect(finale.specs).not.toContain('map-marker-interaction.spec.ts');
+    expect(finale.cinematic_required).toBe(true);
+  });
+
+  it('sends a Daily Resonance change to the finale specs, never the map or Turnstile suites', () => {
+    const resonance = selectSpecs(
+      ['components/DailyResonance.tsx'],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    expect(resonance.mode).toBe('subset');
+    for (const spec of [
+      'crystal-ball-daily-limit.spec.ts',
+      'lucky-meter-daily-resonance.spec.ts',
+      'lucky-meter-daily-resonance-resume.spec.ts',
+      'lucky-meter-responsive-composition.spec.ts',
+    ]) {
+      expect(resonance.specs, spec).toContain(spec);
+    }
+    expect(resonance.specs).not.toContain('turnstile-loading.spec.ts');
+    expect(resonance.specs).not.toContain('map-marker-interaction.spec.ts');
+    expect(resonance.cinematic_required).toBe(true);
+  });
+
   it('does not narrow Turnstile code the repository shares with other pages', () => {
     // app/turnstile-field.jsx is imported by the homepage and the map page as
     // well as the Turnstile specs, so it is not an isolated component: no map

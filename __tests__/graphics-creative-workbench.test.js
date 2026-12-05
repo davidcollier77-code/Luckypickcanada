@@ -55,7 +55,7 @@ describe('workbench catalogue', () => {
       expect(scene.label.length).toBeGreaterThan(0);
       expect(scene.description.length).toBeGreaterThan(0);
       expect(scene.duration).toBeGreaterThan(0);
-      expect(['three', 'canvas2d']).toContain(scene.requirements.renderer);
+      expect(['three', 'canvas2d', 'dom']).toContain(scene.requirements.renderer);
       expect(scene.requirements.reactiveAudio).toBe(true);
     }
 
@@ -72,6 +72,19 @@ describe('workbench catalogue', () => {
     expect(scene.requirements.renderer).toBe('three');
     // The production scene never reaches the sandbox.
     expect(getWorkbenchScene('lucky-meter-wheel').id).not.toBe('lucky-meter-instrument');
+  });
+
+  it('mounts the production finale itself instead of a second scene', () => {
+    const scene = getWorkbenchScene('sky-answers');
+    expect(scene).not.toBeNull();
+    expect(scene.preview).toBe('sky-writing');
+    expect(scene.cue).toBe('segmentOpen');
+    expect(scene.duration).toBe(5);
+    expect(scene.seed).toBe(270);
+    // The workbench mounts the real component in a DOM frame, not a canvas
+    // copy of it, and that frame never claims a capture surface.
+    expect(scene.requirements.renderer).toBe('dom');
+    expect(scene.requirements.reactiveAudio).toBe(true);
   });
 });
 

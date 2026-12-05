@@ -2,6 +2,28 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-05 — One finale, shared systems and a workbench preview (Spec 271)
+
+- The `lucky-meter` registry descriptor now advertises `reactiveAudio: true` through the existing
+  requirements logic. The field is diagnostics-only: the derived plan and tests read it, while the Daily
+  Resonance caller discards the hook result, so no visitor frame, cue or layout changed.
+- The Visual QA impact map now has one precise rule for `components/LuckyMeterSkyWriting*` and
+  `components/DailyResonance*` that selects the four finale specs, requires the cinematic suite and
+  leaves the Turnstile, map and stories suites alone. Unmapped paths, empty change sets, unreachable
+  specs and full sweeps still select every spec.
+- The four sky properties are tunable live: one optional `tuning` patch on the existing scene module
+  scales and clamps each band, `setTuning` merges a patch between frames, and the finale's optional
+  `audioTuning` prop pushes it without restarting the loop or the reactive object. The identity tuning
+  is exactly the previous production response.
+- The development-only `/workbench/creative` route now has one `sky-answers` scene descriptor with
+  `preview: 'sky-writing'` and mounts the real `LuckyMeterSkyWriting` in the existing stage frame with
+  four live sliders. The preview has no canvas, surface, builder or capture, hides the clock and
+  Play/Pause, keeps the cue control and returns `preview-scene` from `capture()`; the dev gate and the
+  reduced-motion/resting behaviour are unchanged.
+- Focused 91 tests, the full 1,586-test suite, TypeScript and the pre-submission gate pass. The
+  production build measures 445.79 MiB, strictly below 495 MiB. Playwright/Visual QA and the
+  PR-triggered checks remain CI work; no screenshot was inspected.
+
 ## 2026-12-05 — The sky answers (Spec 270)
 
 - The written Spark now has a scene lit by the existing Howler mix: one lucky-meter module writes

@@ -13,6 +13,7 @@ import {
 const skyScene = vi.hoisted(() => ({
   start: vi.fn(),
   stop: vi.fn(),
+  setTuning: vi.fn(),
 }));
 vi.mock('../app/lib/lucky-meter/sky-audio-scene', () => ({
   createSkyAudioScene: vi.fn(() => skyScene),
@@ -70,6 +71,44 @@ describe('Lucky Meter sky-writing', () => {
     );
     expect(skyScene.stop).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('lucky-spark-message')).toHaveTextContent(MESSAGE);
+  });
+
+  it('applies live tuning without restarting the sound scene', () => {
+    const view = render(
+      <LuckyMeterSkyWriting
+        message={MESSAGE}
+        state="writing"
+        audioTuning={{ level: 0.5 }}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    expect(skyScene.start).toHaveBeenCalledTimes(1);
+    expect(skyScene.setTuning).toHaveBeenLastCalledWith({ level: 0.5 });
+
+    view.rerender(
+      <LuckyMeterSkyWriting
+        message={MESSAGE}
+        state="writing"
+        audioTuning={{ level: 0.25, bass: 0.5 }}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    // Tuning is pushed through the live scene, not by mounting a second one.
+    expect(skyScene.start).toHaveBeenCalledTimes(1);
+    expect(skyScene.setTuning).toHaveBeenLastCalledWith({ level: 0.25, bass: 0.5 });
+
+    view.rerender(
+      <LuckyMeterSkyWriting
+        message={MESSAGE}
+        state="written"
+        audioTuning={{ level: 0.25, bass: 0.5 }}
+        onComplete={vi.fn()}
+      />,
+    );
+    expect(skyScene.stop).toHaveBeenCalledTimes(1);
+    expect(skyScene.setTuning).toHaveBeenCalledTimes(2);
   });
 
   it('reveals one character at a time with a golden cursor and completes once', () => {

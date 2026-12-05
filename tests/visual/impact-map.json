@@ -38,6 +38,15 @@
       ]
     },
     {
+      "match": ["components/LuckyMeterSkyWriting*", "components/DailyResonance*"],
+      "specs": [
+        "crystal-ball-daily-limit.spec.ts",
+        "lucky-meter-daily-resonance.spec.ts",
+        "lucky-meter-daily-resonance-resume.spec.ts",
+        "lucky-meter-responsive-composition.spec.ts"
+      ]
+    },
+    {
       "match": [
         "app/lucky-stories/**",
         "components/lucky-stories/**",

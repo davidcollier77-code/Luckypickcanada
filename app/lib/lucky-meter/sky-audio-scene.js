@@ -36,9 +36,44 @@ const ZERO_ENVELOPE = Object.freeze({
   transient: 0,
 });
 
+/** The four properties a tuning patch may scale, each `0…1`. */
+export const SKY_AUDIO_TUNING_BANDS = Object.freeze([
+  'level',
+  'bass',
+  'highs',
+  'transient',
+]);
+
+/** Identity tuning: the production response, with every band at full scale. */
+export const SKY_AUDIO_TUNING_DEFAULT = Object.freeze({
+  level: 1,
+  bass: 1,
+  highs: 1,
+  transient: 1,
+});
+
 function clamp01(value) {
   if (!Number.isFinite(value)) return 0;
   return Math.min(1, Math.max(0, value));
+}
+
+/**
+ * Merges a partial tuning patch over a base and clamps every band to
+ * `0…1`. Unknown keys and non-numeric values are ignored, so a slider or an
+ * agent can never turn a hook into `NaN`.
+ *
+ * @param {object} [patch]
+ * @param {{ level?: number, bass?: number, highs?: number, transient?: number }} [base]
+ * @returns {{ level: number, bass: number, highs: number, transient: number }}
+ */
+function normalizeTuning(patch, base = SKY_AUDIO_TUNING_DEFAULT) {
+  const next = { ...base };
+  if (patch && typeof patch === 'object') {
+    for (const band of SKY_AUDIO_TUNING_BANDS) {
+      if (Number.isFinite(patch[band])) next[band] = clamp01(patch[band]);
+    }
+  }
+  return next;
 }
 
 function format(value) {
@@ -46,20 +81,27 @@ function format(value) {
 }
 
 /**
- * Writes the four clamped custom properties on the finale. Returns whether the
- * element can accept them; a missing element, or one without a style object, is
- * a no-op.
+ * Writes the four clamped custom properties on the finale. A tuning patch
+ * scales each band before clamping; the default identity tuning is exactly the
+ * production response. Returns whether the element can accept them; a missing
+ * element, or one without a style object, is a no-op.
  *
  * @param {HTMLElement | null | undefined} element
  * @param {{ level?: number, bass?: number, highs?: number, transient?: number }} [envelope]
+ * @param {{ level?: number, bass?: number, highs?: number, transient?: number }} [tuning]
  * @returns {boolean}
  */
-export function writeSkyAudioVariables(element, envelope = ZERO_ENVELOPE) {
+export function writeSkyAudioVariables(
+  element,
+  envelope = ZERO_ENVELOPE,
+  tuning = SKY_AUDIO_TUNING_DEFAULT,
+) {
   if (!element || typeof element.style?.setProperty !== 'function') return false;
+  const scale = normalizeTuning(tuning);
   let wrote = false;
   for (const [band, variable] of Object.entries(SKY_AUDIO_VARIABLES)) {
     try {
-      element.style.setProperty(variable, format(envelope?.[band]));
+      element.style.setProperty(variable, format(envelope?.[band] * scale[band]));
       wrote = true;
     } catch {
       // An element that refuses one property still rests on the CSS default;
@@ -126,18 +168,29 @@ function now() {
  * throwing analyser and an unavailable scheduler also leave that resting scene
  * without surfacing an error.
  *
+ * `setTuning()` merges a partial band patch over the live multipliers and
+ * clamps it; it never restarts the loop or the reactive object, so a slider
+ * changes the response between frames.
+ *
  * @param {{
  *   element?: HTMLElement | null,
  *   reducedMotion?: boolean,
+ *   tuning?: { level?: number, bass?: number, highs?: number, transient?: number },
  *   createReactive?: (options?: object) => { update?: (delta?: number) => object, dispose?: () => void },
  *   scheduleFrame?: (callback: (time: number) => void) => number,
  *   cancelFrame?: (frame: number) => void,
  * }} [options]
- * @returns {{ start: () => void, stop: () => void, dispose: () => void }}
+ * @returns {{
+ *   start: () => void,
+ *   stop: () => void,
+ *   dispose: () => void,
+ *   setTuning: (patch?: object) => object,
+ * }}
  */
 export function createSkyAudioScene({
   element = null,
   reducedMotion = false,
+  tuning = SKY_AUDIO_TUNING_DEFAULT,
   createReactive = createAudioReactive,
   scheduleFrame = defaultScheduleFrame,
   cancelFrame = defaultCancelFrame,
@@ -146,6 +199,7 @@ export function createSkyAudioScene({
   let frame = 0;
   let running = false;
   let last = 0;
+  let multipliers = normalizeTuning(tuning);
 
   const stop = () => {
     if (!running && !reactive && !frame) {
@@ -182,7 +236,7 @@ export function createSkyAudioScene({
     } catch {
       envelope = ZERO_ENVELOPE;
     }
-    writeSkyAudioVariables(element, envelope);
+    writeSkyAudioVariables(element, envelope, multipliers);
 
     try {
       frame = scheduleFrame(tick);
@@ -237,5 +291,13 @@ export function createSkyAudioScene({
     }
   };
 
-  return { start, stop, dispose: stop };
+  return {
+    start,
+    stop,
+    dispose: stop,
+    setTuning(patch) {
+      multipliers = normalizeTuning(patch, multipliers);
+      return { ...multipliers };
+    },
+  };
 }

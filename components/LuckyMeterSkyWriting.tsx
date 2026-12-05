@@ -32,6 +32,8 @@ interface LuckyMeterSkyWritingProps {
   isCompact?: boolean;
   /** Milliseconds since the saved first glyph, for a refresh mid-writing. */
   resumedElapsedMs?: number;
+  /** Live multipliers for the four sky properties, used by the dev sandbox. */
+  audioTuning?: Partial<Record<'level' | 'bass' | 'highs' | 'transient', number>>;
   onComplete: () => void;
 }
 
@@ -62,6 +64,7 @@ export default function LuckyMeterSkyWriting({
   reducedMotion = false,
   isCompact = false,
   resumedElapsedMs = 0,
+  audioTuning,
   onComplete,
 }: LuckyMeterSkyWritingProps) {
   const chars = useMemo(() => (message ? Array.from(message) : []), [message]);
@@ -76,6 +79,11 @@ export default function LuckyMeterSkyWriting({
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
   const finaleRef = useRef<HTMLElement | null>(null);
+  // The live multipliers are read when the scene is created and pushed on every
+  // change through a separate effect, so tuning never restarts the one loop.
+  const sceneRef = useRef<{ setTuning: (patch?: object) => object } | null>(null);
+  const tuningRef = useRef(audioTuning);
+  tuningRef.current = audioTuning;
 
   /**
    * The words and the spaces between them, each with the index of its first
@@ -160,10 +168,23 @@ export default function LuckyMeterSkyWriting({
   useEffect(() => {
     const element = finaleRef.current;
     if (!element || state !== 'writing') return undefined;
-    const scene = createSkyAudioScene({ element, reducedMotion });
+    const scene = createSkyAudioScene({
+      element,
+      reducedMotion,
+      tuning: tuningRef.current,
+    });
+    sceneRef.current = scene;
     scene.start();
-    return () => scene.stop();
+    return () => {
+      sceneRef.current = null;
+      scene.stop();
+    };
   }, [state, reducedMotion]);
+
+  useEffect(() => {
+    if (state !== 'writing') return;
+    sceneRef.current?.setTuning?.(audioTuning);
+  }, [audioTuning, state]);
 
   // Reduced motion shows the finished line at once, so it never shows a
   // writing cursor even while the state is being promoted.
