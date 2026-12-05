@@ -11,7 +11,7 @@
 The finale becomes the written sentence it was always meant to be. The line keeps its content, its
 schedule and its accessibility, and gains what it lacked: the loaded display face's genuine italic, a
 directional ink-in for each glyph, a word whose final box is reserved from its first glyph so nothing
-hops, display-scale type on large screens, and a drawn gold flourish that closes the line inside the hold.
+hops, the measured composition-safe type size, and a drawn gold flourish that closes the line inside the hold.
 The Sky Writing CSS becomes one rule set so it can be tuned in one place.
 
 ## Browser verification of the current font (gate)
@@ -54,7 +54,7 @@ selection maths, history and timings unchanged; no new dependency.
 | Protect core systems | Pass — no payment, auth, database, hosting, deployment or secret change. |
 | Resource conservation | Pass — no new dependency; italic face measured against the build cap. |
 | Preservation | Pass — messages, selection, weighting, history, palettes, audio, 3D, timings and accessibility untouched. |
-| Protected file | `app/globals.css` is protected: the PR carries the authorization attestation and the owner's approval command. |
+| Protected file | `app/globals.css` is protected: the PR carries the authorization attestation; the owner's digest-bound approval command must match the final head and description. |
 
 ## Changes
 
@@ -89,7 +89,7 @@ selection maths, history and timings unchanged; no new dependency.
 | --- | --- |
 | `app/fonts.js` | Request the genuine Playfair italic cut; preload policy unchanged. |
 | `components/LuckyMeterSkyWriting.tsx` | Reveal each glyph by state, reserve each word's width, expose `data-revealed`, draw the flourish in the written state; schedule, completion and accessibility unchanged. |
-| `app/globals.css` | One line declaration at display scale, glyph state rules and ink-in keyframes, absolute flourish and its keyframes, reduced-motion block ordered last, dead selectors removed. |
+| `app/globals.css` | One line declaration at the measured composition-safe size and 1.55 leading, glyph state rules and ink-in keyframes, absolute flourish and its keyframes, reduced-motion block ordered last, dead selectors removed. |
 | `__tests__/lucky-meter-sky-writing.test.jsx` | Revealed-count contract, the reserved word (pending glyphs present but hidden), the flourish, the single line declaration and the loaded italic cut. |
 | `specs/268-lucky-meter-spark-finale/{spec,plan,tasks,evidence}.md`, `checklists/requirements.md` | This task's artifacts. |
 | `.specify/feature.json` | Points at this feature directory. |
@@ -115,8 +115,8 @@ selection maths, history and timings unchanged; no new dependency.
 
 ## Risks
 
-- **Visual drift**: the size change is visible on large screens, which is the approved outcome; the phone
-  layout is unchanged and the composition assertions must still pass.
+- **Visual preservation**: the measured line size and leading retain the tested responsive composition;
+  the genuine italic face, directional ink-in and flourish provide the intended visual improvements.
 - **Cascade order**: the reduced-motion overrides only work after the base rules, which is why they move; a
   CSS-source test pins the order.
 - **Font payload**: the italic cut adds one family's worth of files but only to routes that render the finale;
@@ -136,7 +136,7 @@ selection maths, history and timings unchanged; no new dependency.
 ## Build order
 
 1. Load the italic cut, then confirm in the browser that the italic platform font is the loaded italic face.
-2. Merge the line into one declaration with the approved size and leading.
+2. Merge the line into one declaration with the measured composition-safe size and 1.55 leading.
 3. Reveal glyphs by state and reserve each word's width.
 4. Draw the absolute flourish inside the hold.
 5. Remove the dead selectors and order the reduced-motion block last.

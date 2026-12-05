@@ -34,9 +34,9 @@ The production build (`pnpm run build --webpack`) was inspected directly:
 - **24** Playfair `@font-face` rules with `font-style:italic` (weights 400–900 across subsets) beside
   **24** normal ones; the italic sources resolve to real files in `.next/static/media`, all present
   (for example `000030d1699f2fb3-s.woff2`, 9,548 bytes).
-- The line is declared once with the loaded family and the approved display size:
+- The final line is declared once with the loaded family at the measured composition-safe size:
   `font-family: var(--font-playfair), "Playfair Display", "Iowan Old Style", Georgia, serif`,
-  `font-size: clamp(1.05rem, 2.4vw, 1.85rem)`, `line-height: 1.45`, `font-style: italic`,
+  `font-size: clamp(1.05rem, 1.9vw, 1.42rem)`, `line-height: 1.55`, `font-style: italic`,
   `font-weight: 600`.
 - The reduced-motion override for the line follows the base rule, so it now takes effect.
 - The closing flourish is absolutely positioned: `position: absolute`, `left: 50%`,

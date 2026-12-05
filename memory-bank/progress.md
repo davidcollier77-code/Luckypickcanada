@@ -5,8 +5,9 @@ This file records durable project milestones and decisions, not a chronological 
 ## 2026-12-04 — The Little Spark finale (Spec 268)
 
 - The sky-writing line became the finale it was meant to be: one declaration in the loaded Playfair
-  Display family through `var(--font-playfair)` at `clamp(1.05rem, 2.4vw, 1.85rem)` with a 1.45
-  line-height, replacing the stale Cormorant duplicate.
+  Display family through `var(--font-playfair)` at the measured `clamp(1.05rem, 1.9vw, 1.42rem)`
+  size and 1.55 line-height, replacing the stale Cormorant duplicate. The larger display-scale trial was
+  reverted after composition measurements showed viewport overflow.
 - The line is now written into still sky: every started word reserves its full width from its first glyph
   (pending glyphs present and hidden), so no completed glyph moves and the tip stays on the writing edge;
   each glyph arrives with a 300 ms opacity/transform ink-in and no blur filter.

@@ -2049,7 +2049,7 @@ body {
 
 /* ── Spec 227: Little Spark as a written script ─────────────────────────────*/
 /* The sky-writing line: one declaration, so the finale can be tuned in one
-   place. It keeps the values that render today and the approved display size;
+   place. It keeps the measured size and leading that preserve responsive composition;
    `var(--font-playfair)` names the loaded face in the production and the
    preview build alike, and the genuine italic cut is requested in `app/fonts.js`. */
 .lucky-sky-writing__text {

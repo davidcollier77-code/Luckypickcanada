@@ -38,12 +38,12 @@ the repository's established material and layout contracts are unit tests.
 
 ## Phase 3: User Story 1 — The message is the finale (Priority: P1) 🎯 MVP
 
-**Goal**: One illuminated italic line in the loaded display face at display scale.
+**Goal**: One illuminated italic line in the loaded display face at a measured size that preserves responsive composition.
 
 **Independent Test**: Complete a reading at 390 px and 1440 px and inspect the line against the rubric beats.
 
 - [x] T005 [US1] Request the genuine Playfair Display italic cut in `app/fonts.js`, keeping the preload policy unchanged.
-- [x] T006 [US1] Collapse `.lucky-sky-writing__text` into one declaration in `app/globals.css` holding the values that render today, the loaded family through `var(--font-playfair)`, `clamp(1.05rem, 2.4vw, 1.85rem)` and a 1.45 line-height; delete the stale duplicate and its out-of-date comment.
+- [x] T006 [US1] Collapse `.lucky-sky-writing__text` into one declaration in `app/globals.css` using the measured composition-safe size (`clamp(1.05rem, 1.9vw, 1.42rem)`) and 1.55 line-height; the larger display-scale option was measured and reverted after it broke the viewport composition. Delete the stale duplicate and its out-of-date comment.
 - [x] T007 [US1] Confirm the italic cut in the built output: 24 italic `@font-face` rules with real files beside 24 normal ones. The new build's browser platform-font check could not run (workspace loopback unreachable from the automation browser, preview host requires sign-in); the blocker is recorded in `evidence.md` and the rendered check belongs to CI Visual QA.
 
 **Checkpoint**: The line is in the right face, italic and scale, and independently testable.
@@ -101,6 +101,7 @@ the repository's established material and layout contracts are unit tests.
 - [x] T021 Render exactly one writing tip in `components/LuckyMeterSkyWriting.tsx` (start, mid-word or after a finished word or revealed space) and assert it at three beats in `__tests__/lucky-meter-sky-writing.test.jsx` (14 tests pass).
 - [x] T022 Keep the line at the size that renders today (`clamp(1.05rem, 1.9vw, 1.42rem)`, 1.55 leading) after the display-scale step measured 26 px too tall at 1440 × 900 and 24 px too tall at 844 × 390; the nine selected `lucky-meter-responsive-composition` tests pass on the rebuilt production build.
 - [x] T023 Confirm that `__tests__/hero.test.js` is absent from the repository, its history and `origin/main`; the `it.only` finding is a fixture inside `.github/scripts/test_review_pr_changes.py`, so no committed focus exists to remove.
+- [x] T024 Align the Spec 268 requirements, plan and evidence, plus the Memory Bank, with the measured final typography; correct the PR scope declaration's empty-list fields without changing rendered behaviour.
 
 ---
 

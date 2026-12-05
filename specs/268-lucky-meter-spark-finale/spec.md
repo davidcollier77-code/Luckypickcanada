@@ -27,7 +27,7 @@ Workbench instrument, the page composition, the production deployment and the vi
 ## The required outcome
 
 The Spark must read as a sentence being written across a still night sky and must be the part a visitor
-remembers: illuminated italic gold lettering in the loaded display face at display scale, arriving as a
+remembers: illuminated italic gold lettering in the loaded display face at the measured composition-safe size, arriving as a
 written stroke, in a line that never re-flows or hops while it is being drawn, closing with a drawn
 gold flourish that completes before Home and the countdown arrive. The flourish and the CSS cleanup are
 supporting work for that finale; they are not its definition.
@@ -77,7 +77,7 @@ measured on the live page:
 ### User Story 1 — The message is the finale (Priority: P1)
 
 As a visitor who has just finished a reading, I see the Little Spark written across a still night sky
-in warm illuminated italic gold — one elegant line in the loaded display face at display scale, arriving
+in warm illuminated italic gold — one elegant line in the loaded display face at the measured composition-safe size, arriving
 as a written stroke and closed by a drawn gold flourish — and it is the moment I remember about the
 Lucky Meter.
 
@@ -156,7 +156,7 @@ dead selectors, one reduced-motion block placed after every base rule it overrid
 **Acceptance Scenarios**:
 
 1. **Given** `app/globals.css`, **When** the sky-writing rules are inspected, **Then** the line is
-   declared once with the values that render today plus the approved size.
+   declared once with the measured composition-safe size and 1.55 line-height.
 2. **Given** reduced motion, **When** the sky-writing rules are inspected, **Then** its overrides come
    after the base rules they supersede and therefore take effect.
 
@@ -182,8 +182,9 @@ dead selectors, one reduced-motion block placed after every base rule it overrid
 - **FR-003**: The loaded Playfair Display MUST include a genuine italic face, and the finale's italic
   MUST come from that face rather than a synthesised oblique; the current production baseline has no
   italic face (0 of 25), so this is the only justified font-policy change.
-- **FR-004**: The line MUST reach display scale — `clamp(1.05rem, 2.4vw, 1.85rem)` with a 1.45
-  line-height — while the compact phone size and the instrument's position stay unchanged.
+- **FR-004**: The line MUST use the measured composition-safe size — `clamp(1.05rem, 1.9vw, 1.42rem)` with a 1.55
+  line-height. A larger display-scale size MUST NOT push the bowl or plaque below the tested viewport or
+  alter the existing responsive composition.
 - **FR-005**: The message slot MUST reserve the finished line's height so the meter, Home and the
   countdown never move when the Spark arrives.
 - **FR-006**: Each glyph MUST arrive in order with a short directional ink-in using opacity and transform
@@ -201,9 +202,9 @@ dead selectors, one reduced-motion block placed after every base rule it overrid
   line MUST remain exposed exactly once, only after the writing has finished.
 - **FR-013**: Reduced motion MUST present the complete line and the complete flourish at once, with no
   cursor, glyph or flourish animation.
-- **FR-014**: The sky-writing CSS MUST be one rule set: one line declaration holding the values that
-  render today plus the approved size, no dead panel selectors, and one reduced-motion block ordered
-  after the base rules it overrides.
+- **FR-014**: The sky-writing CSS MUST be one rule set: one line declaration using the measured
+  composition-safe size (`clamp(1.05rem, 1.9vw, 1.42rem)`) and 1.55 line-height, no dead panel selectors,
+  and one reduced-motion block ordered after the base rules it overrides.
 - **FR-015**: The 320 px composition (stage above the Spark, the Spark above the dock), the 390 px
   reading, the desktop composition and the existing responsive-composition assertions MUST be unchanged.
 - **FR-016**: The production build MUST remain strictly below 495 MiB, measured with the new italic face.
@@ -233,7 +234,7 @@ dead selectors, one reduced-motion block placed after every base rule it overrid
 
 Five beats — 10 %, 35 %, 60 %, 85 % and written — at 390 px and 1440 px, judged against one rubric:
 
-1. Does it read as a sentence being written in the sky, in the loaded Playfair italic, at display scale?
+1. Does it read as a sentence being written in the sky, in the loaded Playfair italic, at the measured composition-safe size without clipping at the tested viewports?
 2. Does the tip stay on the writing edge, and has any completed word moved between beats?
 3. Does the flourish close the line, and is it complete before Home arrives?
 4. Is the line legible and unclipped at both viewports, with the 320 px composition intact?
