@@ -294,6 +294,44 @@ describe('Lucky Meter sky-writing', () => {
     expect(screen.queryByTestId('lucky-spark-cursor')).not.toBeInTheDocument();
   });
 
+  it('waits for the next unseen glyph after a refresh resumes the writer', () => {
+    const elapsed = SCHEDULE[4];
+    const expected = getSparkRevealedCountAt(SCHEDULE, elapsed);
+    expect(expected).toBe(5);
+
+    render(
+      <LuckyMeterSkyWriting
+        message={MESSAGE}
+        state="writing"
+        resumedElapsedMs={elapsed}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    const finale = screen.getByTestId('lucky-spark-finale');
+    expect(Number(finale.getAttribute('data-revealed'))).toBe(expected);
+
+    // The first timer must use the next unseen glyph's deadline. A timer left at
+    // schedule[0] would already be due and reveal one glyph immediately.
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(Number(finale.getAttribute('data-revealed'))).toBe(expected);
+
+    const wait = SCHEDULE[expected] - elapsed;
+    // One millisecond has already advanced above, so stop one short of the
+    // deadline in total.
+    act(() => {
+      vi.advanceTimersByTime(wait - 2);
+    });
+    expect(Number(finale.getAttribute('data-revealed'))).toBe(expected);
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(Number(finale.getAttribute('data-revealed'))).toBe(expected + 1);
+  });
+
   it('presents the whole message and flourish at once under reduced motion', () => {
     const onComplete = vi.fn();
     render(

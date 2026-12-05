@@ -86,9 +86,10 @@ persisted outcomes.
 - [x] T013 [US3] Complete an elapsed start once at mount, clear it and dock Home in
       `components/DailyResonance.tsx`.
 - [x] T014 [US3] Restart a legacy payload once and persist its start; ignore a start from another day.
-- [x] T015 [US3] Clear the saved start and the resumed elapsed time on completion, a new reading and
-      local midnight.
-- [x] T016 [P] [US3] Add the storage round-trip/clear/corrupt tests and the refresh lifecycle test.
+- [x] T015 [US3] Clear the saved start on completion, a new reading and local midnight; keep the
+      resumed edge through completion so the finished line stays inert.
+- [x] T016 [P] [US3] Add the storage round-trip/clear/corrupt tests, the refresh lifecycle test, the
+      completion-inert-prefix regression and the next-unseen-glyph resume boundary.
 
 **Checkpoint**: Completion is idempotent and a saved result can never become an unfinished Spark.
 
@@ -96,17 +97,17 @@ persisted outcomes.
 
 ## Phase 6: Verification
 
-- [x] T017 Run the four focused suites (54 tests passed).
+- [x] T017 Run the four focused suites (55 tests passed).
 - [x] T018 Run `pnpm exec tsc --noEmit` (clean).
-- [x] T019 Run `pnpm run test` (129 files passed).
+- [x] T019 Run `pnpm run test` (129 files and 1,572 tests passed).
 - [x] T020 Run `SPEC_KIT_BASE_REF=2727525a ./freebuff-verify.sh --pre-submit` (passed; one
       pre-existing advisory fixture finding outside this diff).
-- [x] T021 Run `pnpm build` (succeeded) and measure the combined `.next` + `public` at 445.02 MiB
-      (466,633,975 bytes), strictly below 495 MiB.
+- [x] T021 Run `pnpm build` (succeeded) and measure the combined `.next` + `public` at 445.05 MiB
+      (466,672,014 bytes), strictly below 495 MiB.
 - [x] T022 Update the Memory Bank and run `scripts/verify-speckit-task.sh` (passes in the
       pre-submission gate above).
-- [ ] T023 Open one regular, non-draft PR against `main`, left open and unmerged, then run the
-      reviewer-feedback loop.
+- [x] T023 Open one regular, non-draft PR against `main`, left open and unmerged.
+- [ ] T024 Run the reviewer-feedback loop to merge-readiness.
 
 ---
 

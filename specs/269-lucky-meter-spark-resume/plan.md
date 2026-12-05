@@ -58,7 +58,7 @@ window; the production build below 495 MiB.
 | Other day's start | no start field | ignored unless the result is today's | A stale start must never drive today's finale. |
 | First glyph | fallback face could be swapped | bounded italic gate starts inside the existing 1,300 ms delay | The first letters must already be in the genuine face. |
 | Fast paths | every start deferred by a promise | already-loaded/unsupported/reduced motion starts synchronously at the delay | The existing timing and tests must not gain a microtask delay. |
-| Completion/rollover | flags only | the saved start and resumed elapsed are cleared | Tomorrow's Spark must start fresh. |
+| Completion/rollover | flags only | the saved start is cleared on completion; the resumed edge survives until a fresh reveal or rollover | Tomorrow's Spark must start fresh while the finished line stays inert. |
 
 ## Files
 
@@ -68,7 +68,7 @@ window; the production build below 495 MiB.
 | `app/lib/lucky-meter/storyboard.js` | Add `getSparkRevealedCountAt(schedule, elapsedMs)`. |
 | `app/lib/lucky-meter/font-readiness.js` | New bounded gate and the synchronous fast-path check. |
 | `components/LuckyMeterSkyWriting.tsx` | Accept `resumedElapsedMs`, start at the resumed count, mark resumed glyphs inert. |
-| `components/DailyResonance.tsx` | Save the start once, resume/complete/legacy paths, clear on completion, new reading and midnight. |
+| `components/DailyResonance.tsx` | Save the start once, resume/complete/legacy paths, clear the start on completion, a new reading and midnight. |
 | `__tests__/lucky-meter-storage.test.js` | Round-trip, clear and corrupt-start contracts. |
 | `__tests__/lucky-meter-sky-writing.test.jsx` | Resumed edge, inert resumed glyphs and completion once. |
 | `__tests__/lucky-meter-cinematic-lifecycle.test.jsx` | Refresh mid-Spark and completion once. |

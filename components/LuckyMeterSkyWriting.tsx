@@ -145,7 +145,10 @@ export default function LuckyMeterSkyWriting({
       timer = window.setTimeout(tick, delayUntil(at));
     };
 
-    timer = window.setTimeout(tick, delayUntil(schedule[0] ?? 0));
+    // A refresh resumes at the next unseen glyph, not the first glyph. For a
+    // fresh start `index` is 0, so this is still schedule[0].
+    const firstAt = schedule[index] ?? schedule[schedule.length - 1] ?? 0;
+    timer = window.setTimeout(tick, delayUntil(firstAt));
     return () => {
       cancelled = true;
       window.clearTimeout(timer);

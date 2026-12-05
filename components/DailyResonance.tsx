@@ -533,7 +533,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     sparkWritingStartedRef.current = false;
     setSparkComplete(true);
     setSparkWriting(false);
-    setSparkResumeElapsedMs(0);
+    // Keep the resume edge through completion: the already-written prefix must
+    // stay inert when the line is promoted to its finished state. A fresh reveal,
+    // a legacy restart and local midnight still clear it explicitly.
     const next = resultRef.current;
     persistLifecycle(
       next,

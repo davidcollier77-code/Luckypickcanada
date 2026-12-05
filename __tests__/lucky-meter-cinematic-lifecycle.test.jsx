@@ -193,6 +193,14 @@ describe('Lucky Meter cinematic lifecycle', () => {
       'data-state',
       'written',
     );
+
+    // Completion keeps the already-written prefix inert: the whole line must not
+    // replay its entrance when the Spark is promoted to its finished state.
+    const resumedAfterCompletion = document.querySelectorAll(
+      '.lucky-sky-writing__char[data-resumed="true"]',
+    );
+    expect(resumedAfterCompletion).toHaveLength(resumedGlyphs);
+    expect(resumedAfterCompletion[0].style.animation).toBe('none');
   });
 
   it('shows the meter, Home and Start in the welcome state without a reading', () => {
