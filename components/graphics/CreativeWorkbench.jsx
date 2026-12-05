@@ -35,11 +35,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import LuckyMeterSkyWriting from '../LuckyMeterSkyWriting';
+import LuckyMeterStage from '../LuckyMeterStage';
 import { getPerformanceDiagnostics } from '../../app/lib/adaptive-performance.js';
 import { getHtml5AnalyserCount } from '../../app/lib/graphics/audio-reactivity.js';
 import { createCreativeSurface } from '../../app/lib/graphics/runtime.js';
 import { buildWorkbenchScene } from '../../app/lib/graphics/workbench-runtime.js';
-import { SEASONS } from '../../app/lib/lucky-meter/sparks-and-seasonal-colours.js';
+import { SEASONS, getPaletteForDate, getSeasonForDate } from '../../app/lib/lucky-meter/sparks-and-seasonal-colours.js';
+import { colourPointerRotation } from '../../app/lib/lucky-meter/reveal.js';
 import WorkbenchAudioPanel from './WorkbenchAudioPanel.jsx';
 import {
   WORKBENCH_SCENES,
@@ -64,6 +66,11 @@ import {
 // writes the same line the visitor can receive. Its tuning bands and clamp come
 // from the scene module itself, so a band added there gets a slider here.
 const PREVIEW_MESSAGE = SPARKS_BY_ID.get('spark-01')?.message ?? '';
+// The meter preview shows one representative settled reading: the fifth
+// colour of the visitor's own season, already poured into the vessel and the
+// plaque. It is a state of the production meter, not new artwork or new copy.
+const STAGE_READING_INDEX = 4;
+const STAGE_READING_NUMBER = 7;
 
 function round(value) {
   return Math.round((Number(value) || 0) * 1000) / 1000;
@@ -105,6 +112,10 @@ export default function CreativeWorkbench() {
   // through the scene's own `setTuning`, so a slider never restarts the loop.
   const [audioTuning, setAudioTuningState] = useState(DEFAULT_SKY_TUNING);
   const audioTuningRef = useRef(DEFAULT_SKY_TUNING);
+  // The date resolves the twelve seasonal colours and the season's name. It is
+  // resolved after mount, like the plan: the server's date and the browser's
+  // can differ, and a date-resolved palette must not hydrate a different tree.
+  const [stageReading, setStageReading] = useState({ palette: [], seasonName: '', colourId: null });
   // The preview promotes its own finale state, exactly as the visitor page
   // promotes the Spark when the writer finishes a line: only then can the
   // closing flourish render and the scene loop stop.
@@ -139,7 +150,12 @@ export default function CreativeWorkbench() {
 
   const scene = getWorkbenchScene(state.sceneId) ?? WORKBENCH_SCENES[0];
   const stagePreset = resolveWorkbenchStage(scene, stageId);
-  const isPreviewScene = scene.preview === 'sky-writing';
+  const stageTier = WORKBENCH_TIERS.find((entry) => entry.id === state.tier) ?? WORKBENCH_TIERS[1];
+  const isSkyPreview = scene.preview === 'sky-writing';
+  // The production meter mounted as the visitor receives it: no surface is
+  // built for it, because its own scene owns every frame.
+  const isStagePreview = scene.preview === 'lucky-meter-stage';
+  const isPreviewScene = isSkyPreview || isStagePreview;
 
   useEffect(() => {
     // A new scene or a motion change starts the preview again from its waiting
@@ -153,6 +169,17 @@ export default function CreativeWorkbench() {
   useEffect(() => {
     setPlan(resolveWorkbenchPlan(state.sceneId, state));
   }, [state.sceneId, state.tier, state.reducedMotion]);
+
+  // The production meter's own reading, resolved after mount for the same
+  // reason as the plan.
+  useEffect(() => {
+    const palette = getPaletteForDate();
+    setStageReading({
+      palette,
+      seasonName: getSeasonForDate()?.name ?? '',
+      colourId: palette[STAGE_READING_INDEX]?.id ?? null,
+    });
+  }, []);
 
   /* ------------------------------------------------------------------ *
    * Mount one surface + builder for the selected scene, tier and seed.
@@ -761,7 +788,35 @@ export default function CreativeWorkbench() {
                 : undefined
             }
           >
-            {isPreviewScene ? (
+            {isStagePreview ? (
+              // The production meter itself, mounted in the workbench's stage
+              // frame with the tier it forces. There is no canvas, no surface
+              // and no second scene: the sandbox shows exactly the component
+              // the visitor route renders, and the existing cue control plays
+              // the tone it already answers.
+              <div className="absolute inset-0 flex items-center justify-center px-4">
+                <LuckyMeterStage
+                  key={`stage-${stageTier.id}-${state.reducedMotion ? 'calm' : 'motion'}`}
+                  phase="revealed"
+                  wheelAngle={colourPointerRotation(stageReading.colourId, stageReading.palette)}
+                  colours={stageReading.palette}
+                  colourId={stageReading.colourId}
+                  colourSettled
+                  number={STAGE_READING_NUMBER}
+                  numberSettled
+                  numberReveal={1}
+                  chamberDrain={1}
+                  vesselFill={1}
+                  vesselPhase="settled"
+                  colour={stageReading.palette[STAGE_READING_INDEX] ?? null}
+                  showDetails
+                  seasonName={stageReading.seasonName}
+                  reducedMotion={state.reducedMotion}
+                  quality={{ tier: stageTier.id, maxPixelRatio: stageTier.maxPixelRatio }}
+                  audioTuning={audioTuning}
+                />
+              </div>
+            ) : isSkyPreview ? (
               // The production finale itself, mounted in the workbench's stage
               // frame. There is no canvas and no second scene: the sandbox shows
               // exactly the component the visitor route renders.
@@ -1000,11 +1055,18 @@ export default function CreativeWorkbench() {
               )}
             </div>
 
-            {isPreviewScene ? (
+            {isSkyPreview ? (
               <p className="mt-3 text-xs text-slate-500">
                 The finale is mounted as it is on the visitor route; the four controls scale the
                 sky’s response live. Freeze a composed frame with a Playwright screenshot of the
                 stage; the canvas capture controls do not apply to this DOM scene.
+              </p>
+            ) : isStagePreview ? (
+              <p className="mt-3 text-xs text-slate-500">
+                The production meter is mounted as it is on the visitor route, with the selected
+                tier and motion. Play an existing cue to watch its response; freeze a composed frame
+                with a Playwright screenshot of the stage. The canvas capture controls do not apply
+                to this DOM scene.
               </p>
             ) : (
               <p className="mt-3 text-xs text-slate-500">

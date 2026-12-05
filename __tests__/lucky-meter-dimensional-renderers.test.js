@@ -669,3 +669,199 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     expect(liquidLight.color.getHex()).toBe(new THREE.Color(target.hex).getHex());
   });
 });
+
+/**
+ * A stand-in for the shared reactive surface. It records every binding the
+ * scene registers and applies them exactly as the runtime does between frames,
+ * so the tests drive the real `update` and the real uniforms.
+ */
+function makeReactive() {
+  const fields = [];
+  const unbind = [];
+  const release = () => {
+    const spy = vi.fn();
+    unbind.push(spy);
+    return spy;
+  };
+  const reactive = {
+    bindValue(target, key, options = {}) {
+      const low = options.min ?? 0;
+      const high = options.max ?? 1;
+      fields.push((envelope) => {
+        const value = Math.min(1, Math.max(0, Number(envelope[options.band]) || 0));
+        target[key] = low + (high - low) * value;
+      });
+      return release();
+    },
+    bindParticleField(field, options = {}) {
+      fields.push((envelope) => {
+        field.setIntensity((options.base ?? 0.45) + (envelope.level ?? 0) * (options.range ?? 0.85));
+      });
+      return release();
+    },
+    bindLightRig(rig, options = {}) {
+      fields.push((envelope) => {
+        const level = envelope.level ?? 0;
+        if (level > 0.02) rig.pulse(level * (options.levelGain ?? 0.35));
+      });
+      return release();
+    },
+  };
+  return { reactive, fields, unbind };
+}
+
+const HIGH_QUALITY = Object.freeze({ tier: 'high', maxPixelRatio: 2 });
+const BALANCED_QUALITY = Object.freeze({ tier: 'balanced', maxPixelRatio: 1.6 });
+
+describe('Lucky Meter high-tier sound response', () => {
+  let callbacks;
+  let surface;
+
+  beforeEach(() => {
+    vi.stubGlobal('WebGLRenderingContext', function WebGLRenderingContext() {});
+    callbacks = null;
+    surface = {
+      kind: 'three',
+      stage: makeStage(),
+      reactive: null,
+      start: vi.fn(),
+      stop: vi.fn(),
+      render: vi.fn(),
+      dispose: vi.fn(),
+    };
+    surfaceFactory.create.mockReset();
+    surfaceFactory.create.mockImplementation(async (options) => {
+      callbacks = options;
+      return surface;
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  // The shared runtime builds the stage with the quality it was handed, so the
+  // stub does the same: the requested plan and the stage tier agree.
+  async function createScene(options = {}) {
+    if (options.quality) {
+      surface.stage.quality = { ...surface.stage.quality, tier: options.quality.tier };
+    }
+    const scene = await createLuckyMeterScene({
+      canvas: document.createElement('canvas'),
+      ...options,
+    });
+    expect(scene).not.toBeNull();
+    return scene;
+  }
+
+  function pump(rig, level, transient = 0) {
+    const envelope = { level, bass: level, mids: level, highs: level, transient };
+    for (const apply of rig.fields) apply(envelope);
+  }
+
+  function glow(name) {
+    return surface.stage.scene.getObjectByName(name).material.uniforms.uGlow.value;
+  }
+
+  function crystalBrightness() {
+    return surface.stage.scene.getObjectByName('vessel-glass').material.uniforms.uBrightness
+      .value;
+  }
+
+  it('binds the shared envelope on the high tier only', async () => {
+    await createScene({ quality: BALANCED_QUALITY });
+    expect(callbacks.requirements.reactiveAudio).toBe(false);
+
+    const rig = makeReactive();
+    surface.reactive = rig.reactive;
+    await createScene({ quality: HIGH_QUALITY });
+    expect(callbacks.requirements.reactiveAudio).toBe(true);
+    // Cells, the selected chamber, the crystal, the motes and both rig bands.
+    expect(rig.fields).toHaveLength(6);
+  });
+
+  it('keeps every authored value exactly when no reactive surface exists', async () => {
+    await createScene({ quality: HIGH_QUALITY });
+    callbacks.onFrame({ elapsed: 0.016 });
+
+    expect(glow('chamber-liquid-0')).toBe(1);
+    expect(crystalBrightness()).toBeCloseTo(1.08, 6);
+  });
+
+  it('lifts the cells, the selected chamber and the crystal with the envelope', async () => {
+    const rig = makeReactive();
+    surface.reactive = rig.reactive;
+    const scene = await createScene({ quality: HIGH_QUALITY });
+    // The first cup is the selected one and has already been poured.
+    scene.setState({ colourIndex: 0, phase: 'revealed', drain: 1, vesselFill: 1 });
+
+    pump(rig, 0);
+    callbacks.onFrame({ elapsed: 0.016 });
+    const cellsIdle = glow('chamber-liquid-1');
+    const selectedIdle = glow('chamber-liquid-0');
+    const crystalIdle = crystalBrightness();
+
+    pump(rig, 1);
+    callbacks.onFrame({ elapsed: 0.016 });
+    const cellsLit = glow('chamber-liquid-1');
+    const selectedLit = glow('chamber-liquid-0');
+    const crystalLit = crystalBrightness();
+
+    expect(cellsLit).toBeGreaterThan(cellsIdle);
+    expect(selectedLit).toBeGreaterThan(selectedIdle);
+    // The approved active chamber answers a little further than its neighbours.
+    expect(selectedLit).toBeGreaterThan(cellsLit);
+    expect(crystalLit).toBeGreaterThan(crystalIdle);
+
+    // The medallion and the wheel keep their authored movement.
+    const wheel = surface.stage.scene.getObjectByName('lucky-meter-wheel');
+    const rotation = wheel.rotation.z;
+    pump(rig, 1);
+    callbacks.onFrame({ elapsed: 0.016 });
+    expect(wheel.rotation.z).toBe(rotation);
+  });
+
+  it('scales the four bands with the workbench tuning without restarting the scene', async () => {
+    const rig = makeReactive();
+    surface.reactive = rig.reactive;
+    const scene = await createScene({ quality: HIGH_QUALITY });
+    scene.setState({ colourIndex: 0, phase: 'revealed', drain: 1, vesselFill: 1 });
+
+    pump(rig, 1);
+    callbacks.onFrame({ elapsed: 0.016 });
+    expect(glow('chamber-liquid-1')).toBeGreaterThan(1);
+    expect(crystalBrightness()).toBeGreaterThan(1.08);
+
+    // Tuning every band to zero returns exactly the authored response.
+    expect(scene.setAudioTuning({ level: 0, bass: 0, highs: 0, transient: 0 })).toEqual({
+      level: 0,
+      bass: 0,
+      highs: 0,
+      transient: 0,
+    });
+    callbacks.onFrame({ elapsed: 0.016 });
+    expect(glow('chamber-liquid-1')).toBe(1);
+    expect(glow('chamber-liquid-0')).toBe(1);
+    expect(crystalBrightness()).toBeCloseTo(1.08, 6);
+
+    // An unknown band is ignored and the value is clamped to `0…1`.
+    expect(scene.setAudioTuning({ level: 5, wobble: 2 })).toMatchObject({ level: 1 });
+    callbacks.onFrame({ elapsed: 0.016 });
+    expect(glow('chamber-liquid-1')).toBeGreaterThan(1);
+
+    // The scene was never restarted and no second surface was requested.
+    expect(surfaceFactory.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases every binding when the scene is disposed', async () => {
+    const rig = makeReactive();
+    surface.reactive = rig.reactive;
+    const scene = await createScene({ quality: HIGH_QUALITY });
+
+    scene.dispose();
+    expect(rig.unbind).toHaveLength(6);
+    for (const release of rig.unbind) expect(release).toHaveBeenCalledTimes(1);
+    expect(surface.dispose).toHaveBeenCalledTimes(1);
+  });
+});

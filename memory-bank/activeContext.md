@@ -165,6 +165,25 @@ build's browser platform-font measurement, for the reason above.
   Pullfrog approved with two valid P2 findings, and both are repaired: the preview promotes the
   finale to `written`, and the workbench imports the scene module's own bands, default and
   normaliser. Every check was re-run afterwards.
-- Next: hand off the regular, non-draft PR 1 with the complete description. PR 2 (the high-tier 3D
-  meter) stacks on this branch after the handoff, and PR 3 (the constrained tier) stacks on PR 2.
+- PR 1 was handed off and squash-merged into `main` at `7fc502a2` as PR #2127; its history is not
+  rewritten. PR 2 now follows it on `main`, and PR 3 follows PR 2.
   Do not merge or approve any of them on the owner's behalf.
+
+## Current work — Spec 272, PR 2 of the approved three
+
+- Branch `freebuff/de975cee3a5a1fa1a3a9d487-spec-272` is based on `main` at `7fc502a2`, the squash
+  merge of PR #2127 (Spec 271); it targets `main` and does not rewrite the merged Spec 270 or PR 1.
+- The high-tier production meter resolves one quality with `getRenderQuality`, requests the existing
+  `reactiveAudio` capability, binds the shared envelope to the twelve cells (level), the selected
+  chamber's liquid (bass), the crystal vessel (level), the bounded motes (highs) and the tier rig
+  (level and transient), publishes the values in `update` and releases the bindings in `dispose`. The
+  balanced and constrained tiers are untouched; PR 3 adds them on the same bindings.
+- The workbench's existing four sliders scale the meter's four bands through an optional
+  `audioTuning` patch and `setAudioTuning`, and the existing Creative Workbench mounts the real
+  `LuckyMeterStage` through a new `preview: 'lucky-meter-stage'` descriptor with the forced tier and
+  reduced motion. The Spec 218 prototype descriptor is unchanged.
+- Focused 68 tests, the full 1,596-test suite, TypeScript, the pre-submission gate and the build
+  (445.89 MiB) pass. The development route was not opened in a browser; CI Visual QA owns rendered
+  verification.
+- Next: hand off the regular, non-draft PR 2 against `main` after reviewing the consolidated report.
+  Do not merge or approve any PR on the owner's behalf.

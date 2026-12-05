@@ -92,6 +92,11 @@ function formatNumber(value) {
  * @param {string} [props.seasonName]
  * @param {object|null} [props.choreography]
  * @param {boolean} [props.reducedMotion]
+ * @param {{ tier?: string, maxPixelRatio?: number }|null} [props.quality] Force the render tier
+ *   (the development-only Workbench passes its selected tier; a visitor page passes nothing).
+ * @param {{ level?: number, bass?: number, highs?: number, transient?: number }|null} [props.audioTuning]
+ *   Scale the four envelope bands; the Workbench's existing sliders pass this and a
+ *   visitor page passes nothing, which is the identity response.
  * @param {React.ReactNode} [props.children]
  * @param {string} [props.className]
  */
@@ -116,6 +121,8 @@ export default function LuckyMeterStage({
   seasonName = '',
   choreography = null,
   reducedMotion = false,
+  quality = null,
+  audioTuning = null,
   children,
   className = '',
 }) {
@@ -204,6 +211,10 @@ export default function LuckyMeterStage({
 
       createLuckyMeterScene({
         canvas,
+        // Absent on every visitor route, so the scene resolves the device tier
+        // itself; the Workbench passes the tier it forces.
+        quality,
+        audioTuning,
         // Resolve the preference at creation time: the scene loads the artwork
         // once, before the parent's media-query state has necessarily landed.
         reducedMotion:
@@ -254,6 +265,12 @@ export default function LuckyMeterStage({
       canvas = null;
     };
   }, []);
+
+  // The Workbench's four-band tuning is applied between frames; a visitor
+  // never passes it, so the identity response is the production one.
+  useEffect(() => {
+    sceneRef.current?.setAudioTuning?.(audioTuning);
+  }, [audioTuning]);
 
   /**
    * The canvas starts at opacity 0 and fades in. Removing the complete CSS meter
