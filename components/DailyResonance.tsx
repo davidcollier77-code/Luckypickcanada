@@ -21,6 +21,10 @@ import CosmicEventStage from './CosmicEventStage';
 import LuckyMeterArrivalLeaves from './LuckyMeterArrivalLeaves';
 import LuckyMeterMessage, { TierMessageState } from './LuckyMeterMessage';
 import LuckyMeterSkyWriting from './LuckyMeterSkyWriting';
+import {
+  canStartSparkNow,
+  waitForSparkFont,
+} from '../app/lib/lucky-meter/font-readiness';
 import LuckyMeterStage from './LuckyMeterStage';
 import { playButtonClick } from '../app/lib/audio';
 import { beginActiveExperience } from '../app/lib/resource-readiness';
@@ -48,6 +52,7 @@ import {
   WHEEL_END_MS,
   getDockMs,
   getMessageTypingMs,
+  getSparkWritingMs,
 } from '../app/lib/lucky-meter/storyboard';
 import { getChoreography } from '../app/lib/lucky-meter/choreography';
 import {
@@ -186,6 +191,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   const [messageSettled, setMessageSettled] = useState(false);
   const [sparkWriting, setSparkWriting] = useState(false);
   const [sparkComplete, setSparkComplete] = useState(false);
+  const [sparkResumeElapsedMs, setSparkResumeElapsedMs] = useState(0);
   const [dockReady, setDockReady] = useState(false);
   const [leavesCleared, setLeavesCleared] = useState(false);
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
@@ -306,6 +312,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   const eventCompletedRef = useRef(false);
   const messageCompletedRef = useRef(false);
   const sparkCompletedRef = useRef(false);
+  // The one wall-clock start of the Spark's writing. It is saved when the
+  // first glyph begins and cleared on completion, so a refresh can resume the
+  // exact sentence instead of restarting it from the beginning.
+  const sparkStartedAtRef = useRef<number | null>(null);
+  const sparkWritingStartedRef = useRef(false);
   const beginSequenceRef = useRef<
     | ((
         next: DailyResult,
@@ -508,6 +519,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         eventCompleted: flags.eventCompleted === true,
         messageCompleted: flags.messageCompleted === true,
         sparkCompleted: flags.sparkCompleted === true,
+        sparkStartedAt: sparkStartedAtRef.current,
         revealCompleted: flags.revealCompleted === true,
         stageDurationMs: duration,
       });
@@ -517,8 +529,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
 
   const markSparkComplete = useCallback(() => {
     sparkCompletedRef.current = true;
+    sparkStartedAtRef.current = null;
+    sparkWritingStartedRef.current = false;
     setSparkComplete(true);
     setSparkWriting(false);
+    setSparkResumeElapsedMs(0);
     const next = resultRef.current;
     persistLifecycle(
       next,
@@ -538,6 +553,37 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       }
     }, STORYBOARD_TIMING.dockDelayMs);
   }, [persistLifecycle, playEventCue, schedule]);
+
+  /**
+   * Starts the Spark's writing exactly once and records its saved start.
+   * The resume variant keeps the original start, so the writing edge after a
+   * refresh is the same glyph the visitor had already reached.
+   */
+  const startSparkWriting = useCallback(
+    (resumeElapsedMs = 0) => {
+      if (sparkCompletedRef.current || sparkWritingStartedRef.current) return;
+      sparkWritingStartedRef.current = true;
+      const resumed = Math.max(
+        0,
+        Number.isFinite(resumeElapsedMs) ? (resumeElapsedMs as number) : 0,
+      );
+      sparkStartedAtRef.current = Date.now() - resumed;
+      setSparkResumeElapsedMs(resumed);
+      setSparkWriting(true);
+      persistLifecycle(
+        resultRef.current,
+        historyRef.current,
+        {
+          revealCompleted: true,
+          messageCompleted: true,
+          eventCompleted: true,
+          sparkCompleted: false,
+        },
+        stageDurationRef.current,
+      );
+    },
+    [persistLifecycle],
+  );
 
   /** Starts the tier celebration after the message has settled. */
   const startCelebration = useCallback(
@@ -900,6 +946,13 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       eventCompletedRef.current = eventDone;
       messageCompletedRef.current = messageDone;
       sparkCompletedRef.current = loaded.sparkCompleted === true;
+      const savedSparkStartedAt =
+        Number.isFinite(loaded.sparkStartedAt) && loaded.sparkStartedAt > 0
+          ? (loaded.sparkStartedAt as number)
+          : null;
+      sparkStartedAtRef.current = savedSparkStartedAt;
+      sparkWritingStartedRef.current = savedSparkStartedAt !== null;
+      setSparkResumeElapsedMs(0);
       thunderRef.current = { count: 0, lastAt: 0, finalePlayed: false };
 
       setResult(saved);
@@ -996,9 +1049,46 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         }
       } else if (loaded.sparkCompleted !== true) {
         setStage('revealed');
-        setSparkWriting(true);
+        // A refresh resumes the writing from its saved start. Once the whole
+        // 3,800–5,200 ms window has passed, completion is finished here
+        // exactly once instead of showing a line that can never finish.
+        const sparkTotal = getSparkWritingMs(saved.spark.message);
+        const elapsed =
+          savedSparkStartedAt === null
+            ? null
+            : Math.max(0, Date.now() - savedSparkStartedAt);
+        if (elapsed !== null && elapsed >= sparkTotal) {
+          sparkCompletedRef.current = true;
+          sparkStartedAtRef.current = null;
+          sparkWritingStartedRef.current = false;
+          setSparkWriting(false);
+          setSparkComplete(true);
+          setDockReady(true);
+          persistLifecycle(
+            saved,
+            loaded.history,
+            {
+              revealCompleted: true,
+              messageCompleted: true,
+              eventCompleted: true,
+              sparkCompleted: true,
+            },
+            duration,
+          );
+        } else if (elapsed !== null) {
+          setSparkResumeElapsedMs(elapsed);
+          setSparkWriting(true);
+        } else {
+          // A legacy payload has no start. It restarts the writing once and
+          // records that start, so a later refresh resumes instead.
+          setSparkResumeElapsedMs(0);
+          setSparkWriting(true);
+          startSparkWriting(0);
+        }
       } else {
         setStage('revealed');
+        sparkStartedAtRef.current = null;
+        sparkWritingStartedRef.current = false;
         setDockReady(true);
       }
     }
@@ -1030,6 +1120,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       setMessageSettled(false);
       setSparkWriting(false);
       setSparkComplete(false);
+      setSparkResumeElapsedMs(0);
+      sparkStartedAtRef.current = null;
+      sparkWritingStartedRef.current = false;
       setDockReady(false);
       setLeavesCleared(true);
       setShareStatus('idle');
@@ -1096,6 +1189,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       eventCompletedRef.current = true;
       messageCompletedRef.current = true;
       sparkCompletedRef.current = true;
+      sparkStartedAtRef.current = null;
+      sparkWritingStartedRef.current = false;
+      setSparkResumeElapsedMs(0);
       setAnnouncement(
         `Today's resonance is ${next.percentage} percent. ${next.tier.label}. ${next.tier.message} Lucky Number ${next.luckyNumber}. Lucky Colour ${next.colour.name}.`,
       );
@@ -1146,6 +1242,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       messageCompleted: false,
       revealCompleted: false,
       sparkCompleted: false,
+      sparkStartedAt: null,
       stageDurationMs: duration,
     });
 
@@ -1154,6 +1251,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     setEventCompleted(false);
     setSparkWriting(false);
     setSparkComplete(false);
+    setSparkResumeElapsedMs(0);
+    sparkStartedAtRef.current = null;
+    sparkWritingStartedRef.current = false;
     setDockReady(false);
     setStageDuration(duration);
     clearSequence();
@@ -1220,13 +1320,35 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       stageDurationRef.current,
     );
     if (!sparkCompletedRef.current) {
+      // The whole start runs inside the existing 1,300 ms delay: the bounded
+      // font gate settles the italic face before the first glyph, and the
+      // recording of the saved start happens exactly once, at that first glyph.
+      // A face that is already loaded or unsupported starts synchronously at
+      // the approved delay; only a genuinely loading face waits, and it can
+      // only ever wait within its own 1,200 ms bound.
+      const fontGate = canStartSparkNow({ reducedMotion })
+        ? null
+        : waitForSparkFont({ reducedMotion });
+      const begin = () => {
+        if (!isMountedRef.current || sparkCompletedRef.current) return;
+        startSparkWriting(0);
+        playEventCue('spark-write');
+      };
       schedule(() => {
         if (!isMountedRef.current) return;
-        setSparkWriting(true);
-        playEventCue('spark-write');
+        if (fontGate) void fontGate.then(begin);
+        else begin();
       }, STORYBOARD_TIMING.sparkStartDelayMs);
     }
-  }, [persistLifecycle, playEventCue, releaseRevealWindow, schedule, stopEventAudio]);
+  }, [
+    persistLifecycle,
+    playEventCue,
+    reducedMotion,
+    releaseRevealWindow,
+    schedule,
+    startSparkWriting,
+    stopEventAudio,
+  ]);
 
   const handleShare = useCallback(async () => {
     if (!result) return;
@@ -1436,6 +1558,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
                 state={sparkComplete ? 'written' : sparkWriting ? 'writing' : 'waiting'}
                 reducedMotion={reducedMotion}
                 isCompact={isCompact}
+                resumedElapsedMs={sparkResumeElapsedMs}
                 onComplete={markSparkComplete}
               />
             )}

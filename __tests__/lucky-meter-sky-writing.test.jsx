@@ -6,6 +6,7 @@ import React from 'react';
 import LuckyMeterSkyWriting from '../components/LuckyMeterSkyWriting';
 import {
   getSparkCharacterScheduleMs,
+  getSparkRevealedCountAt,
   getSparkWritingMs,
 } from '../app/lib/lucky-meter/storyboard';
 
@@ -252,6 +253,45 @@ describe('Lucky Meter sky-writing', () => {
       vi.advanceTimersByTime(1);
     });
     expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('resumes from the saved start without replaying finished glyphs', () => {
+    const duration = getSparkWritingMs(MESSAGE);
+    const elapsed = Math.floor(duration * 0.4);
+    const expected = getSparkRevealedCountAt(SCHEDULE, elapsed);
+    expect(expected).toBeGreaterThan(0);
+    expect(expected).toBeLessThan(MESSAGE.length);
+
+    const onComplete = vi.fn();
+    render(
+      <LuckyMeterSkyWriting
+        message={MESSAGE}
+        state="writing"
+        resumedElapsedMs={elapsed}
+        onComplete={onComplete}
+      />,
+    );
+
+    const finale = screen.getByTestId('lucky-spark-finale');
+    expect(Number(finale.getAttribute('data-revealed'))).toBe(expected);
+    const resumed = document.querySelectorAll(
+      '.lucky-sky-writing__char[data-resumed="true"]',
+    );
+    // Spaces resume as part of the written prefix, but only real glyphs carry
+    // the character element, so compare against the prefix's visible glyphs.
+    const resumedGlyphs = Array.from(MESSAGE.slice(0, expected)).filter(
+      (character) => !/\s/.test(character),
+    ).length;
+    expect(resumed.length).toBe(resumedGlyphs);
+    expect(resumed[0].style.animation).toBe('none');
+    expect(screen.getAllByTestId('lucky-spark-cursor')).toHaveLength(1);
+
+    act(() => {
+      vi.advanceTimersByTime(duration - elapsed + 10);
+    });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(Number(finale.getAttribute('data-revealed'))).toBe(MESSAGE.length);
+    expect(screen.queryByTestId('lucky-spark-cursor')).not.toBeInTheDocument();
   });
 
   it('presents the whole message and flourish at once under reduced motion', () => {

@@ -2,6 +2,22 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-05 — The Spark resumes (Spec 269)
+
+- The Spark's one wall-clock start is now persisted as `sparkStartedAt` at the existing storage
+  version. A refresh resumes the exact revealed glyph from that start, with every resumed glyph marked
+  `data-resumed="true"` and no replay animation; an elapsed window completes once and docks Home,
+  a legacy payload restarts once and records its start, and another day's start is ignored.
+- The genuine italic Playfair face is now settled before the first glyph by a bounded gate inside the
+  existing 1,300 ms start delay. An already-loaded or unsupported face starts synchronously; only a
+  loading face waits, at most 1,200 ms, and every path is non-throwing.
+- Completion, a new reading and local midnight clear the saved start and the resumed elapsed time.
+  The message, selection, weighting, history, 3,800–5,200 ms window, audio and CSS are unchanged;
+  audio and the DOM/CSS scene expansion belong to the stacked Spec 270.
+- Spec 269 is based on the merged #2124 at `2727525a`; the earlier `origin/main` was a stale ref.
+  The four focused suites (54 tests), type check, full suite (129 files),
+  pre-submission checks and build pass; the build measures 445.02 MiB, strictly below 495 MiB.
+
 ## 2026-12-04 — The Little Spark finale (Spec 268)
 
 - The sky-writing line became the finale it was meant to be: one declaration in the loaded Playfair

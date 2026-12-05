@@ -240,6 +240,25 @@ export function getSparkCharacterScheduleMs(message) {
 }
 
 /**
+ * How many characters of the Spark have been written after a given elapsed
+ * time since the first glyph. A resumed refresh passes its saved start here,
+ * so the writer and the sky-writing component agree on the exact same edge
+ * instead of guessing from a separate animation.
+ *
+ * @param {number[]} schedule One cumulative deadline per character.
+ * @param {number} elapsedMs Milliseconds since the first glyph started.
+ * @returns {number} 0 through schedule.length, never negative.
+ */
+export function getSparkRevealedCountAt(schedule, elapsedMs) {
+  if (!Array.isArray(schedule) || schedule.length === 0) return 0;
+  const elapsed = Number(elapsedMs);
+  if (!Number.isFinite(elapsed) || elapsed <= 0) return 0;
+  let count = 0;
+  while (count < schedule.length && schedule[count] <= elapsed) count += 1;
+  return count;
+}
+
+/**
  * Milliseconds from Start until the tier celebration begins.
  *
  * The message starts on the lock frame, while the pour and transfer run, and
