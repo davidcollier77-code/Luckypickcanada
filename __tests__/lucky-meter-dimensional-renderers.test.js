@@ -772,6 +772,9 @@ describe('Lucky Meter high-tier sound response', () => {
 
   it('binds the shared envelope on every 3D tier', async () => {
     for (const quality of [HIGH_QUALITY, BALANCED_QUALITY, CONSTRAINED_QUALITY]) {
+      // Each tier gets its own stage, so its named objects belong to the scene
+      // under test rather than to a previously built one.
+      surface.stage = makeStage();
       const rig = makeReactive();
       surface.reactive = rig.reactive;
       await createScene({ quality });
