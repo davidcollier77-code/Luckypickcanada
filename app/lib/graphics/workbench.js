@@ -125,6 +125,30 @@ export const WORKBENCH_SCENES = Object.freeze([
     }),
   }),
   Object.freeze({
+    id: 'lucky-meter-stage',
+    label: 'Lucky Meter stage',
+    description:
+      'The production meter itself, mounted in the workbench frame: the twelve cells, the settled vessel and the revealed plaque, so the high-tier sound response is judged on the scene the visitor receives.',
+    duration: 6,
+    cue: 'colourPour',
+    seed: 272,
+    // This is the production component, not a second scene or a copy of its
+    // markup. The page mounts it in its own stage frame.
+    preview: 'lucky-meter-stage',
+    stage: 'mobile',
+    stages: Object.freeze(['mobile', 'tablet', 'desktop']),
+    // The mounted preview is the production Three.js meter, so the resolved
+    // plan has to describe that renderer rather than a DOM composition.
+    requirements: Object.freeze({
+      renderer: 'three',
+      dimension: '3d',
+      particles: true,
+      timeline: true,
+      audio: true,
+      reactiveAudio: true,
+    }),
+  }),
+  Object.freeze({
     id: 'lucky-meter-wheel',
     label: 'Lucky Meter wheel and materials',
     description:

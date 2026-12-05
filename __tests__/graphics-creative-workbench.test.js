@@ -88,6 +88,23 @@ describe('workbench catalogue', () => {
     expect(scene.requirements.renderer).toBe('dom');
     expect(scene.requirements.reactiveAudio).toBe(true);
   });
+
+  it('mounts the production meter beside its Spec 218 prototype', () => {
+    const scene = getWorkbenchScene('lucky-meter-stage');
+    expect(scene).not.toBeNull();
+    expect(scene.preview).toBe('lucky-meter-stage');
+    // The mounted preview is the production Three.js meter, so the plan the
+    // panel reports has to name that renderer.
+    expect(scene.requirements.renderer).toBe('three');
+    expect(scene.requirements.dimension).toBe('3d');
+    expect(scene.requirements.reactiveAudio).toBe(true);
+    expect(scene.stages).toEqual(['mobile', 'tablet', 'desktop']);
+    expect(resolveWorkbenchStage(scene, 'mobile')).toMatchObject({ width: 390, height: 844 });
+    // The Spec 218 prototype is a separate descriptor and stays untouched.
+    const prototype = getWorkbenchScene('lucky-meter-instrument');
+    expect(prototype.preview).toBeUndefined();
+    expect(prototype.requirements.renderer).toBe('three');
+  });
 });
 
 describe('responsive stage presets', () => {
@@ -289,5 +306,19 @@ describe('workbench finale preview', () => {
     expect(workbench).toContain('normalizeTuning as normalizeSkyTuning');
     expect(workbench).not.toContain('function normalizeSkyTuning');
     expect(workbench).not.toContain("const SKY_TUNING_BANDS = ['level'");
+  });
+
+  it('mounts the production meter with its forced tier and live tuning', () => {
+    // The sandbox shows the real component, not a canvas copy of it, so the
+    // selected tier and the four existing sliders reach the scene a visitor
+    // receives.
+    expect(workbench).toContain("isStagePreview = scene.preview === 'lucky-meter-stage'");
+    expect(workbench).toContain('<LuckyMeterStage');
+    expect(workbench).toContain('quality={{ tier: stageTier.id');
+    expect(workbench).toContain('audioTuning={audioTuning}');
+    // A settled meter stops itself, so a cue audition has to hold the mounted
+    // preview awake or the sandbox plays the recording against a still frame.
+    expect(workbench).toContain('auditioning={auditioning}');
+    expect(workbench).toContain("sound.once?.('end', finish, playId)");
   });
 });
