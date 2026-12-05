@@ -2,6 +2,23 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-05 — The sky answers (Spec 270)
+
+- The written Spark now has a scene lit by the existing Howler mix: one lucky-meter module writes
+  four clamped CSS custom properties (`level`, `bass`, `highs`, `transient`) from the shared
+  `createAudioReactive` envelope, at most one frame loop while `writing`, then cancels, disposes and
+  clears on `written` or unmount. No sound, player, analyser, renderer or asset was added.
+- Two decorative layers — a star field and a low horizon glow — follow the hooks with opacity and
+  transform only. They are absolute, pointer-transparent and behind the line, and reduced motion keeps
+  the complete authored scene with no loop or analyser read.
+- The approved CSS-variable hooks and layer rules are in the protected `app/globals.css`, with the
+  exact human-authorization declaration and owner approval command required before merge.
+- Focused 24 tests, the full 1,580-test suite, TypeScript and the pre-submission gate pass. The
+  production build measures 445.42 MiB, strictly below 495 MiB. Playwright/Visual QA and the
+  PR-triggered checks remain CI work; no screenshot was inspected.
+- PR #2125 was squash-merged into `main` as `5e900452`; Spec 270 now follows that merged PR and
+  targets `main` after a local rebase of its unmerged branch.
+
 ## 2026-12-05 — The Spark resumes (Spec 269)
 
 - The Spark's one wall-clock start is now persisted as `sparkStartedAt` at the existing storage

@@ -701,6 +701,10 @@ body {
   isolation: isolate;
   text-align: center;
   animation: luckySparkFinaleArrive 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --lucky-sky-audio-level: 0;
+  --lucky-sky-audio-bass: 0;
+  --lucky-sky-audio-highs: 0;
+  --lucky-sky-audio-transient: 0;
 }
 
 /* The finale arrives as a lit moment: it lifts out of a soft blur, a warm shaft
@@ -759,6 +763,61 @@ body {
   filter: blur(12px);
   opacity: 0;
   transition: opacity 1400ms ease;
+}
+
+/* The low horizon answers the existing mix with one soft glow. It is absolute,
+   decorative and behind the line, so it adds no height to the finale. */
+.lucky-sky-writing__horizon {
+  position: absolute;
+  left: 50%;
+  bottom: -22%;
+  z-index: -1;
+  width: min(30rem, 96%);
+  height: 34%;
+  margin: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    rgba(255, 218, 150, 0.3) 0%,
+    rgba(255, 192, 102, 0.16) 36%,
+    rgba(255, 176, 64, 0) 72%
+  );
+  opacity: calc(0.2 + var(--lucky-sky-audio-level, 0) * 0.52);
+  transform:
+    translateX(-50%)
+    scale(calc(0.96 + var(--lucky-sky-audio-bass, 0) * 0.08));
+  transform-origin: 50% 100%;
+  transition: opacity 280ms linear, transform 420ms ease-out;
+}
+
+/* The star field answers the existing high band and its short accent. Its
+   painting follows the mix, while the layout stays exactly where it is. */
+.lucky-sky-writing__stars {
+  position: absolute;
+  inset: -36% -12% -28%;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 18% 28%, rgba(255, 248, 220, 0.95) 0 1px, transparent 1.7px),
+    radial-gradient(circle at 68% 24%, rgba(255, 236, 184, 0.9) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 43% 72%, rgba(255, 244, 208, 0.85) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 84% 64%, rgba(255, 226, 160, 0.8) 0 1px, transparent 1.7px),
+    radial-gradient(circle at 12% 76%, rgba(255, 238, 190, 0.7) 0 1px, transparent 1.5px);
+  background-size: 7rem 6rem, 11rem 9rem, 5rem 7rem, 13rem 10rem, 9rem 8rem;
+  opacity: calc(0.16 + var(--lucky-sky-audio-highs, 0) * 0.5);
+  transform: scale(calc(0.98 + var(--lucky-sky-audio-transient, 0) * 0.03));
+  transition: opacity 220ms linear, transform 320ms ease-out;
+  animation: luckySkyStarDrift 22s linear infinite;
+}
+
+@keyframes luckySkyStarDrift {
+  from {
+    background-position: 0 0, 2rem -1rem, -1rem 0, 1rem -2rem, -2rem 1rem;
+  }
+  to {
+    background-position: 0 -7rem, 2rem -10rem, -1rem -5rem, 1rem -11rem, -2rem -6rem;
+  }
 }
 
 .lucky-sky-writing[data-state='writing'] .lucky-sky-writing__aurora {
@@ -2137,6 +2196,8 @@ body {
   .lucky-sky-writing,
   .lucky-sky-writing__aurora,
   .lucky-sky-writing__shaft,
+  .lucky-sky-writing__stars,
+  .lucky-sky-writing__horizon,
   .lucky-sky-writing__ribbon,
   .lucky-sky-writing__ember,
   .lucky-sky-writing__cursor,
@@ -2152,6 +2213,16 @@ body {
 
   .lucky-sky-writing__shaft {
     opacity: 0.4;
+  }
+
+  .lucky-sky-writing__stars {
+    opacity: 0.34;
+    transform: none;
+  }
+
+  .lucky-sky-writing__horizon {
+    opacity: 0.4;
+    transform: translateX(-50%);
   }
 
   .lucky-sky-writing__ribbon {

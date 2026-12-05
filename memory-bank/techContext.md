@@ -11,6 +11,19 @@
 - **Payments and email:** Stripe Checkout and Resend.
 - **Public-form protection:** Cloudflare Turnstile plus application validation, sanitization and rate limits.
 
+## Lucky Meter sky scene
+
+- `app/lib/lucky-meter/sky-audio-scene.js` is the only bridge from the existing shared
+  `createAudioReactive` envelope to the finale's CSS: `--lucky-sky-audio-level`,
+  `--lucky-sky-audio-bass`, `--lucky-sky-audio-highs` and `--lucky-sky-audio-transient`,
+  each clamped to `0…1`.
+- The bridge owns one animation frame at a time and only while the Spark is `writing`; it cancels,
+  disposes the reactive object and removes the hooks on `written` or unmount. Reduced motion creates
+  no reactive object and starts no loop.
+- The new `__stars` and `__horizon` layers are decorative, absolute and pointer-transparent; they
+  use only opacity and transform and add no layout. The existing shared audio graph and sound cues
+  remain the single audio source.
+
 ## Testing and visual verification
 
 - **Unit/component:** Vitest and Testing Library.
