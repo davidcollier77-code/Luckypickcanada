@@ -1377,7 +1377,10 @@ export async function createLuckyMeterScene({
   // on: the requested reactive plan and the built stage must agree, because
   // this phase asks for sound reactivity on the high tier only.
   const resolvedQuality = quality ?? getRenderQuality();
-  const soundReactive = resolvedQuality?.tier === 'high';
+  // Reduced motion selects no sound response either: the resolved plan turns
+  // reactivity off with the rest of the motion, so a still frame installs no
+  // binding behind it.
+  const soundReactive = resolvedQuality?.tier === 'high' && !reducedMotion;
   // The identity patch is exactly the production response; a visitor route
   // passes nothing, so only the development-only Workbench scales it.
   let tuning = normalizeTuning(audioTuning);
@@ -1402,6 +1405,9 @@ export async function createLuckyMeterScene({
   const surface = await createCreativeSurface({
     canvas,
     quality: resolvedQuality,
+    // The same resolved preference the rest of the scene uses, so the plan the
+    // surface builds and the scene that drives it cannot disagree.
+    reducedMotion,
     requirements: {
       renderer: 'three',
       dimension: '3d',
@@ -3300,7 +3306,7 @@ export async function createLuckyMeterScene({
   // shared bindings write between frames; `update` reads it where the matching
   // uniform is already published, so no material, node, analyser or frame loop
   // is added here.
-  const audio = high && surface.reactive
+  const audio = soundReactive && surface.reactive
     ? {
         cells: { glow: 1 },
         liquid: { glow: 1 },
@@ -3390,6 +3396,8 @@ export async function createLuckyMeterScene({
   let settleStart = null;
   let idleStopped = false;
   let pointerWakeAt = 0;
+  // Only the development Workbench auditions a cue against a settled meter.
+  let auditioning = false;
 
   function setChamberPalette(palette) {
     const colours = Array.isArray(palette) ? palette : [];
@@ -3637,10 +3645,11 @@ export async function createLuckyMeterScene({
     }
 
     // A finished or untouched scene must not keep rendering forever. A state
-    // change or a pointer movement wakes it again.
+    // change, a pointer movement or an auditioned cue wakes it again.
     const atRest =
-      state.phase === 'idle' ||
-      (state.phase === 'revealed' && state.numberReveal >= 0.99);
+      !auditioning &&
+      (state.phase === 'idle' ||
+        (state.phase === 'revealed' && state.numberReveal >= 0.99));
     if (atRest) {
       if (settleStart === null) settleStart = secs;
       const delay = state.phase === 'idle' ? IDLE_STOP_SECONDS : FINISHED_STOP_SECONDS;
@@ -3844,6 +3853,21 @@ export async function createLuckyMeterScene({
     setAudioTuning(patch = {}) {
       tuning = normalizeTuning(patch, tuning);
       return { ...tuning };
+    },
+    /**
+     * Holds a settled meter awake while a cue plays, and releases it when the
+     * sound ends. A visitor route never calls it: a finished reading still
+     * sleeps, and a failed surface is never restarted behind its fallback.
+     */
+    setAuditioning(next = false) {
+      auditioning = next === true;
+      if (!auditioning) return;
+      settleStart = null;
+      if (idleStopped && !failed) {
+        idleStopped = false;
+        watchdogStopped = false;
+        surface.start();
+      }
     },
     start() {
       watchdogStopped = false;

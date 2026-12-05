@@ -87,6 +87,9 @@ export async function createCreativeSurface({
     const stage = await createThreeStage({
       canvas,
       quality: resolvedQuality,
+      // The plan already resolved the preference; hand it to the stage so a
+      // deterministic harness paints one static frame instead of animating.
+      reducedMotion: plan.reducedMotion,
       onFrame: (frame) => {
         // Update the envelope (and its bindings) before the caller's frame so a
         // light pulse or particle intensity reflects the sound of this frame.

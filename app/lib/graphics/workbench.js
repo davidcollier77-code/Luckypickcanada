@@ -137,9 +137,11 @@ export const WORKBENCH_SCENES = Object.freeze([
     preview: 'lucky-meter-stage',
     stage: 'mobile',
     stages: Object.freeze(['mobile', 'tablet', 'desktop']),
+    // The mounted preview is the production Three.js meter, so the resolved
+    // plan has to describe that renderer rather than a DOM composition.
     requirements: Object.freeze({
-      renderer: 'dom',
-      dimension: '2d',
+      renderer: 'three',
+      dimension: '3d',
       particles: true,
       timeline: true,
       audio: true,
