@@ -2,6 +2,27 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-05 — The meter answers the sound on the high tier (Spec 272)
+
+- On the high performance tier the production three-dimensional meter follows the sound the site
+  already plays. `createLuckyMeterScene` resolves one quality with `getRenderQuality`, requests the
+  existing `reactiveAudio` capability only on `high`, and binds the shared `surface.reactive` to the
+  twelve cells (level), the selected chamber's liquid (bass), the crystal vessel (level), the bounded
+  particle field (highs) and the tier light rig (level and transient).
+- The scene publishes those values inside its existing per-frame `update` and releases every binding
+  in `dispose`. Balanced and constrained still ask for nothing, create no analyser and publish their
+  authored values.
+- The workbench's existing four-band sliders are the one tuning seam: the optional `audioTuning` patch
+  and `setAudioTuning` reuse the finale's bands, default and clamp, identity `1` is exactly the
+  production response, and `LuckyMeterStage` forwards the optional prop without restarting the scene.
+- The existing Creative Workbench mounts the production `LuckyMeterStage` itself through a
+  `preview: 'lucky-meter-stage'` descriptor, with the forced tier, reduced motion and a date-resolved
+  palette, so the high-tier response is judged on the real scene instead of the Spec 218 prototype.
+  The prototype descriptor is unchanged and no second renderer or route exists.
+- The particle field's shared binding follows level and the field's authored intensity is published
+  after the binders run, so the approved highs band is bound with `bindValue`; the rig's two bands
+  are bound separately and published through its own `pulse`.
+
 ## 2026-12-05 — One finale, shared systems and a workbench preview (Spec 271)
 
 - The `lucky-meter` registry descriptor now advertises `reactiveAudio: true` through the existing

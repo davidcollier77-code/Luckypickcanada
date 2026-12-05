@@ -24,6 +24,7 @@
  */
 
 import { buildMapleLeafGeometry } from '../gpu-geometry.js';
+import { getRenderQuality } from '../graphics-capabilities.js';
 import { createCreativeSurface } from '../graphics/runtime.js';
 import { RECEPTACLE_FINISHES, createMaterialLibrary } from '../graphics/materials.js';
 import { createLightRig } from '../graphics/lighting.js';
@@ -39,6 +40,10 @@ import {
   stageFraming,
 } from './meter-layout.js';
 import { getPaletteForDate } from './sparks-and-seasonal-colours.js';
+// The workbench's four-band tuning is one seam for the whole creative layer,
+// so the meter reuses the finale's bands, default and clamp instead of
+// keeping a second copy that could drift.
+import { normalizeTuning } from './sky-audio-scene.js';
 
 const DEG2RAD = Math.PI / 180;
 const CAMERA_FOV = 32;
@@ -1335,6 +1340,7 @@ function makeNumberTexture(THREE, value) {
  *   canvas: HTMLCanvasElement,
  *   quality?: { tier?: string, maxPixelRatio?: number, particleScale?: number },
  *   reducedMotion?: boolean,
+ *   audioTuning?: { level?: number, bass?: number, highs?: number, transient?: number } | null,
  *   onReady?: () => void,
  *   onUnavailable?: () => void,
  *   onContextLost?: () => void,
@@ -1342,6 +1348,7 @@ function makeNumberTexture(THREE, value) {
  * }} options
  * @returns {Promise<null | {
  *   setState: (state: object) => void,
+ *   setAudioTuning: (patch?: object) => object,
  *   start: () => void,
  *   stop: () => void,
  *   dispose: () => void,
@@ -1352,6 +1359,7 @@ export async function createLuckyMeterScene({
   canvas,
   quality,
   reducedMotion = false,
+  audioTuning = null,
   onReady,
   onUnavailable,
   onContextLost,
@@ -1364,6 +1372,18 @@ export async function createLuckyMeterScene({
     onUnavailable?.();
     return null;
   }
+
+  // Resolve the tier with the same helper the shared surface uses, then pass it
+  // on: the requested reactive plan and the built stage must agree, because
+  // this phase asks for sound reactivity on the high tier only.
+  const resolvedQuality = quality ?? getRenderQuality();
+  // Reduced motion selects no sound response either: the resolved plan turns
+  // reactivity off with the rest of the motion, so a still frame installs no
+  // binding behind it.
+  const soundReactive = resolvedQuality?.tier === 'high' && !reducedMotion;
+  // The identity patch is exactly the production response; a visitor route
+  // passes nothing, so only the development-only Workbench scales it.
+  let tuning = normalizeTuning(audioTuning);
 
   // A frame failure or a lost context must win over the delayed ready
   // announcement; otherwise the stage can hand back to a canvas that has
@@ -1384,7 +1404,10 @@ export async function createLuckyMeterScene({
 
   const surface = await createCreativeSurface({
     canvas,
-    quality,
+    quality: resolvedQuality,
+    // The same resolved preference the rest of the scene uses, so the plan the
+    // surface builds and the scene that drives it cannot disagree.
+    reducedMotion,
     requirements: {
       renderer: 'three',
       dimension: '3d',
@@ -1394,6 +1417,9 @@ export async function createLuckyMeterScene({
       postProcessing: false,
       particles: true,
       timeline: true,
+      // The high tier follows the existing celebration sound through the shared
+      // envelope. PR 3 extends the same bindings to the other two tiers.
+      reactiveAudio: soundReactive,
     },
     onFrame: ({ elapsed }) => {
       update(elapsed);
@@ -2312,6 +2338,9 @@ export async function createLuckyMeterScene({
     ),
   );
   animatedMaterials.push(bowlGlassMaterial);
+  // The authored crystal brightness, so a reactive frame scales the material
+  // the scene built instead of compounding on its own previous frame.
+  const vesselBrightness = bowlGlassMaterial.uniforms.uBrightness.value;
   const bowlSegments = high ? 28 : constrained ? 12 : 20;
   const bowlGlassSource = trackGeometry(
     new THREE.LatheGeometry(
@@ -3268,6 +3297,79 @@ export async function createLuckyMeterScene({
     root.add(dust.points);
   }
 
+  // ── Sound reactivity ──────────────────────────────────────────────────
+  // On the high tier the meter follows the same shared envelope as the rest of
+  // the creative layer. Four approved visual systems answer the existing mix:
+  // the twelve cells' internal glow (level), the selected chamber's liquid
+  // (bass), the crystal vessel (level) and the tier light rig with its bounded
+  // motes (level, transient and highs). Each holder is a plain number the
+  // shared bindings write between frames; `update` reads it where the matching
+  // uniform is already published, so no material, node, analyser or frame loop
+  // is added here.
+  const audio = soundReactive && surface.reactive
+    ? {
+        cells: { glow: 1 },
+        liquid: { glow: 1 },
+        vessel: { glow: 1 },
+        motes: { sparkle: 0 },
+        rig: { level: 0, accent: 0 },
+        unbind: [],
+      }
+    : null;
+
+  if (audio) {
+    const { reactive } = surface;
+    audio.unbind.push(
+      reactive.bindValue(audio.cells, 'glow', {
+        band: 'level',
+        min: 0.72,
+        max: 1.32,
+        smoothing: 0.3,
+      }),
+      reactive.bindValue(audio.liquid, 'glow', {
+        band: 'bass',
+        min: 1,
+        max: 1.18,
+        smoothing: 0.26,
+      }),
+      reactive.bindValue(audio.vessel, 'glow', {
+        band: 'level',
+        min: 0.82,
+        max: 1.24,
+        smoothing: 0.34,
+      }),
+      // The shared particle binding follows level, while the approved band for
+      // the motes is the highs: bind that band and apply it through the
+      // field's own `setIntensity` next to its authored intensity.
+      reactive.bindValue(audio.motes, 'sparkle', {
+        band: 'highs',
+        min: 0,
+        max: 1,
+        smoothing: 0.4,
+      }),
+      // The rig's breathing and its restrained accents come from two bands,
+      // so they are bound separately and published through the rig's own
+      // `pulse`, whose decay stays authored by the lighting module.
+      reactive.bindValue(audio.rig, 'level', {
+        band: 'level',
+        min: 0,
+        max: 1,
+        smoothing: 0.4,
+      }),
+      reactive.bindValue(audio.rig, 'accent', {
+        band: 'transient',
+        min: 0,
+        max: 1,
+        smoothing: 0.6,
+      }),
+    );
+  }
+
+  /** Scales a multiplicative response toward the authored value; `0` is authored. */
+  function tuned(value, factor) {
+    return 1 + (value - 1) * factor;
+  }
+
   // ── State ──────────────────────────────────────────────────────────────
   const state = {
     wheelAngle: 0,
@@ -3294,6 +3396,8 @@ export async function createLuckyMeterScene({
   let settleStart = null;
   let idleStopped = false;
   let pointerWakeAt = 0;
+  // Only the development Workbench auditions a cue against a settled meter.
+  let auditioning = false;
 
   function setChamberPalette(palette) {
     const colours = Array.isArray(palette) ? palette : [];
@@ -3369,6 +3473,14 @@ export async function createLuckyMeterScene({
       // The level scale matches the mesh scale, so the cut edge shrinks with
       // the block instead of staying at a fixed screen height as it drains.
       chamber.material.uniforms.uLevel.value = CHAMBER_LIQUID_LEVEL * Math.max(0.001, fill);
+      // The high tier's shared envelope lifts every cell; the selected cup's
+      // liquid answers a little further, as the approved active chamber, and
+      // the Workbench's tuning only scales how far each band travels.
+      if (audio) {
+        chamber.material.uniforms.uGlow.value =
+          tuned(audio.cells.glow, tuning.level) *
+          (isSelected ? tuned(audio.liquid.glow, tuning.bass) : 1);
+      }
       chamber.mesh.visible = fill > 0.004;
       chamber.rimMaterial.opacity = isSelected ? 0.5 + rimGlow * 0.5 : 0.24 + (1 - focus) * 0.12;
     }
@@ -3395,6 +3507,10 @@ export async function createLuckyMeterScene({
         0.1 + Math.pow(pulse, 6) * (0.5 + state.vesselFill * 0.3 + bowlGlow * 0.2);
     }
     bowlRimMaterial.uniforms.uBrightness.value = 1.35 + bowlGlow * 0.5;
+    if (audio) {
+      bowlGlassMaterial.uniforms.uBrightness.value =
+        vesselBrightness * tuned(audio.vessel.glow, tuning.level);
+    }
 
     // Only the selected cup empties; the bowl is the colour's destination, not
     // a second drain.
@@ -3512,14 +3628,28 @@ export async function createLuckyMeterScene({
       faceLight.intensity = (high ? 1.35 : 1.05) + Math.sin(secs * 0.85) * 0.06;
     }
     lights.update(0.016);
-    dust.setIntensity(clamp01(choreo.dust ?? 0.35) * 0.9 + vesselFill * 0.15);
+    // The field keeps its authored choreography and fill response; the high
+    // tier's highs band adds a bounded sparkle, and the Workbench tuning only
+    // scales that addition (`0` leaves exactly the authored intensity).
+    const motes = clamp01(choreo.dust ?? 0.35) * 0.9 + vesselFill * 0.15;
+    dust.setIntensity(audio ? motes + audio.motes.sparkle * 0.35 * tuning.highs : motes);
     dust.update(0.016, secs);
 
+    // The rig breathes with the level and takes a restrained transient accent;
+    // its own `pulse` decay stays authored by `lighting.js`.
+    if (audio) {
+      const strength =
+        audio.rig.level * 0.16 * tuning.level +
+        audio.rig.accent * 0.34 * tuning.transient;
+      if (strength > 0.002) lights.pulse(strength);
+    }
+
     // A finished or untouched scene must not keep rendering forever. A state
-    // change or a pointer movement wakes it again.
+    // change, a pointer movement or an auditioned cue wakes it again.
     const atRest =
-      state.phase === 'idle' ||
-      (state.phase === 'revealed' && state.numberReveal >= 0.99);
+      !auditioning &&
+      (state.phase === 'idle' ||
+        (state.phase === 'revealed' && state.numberReveal >= 0.99));
     if (atRest) {
       if (settleStart === null) settleStart = secs;
       const delay = state.phase === 'idle' ? IDLE_STOP_SECONDS : FINISHED_STOP_SECONDS;
@@ -3715,6 +3845,30 @@ export async function createLuckyMeterScene({
         surface.render();
       }
     },
+    /**
+     * Scales the four envelope bands live. It never restarts the scene: the
+     * next frame publishes the merged patch, exactly as the finale's one seam
+     * does for the workbench's existing sliders.
+     */
+    setAudioTuning(patch = {}) {
+      tuning = normalizeTuning(patch, tuning);
+      return { ...tuning };
+    },
+    /**
+     * Holds a settled meter awake while a cue plays, and releases it when the
+     * sound ends. A visitor route never calls it: a finished reading still
+     * sleeps, and a failed surface is never restarted behind its fallback.
+     */
+    setAuditioning(next = false) {
+      auditioning = next === true;
+      if (!auditioning) return;
+      settleStart = null;
+      if (idleStopped && !failed) {
+        idleStopped = false;
+        watchdogStopped = false;
+        surface.start();
+      }
+    },
     start() {
       watchdogStopped = false;
       surface.start();
@@ -3742,6 +3896,13 @@ export async function createLuckyMeterScene({
       bowlShadowTexture?.dispose();
       liquidSheenTexture?.dispose();
       wellTexture?.dispose();
+      for (const unbind of audio?.unbind ?? []) {
+        try {
+          unbind();
+        } catch {
+          // A binding already released with its surface needs no work.
+        }
+      }
       surface.dispose();
       materials.dispose();
       lights.dispose();

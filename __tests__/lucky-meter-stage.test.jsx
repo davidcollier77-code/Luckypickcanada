@@ -82,7 +82,13 @@ function stageProps(overrides = {}) {
 }
 
 function mountScene() {
-  const api = { setState: vi.fn(), dispose: vi.fn(), start: vi.fn(), stop: vi.fn() };
+  const api = {
+    setState: vi.fn(),
+    setAudioTuning: vi.fn(),
+    dispose: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
+  };
   const callbacks = {};
   sceneFactory.create.mockImplementation(async (options) => {
     Object.assign(callbacks, options);
@@ -133,6 +139,45 @@ describe('Lucky Meter stage surface', () => {
     );
     expect(api.setState).toHaveBeenCalled();
     expect(api.setState.mock.calls[0][0]).toMatchObject({ phase: 'pouring', instant: true });
+  });
+
+  it('forwards an explicit render quality and passes none on a visitor route', async () => {
+    const quality = { tier: 'high', maxPixelRatio: 2 };
+    mountScene();
+    const view = render(<LuckyMeterStage {...stageProps({ quality })} />);
+    await waitFor(() => expect(sceneFactory.create).toHaveBeenCalledTimes(1));
+    expect(sceneFactory.create.mock.calls[0][0].quality).toEqual(quality);
+    view.unmount();
+
+    sceneFactory.create.mockReset();
+    mountScene();
+    render(<LuckyMeterStage {...stageProps()} />);
+    await waitFor(() => expect(sceneFactory.create).toHaveBeenCalledTimes(1));
+    // A visitor route passes nothing, so the scene resolves the device's tier.
+    expect(sceneFactory.create.mock.calls[0][0].quality).toBeNull();
+  });
+
+  it('passes the workbench tuning through the existing seam without restarting', async () => {
+    const initial = { level: 1, bass: 1, highs: 1, transient: 1 };
+    const next = { level: 0.4, bass: 1, highs: 0.6, transient: 1 };
+    const { api } = mountScene();
+    const view = render(<LuckyMeterStage {...stageProps({ audioTuning: initial })} />);
+    await waitFor(() => expect(api.setState).toHaveBeenCalled());
+
+    // The first patch reaches the scene at creation; a later one uses the
+    // live seam, so the scene is never restarted.
+    expect(sceneFactory.create.mock.calls[0][0].audioTuning).toEqual(initial);
+    view.rerender(<LuckyMeterStage {...stageProps({ audioTuning: next })} />);
+    await waitFor(() => expect(api.setAudioTuning).toHaveBeenLastCalledWith(next));
+    expect(sceneFactory.create).toHaveBeenCalledTimes(1);
+
+    // A visitor never passes it, so the identity response applies.
+    view.unmount();
+    sceneFactory.create.mockReset();
+    mountScene();
+    render(<LuckyMeterStage {...stageProps()} />);
+    await waitFor(() => expect(sceneFactory.create).toHaveBeenCalledTimes(1));
+    expect(sceneFactory.create.mock.calls[0][0].audioTuning).toBeNull();
   });
 
   it('keeps the complete fallback until the canvas opacity leaves zero', async () => {
