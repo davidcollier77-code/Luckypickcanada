@@ -23,7 +23,7 @@ this branch's code instead of changing the merged Spec 272 artifacts.
 | --- | --- |
 | Focused Vitest suites | PASS — 3 files, 73 tests. |
 | `pnpm exec tsc --noEmit` | PASS — no diagnostics. |
-| `SPEC_KIT_BASE_REF=c28f550f ./freebuff-verify.sh --pre-submit` | PASS — whitespace, the changed Spec Kit artifacts and the Python QA-checker suites pass; one pre-existing `focused-test` advisory in `__tests__/hero.test.js`, outside this diff. |
+| `SPEC_KIT_BASE_REF=56ffc52e ./freebuff-verify.sh --pre-submit` | PASS — whitespace, the changed Spec Kit artifacts and the Python QA-checker suites pass. |
 | `pnpm run test` | PASS — 130 of 130 test files. |
 | `pnpm build` and size | PASS — `.next` + `public` = 467,630,397 bytes = 445.97 MiB, strictly below 495 MiB. |
 | Browser check of the development route | NOT RUN — no browser was opened; CI Visual QA owns rendered verification. |

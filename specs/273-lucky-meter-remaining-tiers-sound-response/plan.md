@@ -39,5 +39,5 @@ into this branch's code instead of changing the merged Spec 272 artifacts.
 
 - Focused Vitest suites for the meter scene, the stage and the Workbench.
 - `pnpm exec tsc --noEmit`.
-- `SPEC_KIT_BASE_REF=c28f550f ./freebuff-verify.sh --pre-submit`.
+- `SPEC_KIT_BASE_REF=56ffc52e ./freebuff-verify.sh --pre-submit`.
 - `pnpm build` and the size check below 495 MiB.
