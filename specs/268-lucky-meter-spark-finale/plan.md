@@ -61,8 +61,8 @@ selection maths, history and timings unchanged; no new dependency.
 | Area | Now | After | Why |
 | --- | --- | --- | --- |
 | Line face | Playfair Display 600 italic, **synthetic oblique** | Playfair Display 600 italic from the **loaded italic face** | The approved "beautiful illuminated italic"; the italic cut is the only missing piece. |
-| Line size | `clamp(1.05rem, 1.9vw, 1.42rem)` (16.8–22.7 px) | `clamp(1.05rem, 2.4vw, 1.85rem)` (16.8–29.6 px), line-height 1.45 | Display scale for the centrepiece; the phone size is unchanged. |
-| Line rules | two conflicting `__text` declarations; later wins | one declaration holding the values that render today plus the approved size | One place to tune the finale. |
+| Line size | `clamp(1.05rem, 1.9vw, 1.42rem)` (16.8–22.7 px), 1.55 leading | the same size and leading, kept by the measured layout evidence | The display-scale step pushed the bowl and the plaque below the fold at 1440 × 900 (926.26 px vs ≤ 900) and 844 × 390 (414.38 px vs ≤ 390); the line must keep today's box. |
+| Line rules | two conflicting `__text` declarations; later wins | one declaration holding the values that render today | One place to tune the finale, without breaking the composition. |
 | Glyph arrival | 520 ms fade from 0.3 em, 4 px blur, 1.4° rotate | 300 ms directional ink-in, opacity + transform only | Reads as written ink, not condensation; no blur filter at the climax. |
 | Word layout | the current word re-wraps mid-word | every word reserves its full width from its first glyph | No completed word moves, no mid-word hop. |
 | Closing beat | none; the tip vanishes at `written` | a drawn gold flourish under the line, completed inside the 2 800 ms hold | The "satisfying golden finish". |
@@ -79,8 +79,7 @@ selection maths, history and timings unchanged; no new dependency.
 - **D2 — type**: load the genuine Playfair italic cut in `app/fonts.js`; keep the family declaration
   (browser-verified) but name the family through `var(--font-playfair)` first so the preview build resolves
   the same face.
-- **D3 — scale**: step up to display size on large screens only; the compact phone size and the 320 px
-  composition are unchanged; the message slot keeps its reserved height so the meter never shifts.
+- **D3 — scale**: the key light is the italic cut, the glow and the flourish; the measured `lucky-meter-responsive-composition` suite keeps its layout, so the line stays at the size that renders today and the message slot keeps its reserved height. The display-scale step was tried and reverted after it measured 26 px and 24 px too tall.
 - **D4 — no effect soup**: no particles, no extra sound, no second renderer, no timing change; the writing
   tip still leaves when the line is promoted, and the flourish is the only new closing beat.
 
@@ -95,6 +94,24 @@ selection maths, history and timings unchanged; no new dependency.
 | `specs/268-lucky-meter-spark-finale/{spec,plan,tasks,evidence}.md`, `checklists/requirements.md` | This task's artifacts. |
 | `.specify/feature.json` | Points at this feature directory. |
 | `memory-bank/activeContext.md`, `memory-bank/progress.md` | Current state and milestone. |
+
+## Review follow-up (review 6198305521)
+
+- **Pullfrog P1 and the Amazon Q finding on the writing tip**: the tip was rendered on the last glyph of
+  every fully revealed word, so several maple leaves glowed at once. The component now renders exactly one
+  tip: it waits at the start before the first glyph, follows the revealed prefix inside a word, and moves
+  after a finished word or a revealed space. A unit test asserts one tip before, mid-word and after a
+  finished word, so the strict Playwright locators stay valid.
+- **Amazon Q duplicate `data-testid`**: the pre-write tip and the per-glyph tip shared
+  `lucky-spark-cursor`; one tip element now covers both, so no rename and no test rewrite were needed.
+- **Amazon Q test update**: not applicable — no test id was renamed; the test asserts the single tip.
+- **Simplification**: one tip element replaces two code paths, and the stale Cormorant duplicate and the
+  dead panel selectors are gone, so the finale has one type rule, one tip and one closing stroke.
+- **`__tests__/hero.test.js`**: the `it.only` finding is a fixture string inside
+  `.github/scripts/test_review_pr_changes.py` (lines 425, 586 and 879). No `__tests__/hero.test.js` exists
+  in the repository, its history or `origin/main`, so there is no committed focus to remove.
+- **Composition failure**: the display-scale type pushed the bowl and plaque below the fold; the line keeps
+  today's size, and the nine composition tests pass locally against a rebuilt production build.
 
 ## Risks
 

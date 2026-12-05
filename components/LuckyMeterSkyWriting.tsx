@@ -131,6 +131,35 @@ export default function LuckyMeterSkyWriting({
   const isWriting = state === 'writing' && !reducedMotion;
   const isWritten = state === 'written';
 
+  /**
+   * The one writing tip, on the last word or space the line has reached.
+   * Exactly one tip is rendered for the whole writing pass: it waits at the
+   * start before the first glyph, sits inside a word that is still being
+   * written, and moves after a finished word or a revealed space. Rendering it
+   * per glyph left one tip on the last glyph of every finished word, so several
+   * maple leaves glowed at once and a strict locator found more than one.
+   */
+  const tipTokenIndex = useMemo(() => {
+    if (!isWriting) return -1;
+    let index = -1;
+    tokens.forEach((token, tokenIndex) => {
+      if (visibleCount > token.start) index = tokenIndex;
+    });
+    return index;
+  }, [isWriting, tokens, visibleCount]);
+
+  const tip = (
+    <span
+      aria-hidden="true"
+      data-testid="lucky-spark-cursor"
+      className="lucky-sky-writing__cursor"
+    >
+      <svg viewBox="0 0 100 100" className="lucky-sky-writing__cursor-leaf">
+        <path d={MAPLE_LEAF_PATH} />
+      </svg>
+    </span>
+  );
+
   return (
     <section
       data-testid="lucky-spark-finale"
@@ -163,17 +192,7 @@ export default function LuckyMeterSkyWriting({
         >
           {/* Before the first glyph is drawn the tip waits at the very start of
               the line, where the writing will begin. */}
-          {isWriting && visibleCount === 0 && (
-            <span
-              aria-hidden="true"
-              data-testid="lucky-spark-cursor"
-              className="lucky-sky-writing__cursor"
-            >
-              <svg viewBox="0 0 100 100" className="lucky-sky-writing__cursor-leaf">
-                <path d={MAPLE_LEAF_PATH} />
-              </svg>
-            </span>
-          )}
+          {isWriting && tipTokenIndex === -1 && tip}
 
           {tokens.map((token, tokenIndex) => {
             const revealed = Math.max(
@@ -182,11 +201,19 @@ export default function LuckyMeterSkyWriting({
             );
             if (revealed === 0) return null;
 
+            // The tip has passed this token, so it follows a finished word or a
+            // revealed space, at the next unstarted glyph.
+            const tipFollows = tokenIndex === tipTokenIndex &&
+              revealed === token.text.length;
+
             if (token.isSpace) {
               return (
-                <span key={`space-${tokenIndex}`} className="lucky-sky-writing__space">
-                  {token.text.slice(0, revealed)}
-                </span>
+                <React.Fragment key={`space-${tokenIndex}`}>
+                  <span className="lucky-sky-writing__space">
+                    {token.text.slice(0, revealed)}
+                  </span>
+                  {tipFollows && tip}
+                </React.Fragment>
               );
             }
 
@@ -194,29 +221,24 @@ export default function LuckyMeterSkyWriting({
             // width is reserved from its first glyph and no completed glyph
             // can move when the line later wraps.
             return (
-              <span key={`word-${tokenIndex}`} className="lucky-sky-writing__word">
-                {Array.from(token.text).map((character, index) => (
-                  <React.Fragment key={`${tokenIndex}-${index}`}>
-                    <span
-                      className="lucky-sky-writing__char"
-                      data-state={index < revealed ? 'revealed' : 'pending'}
-                    >
-                      {character}
-                    </span>
-                    {isWriting && index === revealed - 1 && (
+              <React.Fragment key={`word-${tokenIndex}`}>
+                <span className="lucky-sky-writing__word">
+                  {Array.from(token.text).map((character, index) => (
+                    <React.Fragment key={`${tokenIndex}-${index}`}>
                       <span
-                        aria-hidden="true"
-                        data-testid="lucky-spark-cursor"
-                        className="lucky-sky-writing__cursor"
+                        className="lucky-sky-writing__char"
+                        data-state={index < revealed ? 'revealed' : 'pending'}
                       >
-                        <svg viewBox="0 0 100 100" className="lucky-sky-writing__cursor-leaf">
-                          <path d={MAPLE_LEAF_PATH} />
-                        </svg>
+                        {character}
                       </span>
-                    )}
-                  </React.Fragment>
-                ))}
-              </span>
+                      {/* Mid-word the tip follows the last revealed glyph. */}
+                      {tokenIndex === tipTokenIndex && index === revealed - 1 &&
+                        revealed < token.text.length && tip}
+                    </React.Fragment>
+                  ))}
+                </span>
+                {tipFollows && tip}
+              </React.Fragment>
             );
           })}
         </p>

@@ -117,6 +117,29 @@ describe('Lucky Meter sky-writing', () => {
     expect(message.textContent.length).toBeGreaterThan(revealed);
   });
 
+  it('keeps exactly one writing tip at the true edge of the line', () => {
+    render(
+      <LuckyMeterSkyWriting message={MESSAGE} state="writing" onComplete={vi.fn()} />,
+    );
+    const tips = () => document.querySelectorAll('[data-testid="lucky-spark-cursor"]').length;
+
+    expect(tips()).toBe(1);
+
+    // "A small" is fully revealed: the tip follows the word instead of staying
+    // on its last glyph.
+    act(() => {
+      vi.advanceTimersByTime(SCHEDULE[6]);
+    });
+    expect(tips()).toBe(1);
+
+    // "A small light i" is mid-word: the tip has moved inside it.
+    act(() => {
+      vi.advanceTimersByTime(SCHEDULE[14] - SCHEDULE[6]);
+    });
+    expect(tips()).toBe(1);
+    expect(screen.queryAllByTestId('lucky-spark-cursor')).toHaveLength(1);
+  });
+
   it('shows the flourish only once the line is written and unannounced', () => {
     render(
       <LuckyMeterSkyWriting message={MESSAGE} state="writing" onComplete={vi.fn()} />,
@@ -259,9 +282,9 @@ describe('Lucky Meter sky-writing', () => {
     const base = css.slice(start, css.indexOf('\n}', start));
     expect(base).toContain('font-family: var(--font-playfair)');
     expect(base).toContain('font-style: italic');
-    expect(base).toContain('font-size: clamp(1.05rem, 2.4vw, 1.85rem)');
-    expect(base).toContain('line-height: 1.45');
-    expect(css.match(/font-size: clamp\(1\.05rem, 2\.4vw, 1\.85rem\)/g) ?? []).toHaveLength(1);
+    expect(base).toContain('font-size: clamp(1.05rem, 1.9vw, 1.42rem)');
+    expect(base).toContain('line-height: 1.55');
+    expect(css.match(/font-size: clamp\(1\.05rem, 1\.9vw, 1\.42rem\)/g) ?? []).toHaveLength(1);
   });
 
   it('removes the dead panel selectors from the sky-writing CSS', () => {

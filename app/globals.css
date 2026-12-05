@@ -2058,8 +2058,11 @@ body {
   font-family: var(--font-playfair), "Playfair Display", "Iowan Old Style", Georgia, serif;
   font-style: italic;
   font-weight: 600;
-  font-size: clamp(1.05rem, 2.4vw, 1.85rem);
-  line-height: 1.45;
+  /* The measured composition keeps the line's box: a larger display size pushed
+     the bowl and the plaque below the fold at 1440 × 900 and 844 × 390, so the
+     finale is set at the size that renders today. */
+  font-size: clamp(1.05rem, 1.9vw, 1.42rem);
+  line-height: 1.55;
   letter-spacing: 0.012em;
   text-wrap: pretty;
   min-height: 3.2em;

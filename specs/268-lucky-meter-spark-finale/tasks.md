@@ -98,6 +98,9 @@ the repository's established material and layout contracts are unit tests.
 - [x] T018 Run `pnpm build` (succeeded) and measure the combined `.next` + `public` size at 454.74 MiB (476,827,648 bytes), strictly below 495 MiB; the measurement includes this workspace's persistent build cache, and CI measures the exact byte total.
 - [x] T019 Update `memory-bank/activeContext.md` and `memory-bank/progress.md`, then run `scripts/verify-speckit-task.sh`.
 - [x] T020 Open one regular, non-draft PR against `main`, left open and unmerged.
+- [x] T021 Render exactly one writing tip in `components/LuckyMeterSkyWriting.tsx` (start, mid-word or after a finished word or revealed space) and assert it at three beats in `__tests__/lucky-meter-sky-writing.test.jsx` (14 tests pass).
+- [x] T022 Keep the line at the size that renders today (`clamp(1.05rem, 1.9vw, 1.42rem)`, 1.55 leading) after the display-scale step measured 26 px too tall at 1440 × 900 and 24 px too tall at 844 × 390; the nine selected `lucky-meter-responsive-composition` tests pass on the rebuilt production build.
+- [x] T023 Confirm that `__tests__/hero.test.js` is absent from the repository, its history and `origin/main`; the `it.only` finding is a fixture inside `.github/scripts/test_review_pr_changes.py`, so no committed focus exists to remove.
 
 ---
 

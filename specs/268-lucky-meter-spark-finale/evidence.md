@@ -43,6 +43,22 @@ The production build (`pnpm run build --webpack`) was inspected directly:
   `bottom: .1rem`, `transform: translate(-50%) scaleX(0)`.
 - The dead panel selectors (`__header`, `__label`, `__quote`, `__rule`) are gone from the built CSS.
 
+## Review follow-up
+
+- A single `lucky-spark-cursor` tip is rendered for the whole writing pass. Before the change the tip was
+  attached to the last glyph of every fully revealed word, so `A small light is enough.` showed two tips at
+  `data-revealed=6` and three later; the component now reserves the tip on the last started token only.
+- `__tests__/lucky-meter-sky-writing.test.jsx` now asserts one tip at the start, after the finished word
+  `A small` and mid-word in `A small light i`; all 14 focused tests pass.
+- **The display-scale type was measured and reverted.** The first local Playwright run failed six composition
+  tests on the earlier build: `desktop finished state` measured the plaque at 926.26 px against a 900 px
+  viewport and `landscape phone` measured the colour panel at 414.38 px against 390 px. The line now keeps
+  today's size (`clamp(1.05rem, 1.9vw, 1.42rem)`, 1.55 leading); after `pnpm build` the nine selected
+  composition tests pass (`9 passed`).
+- The first Playwright run served the prebuilt `.next` from before the CSS edit, so it measured stale CSS.
+- `__tests__/hero.test.js` does not exist in the repository, its history or `origin/main`; the
+  `it.only('runs alone')` text exists only as a fixture inside `.github/scripts/test_review_pr_changes.py`.
+
 ## Not verified
 
 - **The new build's browser platform-font measurement was not run.** The workspace loopback server was
