@@ -320,5 +320,12 @@ describe('workbench finale preview', () => {
     // preview awake or the sandbox plays the recording against a still frame.
     expect(workbench).toContain('auditioning={auditioning}');
     expect(workbench).toContain("sound.once?.('end', finish, playId)");
+    // The preview resolves its season from a real date, so the label is not
+    // silently omitted when the scene mounts.
+    expect(workbench).toContain("seasonName: getSeasonForDate(new Date())?.name ?? ''");
+    // A Howl reports a duration of 0 until its file loads; that must keep the
+    // 12 s cap, not collapse the guard to 2 s and sleep while the cue plays.
+    expect(workbench).toContain('const knownSeconds = Number.isFinite(seconds) && seconds > 0;');
+    expect(workbench).toContain('(knownSeconds ? Math.min(12, seconds + 0.5) : 12) * 1000');
   });
 });

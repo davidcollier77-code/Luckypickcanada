@@ -2,6 +2,16 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-05 — Every 3D meter tier answers the sound (Spec 273)
+
+- The balanced and constrained 3D tiers now request the same `reactiveAudio` plan and reuse the
+  same six bindings Spec 272 established. One frozen `REACTIVE_TIER_SCALE` scales every
+  multiplicative deviation: high stays exactly `1`, balanced is `0.82` and constrained `0.62`, so
+  balanced keeps a fuller response and constrained a smaller, cheaper one.
+- The constrained tier's existing material and shader reductions are untouched and no node, loop,
+  material, analyser or shader work is added on any tier. The identity default, the clamped shared
+  normaliser, the Workbench tuning and disposal are unchanged.
+
 ## 2026-12-05 — The meter answers the sound on the high tier (Spec 272)
 
 - On the high performance tier the production three-dimensional meter follows the sound the site
