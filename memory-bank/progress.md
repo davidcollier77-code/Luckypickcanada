@@ -2,6 +2,22 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-06 — The wheel, medallion and number move as one mechanism (Spec 275)
+
+- The wheel's dial curve is now kinematic: a short spin-up, a sustained sweep and a decelerating
+  settle that lands exactly on the selected chamber. The scene no longer smooths `wheelAngle` a
+  second time; the reveal's elapsed-time sampler is the only clock for the wheel and the leaf exit.
+  The remaining scene channels damp against real clamped frame time instead of a fixed fraction per
+  frame, so 30, 60 and 120 Hz devices converge identically.
+- The centre medallion is a Canadian 11-point maple leaf built from the shared relief machinery
+  (dome, cup, bevel, per-band normals), from the National Flag leaf's own eleven-point geometry,
+  with a notch between every pair, a scaled relief enamel and outline-derived gold veins. Its
+  flip is a pure profile with anticipation, weight and a damped settle.
+- The Lucky Number's numeral plane now sits in front of the plate's real `depth + bevel` face and
+  fills it, drawn on a transparent texture with no backing disc. During the flight the numeral is
+  fully opaque while the plate's glow and halo are held below it.
+- Focused 97 tests and TypeScript pass; the full suite, gate and build are reported with the PR.
+
 ## 2026-12-05 — Every 3D meter tier answers the sound (Spec 273)
 
 - The balanced and constrained 3D tiers now request the same `reactiveAudio` plan and reuse the

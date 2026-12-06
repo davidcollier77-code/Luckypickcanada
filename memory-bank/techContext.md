@@ -11,6 +11,20 @@
 - **Payments and email:** Stripe Checkout and Resend.
 - **Public-form protection:** Cloudflare Turnstile plus application validation, sanitization and rate limits.
 
+## Lucky Meter motion and medallion
+
+- `app/lib/lucky-meter/motion-time.js` owns the clamped frame delta (`0…0.1 s`) and the time-based
+  damping used by the scene. `rateForPerFrame` converts the old authored per-frame fractions into
+  rates, so the existing feel is preserved at 60 Hz and becomes refresh-rate independent.
+- The wheel angle and the medallion's leaf-exit progress are assigned directly from the reveal's
+  elapsed-time samples; the scene must never add a second smoothing pass to either.
+- `app/lib/lucky-meter/medallion.js` owns the Canadian 11-point outline (the flag leaf's published
+  geometry with a notch between every pair), the outline-derived vein targets and `medallionFlip`. The blade is extruded by `buildMapleLeafGeometry` with an optional
+  outline; the pointer leaf and the falling leaves keep the default silhouette.
+- `app/lib/lucky-meter/number-token.js` owns the token's plate/numeral budget and the flight
+  presence curve. The numeral plane's Z is derived from `depth + bevel`, because an extruded bevel
+  extends beyond `depth`; placing the glyph inside that range hides it in opaque gold.
+
 ## Lucky Meter sky scene
 
 - `app/lib/lucky-meter/sky-audio-scene.js` is the only bridge from the existing shared

@@ -69,12 +69,39 @@ export function angleToPercentage(angle) {
 }
 
 /**
- * Heavy, weighted deceleration: the wheel leaves quickly and creeps into its
- * last few degrees, which is what makes the stop read as a real mechanism.
+ * The wheel's rotation profile: a short spin-up, a sustained main sweep and a
+ * decelerating settle that lands exactly on the selected chamber.
+ *
+ * The previous `1 − (1−t)⁵` curve was 76 % complete a quarter of the way
+ * through the window and 97 % complete at the halfway mark, so almost all of
+ * the movement happened early and the rest was a long creep. This profile is
+ * kinematic instead: velocity rises over `DIAL_SPIN_UP`, holds through the
+ * middle, then falls linearly to zero over `DIAL_RUN_DOWN`. Peak velocity is
+ * normalised so the total sweep is exactly one, which keeps the five turns and
+ * the exact landing unchanged.
  */
+const DIAL_SPIN_UP = 0.1;
+const DIAL_RUN_DOWN = 0.38;
+
+/** The peak sweep velocity, normalised so the whole window covers one turn. */
+const DIAL_PEAK_VELOCITY =
+  1 / (1 - DIAL_SPIN_UP / 2 - DIAL_RUN_DOWN / 2);
+
+/** The fraction of the window at which deceleration begins. */
+const DIAL_CRUISE_END = 1 - DIAL_RUN_DOWN;
+
 export function dialEase(progress) {
   const t = Math.max(0, Math.min(1, Number(progress) || 0));
-  return 1 - Math.pow(1 - t, 5);
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  if (t < DIAL_SPIN_UP) {
+    return (DIAL_PEAK_VELOCITY * t * t) / (2 * DIAL_SPIN_UP);
+  }
+  const cruising = (DIAL_PEAK_VELOCITY * DIAL_SPIN_UP) / 2 +
+    DIAL_PEAK_VELOCITY * (t - DIAL_SPIN_UP);
+  if (t <= DIAL_CRUISE_END) return cruising;
+  const remaining = 1 - t;
+  return 1 - (DIAL_PEAK_VELOCITY * remaining * remaining) / (2 * DIAL_RUN_DOWN);
 }
 
 /**

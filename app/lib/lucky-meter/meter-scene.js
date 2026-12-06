@@ -40,6 +40,22 @@ import {
   stageFraming,
 } from './meter-layout.js';
 import { getPaletteForDate } from './sparks-and-seasonal-colours.js';
+import {
+  CANADIAN_MAPLE_OUTLINE,
+  MEDALLION_BLADE,
+  MEDALLION_ENAMEL,
+  MEDALLION_FLIP_END,
+  MEDALLION_VEIN,
+  medallionFlip,
+  medallionVeinTargets,
+} from './medallion.js';
+import {
+  NUMBER_GLYPH_LAYOUT,
+  NUMBER_TOKEN,
+  NUMBER_TOKEN_NUMERAL_Z,
+  numberTokenPresence,
+} from './number-token.js';
+import { dampPerFrame, frameDelta } from './motion-time.js';
 // The workbench's four-band tuning is one seam for the whole creative layer,
 // so the meter reuses the finale's bands, default and clamp instead of
 // keeping a second copy that could drift.
@@ -432,88 +448,6 @@ function buildPointerLeafGeometry(THREE) {
     curveSegments: 1,
   });
   geometry.translate(0, 0, -0.05);
-  geometry.computeBoundingSphere();
-  return geometry;
-}
-
-/**
- * Offsets a closed outline inward by a constant distance, using each vertex's
- * miter so the rim keeps an even width into the notches. A uniform scale cannot
- * do this: it leaves the gold rim far too wide where the outline turns in, and
- * the notches then read as gold bands across the blade.
- */
-function insetOutline(outline, inset) {
-  const count = outline.length;
-  let area = 0;
-  for (let index = 0; index < count; index += 1) {
-    const [x1, y1] = outline[index];
-    const [x2, y2] = outline[(index + 1) % count];
-    area += x1 * y2 - x2 * y1;
-  }
-  // Clockwise and counter-clockwise outlines need opposite normals.
-  const sign = area > 0 ? 1 : -1;
-  const edgeNormal = (from, to) => {
-    const dx = to[0] - from[0];
-    const dy = to[1] - from[1];
-    const length = Math.hypot(dx, dy) || 1;
-    return [(sign * dy) / length, (-sign * dx) / length];
-  };
-  return outline.map(([x, y], index) => {
-    const before = edgeNormal(outline[(index - 1 + count) % count], outline[index]);
-    const after = edgeNormal(outline[index], outline[(index + 1) % count]);
-    const bisectorX = before[0] + after[0];
-    const bisectorY = before[1] + after[1];
-    const bisectorLength = Math.hypot(bisectorX, bisectorY) || 1;
-    const normalX = bisectorX / bisectorLength;
-    const normalY = bisectorY / bisectorLength;
-    const miter = Math.max(0.5, normalX * before[0] + normalY * before[1]);
-    return [x - (normalX * inset) / miter, y - (normalY * inset) / miter];
-  });
-}
-
-/**
- * The medallion's maple blade. The reference leaf has three long lobes and two
- * notches on each side, a wide waist and a short stem; a parametric spike disc
- * reads as a star instead, so the silhouette is cut from that outline and
- * extruded with a real bevelled edge.
- */
-function mapleSilhouetteGeometry(THREE, options = {}) {
-  const rightHalf = [
-    [0.0, 1.0],
-    [0.09, 0.7],
-    [0.26, 0.76],
-    [0.21, 0.5],
-    [0.44, 0.52],
-    [0.34, 0.28],
-    [0.48, 0.1],
-    [0.3, 0.0],
-    [0.36, -0.2],
-    [0.2, -0.16],
-    [0.16, -0.46],
-    [0.085, -0.4],
-    [0.075, -0.56],
-    [0.0, -0.52],
-  ];
-  const outline = [...rightHalf];
-  for (let index = rightHalf.length - 2; index >= 1; index -= 1) {
-    outline.push([-rightHalf[index][0], rightHalf[index][1]]);
-  }
-  const points = options.inset ? insetOutline(outline, options.inset) : outline;
-
-  const shape = new THREE.Shape();
-  shape.moveTo(points[0][0], points[0][1]);
-  for (const [x, y] of points.slice(1)) shape.lineTo(x, y);
-  shape.closePath();
-
-  const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth: options.thickness ?? 0.12,
-    bevelEnabled: true,
-    bevelThickness: options.bevel ?? 0.03,
-    bevelSize: options.bevel ?? 0.026,
-    bevelSegments: 2,
-    curveSegments: 1,
-  });
-  geometry.center();
   geometry.computeBoundingSphere();
   return geometry;
 }
@@ -1296,39 +1230,49 @@ function loadArtworkTexture(THREE) {
   });
 }
 
-/** A crisp cream-and-gold Lucky Number texture for the chamber and transfer. */
+/**
+ * A crisp cream-and-gold Lucky Number texture for the chamber and transfer.
+ *
+ * The numeral is drawn on a transparent canvas with no backing disc: the gold
+ * plate behind it is the backing. A dark keyline and a contained warm bloom
+ * keep the cream glyph legible against polished gold at phone size, and the
+ * font is fitted to the canvas so one to three digits all fill the plane.
+ */
 function makeNumberTexture(THREE, value) {
   if (typeof document === 'undefined') return null;
+  const size = NUMBER_GLYPH_LAYOUT.canvas;
   const canvas = document.createElement('canvas');
-  canvas.width = 320;
-  canvas.height = 320;
+  canvas.width = size;
+  canvas.height = size;
   const context = canvas.getContext('2d');
   if (!context) return null;
 
-  context.clearRect(0, 0, 320, 320);
-  const backing = context.createRadialGradient(160, 160, 8, 160, 160, 150);
-  backing.addColorStop(0, 'rgba(5, 9, 14, 0.78)');
-  backing.addColorStop(0.62, 'rgba(5, 9, 14, 0.42)');
-  backing.addColorStop(1, 'rgba(5, 9, 14, 0)');
-  context.fillStyle = backing;
-  context.fillRect(0, 0, 320, 320);
-
-  const glow = context.createRadialGradient(160, 160, 4, 160, 160, 150);
-  glow.addColorStop(0, 'rgba(255, 208, 128, 0.16)');
-  glow.addColorStop(1, 'rgba(255, 170, 60, 0)');
-  context.fillStyle = glow;
-  context.fillRect(0, 0, 320, 320);
-
+  context.clearRect(0, 0, size, size);
+  const text = String(value);
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.font = '600 180px Georgia, "Times New Roman", serif';
-  context.strokeStyle = 'rgba(8, 11, 16, 0.9)';
-  context.lineWidth = 10;
-  context.strokeText(String(value), 160, 168);
-  context.fillStyle = '#fff0ce';
-  context.shadowColor = 'rgba(255, 190, 82, 0.75)';
-  context.shadowBlur = 16;
-  context.fillText(String(value), 160, 168);
+  // Fit the glyph to the usable face rather than assuming one digit count.
+  let fontPx = Math.round(size * NUMBER_GLYPH_LAYOUT.maxHeightRatio);
+  do {
+    context.font = `700 ${fontPx}px Georgia, "Times New Roman", serif`;
+    if (context.measureText(text).width <= size * NUMBER_GLYPH_LAYOUT.maxWidthRatio) break;
+    fontPx -= 4;
+  } while (fontPx > 40);
+
+  const centre = size / 2;
+  const baseline = centre + fontPx * 0.04;
+  context.lineJoin = 'round';
+  context.lineWidth = Math.max(4, fontPx * NUMBER_GLYPH_LAYOUT.keylineRatio);
+  context.strokeStyle = 'rgba(52, 30, 6, 0.9)';
+  context.strokeText(text, centre, baseline);
+  context.shadowColor = 'rgba(255, 196, 96, 0.85)';
+  context.shadowBlur = 22;
+  context.fillStyle = '#fff6dc';
+  context.fillText(text, centre, baseline);
+  context.shadowBlur = 0;
+  context.lineWidth = Math.max(1, fontPx * 0.006);
+  context.strokeStyle = 'rgba(255, 238, 194, 0.8)';
+  context.strokeText(text, centre, baseline);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -2131,62 +2075,70 @@ export async function createLuckyMeterScene({
   }
   centreGroup.add(wreath);
 
-  // The reference's blade: three long lobes and two notches a side, a wide
-  // waist and a short stem, extruded with a true bevelled edge.
+  // The Canadian 11-point blade, built by the shared maple-relief machinery so
+  // the medallion has a real dome, cupped lobes and a bevelled edge rather than
+  // a flat cut-out. The pointer leaf and the falling leaves keep their own
+  // outlines; this silhouette belongs to the centre medallion only.
   const leafGeometry = trackGeometry(
-    mapleSilhouetteGeometry(THREE, { thickness: 0.11, bevel: 0.022 }),
+    mapleLeafGeometry(THREE, { outline: CANADIAN_MAPLE_OUTLINE, ...MEDALLION_BLADE }),
   );
   const medallionMaterial = trackMaterial(
     materials.metal('medallion', { side: THREE.DoubleSide }),
   );
+  // The authored resting glow lives in `WHEEL_FINISHES.medallion`; the flip's
+  // glint is added to it rather than replacing it with a literal.
+  const medallionRestEmissive = medallionMaterial.emissiveIntensity;
   const medallion = new THREE.Mesh(leafGeometry, medallionMaterial);
   medallion.scale.setScalar(MEDALLION_SCALE);
   medallion.position.set(0, 0.01, 0.16);
   centreGroup.add(medallion);
 
-  // The leaf itself is red enamel inset into its gold rim, exactly as the
+  // The leaf itself is red enamel set into its gold rim, exactly as the
   // reference draws it: gold silhouette, deep red blade, raised gold veins.
+  // The enamel is the same relief at 84 % of the outline, lifted so it clears
+  // the blade's dome: a flat plate cannot follow that dome, and the first
+  // attempt let the gold crown rise straight through the middle of the red.
+  const medallionEnamelOutline = CANADIAN_MAPLE_OUTLINE.map(([x, y]) => [
+    x * MEDALLION_ENAMEL.scale,
+    y * MEDALLION_ENAMEL.scale,
+  ]);
   const medallionInlay = new THREE.Mesh(
     trackGeometry(
-      mapleSilhouetteGeometry(THREE, { thickness: 0.04, bevel: 0.008, inset: 0.052 }),
+      mapleLeafGeometry(THREE, {
+        outline: medallionEnamelOutline,
+        thickness: MEDALLION_ENAMEL.thickness,
+        bevel: MEDALLION_ENAMEL.bevel,
+        dome: MEDALLION_BLADE.dome,
+        cup: MEDALLION_BLADE.cup,
+      }),
     ),
     trackMaterial(materials.coated('enamel', { side: THREE.DoubleSide })),
   );
   medallionInlay.name = 'wheel-medallion-inlay';
-  medallionInlay.position.z = 0.062;
+  medallionInlay.position.z = MEDALLION_ENAMEL.lift;
   medallion.add(medallionInlay);
 
   // Raised veins turn the stamped silhouette into a readable maple relief. A
   // single unit cylinder is shared; each vein is scaled to its lobe and the
   // whole set inherits the medallion's flip and settle.
+  // Raised gold veins catch the same travelling highlight as the blade, so the
+  // relief reads as struck metal rather than a painted line.
   const medallionVeinMaterial = trackMaterial(
-    new THREE.MeshBasicMaterial({
-      color: 0xffe2a2,
-      transparent: true,
-      opacity: 0.62,
-      depthWrite: false,
-      toneMapped: false,
+    materials.metal('polished', {
+      color: 0xffe3a6,
+      roughness: 0.14,
+      emissive: 0x7a4c12,
+      emissiveIntensity: 0.55,
     }),
   );
   const medallionVeinGeometry = trackGeometry(
-    new THREE.CylinderGeometry(0.0085, 0.0085, 1, 4),
+    new THREE.CylinderGeometry(MEDALLION_VEIN.radius, MEDALLION_VEIN.radius, 1, 4),
   );
-  // The vein targets stay inside the blade. They used to reach x = 0.66 and
-  // y = -0.82, which the narrower outline no longer covers, so the rays stuck
-  // out past the enamel as loose gold lines.
-  for (const [x, y] of [
-    [0, 0.7],
-    [0.22, 0.42],
-    [0.3, 0.08],
-    [-0.3, 0.08],
-    [-0.22, 0.42],
-    [0, -0.34],
-  ]) {
+  // The vein targets are derived from the outline's own lobes, so refining the
+  // silhouette can never leave a ray sticking past the enamel again.
+  for (const [x, y] of medallionVeinTargets()) {
     const length = Math.hypot(x, y);
-    // The veins are 0.0085 across, and the enamel's front cap sits at 0.090,
-    // so the front set has to be centred past that or the opaque inlay buries
-    // it. The back set mirrors it for the reverse face.
-    for (const side of [0.0995, -0.0995]) {
+    for (const side of [MEDALLION_VEIN.frontZ, MEDALLION_VEIN.backZ]) {
       const vein = new THREE.Mesh(medallionVeinGeometry, medallionVeinMaterial);
       vein.position.set(x / 2, y / 2, side);
       vein.rotation.z = -Math.atan2(x, y);
@@ -3191,23 +3143,31 @@ export async function createLuckyMeterScene({
 
   const tokenPlate = new THREE.Mesh(
     trackGeometry(
-      new THREE.ExtrudeGeometry(roundedRectShape(THREE, 0.58, 0.42, 0.09), {
-        depth: 0.07,
-        bevelEnabled: true,
-        bevelThickness: 0.022,
-        bevelSize: 0.02,
-        bevelSegments: 2,
-        curveSegments: 8,
-      }),
+      new THREE.ExtrudeGeometry(
+        roundedRectShape(
+          THREE,
+          NUMBER_TOKEN.plate.width,
+          NUMBER_TOKEN.plate.height,
+          NUMBER_TOKEN.plate.radius,
+        ),
+        {
+          depth: NUMBER_TOKEN.plate.depth,
+          bevelEnabled: true,
+          bevelThickness: NUMBER_TOKEN.plate.bevel,
+          bevelSize: NUMBER_TOKEN.plate.bevel,
+          bevelSegments: 2,
+          curveSegments: 8,
+        },
+      ),
     ),
     trackMaterial(
       materials
         .gold({
-          roughness: 0.18,
-          metalness: 0.82,
-          envMapIntensity: 1.8,
+          roughness: 0.2,
+          metalness: 0.75,
+          envMapIntensity: 1.6,
           emissive: 0x3a2306,
-          emissiveIntensity: 0.55,
+          emissiveIntensity: 0.16,
         })
         .clone(),
     ),
@@ -3222,11 +3182,17 @@ export async function createLuckyMeterScene({
       toneMapped: false,
     }),
   );
+  // The numeral plane must clear the plate's true front face. An extruded
+  // bevel adds its thickness beyond `depth`, so placing the glyph at `depth`
+  // (or just past it) buries it inside opaque gold — the blank-tile defect.
   const numeralPlane = new THREE.Mesh(
-    trackGeometry(new THREE.PlaneGeometry(0.44, 0.44)),
+    trackGeometry(
+      new THREE.PlaneGeometry(NUMBER_TOKEN.numeral.size, NUMBER_TOKEN.numeral.size),
+    ),
     numeralMaterial,
   );
-  numeralPlane.position.z = 0.082;
+  numeralPlane.position.z = NUMBER_TOKEN_NUMERAL_Z;
+  numeralPlane.renderOrder = 3;
   tokenGroup.add(numeralPlane);
 
   const tokenHaloTexture = radialTexture(THREE, [
@@ -3243,7 +3209,10 @@ export async function createLuckyMeterScene({
       opacity: 0.7,
     }),
   );
-  const tokenHalo = new THREE.Mesh(trackGeometry(new THREE.PlaneGeometry(1.4, 1.4)), tokenHaloMaterial);
+  const tokenHalo = new THREE.Mesh(
+    trackGeometry(new THREE.PlaneGeometry(NUMBER_TOKEN.halo.size, NUMBER_TOKEN.halo.size)),
+    tokenHaloMaterial,
+  );
   tokenHalo.position.z = -0.05;
   tokenGroup.add(tokenHalo);
 
@@ -3259,7 +3228,7 @@ export async function createLuckyMeterScene({
   );
   const trailGeometry = trackGeometry(new THREE.PlaneGeometry(0.2, 0.2));
   const trailSprites = [];
-  for (let index = 0; index < 6; index += 1) {
+  for (let index = 0; index < NUMBER_TOKEN.trailCount; index += 1) {
     const sprite = new THREE.Mesh(trailGeometry, trailMaterial);
     sprite.visible = false;
     root.add(sprite);
@@ -3408,6 +3377,9 @@ export async function createLuckyMeterScene({
   let selectedIndex = -1;
   const streamGeometries = [streamGeometry, streamGlowGeometry];
   let settleStart = null;
+  // The previous frame's elapsed seconds, so every smoothing pass can use real
+  // time instead of a fixed fraction per frame.
+  let lastFrameSeconds = 0;
   let idleStopped = false;
   let pointerWakeAt = 0;
   // Only the development Workbench auditions a cue against a settled meter.
@@ -3439,6 +3411,8 @@ export async function createLuckyMeterScene({
 
   function update(frameElapsed = 0) {
     const secs = Number(frameElapsed) || 0;
+    const delta = frameDelta(lastFrameSeconds, secs);
+    lastFrameSeconds = secs;
     // One clock for every custom material: bubbles drift and facets sparkle
     // without each material owning a timer.
     for (const material of animatedMaterials) {
@@ -3446,16 +3420,28 @@ export async function createLuckyMeterScene({
       if (time) time.value = secs;
     }
 
-    // The component already supplies eased values; a light smoothing pass only
-    // removes the one-frame stair-step of React state updates.
-    state.wheelAngle += (state.targetWheelAngle - state.wheelAngle) * 0.4;
-    state.drain += (state.targetDrain - state.drain) * 0.2;
-    state.vesselFill += (state.targetVesselFill - state.vesselFill) * 0.18;
-    state.pour += (state.targetPour - state.pour) * 0.3;
-    state.leaf += (state.targetLeaf - state.leaf) * 0.24;
-    state.beam += (state.targetBeam - state.beam) * 0.22;
-    state.numberReveal += (state.targetNumberReveal - state.numberReveal) * 0.22;
-    state.colour.lerp(state.targetColour, 0.16);
+    // The wheel angle is already a pure function of elapsed time in the reveal
+    // (`sampleColourSpin`), sampled once per animation frame. It is assigned
+    // directly: a second per-frame smoothing pass would lag the eased target and
+    // make the landing depend on the display's refresh rate. The leaf-exit
+    // progress follows the same rule, so the medallion's flip is exactly the
+    // storyboard's progress and nothing else.
+    state.wheelAngle = state.targetWheelAngle;
+    state.leaf = state.targetLeaf;
+    // The remaining channels keep their authored feel, now as a function of real
+    // elapsed seconds instead of a fixed fraction per frame, so a 30 Hz device
+    // and a 120 Hz device converge identically.
+    state.drain = dampPerFrame(state.drain, state.targetDrain, 0.2, delta);
+    state.vesselFill = dampPerFrame(state.vesselFill, state.targetVesselFill, 0.18, delta);
+    state.pour = dampPerFrame(state.pour, state.targetPour, 0.3, delta);
+    state.beam = dampPerFrame(state.beam, state.targetBeam, 0.22, delta);
+    state.numberReveal = dampPerFrame(
+      state.numberReveal,
+      state.targetNumberReveal,
+      0.22,
+      delta,
+    );
+    state.colour.lerp(state.targetColour, dampPerFrame(0, 1, 0.16, delta));
 
     wheelGroup.rotation.z = -state.wheelAngle * DEG2RAD;
 
@@ -3464,12 +3450,16 @@ export async function createLuckyMeterScene({
     // is revealed behind it, never cross-faded through it.
     centreGroup.rotation.z = -wheelGroup.rotation.z;
     const leaf = clamp01(state.leaf);
+    const flip = medallionFlip(leaf);
     const float = state.phase === 'idle' ? Math.sin(secs * 1.15) * 0.012 : 0;
-    medallion.rotation.y = leaf * Math.PI;
-    medallion.rotation.z = Math.sin(leaf * Math.PI * 2) * 0.035 * (1 - leaf) + float;
-    medallion.position.y = 0.01 + leaf * 0.37 + float;
-    medallion.position.z = 0.16 + leaf * 0.01;
-    medallion.scale.setScalar(MEDALLION_SCALE * (1 - leaf * 0.45));
+    medallion.rotation.y = flip.turn;
+    medallion.rotation.z = flip.tilt + float;
+    medallion.position.y = 0.01 + flip.lift + float;
+    medallion.position.z = 0.16 + (flip.lift / MEDALLION_FLIP_END.lift) * 0.01;
+    medallion.scale.setScalar(MEDALLION_SCALE * flip.scale);
+    // One specular lift rides the turn, so the gold reads as struck metal at
+    // every point of the flip instead of a flat cut-out.
+    medallionMaterial.emissiveIntensity = medallionRestEmissive + clamp01(flip.glint) * 0.5;
     medallionMaterial.opacity = 1;
     medallion.visible = true;
 
@@ -3585,21 +3575,21 @@ export async function createLuckyMeterScene({
     // the spout, the stream or the bowl.
     const transfer = clamp01(state.numberReveal);
     ensureFlightPath();
-    const flying = transfer > 0.004 && transfer < 0.995 && flightPoints.length > 0;
+    const presence = numberTokenPresence(transfer);
+    const flying = presence.visible && flightPoints.length > 0;
     tokenGroup.visible = flying;
     if (flying) {
       const head = sampleNumberPath(flightPoints, transfer);
       tokenGroup.position.set(head.x, head.y, head.z);
       tokenGroup.quaternion.copy(camera.quaternion);
       tokenGroup.rotateZ(Math.sin(transfer * Math.PI * 2) * 0.14);
-      const pop = Math.sin(Math.min(1, transfer * 1.6) * Math.PI * 0.5);
-      tokenGroup.scale.setScalar(0.72 + pop * 0.34);
-      tokenHaloMaterial.opacity = 0.3 + Math.sin(transfer * Math.PI) * 0.5;
-      tokenPlate.material.emissiveIntensity = 0.4 + Math.sin(transfer * Math.PI) * 0.55;
-      // The trail fades out before the token reaches the plaque, so no ghost
-      // rings are left hanging beside the reading.
-      const trailStrength =
-        Math.sin(transfer * Math.PI) * 0.5 * clamp01((0.88 - transfer) / 0.12);
+      tokenGroup.scale.setScalar(presence.scale);
+      // The numeral is the subject: fully opaque, while the plate and its halo
+      // are held well below it so the glyph is the brightest thing in the air.
+      numeralMaterial.opacity = presence.numeralOpacity;
+      tokenHaloMaterial.opacity = presence.haloOpacity;
+      tokenPlate.material.emissiveIntensity = presence.plateEmissive;
+      const trailStrength = presence.trailOpacity;
       trailMaterial.opacity = trailStrength;
       for (let index = 0; index < trailSprites.length; index += 1) {
         const point = sampleNumberPath(flightPoints, Math.max(0, transfer - (index + 1) * 0.03));
