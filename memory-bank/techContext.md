@@ -18,9 +18,13 @@
   rates, so the existing feel is preserved at 60 Hz and becomes refresh-rate independent.
 - The wheel angle and the medallion's leaf-exit progress are assigned directly from the reveal's
   elapsed-time samples; the scene must never add a second smoothing pass to either.
-- `app/lib/lucky-meter/medallion.js` owns the Canadian 11-point outline (the flag leaf's published
-  geometry with a notch between every pair), the outline-derived vein targets and `medallionFlip`. The blade is extruded by `buildMapleLeafGeometry` with an optional
-  outline; the pointer leaf and the falling leaves keep the default silhouette.
+- `app/lib/lucky-meter/medallion.js` owns the National Flag leaf's published 37-vertex polygon
+  (the government vector, with each small corner arc represented by its endpoints), its eleven
+  outer points, the outline-derived vein targets and `medallionFlip`. The polygon has five
+  different tip radii, four deep V cuts, shallow side shoulders, broad lower lobes and a narrow
+  central stem; it is not a constructed ring of points. The blade is extruded by
+  `buildMapleLeafGeometry` with an optional outline; the pointer leaf and the falling leaves keep
+  the default silhouette.
 - `app/lib/lucky-meter/number-token.js` owns the token's plate/numeral budget and the flight
   presence curve. The numeral plane's Z is derived from `depth + bevel`, because an extruded bevel
   extends beyond `depth`; placing the glyph inside that range hides it in opaque gold.
@@ -31,9 +35,10 @@
   `clip-path` polygon (`MAPLE_CLIP_VERTICES`, `MAPLE_CLIP_ASPECT`). The fallback leaf must render at
   `z-index: 8`: the wheel's `::before` well covers the centre with a 26.5 % inset, and without the
   stacking fix the leaf's spikes are all that remain visible.
-- The shared outline's `notchBetween` depth is `0.42`; a shallower pull leaves the eleven tips on a
-  near-circle and the blade reads as a star. Both the 3D medallion and the CSS leaf consume this one
-  outline.
+- Both the 3D medallion and the CSS leaf consume `CANADIAN_MAPLE_OUTLINE`. It is the flag's own
+  polygon, not a generated notch ring: any future change must preserve the narrow stem, the broad
+  lower lobes and the uneven deep/shallow notches, because point count alone does not make the
+  silhouette read as the flag leaf.
 - `app/lib/lucky-meter/storyboard.js` exports `ARRIVAL_TIMELINE` (entrance, hold, breeze, Start and
   `totalMs`). `LuckyMeterStage` writes its values as CSS custom properties; the module CSS and the
   Start slot's lift consume them, so the introduction has one clock. Do not add a second duration

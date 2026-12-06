@@ -357,7 +357,7 @@ describe('Lucky Meter stage surface', () => {
       // 21 vertices of the flag outline, not the old 20-point star.
       const clip = style.match(/clip-path: polygon\(([^)]+)\)/);
       expect(clip).not.toBeNull();
-      expect((clip[1].match(/%/g) ?? [])).toHaveLength(42);
+      expect((clip[1].match(/%/g) ?? [])).toHaveLength(74);
       expect(style).not.toContain('57% 24%');
     }
     const leafAspect = leaf.getAttribute('style').match(/aspect-ratio:\s*([\d.]+)/);

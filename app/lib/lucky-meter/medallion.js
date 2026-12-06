@@ -5,20 +5,17 @@
  * *not* the small external pointer leaf and it is not the falling arrival
  * leaves: those keep their own outlines and animations.
  *
- * The silhouette is the National Flag of Canada's stylized 11-point maple
- * leaf, built from the published construction geometry (sharp-corner
- * coordinates in flag units). Two lessons are baked in:
- *
- *   - an 11-point leaf spread over the whole circle reads as a star, so the
- *     points stay within the flag leaf's compact, bottom-heavy footprint;
- *   - a bare polygon through the sharp corners has almost no notches, so it
- *     reads as a shield. A notch is inserted between every adjacent pair of
- *     points, exactly where the flag rounds the inward corners.
+ * The silhouette is the actual National Flag of Canada leaf: the 37-vertex
+ * polygon published in the flag's construction drawing (the Government of
+ * Canada vector, with the small corner arcs represented by their endpoints).
+ * It has the flag's eleven outer points, its uneven deep V notches, its broad
+ * lower lobes and its narrow central stem — the features a ring of eleven
+ * evenly spaced points cannot reproduce, however deep its notches are pulled.
  *
  * The blade is extruded by the shared `buildMapleLeafGeometry` (dome, cup,
  * bevel), and the enamel is a uniformly scaled copy of the same outline rather
- * than a mitred inset: scaling keeps the eleven teeth sharp while leaving a
- * gold rim wide enough to read at phone size.
+ * than a mitred inset: scaling preserves every notch and the stem while
+ * leaving a gold rim wide enough to read at phone size.
  *
  * `medallionFlip` owns the turn-over: a short anticipation, a weighted turn and
  * a damped settle. It is a pure function of the storyboard's leaf-exit
@@ -37,31 +34,71 @@ const FLIP_SCALE_DROP = 0.45;
 const ANTICIPATION = 0.115;
 
 /**
- * The flag leaf's sharp corners, clockwise from the stem's bottom-left corner,
- * in the construction sheet's units: one apex, four lobe pairs a side and the
- * two stem corners. Eleven points in total.
+ * The National Flag leaf's published outline, clockwise from the stem's
+ * bottom-left corner, in the construction drawing's units (x -1860…1860,
+ * y -2000…2030, y down). This is the government vector the flag is printed
+ * from; each small corner arc is represented by its two endpoints.
+ *
+ * The shape is deliberately not a star: the eleven points sit at five
+ * different radii, the notches between them vary from shallow shoulders to
+ * deep V cuts, the lower lobes are broad, and a narrow stem leaves the base.
  */
-const FLAG_TIPS = Object.freeze([
-  Object.freeze([-1.8, -40.6]),
-  Object.freeze([-20.3, -24.4]),
-  Object.freeze([-37.2, -1.3]),
-  Object.freeze([-36, 13.7]),
-  Object.freeze([-15, 30.2]),
-  Object.freeze([0, 40]),
-  Object.freeze([15, 30.2]),
-  Object.freeze([36, 13.7]),
-  Object.freeze([37.2, -1.3]),
-  Object.freeze([20.3, -24.4]),
-  Object.freeze([1.8, -40.6]),
+const FLAG_LEAF = Object.freeze([
+  Object.freeze([-90, 2030]),
+  Object.freeze([-45, 1167]),
+  Object.freeze([-156, 1069]),
+  Object.freeze([-1015, 1220]),
+  Object.freeze([-899, 900]),
+  Object.freeze([-919, 827]),
+  Object.freeze([-1860, 65]),
+  Object.freeze([-1648, -34]),
+  Object.freeze([-1614, -113]),
+  Object.freeze([-1800, -685]),
+  Object.freeze([-1258, -570]),
+  Object.freeze([-1185, -608]),
+  Object.freeze([-1080, -855]),
+  Object.freeze([-657, -401]),
+  Object.freeze([-546, -458]),
+  Object.freeze([-750, -1510]),
+  Object.freeze([-423, -1321]),
+  Object.freeze([-332, -1348]),
+  Object.freeze([0, -2000]),
+  Object.freeze([332, -1348]),
+  Object.freeze([423, -1321]),
+  Object.freeze([750, -1510]),
+  Object.freeze([546, -458]),
+  Object.freeze([657, -401]),
+  Object.freeze([1080, -855]),
+  Object.freeze([1185, -608]),
+  Object.freeze([1258, -570]),
+  Object.freeze([1800, -685]),
+  Object.freeze([1614, -113]),
+  Object.freeze([1648, -34]),
+  Object.freeze([1860, 65]),
+  Object.freeze([919, 827]),
+  Object.freeze([899, 900]),
+  Object.freeze([1015, 1220]),
+  Object.freeze([156, 1069]),
+  Object.freeze([45, 1167]),
+  Object.freeze([90, 2030]),
 ]);
 
 /**
- * The two inward corners the flag construction already supplies: the notches
- * between the upper and middle points, on the left and the right.
+ * The eleven outer points of the flag leaf, clockwise from the lower-left
+ * lobe. The narrow stem at the base is not one of the eleven points.
  */
-const FLAG_NOTCHES = Object.freeze([
-  Object.freeze({ after: 3, point: Object.freeze([-21.6, 17.1]) }),
-  Object.freeze({ after: 6, point: Object.freeze([21.6, 17.1]) }),
+const FLAG_TIPS = Object.freeze([
+  Object.freeze([-1015, 1220]),
+  Object.freeze([-1860, 65]),
+  Object.freeze([-1800, -685]),
+  Object.freeze([-1080, -855]),
+  Object.freeze([-750, -1510]),
+  Object.freeze([0, -2000]),
+  Object.freeze([750, -1510]),
+  Object.freeze([1080, -855]),
+  Object.freeze([1800, -685]),
+  Object.freeze([1860, 65]),
+  Object.freeze([1015, 1220]),
 ]);
 
 /**
@@ -106,56 +143,30 @@ export const MEDALLION_VEIN = Object.freeze({
 
 /** The blade's height in world units, including the stem. */
 const BLADE_HEIGHT = 1.74;
-const FLAG_HEIGHT = 40 - -40.6;
-const SCALE = BLADE_HEIGHT / FLAG_HEIGHT;
-const FLAG_Y_CENTRE = (40 - 40.6) / 2;
+const FLAG_MIN_Y = -2000;
+const FLAG_MAX_Y = 2030;
+const FLAG_Y_CENTRE = (FLAG_MIN_Y + FLAG_MAX_Y) / 2;
+const SCALE = BLADE_HEIGHT / (FLAG_MAX_Y - FLAG_MIN_Y);
 
+/**
+ * Flag-drawing units to world units. The drawing's Y grows downward, so it is
+ * flipped here once; the leaf stays upright, centred on the vertical and 1.74
+ * tall from the stem's cut base to the apex.
+ */
 function toWorld([x, y]) {
-  return [x * SCALE, (y - FLAG_Y_CENTRE) * SCALE];
+  return [x * SCALE, (FLAG_Y_CENTRE - y) * SCALE];
 }
 
 /**
- * A notch between two adjacent points, pulled toward the blade's centre.
- *
- * The pull has to be deep: the flag's notches are long V-shaped valleys, not
- * shallow dimples. A 0.68 midpoint leaves an eleven-point star; 0.42 keeps the
- * eleven teeth but gives the silhouette its maple valleys and stem.
- */
-function notchBetween(before, after, depth = 0.42) {
-  return toWorld([
-    ((before[0] + after[0]) / 2) * depth,
-    ((before[1] + after[1]) / 2) * depth,
-  ]);
-}
-
-/**
- * The blade outline: point, notch, point, … clockwise from the stem's
- * bottom-left corner, with the stem's flat bottom closing the shape.
- */
-function buildOutline() {
-  const outline = [];
-  for (let index = 0; index < FLAG_TIPS.length; index += 1) {
-    outline.push(toWorld(FLAG_TIPS[index]));
-    const known = FLAG_NOTCHES.find((notch) => notch.after === index);
-    if (known) {
-      outline.push(toWorld(known.point));
-    } else if (index < FLAG_TIPS.length - 1) {
-      outline.push(notchBetween(FLAG_TIPS[index], FLAG_TIPS[index + 1]));
-    }
-  }
-  return outline;
-}
-
-/**
- * The medallion's Canadian 11-point blade, as one closed outline: eleven
- * points separated by ten notches. Centred on the vertical, 1.61 wide at the
- * widest pair and 1.74 tall including the stem.
+ * The medallion's Canadian blade, as one closed outline: the flag's own 37
+ * vertices, including its narrow stem. 1.61 wide at the widest pair and 1.74
+ * tall from the stem's base to the apex.
  */
 export const CANADIAN_MAPLE_OUTLINE = Object.freeze(
-  buildOutline().map((point) => Object.freeze(point)),
+  FLAG_LEAF.map((point) => Object.freeze(toWorld(point))),
 );
 
-/** The eleven points of the leaf, clockwise, without the notches. */
+/** The eleven outer points of the leaf, clockwise, without the notches. */
 export const CANADIAN_MAPLE_POINTS = Object.freeze(
   FLAG_TIPS.map((point) => Object.freeze(toWorld(point))),
 );
@@ -215,9 +226,11 @@ export function medallionFlip(progress) {
 export const MEDALLION_FLIP_END = Object.freeze(medallionFlip(1));
 
 /**
- * Raised-vein targets: a short spine to the apex, one vein per upper lobe pair
- * and the stem. Each target is a fraction of a real point, so a vein can never
- * reach past the enamel the way the old hand-placed coordinates did.
+ * Raised-vein targets: a short spine to the apex, one vein per upper lobe pair,
+ * one per side pair and one down the stem. Each target is a fraction of a real
+ * point, so a vein can never reach past the enamel the way hand-placed
+ * coordinates did. The wider side pair is kept shallow because the flag's
+ * notches there are shallow; the near-apex and upper pairs carry the deep cuts.
  *
  * @param {ReadonlyArray<readonly number[]>} [points]
  * @returns {number[][]} `[x, y]` pairs, symmetric around the vertical.
@@ -232,13 +245,15 @@ export function medallionVeinTargets(points = CANADIAN_MAPLE_POINTS) {
     return [x * fraction, y * fraction];
   };
   return [
-    [0, tips[5][1] * 0.6],
-    toward(4, 0.74),
-    toward(6, 0.74),
-    toward(3, 0.7),
-    toward(7, 0.7),
-    toward(2, 0.62),
-    toward(8, 0.62),
-    [0, tips[0][1] * 0.45],
+    [0, tips[5][1] * 0.58],
+    toward(4, 0.72),
+    toward(6, 0.72),
+    // The deep V beside these two tips cuts close to the centre, so their
+    // veins stop at half the radius instead of running into the notch.
+    toward(3, 0.5),
+    toward(7, 0.5),
+    toward(1, 0.55),
+    toward(9, 0.55),
+    [0, -Math.abs(tips[5][1]) * 0.55],
   ];
 }

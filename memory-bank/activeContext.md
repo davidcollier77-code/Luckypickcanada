@@ -24,9 +24,14 @@ was added.
 
 - `app/lib/lucky-meter/maple-clip.js` projects the shared `CANADIAN_MAPLE_OUTLINE` into a CSS
   `clip-path` polygon, so the fallback leaf and pointer use exactly the 3D silhouette. The
-  shared outline's notch depth moved from `0.68` to `0.42`; the earlier shallow pull made the
-  blade read as a star even though it had eleven tips. The fallback leaf's `z-index: 8` is what
-  lifted it out of the wheel's inset dark well, which had hidden all but its spike tips.
+  outline is now the National Flag leaf's published 37-vertex polygon (the government vector,
+  arc endpoints included), not a constructed ring: it has eleven points at five radii, four deep
+  V cuts, shallow side shoulders, broad lower lobes and a narrow stem. The earlier 21-vertex
+  notch ring read as a star however deep its notches were pulled. The fallback leaf's `z-index: 8`
+  is what lifted it out of the wheel's inset dark well, which had hidden all but its spike tips.
+- Rendered at 390×844 and 1440×900 in both the 3D medallion and the WebGL-disabled fallback, the
+  leaf is recognizable as the flag leaf at normal viewing size; the deep notches, lower lobes and
+  stem survive the extrusion, the gold rim and the enamel inlay.
 - `app/lib/lucky-meter/storyboard.js` now owns `ARRIVAL_TIMELINE`; the CSS entrance/bloom durations
   and the Start slot's lift consume its custom properties, so one source times the introduction.
   Post-Start storyboard timings and reduced motion are unchanged.

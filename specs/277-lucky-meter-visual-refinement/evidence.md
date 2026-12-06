@@ -58,6 +58,26 @@ before the final notch-depth change (0.68 → 0.42). That change alters only the
 leaf silhouette; the maple/stage suites and the full suite passed after it, but
 the rendered introduction was not captured again.
 
+## Correction — the flag leaf itself
+
+The first implementation derived a 21-vertex ring from the flag's bounding proportions and
+inserted a notch between every pair of eleven tips. It passed the geometric tests but still read
+as a star: the tips sat on one radius, the lower lobes were missing and the base was a flat edge
+instead of the flag's narrow stem.
+
+The medallion now uses the National Flag leaf's published 37-vertex polygon from the Government of
+Canada construction vector (each small corner arc represented by its two endpoints). It carries
+the real topology: eleven points at radii 0.599–0.870, four deep V cuts (down to 52 % of the
+shallower tip), shallow side shoulders, broad lower lobes at ±0.438 and a 0.078-wide stem at the
+base. The same outline feeds `maple-clip.js` for the CSS fallback and pointer.
+
+The corrected result was rendered and inspected at **390×844 and 1440×900**, in both the Three.js
+medallion and the WebGL-disabled CSS fallback: red enamel with gold rim and veins, and the gold
+fallback silhouette, are both recognizable as the Canadian flag leaf at normal viewing size. The
+phone medallion crop, phone full stage, desktop stage and fallback views were captured under
+`/tmp/lpc-leaf` for this run; they are temporary review evidence and are not committed. The
+medallion flip, gold reverse, instrument and fallback stacking are unchanged.
+
 ## Limitations
 
 - Verification used software WebGL in headless Chromium, not a physical phone or

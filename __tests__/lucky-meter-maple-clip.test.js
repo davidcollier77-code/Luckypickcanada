@@ -23,14 +23,14 @@ function vertices(clip) {
 }
 
 describe('the one CSS maple silhouette', () => {
-  it('projects the flag’s eleven-point outline, not a twenty-point star', () => {
-    expect(CANADIAN_MAPLE_OUTLINE).toHaveLength(21);
-    expect(MAPLE_CLIP_VERTICES).toBe(21);
+  it('projects the flag’s published outline, not a twenty-point star', () => {
+    expect(CANADIAN_MAPLE_OUTLINE).toHaveLength(37);
+    expect(MAPLE_CLIP_VERTICES).toBe(37);
 
     const points = vertices(MAPLE_CLIP);
-    expect(points).toHaveLength(21);
-    // Eleven points and ten notches: 21 vertices means 42 percentages.
-    expect((MAPLE_CLIP.match(/%/g) ?? [])).toHaveLength(42);
+    expect(points).toHaveLength(37);
+    // The government vector's 37 corners: 74 percentages.
+    expect((MAPLE_CLIP.match(/%/g) ?? [])).toHaveLength(74);
     // The generic fallback star had a 20-point ring and these two vertices.
     expect(MAPLE_CLIP).not.toContain('57% 24%');
     expect(MAPLE_CLIP).not.toContain('43% 24%');
@@ -50,15 +50,14 @@ describe('the one CSS maple silhouette', () => {
     expect(tip[0]).toBeGreaterThan(40);
     expect(tip[0]).toBeLessThan(60);
 
-    // The stem is the lowest vertex and stays centred under the leaf.
-    const stem = vertices(MAPLE_CLIP).find(([, top]) => top === 100);
-    expect(stem).toBeDefined();
-    expect(Math.abs(stem[0] - 50)).toBeLessThan(5);
+    // The stem's two cut corners are the lowest vertices, centred under the leaf.
+    const stem = vertices(MAPLE_CLIP).filter(([, top]) => top === 100);
+    expect(stem).toHaveLength(2);
+    for (const [left] of stem) expect(Math.abs(left - 50)).toBeLessThan(5);
   });
 
   it('preserves the leaf’s true proportions and an optional inset', () => {
-    expect(MAPLE_CLIP_ASPECT).toBeGreaterThan(0.7);
-    expect(MAPLE_CLIP_ASPECT).toBeLessThan(1);
+    expect(MAPLE_CLIP_ASPECT).toBeCloseTo(74.4 / 80.6, 3);
 
     const inset = vertices(mapleClipPath({ padding: 0.06 }));
     for (const [left, top] of inset) {

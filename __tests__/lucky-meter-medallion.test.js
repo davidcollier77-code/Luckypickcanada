@@ -7,33 +7,6 @@ import {
   medallionVeinTargets,
 } from '../app/lib/lucky-meter/medallion.js';
 
-function signedArea(polygon) {
-  let area = 0;
-  for (let index = 0; index < polygon.length; index += 1) {
-    const [x1, y1] = polygon[index];
-    const [x2, y2] = polygon[(index + 1) % polygon.length];
-    area += x1 * y2 - x2 * y1;
-  }
-  return area / 2;
-}
-
-/** Positive when the turn through `middle` is left-handed. */
-function turn(points) {
-  const [[ax, ay], [bx, by], [cx, cy]] = points;
-  return (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
-}
-
-/** Every outline vertex that is a point of the leaf, not a notch. */
-function convexPoints(polygon) {
-  const orientation = Math.sign(signedArea(polygon));
-  return polygon.filter((_, index) => {
-    const before = polygon[(index - 1 + polygon.length) % polygon.length];
-    const current = polygon[index];
-    const after = polygon[(index + 1) % polygon.length];
-    return Math.sign(turn([before, current, after])) === orientation;
-  });
-}
-
 function pointInPolygon([x, y], polygon) {
   let inside = false;
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
@@ -47,21 +20,45 @@ function pointInPolygon([x, y], polygon) {
 }
 
 describe('Canadian 11-point medallion blade', () => {
-  it('has exactly eleven points separated by ten notches', () => {
-    // Point, notch, point … with the stem's flat bottom closing the shape.
+  it('uses the National Flag leaf polygon, including its narrow stem', () => {
     expect(CANADIAN_MAPLE_POINTS).toHaveLength(11);
-    expect(CANADIAN_MAPLE_OUTLINE).toHaveLength(21);
-    expect(convexPoints(CANADIAN_MAPLE_OUTLINE)).toHaveLength(11);
-    for (let index = 0; index < CANADIAN_MAPLE_POINTS.length; index += 1) {
-      const notch = CANADIAN_MAPLE_OUTLINE[index * 2 + 1];
-      if (!notch) break;
-      // Every notch really is inward: closer to the centre than both points
-      // it separates, so the silhouette has teeth rather than a smooth shield.
-      const before = CANADIAN_MAPLE_POINTS[index];
-      const after = CANADIAN_MAPLE_POINTS[index + 1];
-      expect(Math.hypot(...notch)).toBeLessThan(Math.hypot(...before));
-      if (after) expect(Math.hypot(...notch)).toBeLessThan(Math.hypot(...after));
+    // The government vector's corners and arc ends, not a constructed ring.
+    expect(CANADIAN_MAPLE_OUTLINE).toHaveLength(37);
+    for (const tip of CANADIAN_MAPLE_POINTS) {
+      expect(
+        CANADIAN_MAPLE_OUTLINE.some(([x, y]) => Math.hypot(x - tip[0], y - tip[1]) < 1e-9),
+      ).toBe(true);
     }
+
+    const lowest = [...CANADIAN_MAPLE_OUTLINE].sort((a, b) => a[1] - b[1]).slice(0, 2);
+    expect(lowest[0][1]).toBeCloseTo(-0.87, 6);
+    expect(lowest[1][1]).toBeCloseTo(-0.87, 6);
+    // The stem's cut base is narrow. A star's lowest points spread wide.
+    expect(Math.max(...lowest.map(([x]) => Math.abs(x)))).toBeLessThan(0.05);
+
+    // The throat where the stem meets the lower lobes sits above the base and
+    // is slightly wider, exactly like the flag's short stalk.
+    const throat = CANADIAN_MAPLE_OUTLINE.filter(([, y]) => Math.abs(y + 0.455) < 0.005);
+    expect(throat).toHaveLength(2);
+    expect(Math.abs(throat[0][0])).toBeCloseTo(0.0674, 3);
+  });
+
+  it('keeps the flag’s varied, deep V notches rather than a ring of teeth', () => {
+    const radii = CANADIAN_MAPLE_POINTS.map(([x, y]) => Math.hypot(x, y));
+    let deep = 0;
+    for (let index = 0; index < CANADIAN_MAPLE_POINTS.length - 1; index += 1) {
+      // Points and notches alternate in the outline from the lower-left lobe.
+      const start = 3 + index * 3;
+      const notch = CANADIAN_MAPLE_OUTLINE.slice(start + 1, start + 3);
+      const deepest = Math.min(...notch.map(([x, y]) => Math.hypot(x, y)));
+      const shallowerTip = Math.min(radii[index], radii[index + 1]);
+      expect(deepest).toBeLessThan(shallowerTip);
+      if (deepest < shallowerTip * 0.8) deep += 1;
+    }
+    // Four of the flag's ten valleys are deep cuts — the lower and near-apex
+    // pairs — while the side valleys are shallow shoulders. A star is even.
+    expect(deep).toBe(4);
+    expect(Math.max(...radii) - Math.min(...radii)).toBeGreaterThan(0.2);
   });
 
   it('keeps the National Flag leaf proportions and a symmetric blade', () => {
@@ -77,16 +74,20 @@ describe('Canadian 11-point medallion blade', () => {
     const width = Math.max(...xs) - Math.min(...xs);
     const height = Math.max(...ys) - Math.min(...ys);
     // The flag leaf is 74.4 wide by 80.6 tall: taller than it is wide, with a
-    // short flat-cut stem. A star silhouette spreads across the full circle.
+    // short stem and broad lower lobes.
     expect(height).toBeCloseTo(1.74, 6);
     expect(width / height).toBeCloseTo(74.4 / 80.6, 3);
     expect(Math.max(...ys)).toBeCloseTo(0.87, 3);
     expect(Math.min(...ys)).toBeCloseTo(-0.87, 3);
     // One apex only: the outline is a closed polygon without a repeated point.
     expect(CANADIAN_MAPLE_OUTLINE.filter(([x, y]) => x === 0 && y > 0.8)).toHaveLength(1);
-    // No point reaches down beside the stem, which is what made the first
-    // outline read as an eleven-pointed star.
-    expect(Math.min(...CANADIAN_MAPLE_POINTS.map(([, y]) => y))).toBeGreaterThan(-0.9);
+    // The two lower lobes flank the stem, above its cut base.
+    const lower = CANADIAN_MAPLE_POINTS.filter(([, y]) => y < -0.4);
+    expect(lower).toHaveLength(2);
+    for (const [x, y] of lower) {
+      expect(Math.abs(x)).toBeCloseTo(0.438, 3);
+      expect(y).toBeCloseTo(-0.520, 3);
+    }
   });
 });
 

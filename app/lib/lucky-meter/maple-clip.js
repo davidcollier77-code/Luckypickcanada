@@ -35,7 +35,7 @@ const HEIGHT = BOUNDS.maxY - BOUNDS.minY || 1;
 /** The leaf's width-to-height ratio, so the fallback boxes never stretch it. */
 export const MAPLE_CLIP_ASPECT = WIDTH / HEIGHT;
 
-/** The number of silhouette vertices: eleven points and ten notches. */
+/** The number of silhouette vertices: the flag's 37 published corners. */
 export const MAPLE_CLIP_VERTICES = CANADIAN_MAPLE_OUTLINE.length;
 
 /**
