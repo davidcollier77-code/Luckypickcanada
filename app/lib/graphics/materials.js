@@ -119,12 +119,15 @@ export const WHEEL_FINISHES = Object.freeze({
     emissiveIntensity: 0.6,
   }),
   medallion: Object.freeze({
-    color: 0xf5c451,
-    metalness: 0.74,
-    roughness: 0.22,
-    envMapIntensity: 1.65,
+    // A struck-medal gold: high metalness and a tight roughness give the
+    // bevelled blade a crisp travelling highlight as it turns over, while the
+    // low authored emissive keeps the relief readable without flattening it.
+    color: 0xf7c85c,
+    metalness: 0.92,
+    roughness: 0.15,
+    envMapIntensity: 2.2,
     emissive: 0x3a2408,
-    emissiveIntensity: 0.34,
+    emissiveIntensity: 0.26,
   }),
   gasket: Object.freeze({
     color: 0x0b0703,

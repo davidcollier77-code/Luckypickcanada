@@ -266,10 +266,46 @@ describe('independent percentage generation', () => {
     expect(sampleGenerationPercentage(0, DURATION, 100)).toBe(0);
   });
 
-  it('uses a natural deceleration curve for the wheel', () => {
+  it('sustains the sweep, then decelerates into an exact landing', () => {
     expect(dialEase(0)).toBe(0);
     expect(dialEase(1)).toBe(1);
-    expect(dialEase(0.5)).toBeGreaterThan(0.9);
+    expect(dialEase(-1)).toBe(0);
+    expect(dialEase(2)).toBe(1);
+
+    // Sustained middle: about half the sweep by half the window. The previous
+    // curve was already 97 % complete here, which is what read as a creep.
+    expect(dialEase(0.5)).toBeGreaterThan(0.5);
+    expect(dialEase(0.5)).toBeLessThan(0.68);
+
+    // No long creep: the final 15 % of the window is a decelerating tail, not
+    // the only movement left.
+    const tail = 1 - dialEase(0.85);
+    expect(tail).toBeGreaterThan(0.02);
+    expect(tail).toBeLessThan(0.08);
+
+    // Monotonic with no overshoot, so the landing can never step backwards.
+    let previous = 0;
+    for (let step = 0; step <= 200; step += 1) {
+      const value = dialEase(step / 200);
+      expect(value).toBeGreaterThanOrEqual(previous);
+      expect(value).toBeLessThanOrEqual(1);
+      previous = value;
+    }
+  });
+
+  it('keeps the wheel sweep monotonic and land exactly while it decelerates', () => {
+    const colour = autumn[3];
+    const spin = buildColourSpin(colour.id, noJitter, autumn);
+    let previous = spin.startRotation;
+    for (let elapsed = 0; elapsed <= 4400; elapsed += 25) {
+      const sample = sampleColourSpin(elapsed, spin, colour.id, 4400, autumn);
+      expect(sample.rotation).toBeGreaterThanOrEqual(previous - 1e-9);
+      expect(sample.rotation).toBeLessThanOrEqual(spin.startRotation + spin.totalSweep + 1e-9);
+      previous = sample.rotation;
+    }
+    const landed = sampleColourSpin(4400, spin, colour.id, 4400, autumn);
+    expect(angularGap(landed.rotation, spin.endRotation)).toBeLessThan(1e-9);
+    expect(landed.colourId).toBe(colour.id);
   });
 });
 

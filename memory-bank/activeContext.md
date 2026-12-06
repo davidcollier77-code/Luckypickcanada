@@ -188,7 +188,19 @@ build's browser platform-font measurement, for the reason above.
 - Next: hand off the regular, non-draft PR 2 against `main` after reviewing the consolidated report.
   Do not merge or approve any PR on the owner's behalf.
 
-## Current work — Spec 273, PR 3 of the approved three
+## Current work — Spec 275, PR 1 of two
+
+- Branch `freebuff/851578259f129238c4ad4e3d-spec-275` is based on `main` at `ef495a36`, the
+  merged PR #2130 (Spec 274), and targets `main`.
+- PR 1 of the owner's two-PR cinematic refinement. It gives the wheel one clock and a kinematic
+  profile, replaces the flat centre cut-out with a Canadian 11-point medallion built from the
+  shared relief machinery and a pure flip, and clears the numeral in front of the plate's real
+  bevelled front face. New modules: `motion-time.js`, `medallion.js`, `number-token.js`.
+- The external pointer leaf, the falling leaves, the tier contract, the storyboard, storage,
+  selection and reduced motion are unchanged. PR 2 (Spark atmosphere, arrival breeze audio, audio
+  refinements and the Workbench) follows only after PR 1's review cycle.
+
+## Spec 273, PR 3 of the approved three
 
 - Branch `freebuff/de975cee3a5a1fa1a3a9d487-spec-273` is based on the Spec 272 head `c28f550f`;
   it targets the Spec 272 branch and does not rewrite the merged work, PR 1 or PR 2.

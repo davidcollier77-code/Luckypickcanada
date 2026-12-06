@@ -199,8 +199,15 @@ export function buildMapleLeafGeometry({
   cup = 0,
   size = 1,
   albedo = [0.92, 0.7, 0.3],
+  // An optional closed outline. The default stays the shared pointer/ornament
+  // silhouette; the medallion passes its own Canadian 11-point blade so the
+  // relief machinery is authored once.
+  outline: outlineOverride = null,
 } = {}) {
-  const outline = mapleLeafOutline();
+  const outline =
+    Array.isArray(outlineOverride) && outlineOverride.length >= 3
+      ? outlineOverride
+      : mapleLeafOutline();
   const halfThickness = Math.max(0.004, thickness / 2);
   const bevelDepth = Math.min(halfThickness * 0.92, Math.max(0.004, bevel));
 
