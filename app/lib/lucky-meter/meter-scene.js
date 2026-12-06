@@ -42,6 +42,8 @@ import {
 import { getPaletteForDate } from './sparks-and-seasonal-colours.js';
 import {
   CANADIAN_MAPLE_OUTLINE,
+  MEDALLION_BLADE,
+  MEDALLION_ENAMEL,
   MEDALLION_FLIP_END,
   medallionFlip,
   medallionVeinTargets,
@@ -2077,17 +2079,14 @@ export async function createLuckyMeterScene({
   // a flat cut-out. The pointer leaf and the falling leaves keep their own
   // outlines; this silhouette belongs to the centre medallion only.
   const leafGeometry = trackGeometry(
-    mapleLeafGeometry(THREE, {
-      outline: CANADIAN_MAPLE_OUTLINE,
-      thickness: 0.12,
-      bevel: 0.03,
-      dome: 0.05,
-      cup: 0.02,
-    }),
+    mapleLeafGeometry(THREE, { outline: CANADIAN_MAPLE_OUTLINE, ...MEDALLION_BLADE }),
   );
   const medallionMaterial = trackMaterial(
     materials.metal('medallion', { side: THREE.DoubleSide }),
   );
+  // The authored resting glow lives in `WHEEL_FINISHES.medallion`; the flip's
+  // glint is added to it rather than replacing it with a literal.
+  const medallionRestEmissive = medallionMaterial.emissiveIntensity;
   const medallion = new THREE.Mesh(leafGeometry, medallionMaterial);
   medallion.scale.setScalar(MEDALLION_SCALE);
   medallion.position.set(0, 0.01, 0.16);
@@ -2095,27 +2094,27 @@ export async function createLuckyMeterScene({
 
   // The leaf itself is red enamel set into its gold rim, exactly as the
   // reference draws it: gold silhouette, deep red blade, raised gold veins.
-  // The enamel is the same relief at 84 % of the outline, lifted 0.008 in
-  // front: a flat plate cannot follow the blade's dome, and the first attempt
-  // let the gold crown rise straight through the middle of the red enamel.
-  const medallionEnamelOutline = CANADIAN_MAPLE_OUTLINE.map(([x, y]) => [x * 0.84, y * 0.84]);
+  // The enamel is the same relief at 84 % of the outline, lifted so it clears
+  // the blade's dome: a flat plate cannot follow that dome, and the first
+  // attempt let the gold crown rise straight through the middle of the red.
+  const medallionEnamelOutline = CANADIAN_MAPLE_OUTLINE.map(([x, y]) => [
+    x * MEDALLION_ENAMEL.scale,
+    y * MEDALLION_ENAMEL.scale,
+  ]);
   const medallionInlay = new THREE.Mesh(
     trackGeometry(
       mapleLeafGeometry(THREE, {
         outline: medallionEnamelOutline,
-        thickness: 0.03,
-        bevel: 0.008,
-        dome: 0.05,
-        cup: 0.02,
+        thickness: MEDALLION_ENAMEL.thickness,
+        bevel: MEDALLION_ENAMEL.bevel,
+        dome: MEDALLION_BLADE.dome,
+        cup: MEDALLION_BLADE.cup,
       }),
     ),
     trackMaterial(materials.coated('enamel', { side: THREE.DoubleSide })),
   );
   medallionInlay.name = 'wheel-medallion-inlay';
-  // The blade is 0.12 thick (front 0.09) while the enamel is 0.03 thick (front
-  // 0.023), so the enamel needs the difference plus its clearance, not a few
-  // thousandths, or it sits entirely inside the gold and the blade shows.
-  medallionInlay.position.z = 0.075;
+  medallionInlay.position.z = MEDALLION_ENAMEL.lift;
   medallion.add(medallionInlay);
 
   // Raised veins turn the stamped silhouette into a readable maple relief. A
@@ -2138,11 +2137,10 @@ export async function createLuckyMeterScene({
   // silhouette can never leave a ray sticking past the enamel again.
   for (const [x, y] of medallionVeinTargets()) {
     const length = Math.hypot(x, y);
-    // The enamel follows the blade's dome, whose crown reaches about 0.148, so
-    // the front set sits just past the crown; it can float above the flatter
-    // rim without reading as detached from a frontal camera. The back set sits
-    // behind the reverse face for the other side of the medal.
-    for (const side of [0.155, -0.152]) {
+    // The enamel's front surface peaks at 0.118 (0.053 lift + 0.015 half
+    // thickness + 0.05 dome), so the front set sits just past that crown; the
+    // back set sits just behind the reverse face at -0.11.
+    for (const side of [0.125, -0.118]) {
       const vein = new THREE.Mesh(medallionVeinGeometry, medallionVeinMaterial);
       vein.position.set(x / 2, y / 2, side);
       vein.rotation.z = -Math.atan2(x, y);
@@ -3463,7 +3461,7 @@ export async function createLuckyMeterScene({
     medallion.scale.setScalar(MEDALLION_SCALE * flip.scale);
     // One specular lift rides the turn, so the gold reads as struck metal at
     // every point of the flip instead of a flat cut-out.
-    medallionMaterial.emissiveIntensity = 0.26 + clamp01(flip.glint) * 0.5;
+    medallionMaterial.emissiveIntensity = medallionRestEmissive + clamp01(flip.glint) * 0.5;
     medallionMaterial.opacity = 1;
     medallion.visible = true;
 

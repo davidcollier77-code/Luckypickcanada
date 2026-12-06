@@ -64,6 +64,32 @@ const FLAG_NOTCHES = Object.freeze([
   Object.freeze({ after: 6, point: Object.freeze([21.6, 17.1]) }),
 ]);
 
+/**
+ * The blade's shared relief parameters, used by the production scene and the
+ * Workbench preview alike, so the two cannot drift.
+ */
+export const MEDALLION_BLADE = Object.freeze({
+  thickness: 0.12,
+  bevel: 0.03,
+  dome: 0.05,
+  cup: 0.02,
+});
+
+/**
+ * The enamel's shared construction: the same relief at a fraction of the
+ * outline, lifted so it clears the blade's dome by 0.008.
+ *
+ * `buildMapleLeafGeometry` puts its plateau at half the thickness and adds the
+ * dome, so the blade's front surface is `0.06 + 0.05 = 0.11` and the enamel's is
+ * `lift + 0.015 + 0.05`. A lift of 0.053 therefore clears it by exactly 0.008.
+ */
+export const MEDALLION_ENAMEL = Object.freeze({
+  scale: 0.84,
+  thickness: 0.03,
+  bevel: 0.008,
+  lift: 0.053,
+});
+
 /** The blade's height in world units, including the stem. */
 const BLADE_HEIGHT = 1.74;
 const FLAG_HEIGHT = 40 - -40.6;

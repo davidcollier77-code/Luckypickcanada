@@ -37,6 +37,13 @@ import {
   instrumentFraming,
   polarPosition,
 } from './meter-layout.js';
+import {
+  CANADIAN_MAPLE_OUTLINE,
+  MEDALLION_BLADE,
+  MEDALLION_FLIP_END,
+  medallionFlip,
+  medallionVeinTargets,
+} from './medallion.js';
 import { colourPointerRotation } from './reveal.js';
 import { getPaletteForSeasonKey } from './sparks-and-seasonal-colours.js';
 
@@ -69,11 +76,6 @@ function clamp01(value) {
 function smoothstep(edge0, edge1, value) {
   const t = clamp01((value - edge0) / (edge1 - edge0));
   return t * t * (3 - 2 * t);
-}
-
-function easeInOutCubic(value) {
-  const t = clamp01(value);
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
 /** Screen angle (0° = 12 o'clock, clockwise) to a Three.js math angle. */
@@ -751,20 +753,13 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   percentage.visible = false;
   centreGroup.add(percentage);
 
+  // The preview wears the production silhouette and finish, so a tuning change
+  // is judged here before it reaches the visitor.
   const leafGeometry = trackGeometry(
-    mapleLeafGeometry(THREE, { thickness: 0.12, bevel: 0.05, dome: 0.034 }),
+    mapleLeafGeometry(THREE, { outline: CANADIAN_MAPLE_OUTLINE, ...MEDALLION_BLADE }),
   );
   const medallionMaterial = trackMaterial(
-    materials
-      .gold({
-        roughness: 0.22,
-        metalness: 0.74,
-        envMapIntensity: 1.65,
-        emissive: 0x3a2408,
-        emissiveIntensity: 0.34,
-        side: THREE.DoubleSide,
-      })
-      .clone(),
+    materials.metal('medallion', { side: THREE.DoubleSide }),
   );
   const medallion = new THREE.Mesh(leafGeometry, medallionMaterial);
   medallion.name = 'prototype-medallion';
@@ -784,18 +779,12 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
       toneMapped: false,
     }),
   );
-  const veinGeometry = trackGeometry(new THREE.CylinderGeometry(0.0085, 0.0085, 1, 4));
-  const veinTips = [
-    [0, 0.78],
-    [0.52, 0.48],
-    [0.66, 0.02],
-    [-0.66, 0.02],
-    [-0.52, 0.48],
-    [0, -0.82],
-  ];
-  for (const [x, y] of veinTips) {
+  const veinGeometry = trackGeometry(new THREE.CylinderGeometry(0.007, 0.007, 1, 4));
+  // The veins come from the production outline, so refining the silhouette can
+  // never leave the preview with rays outside the enamel.
+  for (const [x, y] of medallionVeinTargets()) {
     const length = Math.hypot(x, y);
-    for (const side of [0.102, -0.102]) {
+    for (const side of [0.125, -0.118]) {
       const vein = new THREE.Mesh(veinGeometry, veinMaterial);
       vein.position.set(x / 2, y / 2, side);
       vein.rotation.z = -Math.atan2(x, y);
@@ -1175,15 +1164,17 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   function applyFrame(time) {
     const seconds = Math.max(0, Number.isFinite(time) ? time : 0);
 
-    const flip = easeInOutCubic(clamp01(seconds / 1.25));
-    const settle = smoothstep(0.15, 1, flip);
-    medallion.rotation.y = flip * Math.PI;
-    medallion.rotation.z = Math.sin(flip * Math.PI * 2) * 0.035 * (1 - flip);
-    medallion.position.y = 0.01 + settle * 0.37;
-    medallion.position.z = 0.16 + settle * 0.01;
-    medallion.scale.setScalar(0.56 * (1 - settle * 0.55));
+    // The preview maps its own timeline onto the production flip profile, so
+    // the turn, lift, settle and glint are the exact functions the visitor sees.
+    const progress = clamp01(seconds / 1.25);
+    const pose = medallionFlip(progress);
+    medallion.rotation.y = pose.turn;
+    medallion.rotation.z = pose.tilt;
+    medallion.position.y = 0.01 + pose.lift;
+    medallion.position.z = 0.16 + (pose.lift / MEDALLION_FLIP_END.lift) * 0.01;
+    medallion.scale.setScalar(0.56 * pose.scale);
 
-    const percentageOpacity = smoothstep(0.55, 0.98, flip);
+    const percentageOpacity = smoothstep(0.55, 0.98, progress);
     percentageMaterial.opacity = percentageOpacity;
     percentage.visible = percentageOpacity > 0.01;
     percentage.scale.setScalar(0.94 + percentageOpacity * 0.06);

@@ -32,9 +32,11 @@ function clamp01(value) {
 /**
  * The elapsed seconds since the previous frame.
  *
- * A missing, repeated or backwards clock falls back to one 60 Hz frame, so a
- * paused tab that resumes with a large gap advances by at most
- * `MAX_FRAME_DELTA_SECONDS` instead of jumping.
+ * A missing or non-positive previous clock falls back to one 60 Hz frame, and
+ * a paused tab that resumes with a large gap advances by at most
+ * `MAX_FRAME_DELTA_SECONDS` instead of jumping. A repeated or backwards
+ * positive clock means no time passed, so it reports 0 rather than inventing
+ * motion; the next advancing frame resumes the damping.
  *
  * @param {number} previousSeconds The elapsed value reported on the last frame.
  * @param {number} currentSeconds The elapsed value reported on this frame.
