@@ -43,25 +43,33 @@ was added.
   fallback pose. The token plate, numeral field, halo and glow use `depthTest: false` with explicit
   render orders, so the flying numeral and its beam draw over the wheel; the seated numeral blends
   down to the DOM plaque's size and depth over the final 10 % of the flight.
-- Focused suites (maple clip, transfer beam, plaque legibility, layout, token, arrival leaves,
-  stage, motion integration) passed; the full suite passed **138/138 files** and TypeScript was
-  clean after the final outline change. `./freebuff-verify.sh --pre-submit` passed. A clean
-  production build measured **404.95 MiB** (424,617,233 bytes for `.next` + `public`), strictly
-  below 495 MiB.
+- The second review pass over the review commit found that the first cap fix auto-ear-clipped
+  the default 22-vertex ornament whenever the origin-fan test failed, changing the
+  pointer/falling-leaf relief. `clipCap` is now strictly opt-in: the default ornament keeps its
+  22-triangle fan (352 triangles total, one centre vertex per face), the medallion still uses the
+  concave ear-clipped cap, and a regression test asserts the two default centre vertices.
+- Focused review suites passed **82/82**; the full suite passed **138/138 files and 1,655 tests**;
+  TypeScript was clean; `./freebuff-verify.sh --pre-submit` passed. A clean production build
+  measured **405.00 MiB** (424,669,679 bytes for `.next` + `public`), strictly below 495 MiB.
 - Playwright at 320×568, 390×844, 412×915, 820×1180, 844×390 landscape and 1440×900 passed with
   `renderer=three`: no horizontal overflow, no clipped name, no name/meta collision and the number
-  panel present. A WebGL-disabled pass confirmed the fallback renderer and the shared polygon.
-- Limitation: the six-viewport Playwright pass and the slowed-clock transfer captures were taken
-  before the final notch-depth adjustment. That adjustment changes only silhouette geometry; the
-  stage/maple suites and the full suite passed after it, but the rendered intro was not re-captured.
-  Verification used software WebGL in headless Chromium, not a physical phone or iOS Safari.
+  panel present. A WebGL-disabled pass confirmed the fallback renderer and the shared polygon. The
+  post-review production build was captured again at 390×844 and 1440×900: both pages used the
+  Three.js medallion and restored at `data-number-landing="false"`; the captures are committed
+  under `specs/277-lucky-meter-visual-refinement/evidence/`.
+- Limitation: the original six-viewport Playwright pass and the slowed-clock transfer captures were
+  taken before the review fixes. The post-review full-app captures cover 390×844 and 1440×900 only;
+  the other four viewports were not re-run. Verification used software WebGL in headless Chromium,
+  not a physical phone or iOS Safari.
 
 ## Open handoff
 
 - The PR is regular, non-draft, open and unmerged for the owner. The six-category report and the
   PR-triggered workflows are for the owner to observe; no automated result is claimed locally.
-- The screenshots from this run live in `/tmp/lpc-277` and are not repository assets; the committed
-  evidence is `specs/277-lucky-meter-visual-refinement/evidence.md`.
+- The two post-review captures are committed under
+  `specs/277-lucky-meter-visual-refinement/evidence/`; other screenshots from this run remain
+  temporary `/tmp` review files, not repository assets. The evidence record is
+  `specs/277-lucky-meter-visual-refinement/evidence.md`.
 
 ---
 

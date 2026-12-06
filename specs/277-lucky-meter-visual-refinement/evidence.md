@@ -1,6 +1,7 @@
 # Spec 277 — verification evidence
 
 Date: 2026-12-06. Branch `freebuff/ed32cd41a1036d4c2ff98f46` from `main` at `e49479a`.
+Reviewed head: `8cae72e`; the follow-up review repair and full-app captures are recorded below.
 
 ## What was verified
 
@@ -43,20 +44,20 @@ the enlarged gold frame at every width; the bowl, stand and spout are unchanged.
 
 ## Checks run
 
-- Focused Vitest suites (maple clip, transfer beam, plaque legibility, layout,
-  number token, arrival leaves, stage, motion integration): **61 passed**.
-- Full `pnpm run test`: **138/138 files passed** after the final outline change.
+- Focused review suites after the follow-up repair (dimensional renderers,
+  medallion, stage, cinematic lifecycle, transfer beam): **82 passed**.
+- Full `pnpm run test`: **138/138 files and 1,655 tests passed**.
 - `pnpm exec tsc --noEmit`: clean.
 - `SPEC_KIT_BASE_REF=e49479a ./freebuff-verify.sh --pre-submit`: passed (one advisory
   focused-test finding in its own synthetic fixture; `__tests__/hero.test.js`
   does not exist in this tree).
 - `pnpm build` after `rm -rf .next`: succeeded. Combined `.next` + `public` =
-  424,617,233 bytes = **404.95 MiB**, strictly below the 495 MiB cap.
+  424,669,679 bytes = **405.00 MiB**, strictly below the 495 MiB cap.
 
-The six-viewport Playwright pass and the slowed transfer captures were taken
-before the final notch-depth change (0.68 → 0.42). That change alters only the
-leaf silhouette; the maple/stage suites and the full suite passed after it, but
-the rendered introduction was not captured again.
+The original six-viewport Playwright pass and the slowed transfer captures were
+taken before the final notch-depth change (0.68 → 0.42). The post-review
+captures below are limited to 390×844 and 1440×900, the two requested
+viewports; the other four viewports were not re-run on the review head.
 
 ## Correction — the flag leaf itself
 
@@ -78,13 +79,41 @@ phone medallion crop, phone full stage, desktop stage and fallback views were ca
 `/tmp/lpc-leaf` for this run; they are temporary review evidence and are not committed. The
 medallion flip, gold reverse, instrument and fallback stacking are unchanged.
 
+## Review repair — the default ornament fan
+
+The second review pass over the review commit found a regression in the first cap fix: the
+origin-fan check also ear-clipped the default 22-vertex ornament whenever it failed, which dropped
+the default cap from 22 to 20 triangles and changed the pointer/falling-leaf relief. `clipCap` is
+now strictly opt-in. The default ornament keeps its 22-triangle fan (352 triangles in total,
+with one centre vertex per face), and a regression test asserts those two centre vertices; the
+medallion still opts into the concave ear-clipped cap.
+
+## Post-review full-app captures
+
+The production build from the review head plus the default-fan repair was served with `next start`
+and captured through the repository Playwright project at 390×844 and 1440×900. Both pages
+restored a completed reading, both reported `data-meter-renderer="three"` and
+`data-medallion="three"`, and both had `data-number-landing="false"` with computed
+`animation-name: none` on the DOM value — the restored-reading landing gate. The captures show
+the full composition and the medallion's open upper V notch; the upper veins are partly covered
+by the percentage field at normal size, so the isolated 900×900 render above remains the vein
+close-up.
+
+- [390×844](evidence/lucky-meter-390x844.png)
+- [1440×900](evidence/lucky-meter-1440x900.png)
+
+These two images are the only committed captures for Spec 277. They total 2.0 MiB, are cited by
+this record, and replace the temporary `/tmp` review captures for the two requested viewports;
+the earlier `/tmp` files are not repository assets. No repeated intermediate frames are committed.
+
 ## Limitations
 
 - Verification used software WebGL in headless Chromium, not a physical phone or
   iOS Safari. Frame-rate performance on low-end phones was not measured; the
   change adds two ribbon draw calls, one small plane and one texture to the
   existing scene and does not add a dependency or a second renderer.
-- The screenshots were captured for review in `/tmp/lpc-277`; they are evidence
-  of this run, not repository assets, and are not committed.
+- The two post-review captures are committed under this feature's `evidence/`
+  directory and cited above. Other screenshots from this run remain temporary
+  `/tmp` review files and are not repository assets.
 - The slowed-clock pass is a capture technique for the transfer only. The
   introduction and the layout measurements ran at the page's normal clock.

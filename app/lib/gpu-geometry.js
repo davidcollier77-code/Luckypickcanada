@@ -120,25 +120,6 @@ export function triangulatePolygon(points) {
   return triangles;
 }
 
-/**
- * Whether a straight fan from the origin stays inside the polygon.
- *
- * The cap is fanned from the origin, which is exact only for a star-shaped
- * outline. A deep notch can turn an edge away from the origin, and a fan would
- * then bridge that notch with a triangle; detect it so the cap can be clipped.
- */
-function originSeesEveryEdge(points) {
-  const area = polygonArea(points);
-  if (area === 0) return false;
-  for (let index = 0; index < points.length; index += 1) {
-    const current = points[index];
-    const next = points[(index + 1) % points.length];
-    const side = cross2(current, next, [0, 0]);
-    if (area > 0 ? side < -1e-9 : side > 1e-9) return false;
-  }
-  return true;
-}
-
 /** Scales a polygon toward its centroid, which bevels without self-intersecting. */
 function scalePolygon(points, factor) {
   let sumX = 0;
@@ -272,8 +253,8 @@ export function buildMapleLeafGeometry({
   /**
    * Builds one surface over a ring, with a per-vertex offset applied along +Z.
    * With `clipCap`, the plateau is ear-clipped so a concave ring cannot bridge
-   * a notch; otherwise a star-shaped ring is fanned from its centre, preserving
-   * the original rounded relief. Normals come from accumulated face normals
+   * a notch; otherwise it is fanned from its centre, preserving the original
+   * pointer and falling-leaf relief. Normals come from accumulated face normals
    * inside this call only, so neighbouring bands stay creased.
    */
   const buildCap = (ring, zAt, direction) => {
@@ -328,7 +309,7 @@ export function buildMapleLeafGeometry({
     };
 
     let centreIndex = null;
-    if (!clipCap && originSeesEveryEdge(ring)) {
+    if (!clipCap) {
       centreIndex = pushVertex(0, 0, zAt + direction * dome, 0, 0, direction);
       for (let index = 0; index < ringIndices.length; index += 1) {
         const current = ringIndices[index];

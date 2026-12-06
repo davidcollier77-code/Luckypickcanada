@@ -22,9 +22,10 @@
   (the government vector, with each small corner arc represented by its endpoints), its eleven
   outer points, the outline-derived vein targets and `medallionFlip`. The polygon has five
   different tip radii, four deep V cuts, shallow side shoulders, broad lower lobes and a narrow
-  central stem; it is not a constructed ring of points. The blade is extruded by
-  `buildMapleLeafGeometry` with an optional outline; the pointer leaf and the falling leaves keep
-  the default silhouette.
+  central stem;   it is not a constructed ring of points. The blade is extruded by
+  `buildMapleLeafGeometry` with an optional outline. `clipCap` is opt-in and only the flag
+  medallion (blade and enamel) requests the concave ear-clipped plateau; the pointer leaf and the
+  falling leaves keep the default silhouette and its original fanned cap relief.
 - `app/lib/lucky-meter/number-token.js` owns the token's plate/numeral budget and the flight
   presence curve. The numeral plane's Z is derived from `depth + bevel`, because an extruded bevel
   extends beyond `depth`; placing the glyph inside that range hides it in opaque gold.

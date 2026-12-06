@@ -136,6 +136,26 @@ describe('golden maple leaf silhouette', () => {
     expect(Math.max(...zs)).toBeGreaterThan(0);
     expect(Math.min(...zs)).toBeLessThan(0);
   });
+
+  it('keeps the default pointer and falling-leaf cap fanned', () => {
+    const mesh = buildMapleLeafGeometry({ thickness: 0.155, bevel: 0.07, dome: 0.042 });
+    const centres = [];
+    for (let index = 0; index < mesh.positions.length; index += 3) {
+      if (
+        Math.abs(mesh.positions[index]) < 1e-9 &&
+        Math.abs(mesh.positions[index + 1]) < 1e-9
+      ) {
+        centres.push(mesh.positions[index + 2]);
+      }
+    }
+
+    // One centre vertex per face. Ear clipping has none, and the default
+    // pointer/falling-leaf ornament must keep its original fanned relief; the
+    // flag medallion opts into `clipCap` separately.
+    expect(centres).toHaveLength(2);
+    expect(Math.max(...centres)).toBeGreaterThan(0.04);
+    expect(Math.min(...centres)).toBeLessThan(-0.04);
+  });
 });
 
 describe('medallion construction', () => {
