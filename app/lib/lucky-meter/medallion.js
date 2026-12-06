@@ -77,17 +77,31 @@ export const MEDALLION_BLADE = Object.freeze({
 
 /**
  * The enamel's shared construction: the same relief at a fraction of the
- * outline, lifted so it clears the blade's dome by 0.008.
+ * outline, lifted so no part of it is coplanar with the gold beneath.
  *
- * `buildMapleLeafGeometry` puts its plateau at half the thickness and adds the
- * dome, so the blade's front surface is `0.06 + 0.05 = 0.11` and the enamel's is
- * `lift + 0.015 + 0.05`. A lift of 0.053 therefore clears it by exactly 0.008.
+ * `buildMapleLeafGeometry` gives dome and cup lift to the cap only; its bevel
+ * bands stay flat. The enamel's outer band is therefore at `lift + 0.007`
+ * (half thickness 0.015 minus the 0.008 bevel), while the blade surface under
+ * the enamel's edge reaches at most `0.06 + 0.032` in the notch valleys where
+ * both the dome and cup still apply. A lift of 0.094 clears that worst case by
+ * about 0.007 and leaves the crown at 0.159 — the enamel reads as a raised
+ * inlay with a gold rim rather than a coplanar decal.
  */
 export const MEDALLION_ENAMEL = Object.freeze({
   scale: 0.84,
   thickness: 0.03,
   bevel: 0.008,
-  lift: 0.053,
+  lift: 0.094,
+});
+
+/**
+ * The raised veins' shared dimensions. `frontZ` sits just above the enamel's
+ * crown (0.159) and `backZ` just behind the blade's reverse face (0.11).
+ */
+export const MEDALLION_VEIN = Object.freeze({
+  radius: 0.007,
+  frontZ: 0.167,
+  backZ: -0.118,
 });
 
 /** The blade's height in world units, including the stem. */

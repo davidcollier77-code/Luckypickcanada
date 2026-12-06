@@ -40,7 +40,9 @@ import {
 import {
   CANADIAN_MAPLE_OUTLINE,
   MEDALLION_BLADE,
+  MEDALLION_ENAMEL,
   MEDALLION_FLIP_END,
+  MEDALLION_VEIN,
   medallionFlip,
   medallionVeinTargets,
 } from './medallion.js';
@@ -761,11 +763,34 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   const medallionMaterial = trackMaterial(
     materials.metal('medallion', { side: THREE.DoubleSide }),
   );
+  const medallionRestEmissive = medallionMaterial.emissiveIntensity;
   const medallion = new THREE.Mesh(leafGeometry, medallionMaterial);
   medallion.name = 'prototype-medallion';
   medallion.scale.setScalar(0.56);
   medallion.position.set(0, 0.01, 0.16);
   centreGroup.add(medallion);
+
+  // The preview carries the production enamel so the red blade and its gold
+  // rim are judged here, not only in the visitor scene.
+  const medallionEnamelOutline = CANADIAN_MAPLE_OUTLINE.map(([x, y]) => [
+    x * MEDALLION_ENAMEL.scale,
+    y * MEDALLION_ENAMEL.scale,
+  ]);
+  const medallionInlay = new THREE.Mesh(
+    trackGeometry(
+      mapleLeafGeometry(THREE, {
+        outline: medallionEnamelOutline,
+        thickness: MEDALLION_ENAMEL.thickness,
+        bevel: MEDALLION_ENAMEL.bevel,
+        dome: MEDALLION_BLADE.dome,
+        cup: MEDALLION_BLADE.cup,
+      }),
+    ),
+    trackMaterial(materials.coated('enamel', { side: THREE.DoubleSide })),
+  );
+  medallionInlay.name = 'prototype-medallion-inlay';
+  medallionInlay.position.z = MEDALLION_ENAMEL.lift;
+  medallion.add(medallionInlay);
 
   // Raised veins turn the stamped silhouette into a readable maple relief. A
   // single unit cylinder is shared; each vein is scaled to its lobe and the
@@ -779,12 +804,14 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
       toneMapped: false,
     }),
   );
-  const veinGeometry = trackGeometry(new THREE.CylinderGeometry(0.007, 0.007, 1, 4));
+  const veinGeometry = trackGeometry(
+    new THREE.CylinderGeometry(MEDALLION_VEIN.radius, MEDALLION_VEIN.radius, 1, 4),
+  );
   // The veins come from the production outline, so refining the silhouette can
   // never leave the preview with rays outside the enamel.
   for (const [x, y] of medallionVeinTargets()) {
     const length = Math.hypot(x, y);
-    for (const side of [0.125, -0.118]) {
+    for (const side of [MEDALLION_VEIN.frontZ, MEDALLION_VEIN.backZ]) {
       const vein = new THREE.Mesh(veinGeometry, veinMaterial);
       vein.position.set(x / 2, y / 2, side);
       vein.rotation.z = -Math.atan2(x, y);
@@ -1173,6 +1200,10 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     medallion.position.y = 0.01 + pose.lift;
     medallion.position.z = 0.16 + (pose.lift / MEDALLION_FLIP_END.lift) * 0.01;
     medallion.scale.setScalar(0.56 * pose.scale);
+    // The same specular lift the visitor sees, added to the finish's authored
+    // resting emissive intensity.
+    medallionMaterial.emissiveIntensity =
+      medallionRestEmissive + clamp01(pose.glint) * 0.5;
 
     const percentageOpacity = smoothstep(0.55, 0.98, progress);
     percentageMaterial.opacity = percentageOpacity;

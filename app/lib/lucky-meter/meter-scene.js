@@ -45,6 +45,7 @@ import {
   MEDALLION_BLADE,
   MEDALLION_ENAMEL,
   MEDALLION_FLIP_END,
+  MEDALLION_VEIN,
   medallionFlip,
   medallionVeinTargets,
 } from './medallion.js';
@@ -2131,16 +2132,13 @@ export async function createLuckyMeterScene({
     }),
   );
   const medallionVeinGeometry = trackGeometry(
-    new THREE.CylinderGeometry(0.007, 0.007, 1, 4),
+    new THREE.CylinderGeometry(MEDALLION_VEIN.radius, MEDALLION_VEIN.radius, 1, 4),
   );
   // The vein targets are derived from the outline's own lobes, so refining the
   // silhouette can never leave a ray sticking past the enamel again.
   for (const [x, y] of medallionVeinTargets()) {
     const length = Math.hypot(x, y);
-    // The enamel's front surface peaks at 0.118 (0.053 lift + 0.015 half
-    // thickness + 0.05 dome), so the front set sits just past that crown; the
-    // back set sits just behind the reverse face at -0.11.
-    for (const side of [0.125, -0.118]) {
+    for (const side of [MEDALLION_VEIN.frontZ, MEDALLION_VEIN.backZ]) {
       const vein = new THREE.Mesh(medallionVeinGeometry, medallionVeinMaterial);
       vein.position.set(x / 2, y / 2, side);
       vein.rotation.z = -Math.atan2(x, y);
