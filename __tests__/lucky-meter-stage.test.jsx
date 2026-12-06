@@ -18,6 +18,8 @@ vi.mock('../app/lib/lucky-meter/meter-scene', () => ({
 
 import LuckyMeterStage from '../components/LuckyMeterStage';
 import { colourPointerRotation } from '../app/lib/lucky-meter/reveal';
+import { MAPLE_CLIP_ASPECT } from '../app/lib/lucky-meter/maple-clip';
+import { ALL_COLOURS } from '../app/lib/lucky-meter/sparks-and-seasonal-colours';
 
 const NAMES = [
   'Spring Mint',
@@ -341,6 +343,95 @@ describe('Lucky Meter stage surface', () => {
     expect(liquid.getAttribute('style')).toContain('height: 100%');
     // Only the selected chamber is drained; the stage reports that drain.
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-pour', '1.000');
+  });
+
+  it('draws the CSS fallback’s leaf and pointer from the shared Canadian silhouette', async () => {
+    mountScene();
+    const { container } = render(<LuckyMeterStage {...stageProps({ leafExit: 0.4 })} />);
+
+    const leaf = container.querySelector('.lucky-meter-fallback__leaf');
+    const pointer = container.querySelector('.lucky-meter-fallback__pointer');
+    for (const node of [leaf, pointer]) {
+      expect(node).toBeTruthy();
+      const style = node.getAttribute('style');
+      // 21 vertices of the flag outline, not the old 20-point star.
+      const clip = style.match(/clip-path: polygon\(([^)]+)\)/);
+      expect(clip).not.toBeNull();
+      expect((clip[1].match(/%/g) ?? [])).toHaveLength(42);
+      expect(style).not.toContain('57% 24%');
+    }
+    const leafAspect = leaf.getAttribute('style').match(/aspect-ratio:\s*([\d.]+)/);
+    expect(Number(leafAspect[1])).toBeCloseTo(MAPLE_CLIP_ASPECT, 3);
+    const wrap = pointer.closest('.lucky-meter-fallback__pointer-wrap');
+    const wrapAspect = wrap.getAttribute('style').match(/aspect-ratio:\s*([\d.]+)/);
+    expect(Number(wrapAspect[1])).toBeCloseTo(MAPLE_CLIP_ASPECT, 3);
+  });
+
+  it('plays the composed arrival only while it is requested', async () => {
+    mountScene();
+    const view = render(<LuckyMeterStage {...stageProps({ arrival: true })} />);
+    const ring = screen.getByTestId('lucky-meter-ring');
+    expect(ring).toHaveAttribute('data-arrival', 'true');
+    // One timeline drives the entrance, the hold and the breeze’s bloom.
+    expect(ring.style.getPropertyValue('--meter-arrive-ms')).toBe('900ms');
+    expect(ring.style.getPropertyValue('--meter-hold-ms')).toBe('2400ms');
+    expect(ring.style.getPropertyValue('--meter-breeze-ms')).toBe('2100ms');
+    view.unmount();
+
+    sceneFactory.create.mockReset();
+    mountScene();
+    render(<LuckyMeterStage {...stageProps()} />);
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-arrival', 'false');
+    expect(
+      screen.getByTestId('lucky-meter-ring').style.getPropertyValue('--meter-arrive-ms'),
+    ).toBe('');
+  });
+
+  it('prints the longest of the 48 colour names whole on its own line', async () => {
+    const longest = ALL_COLOURS.reduce((name, colour) =>
+      colour.name.length > name.name.length ? colour : name,
+    );
+    const palette = [longest, ...PALETTE.slice(1)];
+    mountScene();
+    render(
+      <LuckyMeterStage
+        {...stageProps({ colours: palette, colourId: longest.id, colour: longest })}
+      />,
+    );
+
+    const panel = screen.getByTestId('lucky-colour-panel');
+    const name = panel.querySelector('.lucky-colour-bar__name');
+    const meta = panel.querySelector('.lucky-colour-bar__meta');
+    expect(name.textContent).toBe('Prairie Sunflower');
+    expect(name.textContent).toHaveLength(17);
+    // The name and the chip + season are separate blocks in one column, so no
+    // season can ever truncate the name.
+    expect(meta.parentElement).toBe(name.parentElement);
+    expect(name.parentElement.className).toContain('lucky-colour-bar__text');
+    expect(panel.querySelector('.lucky-colour-bar__chip')).toBeInTheDocument();
+  });
+
+  it('hands the number from the 3D token to the DOM plaque in one state change', async () => {
+    const { api } = mountScene();
+    const view = render(<LuckyMeterStage {...stageProps({ numberSettled: false })} />);
+    await waitFor(() => expect(api.setState).toHaveBeenCalled());
+    expect(api.setState.mock.calls[0][0]).toMatchObject({ numberSettled: false });
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-number-settled',
+      'false',
+    );
+    expect(screen.queryByTestId('lucky-number-panel')).not.toBeInTheDocument();
+
+    view.rerender(<LuckyMeterStage {...stageProps({ numberSettled: true })} />);
+    await waitFor(() => expect(screen.getByTestId('lucky-number-panel')).toBeInTheDocument());
+    expect(screen.getByTestId('lucky-number-value')).toHaveTextContent('42');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-number-settled',
+      'true',
+    );
+    expect(api.setState).toHaveBeenLastCalledWith(
+      expect.objectContaining({ numberSettled: true }),
+    );
   });
 
   it('disposes the scene on unmount', async () => {

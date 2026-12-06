@@ -1598,6 +1598,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             showDetails={hasDetails}
             seasonName={result ? getSeasonForDateKey(result.dateKey)?.name ?? '' : ''}
             reducedMotion={reducedMotion}
+            arrival={!result}
             sparkWriting={sparkWriting}
             sparkWritingProbe={sparkWritingProbeRef}
             className={isCompact ? 'mt-2' : 'mt-3 sm:mt-4'}
@@ -1664,8 +1665,10 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             <div
               data-testid="lucky-meter-start"
               data-ready={leavesCleared ? 'true' : 'false'}
-              className={`lucky-meter-start-slot mt-2 flex w-full justify-center transition-opacity duration-700 ${
-                leavesCleared ? 'opacity-100' : 'pointer-events-none opacity-0'
+              className={`lucky-meter-start-slot mt-2 flex w-full justify-center transition-all duration-700 ease-out ${
+                leavesCleared
+                  ? 'translate-y-0 opacity-100'
+                  : 'pointer-events-none translate-y-2 opacity-0'
               }`}
             >
               {/* The kicker is read-only and lives beside the control it

@@ -116,16 +116,26 @@ export const METER_LAYOUT = Object.freeze({
     z: 0.06,
     width: 0.94,
     height: 0.7,
-    insetWidth: 0.6,
-    insetHeight: 0.3,
+    // A slightly larger recess gives the stored number more air without moving
+    // the plaque, its header or the flight's destination.
+    insetWidth: 0.66,
+    insetHeight: 0.34,
     headerHeight: 0.16,
   }),
   colourBar: Object.freeze({
     x: -0.78,
-    y: -1.54,
+    y: -1.6,
     z: 0.12,
-    width: 1.16,
-    height: 0.25,
+    // The gold frame grows to fit a two-line reading at 320 px; the bowl,
+    // stand and spout keep their own geometry.
+    width: 1.44,
+    height: 0.42,
+    // DOM text centre and the engraved caption, in bar-local world units. The
+    // caption owns the upper band so the reading never prints over it: at
+    // 320 px the two-line reading is 0.25 units tall, leaving 0.015 above it
+    // and 0.025 below, with the caption clear at the top of the frame.
+    textY: -0.06,
+    labelY: 0.145,
   }),
   banner: Object.freeze({
     x: 0,

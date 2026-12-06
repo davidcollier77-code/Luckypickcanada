@@ -2,6 +2,28 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-06 — The Lucky Meter arrives as one instrument (Spec 277)
+
+- The introduction now has one timing source: `ARRIVAL_TIMELINE` in `storyboard.js` drives the CSS
+  entrance and bloom durations and the Start slot's lift, so the leaves assemble, the instrument
+  arrives and the breeze hands over on one schedule. Post-Start timings and reduced motion are
+  unchanged.
+- The fallback maple leaf is the same Canadian silhouette as the 3D medallion: `maple-clip.js`
+  projects the shared outline into a CSS polygon. The leaf is drawn above the wheel's dark well
+  (`z-index: 8`), and the shared notch depth was corrected from `0.68` to `0.42` so the eleven-tip
+  blade reads as a maple leaf rather than a star. The gold reverse, medallion flip and pointer are
+  preserved.
+- Only the gold-framed colour plaque was enlarged (`1.44 × 0.42`), with the name on one line and
+  the chip + season on the next; all 48 names, including `Prairie Sunflower`, fit at 320 px with no
+  truncation or collision. The bowl, stand and spout are untouched.
+- The Lucky Number now travels along an illuminated additive ribbon from the cup to the receiving
+  plaque. The token and beam draw over the wheel (`depthTest: false`, explicit render orders), a
+  soft dark field keeps the cream numeral legible on the gold plate, and the seated 3D numeral
+  recedes to the DOM plaque's size for the handoff. Transfer timing and responsiveness are
+  unchanged.
+- Full suite 138/138 files, TypeScript, the pre-submission gate and a clean 404.95 MiB production
+  build pass; six Playwright viewports at 320–1440 and the WebGL-disabled fallback were checked.
+
 ## 2026-12-06 — The Spark's dust writes with the pen (Spec 276)
 
 - The authored 38/18 gold dust motes are now visibly part of the Spark's writing. The same

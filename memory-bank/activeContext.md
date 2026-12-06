@@ -1,3 +1,65 @@
+# Active Context — The Lucky Meter arrives as one instrument (Spec 277)
+
+**Updated:** 2026-12-06
+**Base:** `main` at `e49479ad7a0c29bf3d575365566557e1451f6e6f`, the squash merge of PR #2132
+(Spec 276).
+**Task branch:** `freebuff/ed32cd41a1036d4c2ff98f46`
+**Spec Kit feature:** `specs/277-lucky-meter-visual-refinement`
+**PR:** opened after this record as one regular, non-draft PR against `main`; see GitHub for the
+number and current head.
+
+## Current task
+
+The owner's phone screenshot showed the Lucky Meter's arrival and number transfer reading as
+separate layers. Spec 277 makes the maple leaf consistent (both the 3D medallion and the CSS
+fallback use the shared Canadian outline, and the fallback leaf now sits above the wheel's well
+instead of disappearing into it), gives the entrance/instrument/breeze/Start presentation one
+timeline, enlarges only the gold-framed colour plaque so all 48 names and seasons read at 320 px,
+and turns the number's journey into a visible illuminated transfer from the cup to the receiving
+plaque. The 48 colours, algorithms, Three.js/GPU architecture, twelve-chamber wheel, medallion flip
+and audio, storyboard timings, reduced motion and breakpoints are preserved; no dependency or asset
+was added.
+
+## Implemented and verified
+
+- `app/lib/lucky-meter/maple-clip.js` projects the shared `CANADIAN_MAPLE_OUTLINE` into a CSS
+  `clip-path` polygon, so the fallback leaf and pointer use exactly the 3D silhouette. The
+  shared outline's notch depth moved from `0.68` to `0.42`; the earlier shallow pull made the
+  blade read as a star even though it had eleven tips. The fallback leaf's `z-index: 8` is what
+  lifted it out of the wheel's inset dark well, which had hidden all but its spike tips.
+- `app/lib/lucky-meter/storyboard.js` now owns `ARRIVAL_TIMELINE`; the CSS entrance/bloom durations
+  and the Start slot's lift consume its custom properties, so one source times the introduction.
+  Post-Start storyboard timings and reduced motion are unchanged.
+- `app/lib/lucky-meter/meter-layout.js` enlarges the colour plaque to `1.44 × 0.42` at `y: -1.60`,
+  with a two-line DOM name/chip + season layout in `LuckyMeterColourBar.module.css`. The bowl,
+  stand and spout are untouched. The longest name (`Prairie Sunflower`) is whole at 320 px and no
+  name collides with the chip or season at any tested width.
+- `app/lib/lucky-meter/transfer-beam.js` owns the additive ribbon path, presence curve, head and
+  fallback pose. The token plate, numeral field, halo and glow use `depthTest: false` with explicit
+  render orders, so the flying numeral and its beam draw over the wheel; the seated numeral blends
+  down to the DOM plaque's size and depth over the final 10 % of the flight.
+- Focused suites (maple clip, transfer beam, plaque legibility, layout, token, arrival leaves,
+  stage, motion integration) passed; the full suite passed **138/138 files** and TypeScript was
+  clean after the final outline change. `./freebuff-verify.sh --pre-submit` passed. A clean
+  production build measured **404.95 MiB** (424,617,233 bytes for `.next` + `public`), strictly
+  below 495 MiB.
+- Playwright at 320×568, 390×844, 412×915, 820×1180, 844×390 landscape and 1440×900 passed with
+  `renderer=three`: no horizontal overflow, no clipped name, no name/meta collision and the number
+  panel present. A WebGL-disabled pass confirmed the fallback renderer and the shared polygon.
+- Limitation: the six-viewport Playwright pass and the slowed-clock transfer captures were taken
+  before the final notch-depth adjustment. That adjustment changes only silhouette geometry; the
+  stage/maple suites and the full suite passed after it, but the rendered intro was not re-captured.
+  Verification used software WebGL in headless Chromium, not a physical phone or iOS Safari.
+
+## Open handoff
+
+- The PR is regular, non-draft, open and unmerged for the owner. The six-category report and the
+  PR-triggered workflows are for the owner to observe; no automated result is claimed locally.
+- The screenshots from this run live in `/tmp/lpc-277` and are not repository assets; the committed
+  evidence is `specs/277-lucky-meter-visual-refinement/evidence.md`.
+
+---
+
 # Active Context — The Spark's dust writes with the pen (Spec 276)
 
 **Updated:** 2026-12-06

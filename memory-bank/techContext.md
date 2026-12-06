@@ -25,6 +25,28 @@
   presence curve. The numeral plane's Z is derived from `depth + bevel`, because an extruded bevel
   extends beyond `depth`; placing the glyph inside that range hides it in opaque gold.
 
+## Lucky Meter arrival, colour plaque and transfer (Spec 277)
+
+- `app/lib/lucky-meter/maple-clip.js` converts `CANADIAN_MAPLE_OUTLINE` into the fallback's CSS
+  `clip-path` polygon (`MAPLE_CLIP_VERTICES`, `MAPLE_CLIP_ASPECT`). The fallback leaf must render at
+  `z-index: 8`: the wheel's `::before` well covers the centre with a 26.5 % inset, and without the
+  stacking fix the leaf's spikes are all that remain visible.
+- The shared outline's `notchBetween` depth is `0.42`; a shallower pull leaves the eleven tips on a
+  near-circle and the blade reads as a star. Both the 3D medallion and the CSS leaf consume this one
+  outline.
+- `app/lib/lucky-meter/storyboard.js` exports `ARRIVAL_TIMELINE` (entrance, hold, breeze, Start and
+  `totalMs`). `LuckyMeterStage` writes its values as CSS custom properties; the module CSS and the
+  Start slot's lift consume them, so the introduction has one clock. Do not add a second duration
+  in a component or stylesheet.
+- `app/lib/lucky-meter/meter-layout.js` places the gold-framed colour plaque at `1.44 × 0.42`,
+  `y: -1.60`, `textY: -0.06`, `labelY: 0.145`. The DOM uses two lines (name, then chip + season) via
+  `LuckyMeterColourBar.module.css`; the longest name is 17 characters.
+- `app/lib/lucky-meter/transfer-beam.js` owns the additive ribbon geometry/constants, presence
+  curve, head and the fallback beam pose along the projected cup → plaque points. In the scene the
+  token plate, numeral field, halo and glow use `depthTest: false` with render orders 4–6 so the
+  number is not hidden by the wheel. The seated numeral uses `seat` scaling and moves to
+  `plaque.z + 0.05` for the DOM handoff.
+
 ## Lucky Meter sky scene
 
 - `app/lib/lucky-meter/sky-audio-scene.js` is the only bridge from the existing shared

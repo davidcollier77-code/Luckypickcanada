@@ -114,8 +114,14 @@ function toWorld([x, y]) {
   return [x * SCALE, (y - FLAG_Y_CENTRE) * SCALE];
 }
 
-/** A notch between two adjacent points, pulled toward the blade's centre. */
-function notchBetween(before, after, depth = 0.68) {
+/**
+ * A notch between two adjacent points, pulled toward the blade's centre.
+ *
+ * The pull has to be deep: the flag's notches are long V-shaped valleys, not
+ * shallow dimples. A 0.68 midpoint leaves an eleven-point star; 0.42 keeps the
+ * eleven teeth but gives the silhouette its maple valleys and stem.
+ */
+function notchBetween(before, after, depth = 0.42) {
   return toWorld([
     ((before[0] + after[0]) / 2) * depth,
     ((before[1] + after[1]) / 2) * depth,
