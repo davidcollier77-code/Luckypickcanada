@@ -40,7 +40,9 @@
   the `2.8 s` hold. The scene's authored 38/18 count passes through the shared particle plan, so
   the live field renders 46/32/10 motes on high/balanced/constrained. The true-midpoint capture
   (glyph 32/63, field fully lifted) counted 30 of 32 visible sprites on desktop and 23 of 32 on
-  phone, each 5–6 CSS px with a peak warm delta above 136.
+  phone, each 5–6 CSS px with a peak warm delta above 136. The completed-line capture (glyph 63/63,
+  `written`, 2,768 ms of the 2.8 s hold remaining) counted 27 of 32 and 23 of 32, still in the
+  lifted band (0.5–55.2 % and 2.5–55.3 % of the stage), so the finished line reads with the dust.
 - The settled meter wakes for the Spark's writing window: `LuckyMeterStage` passes `sparkWriting`
   and the writer's `writingProbe` ref, the scene keeps the field lifted through the hold and returns
   to `atRest` afterwards. The probe is read once per frame, never per glyph render, and the pen

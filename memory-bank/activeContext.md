@@ -29,6 +29,10 @@ and holds for 2.8 s. No message, typography, schedule, storage, selection or acc
   with a peak warm delta of 136–209. The live field resolves to 32 motes on the balanced tier
   because the shared particle plan scales the authored 38/18 request to 46/32/10; this is recorded
   in `evidence.md`.
+- A completed-line capture at the same sizes (glyph 63 of 63, `written`, cursor removed, flourish
+  present, 2,768 ms of the 2.8 s dust hold remaining) counted 27 of 32 and 23 of 32 visible motes
+  and confirmed the finished sentence reads at both sizes. No effect change was needed; the counts
+  and capture paths are recorded in `evidence.md`.
 
 ## Open handoff
 

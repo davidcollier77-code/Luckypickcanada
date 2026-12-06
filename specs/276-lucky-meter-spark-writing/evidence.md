@@ -110,6 +110,44 @@ settled; it was the capture's timing, not the effect. No code change was needed.
 The stage captures are in `test-results/lucky-meter-spark-writing-midpoint/`
 (ignored, temporary), with `metrics-*.json` and `mote-count-*.json` beside them.
 
+### Completed-line capture (after state, 2026-12-06)
+
+The same clock-paused harness was run on a fresh page per viewport and stopped
+only after the final glyph: the writer reached glyph 63 / 63, `data-state`
+became `written`, the writing cursor was removed, the closing flourish appeared
+and the DOM text matched the 63-character Spark sentence exactly. The capture
+was taken two frames (32 ms) after completion, while the 2.8 s dust hold still
+had 2,768 ms to run, so this is the finished line. The last glyph's 300 ms wipe
+is real-time and had released (`clip-path: none`) before each capture, so no
+glyph is caught mid-wipe.
+
+| Measurement | Desktop 1440 × 900 | Phone 390 × 844 |
+| --- | --- | --- |
+| Final glyph | 63 / 63, `written` | 63 / 63, `written` |
+| Sentence in DOM | exact 63-character match | exact 63-character match |
+| Writing cursor / flourish | removed / present | removed / present |
+| Dust hold remaining at capture | 2,768 ms | 2,768 ms |
+| Live field (balanced tier) | 32 | 32 |
+| Distinct visible motes (Δ ≥ 6) | 27 | 23 |
+| Median sprite | 5 × 6 px | 6 × 6 px |
+| Median peak warm delta | 135 | 133 |
+| Motes in the top 20 % | 11 | 9 |
+| Measured vertical band | 0.5 %–55.2 % | 2.5 %–55.3 % |
+| Measured horizontal span | 9.0 %–99.7 % | 11.9 %–87.8 % |
+
+The measured band is the lifted writing pose, not the settled authored column
+(21.7 %–75.4 %): the top band still holds 11 and 9 motes and the lowest sprite
+reaches only about 55 % of the stage. The finished sentence reads at both sizes
+and the isolated dust still reads as distinct golden motes, so no effect change
+was needed. This is also the after-state counterpart to the earlier faint
+observation: a completed line only looks empty once the 2.8 s hold has expired.
+
+The full pages, stage frames, dust-isolated diffs and counts are in
+`test-results/lucky-meter-spark-writing-complete/` (ignored, temporary):
+`complete-{desktop,phone}.png`, `complete-{desktop,phone}-stage.png`,
+`nodust-{desktop,phone}-stage.png`, `dust-diff-{desktop,phone}.png`,
+`metrics-{desktop,phone}.json` and `mote-count-{desktop,phone}.json`.
+
 ## Post-submission follow-up — Visual QA (shard 1/2)
 
 ### What failed
