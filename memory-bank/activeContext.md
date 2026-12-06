@@ -1,3 +1,49 @@
+# Active Context — The Spark's dust writes with the pen (Spec 276)
+
+**Updated:** 2026-12-06
+**Base:** `main` at `1dccd88294053c27f50be8e52b137f6a9737f1e4`, the squash merge of PR #2131
+(Spec 275).
+**Task branch:** `freebuff/851578259f129238c4ad4e3d-spec-276`
+**Spec Kit feature:** `specs/276-lucky-meter-spark-writing`
+**PR:** #2132 (open, non-draft, unmerged)
+
+## Current task
+
+Spec 276 makes the existing dust visibly accompany the Spark and replaces the revealed glyph's
+fade with a 300 ms golden clip wipe. The dust keeps its one `createParticleField` Points object,
+seed 23 and authored 38/18 request; a runtime `DataTexture` soft sprite gives each mote a 5.5 CSS
+px body, a lifted writing pose follows the pen, and the settled scene wakes for the writing window
+and holds for 2.8 s. No message, typography, schedule, storage, selection or accessibility change.
+
+## Implemented and verified
+
+- The writer tick reveals every glyph whose absolute deadline has passed (one catch-up tick never
+  completes the line), which fixed Visual QA shard 1/2: the 3.8 s line had been stretched past the
+  assertion by a slow WebGL frame between glyph callbacks. The production build passes the
+  previously failing resume test in 16.3 s and the whole resume spec 30/30 on all three projects.
+- Focused 41 tests, the full 1,632-test Vitest suite, TypeScript, the pre-submission gate and the
+  production build pass. The clean build measured 403.44 MiB; the 2026-12-06 rebuild measured
+  448.84 MiB including the workspace build cache, both below 495 MiB.
+- A clock-paused true-midpoint capture (glyph 32 of 63, field fully lifted) at 1440 × 900 and
+  390 × 844 counted 30 of 32 distinct visible motes on desktop and 23 of 32 on phone, each 5–6 px
+  with a peak warm delta of 136–209. The live field resolves to 32 motes on the balanced tier
+  because the shared particle plan scales the authored 38/18 request to 46/32/10; this is recorded
+  in `evidence.md`.
+- A completed-line capture at the same sizes (glyph 63 of 63, `written`, cursor removed, flourish
+  present, 2,768 ms of the 2.8 s dust hold remaining) counted 27 of 32 and 23 of 32 visible motes
+  and confirmed the finished sentence reads at both sizes. No effect change was needed; the counts
+  and capture paths are recorded in `evidence.md`.
+
+## Open handoff
+
+- PR #2132 remains regular, non-draft, open and unmerged for the owner. The follow-up commit and
+  this description edit invalidate any approval digest computed for an earlier head; the owner
+  must post the refreshed digests from the consolidated report.
+- Application Verification, Spec Kit Gate, Validate OpenNext Repair, both Visual QA shards and the
+  six-category report are pending on the current head; no automated result is claimed locally.
+
+---
+
 # Active Context — The Sky Answers (Spec 270)
 
 **Updated:** 2026-12-05
