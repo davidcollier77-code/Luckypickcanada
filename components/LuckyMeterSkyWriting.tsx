@@ -6,6 +6,7 @@ import {
   getSparkRevealedCountAt,
 } from '../app/lib/lucky-meter/storyboard';
 import { createSkyAudioScene } from '../app/lib/lucky-meter/sky-audio-scene';
+import styles from './LuckyMeterSkyWriting.module.css';
 
 export type SkyWritingState = 'waiting' | 'writing' | 'written';
 
@@ -34,6 +35,8 @@ interface LuckyMeterSkyWritingProps {
   resumedElapsedMs?: number;
   /** Live multipliers for the four sky properties, used by the dev sandbox. */
   audioTuning?: Partial<Record<'level' | 'bass' | 'highs' | 'transient', number>>;
+  /** The live writing pen, read by the meter's dust once per frame. */
+  writingProbe?: { current: { active: boolean; penX: number; progress: number } };
   onComplete: () => void;
 }
 
@@ -65,6 +68,7 @@ export default function LuckyMeterSkyWriting({
   isCompact = false,
   resumedElapsedMs = 0,
   audioTuning,
+  writingProbe,
   onComplete,
 }: LuckyMeterSkyWritingProps) {
   const chars = useMemo(() => (message ? Array.from(message) : []), [message]);
@@ -192,6 +196,41 @@ export default function LuckyMeterSkyWriting({
   const isWritten = state === 'written';
 
   /**
+   * Publishes the live writing pen for the meter's dust. The scene reads this
+   * ref once per frame, so the pen follows every glyph without re-rendering the
+   * page. `penX` is measured inside the text line: the dust leans toward the
+   * writing edge as an accompaniment, while the glyph wipe and the cursor are
+   * what actually write the letters.
+   */
+  useEffect(() => {
+    if (!writingProbe) return;
+    const current = writingProbe.current;
+    let penX = current.penX;
+    if (isWriting && finaleRef.current) {
+      const text = finaleRef.current.querySelector('.lucky-sky-writing__text');
+      const tip = finaleRef.current.querySelector('[data-testid="lucky-spark-cursor"]');
+      const textRect = text?.getBoundingClientRect();
+      const tipRect = tip?.getBoundingClientRect();
+      if (textRect && tipRect && textRect.width > 0) {
+        penX = Math.max(
+          0,
+          Math.min(1, (tipRect.left + tipRect.width * 0.3 - textRect.left) / textRect.width),
+        );
+      }
+    }
+    current.active = isWriting;
+    current.penX = penX;
+    current.progress = chars.length > 0 ? Math.min(1, visibleCount / chars.length) : 0;
+  }, [chars.length, isWriting, visibleCount, writingProbe]);
+
+  useEffect(
+    () => () => {
+      if (writingProbe) writingProbe.current.active = false;
+    },
+    [writingProbe],
+  );
+
+  /**
    * The one writing tip, on the last word or space the line has reached.
    * Exactly one tip is rendered for the whole writing pass: it waits at the
    * start before the first glyph, sits inside a word that is still being
@@ -289,7 +328,7 @@ export default function LuckyMeterSkyWriting({
                   {Array.from(token.text).map((character, index) => (
                     <React.Fragment key={`${tokenIndex}-${index}`}>
                       <span
-                        className="lucky-sky-writing__char"
+                        className={`${styles.char} lucky-sky-writing__char`}
                         data-state={index < revealed ? 'revealed' : 'pending'}
                         data-resumed={
                           resumedCount > 0 && token.start + index < resumedCount

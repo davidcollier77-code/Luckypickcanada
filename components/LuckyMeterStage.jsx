@@ -99,6 +99,10 @@ function formatNumber(value) {
  *   visitor page passes nothing, which is the identity response.
  * @param {boolean} [props.auditioning] Hold the settled meter awake while a cue plays
  *   (the development-only Workbench passes this; a visitor page passes nothing).
+ * @param {boolean} [props.sparkWriting] Wake the settled meter for the Spark's writing
+ *   window (a visitor page passes the Spark's writing state).
+ * @param {{ current: { active: boolean, penX: number, progress: number } }|null}
+ *   [props.sparkWritingProbe] The writer's live pen, read by the dust each frame.
  * @param {React.ReactNode} [props.children]
  * @param {string} [props.className]
  */
@@ -126,6 +130,8 @@ export default function LuckyMeterStage({
   quality = null,
   audioTuning = null,
   auditioning = false,
+  sparkWriting = false,
+  sparkWritingProbe = null,
   children,
   className = '',
 }) {
@@ -173,6 +179,7 @@ export default function LuckyMeterStage({
     choreography,
     reducedMotion,
     auditioning,
+    sparkWriting,
   };
 
   // The DOM readout and the CSS fallback must sit on the same projected wheel
@@ -219,6 +226,9 @@ export default function LuckyMeterStage({
         // itself; the Workbench passes the tier it forces.
         quality,
         audioTuning,
+        // A stable ref the scene reads once per frame; it never re-creates the
+        // surface when the pen moves.
+        writingProbe: sparkWritingProbe,
         // Resolve the preference at creation time: the scene loads the artwork
         // once, before the parent's media-query state has necessarily landed.
         reducedMotion:
@@ -251,6 +261,7 @@ export default function LuckyMeterStage({
             return;
           }
           created.setAuditioning?.(latestStateRef.current.auditioning === true);
+          created.setSparkWriting?.(latestStateRef.current.sparkWriting === true);
           created.setState({ ...latestStateRef.current, instant: true });
         })
         .catch(() => {
@@ -282,6 +293,12 @@ export default function LuckyMeterStage({
   useEffect(() => {
     sceneRef.current?.setAuditioning?.(auditioning);
   }, [auditioning]);
+
+  // The Spark's writing window wakes the settled meter; when it ends the scene
+  // holds the lifted field for its own short beat before it sleeps again.
+  useEffect(() => {
+    sceneRef.current?.setSparkWriting?.(sparkWriting);
+  }, [sparkWriting]);
 
   /**
    * The canvas starts at opacity 0 and fades in. Removing the complete CSS meter

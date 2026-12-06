@@ -486,4 +486,37 @@ describe('Lucky Meter sky-writing', () => {
     expect(reduced).toContain('.lucky-sky-writing__stars');
     expect(reduced).toContain('.lucky-sky-writing__horizon');
   });
+
+  it('publishes the live writing pen for the meter dust', () => {
+    const probe = { current: { active: false, penX: 0.5, progress: 0 } };
+    const view = render(
+      <LuckyMeterSkyWriting
+        message={MESSAGE}
+        state="writing"
+        writingProbe={probe}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    expect(probe.current.active).toBe(true);
+    expect(probe.current.penX).toBeGreaterThanOrEqual(0);
+    expect(probe.current.penX).toBeLessThanOrEqual(1);
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(probe.current.progress).toBeGreaterThan(0);
+    expect(probe.current.progress).toBeLessThanOrEqual(1);
+
+    view.rerender(
+      <LuckyMeterSkyWriting
+        message={MESSAGE}
+        state="written"
+        writingProbe={probe}
+        onComplete={vi.fn()}
+      />,
+    );
+    expect(probe.current.active).toBe(false);
+    expect(probe.current.progress).toBe(1);
+  });
 });

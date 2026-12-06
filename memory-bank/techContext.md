@@ -34,6 +34,16 @@
 - The bridge owns one animation frame at a time and only while the Spark is `writing`; it cancels,
   disposes the reactive object and removes the hooks on `written` or unmount. Reduced motion creates
   no reactive object and starts no loop.
+- `app/lib/lucky-meter/spark-writing-dust.js` is the pure description of the Spark's dust: the
+  canvas-height size projection (`5.5` CSS px writing sprite, `2.5` px minimum core), the writing
+  pose (lift, `1.74`× width, `0.85`× height, pen lean, `+0.55` intensity), the projected span and
+  the `2.8 s` hold.
+- The settled meter wakes for the Spark's writing window: `LuckyMeterStage` passes `sparkWriting`
+  and the writer's `writingProbe` ref, the scene keeps the field lifted through the hold and returns
+  to `atRest` afterwards. The probe is read once per frame, never per glyph render.
+- `components/LuckyMeterSkyWriting.module.css` owns the revealed glyph's 300 ms clip wipe and its
+  clipped wet edge; it has no fill mode, so the clip is removed when the wipe ends. It is the only
+  place the Spark's entrance is overridden, and `app/globals.css` stays untouched.
 - The new `__stars` and `__horizon` layers are decorative, absolute and pointer-transparent; they
   use only opacity and transform and add no layout. The existing shared audio graph and sound cues
   remain the single audio source.

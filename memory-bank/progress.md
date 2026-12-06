@@ -2,6 +2,21 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-06 — The Spark's dust writes with the pen (Spec 276)
+
+- The authored 38/18 gold dust motes are now visibly part of the Spark's writing. The same
+  `createParticleField` object keeps its seed and counts; a runtime `THREE.DataTexture` soft sprite
+  gives each mote a 5.5 CSS px body with a 2.75 px core, projected from the canvas height so the size
+  holds at 1440 × 900, 390 × 844 and any device pixel ratio.
+- `app/lib/lucky-meter/spark-writing-dust.js` owns the pure size projection, the writing pose (lift,
+  widen, pen lean, brightness) and the authored thresholds. The scene wakes for the writing window,
+  keeps the field fully lifted for a 2.8 s hold, then settles and sleeps again.
+- The glyphs are written with a 300 ms golden clip wipe and a clipped wet edge from the scoped
+  `components/LuckyMeterSkyWriting.module.css`; `app/globals.css` is untouched, the timing and easing
+  are unchanged and the clip is gone once the wipe ends.
+- The live pen travels through `writingProbe` (writer → stage → scene) and is read once per frame
+  instead of re-rendering React per glyph.
+
 ## 2026-12-06 — The wheel, medallion and number move as one mechanism (Spec 275)
 
 - The wheel's dial curve is now kinematic: a short spin-up, a sustained sweep and a decelerating
