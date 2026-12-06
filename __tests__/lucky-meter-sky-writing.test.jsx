@@ -261,7 +261,7 @@ describe('Lucky Meter sky-writing', () => {
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
-  it('schedules each glyph from the absolute deadline after a late frame', () => {
+  it('catches up to the absolute deadline after a late frame', () => {
     const delays = [];
     const realSetTimeout = window.setTimeout;
     vi.spyOn(window, 'setTimeout').mockImplementation((handler, delay) => {
@@ -277,14 +277,23 @@ describe('Lucky Meter sky-writing', () => {
     );
     expect(delays[0]).toBe(SCHEDULE[0]);
 
-    // Simulate the first glyph's frame arriving 1,200 ms late. The next delay
-    // must shrink by exactly that lateness instead of being added on top of it.
+    // Simulate the first glyph's frame arriving 1,200 ms late, long enough to
+    // pass several deadlines. Every glyph already due is written together
+    // instead of one per macrotask, so a blocked main thread cannot stretch the
+    // line past its authored window.
     clock = SCHEDULE[0] + 1_200;
     act(() => {
       vi.advanceTimersByTime(SCHEDULE[0]);
     });
 
-    expect(delays[1]).toBe(Math.max(0, SCHEDULE[1] - clock));
+    const due = SCHEDULE.filter((at) => at <= clock).length;
+    expect(due).toBeGreaterThan(1);
+    expect(
+      Number(screen.getByTestId('lucky-spark-finale').getAttribute('data-revealed')),
+    ).toBe(due);
+    // The next delay is the remaining time to the next unwritten glyph, never a
+    // deadline already in the past and never the lateness added on top.
+    expect(delays[1]).toBe(Math.max(0, SCHEDULE[due] - clock));
   });
 
   it('still finishes at the final deadline after a late frame', () => {

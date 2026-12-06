@@ -81,3 +81,88 @@ change, when the settled scene was asleep). No post-change frame is claimed
 here; the geometry and CSS above are the measured result. The same direct script
 (`test-results/capture-spark.mjs`, gitignored) remains the way to capture the
 after frames on a dedicated runner.
+
+## Post-submission follow-up — Visual QA (shard 1/2)
+
+### What failed
+
+The first submitted head (`e3c8cc84`) failed Visual QA shard 1/2. The uploaded
+report (artifact `15988642321`, `test-results/results.json`) names exactly one
+failing test, on every project and on both the attempt and its retry:
+
+`Daily Resonance resume points › resumes the Spark writing after the celebration`
+
+`lucky-spark-finale` was still `writing` when the 30 s assertion expired, with
+only 10–14 of 63 glyphs revealed. Per-project durations: desktop 38.1 s and
+41.0 s, mobile-390 38.1 s and 36.4 s, mobile-412 36.1 s and 34.3 s. Every other
+shard-1 test passed, and both other visual jobs passed.
+
+### Cause
+
+The writer revealed one glyph per timer callback, and a callback only runs
+between animation frames. Waking the meter for the Spark put a full WebGL frame
+between glyphs; on the runner's software rasterizer a frame cost roughly 2–3 s,
+so the authored 3.8 s line stretched far past the assertion. The same effect is
+measurable on this VM: the identical line takes 14.7 s at the base commit and
+more than 25 s with the writing wake, with single long tasks of 8–20 s.
+
+### Fix
+
+- `components/LuckyMeterSkyWriting.tsx` — each tick now reveals every glyph whose
+  absolute deadline has passed, instead of one glyph per macrotask, so a blocked
+  main thread no longer stretches the line. Deadlines are unchanged: on a page
+  that is producing frames exactly one glyph is due per tick. One catch-up tick
+  never completes the line by itself — the final glyph keeps its own beat — so
+  the writing cursor and the last entrance still happen even after a long block.
+- `app/lib/lucky-meter/meter-scene.js` — the post-writing hold is no longer
+  computed from a stale frame clock after an idle stop; a stopped surface holds
+  nothing.
+- `components/LuckyMeterSkyWriting.tsx` — the pen probe caches the text line's box
+  once per writing pass, so a glyph only reads the rect that actually moves.
+- `components/LuckyMeterStage.jsx` — the stable-ref requirement of the pen probe
+  is documented at the call site.
+- `__tests__/lucky-meter-sky-writing.test.jsx` — the late-frame test now asserts
+  the catch-up contract (every due glyph is written together and the next delay
+  is the remaining time to the next unwritten glyph) instead of one glyph per
+  tick.
+
+### Verification of the follow-up
+
+- Focused Vitest (`lucky-meter-sky-writing`, `-spark-writing-dust`,
+  `-spark-writing-css`, `lucky-meter-stage`) — 41 passed.
+- `tsc --noEmit` — passed.
+- Production build — passed.
+- The previously failing Playwright test now passes against the production build
+  (16.3 s), and the whole `lucky-meter-daily-resonance-resume` spec passes on all
+  three projects (30/30).
+- The same spec still fails in `next dev` on this shared VM, where individual
+  long tasks reach 20–50 s; the production build is the configuration CI uses and
+  is the result reported here.
+
+### Captures
+
+After frames were captured at 1440×900 and 390×844 from the production build
+(`after-{desktop,phone}-{midpoint,midpoint-stage,hold,hold-stage,hold-stage-late}.png`).
+The ink wipe is confirmed in the DOM: the newest revealed glyph reports
+`animationName: LuckyMeterSkyWriting_luckyMeterInkWipe` with
+`clip-path: inset(-5.68px 100% -5.68px 0)`, while an earlier glyph in the same
+frame reports the released `inset(-63px)`. The captured frames land later in the
+line than intended (53 of 63 glyphs on desktop, 63 on phone) because the writer
+catches up in one burst after a block, and in these frames the lifted dust reads
+as a faint warm lift in the upper field rather than as 37 distinct motes. A
+confirming mote-count capture on a dedicated runner is still outstanding; the
+projected geometry in the table above remains the measured result.
+
+### Reviewer findings
+
+- Amazon Q — stale `sparkHoldUntil` clock: fixed (see above).
+- Amazon Q — per-glyph `getBoundingClientRect` on the text line: fixed by the
+  cached box.
+- Amazon Q — uninitialised `material.map` leak on replacement: not fixed; the map
+  is assigned exactly once at construction and `dispose()` releases it.
+- Amazon Q — pre-existing hardcoded `dust.update(0.016, secs)` delta: not fixed;
+  it is base behaviour and changing it would alter the authored resting drift.
+- Amazon Q — probe ref stability: documented at the call site.
+- HeyDeer — share framing/dust constants instead of copying them: not fixed; it
+  is a maintainability refactor of the projection module and is left as a
+  follow-up rather than folded into a fix for a failing check.

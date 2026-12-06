@@ -103,6 +103,8 @@ function formatNumber(value) {
  *   window (a visitor page passes the Spark's writing state).
  * @param {{ current: { active: boolean, penX: number, progress: number } }|null}
  *   [props.sparkWritingProbe] The writer's live pen, read by the dust each frame.
+ *   The scene captures this reference once at construction, so it must be a
+ *   stable ref for the life of the stage; a new object per render is never read.
  * @param {React.ReactNode} [props.children]
  * @param {string} [props.className]
  */

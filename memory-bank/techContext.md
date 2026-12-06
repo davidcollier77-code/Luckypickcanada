@@ -40,7 +40,12 @@
   the `2.8 s` hold.
 - The settled meter wakes for the Spark's writing window: `LuckyMeterStage` passes `sparkWriting`
   and the writer's `writingProbe` ref, the scene keeps the field lifted through the hold and returns
-  to `atRest` afterwards. The probe is read once per frame, never per glyph render.
+  to `atRest` afterwards. The probe is read once per frame, never per glyph render, and the pen
+  probe's ref must be stable for the life of the stage because the scene captures it once.
+- The Spark writer runs on one absolute schedule: a tick writes every glyph whose deadline has
+  passed, so a blocked main thread catches up instead of stretching the line, and one catch-up tick
+  never completes the line by itself so the final glyph keeps its cursor and entrance. The 300 ms
+  wipe, the 3.8–5.2 s window and the character schedule are unchanged.
 - `components/LuckyMeterSkyWriting.module.css` owns the revealed glyph's 300 ms clip wipe and its
   clipped wet edge; it has no fill mode, so the clip is removed when the wipe ends. It is the only
   place the Spark's entrance is overridden, and `app/globals.css` stays untouched.

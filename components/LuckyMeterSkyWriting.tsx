@@ -147,9 +147,32 @@ export default function LuckyMeterSkyWriting({
       Math.max(0, Number.isFinite(resumedElapsedMs) ? resumedElapsedMs : 0);
     const delayUntil = (at: number) => Math.max(0, startedAt + at - performance.now());
 
+    // Reveals every glyph whose deadline has already passed. While the page is
+    // producing frames that is exactly one glyph per tick, because the timer is
+    // scheduled for the next deadline. When the main thread is blocked - by a
+    // software rasterizer drawing the meter, a background tab or any long task -
+    // the due glyphs are applied together at the next opportunity instead of one
+    // per macrotask, so the line keeps the storyboard's window instead of
+    // stretching to the length of the block.
     const tick = () => {
       if (cancelled) return;
-      index += 1;
+      const now = performance.now();
+      let next = index;
+      while (next < chars.length && startedAt + (schedule[next] ?? 0) <= now) {
+        next += 1;
+      }
+      if (next === index) {
+        // The timer fired before the next deadline: wait for it instead of
+        // revealing a glyph early.
+        timer = window.setTimeout(tick, delayUntil(schedule[index] ?? 0));
+        return;
+      }
+      // The last glyph keeps its own beat: one catch-up tick never completes the
+      // line by itself, so even after a very long block the final letter still
+      // lands on its own with the writing cursor and its entrance, instead of
+      // the whole line appearing in a single frame.
+      if (next >= chars.length && index < chars.length - 1) next = chars.length - 1;
+      index = next;
       setVisibleCount(index);
       if (index >= chars.length) {
         onCompleteRef.current();
@@ -196,6 +219,22 @@ export default function LuckyMeterSkyWriting({
   const isWritten = state === 'written';
 
   /**
+   * The text line's box, measured once per writing pass. Every glyph is already
+   * laid out while the Spark writes and only its entrance changes, so the line
+   * cannot move; caching the box keeps the per-glyph probe to the one rect that
+   * really changes (the travelling tip) instead of forcing the whole line to
+   * lay out again for every character.
+   */
+  const textRectRef = useRef<{ left: number; width: number } | null>(null);
+  useEffect(() => {
+    textRectRef.current = null;
+    if (!isWriting || !finaleRef.current) return;
+    const text = finaleRef.current.querySelector('.lucky-sky-writing__text');
+    const rect = text?.getBoundingClientRect();
+    if (rect && rect.width > 0) textRectRef.current = { left: rect.left, width: rect.width };
+  }, [isWriting]);
+
+  /**
    * Publishes the live writing pen for the meter's dust. The scene reads this
    * ref once per frame, so the pen follows every glyph without re-rendering the
    * page. `penX` is measured inside the text line: the dust leans toward the
@@ -207,11 +246,10 @@ export default function LuckyMeterSkyWriting({
     const current = writingProbe.current;
     let penX = current.penX;
     if (isWriting && finaleRef.current) {
-      const text = finaleRef.current.querySelector('.lucky-sky-writing__text');
+      const textRect = textRectRef.current;
       const tip = finaleRef.current.querySelector('[data-testid="lucky-spark-cursor"]');
-      const textRect = text?.getBoundingClientRect();
       const tipRect = tip?.getBoundingClientRect();
-      if (textRect && tipRect && textRect.width > 0) {
+      if (textRect && tipRect) {
         penX = Math.max(
           0,
           Math.min(1, (tipRect.left + tipRect.width * 0.3 - textRect.left) / textRect.width),

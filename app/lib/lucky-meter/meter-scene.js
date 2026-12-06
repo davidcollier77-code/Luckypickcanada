@@ -3967,7 +3967,11 @@ export async function createLuckyMeterScene({
         }
         return;
       }
-      sparkHoldUntil = lastFrameSeconds + SPARK_DUST_SETTLE_HOLD_SECONDS;
+      // Hold against the live frame clock. A surface stopped by the idle path
+      // has no frame to hold against, and `lastFrameSeconds` is stale by then,
+      // so the only honest hold for a stopped surface is none: nothing is being
+      // rendered to keep lifted.
+      sparkHoldUntil = idleStopped ? 0 : lastFrameSeconds + SPARK_DUST_SETTLE_HOLD_SECONDS;
     },
     start() {
       watchdogStopped = false;
