@@ -56,6 +56,14 @@ import {
   numberTokenPresence,
 } from './number-token.js';
 import { dampPerFrame, frameDelta } from './motion-time.js';
+import {
+  SPARK_DUST_BLEND_PER_FRAME,
+  SPARK_DUST_REST_SIZE,
+  SPARK_DUST_SETTLE_HOLD_SECONDS,
+  SPARK_DUST_WRITING_CSS_PX,
+  sparkDustPose,
+  sparkDustSizeForCssPixels,
+} from './spark-writing-dust.js';
 // The workbench's four-band tuning is one seam for the whole creative layer,
 // so the meter reuses the finale's bands, default and clamp instead of
 // keeping a second copy that could drift.
@@ -1308,6 +1316,9 @@ export async function createLuckyMeterScene({
   quality,
   reducedMotion = false,
   audioTuning = null,
+  // The writer's live probe: `{ current: { active, penX, progress } }`. The
+  // scene reads the pen each frame instead of re-rendering React per glyph.
+  writingProbe = null,
   onReady,
   onUnavailable,
   onContextLost,
@@ -1441,9 +1452,11 @@ export async function createLuckyMeterScene({
   // The stage is square in the visitor route, but its CSS size changes between
   // phone, tablet and desktop layouts. One perspective camera adapts its
   // distance and look-at height; geometry is never scaled non-uniformly.
+  let canvasCssHeight = 0;
   const applyFraming = () => {
     const width = canvas.clientWidth || 390;
     const height = canvas.clientHeight || width;
+    canvasCssHeight = height;
     const framing = stageFraming(width, height);
     camera.position.set(0, framing.lookY, framing.distance);
     camera.lookAt(0, framing.lookY, 0);
@@ -3266,6 +3279,34 @@ export async function createLuckyMeterScene({
     drift: 0.14,
     seed: 23,
   });
+  // A soft round sprite generated once, in memory: a solid core inside half the
+  // radius and a warm falloff to the edge. A square point at five CSS pixels
+  // would read as a hot pixel; this gives the mote a real body and glow without
+  // a committed image asset, a canvas, or a second particle surface.
+  let dustTexture = null;
+  if (dust.points && typeof THREE.DataTexture === 'function') {
+    const spriteSize = 64;
+    const data = new Uint8Array(spriteSize * spriteSize * 4);
+    for (let y = 0; y < spriteSize; y += 1) {
+      for (let x = 0; x < spriteSize; x += 1) {
+        const dx = ((x + 0.5) / spriteSize) * 2 - 1;
+        const dy = ((y + 0.5) / spriteSize) * 2 - 1;
+        const radius = Math.min(1, Math.hypot(dx, dy));
+        const core = radius <= 0.5 ? 1 : Math.max(0, 1 - (radius - 0.5) / 0.5);
+        const warm = Math.min(1, radius / 0.85);
+        const index = (y * spriteSize + x) * 4;
+        data[index] = 255;
+        data[index + 1] = Math.round(248 - warm * 60);
+        data[index + 2] = Math.round(226 - warm * 150);
+        data[index + 3] = Math.round(255 * Math.pow(core, 1.6));
+      }
+    }
+    dustTexture = new THREE.DataTexture(data, spriteSize, spriteSize, THREE.RGBAFormat);
+    dustTexture.needsUpdate = true;
+    if (THREE.SRGBColorSpace) dustTexture.colorSpace = THREE.SRGBColorSpace;
+    dust.points.material.map = dustTexture;
+    dust.points.material.needsUpdate = true;
+  }
   if (dust.points) {
     dust.points.position.y = 0.2;
     root.add(dust.points);
@@ -3384,6 +3425,11 @@ export async function createLuckyMeterScene({
   let pointerWakeAt = 0;
   // Only the development Workbench auditions a cue against a settled meter.
   let auditioning = false;
+  // The Spark's writing window keeps the settled scene awake; the field then
+  // stays lifted for a short hold before the existing settle stop resumes.
+  let sparkWriting = false;
+  let sparkHoldUntil = 0;
+  let dustWriting = 0;
 
   function setChamberPalette(palette) {
     const colours = Array.isArray(palette) ? palette : [];
@@ -3636,8 +3682,32 @@ export async function createLuckyMeterScene({
     // tier's highs band adds a bounded sparkle, and the Workbench tuning only
     // scales that addition (`0` leaves exactly the authored intensity).
     const motes = clamp01(choreo.dust ?? 0.35) * 0.9 + vesselFill * 0.15;
+    const probe = writingProbe?.current ?? writingProbe;
+    // The field stays fully lifted through the short post-writing hold, then
+    // settles into its authored resting column as the meter goes back to sleep.
+    const holdingWriting = sparkWriting || secs < sparkHoldUntil;
+    dustWriting = dampPerFrame(
+      dustWriting,
+      holdingWriting ? 1 : 0,
+      SPARK_DUST_BLEND_PER_FRAME,
+      delta,
+    );
+    const pose = sparkDustPose(dustWriting, probe?.penX ?? 0.5);
+    if (dust.points) {
+      dust.points.position.set(pose.lean, pose.y, pose.z);
+      dust.points.scale.set(pose.scaleX, pose.scaleY, 1);
+      // The resting sprite stays the authored half pixel; the writing sprite is
+      // a real 5.5 CSS px mote whose size follows the canvas height, so it reads
+      // the same on a phone and on a desktop at any device pixel ratio.
+      dust.points.material.size =
+        SPARK_DUST_REST_SIZE +
+        (sparkDustSizeForCssPixels(SPARK_DUST_WRITING_CSS_PX, canvasCssHeight) -
+          SPARK_DUST_REST_SIZE) *
+          pose.blend;
+    }
     dust.setIntensity(
-      audio ? motes + audio.motes.sparkle * 0.35 * tuning.highs * reactiveScale : motes,
+      (audio ? motes + audio.motes.sparkle * 0.35 * tuning.highs * reactiveScale : motes) +
+        pose.intensity,
     );
     dust.update(0.016, secs);
 
@@ -3655,6 +3725,8 @@ export async function createLuckyMeterScene({
     // change, a pointer movement or an auditioned cue wakes it again.
     const atRest =
       !auditioning &&
+      !sparkWriting &&
+      secs >= sparkHoldUntil &&
       (state.phase === 'idle' ||
         (state.phase === 'revealed' && state.numberReveal >= 0.99));
     if (atRest) {
@@ -3876,6 +3948,31 @@ export async function createLuckyMeterScene({
         surface.start();
       }
     },
+    /**
+     * Wakes the settled meter for the Spark's writing window and holds the
+     * lifted field for a short beat afterwards. A failed surface is never
+     * restarted behind its CSS fallback.
+     */
+    setSparkWriting(next = false) {
+      const active = next === true;
+      if (active === sparkWriting) return;
+      sparkWriting = active;
+      if (active) {
+        settleStart = null;
+        sparkHoldUntil = 0;
+        if (idleStopped && !failed) {
+          idleStopped = false;
+          watchdogStopped = false;
+          surface.start();
+        }
+        return;
+      }
+      // Hold against the live frame clock. A surface stopped by the idle path
+      // has no frame to hold against, and `lastFrameSeconds` is stale by then,
+      // so the only honest hold for a stopped surface is none: nothing is being
+      // rendered to keep lifted.
+      sparkHoldUntil = idleStopped ? 0 : lastFrameSeconds + SPARK_DUST_SETTLE_HOLD_SECONDS;
+    },
     start() {
       watchdogStopped = false;
       surface.start();
@@ -3914,6 +4011,8 @@ export async function createLuckyMeterScene({
       materials.dispose();
       lights.dispose();
       dust.dispose();
+      dustTexture?.dispose();
+      dustTexture = null;
       environment?.dispose();
       artworkTexture?.dispose();
       sparkleTexture?.dispose();

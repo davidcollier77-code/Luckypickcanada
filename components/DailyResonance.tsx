@@ -312,6 +312,10 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   const eventCompletedRef = useRef(false);
   const messageCompletedRef = useRef(false);
   const sparkCompletedRef = useRef(false);
+  // The Spark's live writing pen. The writer updates it per glyph and the meter
+  // scene reads it once per frame, so the dust can follow the writing edge
+  // without re-rendering this component for every character.
+  const sparkWritingProbeRef = useRef({ active: false, penX: 0.5, progress: 0 });
   // The one wall-clock start of the Spark's writing. It is saved when the
   // first glyph begins and cleared on completion, so a refresh can resume the
   // exact sentence instead of restarting it from the beginning.
@@ -1561,6 +1565,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
                 reducedMotion={reducedMotion}
                 isCompact={isCompact}
                 resumedElapsedMs={sparkResumeElapsedMs}
+                writingProbe={sparkWritingProbeRef}
                 onComplete={markSparkComplete}
               />
             )}
@@ -1593,6 +1598,8 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             showDetails={hasDetails}
             seasonName={result ? getSeasonForDateKey(result.dateKey)?.name ?? '' : ''}
             reducedMotion={reducedMotion}
+            sparkWriting={sparkWriting}
+            sparkWritingProbe={sparkWritingProbeRef}
             className={isCompact ? 'mt-2' : 'mt-3 sm:mt-4'}
           >
             {stage === 'anticipating' ? (

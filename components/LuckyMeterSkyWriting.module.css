@@ -1,0 +1,94 @@
+/* Spec 276 — the Spark's glyphs are written in golden ink.
+ *
+ * The global stylesheet is protected, so the revealed glyph's entrance is
+ * overridden from this scoped module. The selector is one class more specific
+ * than the global `.lucky-sky-writing__char[data-state='revealed']` rule, so the
+ * wipe applies whichever stylesheet the bundler emits last. The 300 ms window
+ * and the easing curve are unchanged; only the entrance is different.
+ *
+ * `clip-path` never affects layout: every glyph keeps the exact box it had
+ * while pending, so a completed glyph cannot move or re-wrap the line.
+ */
+.char.char[data-state='revealed'] {
+  position: relative;
+  /* No fill mode: once the 300 ms wipe finishes the clip is gone, so a finished
+   * line never carries 63 clipped layers into the rest of the page. */
+  animation: luckyMeterInkWipe 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The wet edge rides the ink front. It is clipped by the glyph's own wipe, so
+ * only the half behind the front is ever visible; it fades out once the front
+ * has crossed the glyph and the bloom is released. */
+.char.char[data-state='revealed']::after {
+  content: '';
+  position: absolute;
+  top: -0.32em;
+  bottom: -0.32em;
+  left: 0;
+  width: 0.5em;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  pointer-events: none;
+  /* Invisible at rest; the animation brings the front in and takes it out, and
+   * without a fill mode it returns to invisible rather than lingering. */
+  opacity: 0;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 248, 220, 0.95) 0%,
+    rgba(255, 214, 132, 0.55) 48%,
+    rgba(255, 176, 58, 0) 82%
+  );
+  filter: blur(1.1px);
+  animation: luckyMeterInkFront 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* 0 → 60 % pulls the front across the glyph in 180 ms; 60 → 100 % releases the
+ * bloom that the clip was holding back. */
+@keyframes luckyMeterInkWipe {
+  0% {
+    clip-path: inset(-0.25em 100% -0.25em 0);
+  }
+  60% {
+    clip-path: inset(-0.25em -0.08em -0.25em 0);
+  }
+  100% {
+    clip-path: inset(-4em);
+  }
+}
+
+@keyframes luckyMeterInkFront {
+  0% {
+    left: 0%;
+    opacity: 0.9;
+  }
+  55% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0;
+  }
+  100% {
+    left: 104%;
+    opacity: 0;
+  }
+}
+
+/* A resumed glyph is already written: it appears at once with no wipe, no front
+ * and no clip. (The writer also sets `animation: none` inline.) */
+.char[data-resumed='true']::after {
+  display: none;
+}
+
+/* Reduced motion keeps the complete line and never animates or clips a glyph.
+ * The global reduced-motion block already removes the element animation; this
+ * keeps the decorative front and any clip out of the same frame. */
+@media (prefers-reduced-motion: reduce) {
+  .char.char[data-state='revealed'] {
+    animation: none !important;
+    clip-path: none !important;
+  }
+
+  .char.char[data-state='revealed']::after {
+    display: none;
+  }
+}

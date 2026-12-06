@@ -34,6 +34,26 @@
 - The bridge owns one animation frame at a time and only while the Spark is `writing`; it cancels,
   disposes the reactive object and removes the hooks on `written` or unmount. Reduced motion creates
   no reactive object and starts no loop.
+- `app/lib/lucky-meter/spark-writing-dust.js` is the pure description of the Spark's dust: the
+  canvas-height size projection (`5.5` CSS px writing sprite, `2.5` px minimum core), the writing
+  pose (lift, `1.74`× width, `0.85`× height, pen lean, `+0.55` intensity), the projected span and
+  the `2.8 s` hold. The scene's authored 38/18 count passes through the shared particle plan, so
+  the live field renders 46/32/10 motes on high/balanced/constrained. The true-midpoint capture
+  (glyph 32/63, field fully lifted) counted 30 of 32 visible sprites on desktop and 23 of 32 on
+  phone, each 5–6 CSS px with a peak warm delta above 136. The completed-line capture (glyph 63/63,
+  `written`, 2,768 ms of the 2.8 s hold remaining) counted 27 of 32 and 23 of 32, still in the
+  lifted band (0.5–55.2 % and 2.5–55.3 % of the stage), so the finished line reads with the dust.
+- The settled meter wakes for the Spark's writing window: `LuckyMeterStage` passes `sparkWriting`
+  and the writer's `writingProbe` ref, the scene keeps the field lifted through the hold and returns
+  to `atRest` afterwards. The probe is read once per frame, never per glyph render, and the pen
+  probe's ref must be stable for the life of the stage because the scene captures it once.
+- The Spark writer runs on one absolute schedule: a tick writes every glyph whose deadline has
+  passed, so a blocked main thread catches up instead of stretching the line, and one catch-up tick
+  never completes the line by itself so the final glyph keeps its cursor and entrance. The 300 ms
+  wipe, the 3.8–5.2 s window and the character schedule are unchanged.
+- `components/LuckyMeterSkyWriting.module.css` owns the revealed glyph's 300 ms clip wipe and its
+  clipped wet edge; it has no fill mode, so the clip is removed when the wipe ends. It is the only
+  place the Spark's entrance is overridden, and `app/globals.css` stays untouched.
 - The new `__stars` and `__horizon` layers are decorative, absolute and pointer-transparent; they
   use only opacity and transform and add no layout. The existing shared audio graph and sound cues
   remain the single audio source.
