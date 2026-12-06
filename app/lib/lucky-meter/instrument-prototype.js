@@ -758,7 +758,11 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   // The preview wears the production silhouette and finish, so a tuning change
   // is judged here before it reaches the visitor.
   const leafGeometry = trackGeometry(
-    mapleLeafGeometry(THREE, { outline: CANADIAN_MAPLE_OUTLINE, ...MEDALLION_BLADE }),
+    mapleLeafGeometry(THREE, {
+      outline: CANADIAN_MAPLE_OUTLINE,
+      ...MEDALLION_BLADE,
+      clipCap: true,
+    }),
   );
   const medallionMaterial = trackMaterial(
     materials.metal('medallion', { side: THREE.DoubleSide }),
@@ -784,6 +788,7 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
         bevel: MEDALLION_ENAMEL.bevel,
         dome: MEDALLION_BLADE.dome,
         cup: MEDALLION_BLADE.cup,
+        clipCap: true,
       }),
     ),
     trackMaterial(materials.coated('enamel', { side: THREE.DoubleSide })),

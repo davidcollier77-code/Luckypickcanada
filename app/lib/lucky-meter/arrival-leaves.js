@@ -208,39 +208,6 @@ export function getArrivalDurationMs(leaves) {
 }
 
 /**
- * The instrument's half of the one arrival timeline.
- *
- * The meter arrives while the pile assembles, is completely settled through the
- * hold, receives one warm bloom as the breeze carries the leaves away, and is
- * at rest before Start is presented. The values are derived from the same
- * storyboard window as the leaves, so neither can drift.
- *
- * @param {number} elapsedMs Milliseconds since the introduction began.
- * @returns {{ entry: number, bloom: number, settled: boolean, ready: boolean, restGlow: number }}
- */
-export function sampleArrivalInstrument(elapsedMs) {
-  const elapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
-  const assembleMs = Math.max(1, ARRIVAL_TIMING.assembleMs);
-  const holdMs = ARRIVAL_TIMING.restMs;
-  const breezeMs = Math.max(1, STORYBOARD_TIMING.leafBreezeMs);
-  const entry = smoothstep(clamp(elapsed / assembleMs, 0, 1));
-  const breeze = clamp((elapsed - holdMs) / breezeMs, 0, 1);
-  const bloom = elapsed < holdMs ? 0 : Math.sin(breeze * Math.PI);
-  return {
-    entry,
-    bloom,
-    settled: elapsed >= assembleMs,
-    ready: elapsed >= holdMs + breezeMs,
-    restGlow: 0.34 + smoothstep(entry) * 0.06,
-  };
-}
-
-function smoothstep(value) {
-  const t = clamp(value, 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
-/**
  * Samples one leaf at a moment in the introduction.
  *
  * The return value is everything the renderer needs: a viewport-fraction

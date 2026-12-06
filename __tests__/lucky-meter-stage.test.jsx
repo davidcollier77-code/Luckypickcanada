@@ -354,7 +354,7 @@ describe('Lucky Meter stage surface', () => {
     for (const node of [leaf, pointer]) {
       expect(node).toBeTruthy();
       const style = node.getAttribute('style');
-      // 21 vertices of the flag outline, not the old 20-point star.
+      // 37 vertices of the flag outline, not the old 20-point star.
       const clip = style.match(/clip-path: polygon\(([^)]+)\)/);
       expect(clip).not.toBeNull();
       expect((clip[1].match(/%/g) ?? [])).toHaveLength(74);
@@ -431,6 +431,21 @@ describe('Lucky Meter stage surface', () => {
     );
     expect(api.setState).toHaveBeenLastCalledWith(
       expect.objectContaining({ numberSettled: true }),
+    );
+  });
+
+  it('plays the number landing pulse only for a live transfer', async () => {
+    mountScene();
+    const view = render(<LuckyMeterStage {...stageProps({ numberLanding: false })} />);
+    expect(screen.getByTestId('lucky-number-panel')).toHaveAttribute(
+      'data-number-landing',
+      'false',
+    );
+
+    view.rerender(<LuckyMeterStage {...stageProps({ numberLanding: true })} />);
+    expect(screen.getByTestId('lucky-number-panel')).toHaveAttribute(
+      'data-number-landing',
+      'true',
     );
   });
 

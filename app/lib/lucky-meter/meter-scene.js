@@ -2166,7 +2166,11 @@ export async function createLuckyMeterScene({
   // a flat cut-out. The pointer leaf and the falling leaves keep their own
   // outlines; this silhouette belongs to the centre medallion only.
   const leafGeometry = trackGeometry(
-    mapleLeafGeometry(THREE, { outline: CANADIAN_MAPLE_OUTLINE, ...MEDALLION_BLADE }),
+    mapleLeafGeometry(THREE, {
+      outline: CANADIAN_MAPLE_OUTLINE,
+      ...MEDALLION_BLADE,
+      clipCap: true,
+    }),
   );
   const medallionMaterial = trackMaterial(
     materials.metal('medallion', { side: THREE.DoubleSide }),
@@ -2196,6 +2200,7 @@ export async function createLuckyMeterScene({
         bevel: MEDALLION_ENAMEL.bevel,
         dome: MEDALLION_BLADE.dome,
         cup: MEDALLION_BLADE.cup,
+        clipCap: true,
       }),
     ),
     trackMaterial(materials.coated('enamel', { side: THREE.DoubleSide })),

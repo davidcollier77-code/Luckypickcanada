@@ -104,6 +104,8 @@ function formatNumber(value) {
  * @param {boolean} [props.colourSettled]
  * @param {number|null} [props.number]
  * @param {boolean} [props.numberSettled]
+ * @param {boolean} [props.numberLanding] Play the plaque's landing pulse because
+ *   the number arrived through the live transfer (a restored reading mounts at rest).
  * @param {number} [props.numberReveal]
  * @param {number} [props.chamberDrain]
  * @param {number} [props.vesselFill]
@@ -143,6 +145,7 @@ export default function LuckyMeterStage({
   colourSettled = false,
   number = null,
   numberSettled = false,
+  numberLanding = false,
   numberReveal = 0,
   chamberDrain = 0,
   vesselFill = 0,
@@ -715,6 +718,7 @@ export default function LuckyMeterStage({
         {numberSettled && shownNumber !== null && (
           <section
             data-testid="lucky-number-panel"
+            data-number-landing={numberLanding ? 'true' : 'false'}
             className={`lucky-number-plaque ${compact ? 'is-compact' : ''}`}
             style={{
               left: PLAQUE_POSITION.left,
@@ -725,7 +729,9 @@ export default function LuckyMeterStage({
             }}
           >
             <p
-              className={`lucky-number-value lucky-number-plaque__value ${numberPlaqueStyles.value}`}
+              className={`lucky-number-value lucky-number-plaque__value ${
+                numberLanding ? numberPlaqueStyles.value : ''
+              }`}
               data-testid="lucky-number-value"
               data-value={shownNumber}
             >

@@ -11,7 +11,6 @@ import {
   ARRIVAL_TIMING,
   createArrivalLeaves,
   getArrivalDurationMs,
-  sampleArrivalInstrument,
 } from '../app/lib/lucky-meter/arrival-leaves';
 import { ARRIVAL_TOTAL_MS } from '../app/lib/lucky-meter/storyboard';
 
@@ -89,29 +88,14 @@ describe('one introduction timeline', () => {
     expect(getArrivalDurationMs(leaves)).toBeLessThanOrEqual(ARRIVAL_TIMELINE.totalMs);
   });
 
-  it('composes entrance, hold, bloom and rest in one sample', () => {
-    expect(sampleArrivalInstrument(0).entry).toBe(0);
-    expect(sampleArrivalInstrument(ARRIVAL_TIMELINE.assembleMs).entry).toBe(1);
-    expect(sampleArrivalInstrument(ARRIVAL_TIMELINE.assembleMs).settled).toBe(true);
-
-    const hold = sampleArrivalInstrument(ARRIVAL_TIMELINE.holdMs);
-    expect(hold.bloom).toBe(0);
-    expect(hold.settled).toBe(true);
-
-    const breezePeak = sampleArrivalInstrument(
-      ARRIVAL_TIMELINE.holdMs + ARRIVAL_TIMELINE.breezeMs / 2,
-    );
-    expect(breezePeak.bloom).toBeCloseTo(1, 6);
-    expect(breezePeak.ready).toBe(false);
-
-    const ready = sampleArrivalInstrument(ARRIVAL_TIMELINE.totalMs);
-    expect(ready.bloom).toBeCloseTo(0, 6);
-    expect(ready.ready).toBe(true);
-    expect(ready.restGlow).toBeGreaterThanOrEqual(0.34);
-    expect(ready.restGlow).toBeLessThanOrEqual(0.4);
-  });
-
-  it('takes the entrance and bloom timings from that timeline in CSS too', () => {
+  it('takes the rendered entrance and bloom from that timeline in CSS', () => {
+    expect(arrivalCss).toContain('animation: luckyMeterArrive');
+    expect(arrivalCss).toContain('@keyframes luckyMeterArrive');
+    // The CSS presentation's own curve, not a parallel JS sampler: settle at 62
+    // percent of the entrance, and bloom at 55 percent of the breeze.
+    expect(arrivalCss).toContain('62%');
+    expect(arrivalCss).toContain('@keyframes luckyMeterArrivalBloom');
+    expect(arrivalCss).toContain('55%');
     expect(arrivalCss).toContain('var(--meter-arrive-ms');
     expect(arrivalCss).toContain('var(--meter-hold-ms');
     expect(arrivalCss).toContain('var(--meter-breeze-ms');

@@ -228,9 +228,10 @@ export const MEDALLION_FLIP_END = Object.freeze(medallionFlip(1));
 /**
  * Raised-vein targets: a short spine to the apex, one vein per upper lobe pair,
  * one per side pair and one down the stem. Each target is a fraction of a real
- * point, so a vein can never reach past the enamel the way hand-placed
- * coordinates did. The wider side pair is kept shallow because the flag's
- * notches there are shallow; the near-apex and upper pairs carry the deep cuts.
+ * point, and the deep cuts stop short enough that the vein's full radius stays
+ * inside the enamel rather than overhanging a notch. The wider side pair is
+ * kept shallow because the flag's notches there are shallow; the near-apex and
+ * upper pairs carry the deep cuts.
  *
  * @param {ReadonlyArray<readonly number[]>} [points]
  * @returns {number[][]} `[x, y]` pairs, symmetric around the vertical.
@@ -248,10 +249,10 @@ export function medallionVeinTargets(points = CANADIAN_MAPLE_POINTS) {
     [0, tips[5][1] * 0.58],
     toward(4, 0.72),
     toward(6, 0.72),
-    // The deep V beside these two tips cuts close to the centre, so their
-    // veins stop at half the radius instead of running into the notch.
-    toward(3, 0.5),
-    toward(7, 0.5),
+    // The deep V beside these two tips cuts inside the 84 % enamel at half the
+    // radius; stop at 0.42 so the 0.007 vein width clears the notch edge.
+    toward(3, 0.42),
+    toward(7, 0.42),
     toward(1, 0.55),
     toward(9, 0.55),
     [0, -Math.abs(tips[5][1]) * 0.55],
