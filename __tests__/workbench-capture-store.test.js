@@ -107,8 +107,12 @@ describe('abandoned-session sweep', () => {
 
     const livePid = 424242;
     const originalKill = process.kill.bind(process);
+    let livePidWasChecked = false;
     const killSpy = vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
-      if (pid === livePid && signal === 0) return true;
+      if (pid === livePid && signal === 0) {
+        livePidWasChecked = true;
+        return true;
+      }
       return originalKill(pid, signal);
     });
 
@@ -119,11 +123,10 @@ describe('abandoned-session sweep', () => {
     let removed;
     try {
       removed = sweepAbandonedSessions({ root });
+      expect(livePidWasChecked).toBe(true);
     } finally {
       killSpy.mockRestore();
     }
-
-    expect(killSpy).toHaveBeenCalledWith(livePid, 0);
     expect(removed).toEqual([dead]);
     expect(fs.existsSync(dead)).toBe(false);
     expect(fs.existsSync(current)).toBe(true);
