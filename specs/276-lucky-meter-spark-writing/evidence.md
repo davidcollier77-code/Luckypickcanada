@@ -36,12 +36,14 @@ from the canvas height by `sparkDustSizeForCssPixels`, so it stays 5.5 px at
 
 `sparkDustPose` lifts the field from its authored 21.7 %–75.4 % column into the
 upper field, widens it, leans it toward the measured pen and adds +0.55 to the
-existing additive intensity. Measured on the real seeded field (not a uniform
-assumption) at full writing, using the authored pose and stage framing:
+existing additive intensity. Measured on the authored seeded field before the
+shared quality scale (not a uniform assumption) at full writing, using the
+authored pose and stage framing. The phone column models the constrained
+request (18); the live headless capture later resolved the phone to balanced:
 
 | Measurement | Desktop | Phone | Approved bar |
 | --- | --- | --- | --- |
-| Motes in frame | 38 / 38 | 18 / 18 | — |
+| Authored motes requested | 38 | 18 (constrained model) | — |
 | Distinct motes (≥ 5.5 px apart) | 37 | 18 | ≥ 20 / 38, ≥ 10 / 18 |
 | In the top 20 % of the stage | 10 | 7 | ≥ 6 / 38 |
 | Horizontal span | 81.6 % | 81.6 % | ≥ 80 % |
@@ -49,10 +51,19 @@ assumption) at full writing, using the authored pose and stage framing:
 | Vertical band | 6.9 %–51.6 % | 6.9 %–51.6 % | upper field |
 
 The field stays at full lift for `SPARK_DUST_SETTLE_HOLD_SECONDS = 2.8` after the
-last glyph, so the 400 ms hold frame keeps the same 37 / 18 distinct motes; the
-blend then settles into the authored resting column before the scene sleeps
-again. The input that produced these counts is the same `mulberry32(seed 23)`
-field the scene creates, measured with a throwaway script (not committed).
+last glyph, so the hold keeps the same field before the blend settles into the
+authored resting column and the scene sleeps again. The input to the table is
+the authored `mulberry32(seed 23)` field, measured with a throwaway script (not
+committed).
+
+The live scene passes its resolved quality plan to `createParticleField`, which
+applies the shared `particleScale` (1.2 high / 0.85 balanced / 0.55
+constrained). The authored 38 request therefore renders as 46 motes on high, 32
+on balanced and 10 on constrained (an authored 18 renders as 10 constrained).
+The headless capture below resolved both viewports to balanced, so its live
+field is 32 motes; the "38 / 18" in the table is the request, not the rendered
+count. The midpoint capture measured the rendered field: 30 of 32 distinct
+sprites on desktop and 23 of 32 on phone.
 
 ### Glyph ink wipe
 
@@ -71,16 +82,33 @@ removes both the animation and the clip. The focused tests assert the exact
 selector, the 300 ms/easing values, the three clip stops, the fill-mode choice
 and the reduced-motion overrides.
 
-### Capture limitation
+### True-midpoint capture (2026-12-06)
 
-The post-change app screenshots could not be produced on this shared VM. The
-software-WebGL renderer stayed at roughly 100 % CPU per process while the host
-ran at load 5–10 on four cores, and the finale did not reach `writing` inside a
-240 s wait in four attempts (the same harness reached it in ~1.3 s before the
-change, when the settled scene was asleep). No post-change frame is claimed
-here; the geometry and CSS above are the measured result. The same direct script
-(`test-results/capture-spark.mjs`, gitignored) remains the way to capture the
-after frames on a dedicated runner.
+The post-change frames were produced against the production build with a
+temporary Playwright harness (not committed) that pauses the page clock. The
+writer was driven to glyph 32 of 63 (`schedule[31] = 1912 ms`), its true
+midpoint, so a capture can no longer land near the end of the line. The dust
+had 115 frames (1.84 s of 60 Hz frame time) to reach the writing pose before
+the capture, where `dustWriting` is 1 − 0.86¹¹⁴ ≈ 1: the field is fully lifted.
+
+At each viewport a second frame with `POINTS` draw calls suppressed isolates the
+dust pixels, and connected-component counting on the two stage images measured:
+
+| Measurement | Desktop 1440 × 900 | Phone 390 × 844 | Threshold |
+| --- | --- | --- | --- |
+| Writing edge | glyph 32 / 63 | glyph 32 / 63 | midpoint |
+| Live field (balanced tier) | 32 | 32 | — |
+| Distinct visible motes (Δ ≥ 6) | 30 | 23 | ≥ 20 / 38 |
+| Median sprite | 5 × 5 px | 6 × 6 px | 5.5 ± 1 px |
+| Median peak warm delta | 136 | 154 | visible |
+| Motes in the top 20 % | 13 | 7 | ≥ 6 |
+
+The motes read as distinct golden sprites over the sky and the instrument at
+both sizes. The earlier "faint warm lift" observation came from a capture taken
+after the line had finished, when the hold had expired and the field had already
+settled; it was the capture's timing, not the effect. No code change was needed.
+The stage captures are in `test-results/lucky-meter-spark-writing-midpoint/`
+(ignored, temporary), with `metrics-*.json` and `mote-count-*.json` beside them.
 
 ## Post-submission follow-up — Visual QA (shard 1/2)
 
@@ -141,17 +169,15 @@ more than 25 s with the writing wake, with single long tasks of 8–20 s.
 
 ### Captures
 
-After frames were captured at 1440×900 and 390×844 from the production build
-(`after-{desktop,phone}-{midpoint,midpoint-stage,hold,hold-stage,hold-stage-late}.png`).
-The ink wipe is confirmed in the DOM: the newest revealed glyph reports
-`animationName: LuckyMeterSkyWriting_luckyMeterInkWipe` with
-`clip-path: inset(-5.68px 100% -5.68px 0)`, while an earlier glyph in the same
-frame reports the released `inset(-63px)`. The captured frames land later in the
-line than intended (53 of 63 glyphs on desktop, 63 on phone) because the writer
-catches up in one burst after a block, and in these frames the lifted dust reads
-as a faint warm lift in the upper field rather than as 37 distinct motes. A
-confirming mote-count capture on a dedicated runner is still outstanding; the
-projected geometry in the table above remains the measured result.
+The follow-up's after frames are described under "True-midpoint capture" above:
+both viewports were stopped at glyph 32 of 63 with the dust fully lifted, the
+motes were counted in pixels (30 of 32 desktop, 23 of 32 phone), and the ink
+wipe is confirmed in the DOM at the same frame. The newest glyph reports
+`animationName: LuckyMeterSkyWriting_luckyMeterInkWipe` with a partial
+`clip-path` (`inset(-5.68px 100% -5.68px 0)` on desktop); the phone caught the
+wipe at its released end (`inset(-62.328px …)`). The earlier frames that landed
+at 53 / 63 and 63 / 63 glyphs were the capture's late timing, not a dust
+regression.
 
 ### Reviewer findings
 

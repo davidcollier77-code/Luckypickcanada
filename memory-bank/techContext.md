@@ -37,7 +37,10 @@
 - `app/lib/lucky-meter/spark-writing-dust.js` is the pure description of the Spark's dust: the
   canvas-height size projection (`5.5` CSS px writing sprite, `2.5` px minimum core), the writing
   pose (lift, `1.74`× width, `0.85`× height, pen lean, `+0.55` intensity), the projected span and
-  the `2.8 s` hold.
+  the `2.8 s` hold. The scene's authored 38/18 count passes through the shared particle plan, so
+  the live field renders 46/32/10 motes on high/balanced/constrained. The true-midpoint capture
+  (glyph 32/63, field fully lifted) counted 30 of 32 visible sprites on desktop and 23 of 32 on
+  phone, each 5–6 CSS px with a peak warm delta above 136.
 - The settled meter wakes for the Spark's writing window: `LuckyMeterStage` passes `sparkWriting`
   and the writer's `writingProbe` ref, the scene keeps the field lifted through the hold and returns
   to `atRest` afterwards. The probe is read once per frame, never per glyph render, and the pen
