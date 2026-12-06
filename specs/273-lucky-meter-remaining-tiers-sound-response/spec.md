@@ -34,11 +34,11 @@ or CSS-fallback-only substitute is introduced.
 The high tier keeps Spec 272's exact tier scale and peak brightness: the scale
 is `1` there, so the cells, selected chamber, crystal, motes and rig reach the
 same peaks while a cue plays. A silent envelope now resolves to the authored
-value on every tier, so attaching the analyser never dims the resting meter.
-The revised below-peak mapping from the higher silence floors applies to the
-cells and crystal bindings only; it is not a blanket increase to every
-sound-reactive element. The Workbench tuning still scales the live preview, and
-the visitor route still passes no tuning and gets the identity response.
+value on every tier, so attaching the analyser never dims the resting meter;
+because the silence floor is now `1` rather than Spec 272's `0.72`/`0.82`, the
+positive response below each peak is lifted by the revised mapping. The
+Workbench tuning still scales the live preview, and the visitor route still
+passes no tuning and gets the identity response.
 
 ## Behaviour
 
@@ -79,5 +79,5 @@ the visitor route still passes no tuning and gets the identity response.
    constrained deviation is smaller than balanced; all are greater than zero.
 4. Disposal releases every binding exactly once on every tier.
 5. The high tier's scale and peak brightness are unchanged; silent frames keep
-   the authored value on every tier, and the revised below-peak mapping applies
-   to the cells and crystal bindings only. The Workbench preview is unchanged.
+   the authored value on every tier, its positive response below each peak
+   follows the revised silence mapping, and the Workbench preview is unchanged.

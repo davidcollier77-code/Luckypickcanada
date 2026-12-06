@@ -35,10 +35,5 @@ this branch's code instead of changing the merged Spec 272 artifacts.
   authored values exactly on all three tiers; positive sound still lifts them by the tier scale.
 - The production preview passes a real date when resolving its season, so the season label is
   no longer silently omitted.
-- The Creative Workbench audition timeout keeps its 12 s cap when Howler reports a zero or
-  unknown cue duration before loading, rather than collapsing to the 2 s floor and releasing
-  the preview while the cue may still be playing. A known positive duration uses `duration +
-  0.5 s`, capped at 12 s; the Workbench regression assertion pins the zero/unknown-duration
-  check and timeout expression.
 - The Amazon Q finding about sharing `surface.stage` between tier iterations is stale: the
   current test already rebuilds the stage inside the loop.

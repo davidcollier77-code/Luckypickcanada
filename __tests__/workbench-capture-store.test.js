@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The Workbench capture store is the only code in this task that deletes files,
@@ -105,12 +105,25 @@ describe('abandoned-session sweep', () => {
     const current = path.join(root, 'session-1-2026-12-03T00-00-00-000Z');
     const live = path.join(root, 'session-2-2026-12-03T00-00-00-000Z');
 
+    const livePid = 424242;
+    const originalKill = process.kill.bind(process);
+    const killSpy = vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+      if (pid === livePid && signal === 0) return true;
+      return originalKill(pid, signal);
+    });
+
     writeSession(dead, { pid: 999999, startedAt: new Date().toISOString() });
     writeSession(current, { pid: process.pid, startedAt: new Date().toISOString() });
-    writeSession(live, { pid: process.pid + 1, startedAt: new Date().toISOString() });
+    writeSession(live, { pid: livePid, startedAt: new Date().toISOString() });
 
-    const removed = sweepAbandonedSessions({ root });
+    let removed;
+    try {
+      removed = sweepAbandonedSessions({ root });
+    } finally {
+      killSpy.mockRestore();
+    }
 
+    expect(killSpy).toHaveBeenCalledWith(livePid, 0);
     expect(removed).toEqual([dead]);
     expect(fs.existsSync(dead)).toBe(false);
     expect(fs.existsSync(current)).toBe(true);
