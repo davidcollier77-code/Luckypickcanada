@@ -76,7 +76,7 @@ The existing `state.vesselFill` starts at zero at the landed beat and rises mono
 
 `app/lib/lucky-meter/instrument-prototype.js`:
 
-- Consume the exported `blendVesselColour`, `blendVesselIntensity` and `VESSEL_AUTHORED_LIGHTS` from `meter-scene.js`.
+- Consume the exported `blendVesselColour`, `blendVesselIntensity` and `VESSEL_AUTHORED_LIGHTS` (colour, intensity, distance, decay, placement and fill-follow) from `meter-scene.js`.
 - Capture the authored crystal, edge and light values at construction, then apply the fill blend in `applyFrame`.
 - The empty READY preview is authored-neutral; its filling preview uses the same gate as production.
 

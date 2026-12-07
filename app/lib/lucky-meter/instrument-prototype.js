@@ -1147,12 +1147,16 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   const liquidLight = new THREE.PointLight(
     VESSEL_AUTHORED_LIGHTS.liquid.color,
     VESSEL_AUTHORED_LIGHTS.liquid.intensity,
-    2.4,
-    2,
+    VESSEL_AUTHORED_LIGHTS.liquid.distance,
+    VESSEL_AUTHORED_LIGHTS.liquid.decay,
   );
   const authoredLiquidLight = liquidLight.color.clone();
   const authoredLiquidLightIntensity = liquidLight.intensity;
-  liquidLight.position.set(0, BOWL_LIQUID_FLOOR + 0.12, 0.16);
+  liquidLight.position.set(
+    VESSEL_AUTHORED_LIGHTS.liquid.offset.x,
+    BOWL_LIQUID_FLOOR + VESSEL_AUTHORED_LIGHTS.liquid.offset.y,
+    VESSEL_AUTHORED_LIGHTS.liquid.offset.z,
+  );
   bowlGroup.add(liquidLight);
 
   const bowlRimLight = constrained
@@ -1160,13 +1164,17 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     : new THREE.PointLight(
         VESSEL_AUTHORED_LIGHTS.rim.color,
         VESSEL_AUTHORED_LIGHTS.rim.intensity,
-        2.2,
-        2,
+        VESSEL_AUTHORED_LIGHTS.rim.distance,
+        VESSEL_AUTHORED_LIGHTS.rim.decay,
       );
   const authoredRimLight = bowlRimLight ? bowlRimLight.color.clone() : null;
   const authoredRimLightIntensity = bowlRimLight ? bowlRimLight.intensity : 0;
   if (bowlRimLight) {
-    bowlRimLight.position.set(-0.2, BOWL_HEIGHT - 0.02, 0.35);
+    bowlRimLight.position.set(
+      VESSEL_AUTHORED_LIGHTS.rim.offset.x,
+      BOWL_HEIGHT + VESSEL_AUTHORED_LIGHTS.rim.offset.y,
+      VESSEL_AUTHORED_LIGHTS.rim.offset.z,
+    );
     bowlGroup.add(bowlRimLight);
   }
 
@@ -1344,7 +1352,9 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     meniscus.scale.setScalar(0.78 + fill * 0.22);
     meniscusMaterial.opacity =
       fill > 0.02 ? VESSEL_COLOUR_TUNING.meniscus.opacity : 0;
-    liquidLight.position.y = BOWL_LIQUID_FLOOR + BOWL_LIQUID_HEIGHT * fill * 0.65;
+    liquidLight.position.y =
+      BOWL_LIQUID_FLOOR +
+      BOWL_LIQUID_HEIGHT * fill * VESSEL_AUTHORED_LIGHTS.liquid.fillFollow;
 
     const numberTop = numberCentre.y + 0.18;
     const numberBottom = numberCentre.y - 0.18;

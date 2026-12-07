@@ -103,13 +103,27 @@ import {
 import { normalizeTuning } from './sky-audio-scene.js';
 
 /**
- * The authored empty-vessel light values. The Creative Workbench replica
- * starts from the same pair, so an empty preview bowl is as neutral as the
- * visitor's bowl before its liquid arrives.
+ * The authored empty-vessel light definitions and placement tuning. The
+ * Creative Workbench replica starts from the same values, so an empty preview
+ * bowl is as neutral as the visitor's bowl before its liquid arrives and both
+ * scenes move their lights with the same fill.
  */
 export const VESSEL_AUTHORED_LIGHTS = Object.freeze({
-  liquid: Object.freeze({ color: 0xa65e3b, intensity: 0.2 }),
-  rim: Object.freeze({ color: 0xbfe8ff, intensity: 0.6 }),
+  liquid: Object.freeze({
+    color: 0xa65e3b,
+    intensity: 0.2,
+    distance: 2.4,
+    decay: 2,
+    offset: Object.freeze({ x: 0, y: 0.12, z: 0.16 }),
+    fillFollow: 0.65,
+  }),
+  rim: Object.freeze({
+    color: 0xbfe8ff,
+    intensity: 0.6,
+    distance: 2.2,
+    decay: 2,
+    offset: Object.freeze({ x: -0.2, y: -0.02, z: 0.35 }),
+  }),
 });
 
 /**
@@ -2704,24 +2718,32 @@ export async function createLuckyMeterScene({
   const liquidLight = new THREE.PointLight(
     VESSEL_AUTHORED_LIGHTS.liquid.color,
     VESSEL_AUTHORED_LIGHTS.liquid.intensity,
-    2.4,
-    2,
+    VESSEL_AUTHORED_LIGHTS.liquid.distance,
+    VESSEL_AUTHORED_LIGHTS.liquid.decay,
   );
   liquidLight.name = 'bowl-liquid-light';
-  liquidLight.position.set(0, BOWL_LIQUID_BASE + 0.12, 0.16);
+  liquidLight.position.set(
+    VESSEL_AUTHORED_LIGHTS.liquid.offset.x,
+    BOWL_LIQUID_BASE + VESSEL_AUTHORED_LIGHTS.liquid.offset.y,
+    VESSEL_AUTHORED_LIGHTS.liquid.offset.z,
+  );
   bowlGroup.add(liquidLight);
 
   const bowlRimLight = constrained
     ? null
-    : new THREE.PointLight(
-        VESSEL_AUTHORED_LIGHTS.rim.color,
-        VESSEL_AUTHORED_LIGHTS.rim.intensity,
-        2.2,
-        2,
-      );
+          : new THREE.PointLight(
+          VESSEL_AUTHORED_LIGHTS.rim.color,
+          VESSEL_AUTHORED_LIGHTS.rim.intensity,
+          VESSEL_AUTHORED_LIGHTS.rim.distance,
+          VESSEL_AUTHORED_LIGHTS.rim.decay,
+        );
   if (bowlRimLight) {
     bowlRimLight.name = 'vessel-rim-light';
-    bowlRimLight.position.set(-0.2, METER_LAYOUT.vessel.height - 0.02, 0.35);
+    bowlRimLight.position.set(
+      VESSEL_AUTHORED_LIGHTS.rim.offset.x,
+      METER_LAYOUT.vessel.height + VESSEL_AUTHORED_LIGHTS.rim.offset.y,
+      VESSEL_AUTHORED_LIGHTS.rim.offset.z,
+    );
     bowlGroup.add(bowlRimLight);
   }
 
@@ -4083,7 +4105,9 @@ export async function createLuckyMeterScene({
       liquidLight.color.copy(authoredVessel.liquidLight);
       liquidLight.intensity = authoredVessel.liquidLightIntensity;
     }
-    liquidLight.position.y = BOWL_LIQUID_BASE + (liquidLevel - BOWL_LIQUID_BASE) * 0.65;
+    liquidLight.position.y =
+      BOWL_LIQUID_BASE +
+      (liquidLevel - BOWL_LIQUID_BASE) * VESSEL_AUTHORED_LIGHTS.liquid.fillFollow;
     // The crystal is a tinted lens in front of the liquid. As the bowl fills,
     // its ambient tint blends from the authored empty finish to the reading's
     // hue, so the glass cannot announce the result before the liquid arrives.

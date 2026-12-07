@@ -53,7 +53,7 @@ As a visitor, I want the empty receiving bowl to remain its authored neutral cry
 - **FR-005**: The selected-hue offsets, opacities and intensities in `VESSEL_COLOUR_TUNING` MUST remain the one production tuning source.
 - **FR-006**: The existing wheel, number selection, storyboard timings, audio, reduced motion, historical readings, midnight reset, rendering tiers and CSS fallback MUST remain unchanged.
 - **FR-007**: A regression test MUST cover the zero-fill neutral state with a selected colour present.
-- **FR-008**: The Creative Workbench instrument preview MUST use the same exported blend helpers and authored light values, so its empty bowl is authored-neutral and its fill follows the production gate instead of a private blend.
+- **FR-008**: The Creative Workbench instrument preview MUST use the same exported blend helpers and authored light definitions (colour, intensity, distance, decay, placement and fill-follow), so its empty bowl is authored-neutral and its fill follows the production gate instead of a private blend.
 
 ### Key Entities
 
