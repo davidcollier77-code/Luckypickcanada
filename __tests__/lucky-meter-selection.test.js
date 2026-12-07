@@ -327,10 +327,10 @@ describe('Lucky Colour selection', () => {
     const seen = new Set();
     const palette = getPaletteForSeasonKey('winter');
     for (let index = 0; index < 3000; index += 1) {
-      seen.add(pickColour(['winter-berry', 'winter-wool-red'], random, palette).id);
+      seen.add(pickColour(['winter-evergreen', 'winter-ruby-red'], random, palette).id);
     }
-    expect(seen.has('winter-berry')).toBe(false);
-    expect(seen.has('winter-wool-red')).toBe(true);
+    expect(seen.has('winter-evergreen')).toBe(false);
+    expect(seen.has('winter-ruby-red')).toBe(true);
     expect(seen.size).toBe(11);
   });
 
@@ -340,7 +340,8 @@ describe('Lucky Colour selection', () => {
     expect(spring.season).toBe('spring');
     expect(winter.season).toBe('winter');
     expect(spring.colour.id).toBe(getPaletteForSeasonKey('spring')[0].id);
-    expect(winter.colour.id).toBe(getPaletteForSeasonKey('winter')[0].id);
+    expect(winter.colour.id).toBe('winter-evergreen');
+    expect(winter.colour.hex).toBe('#145A32');
     expect(spring.colour.hex).not.toBe(winter.colour.hex);
   });
 });
@@ -417,9 +418,9 @@ describe('complete daily result', () => {
   });
 
   it('marks light colours from the shared palette rather than hard-coded ids', () => {
-    const snow = createDailyResult({ dateKey: '2027-01-10', random: () => 0 });
-    expect(snow.colour.id).toBe('winter-snowfall');
-    expect(snow.colour.light).toBe(true);
+    const silverFrost = createDailyResult({ dateKey: '2027-01-10', random: () => 0.99 });
+    expect(silverFrost.colour.id).toBe('winter-silver-frost');
+    expect(silverFrost.colour.light).toBe(true);
 
     const mapleRed = createDailyResult({ dateKey, random: () => 0 });
     expect(mapleRed.colour.id).toBe('maple-red');
@@ -507,6 +508,63 @@ describe('saved result validation and lucky-number migration', () => {
   it('preserves an existing lucky number even when the definition changed', () => {
     const saved = legacyResult({ luckyNumber: 7 });
     expect(validateDailyResult(saved, dateKey, () => 0.9).luckyNumber).toBe(7);
+  });
+
+  it('keeps a retired winter result exactly as it was stored', () => {
+    const winterDate = '2027-01-10';
+    const saved = legacyResult({
+      dateKey: winterDate,
+      colour: {
+        id: 'winter-snowfall',
+        name: 'Snowfall',
+        hex: '#F4F7FA',
+        light: true,
+        texture: { finish: 'frost', grain: 0.2, sheen: 0.4, highlight: 0.34 },
+      },
+    });
+    const normalized = validateDailyResult(saved, winterDate, () => 0.5);
+    expect(normalized).not.toBeNull();
+    expect(normalized.season).toBe('winter');
+    expect(normalized.colour).toEqual({
+      id: 'winter-snowfall',
+      name: 'Snowfall',
+      hex: '#F4F7FA',
+      light: true,
+      texture: { finish: 'frost', grain: 0.2, sheen: 0.4, highlight: 0.34 },
+    });
+  });
+
+  it('does not rewrite a retained winter id to its new palette value', () => {
+    const winterDate = '2027-01-10';
+    const saved = legacyResult({
+      dateKey: winterDate,
+      colour: {
+        id: 'winter-evergreen',
+        name: 'Evergreen',
+        hex: '#2C4A3B',
+        light: false,
+        texture: { finish: 'matte', grain: 0.16, sheen: 0.12, highlight: 0.16 },
+      },
+    });
+    const normalized = validateDailyResult(saved, winterDate, () => 0.5);
+    expect(normalized.colour.id).toBe('winter-evergreen');
+    expect(normalized.colour.hex).toBe('#2C4A3B');
+    expect(normalized.colour.hex).not.toBe(getPaletteForSeasonKey('winter')[0].hex);
+  });
+
+  it('accepts a retired winter id with missing optional fields from its old record', () => {
+    const winterDate = '2027-01-10';
+    const saved = legacyResult({
+      dateKey: winterDate,
+      colour: { id: 'winter-aurora-green' },
+    });
+    const normalized = validateDailyResult(saved, winterDate, () => 0.5);
+    expect(normalized.colour).toMatchObject({
+      id: 'winter-aurora-green',
+      name: 'Aurora Green',
+      hex: '#4E9E7E',
+    });
+    expect(normalized.colour.hex).not.toBe('#176B45');
   });
 
   it('rejects invalid persisted results instead of rendering partial data', () => {

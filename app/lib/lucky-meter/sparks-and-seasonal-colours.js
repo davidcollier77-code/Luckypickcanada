@@ -92,7 +92,8 @@ function colour(id, name, hex, finish, { light = false } = {}) {
 
 /* ── The four Canadian palettes ────────────────────────────────────────────
    Twelve named colours each. The autumn values are the owner's exact list and
-   must not be adjusted. */
+   must not be adjusted. The winter list was replaced by explicit owner
+   authorization (Spec 279); spring and summer remain unchanged. */
 
 const SPRING_COLOURS = Object.freeze([
   colour('spring-cherry-blossom', 'Cherry Blossom', '#E9A6B8', 'petal', { light: true }),
@@ -140,6 +141,31 @@ const AUTUMN_COLOURS = Object.freeze([
 ]);
 
 const WINTER_COLOURS = Object.freeze([
+  colour('winter-evergreen', 'Evergreen', '#145A32', 'matte'),
+  colour('winter-ruby-red', 'Ruby Red', '#B5122B', 'gloss'),
+  colour('winter-sapphire', 'Sapphire', '#174A8B', 'satin'),
+  colour('winter-amethyst', 'Amethyst', '#633A7D', 'gloss'),
+  colour('winter-champagne-gold', 'Champagne Gold', '#C6A15B', 'satin'),
+  colour('winter-cranberry', 'Cranberry', '#7A1732', 'satin'),
+  colour('winter-pine-green', 'Pine Green', '#176B45', 'matte'),
+  colour('winter-burgundy', 'Burgundy', '#681C35', 'satin'),
+  colour('winter-midnight-blue', 'Midnight Blue', '#172B55', 'satin'),
+  colour('winter-teal', 'Teal', '#087E83', 'gloss'),
+  colour('winter-copper', 'Copper', '#A6532A', 'gloss'),
+  colour('winter-silver-frost', 'Silver Frost', '#AAB7C4', 'frost', { light: true }),
+]);
+
+/**
+ * The winter palette that preceded the owner's permanent 2026 replacement.
+ *
+ * These records are not seasonal choices and are never drawn again. They exist
+ * so a saved reading from an earlier winter keeps the exact name and HEX it
+ * stored, and so an older payload that omitted a field still has a canonical
+ * fallback instead of being rejected. Two ids (`winter-evergreen` and
+ * `winter-cranberry`) were retained by the new palette; stored values remain
+ * authoritative for those ids too.
+ */
+export const RETIRED_WINTER_COLOURS = Object.freeze([
   colour('winter-snowfall', 'Snowfall', '#F4F7FA', 'frost', { light: true }),
   colour('winter-glacier-white', 'Glacier White', '#E6EEF3', 'frost', { light: true }),
   colour('winter-frost-blue', 'Frost Blue', '#BFD8E8', 'frost', { light: true }),
@@ -153,6 +179,11 @@ const WINTER_COLOURS = Object.freeze([
   colour('winter-cranberry', 'Cranberry', '#7E2836', 'satin'),
   colour('winter-wool-red', 'Wool Red', '#B4463F', 'matte'),
 ]);
+
+export const RETIRED_COLOURS_BY_ID = new Map(
+  RETIRED_WINTER_COLOURS.map((colour) => [colour.id, colour]),
+);
+const RETIRED_COLOUR_ID_SET = new Set(RETIRED_COLOURS_BY_ID.keys());
 
 /**
  * @typedef {Object} SeasonalColourRecord
@@ -183,7 +214,7 @@ export const SEASONS = Object.freeze([
     key: 'winter',
     name: 'Winter',
     label: 'Dec 1 – Feb 28/29',
-    accent: '#8FBFD9',
+    accent: '#174A8B',
     startMonth: 12,
     startDay: 1,
     endMonth: 2,
@@ -264,9 +295,12 @@ export const LEGACY_COLOUR_IDS = Object.freeze([
 
 const LEGACY_COLOUR_ID_SET = new Set(LEGACY_COLOUR_IDS);
 
-/** True for any seasonal or preserved legacy colour id. */
+/** True for any seasonal, retired winter or preserved legacy colour id. */
 export function isKnownColourId(id) {
-  return typeof id === 'string' && (COLOURS_BY_ID.has(id) || LEGACY_COLOUR_ID_SET.has(id));
+  return (
+    typeof id === 'string' &&
+    (COLOURS_BY_ID.has(id) || RETIRED_COLOUR_ID_SET.has(id) || LEGACY_COLOUR_ID_SET.has(id))
+  );
 }
 
 function ordinal(month, day) {
@@ -320,6 +354,31 @@ export function getSeasonForDate(date, ranges = SEASON_DATE_RANGES) {
 export function getPaletteForSeasonKey(key) {
   const season = SEASONS_BY_KEY.get(key);
   return season ? season.colours : [];
+}
+
+/**
+ * Resolves the display palette for an already-stored colour.
+ *
+ * A new reading uses the active season's palette. A reading whose exact id and
+ * HEX match a retired winter record uses that retired twelve-colour palette so
+ * the stored colour still occupies the chamber it occupied when it was drawn.
+ * The retired palette is display-only: it is never selectable, never merged
+ * into the active palette and never used for a new draw. The HEX check is what
+ * distinguishes an old `winter-evergreen` (#2C4A3B) from the new one (#145A32)
+ * after those two ids were deliberately retained.
+ *
+ * @param {{id?: string, hex?: string} | string | null | undefined} colour
+ * @param {ReadonlyArray<object>} [palette] The active palette fallback.
+ * @returns {ReadonlyArray<object>}
+ */
+export function getPaletteForStoredColour(colour, palette = []) {
+  const id = typeof colour === 'string' ? colour : colour?.id;
+  const hex = typeof colour === 'object' && colour ? colour.hex : null;
+  const retired = typeof id === 'string' ? RETIRED_COLOURS_BY_ID.get(id) : null;
+  if (retired && (!hex || String(hex).trim().toUpperCase() === retired.hex.toUpperCase())) {
+    return RETIRED_WINTER_COLOURS;
+  }
+  return Array.isArray(palette) ? palette : [];
 }
 
 /** The twelve colours active on a local date. */

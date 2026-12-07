@@ -3,8 +3,11 @@ import { getPaletteForSeasonKey } from '../../app/lib/lucky-meter/sparks-and-sea
 import {
   CELEBRATION_AUDIO,
   OPENING_AUDIO,
+  SEASON_DATES,
+  buildState,
   pinNoon,
   readStoredResult,
+  seed,
   settledAngle,
   startReveal,
   waitForStart,
@@ -258,6 +261,78 @@ test.describe('Daily Resonance activation-gated audio', () => {
         { timeout: 15_000 },
       )
       .toBe(CELEBRATION_AUDIO.length);
+  });
+});
+
+test.describe('Daily Resonance permanent winter palette', () => {
+  test('lands the approved winter colours and paints the selected Evergreen chip', async ({
+    page,
+  }) => {
+    test.slow();
+    const dateKey = '2027-01-15';
+    const winter = getPaletteForSeasonKey('winter');
+    expect(winter.map(({ name, hex }) => [name, hex])).toEqual([
+      ['Evergreen', '#145A32'],
+      ['Ruby Red', '#B5122B'],
+      ['Sapphire', '#174A8B'],
+      ['Amethyst', '#633A7D'],
+      ['Champagne Gold', '#C6A15B'],
+      ['Cranberry', '#7A1732'],
+      ['Pine Green', '#176B45'],
+      ['Burgundy', '#681C35'],
+      ['Midnight Blue', '#172B55'],
+      ['Teal', '#087E83'],
+      ['Copper', '#A6532A'],
+      ['Silver Frost', '#AAB7C4'],
+    ]);
+
+    // The stored reading and the page clock agree on a winter day, so the
+    // chamber ring, the plaque and the scene all resolve the same palette.
+    await page.clock.setFixedTime(new Date(SEASON_DATES.winter));
+    await seed(
+      page,
+      buildState({
+        tierId: 'high',
+        season: 'winter',
+        colour: winter[0],
+        dateKey,
+        started: true,
+      }),
+    );
+
+    const ring = page.getByTestId('lucky-meter-ring');
+    await expect(ring).toHaveAttribute('data-chamber-count', '12', { timeout: 30_000 });
+    await expect(ring).toHaveAttribute('data-colour-id', 'winter-evergreen', {
+      timeout: 30_000,
+    });
+    await expect(ring).toHaveAttribute(
+      'data-chamber-ids',
+      winter.map((colour) => colour.id).join(' '),
+      { timeout: 30_000 },
+    );
+
+    const panel = page.getByTestId('lucky-colour-panel');
+    await expect(panel).toHaveAttribute('data-vessel-fill', '1.000', { timeout: 30_000 });
+    await expect(panel).toContainText('Evergreen');
+    await expect(panel.locator('[data-colour-name]')).toHaveAttribute(
+      'data-colour-name',
+      'Evergreen',
+    );
+    // The stored HEX is diagnostic and is never printed; the chip is the one
+    // visible representation of the selected colour.
+    await expect(panel).not.toContainText('#145A32');
+    await expect(page.getByTestId('lucky-colour-chip')).toHaveCSS(
+      'background-color',
+      'rgb(20, 90, 50)',
+    );
+
+    const stored = await readStoredResult(page);
+    expect(stored.result.season).toBe('winter');
+    expect(stored.result.colour).toMatchObject({
+      id: 'winter-evergreen',
+      name: 'Evergreen',
+      hex: '#145A32',
+    });
   });
 });
 

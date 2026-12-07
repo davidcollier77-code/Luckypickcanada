@@ -98,6 +98,39 @@ buffer. A zero-sized canvas returns the
 caller to the viewport path, and the cap is fixed when the scene is created: a later resize
 re-measures the drawing buffer without re-resolving the tier.
 
+### Seasonal liquid hue contract (spec 279)
+
+`createLuckyMeterScene` receives the stored reading as `state.colour`. That colour is the one source
+for the pour's visible hue; no material may keep a fixed competing cast once a reading exists.
+
+- The liquid body, surface disc, meniscus, sheen, stream, stream glow, droplet, splash, spout channel
+  and `bowl-liquid-light` all copy `state.colour`, with only bounded saturation and lightness
+  adjustments.
+- The receiving crystal is a lens in front of the liquid, not a separate cool filter. The bowl
+  shader's `uTint` and `uTintDeep`, the polished rim's tints, `vessel-glass-rim` and the high-tier
+  `vessel-rim-light` follow the selected hue as well. Before Spec 279 these kept `#DFFCFF`,
+  `#9FC6FF` and `#BFE8FF`, which made every reading look aqua regardless of the selected colour.
+- Three.js stores these colour components linearly. A dark hue such as Evergreen has a linear HSL
+  lightness near `0.05`, so a negative lightness offset clamps it to black. Deep crystal tints are
+  therefore darkened multiplicatively (`.multiplyScalar`), which preserves the hue. Surface and
+  meniscus lightness lifts are small, and additive sheen opacity is lowered, so a highlight can
+  brighten the liquid without replacing its colour.
+- Before a reading is applied, the bowl keeps its authored cool crystal finish. The first selection
+  switches the whole vessel to the reading's hue. Geometry, render order, material count, light
+  count and draw passes are unchanged; this is a uniform/colour update only.
+- A historical reading is resolved through `getPaletteForStoredColour`. An exact id + HEX match with
+  a retired winter record renders the retired twelve-colour palette read-only for that reading, so
+  its stored colour remains in its original chamber. The active palette is still the new twelve
+  winter colours; retired records are never selectable or merged into it.
+
+The A17 performance decision is still gated. The approved measurement plan (revision 6) requires
+physical SM-A176W frame-time, p95, long-frame ratio, thermal, first-composite and Samsung Internet
+evidence before a runtime resolution governor or MSAA change. No such evidence exists in this
+environment, and SwiftShader/emulated Chromium results do not represent Mali-G68 performance. The
+production meter exposes only `data-meter-renderer`, `data-chamber-count` and `data-chamber-ids`;
+`getPerformanceDiagnostics()` remains a development Workbench surface. No governor or MSAA code was
+added. See `specs/279-winter-palette-liquid-hue/evidence.md` for the exact remaining evidence.
+
 ## Renderer inventory
 
 | Surface | Layer | Fallback behaviour |

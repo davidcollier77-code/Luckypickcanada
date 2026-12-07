@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { getPaletteForSeasonKey } from '../../app/lib/lucky-meter/sparks-and-seasonal-colours';
+import {
+  RETIRED_WINTER_COLOURS,
+  getPaletteForSeasonKey,
+} from '../../app/lib/lucky-meter/sparks-and-seasonal-colours';
+import { colourPointerRotation } from '../../app/lib/lucky-meter/reveal';
 import {
   SEASONS,
   SEASON_DATES,
@@ -182,6 +186,56 @@ test.describe('Daily Resonance seasonal palettes', () => {
       );
     });
   }
+
+  test('keeps a retired winter reading on its original wheel and chamber', async ({ page }) => {
+    test.slow();
+    const dateKey = '2027-01-15';
+    const winter = getPaletteForSeasonKey('winter');
+    const oldAurora = RETIRED_WINTER_COLOURS[5];
+    await page.clock.setFixedTime(new Date('2027-01-15T12:00:00'));
+    await seed(
+      page,
+      buildState({
+        tierId: 'medium',
+        season: 'winter',
+        colour: oldAurora,
+        dateKey,
+        started: true,
+      }),
+    );
+
+    const ring = page.getByTestId('lucky-meter-ring');
+    await expect(ring).toHaveAttribute(
+      'data-chamber-ids',
+      RETIRED_WINTER_COLOURS.map((colour) => colour.id).join(' '),
+      { timeout: 30_000 },
+    );
+    await expect(ring).toHaveAttribute('data-colour-id', oldAurora.id, {
+      timeout: 30_000,
+    });
+    await expect(ring).toHaveAttribute(
+      'data-wheel-angle',
+      colourPointerRotation(oldAurora.id, RETIRED_WINTER_COLOURS).toFixed(2),
+      { timeout: 30_000 },
+    );
+
+    const panel = page.getByTestId('lucky-colour-panel');
+    await expect(panel).toContainText('Aurora Green', { timeout: 30_000 });
+    await expect(panel).not.toContainText('#4E9E7E');
+    await expect(page.getByTestId('lucky-colour-chip')).toHaveCSS(
+      'background-color',
+      'rgb(78, 158, 126)',
+    );
+
+    const stored = await readStoredResult(page);
+    expect(stored.result.colour).toMatchObject({
+      id: 'winter-aurora-green',
+      name: 'Aurora Green',
+      hex: '#4E9E7E',
+    });
+    // The active season is still winter; only the historical display is retired.
+    expect(winter.some((colour) => colour.id === oldAurora.id)).toBe(false);
+  });
 
   test('keeps a legacy stored colour intact instead of rerolling it', async ({ page }) => {
     test.slow();

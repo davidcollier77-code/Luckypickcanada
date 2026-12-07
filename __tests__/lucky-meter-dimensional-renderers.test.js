@@ -688,6 +688,109 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     expect(liquidLight).toBeDefined();
     expect(liquidLight.color.getHex()).toBe(new THREE.Color(target.hex).getHex());
   });
+
+  it('carries every winter hue through the pour and crystal at both extreme tiers', async () => {
+    const winter = getPaletteForSeasonKey('winter');
+    const hueDistance = (a, b) => {
+      const distance = Math.abs(a - b) % 1;
+      return Math.min(distance, 1 - distance);
+    };
+
+    for (const tier of ['high', 'constrained']) {
+      // Rebuild the stage at the requested tier. The scene reads the stage's
+      // quality for crystal detail and light budget, exactly as production does.
+      surface.stage = makeStage();
+      surface.stage.quality = { ...surface.stage.quality, tier };
+      surface.stage.budget = {
+        ...surface.stage.budget,
+        maxLights: tier === 'high' ? 4 : 1,
+      };
+      const scene = await createScene();
+
+      for (let index = 0; index < winter.length; index += 1) {
+        const target = winter[index];
+        scene.setState({
+          palette: winter,
+          colour: target.hex,
+          colourIndex: index,
+          phase: 'pouring',
+          pour: 0.8,
+          vesselFill: 0.5,
+          drain: 0.5,
+          choreography: { pourGlow: 1, bowl: 1 },
+          reducedMotion: true,
+        });
+        callbacks.onFrame({ elapsed: 0.016 });
+
+        const expected = new THREE.Color(target.hex).getHSL({ h: 0, s: 0, l: 0 });
+        const sceneObjects = surface.stage.scene;
+        const actual = [
+          ['liquid body', sceneObjects.getObjectByName('vessel-liquid').material.uniforms.uColor.value],
+          [
+            'liquid surface',
+            sceneObjects.getObjectByName('vessel-liquid-surface').material.color,
+          ],
+          [
+            'liquid meniscus',
+            sceneObjects.getObjectByName('vessel-liquid-meniscus').material.color,
+          ],
+          ['liquid sheen', sceneObjects.getObjectByName('vessel-liquid-sheen').material.color],
+          ['stream', sceneObjects.getObjectByName('vessel-stream').material.color],
+          [
+            'stream glow',
+            sceneObjects.getObjectByName('vessel-stream-glow').material.color,
+          ],
+          ['droplet', sceneObjects.getObjectByName('vessel-droplet').material.color],
+          ['splash', sceneObjects.getObjectByName('vessel-splash').material.color],
+          [
+            'spout channel',
+            sceneObjects.getObjectByName('spout-channel').material.color,
+          ],
+          [
+            'crystal tint',
+            sceneObjects.getObjectByName('vessel-glass').material.uniforms.uTint.value,
+          ],
+          [
+            'crystal deep tint',
+            sceneObjects.getObjectByName('vessel-glass').material.uniforms.uTintDeep.value,
+          ],
+          [
+            'crystal rim tint',
+            sceneObjects.getObjectByName('vessel-rim').material.uniforms.uTint.value,
+          ],
+          [
+            'crystal rim edge',
+            sceneObjects.getObjectByName('vessel-glass-rim').material.color,
+          ],
+          ['liquid light', sceneObjects.getObjectByName('bowl-liquid-light').color],
+        ];
+        if (tier === 'high') {
+          actual.push([
+            'crystal rim light',
+            sceneObjects.getObjectByName('vessel-rim-light').color,
+          ]);
+        }
+
+        for (const [label, colour] of actual) {
+          const actualHsl = colour.getHSL({ h: 0, s: 0, l: 0 });
+          expect(
+            hueDistance(actualHsl.h, expected.h),
+            `${tier} ${target.name} ${label}`,
+          ).toBeLessThan(0.021);
+        }
+
+        // The old fixed ice tints and rim light must no longer survive a reading.
+        const glass = sceneObjects.getObjectByName('vessel-glass').material;
+        expect(glass.uniforms.uTint.value.getHex()).not.toBe(0xdffcff);
+        expect(glass.uniforms.uTintDeep.value.getHex()).not.toBe(0x9fc6ff);
+        if (tier === 'high') {
+          expect(
+            sceneObjects.getObjectByName('vessel-rim-light').color.getHex(),
+          ).not.toBe(0xbfe8ff);
+        }
+      }
+    }
+  });
 });
 
 /**
