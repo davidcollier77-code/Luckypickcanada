@@ -1,7 +1,8 @@
 # Spec 277 — verification evidence
 
-Date: 2026-12-06. Branch `freebuff/ed32cd41a1036d4c2ff98f46` from `main` at `e49479a`.
-Reviewed head: `8cae72e`; the follow-up review repair and full-app captures are recorded below.
+Date: 2026-12-06; updated 2026-12-07 for the pre-Start front-enamel captures and the
+ear-clipped cap check. Branch `freebuff/ed32cd41a1036d4c2ff98f46` from `main` at `e49479a`.
+Reviewed head: `8cae72e`; the follow-up review repair, restored-state captures and pre-Start front-enamel captures are recorded below. Current capture head: `7971f90`.
 
 ## What was verified
 
@@ -88,11 +89,11 @@ now strictly opt-in. The default ornament keeps its 22-triangle fan (352 triangl
 with one centre vertex per face), and a regression test asserts those two centre vertices; the
 medallion still opts into the concave ear-clipped cap.
 
-## Post-review full-app captures
+## Restored-state full-app captures
 
-The production build from the review head plus the default-fan repair was served with `next start`
-and captured through the repository Playwright project at 390×844 and 1440×900. Both pages
-restored a completed reading, both reported `data-meter-renderer="three"` and
+The production build from the review head plus the default-fan repair was served from the Next
+standalone output and captured through the repository Playwright project at 390×844 and 1440×900.
+Both pages restored a completed reading, both reported `data-meter-renderer="three"` and
 `data-medallion="three"`, and both had `data-number-landing="false"` with computed
 `animation-name: none` on the DOM value — the restored-reading landing gate. The captures show
 the full composition and the medallion's open upper V notch; the upper veins are partly covered
@@ -102,9 +103,37 @@ close-up.
 - [390×844](evidence/lucky-meter-390x844.png)
 - [1440×900](evidence/lucky-meter-1440x900.png)
 
-These two images are the only committed captures for Spec 277. They total 2.0 MiB, are cited by
-this record, and replace the temporary `/tmp` review captures for the two requested viewports;
-the earlier `/tmp` files are not repository assets. No repeated intermediate frames are committed.
+## Pre-Start front-enamel captures
+
+The front enamel exists only while the medallion is closed. The production build was captured
+through the repository Playwright project at 390×844 and 1440×900, before Start was clicked. Both
+pages report `data-phase="idle"`, `data-leaf-exit="0.00"`, `data-meter-renderer="three"`,
+`data-medallion="three"` and `startReady="true"` with the Start control at opacity 1;
+`scrollWidth` equals the viewport. There is no number panel in this state, so the landing gate
+does not apply. The red enamel, gold rim and shortened upper veins read at full resolution; the
+1440×900 frame is the clearer vein view.
+
+- [390×844](evidence/lucky-meter-front-enamel-390x844.png) — 419,473 bytes
+- [1440×900](evidence/lucky-meter-front-enamel-1440x900.png) — 1,601,257 bytes
+
+These four committed captures total 4,109,277 bytes (3.92 MiB); the earlier `/tmp` review
+frames are not repository assets and no repeated intermediate frames are committed.
+
+The literal `data-arrival="true"` window could not contain the Three.js front face on this
+software-WebGL host: the renderer became ready after the 5.3 s arrival clock, including on a warm
+reload. The committed state is therefore the pre-Start welcome, immediately before `handleReveal`,
+which is the reachable production state with the same front enamel. It is not a substitute for
+the restored-state captures above.
+
+## Ear-clipped cap check
+
+The ear-clipped blade and enamel caps were rendered in isolation from oblique and side views and
+measured from the current geometry. The blade's front cap has a height range of 0.060–0.103; its
+central cap triangles span 0.070–0.098. The side profile curves rather than presenting one plane,
+and both the blade and enamel read as domed rather than flat. Ear clipping produces broad
+triangular facets across the face, so the read is faceted rather than the smoother fanned dome;
+that is a triangulation trade-off, not a flat cap. The diagnostic harness and images were
+temporary `/tmp` review files and are not committed.
 
 ## Limitations
 
@@ -112,8 +141,13 @@ the earlier `/tmp` files are not repository assets. No repeated intermediate fra
   iOS Safari. Frame-rate performance on low-end phones was not measured; the
   change adds two ribbon draw calls, one small plane and one texture to the
   existing scene and does not add a dependency or a second renderer.
-- The two post-review captures are committed under this feature's `evidence/`
+- The four post-review captures are committed under this feature's `evidence/`
   directory and cited above. Other screenshots from this run remain temporary
   `/tmp` review files and are not repository assets.
+- The front-enamel captures are the pre-Start welcome, not a literal
+  `data-arrival="true"` frame. The Three.js renderer did not become ready until
+  after the 5.3 s arrival window on this host; the welcome shows the same closed
+  front face and no reading has started. This is a capture-state limitation, not
+  a product-state change.
 - The slowed-clock pass is a capture technique for the transfer only. The
   introduction and the layout measurements ran at the page's normal clock.

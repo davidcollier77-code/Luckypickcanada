@@ -26,6 +26,11 @@
   `buildMapleLeafGeometry` with an optional outline. `clipCap` is opt-in and only the flag
   medallion (blade and enamel) requests the concave ear-clipped plateau; the pointer leaf and the
   falling leaves keep the default silhouette and its original fanned cap relief.
+- Ear clipping removes the plateau's fan centre, but the cap remains domed: the blade's front cap
+  has a Z range of 0.060–0.103 and its central cap triangles span 0.070–0.098, and the side
+  profile curves. The ear-clipped face reads as a faceted dome, not a flat plate; do not treat a
+  missing centre vertex as evidence of flatness, and do not reintroduce an origin fan without
+  checking for triangles outside the concave notches.
 - `app/lib/lucky-meter/number-token.js` owns the token's plate/numeral budget and the flight
   presence curve. The numeral plane's Z is derived from `depth + bevel`, because an extruded bevel
   extends beyond `depth`; placing the glyph inside that range hides it in opaque gold.

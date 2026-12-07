@@ -1,6 +1,6 @@
 # Active Context — The Lucky Meter arrives as one instrument (Spec 277)
 
-**Updated:** 2026-12-06
+**Updated:** 2026-12-07
 **Base:** `main` at `e49479ad7a0c29bf3d575365566557e1451f6e6f`, the squash merge of PR #2132
 (Spec 276).
 **Task branch:** `freebuff/ed32cd41a1036d4c2ff98f46`
@@ -57,6 +57,16 @@ was added.
   post-review production build was captured again at 390×844 and 1440×900: both pages used the
   Three.js medallion and restored at `data-number-landing="false"`; the captures are committed
   under `specs/277-lucky-meter-visual-refinement/evidence/`.
+- The pre-Start front-enamel state was captured at 390×844 and 1440×900 with the Start control
+  visible: `data-phase="idle"`, `data-leaf-exit="0.00"`, both renderers `three`, and no
+  horizontal overflow. The red enamel and shortened upper veins read at full resolution. The
+  literal `data-arrival="true"` window could not contain the Three.js face on this software host
+  because renderer initialization completed after the 5.3 s arrival clock, including on a warm
+  reload; the pre-Start welcome is the reachable production front state and is recorded as such.
+- The ear-clipped blade and enamel caps were checked in isolation from oblique and side views and
+  measured: the blade's front cap spans 0.060–0.103 in Z, with central cap triangles at
+  0.070–0.098. The side profile curves and the cap reads domed rather than flat; the ear-clipped
+  triangulation is visibly faceted compared with the smoother fanned default.
 - Limitation: the original six-viewport Playwright pass and the slowed-clock transfer captures were
   taken before the review fixes. The post-review full-app captures cover 390×844 and 1440×900 only;
   the other four viewports were not re-run. Verification used software WebGL in headless Chromium,
@@ -66,8 +76,8 @@ was added.
 
 - The PR is regular, non-draft, open and unmerged for the owner. The six-category report and the
   PR-triggered workflows are for the owner to observe; no automated result is claimed locally.
-- The two post-review captures are committed under
-  `specs/277-lucky-meter-visual-refinement/evidence/`; other screenshots from this run remain
+- The four post-review captures (two restored-state and two pre-Start front-enamel) are committed
+  under `specs/277-lucky-meter-visual-refinement/evidence/`; other screenshots from this run remain
   temporary `/tmp` review files, not repository assets. The evidence record is
   `specs/277-lucky-meter-visual-refinement/evidence.md`.
 
