@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-07
 
-**Status**: Implemented and verified; PR handoff pending
+**Status**: Implemented, verified and handed off in [PR #2136](https://github.com/davidcollier77-code/Luckypickcanada/pull/2136) (open, unmerged).
 
 **Input**: Owner instruction to implement the smallest correction for the Lucky Meter's receiving bowl: keep it authored-neutral until liquid begins, then blend it to the selected result colour with the existing vessel-fill progress. The selected result must remain available early for the wheel, a zero-fill regression test is required, and the work must be delivered as a PR.
 
@@ -31,6 +31,7 @@ As a visitor, I want the empty receiving bowl to remain its authored neutral cry
 3. **Given** a full vessel, **When** the scene updates, **Then** those values equal the selected-hue finish and the liquid retains the selected hue.
 4. **Given** reduced motion, **When** the completed reading is composed, **Then** the filled bowl shows the selected hue.
 5. **Given** the reading is cleared at local midnight, **When** the empty READY bowl is shown, **Then** it returns to the authored finish.
+6. **Given** the Creative Workbench instrument preview, **When** it starts at READY and fills, **Then** its bowl is authored-neutral at zero fill and follows the same fill gate as production.
 
 ### Edge Cases
 
@@ -52,6 +53,7 @@ As a visitor, I want the empty receiving bowl to remain its authored neutral cry
 - **FR-005**: The selected-hue offsets, opacities and intensities in `VESSEL_COLOUR_TUNING` MUST remain the one production tuning source.
 - **FR-006**: The existing wheel, number selection, storyboard timings, audio, reduced motion, historical readings, midnight reset, rendering tiers and CSS fallback MUST remain unchanged.
 - **FR-007**: A regression test MUST cover the zero-fill neutral state with a selected colour present.
+- **FR-008**: The Creative Workbench instrument preview MUST use the same exported blend helpers and authored light values, so its empty bowl is authored-neutral and its fill follows the production gate instead of a private blend.
 
 ### Key Entities
 
@@ -65,6 +67,7 @@ As a visitor, I want the empty receiving bowl to remain its authored neutral cry
 - **SC-002**: With `vesselFill: 1`, every ambient vessel value reaches the selected-hue finish and the selected result remains visible on the wheel and liquid.
 - **SC-003**: Focused and full unit tests, TypeScript, the pre-submission gate and the affected browser checks pass; the production build remains strictly below 495 MiB.
 - **SC-004**: The final diff contains no change to `DailyResonance.tsx`, the storyboard, palette, wheel, number selection or audio.
+- **SC-005**: The Creative Workbench instrument preview starts authored-neutral and reaches the selected finish as its fill completes, using the production blend exports.
 
 ## Assumptions
 

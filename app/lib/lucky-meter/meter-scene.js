@@ -102,6 +102,48 @@ import {
 // keeping a second copy that could drift.
 import { normalizeTuning } from './sky-audio-scene.js';
 
+/**
+ * The authored empty-vessel light values. The Creative Workbench replica
+ * starts from the same pair, so an empty preview bowl is as neutral as the
+ * visitor's bowl before its liquid arrives.
+ */
+export const VESSEL_AUTHORED_LIGHTS = Object.freeze({
+  liquid: Object.freeze({ color: 0xa65e3b, intensity: 0.2 }),
+  rim: Object.freeze({ color: 0xbfe8ff, intensity: 0.6 }),
+});
+
+/**
+ * Blends a vessel colour from its authored empty finish toward the selected
+ * hue with the liquid's fill. Shared with the Creative Workbench replica so the
+ * preview reveals its colour at the same moment as the visitor's bowl.
+ * `scratch` is a preallocated color: the helper allocates nothing per frame.
+ */
+export function blendVesselColour(
+  target,
+  scratch,
+  authored,
+  selected,
+  reveal,
+  saturation = 0,
+  lightness = 0,
+  scale = 1,
+) {
+  scratch.copy(selected).offsetHSL(0, saturation, lightness);
+  if (scale !== 1) scratch.multiplyScalar(scale);
+  const amount = clamp01(reveal);
+  target.copy(authored);
+  return amount > 0 ? target.lerp(scratch, amount) : target;
+}
+
+/**
+ * Blends a vessel light intensity from its authored value to the fill-lit
+ * value. A zero fill keeps the authored light exactly.
+ */
+export function blendVesselIntensity(authored, baseIntensity, fillLift, reveal) {
+  const amount = clamp01(reveal);
+  return authored + (baseIntensity + amount * fillLift - authored) * amount;
+}
+
 const DEG2RAD = Math.PI / 180;
 const CAMERA_FOV = 32;
 // How far each sound response travels on its 3D tier: the high tier stays exact,
@@ -2659,12 +2701,24 @@ export async function createLuckyMeterScene({
   liquidSheen.renderOrder = 5;
   bowlGroup.add(liquidSheen);
 
-  const liquidLight = new THREE.PointLight(0xa65e3b, 0.2, 2.4, 2);
+  const liquidLight = new THREE.PointLight(
+    VESSEL_AUTHORED_LIGHTS.liquid.color,
+    VESSEL_AUTHORED_LIGHTS.liquid.intensity,
+    2.4,
+    2,
+  );
   liquidLight.name = 'bowl-liquid-light';
   liquidLight.position.set(0, BOWL_LIQUID_BASE + 0.12, 0.16);
   bowlGroup.add(liquidLight);
 
-  const bowlRimLight = constrained ? null : new THREE.PointLight(0xbfe8ff, 0.6, 2.2, 2);
+  const bowlRimLight = constrained
+    ? null
+    : new THREE.PointLight(
+        VESSEL_AUTHORED_LIGHTS.rim.color,
+        VESSEL_AUTHORED_LIGHTS.rim.intensity,
+        2.2,
+        2,
+      );
   if (bowlRimLight) {
     bowlRimLight.name = 'vessel-rim-light';
     bowlRimLight.position.set(-0.2, METER_LAYOUT.vessel.height - 0.02, 0.35);
@@ -3807,10 +3861,16 @@ export async function createLuckyMeterScene({
     lightness = 0,
     scale = 1,
   ) {
-    selectedVesselColour.copy(state.colour).offsetHSL(0, saturation, lightness);
-    if (scale !== 1) selectedVesselColour.multiplyScalar(scale);
-    target.copy(authored).lerp(selectedVesselColour, clamp01(reveal));
-    return target;
+    return blendVesselColour(
+      target,
+      selectedVesselColour,
+      authored,
+      state.colour,
+      reveal,
+      saturation,
+      lightness,
+      scale,
+    );
   }
 
   function restoreAuthoredVessel() {
@@ -4013,12 +4073,12 @@ export async function createLuckyMeterScene({
       vesselFill > 0.02 ? VESSEL_COLOUR_TUNING.sheen.opacity : 0;
     if (hasSelectedHue) {
       blendVesselTint(liquidLight.color, authoredVessel.liquidLight, vesselFill);
-      const selectedIntensity =
-        VESSEL_COLOUR_TUNING.liquidLight.baseIntensity +
-        vesselFill * VESSEL_COLOUR_TUNING.liquidLight.fillLift;
-      liquidLight.intensity =
-        authoredVessel.liquidLightIntensity +
-        (selectedIntensity - authoredVessel.liquidLightIntensity) * vesselFill;
+      liquidLight.intensity = blendVesselIntensity(
+        authoredVessel.liquidLightIntensity,
+        VESSEL_COLOUR_TUNING.liquidLight.baseIntensity,
+        VESSEL_COLOUR_TUNING.liquidLight.fillLift,
+        vesselFill,
+      );
     } else {
       liquidLight.color.copy(authoredVessel.liquidLight);
       liquidLight.intensity = authoredVessel.liquidLightIntensity;
@@ -4076,12 +4136,12 @@ export async function createLuckyMeterScene({
           VESSEL_COLOUR_TUNING.rimLight.saturation,
           VESSEL_COLOUR_TUNING.rimLight.lightness,
         );
-        const selectedIntensity =
-          VESSEL_COLOUR_TUNING.rimLight.baseIntensity +
-          vesselFill * VESSEL_COLOUR_TUNING.rimLight.fillLift;
-        bowlRimLight.intensity =
-          authoredVessel.rimLightIntensity +
-          (selectedIntensity - authoredVessel.rimLightIntensity) * vesselFill;
+        bowlRimLight.intensity = blendVesselIntensity(
+          authoredVessel.rimLightIntensity,
+          VESSEL_COLOUR_TUNING.rimLight.baseIntensity,
+          VESSEL_COLOUR_TUNING.rimLight.fillLift,
+          vesselFill,
+        );
       }
     }
 

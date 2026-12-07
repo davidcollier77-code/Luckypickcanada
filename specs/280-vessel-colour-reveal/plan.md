@@ -72,6 +72,14 @@ The existing `state.vesselFill` starts at zero at the landed beat and rises mono
 - Move the existing full-hue crystal assertions to a full-fill step, because the mid-pour crystal is now intentionally blended.
 - Keep the existing cleared-reading, post-clear snap and all-colour contracts.
 
+### Workbench parity
+
+`app/lib/lucky-meter/instrument-prototype.js`:
+
+- Consume the exported `blendVesselColour`, `blendVesselIntensity` and `VESSEL_AUTHORED_LIGHTS` from `meter-scene.js`.
+- Capture the authored crystal, edge and light values at construction, then apply the fill blend in `applyFrame`.
+- The empty READY preview is authored-neutral; its filling preview uses the same gate as production.
+
 ### Records
 
 - Point `.specify/feature.json` at `specs/280-vessel-colour-reveal`.
@@ -92,7 +100,8 @@ specs/280-vessel-colour-reveal/
 ### Source code
 
 ```text
-app/lib/lucky-meter/meter-scene.js                  # fill-blended ambient vessel colour
+app/lib/lucky-meter/meter-scene.js                  # fill-blended ambient vessel colour and shared helpers
+app/lib/lucky-meter/instrument-prototype.js        # Workbench replica consumes the shared blend
 __tests__/lucky-meter-dimensional-renderers.test.js # zero-fill neutral regression
 .specify/feature.json                               # active feature pointer
 docs/graphics-rendering-architecture.md             # rendering contract
@@ -110,3 +119,9 @@ memory-bank/techContext.md
 | Midnight keeps yesterday's hue | The existing `colour: null` restore remains; the zero-fill selected state is also asserted authored. |
 | Per-frame garbage | One `THREE.Color` is allocated per scene and reused. |
 | Existing mid-pour hue tests fail by design | Those assertions move to full fill, where the selected hue is the required finished state; the mid-fill blend is separately asserted. |
+| The Workbench preview drifts from production | The replica imports the production blend helpers and authored light pair; a unit test pins the shared rule. |
+
+## Delivery
+
+- [PR #2136](https://github.com/davidcollier77-code/Luckypickcanada/pull/2136) — regular, non-draft, open and unmerged for the owner.
+- Post-submission review shared the blend helpers with the Creative Workbench replica and recorded production-build Playwright evidence on the PR.

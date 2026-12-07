@@ -129,6 +129,9 @@ for the pour's visible hue; no material may keep a fixed competing cast once a r
 - `VESSEL_COLOUR_TUNING` is the single production table for the selected-hue offsets, surface and
   meniscus opacity, and liquid-light intensity. The Creative Workbench replica imports it for its
   liquid, surface, meniscus, crystal, edge and rim-light preview instead of maintaining stale literals.
+  The replica also imports `VESSEL_AUTHORED_LIGHTS`, `blendVesselColour` and `blendVesselIntensity`
+  from `meter-scene.js`, so its empty READY bowl is the authored crystal and its fill preview follows
+  the same gate instead of keeping a private copy of the blend rule.
 - A historical reading is resolved through `getPaletteForStoredColour`. An exact id + HEX match with
   a retired winter record renders the retired twelve-colour palette read-only for that reading, so
   its stored colour remains in its original chamber. A retained id with a missing HEX is necessarily

@@ -15,9 +15,13 @@ This file records durable project milestones and decisions, not a chronological 
 - A zero-fill regression selects a colour during generation and asserts the liquid is invisible and
   every ambient vessel value equals the authored finish. The all-colour crystal-hue contract now
   samples a full bowl; a 0.5 fill separately confirms the blend has begun.
-- Focused 42 tests, the full 1,679-test suite, TypeScript, the 435-test pre-submission gate and a
-  451.12 MiB production build pass. PR-triggered visual and application checks remain for the
-  handoff.
+- The Creative Workbench replica now consumes the same exported blend helpers and authored light
+  pair, so its empty preview bowl is neutral too.
+- A production-build Playwright check measured the bowl before and after the pour: three different
+  selected colours all produced the same neutral zero-fill bowl, and the filled bowl reached the
+  selected hue.
+- Focused 45 tests, the full 1,682-test suite, TypeScript, the 435-test pre-submission gate and a
+  451.25 MiB production build pass. PR #2136 is open and unmerged for owner review.
 
 ## 2026-12-07 — Permanent winter palette and selected-hue liquid (Spec 279)
 

@@ -99,6 +99,9 @@
   fill is exactly authored; full fill is exactly selected. The crystal tints, polished rim, glass
   rim edge, rim light and `bowl-liquid-light` use that blend, while the liquid body and stream keep
   their selected-hue paths and remain hidden until fill/pour. No second timer or reveal state exists.
+  The rule and the authored liquid/rim light pair are exported as `blendVesselColour`,
+  `blendVesselIntensity` and `VESSEL_AUTHORED_LIGHTS`; the Creative Workbench replica consumes them,
+  so an empty preview bowl cannot keep a separate colour-onset rule.
 - Three.js colour components are linear. A dark green's linear HSL lightness is near `0.05`, so a
   negative lightness offset can clamp it to black. Deep crystal tints use `.multiplyScalar`
   (`0.62` bowl, `0.78` rim) to darken without changing hue; surface/meniscus/sheen use small positive

@@ -27,6 +27,8 @@ import { resolveRenderQuality } from '../app/lib/graphics-capabilities';
 import {
   READY_WATCHDOG_MS,
   VESSEL_COLOUR_TUNING,
+  blendVesselColour,
+  blendVesselIntensity,
   createLuckyMeterScene,
   revolvedRingGeometry,
 } from '../app/lib/lucky-meter/meter-scene';
@@ -1228,5 +1230,59 @@ describe('Lucky Meter high-tier sound response', () => {
     expect(rig.unbind).toHaveLength(6);
     for (const release of rig.unbind) expect(release).toHaveBeenCalledTimes(1);
     expect(surface.dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * The production scene and the Creative Workbench replica share these helpers,
+ * so the empty preview bowl cannot reveal the selected hue before its liquid.
+ */
+describe('shared vessel colour reveal', () => {
+  const authored = new THREE.Color(0xdffcff);
+  const selected = new THREE.Color('#b87333');
+  const tuned = new THREE.Color('#b87333').offsetHSL(0, 0.02, 0.14);
+
+  it('keeps the authored finish at zero fill, blends mid-fill and reaches the selected hue at full fill', () => {
+    const target = new THREE.Color();
+    const scratch = new THREE.Color();
+
+    blendVesselColour(target, scratch, authored, selected, 0, 0.02, 0.14);
+    for (const channel of ['r', 'g', 'b']) {
+      expect(target[channel]).toBeCloseTo(authored[channel], 10);
+    }
+
+    blendVesselColour(target, scratch, authored, selected, 0.5, 0.02, 0.14);
+    for (const channel of ['r', 'g', 'b']) {
+      expect(target[channel]).toBeCloseTo((authored[channel] + tuned[channel]) / 2, 6);
+    }
+
+    blendVesselColour(target, scratch, authored, selected, 1, 0.02, 0.14);
+    for (const channel of ['r', 'g', 'b']) {
+      expect(target[channel]).toBeCloseTo(tuned[channel], 6);
+    }
+  });
+
+  it('keeps the authored deep tint at zero fill and applies the darkening scale at full fill', () => {
+    const target = new THREE.Color();
+    const scratch = new THREE.Color();
+    const deep = new THREE.Color('#b87333').offsetHSL(0, 0.08, 0).multiplyScalar(0.62);
+
+    blendVesselColour(target, scratch, authored, selected, 0, 0.08, 0, 0.62);
+    for (const channel of ['r', 'g', 'b']) {
+      expect(target[channel]).toBeCloseTo(authored[channel], 10);
+    }
+
+    blendVesselColour(target, scratch, authored, selected, 1, 0.08, 0, 0.62);
+    for (const channel of ['r', 'g', 'b']) {
+      expect(target[channel]).toBeCloseTo(deep[channel], 6);
+    }
+  });
+
+  it('blends a light intensity from the authored value to the fill-lit value', () => {
+    expect(blendVesselIntensity(0.2, 0.12, 1, 0)).toBeCloseTo(0.2, 10);
+    expect(blendVesselIntensity(0.2, 0.12, 1, 0.5)).toBeCloseTo(0.41, 10);
+    expect(blendVesselIntensity(0.2, 0.12, 1, 1)).toBeCloseTo(1.12, 10);
+    expect(blendVesselIntensity(0.6, 0.34, 0.22, 0)).toBeCloseTo(0.6, 10);
+    expect(blendVesselIntensity(0.6, 0.34, 0.22, 1)).toBeCloseTo(0.56, 10);
   });
 });
