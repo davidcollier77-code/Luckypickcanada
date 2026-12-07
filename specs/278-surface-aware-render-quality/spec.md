@@ -132,7 +132,8 @@ native-density class in the A17 context.
 - **FR-008**: The Lucky Meter MUST pass its measured canvas size when it resolves its own tier; a
   caller-supplied (forced) tier MUST bypass the surface path.
 - **FR-009**: Render-budget diagnostics MUST report the canvas surface and name `canvas-surface`
-  when it is the limiter, without changing the existing viewport report.
+  when it is the limiter, plus `capability` when known sub-six-core hardware also selects the
+  balanced tier, without changing the existing viewport report.
 - **FR-010**: The visual suite MUST contain an A17-emulated check that asserts Three.js, a native-
   density-class backing store and no horizontal overflow, and it MUST be reachable from the impact
   map, planned into one shard and included in the discovered spec count.

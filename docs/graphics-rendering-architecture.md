@@ -42,7 +42,8 @@ these rules:
   the coarse-pointer DPR-3 gate still decide every caller that does not measure a canvas. A bounded
   3D scene passes its own CSS size as `renderSurface`; its density is then judged on the drawing
   buffer it will actually allocate (spec 278). Diagnostics name `surface`,
-  `legacy-pointer-density` or `canvas-surface`, and an active gate is never hidden.
+  `legacy-pointer-density` or `canvas-surface`, plus `capability` when known sub-six-core hardware
+  also applies, and an active gate is never hidden.
 - **Bounded work.** Pixel ratio is capped per tier, particle counts and point batches are bounded, and
   the frame governor lowers resolution and budgets before it drops an optional layer.
 - **Lifecycle-aware.** Reduced motion suppresses animation, hidden documents stop work, and WebGL
@@ -79,8 +80,8 @@ On the surface path:
   that budget, never above the device ratio or 3. A scene that earns the high tier may spend that
   fitted native density because the 2.2 MP budget already bounds the buffer; a scene that does not
   keep the balanced profile's existing 1.6× cap even when its bounded canvas could fit more. Without
-  that cap a four-thread DPR-3 phone would receive nine times the balanced profile's pixels with no
-  governor to shed them;
+  that cap a four-thread DPR-3 phone would receive roughly 3.5 times the balanced profile's pixels
+  with no governor to shed them;
 - the `deviceMemory >= 6` rule is not used. The Device Memory API reports a power of two, so a 4 GB
   and a 6 GB phone both report 4 and the rule silently meant “8 GB only”. The constrained floor and
   the pixel budget are the safeguards on this path.

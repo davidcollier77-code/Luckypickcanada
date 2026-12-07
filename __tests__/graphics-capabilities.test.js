@@ -811,6 +811,32 @@ describe('surface-aware render quality', () => {
     });
   });
 
+  it('names both limiters when a four-thread surface also exceeds the budget', async () => {
+    const graphics = await loadModule();
+    const display = graphics.getDisplayDemand({
+      viewportWidth: 360,
+      viewportHeight: 780,
+      pixelRatio: 3,
+    });
+    const renderSurface = { width: 544, height: 716 };
+
+    const budget = graphics.describeRenderBudget({
+      quality: graphics.resolveRenderQuality({
+        ...a17,
+        hardwareConcurrency: 4,
+        renderSurface,
+      }),
+      assessment: graphics.assessDeviceCapabilities({ memoryGb: 4, cores: 4 }),
+      display,
+      saveData: false,
+      coarsePointer: true,
+      renderSurface,
+    });
+
+    expect(budget.render.tier).toBe('balanced');
+    expect(budget.limitedBy).toEqual(['canvas-surface', 'capability']);
+  });
+
   it('reports the reviewed phone as fully granted', async () => {
     const graphics = await loadModule();
     const display = graphics.getDisplayDemand({

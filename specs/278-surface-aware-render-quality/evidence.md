@@ -8,12 +8,12 @@ repository pins 26.x), pnpm 10.30.3 through corepack, dependencies installed wit
 
 | Command | Result |
 | --- | --- |
-| `pnpm exec vitest run __tests__/graphics-capabilities.test.js __tests__/playwright-config-modes.test.js __tests__/playwright-smart-scheduling.test.js` | 3 files, 84 tests passed |
-| `pnpm exec vitest run` | 138 files, 1,664 tests passed |
+| `pnpm exec vitest run __tests__/graphics-capabilities.test.js __tests__/playwright-config-modes.test.js __tests__/playwright-smart-scheduling.test.js` | 3 files, 85 tests passed |
+| `pnpm exec vitest run` | 138 files, 1,665 tests passed |
 | `pnpm exec tsc --noEmit` | exit 0 |
 | `./freebuff-verify.sh --pre-submit` | passed |
 | `pnpm build` (clean `.next`) | exit 0 |
-| `.next` + `public` | 424,895,738 bytes = **405.21 MiB** (< 495 MiB) |
+| `.next` + `public` | 424,905,416 bytes = **405.22 MiB** (< 495 MiB) |
 
 The unit cases pin:
 
@@ -30,22 +30,31 @@ The unit cases pin:
   `resolveSurfacePixelRatio` returns null for a zero dimension;
 - the ladder bounds (331 × 436 at 1×, 2×, 3×; 1000 × 1000 stops at 1.25×);
 - diagnostics report `canvas-surface` with native request 3,505,536 for the large surface, and an
-  empty limiter with request 1,298,844 for the reviewed canvas.
+  empty limiter with request 1,298,844 for the reviewed canvas;
+- a four-thread device whose surface also exceeds the budget reports both `canvas-surface` and
+  `capability`, while a capable device reports only the surface cause.
 
 ## Review finding and repair
 
-HeyDeer's one medium finding was valid: the first implementation applied the fitted ladder to every
+HeyDeer's medium finding was valid: the first implementation applied the fitted ladder to every
 surface, so a four-thread DPR-3 phone received `balanced` effects at 3× — about 3.5× the raster work
 of the 1.6× cap — with the governor deferred. The repair keeps the high tier's fitted native density
 (that tier's authored 2× cap is a viewport-era budget, and the 2.2 MP surface budget already bounds
 the buffer) but clamps a scene that fails the high-tier gate to the balanced profile's existing 1.6×
-cap. The reviewed A17 (8 threads) is unaffected. Amazon Q found no issues; Pullfrog posted progress
-only.
+cap. The reviewed A17 (8 threads) is unaffected.
+
+Two follow-up low findings were also valid. Pullfrog noted that a surface which exceeds the budget
+while the device has five or fewer cores named only `canvas-surface`; the report now also names
+`capability` whenever known sub-six-core hardware applies. HeyDeer noted that the rationale said
+nine times the balanced pixels when the real ratio is (3 / 1.6)² ≈ 3.5; the source comment and the
+architecture document now say approximately 3.5×.
+
+Amazon Q found no issues. Pullfrog's main verdict was APPROVED with the one low diagnostic finding.
 
 ## Browser check
 
 `pnpm exec playwright test tests/visual/lucky-meter-a17-render-quality.spec.ts --project=desktop`
-against the production build: **1 passed (14.5 s)**.
+against the production build: **1 passed (14.3 s)**.
 
 The same context, measured independently on the same build:
 

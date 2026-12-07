@@ -556,8 +556,8 @@ export function resolveRenderQuality({
     }
     // A scene that does not earn the high tier keeps the balanced profile's
     // existing 1.6x density cap even when its bounded canvas could fit more.
-    // Without it a four-thread DPR-3 phone would receive 9x the balanced
-    // profile's pixels with no governor to shed them.
+    // Without it a four-thread DPR-3 phone would receive roughly 3.5x the
+    // balanced profile's pixels with no governor to shed them.
     return Object.freeze({
       ...RENDER_QUALITY_PROFILES.balanced,
       maxPixelRatio: Math.min(
@@ -701,7 +701,15 @@ export function describeRenderBudget({
     // The viewport gates are not consulted on the surface path, so an active
     // viewport gate would be a false explanation here.
     if (canvasSurface.active) limitedBy.push('canvas-surface');
-    else if (resolvedQuality.tier === RENDER_QUALITY.BALANCED) limitedBy.push('capability');
+    // A balanced surface can be limited by its budget, by sub-six-core
+    // hardware, or by both; name the capability cause whenever it applies.
+    if (
+      resolvedQuality.tier === RENDER_QUALITY.BALANCED &&
+      typeof resolvedAssessment.cores === 'number' &&
+      resolvedAssessment.cores < 6
+    ) {
+      limitedBy.push('capability');
+    }
   } else {
     if (backingStore.active) limitedBy.push('surface');
     if (coarsePointerDensity.active) limitedBy.push('legacy-pointer-density');

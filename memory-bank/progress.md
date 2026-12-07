@@ -19,7 +19,7 @@ This file records durable project milestones and decisions, not a chronological 
   8-core context and fails below a 2.4× backing store, so the previous 1.6× cap cannot return
   unnoticed. The existing mobile projects run at DPR 1 and resolve the high tier at 1×, which is
   why they never saw it.
-- Full suite 138/138 files and 1,664 tests, TypeScript, the pre-submission gate, a 405.21 MiB
+- Full suite 138/138 files and 1,665 tests, TypeScript, the pre-submission gate, a 405.22 MiB
   production build and the A17 spec against that build all pass.
 
 ## 2026-12-06 — The Lucky Meter arrives as one instrument (Spec 277)

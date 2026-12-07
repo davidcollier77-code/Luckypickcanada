@@ -89,8 +89,9 @@ No `research.md` is needed.
   - the memory rule and the coarse-pointer viewport gate are not used for this path.
 - `getRenderQuality({ renderSurface })` forwards the optional surface; a no-argument call behaves
   exactly as before.
-- `describeRenderBudget({ ..., renderSurface })` reports `gates.canvasSurface` and the
-  `canvas-surface` limiter, and keeps the existing viewport report when no surface is supplied.
+- `describeRenderBudget({ ..., renderSurface })` reports `gates.canvasSurface`, names
+  `canvas-surface` and every applicable `capability` cause, and keeps the existing viewport report
+  when no surface is supplied.
 
 The ladder and budget are constants so the decision is deterministic, testable and tunable in one
 place.

@@ -47,16 +47,18 @@ geometry throughout.
 
 ## Verified
 
-- Focused graphics, config and scheduler suites passed 84/84; the full suite passed **138/138 files
-  and 1,664 tests**; TypeScript was clean; `./freebuff-verify.sh --pre-submit` passed.
-- A clean production build measured **405.21 MiB** (424,895,738 bytes for `.next` + `public`),
+- Focused graphics, config and scheduler suites passed 85/85; the full suite passed **138/138 files
+  and 1,665 tests**; TypeScript was clean; `./freebuff-verify.sh --pre-submit` passed.
+- A clean production build measured **405.22 MiB** (424,905,416 bytes for `.next` + `public`),
   strictly below 495 MiB.
-- The A17 spec passed against that production build in 14.5 s. The same context measured
+- The A17 spec passed against that production build in 14.3 s. The same context measured
   `renderer=three`, 330 × 434 CSS → 990 × 1305 backing (3.0× / 3.007×), 1.292 MP and 0 px
   horizontal overflow. The previous 1.6× cap is below the assertion's 2.4× floor.
 - HeyDeer's medium finding was valid and repaired: the first surface implementation gave a
   four-thread DPR-3 phone balanced effects at 3×. The balanced 1.6× cap now applies whenever the
-  high-tier gate fails; the eight-thread A17 is unaffected. Amazon Q found no issues.
+  high-tier gate fails; the eight-thread A17 is unaffected. Two follow-up lows were also valid and
+  repaired: a four-thread over-budget surface now names both `canvas-surface` and `capability`, and
+  the rationale states the real 3.5× pixel ratio rather than 9×. Amazon Q found no issues.
 - The viewport path still resolves the same phone profile to `balanced` at 1.6×; the asymmetry is
   pinned by a unit test so no other renderer silently leaves its gates.
 
