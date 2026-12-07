@@ -10,6 +10,7 @@ import {
   watchContextLoss,
 } from "../app/lib/graphics-capabilities";
 import { createAdaptiveFrameLoop } from "../app/lib/adaptive-performance";
+import { frameStepScale } from "../app/lib/frame-cadence";
 
 export default function ShootingStars() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -79,8 +80,9 @@ export default function ShootingStars() {
       star.active = true;
     };
 
-    const draw = () => {
+    const draw = (_time?: number, frame?: { delta?: number }) => {
       if (contextLost) return;
+      const step = frameStepScale(frame?.delta);
 
       const width = window.innerWidth;
       const height = window.innerHeight;
@@ -91,7 +93,7 @@ export default function ShootingStars() {
       stars.forEach((star) => {
         if (!star.active) {
           // Random chance to spawn a new star if inactive
-          if (!reducedMotion && Math.random() < 0.005) {
+          if (!reducedMotion && Math.random() < Math.min(1, 0.005 * step)) {
             spawnStar(star);
           }
           return;
@@ -117,11 +119,11 @@ export default function ShootingStars() {
         ctx.restore();
 
         // Update position
-        star.x -= Math.cos(star.angle) * star.speed;
-        star.y += Math.sin(star.angle) * star.speed;
+        star.x -= Math.cos(star.angle) * star.speed * step;
+        star.y += Math.sin(star.angle) * star.speed * step;
 
         // Fade out slightly over time
-        star.opacity -= 0.01;
+        star.opacity -= 0.01 * step;
 
         // Deactivate if off-screen or invisible
         if (star.x < -100 || star.y > height + 100 || star.opacity <= 0) {

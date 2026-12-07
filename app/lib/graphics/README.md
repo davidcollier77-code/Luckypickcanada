@@ -107,11 +107,14 @@ so a component never branches on the technology:
 - Existing-engine/DOM path: no renderer is created; the plan is reported and the
   lifecycle is a safe no-op.
 
-Frames come from `createAdaptiveFrameLoop`, so a hidden tab stops and a
-constrained device steps down. Reduced motion paints one composed frame.
-Context loss stops the surface and restoration resumes it. `dispose()` releases
-the composer, scene resources, listeners, timers and the WebGL context, and is
-safe to call twice.
+Frames come from `createAdaptiveFrameLoop`, so a hidden tab stops, a constrained
+device steps down, and a 60 fps plan paints an even integer-vsync cadence of the
+measured refresh (45 fps on 90 Hz, 48 on 144 Hz, 55 on 165 Hz; 60 on 60 and
+120 Hz). The loop supplies the elapsed `delta`; per-frame Canvas 2D consumers
+scale with `frameStepScale(delta)` so their authored speed is unchanged.
+Reduced motion paints one composed frame. Context loss stops the surface and
+restoration resumes it. `dispose()` releases the composer, scene resources,
+listeners, timers and the WebGL context, and is safe to call twice.
 
 ### React
 

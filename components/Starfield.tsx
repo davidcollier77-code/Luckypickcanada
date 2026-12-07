@@ -11,6 +11,7 @@ import {
   watchContextLoss,
 } from "../app/lib/graphics-capabilities";
 import { createAdaptiveFrameLoop } from "../app/lib/adaptive-performance";
+import { frameStepScale } from "../app/lib/frame-cadence";
 
 export default function Starfield() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -59,8 +60,9 @@ export default function Starfield() {
       }));
     };
 
-    const draw = () => {
+    const draw = (_time?: number, frame?: { delta?: number }) => {
       if (contextLost) return;
+      const step = frameStepScale(frame?.delta);
 
       const width = window.innerWidth;
       const height = window.innerHeight;
@@ -73,7 +75,7 @@ export default function Starfield() {
       stars.forEach((star) => {
         // Reduced motion paints one static frame instead of a twinkle loop.
         if (!reducedMotion) {
-          star.alpha += star.twinkleSpeed;
+          star.alpha += star.twinkleSpeed * step;
           if (star.alpha > 1 || star.alpha < 0.1) {
             star.twinkleSpeed = -star.twinkleSpeed;
           }

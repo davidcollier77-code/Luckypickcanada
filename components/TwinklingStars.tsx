@@ -10,6 +10,7 @@ import {
   watchContextLoss,
 } from "../app/lib/graphics-capabilities";
 import { createAdaptiveFrameLoop } from "../app/lib/adaptive-performance";
+import { frameStepScale } from "../app/lib/frame-cadence";
 
 const TwinklingStars: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -84,15 +85,16 @@ const TwinklingStars: React.FC = () => {
 
     initCanvas();
 
-    const draw = () => {
+    const draw = (_time?: number, frame?: { delta?: number }) => {
       if (contextLost) return;
+      const step = frameStepScale(frame?.delta);
 
       ctx.clearRect(0, 0, width, height);
 
       stars.forEach(star => {
         if (!isReducedMotion && star.isTwinkling) {
           // Gentle sinusoidal twinkle
-          star.twinklePhase += star.twinkleSpeed;
+          star.twinklePhase += star.twinkleSpeed * step;
           const twinkleAlpha = star.baseAlpha + Math.sin(star.twinklePhase) * 0.2;
           // Keep alpha constrained
           star.currentAlpha = Math.max(0.1, Math.min(1.0, twinkleAlpha));

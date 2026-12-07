@@ -10,6 +10,7 @@ import {
   watchContextLoss,
 } from "../app/lib/graphics-capabilities";
 import { createAdaptiveFrameLoop } from "../app/lib/adaptive-performance";
+import { frameStepScale } from "../app/lib/frame-cadence";
 
 export interface AuroraHandle {
   setPhase: (phase: 'idle' | 'awaken' | 'gather' | 'impact' | 'settled', tier?: string) => void;
@@ -109,15 +110,16 @@ const Aurora = forwardRef<AuroraHandle, {}>((props, ref) => {
       ctx.restore();
     };
 
-    const draw = () => {
+    const draw = (_time?: number, frame?: { delta?: number }) => {
       if (contextLost) return;
+      const step = frameStepScale(frame?.delta);
       const p = params.current;
-      if (p.targetSpeed !== undefined) p.speedMultiplier += (p.targetSpeed - p.speedMultiplier) * 0.05;
-      if (p.targetPull !== undefined) p.centerPull += (p.targetPull - p.centerPull) * 0.02;
-      if (p.targetBrightness !== undefined) p.brightness += (p.targetBrightness - p.brightness) * 0.05;
-      if (p.targetGlow !== undefined) p.glow += (p.targetGlow - p.glow) * 0.05;
+      if (p.targetSpeed !== undefined) p.speedMultiplier += (p.targetSpeed - p.speedMultiplier) * 0.05 * step;
+      if (p.targetPull !== undefined) p.centerPull += (p.targetPull - p.centerPull) * 0.02 * step;
+      if (p.targetBrightness !== undefined) p.brightness += (p.targetBrightness - p.brightness) * 0.05 * step;
+      if (p.targetGlow !== undefined) p.glow += (p.targetGlow - p.glow) * 0.05 * step;
 
-      time += (isReducedMotion ? 0.0005 : 0.001) * p.speedMultiplier;
+      time += (isReducedMotion ? 0.0005 : 0.001) * p.speedMultiplier * step;
 
       const width = window.innerWidth;
       const height = window.innerHeight;
