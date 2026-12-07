@@ -73,7 +73,7 @@
   number is not hidden by the wheel. The seated numeral uses `seat` scaling and moves to
   `plaque.z + 0.05` for the DOM handoff.
 
-## Lucky Meter winter palette and liquid hue (Spec 279)
+## Lucky Meter winter palette and liquid hue (Specs 279–280)
 
 - `app/lib/lucky-meter/sparks-and-seasonal-colours.js` is still the only palette source. Winter is
   the permanent twelve-colour list in Spec 279; spring, summer and autumn keep their exact values,
@@ -94,14 +94,22 @@
   `uTintDeep`, rim tints, glass rim edge, rim light and `bowl-liquid-light` from `state.colour`.
   The crystal previously kept `#DFFCFF`/`#9FC6FF` and the rim light `#BFE8FF`, which is why every
   reading looked pale aqua.
+- The selected result is available from the start for the wheel, but the bowl's ambient colour is
+  blended from the authored empty finish to the selected hue by `state.vesselFill` (Spec 280). Zero
+  fill is exactly authored; full fill is exactly selected. The crystal tints, polished rim, glass
+  rim edge, rim light and `bowl-liquid-light` use that blend, while the liquid body and stream keep
+  their selected-hue paths and remain hidden until fill/pour. No second timer or reveal state exists.
+  The rule and the authored liquid/rim light pair are exported as `blendVesselColour`,
+  `blendVesselIntensity` and `VESSEL_AUTHORED_LIGHTS`; the Creative Workbench replica consumes them,
+  so an empty preview bowl cannot keep a separate colour-onset rule.
 - Three.js colour components are linear. A dark green's linear HSL lightness is near `0.05`, so a
   negative lightness offset can clamp it to black. Deep crystal tints use `.multiplyScalar`
   (`0.62` bowl, `0.78` rim) to darken without changing hue; surface/meniscus/sheen use small positive
-  lifts and lower additive opacity. The first selection switches the authored cool crystal to the
-  reading's hue; before any reading the authored finish remains. An explicit `colour: null` restores
-  the authored crystal/rim/edge/rim-light and liquid-light values, so the midnight reset cannot keep
-  yesterday's hue; the next selection seeds the current colour at its target instead of interpolating
-  through the cleared hue.
+  lifts and lower additive opacity. Before any reading the authored finish remains; as the bowl fills,
+  its ambient tint reaches the reading's hue. An explicit `colour: null` restores the authored
+  crystal/rim/edge/rim-light and liquid-light values, so the midnight reset cannot keep yesterday's
+  hue; the next selection seeds the current colour at its target instead of interpolating through
+  the cleared hue.
 - `VESSEL_COLOUR_TUNING` in `meter-scene.js` is the one frozen selected-hue table for offsets,
   surface/meniscus/sheen opacity and liquid-light intensity. The Creative Workbench replica imports
   it for its liquid, surface, meniscus, crystal, edge and rim-light preview; do not reintroduce local

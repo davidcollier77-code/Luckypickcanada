@@ -27,6 +27,8 @@ import { resolveRenderQuality } from '../app/lib/graphics-capabilities';
 import {
   READY_WATCHDOG_MS,
   VESSEL_COLOUR_TUNING,
+  blendVesselColour,
+  blendVesselIntensity,
   createLuckyMeterScene,
   revolvedRingGeometry,
 } from '../app/lib/lucky-meter/meter-scene';
@@ -681,8 +683,9 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     const target = getPaletteForSeasonKey('autumn')[9];
 
     // Reduced motion draws one frame, so the colour must jump to its target
-    // instead of easing 16% of the way there on that single pass.
-    scene.setState({ colour: target.hex, reducedMotion: true });
+    // instead of easing 16% of the way there on that single pass. The bowl is
+    // full here, which is the state where its tint must equal the reading.
+    scene.setState({ colour: target.hex, vesselFill: 1, reducedMotion: true });
     callbacks.onFrame({ elapsed: 0.016 });
 
     const liquidLight = surface.stage.scene.getObjectByName('bowl-liquid-light');
@@ -725,7 +728,7 @@ describe('Lucky Meter produced-frame reveal gate', () => {
 
         const expected = new THREE.Color(target.hex).getHSL({ h: 0, s: 0, l: 0 });
         const sceneObjects = surface.stage.scene;
-        const actual = [
+        const liquidActual = [
           ['liquid body', sceneObjects.getObjectByName('vessel-liquid').material.uniforms.uColor.value],
           [
             'liquid surface',
@@ -747,6 +750,21 @@ describe('Lucky Meter produced-frame reveal gate', () => {
             'spout channel',
             sceneObjects.getObjectByName('spout-channel').material.color,
           ],
+        ];
+
+        for (const [label, colour] of liquidActual) {
+          const actualHsl = colour.getHSL({ h: 0, s: 0, l: 0 });
+          expect(
+            hueDistance(actualHsl.h, expected.h),
+            `${tier} ${target.name} ${label}`,
+          ).toBeLessThan(0.021);
+        }
+
+        // The bowl's ambient tint is intentionally blended from its authored
+        // finish by the fill. At a full bowl it must carry the selected hue.
+        scene.setState({ vesselFill: 1, reducedMotion: true });
+        callbacks.onFrame({ elapsed: 0.032 });
+        const crystalActual = [
           [
             'crystal tint',
             sceneObjects.getObjectByName('vessel-glass').material.uniforms.uTint.value,
@@ -766,13 +784,13 @@ describe('Lucky Meter produced-frame reveal gate', () => {
           ['liquid light', sceneObjects.getObjectByName('bowl-liquid-light').color],
         ];
         if (tier === 'high') {
-          actual.push([
+          crystalActual.push([
             'crystal rim light',
             sceneObjects.getObjectByName('vessel-rim-light').color,
           ]);
         }
 
-        for (const [label, colour] of actual) {
+        for (const [label, colour] of crystalActual) {
           const actualHsl = colour.getHSL({ h: 0, s: 0, l: 0 });
           expect(
             hueDistance(actualHsl.h, expected.h),
@@ -791,6 +809,53 @@ describe('Lucky Meter produced-frame reveal gate', () => {
         }
       }
     }
+  });
+
+  it('keeps the empty vessel authored-neutral until its liquid begins to fill', async () => {
+    const scene = await createScene({ quality: HIGH_QUALITY });
+    const glass = surface.stage.scene.getObjectByName('vessel-glass').material;
+    const rim = surface.stage.scene.getObjectByName('vessel-rim').material;
+    const edge = surface.stage.scene.getObjectByName('vessel-glass-rim').material;
+    const rimLight = surface.stage.scene.getObjectByName('vessel-rim-light');
+    const liquidLight = surface.stage.scene.getObjectByName('bowl-liquid-light');
+    const authored = {
+      glassTint: glass.uniforms.uTint.value.getHex(),
+      glassDeepTint: glass.uniforms.uTintDeep.value.getHex(),
+      rimTint: rim.uniforms.uTint.value.getHex(),
+      rimDeepTint: rim.uniforms.uTintDeep.value.getHex(),
+      edge: edge.color.getHex(),
+      rimLight: rimLight.color.getHex(),
+      rimLightIntensity: rimLight.intensity,
+      liquidLight: liquidLight.color.getHex(),
+      liquidLightIntensity: liquidLight.intensity,
+    };
+    const selected = getPaletteForSeasonKey('winter')[5];
+
+    // The result is already selected for the wheel, but no liquid has arrived.
+    scene.setState({
+      colour: selected.hex,
+      phase: 'generating',
+      vesselFill: 0,
+      pour: 0,
+      reducedMotion: true,
+    });
+    callbacks.onFrame({ elapsed: 0.016 });
+
+    expect(surface.stage.scene.getObjectByName('vessel-liquid').visible).toBe(false);
+    expect(glass.uniforms.uTint.value.getHex()).toBe(authored.glassTint);
+    expect(glass.uniforms.uTintDeep.value.getHex()).toBe(authored.glassDeepTint);
+    expect(rim.uniforms.uTint.value.getHex()).toBe(authored.rimTint);
+    expect(rim.uniforms.uTintDeep.value.getHex()).toBe(authored.rimDeepTint);
+    expect(edge.color.getHex()).toBe(authored.edge);
+    expect(rimLight.color.getHex()).toBe(authored.rimLight);
+    expect(rimLight.intensity).toBe(authored.rimLightIntensity);
+    expect(liquidLight.color.getHex()).toBe(authored.liquidLight);
+    expect(liquidLight.intensity).toBe(authored.liquidLightIntensity);
+
+    // The first fill begins the blend; the bowl is no longer authored-neutral.
+    scene.setState({ vesselFill: 0.5, reducedMotion: true });
+    callbacks.onFrame({ elapsed: 0.032 });
+    expect(glass.uniforms.uTint.value.getHex()).not.toBe(authored.glassTint);
   });
 
   it('restores the authored crystal finish when the reading is cleared', async () => {
@@ -854,10 +919,15 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     scene.setState({ colour: null, phase: 'idle', vesselFill: 0, reducedMotion: true });
     callbacks.onFrame({ elapsed: 0.032 });
 
+    // Fill the bowl while it is still authored, so the next assertion observes
+    // the colour snap rather than the separate fill blend.
+    scene.setState({ vesselFill: 1, phase: 'pouring', instant: true });
+    callbacks.onFrame({ elapsed: 0.048 });
+
     // Ordinary motion, not the instant/reduced-motion branch. The first frame
     // of the new reading must be the new hue, not a mix with yesterday's.
-    scene.setState({ colour: today.hex, phase: 'pouring', vesselFill: 0.4 });
-    callbacks.onFrame({ elapsed: 0.048 });
+    scene.setState({ colour: today.hex, phase: 'pouring', vesselFill: 1 });
+    callbacks.onFrame({ elapsed: 0.064 });
     const expectedGlass = new THREE.Color(today.hex).offsetHSL(
       0,
       VESSEL_COLOUR_TUNING.glass.saturation,
@@ -1160,5 +1230,59 @@ describe('Lucky Meter high-tier sound response', () => {
     expect(rig.unbind).toHaveLength(6);
     for (const release of rig.unbind) expect(release).toHaveBeenCalledTimes(1);
     expect(surface.dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * The production scene and the Creative Workbench replica share these helpers,
+ * so the empty preview bowl cannot reveal the selected hue before its liquid.
+ */
+describe('shared vessel colour reveal', () => {
+  const authored = new THREE.Color(0xdffcff);
+  const selected = new THREE.Color('#b87333');
+  const tuned = new THREE.Color('#b87333').offsetHSL(0, 0.02, 0.14);
+
+  it('keeps the authored finish at zero fill, blends mid-fill and reaches the selected hue at full fill', () => {
+    const target = new THREE.Color();
+    const scratch = new THREE.Color();
+
+    blendVesselColour(target, scratch, authored, selected, 0, 0.02, 0.14);
+    for (const channel of ['r', 'g', 'b']) {
+      expect(target[channel]).toBeCloseTo(authored[channel], 10);
+    }
+
+    blendVesselColour(target, scratch, authored, selected, 0.5, 0.02, 0.14);
+    for (const channel of ['r', 'g', 'b']) {
+      expect(target[channel]).toBeCloseTo((authored[channel] + tuned[channel]) / 2, 6);
+    }
+
+    blendVesselColour(target, scratch, authored, selected, 1, 0.02, 0.14);
+    for (const channel of ['r', 'g', 'b']) {
+      expect(target[channel]).toBeCloseTo(tuned[channel], 6);
+    }
+  });
+
+  it('keeps the authored deep tint at zero fill and applies the darkening scale at full fill', () => {
+    const target = new THREE.Color();
+    const scratch = new THREE.Color();
+    const deep = new THREE.Color('#b87333').offsetHSL(0, 0.08, 0).multiplyScalar(0.62);
+
+    blendVesselColour(target, scratch, authored, selected, 0, 0.08, 0, 0.62);
+    for (const channel of ['r', 'g', 'b']) {
+      expect(target[channel]).toBeCloseTo(authored[channel], 10);
+    }
+
+    blendVesselColour(target, scratch, authored, selected, 1, 0.08, 0, 0.62);
+    for (const channel of ['r', 'g', 'b']) {
+      expect(target[channel]).toBeCloseTo(deep[channel], 6);
+    }
+  });
+
+  it('blends a light intensity from the authored value to the fill-lit value', () => {
+    expect(blendVesselIntensity(0.2, 0.12, 1, 0)).toBeCloseTo(0.2, 10);
+    expect(blendVesselIntensity(0.2, 0.12, 1, 0.5)).toBeCloseTo(0.41, 10);
+    expect(blendVesselIntensity(0.2, 0.12, 1, 1)).toBeCloseTo(1.12, 10);
+    expect(blendVesselIntensity(0.6, 0.34, 0.22, 0)).toBeCloseTo(0.6, 10);
+    expect(blendVesselIntensity(0.6, 0.34, 0.22, 1)).toBeCloseTo(0.56, 10);
   });
 });

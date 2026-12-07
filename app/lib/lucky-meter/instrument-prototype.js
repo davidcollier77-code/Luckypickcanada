@@ -27,7 +27,13 @@
 import { buildMapleLeafGeometry } from '../gpu-geometry.js';
 import { createLightRig } from '../graphics/lighting.js';
 import { RECEPTACLE_FINISHES, createMaterialLibrary } from '../graphics/materials.js';
-import { VESSEL_COLOUR_TUNING, createCrystalMaterial } from './meter-scene.js';
+import {
+  VESSEL_AUTHORED_LIGHTS,
+  VESSEL_COLOUR_TUNING,
+  blendVesselColour,
+  blendVesselIntensity,
+  createCrystalMaterial,
+} from './meter-scene.js';
 import { createParticleField } from '../graphics/particles.js';
 import {
   CHAMBER_COUNT,
@@ -724,14 +730,13 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     PROTOTYPE_PALETTE.findIndex((colour) => colour.id === 'deep-teal'),
   );
   const selectedColour = PROTOTYPE_PALETTE[selectedIndex] ?? PROTOTYPE_PALETTE[0];
-  // The replica reads the production vessel tuning rather than keeping its own
-  // surface lifts. It previews the same selected-hue path the visitor sees.
+  const selectedColourValue = new THREE.Color(selectedColour.hex);
+  // The replica reads the production vessel tuning and blend helpers rather
+  // than keeping its own surface lifts, so the preview reveals the selected
+  // hue with the same fill gate as the visitor's bowl.
+  const vesselBlendScratch = new THREE.Color();
   const tintHue = (tuning) =>
     new THREE.Color(selectedColour.hex).offsetHSL(0, tuning.saturation, tuning.lightness);
-  const deepTint = (tuning) =>
-    new THREE.Color(selectedColour.hex)
-      .offsetHSL(0, tuning.deepSaturation, 0)
-      .multiplyScalar(tuning.deepScale);
   const wheelAngle = colourPointerRotation(selectedColour.id, PROTOTYPE_PALETTE);
   wheelGroup.rotation.z = -wheelAngle * DEG2RAD;
 
@@ -978,8 +983,10 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
       materials.capabilities.shaderDetail,
     ),
   );
-  bowlGlassMaterial.uniforms.uTint.value.copy(tintHue(VESSEL_COLOUR_TUNING.glass));
-  bowlGlassMaterial.uniforms.uTintDeep.value.copy(deepTint(VESSEL_COLOUR_TUNING.glass));
+  // The authored empty-bowl finish. The selected hue is blended in with the
+  // fill in `applyFrame`, never at construction.
+  const authoredGlassTint = bowlGlassMaterial.uniforms.uTint.value.clone();
+  const authoredGlassDeepTint = bowlGlassMaterial.uniforms.uTintDeep.value.clone();
   const bowlGlassSource = trackGeometry(
     new THREE.LatheGeometry(
       bowlProfile.map(([x, y]) => new THREE.Vector2(x, y)),
@@ -1011,11 +1018,12 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
 
   // A crisp glass rim and foot ring catch the light even when the body is
   // almost transparent; together with the facet edges they define the crystal.
+  const authoredGlassEdge = new THREE.Color(RECEPTACLE_FINISHES.rimEdge.color);
   const bowlGlassRim = new THREE.Mesh(
     trackGeometry(new THREE.TorusGeometry(BOWL_RADIUS - 0.008, 0.006, 6, high ? 72 : 40)),
     trackMaterial(
       new THREE.MeshBasicMaterial({
-        color: tintHue(VESSEL_COLOUR_TUNING.edge),
+        color: authoredGlassEdge,
         transparent: true,
         opacity: 0.55,
         blending: THREE.AdditiveBlending,
@@ -1028,11 +1036,12 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   bowlGlassRim.renderOrder = 4;
   bowlGroup.add(bowlGlassRim);
 
+  const authoredGlassHighlight = new THREE.Color(RECEPTACLE_FINISHES.glass.tint);
   const bowlBaseHighlight = new THREE.Mesh(
     trackGeometry(new THREE.TorusGeometry(0.235, 0.004, 6, high ? 48 : 28)),
     trackMaterial(
       new THREE.MeshBasicMaterial({
-        color: tintHue(VESSEL_COLOUR_TUNING.glass),
+        color: authoredGlassHighlight,
         transparent: true,
         opacity: 0.32,
         blending: THREE.AdditiveBlending,
@@ -1135,20 +1144,37 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   meniscus.renderOrder = 4;
   bowlGroup.add(meniscus);
 
-  const liquidLight = new THREE.PointLight(selectedColour.hex, 0.2, 2.4, 2);
-  liquidLight.position.set(0, BOWL_LIQUID_FLOOR + 0.12, 0.16);
+  const liquidLight = new THREE.PointLight(
+    VESSEL_AUTHORED_LIGHTS.liquid.color,
+    VESSEL_AUTHORED_LIGHTS.liquid.intensity,
+    VESSEL_AUTHORED_LIGHTS.liquid.distance,
+    VESSEL_AUTHORED_LIGHTS.liquid.decay,
+  );
+  const authoredLiquidLight = liquidLight.color.clone();
+  const authoredLiquidLightIntensity = liquidLight.intensity;
+  liquidLight.position.set(
+    VESSEL_AUTHORED_LIGHTS.liquid.offset.x,
+    BOWL_LIQUID_FLOOR + VESSEL_AUTHORED_LIGHTS.liquid.offset.y,
+    VESSEL_AUTHORED_LIGHTS.liquid.offset.z,
+  );
   bowlGroup.add(liquidLight);
 
   const bowlRimLight = constrained
     ? null
     : new THREE.PointLight(
-        tintHue(VESSEL_COLOUR_TUNING.rimLight),
-        VESSEL_COLOUR_TUNING.rimLight.baseIntensity,
-        2.2,
-        2,
+        VESSEL_AUTHORED_LIGHTS.rim.color,
+        VESSEL_AUTHORED_LIGHTS.rim.intensity,
+        VESSEL_AUTHORED_LIGHTS.rim.distance,
+        VESSEL_AUTHORED_LIGHTS.rim.decay,
       );
+  const authoredRimLight = bowlRimLight ? bowlRimLight.color.clone() : null;
+  const authoredRimLightIntensity = bowlRimLight ? bowlRimLight.intensity : 0;
   if (bowlRimLight) {
-    bowlRimLight.position.set(-0.2, BOWL_HEIGHT - 0.02, 0.35);
+    bowlRimLight.position.set(
+      VESSEL_AUTHORED_LIGHTS.rim.offset.x,
+      BOWL_HEIGHT + VESSEL_AUTHORED_LIGHTS.rim.offset.y,
+      VESSEL_AUTHORED_LIGHTS.rim.offset.z,
+    );
     bowlGroup.add(bowlRimLight);
   }
 
@@ -1236,6 +1262,76 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     const fill = smoothstep(2.15, 4.0, seconds);
     const reveal = smoothstep(2.15, 3.9, seconds);
 
+    // The bowl's ambient finish follows the visitor's fill gate: authored
+    // crystal at READY, the selected hue only as the liquid arrives.
+    blendVesselColour(
+      bowlGlassMaterial.uniforms.uTint.value,
+      vesselBlendScratch,
+      authoredGlassTint,
+      selectedColourValue,
+      fill,
+      VESSEL_COLOUR_TUNING.glass.saturation,
+      VESSEL_COLOUR_TUNING.glass.lightness,
+    );
+    blendVesselColour(
+      bowlGlassMaterial.uniforms.uTintDeep.value,
+      vesselBlendScratch,
+      authoredGlassDeepTint,
+      selectedColourValue,
+      fill,
+      VESSEL_COLOUR_TUNING.glass.deepSaturation,
+      0,
+      VESSEL_COLOUR_TUNING.glass.deepScale,
+    );
+    blendVesselColour(
+      bowlGlassRim.material.color,
+      vesselBlendScratch,
+      authoredGlassEdge,
+      selectedColourValue,
+      fill,
+      VESSEL_COLOUR_TUNING.edge.saturation,
+      VESSEL_COLOUR_TUNING.edge.lightness,
+    );
+    blendVesselColour(
+      bowlBaseHighlight.material.color,
+      vesselBlendScratch,
+      authoredGlassHighlight,
+      selectedColourValue,
+      fill,
+      VESSEL_COLOUR_TUNING.glass.saturation,
+      VESSEL_COLOUR_TUNING.glass.lightness,
+    );
+    blendVesselColour(
+      liquidLight.color,
+      vesselBlendScratch,
+      authoredLiquidLight,
+      selectedColourValue,
+      fill,
+    );
+    liquidLight.intensity = blendVesselIntensity(
+      authoredLiquidLightIntensity,
+      VESSEL_COLOUR_TUNING.liquidLight.baseIntensity,
+      VESSEL_COLOUR_TUNING.liquidLight.fillLift,
+      fill,
+    );
+    if (bowlRimLight) {
+      blendVesselColour(
+        bowlRimLight.color,
+        vesselBlendScratch,
+        authoredRimLight,
+        selectedColourValue,
+        fill,
+        VESSEL_COLOUR_TUNING.rimLight.saturation,
+        VESSEL_COLOUR_TUNING.rimLight.lightness,
+      );
+      bowlRimLight.intensity = blendVesselIntensity(
+        authoredRimLightIntensity,
+        VESSEL_COLOUR_TUNING.rimLight.baseIntensity,
+        VESSEL_COLOUR_TUNING.rimLight.fillLift,
+        fill,
+      );
+    }
+
     for (let index = 0; index < chamberFills.length; index += 1) {
       const chamber = chamberFills[index];
       if (index !== selectedIndex) {
@@ -1256,15 +1352,9 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     meniscus.scale.setScalar(0.78 + fill * 0.22);
     meniscusMaterial.opacity =
       fill > 0.02 ? VESSEL_COLOUR_TUNING.meniscus.opacity : 0;
-    liquidLight.intensity =
-      VESSEL_COLOUR_TUNING.liquidLight.baseIntensity +
-      fill * VESSEL_COLOUR_TUNING.liquidLight.fillLift;
-    if (bowlRimLight) {
-      bowlRimLight.intensity =
-        VESSEL_COLOUR_TUNING.rimLight.baseIntensity +
-        fill * VESSEL_COLOUR_TUNING.rimLight.fillLift;
-    }
-    liquidLight.position.y = BOWL_LIQUID_FLOOR + BOWL_LIQUID_HEIGHT * fill * 0.65;
+    liquidLight.position.y =
+      BOWL_LIQUID_FLOOR +
+      BOWL_LIQUID_HEIGHT * fill * VESSEL_AUTHORED_LIGHTS.liquid.fillFollow;
 
     const numberTop = numberCentre.y + 0.18;
     const numberBottom = numberCentre.y - 0.18;

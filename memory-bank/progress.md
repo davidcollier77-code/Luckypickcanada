@@ -2,6 +2,27 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-07 — The receiving bowl waits for its liquid (Spec 280)
+
+- The Lucky Meter's selected result is still chosen before the wheel spin, but the receiving bowl no
+  longer shows that colour during anticipation or percentage generation. Its crystal tints, polished
+  rim, glass edge, rim light and liquid light now blend from the authored empty-vessel finish to the
+  selected hue with the existing `state.vesselFill`: zero fill is exactly authored, full fill is
+  exactly selected, and no second timer or reveal prop was added.
+- The liquid body and stream keep their selected-hue paths and remain hidden until fill/pour. The
+  selected result remains available for the wheel, and the existing cleared-reading restore and
+  post-clear snap are unchanged.
+- A zero-fill regression selects a colour during generation and asserts the liquid is invisible and
+  every ambient vessel value equals the authored finish. The all-colour crystal-hue contract now
+  samples a full bowl; a 0.5 fill separately confirms the blend has begun.
+- The Creative Workbench replica now consumes the same exported blend helpers and authored light
+  pair, so its empty preview bowl is neutral too.
+- A production-build Playwright check measured the bowl before and after the pour: three different
+  selected colours all produced the same neutral zero-fill bowl, and the filled bowl reached the
+  selected hue.
+- Focused 45 tests, the full 1,682-test suite, TypeScript, the 435-test pre-submission gate and a
+  451.25 MiB production build pass. PR #2136 is open and unmerged for owner review.
+
 ## 2026-12-07 — Permanent winter palette and selected-hue liquid (Spec 279)
 
 - The Lucky Meter's twelve winter colours are now the owner's permanent palette, in order:

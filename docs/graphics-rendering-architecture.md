@@ -98,14 +98,13 @@ buffer. A zero-sized canvas returns the
 caller to the viewport path, and the cap is fixed when the scene is created: a later resize
 re-measures the drawing buffer without re-resolving the tier.
 
-### Seasonal liquid hue contract (spec 279)
+### Seasonal liquid hue contract (specs 279–280)
 
 `createLuckyMeterScene` receives the stored reading as `state.colour`. That colour is the one source
 for the pour's visible hue; no material may keep a fixed competing cast once a reading exists.
 
-- The liquid body, surface disc, meniscus, sheen, stream, stream glow, droplet, splash, spout channel
-  and `bowl-liquid-light` all copy `state.colour`, with only bounded saturation and lightness
-  adjustments.
+- The liquid body, surface disc, meniscus, sheen, stream, stream glow, droplet, splash and spout
+  channel copy `state.colour`, with only bounded saturation and lightness adjustments.
 - The receiving crystal is a lens in front of the liquid, not a separate cool filter. The bowl
   shader's `uTint` and `uTintDeep`, the polished rim's tints, `vessel-glass-rim` and the high-tier
   `vessel-rim-light` follow the selected hue as well. Before Spec 279 these kept `#DFFCFF`,
@@ -115,16 +114,25 @@ for the pour's visible hue; no material may keep a fixed competing cast once a r
   therefore darkened multiplicatively (`.multiplyScalar`), which preserves the hue. Surface and
   meniscus lightness lifts are small, and additive sheen opacity is lowered, so a highlight can
   brighten the liquid without replacing its colour.
-- Before a reading is applied, the bowl keeps its authored cool crystal finish. The first selection
-  switches the whole vessel to the reading's hue. Geometry, render order, material count, light
-  count and draw passes are unchanged; this is a uniform/colour update only. An explicit cleared
-  colour, such as the local-midnight reset, restores the authored crystal, rim-edge, rim-light and
-  liquid-light colours and intensities so the empty READY bowl cannot keep yesterday's hue. The next
-  ordinary-motion selection seeds the current colour at its new target, avoiding a first-frame blend
-  back through the cleared hue.
+- Before a reading is applied, the bowl keeps its authored cool crystal finish. The selected result
+  is available from the moment it is chosen so the wheel can land on it, but the vessel's ambient
+  colour is blended from the authored finish to the selected hue by the existing `state.vesselFill`:
+  zero fill is exactly authored and full fill is exactly selected. The crystal tints, polished rim,
+  glass rim edge, rim light and `bowl-liquid-light` all use that blend; the liquid body and stream
+  remain selected-hue paths and are hidden until their fill/pour begins. This keeps the empty bowl
+  neutral through anticipation, generation, landing and the pre-liquid beat without adding a timer.
+  Geometry, render order, material count, light count and draw passes are unchanged; this is a
+  uniform/colour update only. An explicit cleared colour, such as the local-midnight reset, restores
+  the authored crystal, rim-edge, rim-light and liquid-light colours and intensities so the empty
+  READY bowl cannot keep yesterday's hue. The next ordinary-motion selection seeds the current colour
+  at its new target, avoiding a first-frame blend back through the cleared hue.
 - `VESSEL_COLOUR_TUNING` is the single production table for the selected-hue offsets, surface and
   meniscus opacity, and liquid-light intensity. The Creative Workbench replica imports it for its
   liquid, surface, meniscus, crystal, edge and rim-light preview instead of maintaining stale literals.
+  The replica also imports `VESSEL_AUTHORED_LIGHTS`, `blendVesselColour` and `blendVesselIntensity`
+  from `meter-scene.js`, so its empty READY bowl is the authored crystal, its liquid and rim lights
+  reuse the same distance, decay, placement and fill-follow tuning, and its fill preview follows the
+  same gate instead of keeping a private copy of the blend rule or light definitions.
 - A historical reading is resolved through `getPaletteForStoredColour`. An exact id + HEX match with
   a retired winter record renders the retired twelve-colour palette read-only for that reading, so
   its stored colour remains in its original chamber. A retained id with a missing HEX is necessarily
