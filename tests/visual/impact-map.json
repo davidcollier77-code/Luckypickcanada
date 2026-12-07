@@ -31,6 +31,7 @@
       ],
       "specs": [
         "crystal-ball-daily-limit.spec.ts",
+        "lucky-meter-a17-render-quality.spec.ts",
         "lucky-meter-daily-resonance.spec.ts",
         "lucky-meter-daily-resonance-resume.spec.ts",
         "lucky-meter-responsive-composition.spec.ts",
@@ -76,6 +77,7 @@
         "app/layout.js",
         "app/lib/adaptive-performance.js",
         "app/lib/audio.js",
+        "app/lib/graphics-capabilities.js",
         "app/lib/graphics/**",
         "app/lib/resource-readiness.js",
         "app/lib/use-adaptive-plan.js",

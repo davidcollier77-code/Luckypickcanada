@@ -660,6 +660,211 @@ describe('cinematic render quality', () => {
   });
 });
 
+describe('surface-aware render quality', () => {
+  // The reviewed handset: a 4 GB, 8-core, 1080p phone whose canvas is about
+  // 331 x 436 CSS px. The Device Memory API reports 4 for 4 GB and 6 GB alike.
+  const a17 = {
+    deviceMemory: 4,
+    hardwareConcurrency: 8,
+    viewportWidth: 360,
+    viewportHeight: 780,
+    pixelRatio: 3,
+    coarsePointer: true,
+  };
+
+  it('measures the meter canvas instead of the phone viewport', async () => {
+    const graphics = await loadModule();
+
+    expect(
+      graphics.resolveRenderQuality({
+        ...a17,
+        renderSurface: { width: 331, height: 436 },
+      }),
+    ).toMatchObject({
+      tier: 'high',
+      maxPixelRatio: 3,
+      particleScale: 1.2,
+      sparkBudget: 900,
+    });
+  });
+
+  it('keeps the viewport path and its legacy gates unchanged without a surface', async () => {
+    const graphics = await loadModule();
+
+    // This is the exact profile the phone resolved before the change. The
+    // asymmetry is deliberate: only a caller that measured its own canvas may
+    // leave the viewport gates, and every other renderer keeps them.
+    expect(graphics.resolveRenderQuality(a17)).toMatchObject({
+      tier: 'balanced',
+      maxPixelRatio: 1.6,
+    });
+  });
+
+  it('steps a large surface down instead of allocating its native buffer', async () => {
+    const graphics = await loadModule();
+
+    // 544 x 716 at 3x is 3.51 MP: over the surface budget, so the tier and the
+    // density step down together rather than asking a tablet for a 4K buffer.
+    // The balanced profile's own 1.6x cap still applies.
+    expect(
+      graphics.resolveRenderQuality({
+        ...a17,
+        coarsePointer: false,
+        deviceMemory: 8,
+        renderSurface: { width: 544, height: 716 },
+      }),
+    ).toMatchObject({ tier: 'balanced', maxPixelRatio: 1.6 });
+  });
+
+  it('keeps the balanced density safeguard when the core gate fails', async () => {
+    const graphics = await loadModule();
+
+    // A four-thread DPR-3 phone is not weak enough for the constrained floor,
+    // but it must not receive the high tier's native density either: the
+    // balanced profile's 1.6x cap is its existing safeguard until a runtime
+    // governor can measure the real frame cost.
+    expect(
+      graphics.resolveRenderQuality({
+        ...a17,
+        hardwareConcurrency: 4,
+        renderSurface: { width: 331, height: 436 },
+      }),
+    ).toMatchObject({ tier: 'balanced', maxPixelRatio: 1.6 });
+  });
+
+  it('keeps the constrained floor on the surface path', async () => {
+    const graphics = await loadModule();
+    const surface = { width: 331, height: 436 };
+
+    for (const options of [
+      { saveData: true },
+      { deviceMemory: 2 },
+      { hardwareConcurrency: 2 },
+      { profileTier: 'constrained' },
+    ]) {
+      expect(graphics.resolveRenderQuality({ ...a17, ...options, renderSurface: surface })).toMatchObject({
+        tier: 'constrained',
+        maxPixelRatio: 1.25,
+        foreground: false,
+        haze: false,
+        sparkBudget: 280,
+      });
+    }
+  });
+
+  it('ignores an unmeasurable surface and keeps the viewport decision', async () => {
+    const graphics = await loadModule();
+
+    expect(
+      graphics.resolveRenderQuality({ ...a17, renderSurface: { width: 0, height: 0 } }),
+    ).toMatchObject({ tier: 'balanced', maxPixelRatio: 1.6 });
+    expect(
+      graphics.resolveRenderQuality({ ...a17, renderSurface: null }).tier,
+    ).toBe('balanced');
+    expect(graphics.resolveSurfacePixelRatio({ width: 0, height: 436 })).toBeNull();
+  });
+
+  it('selects the highest density step that fits the surface budget', async () => {
+    const graphics = await loadModule();
+
+    expect(
+      graphics.resolveSurfacePixelRatio({ width: 331, height: 436, devicePixelRatio: 3 }),
+    ).toBe(3);
+    expect(
+      graphics.resolveSurfacePixelRatio({ width: 331, height: 436, devicePixelRatio: 2 }),
+    ).toBe(2);
+    expect(
+      graphics.resolveSurfacePixelRatio({ width: 331, height: 436, devicePixelRatio: 1 }),
+    ).toBe(1);
+    // 1 MP at 1.25x is 1.56 MP; at 1.6x it is 2.56 MP, over the budget.
+    expect(
+      graphics.resolveSurfacePixelRatio({ width: 1000, height: 1000, devicePixelRatio: 3 }),
+    ).toBe(1.25);
+  });
+
+  it('names the canvas surface as the limiter and reports its pixels', async () => {
+    const graphics = await loadModule();
+    const display = graphics.getDisplayDemand({
+      viewportWidth: 360,
+      viewportHeight: 780,
+      pixelRatio: 3,
+    });
+    const assessment = graphics.assessDeviceCapabilities({ memoryGb: 4, cores: 8 });
+    const renderSurface = { width: 544, height: 716 };
+
+    const budget = graphics.describeRenderBudget({
+      quality: graphics.resolveRenderQuality({ ...a17, renderSurface }),
+      assessment,
+      display,
+      saveData: false,
+      coarsePointer: true,
+      renderSurface,
+    });
+
+    expect(budget.render.tier).toBe('balanced');
+    expect(budget.render.maxPixelRatio).toBe(1.6);
+    expect(budget.limitedBy).toEqual(['canvas-surface']);
+    expect(budget.gates.canvasSurface).toEqual({
+      limit: 2_200_000,
+      value: 3_505_536,
+      active: true,
+    });
+  });
+
+  it('names both limiters when a four-thread surface also exceeds the budget', async () => {
+    const graphics = await loadModule();
+    const display = graphics.getDisplayDemand({
+      viewportWidth: 360,
+      viewportHeight: 780,
+      pixelRatio: 3,
+    });
+    const renderSurface = { width: 544, height: 716 };
+
+    const budget = graphics.describeRenderBudget({
+      quality: graphics.resolveRenderQuality({
+        ...a17,
+        hardwareConcurrency: 4,
+        renderSurface,
+      }),
+      assessment: graphics.assessDeviceCapabilities({ memoryGb: 4, cores: 4 }),
+      display,
+      saveData: false,
+      coarsePointer: true,
+      renderSurface,
+    });
+
+    expect(budget.render.tier).toBe('balanced');
+    expect(budget.limitedBy).toEqual(['canvas-surface', 'capability']);
+  });
+
+  it('reports the reviewed phone as fully granted', async () => {
+    const graphics = await loadModule();
+    const display = graphics.getDisplayDemand({
+      viewportWidth: 360,
+      viewportHeight: 780,
+      pixelRatio: 3,
+    });
+    const renderSurface = { width: 331, height: 436 };
+
+    const budget = graphics.describeRenderBudget({
+      quality: graphics.resolveRenderQuality({ ...a17, renderSurface }),
+      assessment: graphics.assessDeviceCapabilities({ memoryGb: 4, cores: 8 }),
+      display,
+      saveData: false,
+      coarsePointer: true,
+      renderSurface,
+    });
+
+    expect(budget.render.tier).toBe('high');
+    expect(budget.limitedBy).toEqual([]);
+    expect(budget.gates.canvasSurface).toEqual({
+      limit: 2_200_000,
+      value: 1_298_844,
+      active: false,
+    });
+  });
+});
+
 describe('renderer source guards', () => {
   const sharedSource = readSource('app/lib/graphics-capabilities.js');
   const engineSource = readSource('components/cosmic-event-engine.js');
