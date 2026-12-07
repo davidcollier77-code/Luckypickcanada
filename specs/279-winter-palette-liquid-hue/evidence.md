@@ -40,10 +40,11 @@ were retained as IDs, but a stored result's own name and HEX remain authoritativ
 `app/lib/lucky-meter/selection.js`:
 
 - `isKnownColourId` recognises current, retired-winter and legacy IDs.
-- `normalizeStoredColour` looks up a current record first and a retired winter record second, only
-  as a fallback for a payload that omitted a field.
+- `normalizeStoredColour` uses a current record for an active id with a stored HEX, and a retired
+  record for an old id or for a retained id whose HEX is missing. A retained id with no HEX is
+  necessarily historical because new readings always store one, so it keeps its old chamber.
 - Stored name and HEX always win, so an old `winter-evergreen` reading keeps `#2C4A3B` instead of
-  being rewritten to `#145A32`.
+  being rewritten to `#145A32`. The missing-HEX fallback also returns `#2C4A3B`, not `#145A32`.
 - New draws still use only the active palette; retired IDs cannot be selected again.
 
 `getPaletteForStoredColour` resolves an exact historical id + HEX match to
@@ -81,18 +82,22 @@ caught by the new tier test before submission.
 
 No geometry, material count, light count, render pass, animation timing, number path or fallback was
 added or redesigned. Before a reading exists, the bowl keeps its authored crystal finish; the first
-selection switches it to the reading's hue.
+selection switches it to the reading's hue. An explicit cleared colour restores the authored
+crystal, rim-edge and rim-light colours and intensity, so the midnight reset returns the empty READY
+vessel to its authored finish. The offsets live in one frozen `VESSEL_COLOUR_TUNING` export; the
+Creative Workbench replica imports it for its liquid, surface, meniscus, crystal, edge and rim-light
+preview instead of keeping stale literals.
 
 ## Verification executed
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Focused unit suite | `corepack pnpm exec vitest run __tests__/lucky-meter-seasonal-colours.test.js __tests__/lucky-meter-reveal.test.js __tests__/lucky-meter-selection.test.js __tests__/lucky-meter-wheel-materials.test.js __tests__/lucky-meter-dimensional-renderers.test.js` | **PASS** — 5 files, 122 tests |
-| Full unit suite | `corepack pnpm exec vitest run` | **PASS** — 138 files, 1,675 tests |
+| Focused unit suite | `corepack pnpm exec vitest run __tests__/lucky-meter-seasonal-colours.test.js __tests__/lucky-meter-reveal.test.js __tests__/lucky-meter-selection.test.js __tests__/lucky-meter-wheel-materials.test.js __tests__/lucky-meter-dimensional-renderers.test.js` | **PASS** — 5 files, 124 tests |
+| Full unit suite | `corepack pnpm exec vitest run` | **PASS** — 138 files, 1,677 tests |
 | TypeScript | `corepack pnpm exec tsc --noEmit` | **PASS** — exit 0 |
 | Pre-submission gate | `./freebuff-verify.sh --pre-submit` | **PASS** — Spec Kit artifacts and all 435 Python checker tests |
 | Production build | `corepack pnpm run build` | **PASS** — exit 0 |
-| Build size | `du -sb .next public` | **PASS** — 472,799,152 bytes / 450.90 MiB, strictly below 495 MiB |
+| Build size | `du -sb .next public` | **PASS** — 472,957,718 bytes / 451.05 MiB, strictly below 495 MiB |
 | Playwright, full affected desktop cinematic | `CI=1 playwright test tests/visual/lucky-meter-daily-resonance.spec.ts --project=desktop --workers=1 --retries=0` | **PASS** — 6/6, 2.4 min |
 | Playwright, full desktop resume and palette spec | `CI=1 playwright test tests/visual/lucky-meter-daily-resonance-resume.spec.ts --project=desktop --workers=1 --retries=0` | **PASS** — 14/14, 2.2 min |
 | Playwright, final winter case mobile | `CI=1 playwright test tests/visual/lucky-meter-daily-resonance.spec.ts --project=mobile-390 --project=mobile-412 -g "permanent winter palette"` | **PASS** — 2/2 |
@@ -111,7 +116,8 @@ pages warmed and the assertions passed.
   finishes were not edited.
 - A stored `winter-snowfall` reading keeps `Snowfall` and `#F4F7FA`; a stored old
   `winter-evergreen` reading keeps `#2C4A3B`; `winter-aurora-green` with missing optional fields
-  falls back to `Aurora Green` / `#4E9E7E`.
+  falls back to `Aurora Green` / `#4E9E7E`; a retained `winter-evergreen` id with no stored HEX
+  resolves to the retired `#2C4A3B` record rather than the new `#145A32` chamber.
 - An exact retired winter id + HEX match resolves the retired display palette and original chamber;
   a new Evergreen resolves the active palette and chamber 0. The browser resumes an Aurora Green
   reading on the retired wheel with angle 75.00° and the stored chip.
@@ -120,10 +126,34 @@ pages warmed and the assertions passed.
   glow, droplet, splash, spout channel, crystal tint/deep tint, rim tint, glass rim edge and liquid
   light; the high tier also checks the rim light. The fixed `#DFFCFF`, `#9FC6FF` and `#BFE8FF` values
   no longer survive a reading.
+- An explicit cleared colour restores the authored crystal tint/deep tint, rim tint/deep tint,
+  glass-edge colour and high-tier rim-light colour/intensity after a selected reading.
 - The selected chamber and number-transfer path are still covered by the existing scene test, and
   the full daily storyboard asserts the wheel angle and number reveal together.
 - The browser winter case asserts the twelve chamber IDs, the selected `winter-evergreen` ID, the
   readable `Evergreen` name, the `#145A32` chip and the stored result.
+
+## Review repairs
+
+The opening review produced three low-severity HelloDeer findings. All three were valid and are
+fixed in the follow-up commit, with no change to the approved A17 plan or any seasonal date,
+choreography, audio, reduced-motion or fallback path.
+
+1. **Workbench drift.** The Creative Workbench still used its own liquid, crystal and rim literals,
+   including `0.24` surface lifts and fixed `0xdffcff`/`0xbfe8ff` values. The production scene now
+   exports one frozen `VESSEL_COLOUR_TUNING` table; both the production update and the Workbench
+   replica consume it.
+2. **Midnight reset.** `LuckyMeterStage` sends `colour: null`, but the scene ignored null and the
+   empty READY bowl kept the previous day's crystal and rim hue. The scene now treats an explicit
+   null as a clear, restores the authored crystal/rim/edge/rim-light values, and has a regression
+   test for the restore.
+3. **Missing-HEX retained IDs.** A historical record with `winter-evergreen` or `winter-cranberry`
+   but no HEX fell back to the new active record and moved chamber. The validator now prefers the
+   retired record for a retained id with no stored HEX; the focused test asserts the old HEX and
+   that the new palette value is not used.
+
+The remaining reviews (Amazon Q and Pullfrog) raised no code changes. The PR remains open and
+unmerged.
 
 ## A17 performance evidence
 

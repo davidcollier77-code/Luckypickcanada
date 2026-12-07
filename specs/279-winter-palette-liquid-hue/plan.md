@@ -103,15 +103,21 @@ No A17 physical measurements are available. The approved measurement plan (revis
   - `liquidLight.color`: exact selected colour.
 - Keep the existing specular white/gold terms in the shaders; they are highlights, not the body colour.
 - Keep all material instances, geometry, render order, lights and draw counts unchanged.
+- Export one frozen `VESSEL_COLOUR_TUNING` table from the production scene and use it for every
+  selected-hue vessel offset. `instrument-prototype.js` imports the same table for its liquid,
+  surface, meniscus, crystal, edge and rim-light preview instead of keeping stale literals.
+- Capture the authored crystal/rim/edge/rim-light values after scene construction. An explicit
+  `colour: null` clears `hasSelectedHue` and restores those values, so the midnight reset does not
+  leave yesterday's hue on the empty READY vessel.
 
 ### Tests
 
 - `__tests__/lucky-meter-seasonal-colours.test.js`: exact winter values, exact other-season values, repeated winter returns, date and leap-year cases, retired-ID recognition.
 - `__tests__/lucky-meter-wheel-materials.test.js`: update the pinned winter HEX list, preserve 48 total, assert all twelve reach fill and glass at both tiers.
-- `__tests__/lucky-meter-selection.test.js`: update winter IDs in selection cases; add retired-result preservation and retained-ID old-HEX preservation.
+- `__tests__/lucky-meter-selection.test.js`: update winter IDs in selection cases; add retired-result preservation, retained-ID old-HEX preservation and the missing-HEX historical fallback for reused IDs.
 - `__tests__/lucky-meter-reveal.test.js`: assert an exact retired winter reading resolves its retired palette and original chamber, while the new Evergreen uses the active palette and chamber 0.
 - `tests/visual/lucky-meter-daily-resonance-resume.spec.ts`: assert a seeded retired winter reading renders its retired wheel IDs, original angle and stored chip.
-- `__tests__/lucky-meter-dimensional-renderers.test.js`: add a scene-level hue contract for body, surface, meniscus, sheen, stream, glow, droplet, splash, spout channel, crystal tints, rim light and liquid light at high and constrained tiers; assert HSL hue is preserved and the fixed cyan values are gone.
+- `__tests__/lucky-meter-dimensional-renderers.test.js`: add a scene-level hue contract for body, surface, meniscus, sheen, stream, glow, droplet, splash, spout channel, crystal tints, rim light and liquid light at high and constrained tiers; assert HSL hue is preserved, the fixed cyan values are gone and an explicit cleared colour restores the authored empty-vessel finish.
 - `tests/visual/lucky-meter-daily-resonance.spec.ts`: add a winter-palette reading that asserts the panel chip colour, names and chamber IDs, and preserves the existing storyboard and fallback coverage.
 
 ### Historical records
@@ -119,6 +125,8 @@ No A17 physical measurements are available. The approved measurement plan (revis
 - Record the winter-only supersession in this feature's `spec.md`, naming Spec 265 FR-005 and Spec
   277 FR-012 exactly. State that the owner authorized replacing winter only and that spring, summer
   and autumn remain exact.
+- A reused id with no stored HEX is necessarily a historical payload; fall back to its retired
+  record so its old chamber and palette survive. New readings always store their canonical HEX.
 - Leave the historical Spec 265 and Spec 277 files unchanged. This preserves their original decision
   text and respects the repository's one-feature-directory-per-task Spec Kit gate.
 
@@ -152,7 +160,8 @@ specs/279-winter-palette-liquid-hue/
 ```text
 app/lib/lucky-meter/sparks-and-seasonal-colours.js  # winter replacement + retired records
 app/lib/lucky-meter/selection.js                    # historical-id compatibility
-app/lib/lucky-meter/meter-scene.js                  # selected-hue liquid and crystal path
+app/lib/lucky-meter/meter-scene.js                  # selected-hue liquid/crystal path, shared tuning, reset
+app/lib/lucky-meter/instrument-prototype.js         # Workbench replica consumes production vessel tuning
 components/DailyResonance.tsx                       # retired display palette for historical readings
 __tests__/lucky-meter-seasonal-colours.test.js
 __tests__/lucky-meter-reveal.test.js

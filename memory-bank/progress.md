@@ -17,8 +17,11 @@ This file records durable project milestones and decisions, not a chronological 
   inner liquid followed the reading. The selected hue now owns the liquid body, surface, meniscus,
   sheen, stream, droplets, spout channel, crystal tints, rim edge and rim light. Deep tints darken
   multiplicatively to survive Three.js's linear colour space.
-- Focused 122 tests, the full 1,675-test suite, TypeScript, the 435-test pre-submission gate, a
-  450.90 MiB production build and the desktop/mobile winter browser checks pass. The full desktop
+- Review repairs give the production scene and Creative Workbench one frozen vessel tuning table,
+  restore the authored empty-bowl crystal/rim finish when midnight clears the reading, and keep a
+  retained winter id with no stored HEX on its retired record and chamber.
+- Focused 124 tests, the full 1,677-test suite, TypeScript, the 435-test pre-submission gate, a
+  451.05 MiB production build and the desktop/mobile winter browser checks pass. The full desktop
   cinematic spec passed 6/6 and the full resume/palette spec passed 14/14 against that build.
 - The A17 performance workstream remains blocked: no physical SM-A176W frame-time, p95, long-frame,
   thermal, first-composite or Samsung Internet evidence exists. No governor or MSAA change was made,

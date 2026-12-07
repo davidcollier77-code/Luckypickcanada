@@ -117,11 +117,18 @@ for the pour's visible hue; no material may keep a fixed competing cast once a r
   brighten the liquid without replacing its colour.
 - Before a reading is applied, the bowl keeps its authored cool crystal finish. The first selection
   switches the whole vessel to the reading's hue. Geometry, render order, material count, light
-  count and draw passes are unchanged; this is a uniform/colour update only.
+  count and draw passes are unchanged; this is a uniform/colour update only. An explicit cleared
+  colour, such as the local-midnight reset, restores the authored crystal, rim-edge and rim-light
+  colours and intensity so the empty READY bowl cannot keep yesterday's hue.
+- `VESSEL_COLOUR_TUNING` is the single production table for the selected-hue offsets. The Creative
+  Workbench replica imports it for its liquid, surface, meniscus, crystal, edge and rim-light preview
+  instead of maintaining stale literals.
 - A historical reading is resolved through `getPaletteForStoredColour`. An exact id + HEX match with
   a retired winter record renders the retired twelve-colour palette read-only for that reading, so
-  its stored colour remains in its original chamber. The active palette is still the new twelve
-  winter colours; retired records are never selectable or merged into it.
+  its stored colour remains in its original chamber. A retained id with a missing HEX is necessarily
+  a historical payload (new readings always store one), so it falls back to the retired record. The
+  active palette is still the new twelve winter colours; retired records are never selectable or
+  merged into it.
 
 The A17 performance decision is still gated. The approved measurement plan (revision 6) requires
 physical SM-A176W frame-time, p95, long-frame ratio, thermal, first-composite and Samsung Internet

@@ -108,7 +108,8 @@ As the owner, I want the runtime resolution governor and MSAA decision grounded 
 
 - A saved result whose stored colour is a retired winter ID must remain valid even though that ID is no longer selectable, and must still find its original chamber.
 - A new reading that reuses `winter-evergreen` or `winter-cranberry` must use the new palette; only an exact old id+HEX match may select the retired display.
-- A saved result that reuses `winter-evergreen` or `winter-cranberry` must keep its stored historical name and HEX, not inherit the new values.
+- A saved result that reuses `winter-evergreen` or `winter-cranberry` must keep its stored historical name and HEX, not inherit the new values. If such a historical record omitted its HEX, it must fall back to the retired record, because every new reading stores a HEX; it must not move to the new palette's chamber.
+- When midnight clears the reading, the now-empty READY vessel must return to its authored crystal, rim-edge and rim-light finish instead of retaining yesterday's selected hue.
 - A palette with fewer than twelve entries must leave the remaining chambers on their seeded colour rather than throwing.
 - A colour outside the current palette must not select a chamber or move the pointer to a different colour.
 - A zero-size or unavailable canvas keeps the existing fallback and does not attempt liquid colour work.
@@ -124,7 +125,7 @@ As the owner, I want the runtime resolution governor and MSAA decision grounded 
 - **FR-003**: Winter MUST keep the existing 1 December through 28/29 February local-calendar range and the leap-year behaviour. The seasonal switching logic and the other three date ranges MUST NOT change.
 - **FR-004**: Spring, summer and autumn MUST keep their exact existing twelve names, HEX values, order, finishes and boundaries.
 - **FR-005**: Existing winter IDs that still describe an approved new colour (`winter-evergreen`, `winter-cranberry`) SHOULD be retained. New IDs MUST be added for the new names. Released IDs MUST remain recognised through an explicit retired-colour record.
-- **FR-006**: Stored results MUST keep their original stored name and HEX. A retired ID MUST NOT be silently mapped to a different new colour. `normalizeStoredColour` MUST fall back to a current or retired canonical record only when a stored field is missing. When a stored result's exact id and HEX match a retired winter record, the wheel MUST render that retired twelve-colour palette read-only for that reading, so the stored colour remains in its original chamber; the active palette MUST remain the new twelve colours and retired records MUST remain unselectable.
+- **FR-006**: Stored results MUST keep their original stored name and HEX. A retired ID MUST NOT be silently mapped to a different new colour. `normalizeStoredColour` MUST fall back to a current or retired canonical record only when a stored field is missing; for a retained id with two canonical records, a missing HEX MUST use the retired historical record because new readings always store a HEX. When a stored result's exact id and HEX match a retired winter record, the wheel MUST render that retired twelve-colour palette read-only for that reading, so the stored colour remains in its original chamber; the active palette MUST remain the new twelve colours and retired records MUST remain unselectable.
 - **FR-007**: Future colour draws MUST use only the active twelve-colour seasonal palette; retired winter IDs MUST NOT be selectable again.
 - **FR-008**: The twelve-chamber wheel, the selected-chamber index, the pointer landing and the Lucky Number's origin chamber MUST remain unchanged for new results.
 - **FR-009**: In `app/lib/lucky-meter/meter-scene.js`, the selected colour MUST drive the liquid body, surface disc, meniscus, sheen, stream, stream glow, droplet, splash, spout channel and liquid light.
@@ -137,13 +138,16 @@ As the owner, I want the runtime resolution governor and MSAA decision grounded 
 - **FR-016**: The runtime resolution governor and MSAA change MUST NOT be implemented unless physical SM-A176W evidence meets the approved measurement plan's criteria. Emulated Chromium and SwiftShader results MUST NOT be reported as Mali-G68 performance.
 - **FR-017**: No new renderer, competing palette registry, preloader, animation engine, duplicate seasonal-date logic or dependency may be added. The production build MUST remain strictly below 495 MiB.
 - **FR-018**: Temporary screenshots or captures MUST NOT be committed to the repository. Evidence must follow the existing storage rules.
+- **FR-019**: An explicit cleared colour (for example after the local midnight reset) MUST restore the authored crystal, rim-edge and rim-light colours and intensity, so an empty READY vessel cannot retain a previous reading's hue.
+- **FR-020**: The selected-hue vessel tuning MUST have one production export shared with the Creative Workbench replica; the replica MUST use the same values instead of repeating stale surface, crystal or rim literals.
 
 ## Success Criteria *(mandatory)*
 
 - **SC-001**: The winter palette returns exactly the twelve approved name/HEX pairs in the specified order, and the total seasonal count remains 48.
 - **SC-002**: Date checks pass for 1 December, 31 December, 1 January, 28 February, 29 February in a leap year and 1 March; later winters return the same twelve values.
 - **SC-003**: Spring, summer and autumn match their exact prior values, and no seasonal boundary changes.
-- **SC-004**: A stored `winter-snowfall` reading and a stored old `winter-evergreen` reading survive validation with their original names and HEX values; an exact historical match keeps its retired wheel palette and original chamber; new winter results use only new palette IDs.
+- **SC-004**: A stored `winter-snowfall` reading and a stored old `winter-evergreen` reading survive validation with their original names and HEX values; a retained-id record with a missing HEX resolves to the retired record and chamber; an exact historical match keeps its retired wheel palette and original chamber; new winter results use only new palette IDs.
+- **SC-009**: Clearing the reading restores the authored crystal/rim finish, and the Workbench replica consumes the same production vessel tuning export.
 - **SC-005**: All twelve winter colours reach both the wheel fill and glass uniforms.
 - **SC-006**: At both high and constrained tiers, every winter colour's hue reaches the liquid body, surface, meniscus, sheen, stream and liquid light within a 0.02 HSL-hue tolerance; the bowl crystal no longer exposes the fixed `#DFFCFF`/`#9FC6FF` cast.
 - **SC-007**: Focused tests, the full unit suite, TypeScript, the pre-submission gate and the affected Playwright suites pass; the production build is measured below 495 MiB.

@@ -791,6 +791,46 @@ describe('Lucky Meter produced-frame reveal gate', () => {
       }
     }
   });
+
+  it('restores the authored crystal finish when the reading is cleared', async () => {
+    const scene = await createScene({ quality: HIGH_QUALITY });
+    const glass = surface.stage.scene.getObjectByName('vessel-glass').material;
+    const rim = surface.stage.scene.getObjectByName('vessel-rim').material;
+    const edge = surface.stage.scene.getObjectByName('vessel-glass-rim').material;
+    const rimLight = surface.stage.scene.getObjectByName('vessel-rim-light');
+    const authored = {
+      glassTint: glass.uniforms.uTint.value.getHex(),
+      glassDeepTint: glass.uniforms.uTintDeep.value.getHex(),
+      rimTint: rim.uniforms.uTint.value.getHex(),
+      rimDeepTint: rim.uniforms.uTintDeep.value.getHex(),
+      edge: edge.color.getHex(),
+      rimLight: rimLight.color.getHex(),
+      rimLightIntensity: rimLight.intensity,
+    };
+
+    const selected = getPaletteForSeasonKey('winter')[2];
+    scene.setState({
+      colour: selected.hex,
+      phase: 'pouring',
+      vesselFill: 0.6,
+      reducedMotion: true,
+    });
+    callbacks.onFrame({ elapsed: 0.016 });
+    expect(glass.uniforms.uTint.value.getHex()).not.toBe(authored.glassTint);
+    expect(rimLight.color.getHex()).not.toBe(authored.rimLight);
+
+    // Midnight clears the result. The empty READY vessel must not keep the
+    // previous reading's tint on its crystal, edge or rim light.
+    scene.setState({ colour: null, phase: 'idle', vesselFill: 0, reducedMotion: true });
+    callbacks.onFrame({ elapsed: 0.032 });
+    expect(glass.uniforms.uTint.value.getHex()).toBe(authored.glassTint);
+    expect(glass.uniforms.uTintDeep.value.getHex()).toBe(authored.glassDeepTint);
+    expect(rim.uniforms.uTint.value.getHex()).toBe(authored.rimTint);
+    expect(rim.uniforms.uTintDeep.value.getHex()).toBe(authored.rimDeepTint);
+    expect(edge.color.getHex()).toBe(authored.edge);
+    expect(rimLight.color.getHex()).toBe(authored.rimLight);
+    expect(rimLight.intensity).toBe(authored.rimLightIntensity);
+  });
 });
 
 /**

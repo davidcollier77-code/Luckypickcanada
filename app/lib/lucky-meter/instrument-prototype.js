@@ -27,7 +27,7 @@
 import { buildMapleLeafGeometry } from '../gpu-geometry.js';
 import { createLightRig } from '../graphics/lighting.js';
 import { RECEPTACLE_FINISHES, createMaterialLibrary } from '../graphics/materials.js';
-import { createCrystalMaterial } from './meter-scene.js';
+import { VESSEL_COLOUR_TUNING, createCrystalMaterial } from './meter-scene.js';
 import { createParticleField } from '../graphics/particles.js';
 import {
   CHAMBER_COUNT,
@@ -724,6 +724,14 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     PROTOTYPE_PALETTE.findIndex((colour) => colour.id === 'deep-teal'),
   );
   const selectedColour = PROTOTYPE_PALETTE[selectedIndex] ?? PROTOTYPE_PALETTE[0];
+  // The replica reads the production vessel tuning rather than keeping its own
+  // surface lifts. It previews the same selected-hue path the visitor sees.
+  const tintHue = (tuning) =>
+    new THREE.Color(selectedColour.hex).offsetHSL(0, tuning.saturation, tuning.lightness);
+  const deepTint = (tuning) =>
+    new THREE.Color(selectedColour.hex)
+      .offsetHSL(0, tuning.deepSaturation, 0)
+      .multiplyScalar(tuning.deepScale);
   const wheelAngle = colourPointerRotation(selectedColour.id, PROTOTYPE_PALETTE);
   wheelGroup.rotation.z = -wheelAngle * DEG2RAD;
 
@@ -970,6 +978,8 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
       materials.capabilities.shaderDetail,
     ),
   );
+  bowlGlassMaterial.uniforms.uTint.value.copy(tintHue(VESSEL_COLOUR_TUNING.glass));
+  bowlGlassMaterial.uniforms.uTintDeep.value.copy(deepTint(VESSEL_COLOUR_TUNING.glass));
   const bowlGlassSource = trackGeometry(
     new THREE.LatheGeometry(
       bowlProfile.map(([x, y]) => new THREE.Vector2(x, y)),
@@ -1005,7 +1015,7 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     trackGeometry(new THREE.TorusGeometry(BOWL_RADIUS - 0.008, 0.006, 6, high ? 72 : 40)),
     trackMaterial(
       new THREE.MeshBasicMaterial({
-        color: 0xeaffff,
+        color: tintHue(VESSEL_COLOUR_TUNING.edge),
         transparent: true,
         opacity: 0.55,
         blending: THREE.AdditiveBlending,
@@ -1022,7 +1032,7 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     trackGeometry(new THREE.TorusGeometry(0.235, 0.004, 6, high ? 48 : 28)),
     trackMaterial(
       new THREE.MeshBasicMaterial({
-        color: 0xdffcff,
+        color: tintHue(VESSEL_COLOUR_TUNING.glass),
         transparent: true,
         opacity: 0.32,
         blending: THREE.AdditiveBlending,
@@ -1058,7 +1068,7 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   bowlFootRing.position.y = -0.11;
   bowlGroup.add(bowlFootRing);
 
-  const liquidColour = new THREE.Color(selectedColour.hex).offsetHSL(0, 0.04, 0.13);
+  const liquidColour = tintHue(VESSEL_COLOUR_TUNING.liquid);
   const liquidMaterial = trackMaterial(
     new THREE.MeshPhysicalMaterial({
       color: liquidColour,
@@ -1090,7 +1100,7 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
 
   const liquidSurfaceMaterial = trackMaterial(
     new THREE.MeshBasicMaterial({
-      color: liquidColour.clone().offsetHSL(0, -0.02, 0.24),
+      color: tintHue(VESSEL_COLOUR_TUNING.surface),
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -1109,7 +1119,7 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
 
   const meniscusMaterial = trackMaterial(
     new THREE.MeshBasicMaterial({
-      color: liquidColour.clone().offsetHSL(0, -0.03, 0.24),
+      color: tintHue(VESSEL_COLOUR_TUNING.meniscus),
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -1129,7 +1139,14 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   liquidLight.position.set(0, BOWL_LIQUID_FLOOR + 0.12, 0.16);
   bowlGroup.add(liquidLight);
 
-  const bowlRimLight = constrained ? null : new THREE.PointLight(0xbfe8ff, 0.6, 2.2, 2);
+  const bowlRimLight = constrained
+    ? null
+    : new THREE.PointLight(
+        tintHue(VESSEL_COLOUR_TUNING.rimLight),
+        VESSEL_COLOUR_TUNING.rimLight.baseIntensity,
+        2.2,
+        2,
+      );
   if (bowlRimLight) {
     bowlRimLight.position.set(-0.2, BOWL_HEIGHT - 0.02, 0.35);
     bowlGroup.add(bowlRimLight);
@@ -1233,11 +1250,16 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     liquid.visible = fill > 0.004;
     liquidSurface.position.y = BOWL_LIQUID_FLOOR + BOWL_LIQUID_HEIGHT * fill + 0.004;
     liquidSurface.scale.setScalar(0.78 + fill * 0.22);
-    liquidSurfaceMaterial.opacity = fill > 0.02 ? 0.52 : 0;
+    liquidSurfaceMaterial.opacity = fill > 0.02 ? 0.46 : 0;
     meniscus.position.y = BOWL_LIQUID_FLOOR + BOWL_LIQUID_HEIGHT * fill + 0.008;
     meniscus.scale.setScalar(0.78 + fill * 0.22);
-    meniscusMaterial.opacity = fill > 0.02 ? 0.62 : 0;
+    meniscusMaterial.opacity = fill > 0.02 ? 0.72 : 0;
     liquidLight.intensity = 0.12 + fill * 1.0;
+    if (bowlRimLight) {
+      bowlRimLight.intensity =
+        VESSEL_COLOUR_TUNING.rimLight.baseIntensity +
+        fill * VESSEL_COLOUR_TUNING.rimLight.fillLift;
+    }
     liquidLight.position.y = BOWL_LIQUID_FLOOR + BOWL_LIQUID_HEIGHT * fill * 0.65;
 
     const numberTop = numberCentre.y + 0.18;

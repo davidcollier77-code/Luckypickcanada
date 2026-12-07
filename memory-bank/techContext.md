@@ -79,9 +79,11 @@
   the permanent twelve-colour list in Spec 279; spring, summer and autumn keep their exact values,
   finishes and boundaries. `RETIRED_WINTER_COLOURS` / `RETIRED_COLOURS_BY_ID` preserve the replaced
   winter records for historical payloads but are excluded from `ALL_COLOURS` and every draw.
-- `normalizeStoredColour` prefers a current record and falls back to a retired winter record only
-  when a stored field is missing. Stored name and HEX are authoritative: an old `winter-evergreen`
-  reading keeps `#2C4A3B`; it is never reinterpreted as the new `#145A32`.
+- `normalizeStoredColour` prefers a current record when a stored HEX identifies the active palette,
+  and a retired winter record for an old id or a retained id with no stored HEX. New readings always
+  store a HEX, so a missing one is historical and must keep its old chamber. Stored name and HEX are
+  authoritative: an old `winter-evergreen` reading keeps `#2C4A3B`; it is never reinterpreted as the
+  new `#145A32`.
 - `getPaletteForStoredColour` selects `RETIRED_WINTER_COLOURS` only for an exact historical id + HEX
   match, and `DailyResonance.tsx` uses it for the wheel, spin, resume angle and reduced-motion
   completion. The retired palette is read-only display state: it never enters `ALL_COLOURS`, a new
@@ -96,7 +98,11 @@
   negative lightness offset can clamp it to black. Deep crystal tints use `.multiplyScalar`
   (`0.62` bowl, `0.78` rim) to darken without changing hue; surface/meniscus/sheen use small positive
   lifts and lower additive opacity. The first selection switches the authored cool crystal to the
-  reading's hue; before any reading the authored finish remains.
+  reading's hue; before any reading the authored finish remains. An explicit `colour: null` restores
+  the authored crystal/rim/edge/rim-light values, so the midnight reset cannot keep yesterday's hue.
+- `VESSEL_COLOUR_TUNING` in `meter-scene.js` is the one frozen selected-hue offset table. The
+  Creative Workbench replica imports it for its liquid, surface, meniscus, crystal, edge and rim-light
+  preview; do not reintroduce local tint literals there.
 - The physical A17 measurement gate is unchanged. The visitor route exposes `data-meter-renderer`,
   `data-chamber-count`, `data-chamber-ids` and `data-colour-id`; `getPerformanceDiagnostics()` is
   only surfaced by the development Workbench. Frame time, p95, long frames, thermal state, first

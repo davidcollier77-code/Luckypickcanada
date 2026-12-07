@@ -552,6 +552,21 @@ describe('saved result validation and lucky-number migration', () => {
     expect(normalized.colour.hex).not.toBe(getPaletteForSeasonKey('winter')[0].hex);
   });
 
+  it('uses the historical record when a retained winter id has no stored HEX', () => {
+    const winterDate = '2027-01-10';
+    const saved = legacyResult({
+      dateKey: winterDate,
+      colour: { id: 'winter-evergreen' },
+    });
+    const normalized = validateDailyResult(saved, winterDate, () => 0.5);
+    expect(normalized.colour).toMatchObject({
+      id: 'winter-evergreen',
+      name: 'Evergreen',
+      hex: '#2C4A3B',
+    });
+    expect(normalized.colour.hex).not.toBe(getPaletteForSeasonKey('winter')[0].hex);
+  });
+
   it('accepts a retired winter id with missing optional fields from its old record', () => {
     const winterDate = '2027-01-10';
     const saved = legacyResult({

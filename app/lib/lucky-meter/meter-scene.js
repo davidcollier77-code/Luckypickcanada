@@ -57,6 +57,37 @@ import {
 } from './number-token.js';
 import { TRANSFER_BEAM, transferBeamPresence } from './transfer-beam.js';
 import { dampPerFrame, frameDelta } from './motion-time.js';
+
+/**
+ * The selected-hue vessel tuning, shared with the Creative Workbench replica.
+ * The values are HSL offsets from the reading's colour; the deep crystal tints
+ * also carry a multiplicative darkening so linear-light dark colours survive.
+ */
+export const VESSEL_COLOUR_TUNING = Object.freeze({
+  liquid: Object.freeze({ saturation: 0.12, lightness: 0.04 }),
+  surface: Object.freeze({ saturation: -0.02, lightness: 0.06 }),
+  meniscus: Object.freeze({ saturation: -0.03, lightness: 0.08 }),
+  sheen: Object.freeze({ saturation: 0.05, lightness: 0.1 }),
+  glass: Object.freeze({
+    saturation: 0.02,
+    lightness: 0.14,
+    deepSaturation: 0.08,
+    deepScale: 0.62,
+  }),
+  rim: Object.freeze({
+    saturation: 0.02,
+    lightness: 0.2,
+    deepSaturation: 0.08,
+    deepScale: 0.78,
+  }),
+  edge: Object.freeze({ saturation: -0.1, lightness: 0.28 }),
+  rimLight: Object.freeze({
+    saturation: -0.1,
+    lightness: 0.16,
+    baseIntensity: 0.34,
+    fillLift: 0.22,
+  }),
+});
 import {
   SPARK_DUST_BLEND_PER_FRAME,
   SPARK_DUST_REST_SIZE,
@@ -2639,6 +2670,18 @@ export async function createLuckyMeterScene({
     bowlGroup.add(bowlRimLight);
   }
 
+  // The authored empty-vessel finish. A cleared reading restores these exact
+  // values, so the READY bowl cannot keep the previous day's selected hue.
+  const authoredVessel = {
+    glassTint: bowlGlassMaterial.uniforms.uTint.value.clone(),
+    glassDeepTint: bowlGlassMaterial.uniforms.uTintDeep.value.clone(),
+    rimTint: bowlRimMaterial.uniforms.uTint.value.clone(),
+    rimDeepTint: bowlRimMaterial.uniforms.uTintDeep.value.clone(),
+    edge: vesselEdge.color.clone(),
+    rimLight: bowlRimLight?.color.clone() || null,
+    rimLightIntensity: bowlRimLight?.intensity || 0,
+  };
+
   const bowlShadowTexture = radialTexture(THREE, [
     [0, 'rgba(0, 0, 0, 0.55)'],
     [0.5, 'rgba(0, 0, 0, 0.22)'],
@@ -3747,7 +3790,26 @@ export async function createLuckyMeterScene({
     return target;
   }
 
+  function restoreAuthoredVessel() {
+    bowlGlassMaterial.uniforms.uTint.value.copy(authoredVessel.glassTint);
+    bowlGlassMaterial.uniforms.uTintDeep.value.copy(authoredVessel.glassDeepTint);
+    bowlRimMaterial.uniforms.uTint.value.copy(authoredVessel.rimTint);
+    bowlRimMaterial.uniforms.uTintDeep.value.copy(authoredVessel.rimDeepTint);
+    vesselEdge.color.copy(authoredVessel.edge);
+    if (bowlRimLight) {
+      bowlRimLight.color.copy(authoredVessel.rimLight);
+      bowlRimLight.intensity = authoredVessel.rimLightIntensity;
+    }
+  }
+
   function applyColour(hex) {
+    // Midnight clears the reading. The empty READY vessel must return to its
+    // authored crystal finish rather than keep yesterday's selected hue.
+    if (hex === null) {
+      hasSelectedHue = false;
+      restoreAuthoredVessel();
+      return;
+    }
     if (typeof hex !== 'string' || !/^#[0-9a-f]{6}$/i.test(hex)) return;
     state.targetColour.set(hex);
     hasSelectedHue = true;
@@ -3879,21 +3941,37 @@ export async function createLuckyMeterScene({
     liquid.visible = vesselFill > 0.002;
     liquidMaterial.uniforms.uLevel.value = liquidLevel;
     liquidMaterial.uniforms.uOpacity.value = liquid.visible ? 1 : 0;
-    tintSelected(liquidMaterial.uniforms.uColor.value, 0.12, 0.04);
+    tintSelected(
+      liquidMaterial.uniforms.uColor.value,
+      VESSEL_COLOUR_TUNING.liquid.saturation,
+      VESSEL_COLOUR_TUNING.liquid.lightness,
+    );
     liquidSurface.position.y = liquidLevel + 0.004;
     liquidSurface.scale.setScalar(surfaceRadius);
     // The surface layers keep the selected hue. Their former +0.24/+0.30
     // lightness lifts, combined with additive blending over bright crystal,
     // were what turned a dark green or red into a pale wash.
-    tintSelected(liquidSurfaceMaterial.color, -0.02, 0.06);
+    tintSelected(
+      liquidSurfaceMaterial.color,
+      VESSEL_COLOUR_TUNING.surface.saturation,
+      VESSEL_COLOUR_TUNING.surface.lightness,
+    );
     liquidSurfaceMaterial.opacity = vesselFill > 0.02 ? 0.46 : 0;
     meniscus.position.y = liquidLevel + 0.008;
     meniscus.scale.setScalar(surfaceRadius);
-    tintSelected(meniscusMaterial.color, -0.03, 0.08);
+    tintSelected(
+      meniscusMaterial.color,
+      VESSEL_COLOUR_TUNING.meniscus.saturation,
+      VESSEL_COLOUR_TUNING.meniscus.lightness,
+    );
     meniscusMaterial.opacity = vesselFill > 0.02 ? 0.72 : 0;
     liquidSheen.position.y = liquidLevel + 0.01;
     liquidSheen.scale.setScalar(surfaceRadius * 1.02);
-    tintSelected(liquidSheenMaterial.color, 0.05, 0.1);
+    tintSelected(
+      liquidSheenMaterial.color,
+      VESSEL_COLOUR_TUNING.sheen.saturation,
+      VESSEL_COLOUR_TUNING.sheen.lightness,
+    );
     liquidSheenMaterial.opacity = vesselFill > 0.02 ? 0.28 : 0;
     liquidLight.color.copy(state.colour);
     liquidLight.intensity = 0.12 + vesselFill * 1.0;
@@ -3902,19 +3980,43 @@ export async function createLuckyMeterScene({
     // fixed pale-cyan tints in place is what made every reading look aqua;
     // the selected hue now owns the glass as well as the liquid inside it.
     if (hasSelectedHue) {
-      tintSelected(bowlGlassMaterial.uniforms.uTint.value, 0.02, 0.14);
+      tintSelected(
+        bowlGlassMaterial.uniforms.uTint.value,
+        VESSEL_COLOUR_TUNING.glass.saturation,
+        VESSEL_COLOUR_TUNING.glass.lightness,
+      );
       // Three.js stores these components linearly, so a negative HSL
       // lightness offset clamps a dark Evergreen to black. Darken the deep
       // tint multiplicatively instead; the hue is untouched.
-      tintSelected(bowlGlassMaterial.uniforms.uTintDeep.value, 0.08, 0).multiplyScalar(
-        0.62,
+      tintSelected(
+        bowlGlassMaterial.uniforms.uTintDeep.value,
+        VESSEL_COLOUR_TUNING.glass.deepSaturation,
+        0,
+      ).multiplyScalar(VESSEL_COLOUR_TUNING.glass.deepScale);
+      tintSelected(
+        bowlRimMaterial.uniforms.uTint.value,
+        VESSEL_COLOUR_TUNING.rim.saturation,
+        VESSEL_COLOUR_TUNING.rim.lightness,
       );
-      tintSelected(bowlRimMaterial.uniforms.uTint.value, 0.02, 0.2);
-      tintSelected(bowlRimMaterial.uniforms.uTintDeep.value, 0.08, 0).multiplyScalar(0.78);
-      tintSelected(vesselEdge.color, -0.1, 0.28);
+      tintSelected(
+        bowlRimMaterial.uniforms.uTintDeep.value,
+        VESSEL_COLOUR_TUNING.rim.deepSaturation,
+        0,
+      ).multiplyScalar(VESSEL_COLOUR_TUNING.rim.deepScale);
+      tintSelected(
+        vesselEdge.color,
+        VESSEL_COLOUR_TUNING.edge.saturation,
+        VESSEL_COLOUR_TUNING.edge.lightness,
+      );
       if (bowlRimLight) {
-        tintSelected(bowlRimLight.color, -0.1, 0.16);
-        bowlRimLight.intensity = 0.34 + vesselFill * 0.22;
+        tintSelected(
+          bowlRimLight.color,
+          VESSEL_COLOUR_TUNING.rimLight.saturation,
+          VESSEL_COLOUR_TUNING.rimLight.lightness,
+        );
+        bowlRimLight.intensity =
+          VESSEL_COLOUR_TUNING.rimLight.baseIntensity +
+          vesselFill * VESSEL_COLOUR_TUNING.rimLight.fillLift;
       }
     }
 
@@ -4236,7 +4338,9 @@ export async function createLuckyMeterScene({
       if (next.choreography && typeof next.choreography === 'object') {
         state.choreography = { ...state.choreography, ...next.choreography };
       }
-      if (typeof next.colour === 'string') applyColour(next.colour);
+      if (next.colour === null || typeof next.colour === 'string') {
+        applyColour(next.colour);
+      }
       if (Array.isArray(next.palette)) setChamberPalette(next.palette);
       if (typeof next.colourIndex === 'number') setSelectedIndex(next.colourIndex);
       const nextNumber = Number.isInteger(next.number)

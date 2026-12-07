@@ -4,8 +4,8 @@
 **Base:** `main` at `556a025`, the squash merge of PR #2134 (Spec 278).
 **Task branch:** `freebuff/279-winter-palette-liquid-hue`
 **Spec Kit feature:** `specs/279-winter-palette-liquid-hue`
-**PR:** opened after this record as one regular, non-draft PR against `main`; see GitHub for the
-number and current head.
+**PR:** [#2135](https://github.com/davidcollier77-code/Luckypickcanada/pull/2135), one regular,
+non-draft PR against `main`; it remains open and unmerged.
 
 ## Current task
 
@@ -27,8 +27,9 @@ Phase 2 has two independent workstreams:
   winters are retained as non-selectable `RETIRED_WINTER_COLOURS`; spring, summer and autumn and all
   seasonal date logic are untouched. The stale pale winter accent moved to `#174A8B`.
 - `app/lib/lucky-meter/selection.js` recognises retired winter IDs, preserves the stored name and
-  HEX (including old `winter-evergreen` `#2C4A3B`), and uses the retired record only as a fallback
-  for a missing field. New draws still use only the active palette.
+  HEX (including old `winter-evergreen` `#2C4A3B`), and uses the retired record when a retained id
+  has no stored HEX. New readings always store a HEX, so the missing-HEX case is historical and
+  keeps its old chamber. New draws still use only the active palette.
 - `getPaletteForStoredColour` resolves an exact old id + HEX match to the retired winter palette for
   that historical reading only. `DailyResonance.tsx` uses it for the rendered wheel, spin, resumed
   angle and reduced-motion completion, so an old Aurora Green reading stays in its original chamber.
@@ -44,17 +45,21 @@ Phase 2 has two independent workstreams:
   crystal at fixed `#DFFCFF`/`#9FC6FF` and the rim light at `#BFE8FF` while only the inner liquid
   followed the reading; the additive surface layers also lifted lightness by `+0.24`/`+0.30`. The
   bowl therefore acted as a pale-cyan filter over every selected colour.
+- Review repairs: an explicit cleared colour restored the authored crystal/rim/edge/rim-light finish
+  so the midnight reset cannot retain yesterday's hue; a retained id without a stored HEX now keeps
+  its historical record; and `VESSEL_COLOUR_TUNING` is the single frozen offset table consumed by the
+  production scene and the Creative Workbench replica.
 - Spec 279 records the winter-only supersession of Spec 265 FR-005 and Spec 277 FR-012. Those
   historical files are intentionally unchanged because their original text is the decision record
   and the repository's Spec Kit gate allows one feature directory per task.
 
 ## Verified
 
-- Focused suites: 5 files, **122 tests** passed.
-- Full suite: **138 files, 1,675 tests** passed.
+- Focused suites: 5 files, **124 tests** passed.
+- Full suite: **138 files, 1,677 tests** passed.
 - TypeScript `--noEmit`: exit 0.
 - `./freebuff-verify.sh --pre-submit`: passed, including all 435 Python checker tests.
-- Production build: **450.90 MiB** (472,799,152 bytes for `.next` + `public`), below 495 MiB.
+- Production build: **451.05 MiB** (472,957,718 bytes for `.next` + `public`), below 495 MiB.
 - Playwright against the production build:
   - full `lucky-meter-daily-resonance.spec.ts` desktop: **6/6** passed;
   - full `lucky-meter-daily-resonance-resume.spec.ts` desktop: **14/14** passed, including the
@@ -63,7 +68,8 @@ Phase 2 has two independent workstreams:
 - The new unit coverage pins the exact twelve winter values and order, every-season date activation
   including 29 February, the unchanged spring/summer/autumn values, retired-result preservation and
   historical wheel resolution, all twelve winter colours reaching wheel fill/glass, and the selected
-  hue reaching the full liquid and crystal path at high and constrained tiers.
+  hue reaching the full liquid and crystal path at high and constrained tiers, plus the authored
+  empty-vessel restore and the missing-HEX historical fallback.
 
 ## Not verified
 

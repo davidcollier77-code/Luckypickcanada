@@ -15,4 +15,5 @@
 - [x] T013 Run the focused Vitest files, the full Vitest suite, `tsc --noEmit`, `./freebuff-verify.sh --pre-submit`, a production build and the combined build-size check.
 - [x] T014 Run the affected Playwright visual specs, including the winter coverage and the retired-winter resume case, against the production build; record exact results or the environment blocker.
 - [x] T015 Record the actual A17 performance evidence available, the unmeasured plan criteria and the exact evidence required; confirm no governor/MSAA code changed.
-- [ ] T016 Review the complete diff against every applicable checker, write `evidence.md`, open one regular non-draft PR and hand it off unmerged.
+- [x] T016 Review the complete diff against every applicable checker, write `evidence.md`, open one regular non-draft PR and hand it off unmerged.
+- [x] T017 Resolve the valid reviewer findings: restore the authored empty-vessel finish on an explicit cleared colour, use the retired record when a reused id has no stored HEX, and share the vessel tint tuning with the Workbench replica.
