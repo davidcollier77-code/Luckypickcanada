@@ -17,3 +17,4 @@
 - [x] T015 Record the actual A17 performance evidence available, the unmeasured plan criteria and the exact evidence required; confirm no governor/MSAA code changed.
 - [x] T016 Review the complete diff against every applicable checker, write `evidence.md`, open one regular non-draft PR and hand it off unmerged.
 - [x] T017 Resolve the valid reviewer findings: restore the authored empty-vessel finish on an explicit cleared colour, use the retired record when a reused id has no stored HEX, and share the vessel tint tuning with the Workbench replica.
+- [x] T018 Resolve the second review pass: share the surface/meniscus opacity and liquid-light tuning with the Workbench, restore the liquid light on a clear, and snap the first selection after a clear so it cannot blend from yesterday's hue.

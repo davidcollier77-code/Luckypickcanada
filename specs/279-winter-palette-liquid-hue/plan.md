@@ -104,11 +104,14 @@ No A17 physical measurements are available. The approved measurement plan (revis
 - Keep the existing specular white/gold terms in the shaders; they are highlights, not the body colour.
 - Keep all material instances, geometry, render order, lights and draw counts unchanged.
 - Export one frozen `VESSEL_COLOUR_TUNING` table from the production scene and use it for every
-  selected-hue vessel offset. `instrument-prototype.js` imports the same table for its liquid,
-  surface, meniscus, crystal, edge and rim-light preview instead of keeping stale literals.
-- Capture the authored crystal/rim/edge/rim-light values after scene construction. An explicit
-  `colour: null` clears `hasSelectedHue` and restores those values, so the midnight reset does not
-  leave yesterday's hue on the empty READY vessel.
+  selected-hue vessel offset and the surface/meniscus/sheen opacity and liquid-light intensity.
+  `instrument-prototype.js` imports the same table for its liquid, surface, meniscus, crystal, edge
+  and rim-light preview instead of keeping stale literals.
+- Capture the authored crystal/rim/edge/rim-light/liquid-light values after scene construction. An
+  explicit `colour: null` clears `hasSelectedHue` and restores those values, so the midnight reset
+  does not leave yesterday's hue on the empty READY vessel.
+- Set a snap flag on that clear. The next selection seeds `state.colour` at the new target, so the
+  first ordinary-motion frame cannot blend the restored crystal back toward yesterday's hue.
 
 ### Tests
 
@@ -117,7 +120,7 @@ No A17 physical measurements are available. The approved measurement plan (revis
 - `__tests__/lucky-meter-selection.test.js`: update winter IDs in selection cases; add retired-result preservation, retained-ID old-HEX preservation and the missing-HEX historical fallback for reused IDs.
 - `__tests__/lucky-meter-reveal.test.js`: assert an exact retired winter reading resolves its retired palette and original chamber, while the new Evergreen uses the active palette and chamber 0.
 - `tests/visual/lucky-meter-daily-resonance-resume.spec.ts`: assert a seeded retired winter reading renders its retired wheel IDs, original angle and stored chip.
-- `__tests__/lucky-meter-dimensional-renderers.test.js`: add a scene-level hue contract for body, surface, meniscus, sheen, stream, glow, droplet, splash, spout channel, crystal tints, rim light and liquid light at high and constrained tiers; assert HSL hue is preserved, the fixed cyan values are gone and an explicit cleared colour restores the authored empty-vessel finish.
+- `__tests__/lucky-meter-dimensional-renderers.test.js`: add a scene-level hue contract for body, surface, meniscus, sheen, stream, glow, droplet, splash, spout channel, crystal tints, rim light and liquid light at high and constrained tiers; assert HSL hue is preserved, the fixed cyan values are gone, an explicit cleared colour restores the authored empty-vessel finish including the liquid light, and the first ordinary-motion selection after a clear starts at its own hue.
 - `tests/visual/lucky-meter-daily-resonance.spec.ts`: add a winter-palette reading that asserts the panel chip colour, names and chamber IDs, and preserves the existing storyboard and fallback coverage.
 
 ### Historical records

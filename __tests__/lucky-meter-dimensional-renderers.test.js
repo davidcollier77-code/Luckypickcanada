@@ -26,6 +26,7 @@ import {
 import { resolveRenderQuality } from '../app/lib/graphics-capabilities';
 import {
   READY_WATCHDOG_MS,
+  VESSEL_COLOUR_TUNING,
   createLuckyMeterScene,
   revolvedRingGeometry,
 } from '../app/lib/lucky-meter/meter-scene';
@@ -798,6 +799,7 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     const rim = surface.stage.scene.getObjectByName('vessel-rim').material;
     const edge = surface.stage.scene.getObjectByName('vessel-glass-rim').material;
     const rimLight = surface.stage.scene.getObjectByName('vessel-rim-light');
+    const liquidLight = surface.stage.scene.getObjectByName('bowl-liquid-light');
     const authored = {
       glassTint: glass.uniforms.uTint.value.getHex(),
       glassDeepTint: glass.uniforms.uTintDeep.value.getHex(),
@@ -806,6 +808,8 @@ describe('Lucky Meter produced-frame reveal gate', () => {
       edge: edge.color.getHex(),
       rimLight: rimLight.color.getHex(),
       rimLightIntensity: rimLight.intensity,
+      liquidLight: liquidLight.color.getHex(),
+      liquidLightIntensity: liquidLight.intensity,
     };
 
     const selected = getPaletteForSeasonKey('winter')[2];
@@ -818,6 +822,7 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     callbacks.onFrame({ elapsed: 0.016 });
     expect(glass.uniforms.uTint.value.getHex()).not.toBe(authored.glassTint);
     expect(rimLight.color.getHex()).not.toBe(authored.rimLight);
+    expect(liquidLight.color.getHex()).not.toBe(authored.liquidLight);
 
     // Midnight clears the result. The empty READY vessel must not keep the
     // previous reading's tint on its crystal, edge or rim light.
@@ -830,6 +835,35 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     expect(edge.color.getHex()).toBe(authored.edge);
     expect(rimLight.color.getHex()).toBe(authored.rimLight);
     expect(rimLight.intensity).toBe(authored.rimLightIntensity);
+    expect(liquidLight.color.getHex()).toBe(authored.liquidLight);
+    expect(liquidLight.intensity).toBe(authored.liquidLightIntensity);
+  });
+
+  it('snaps the first colour after a clear instead of blending from yesterday', async () => {
+    const scene = await createScene({ quality: HIGH_QUALITY });
+    const glass = surface.stage.scene.getObjectByName('vessel-glass').material;
+    const [yesterday, , , today] = getPaletteForSeasonKey('winter');
+
+    scene.setState({
+      colour: yesterday.hex,
+      phase: 'pouring',
+      vesselFill: 0.6,
+      reducedMotion: true,
+    });
+    callbacks.onFrame({ elapsed: 0.016 });
+    scene.setState({ colour: null, phase: 'idle', vesselFill: 0, reducedMotion: true });
+    callbacks.onFrame({ elapsed: 0.032 });
+
+    // Ordinary motion, not the instant/reduced-motion branch. The first frame
+    // of the new reading must be the new hue, not a mix with yesterday's.
+    scene.setState({ colour: today.hex, phase: 'pouring', vesselFill: 0.4 });
+    callbacks.onFrame({ elapsed: 0.048 });
+    const expectedGlass = new THREE.Color(today.hex).offsetHSL(
+      0,
+      VESSEL_COLOUR_TUNING.glass.saturation,
+      VESSEL_COLOUR_TUNING.glass.lightness,
+    );
+    expect(glass.uniforms.uTint.value.getHex()).toBe(expectedGlass.getHex());
   });
 });
 

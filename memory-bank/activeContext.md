@@ -45,31 +45,33 @@ Phase 2 has two independent workstreams:
   crystal at fixed `#DFFCFF`/`#9FC6FF` and the rim light at `#BFE8FF` while only the inner liquid
   followed the reading; the additive surface layers also lifted lightness by `+0.24`/`+0.30`. The
   bowl therefore acted as a pale-cyan filter over every selected colour.
-- Review repairs: an explicit cleared colour restored the authored crystal/rim/edge/rim-light finish
-  so the midnight reset cannot retain yesterday's hue; a retained id without a stored HEX now keeps
-  its historical record; and `VESSEL_COLOUR_TUNING` is the single frozen offset table consumed by the
-  production scene and the Creative Workbench replica.
+- Review repairs: an explicit cleared colour restores the authored crystal/rim/edge/rim-light and
+  liquid-light finish so the midnight reset cannot retain yesterday's hue; the next ordinary-motion
+  selection snaps to its own hue; a retained id without a stored HEX keeps its historical record;
+  and `VESSEL_COLOUR_TUNING` is the single frozen table for offsets, opacities and liquid-light
+  intensity, consumed by the production scene and the Creative Workbench replica.
 - Spec 279 records the winter-only supersession of Spec 265 FR-005 and Spec 277 FR-012. Those
   historical files are intentionally unchanged because their original text is the decision record
   and the repository's Spec Kit gate allows one feature directory per task.
 
 ## Verified
 
-- Focused suites: 5 files, **124 tests** passed.
-- Full suite: **138 files, 1,677 tests** passed.
+- Focused suites: 5 files, **125 tests** passed.
+- Full suite: **138 files, 1,678 tests** passed.
 - TypeScript `--noEmit`: exit 0.
 - `./freebuff-verify.sh --pre-submit`: passed, including all 435 Python checker tests.
-- Production build: **451.05 MiB** (472,957,718 bytes for `.next` + `public`), below 495 MiB.
+- Production build: **451.09 MiB** (473,003,442 bytes for `.next` + `public`), below 495 MiB.
 - Playwright against the production build:
   - full `lucky-meter-daily-resonance.spec.ts` desktop: **6/6** passed;
   - full `lucky-meter-daily-resonance-resume.spec.ts` desktop: **14/14** passed, including the
-    retired Aurora Green wheel;
+    retired Aurora Green wheel; one earlier run hit a reduced-motion timeout, then passed standalone
+    and in the full rerun;
   - final winter case mobile-390 and mobile-412: **2/2**.
 - The new unit coverage pins the exact twelve winter values and order, every-season date activation
   including 29 February, the unchanged spring/summer/autumn values, retired-result preservation and
   historical wheel resolution, all twelve winter colours reaching wheel fill/glass, and the selected
   hue reaching the full liquid and crystal path at high and constrained tiers, plus the authored
-  empty-vessel restore and the missing-HEX historical fallback.
+  empty-vessel restore, the post-clear colour snap and the missing-HEX historical fallback.
 
 ## Not verified
 

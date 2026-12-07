@@ -92,15 +92,15 @@ preview instead of keeping stale literals.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Focused unit suite | `corepack pnpm exec vitest run __tests__/lucky-meter-seasonal-colours.test.js __tests__/lucky-meter-reveal.test.js __tests__/lucky-meter-selection.test.js __tests__/lucky-meter-wheel-materials.test.js __tests__/lucky-meter-dimensional-renderers.test.js` | **PASS** — 5 files, 124 tests |
-| Full unit suite | `corepack pnpm exec vitest run` | **PASS** — 138 files, 1,677 tests |
+| Focused unit suite | `corepack pnpm exec vitest run __tests__/lucky-meter-seasonal-colours.test.js __tests__/lucky-meter-reveal.test.js __tests__/lucky-meter-selection.test.js __tests__/lucky-meter-wheel-materials.test.js __tests__/lucky-meter-dimensional-renderers.test.js` | **PASS** — 5 files, 125 tests |
+| Full unit suite | `corepack pnpm exec vitest run` | **PASS** — 138 files, 1,678 tests |
 | TypeScript | `corepack pnpm exec tsc --noEmit` | **PASS** — exit 0 |
 | Pre-submission gate | `./freebuff-verify.sh --pre-submit` | **PASS** — Spec Kit artifacts and all 435 Python checker tests |
 | Production build | `corepack pnpm run build` | **PASS** — exit 0 |
-| Build size | `du -sb .next public` | **PASS** — 472,957,718 bytes / 451.05 MiB, strictly below 495 MiB |
-| Playwright, full affected desktop cinematic | `CI=1 playwright test tests/visual/lucky-meter-daily-resonance.spec.ts --project=desktop --workers=1 --retries=0` | **PASS** — 6/6, 2.4 min |
-| Playwright, full desktop resume and palette spec | `CI=1 playwright test tests/visual/lucky-meter-daily-resonance-resume.spec.ts --project=desktop --workers=1 --retries=0` | **PASS** — 14/14, 2.2 min |
-| Playwright, final winter case mobile | `CI=1 playwright test tests/visual/lucky-meter-daily-resonance.spec.ts --project=mobile-390 --project=mobile-412 -g "permanent winter palette"` | **PASS** — 2/2 |
+| Build size | `du -sb .next public` | **PASS** — 473,003,442 bytes / 451.09 MiB, strictly below 495 MiB |
+| Playwright, full affected desktop cinematic | `CI=1 playwright test tests/visual/lucky-meter-daily-resonance.spec.ts --project=desktop --workers=1 --retries=0` | **PASS** — 6/6, 2.9 min |
+| Playwright, full desktop resume and palette spec | `CI=1 playwright test tests/visual/lucky-meter-daily-resonance-resume.spec.ts --project=desktop --workers=1 --retries=0` | **PASS** — 14/14, 2.5 min. One earlier run hit a 30 s timeout on the reduced-motion case; that case passed standalone in 7.4 s and the full spec passed on rerun. |
+| Playwright, final winter case mobile | `CI=1 playwright test tests/visual/lucky-meter-daily-resonance.spec.ts --project=mobile-390 --project=mobile-412 -g "permanent winter palette"` | **PASS** — 2/2, 42 s |
 
 The browser runs served the production build with `next start` on `127.0.0.1:3000` in CI mode. The
 only server warning was the repository's existing `output: standalone` / `next start` warning; the
@@ -127,7 +127,8 @@ pages warmed and the assertions passed.
   light; the high tier also checks the rim light. The fixed `#DFFCFF`, `#9FC6FF` and `#BFE8FF` values
   no longer survive a reading.
 - An explicit cleared colour restores the authored crystal tint/deep tint, rim tint/deep tint,
-  glass-edge colour and high-tier rim-light colour/intensity after a selected reading.
+  glass-edge colour, high-tier rim-light and liquid-light colour/intensity after a selected reading,
+  and the first ordinary-motion selection after a clear starts at its own hue.
 - The selected chamber and number-transfer path are still covered by the existing scene test, and
   the full daily storyboard asserts the wheel angle and number reveal together.
 - The browser winter case asserts the twelve chamber IDs, the selected `winter-evergreen` ID, the
@@ -152,8 +153,20 @@ choreography, audio, reduced-motion or fallback path.
    retired record for a retained id with no stored HEX; the focused test asserts the old HEX and
    that the new palette value is not used.
 
-The remaining reviews (Amazon Q and Pullfrog) raised no code changes. The PR remains open and
-unmerged.
+  The remaining opening reviews (Amazon Q and Pullfrog) raised no code changes. The PR remains open
+and unmerged.
+
+A second review pass on the repair commit found three more valid residues, also fixed:
+
+4. **Duplicated opacity.** The Workbench still repeated production's surface and meniscus opacity
+   literals. Those opacities, plus the sheen opacity and liquid-light intensity, now live in the
+   same frozen tuning table consumed by both scenes.
+5. **Cleared liquid light.** After a clear, `update()` still copied the old `state.colour` into the
+   empty bowl's liquid light. The clear path now restores its authored colour and intensity, and
+   the update only follows the selected colour while a reading is active.
+6. **First-frame interpolation.** A new reading after midnight could blend from yesterday's stored
+   colour before reaching its own. A clear now sets a snap flag; the next selection seeds the
+   current colour at its new target while the empty vessel keeps the authored finish.
 
 ## A17 performance evidence
 

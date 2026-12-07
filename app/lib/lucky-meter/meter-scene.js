@@ -65,9 +65,9 @@ import { dampPerFrame, frameDelta } from './motion-time.js';
  */
 export const VESSEL_COLOUR_TUNING = Object.freeze({
   liquid: Object.freeze({ saturation: 0.12, lightness: 0.04 }),
-  surface: Object.freeze({ saturation: -0.02, lightness: 0.06 }),
-  meniscus: Object.freeze({ saturation: -0.03, lightness: 0.08 }),
-  sheen: Object.freeze({ saturation: 0.05, lightness: 0.1 }),
+  surface: Object.freeze({ saturation: -0.02, lightness: 0.06, opacity: 0.46 }),
+  meniscus: Object.freeze({ saturation: -0.03, lightness: 0.08, opacity: 0.72 }),
+  sheen: Object.freeze({ saturation: 0.05, lightness: 0.1, opacity: 0.28 }),
   glass: Object.freeze({
     saturation: 0.02,
     lightness: 0.14,
@@ -87,6 +87,7 @@ export const VESSEL_COLOUR_TUNING = Object.freeze({
     baseIntensity: 0.34,
     fillLift: 0.22,
   }),
+  liquidLight: Object.freeze({ baseIntensity: 0.12, fillLift: 1 }),
 });
 import {
   SPARK_DUST_BLEND_PER_FRAME,
@@ -2680,6 +2681,8 @@ export async function createLuckyMeterScene({
     edge: vesselEdge.color.clone(),
     rimLight: bowlRimLight?.color.clone() || null,
     rimLightIntensity: bowlRimLight?.intensity || 0,
+    liquidLight: liquidLight.color.clone(),
+    liquidLightIntensity: liquidLight.intensity,
   };
 
   const bowlShadowTexture = radialTexture(THREE, [
@@ -3800,18 +3803,30 @@ export async function createLuckyMeterScene({
       bowlRimLight.color.copy(authoredVessel.rimLight);
       bowlRimLight.intensity = authoredVessel.rimLightIntensity;
     }
+    liquidLight.color.copy(authoredVessel.liquidLight);
+    liquidLight.intensity = authoredVessel.liquidLightIntensity;
   }
+
+  let needsColourSnap = false;
 
   function applyColour(hex) {
     // Midnight clears the reading. The empty READY vessel must return to its
     // authored crystal finish rather than keep yesterday's selected hue.
     if (hex === null) {
+      const hadSelectedHue = hasSelectedHue;
       hasSelectedHue = false;
+      // The next reading must not interpolate from yesterday's hue. Snap its
+      // first frame to the new target while the empty vessel stays authored.
+      needsColourSnap = needsColourSnap || hadSelectedHue;
       restoreAuthoredVessel();
       return;
     }
     if (typeof hex !== 'string' || !/^#[0-9a-f]{6}$/i.test(hex)) return;
     state.targetColour.set(hex);
+    if (needsColourSnap) {
+      state.colour.set(hex);
+      needsColourSnap = false;
+    }
     hasSelectedHue = true;
   }
 
@@ -3956,7 +3971,8 @@ export async function createLuckyMeterScene({
       VESSEL_COLOUR_TUNING.surface.saturation,
       VESSEL_COLOUR_TUNING.surface.lightness,
     );
-    liquidSurfaceMaterial.opacity = vesselFill > 0.02 ? 0.46 : 0;
+    liquidSurfaceMaterial.opacity =
+      vesselFill > 0.02 ? VESSEL_COLOUR_TUNING.surface.opacity : 0;
     meniscus.position.y = liquidLevel + 0.008;
     meniscus.scale.setScalar(surfaceRadius);
     tintSelected(
@@ -3964,7 +3980,8 @@ export async function createLuckyMeterScene({
       VESSEL_COLOUR_TUNING.meniscus.saturation,
       VESSEL_COLOUR_TUNING.meniscus.lightness,
     );
-    meniscusMaterial.opacity = vesselFill > 0.02 ? 0.72 : 0;
+    meniscusMaterial.opacity =
+      vesselFill > 0.02 ? VESSEL_COLOUR_TUNING.meniscus.opacity : 0;
     liquidSheen.position.y = liquidLevel + 0.01;
     liquidSheen.scale.setScalar(surfaceRadius * 1.02);
     tintSelected(
@@ -3972,9 +3989,17 @@ export async function createLuckyMeterScene({
       VESSEL_COLOUR_TUNING.sheen.saturation,
       VESSEL_COLOUR_TUNING.sheen.lightness,
     );
-    liquidSheenMaterial.opacity = vesselFill > 0.02 ? 0.28 : 0;
-    liquidLight.color.copy(state.colour);
-    liquidLight.intensity = 0.12 + vesselFill * 1.0;
+    liquidSheenMaterial.opacity =
+      vesselFill > 0.02 ? VESSEL_COLOUR_TUNING.sheen.opacity : 0;
+    if (hasSelectedHue) {
+      liquidLight.color.copy(state.colour);
+      liquidLight.intensity =
+        VESSEL_COLOUR_TUNING.liquidLight.baseIntensity +
+        vesselFill * VESSEL_COLOUR_TUNING.liquidLight.fillLift;
+    } else {
+      liquidLight.color.copy(authoredVessel.liquidLight);
+      liquidLight.intensity = authoredVessel.liquidLightIntensity;
+    }
     liquidLight.position.y = BOWL_LIQUID_BASE + (liquidLevel - BOWL_LIQUID_BASE) * 0.65;
     // The crystal is a tinted lens in front of the liquid. Leaving its two
     // fixed pale-cyan tints in place is what made every reading look aqua;

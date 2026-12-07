@@ -118,11 +118,13 @@ for the pour's visible hue; no material may keep a fixed competing cast once a r
 - Before a reading is applied, the bowl keeps its authored cool crystal finish. The first selection
   switches the whole vessel to the reading's hue. Geometry, render order, material count, light
   count and draw passes are unchanged; this is a uniform/colour update only. An explicit cleared
-  colour, such as the local-midnight reset, restores the authored crystal, rim-edge and rim-light
-  colours and intensity so the empty READY bowl cannot keep yesterday's hue.
-- `VESSEL_COLOUR_TUNING` is the single production table for the selected-hue offsets. The Creative
-  Workbench replica imports it for its liquid, surface, meniscus, crystal, edge and rim-light preview
-  instead of maintaining stale literals.
+  colour, such as the local-midnight reset, restores the authored crystal, rim-edge, rim-light and
+  liquid-light colours and intensities so the empty READY bowl cannot keep yesterday's hue. The next
+  ordinary-motion selection seeds the current colour at its new target, avoiding a first-frame blend
+  back through the cleared hue.
+- `VESSEL_COLOUR_TUNING` is the single production table for the selected-hue offsets, surface and
+  meniscus opacity, and liquid-light intensity. The Creative Workbench replica imports it for its
+  liquid, surface, meniscus, crystal, edge and rim-light preview instead of maintaining stale literals.
 - A historical reading is resolved through `getPaletteForStoredColour`. An exact id + HEX match with
   a retired winter record renders the retired twelve-colour palette read-only for that reading, so
   its stored colour remains in its original chamber. A retained id with a missing HEX is necessarily

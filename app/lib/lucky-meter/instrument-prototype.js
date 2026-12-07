@@ -1250,11 +1250,15 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     liquid.visible = fill > 0.004;
     liquidSurface.position.y = BOWL_LIQUID_FLOOR + BOWL_LIQUID_HEIGHT * fill + 0.004;
     liquidSurface.scale.setScalar(0.78 + fill * 0.22);
-    liquidSurfaceMaterial.opacity = fill > 0.02 ? 0.46 : 0;
+    liquidSurfaceMaterial.opacity =
+      fill > 0.02 ? VESSEL_COLOUR_TUNING.surface.opacity : 0;
     meniscus.position.y = BOWL_LIQUID_FLOOR + BOWL_LIQUID_HEIGHT * fill + 0.008;
     meniscus.scale.setScalar(0.78 + fill * 0.22);
-    meniscusMaterial.opacity = fill > 0.02 ? 0.72 : 0;
-    liquidLight.intensity = 0.12 + fill * 1.0;
+    meniscusMaterial.opacity =
+      fill > 0.02 ? VESSEL_COLOUR_TUNING.meniscus.opacity : 0;
+    liquidLight.intensity =
+      VESSEL_COLOUR_TUNING.liquidLight.baseIntensity +
+      fill * VESSEL_COLOUR_TUNING.liquidLight.fillLift;
     if (bowlRimLight) {
       bowlRimLight.intensity =
         VESSEL_COLOUR_TUNING.rimLight.baseIntensity +

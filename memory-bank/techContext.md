@@ -99,10 +99,13 @@
   (`0.62` bowl, `0.78` rim) to darken without changing hue; surface/meniscus/sheen use small positive
   lifts and lower additive opacity. The first selection switches the authored cool crystal to the
   reading's hue; before any reading the authored finish remains. An explicit `colour: null` restores
-  the authored crystal/rim/edge/rim-light values, so the midnight reset cannot keep yesterday's hue.
-- `VESSEL_COLOUR_TUNING` in `meter-scene.js` is the one frozen selected-hue offset table. The
-  Creative Workbench replica imports it for its liquid, surface, meniscus, crystal, edge and rim-light
-  preview; do not reintroduce local tint literals there.
+  the authored crystal/rim/edge/rim-light and liquid-light values, so the midnight reset cannot keep
+  yesterday's hue; the next selection seeds the current colour at its target instead of interpolating
+  through the cleared hue.
+- `VESSEL_COLOUR_TUNING` in `meter-scene.js` is the one frozen selected-hue table for offsets,
+  surface/meniscus/sheen opacity and liquid-light intensity. The Creative Workbench replica imports
+  it for its liquid, surface, meniscus, crystal, edge and rim-light preview; do not reintroduce local
+  tint or opacity literals there.
 - The physical A17 measurement gate is unchanged. The visitor route exposes `data-meter-renderer`,
   `data-chamber-count`, `data-chamber-ids` and `data-colour-id`; `getPerformanceDiagnostics()` is
   only surfaced by the development Workbench. Frame time, p95, long frames, thermal state, first
