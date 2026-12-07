@@ -28,6 +28,8 @@ export const NUMBER_TOKEN = Object.freeze({
     /** The transparent plane that carries the glyph texture. */
     size: 0.52,
   }),
+  /** A soft additive light behind the glyph, so the numeral is the subject. */
+  glow: Object.freeze({ size: 0.86 }),
   halo: Object.freeze({ size: 1.6 }),
   trailCount: 6,
 });
@@ -53,6 +55,11 @@ function clamp01(value) {
   return Math.max(0, Math.min(1, number));
 }
 
+function smoothstep(value) {
+  const t = clamp01(value);
+  return t * t * (3 - 2 * t);
+}
+
 /**
  * Everything the token presents during the transfer.
  *
@@ -64,11 +71,14 @@ function clamp01(value) {
  * @param {number} transfer 0–1 through the transfer window.
  * @returns {{
  *   visible: boolean,
+ *   seated: boolean,
+ *   seat: number,
  *   scale: number,
  *   numeralOpacity: number,
  *   plateEmissive: number,
  *   haloOpacity: number,
  *   trailOpacity: number,
+ *   glowOpacity: number,
  *   arc: number,
  * }}
  */
@@ -76,14 +86,27 @@ export function numberTokenPresence(transfer) {
   const t = clamp01(transfer);
   const arc = Math.sin(t * Math.PI);
   const fly = Math.min(1, t * 1.6);
+  // The numeral stays in the plaque's recess through the settle, so the reading
+  // is never blank between the flight and the DOM value. `seated` hides the
+  // carrier, halo and trail but keeps the glyph and its soft light.
+  const seated = t >= 0.995;
+  // The large flying numeral recedes into the recess and lands at the DOM
+  // value's size, so the handoff neither jumps nor shrinks.
+  const seat = smoothstep(clamp01((t - 0.9) / 0.1));
+  const flightScale = 0.78 + Math.sin(fly * (Math.PI / 2)) * 0.3;
   return {
-    visible: t > 0.004 && t < 0.995,
-    scale: 0.78 + Math.sin(fly * (Math.PI / 2)) * 0.3,
+    visible: t > 0.004,
+    seated,
+    seat,
+    scale: flightScale * (1 - seat * 0.5),
     numeralOpacity: 1,
     // Deliberately quiet: the plate is the carrier, the numeral is the subject.
-    plateEmissive: 0.16 + arc * 0.16,
-    haloOpacity: 0.16 + arc * 0.2,
-    trailOpacity: arc * 0.42 * clamp01((0.88 - t) / 0.12),
+    plateEmissive: seated ? 0 : 0.16 + arc * 0.16,
+    haloOpacity: seated ? 0 : 0.16 + arc * 0.2,
+    trailOpacity: seated ? 0 : arc * 0.42 * clamp01((0.88 - t) / 0.12),
+    // The glyph's own light is what carries the eye along the flight and while
+    // it is seated in the plaque.
+    glowOpacity: seated ? 0.3 : 0.26 + arc * 0.3,
     arc,
   };
 }

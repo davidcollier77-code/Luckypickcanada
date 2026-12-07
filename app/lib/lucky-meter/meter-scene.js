@@ -55,6 +55,7 @@ import {
   NUMBER_TOKEN_NUMERAL_Z,
   numberTokenPresence,
 } from './number-token.js';
+import { TRANSFER_BEAM, transferBeamPresence } from './transfer-beam.js';
 import { dampPerFrame, frameDelta } from './motion-time.js';
 import {
   SPARK_DUST_BLEND_PER_FRAME,
@@ -320,6 +321,78 @@ function radialTexture(THREE, stops) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
   return texture;
+}
+
+/**
+ * A soft horizontal band used by the transfer's ribbons: opaque in the middle,
+ * transparent at both edges, so the light path has no hard cut-out.
+ */
+function beamRibbonTexture(THREE) {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 8;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const gradient = context.createLinearGradient(0, 0, 64, 0);
+  gradient.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  gradient.addColorStop(0.32, 'rgba(255, 255, 255, 0.55)');
+  gradient.addColorStop(0.5, 'rgba(255, 255, 255, 1)');
+  gradient.addColorStop(0.68, 'rgba(255, 255, 255, 0.55)');
+  gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 64, 8);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * Builds a flat ribbon through the number's own transfer path.
+ *
+ * The ribbon samples `sampleNumberPath` directly, so its leading edge lands on
+ * the token's exact position when it is drawn to the transfer's progress. Two
+ * triangles per sample keep the path one cheap draw call; the width is the
+ * only thing that changes between the glow and the core.
+ */
+function beamRibbonGeometry(THREE, points, width, samples) {
+  const count = Math.max(2, Math.round(samples) || TRANSFER_BEAM.samples);
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const half = Math.max(0.001, Number(width) || 0.01) / 2;
+  for (let index = 0; index <= count; index += 1) {
+    const t = index / count;
+    const point = sampleNumberPath(points, t);
+    const before = sampleNumberPath(points, Math.max(0, t - 1 / count));
+    const after = sampleNumberPath(points, Math.min(1, t + 1 / count));
+    let tx = after.x - before.x;
+    let ty = after.y - before.y;
+    const length = Math.hypot(tx, ty) || 1;
+    tx /= length;
+    ty /= length;
+    const nx = -ty;
+    const ny = tx;
+    positions.push(
+      point.x + nx * half,
+      point.y + ny * half,
+      point.z + 0.012,
+      point.x - nx * half,
+      point.y - ny * half,
+      point.z + 0.012,
+    );
+    uvs.push(0, t, 1, t);
+    if (index < count) {
+      const first = index * 2;
+      indices.push(first, first + 1, first + 2, first + 1, first + 3, first + 2);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  return geometry;
 }
 
 /**
@@ -2093,7 +2166,11 @@ export async function createLuckyMeterScene({
   // a flat cut-out. The pointer leaf and the falling leaves keep their own
   // outlines; this silhouette belongs to the centre medallion only.
   const leafGeometry = trackGeometry(
-    mapleLeafGeometry(THREE, { outline: CANADIAN_MAPLE_OUTLINE, ...MEDALLION_BLADE }),
+    mapleLeafGeometry(THREE, {
+      outline: CANADIAN_MAPLE_OUTLINE,
+      ...MEDALLION_BLADE,
+      clipCap: true,
+    }),
   );
   const medallionMaterial = trackMaterial(
     materials.metal('medallion', { side: THREE.DoubleSide }),
@@ -2123,6 +2200,7 @@ export async function createLuckyMeterScene({
         bevel: MEDALLION_ENAMEL.bevel,
         dome: MEDALLION_BLADE.dome,
         cup: MEDALLION_BLADE.cup,
+        clipCap: true,
       }),
     ),
     trackMaterial(materials.coated('enamel', { side: THREE.DoubleSide })),
@@ -2822,6 +2900,27 @@ export async function createLuckyMeterScene({
   plaqueGlow.position.z = -0.018;
   plaqueGroup.add(plaqueGlow);
 
+  // The arrival flare: one contained bloom inside the recess as the number
+  // reaches it. It is the plaque receiving the light, not a second number.
+  const plaqueFlareMaterial = trackMaterial(
+    new THREE.MeshBasicMaterial({
+      map: haloTexture,
+      color: 0xffe3b0,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    }),
+  );
+  const plaqueFlare = new THREE.Mesh(
+    trackGeometry(new THREE.PlaneGeometry(plaqueWidth * 1.05, plaqueHeight * 0.86)),
+    plaqueFlareMaterial,
+  );
+  plaqueFlare.position.z = 0.024;
+  plaqueFlare.visible = false;
+  plaqueGroup.add(plaqueFlare);
+
   // Screw heads at the corners and a small maple finial beneath the frame.
   const plaqueCornerGeometry = trackGeometry(new THREE.SphereGeometry(0.024, 10, 8));
   for (const x of [-1, 1]) {
@@ -3025,8 +3124,13 @@ export async function createLuckyMeterScene({
       toneMapped: false,
     }),
   );
-  const barLabel = new THREE.Mesh(trackGeometry(new THREE.PlaneGeometry(0.9, 0.13)), barLabelMaterial);
-  barLabel.position.set(0, 0.055, 0.078);
+  const barLabel = new THREE.Mesh(
+    trackGeometry(new THREE.PlaneGeometry(0.9, 0.13)),
+    barLabelMaterial,
+  );
+  // The caption owns the taller frame's upper band; the visitor's reading sits
+  // in the body below it as DOM text.
+  barLabel.position.set(0, METER_LAYOUT.colourBar.labelY, 0.078);
   barGroup.add(barLabel);
 
   // ── Lucky Number inside the selected chamber ───────────────────────────
@@ -3185,6 +3289,12 @@ export async function createLuckyMeterScene({
         .clone(),
     ),
   );
+  // The token is magic in the air, not a solid object in the scene: it draws
+  // over the wheel and the plaque so the number is never hidden behind the
+  // instrument while it travels. The numeral then yields to the DOM value.
+  tokenPlate.material.depthTest = false;
+  tokenPlate.material.depthWrite = false;
+  tokenPlate.renderOrder = 4;
   tokenGroup.add(tokenPlate);
 
   const numeralMaterial = trackMaterial(
@@ -3192,6 +3302,7 @@ export async function createLuckyMeterScene({
       map: null,
       transparent: true,
       depthWrite: false,
+      depthTest: false,
       toneMapped: false,
     }),
   );
@@ -3205,7 +3316,9 @@ export async function createLuckyMeterScene({
     numeralMaterial,
   );
   numeralPlane.position.z = NUMBER_TOKEN_NUMERAL_Z;
-  numeralPlane.renderOrder = 3;
+  // The glyph draws after the path and its own soft light, so the light never
+  // washes the numeral out.
+  numeralPlane.renderOrder = 6;
   tokenGroup.add(numeralPlane);
 
   const tokenHaloTexture = radialTexture(THREE, [
@@ -3213,11 +3326,38 @@ export async function createLuckyMeterScene({
     [0.4, 'rgba(255, 190, 90, 0.35)'],
     [1, 'rgba(255, 160, 40, 0)'],
   ]);
+  // A soft dark field behind the cream glyph: the plate stays the gold carrier,
+  // but the numeral is the brightest, most readable thing on it.
+  const numeralFieldMaterial = trackMaterial(
+    new THREE.MeshBasicMaterial({
+      map: tokenHaloTexture,
+      color: 0x090502,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+    }),
+  );
+  const numeralField = new THREE.Mesh(
+    trackGeometry(
+      new THREE.PlaneGeometry(
+        NUMBER_TOKEN.numeral.size * 1.22,
+        NUMBER_TOKEN.numeral.size * 1.22,
+      ),
+    ),
+    numeralFieldMaterial,
+  );
+  numeralField.position.z = NUMBER_TOKEN_NUMERAL_Z - 0.008;
+  numeralField.renderOrder = 4;
+  tokenGroup.add(numeralField);
+
   const tokenHaloMaterial = trackMaterial(
     new THREE.MeshBasicMaterial({
       map: tokenHaloTexture,
       transparent: true,
       depthWrite: false,
+      depthTest: false,
       blending: THREE.AdditiveBlending,
       opacity: 0.7,
     }),
@@ -3229,6 +3369,29 @@ export async function createLuckyMeterScene({
   tokenHalo.position.z = -0.05;
   tokenGroup.add(tokenHalo);
 
+  // The numeral's own soft light sits just in front of the plate's face and
+  // behind the glyph. It is what makes the numeral, not its gold carrier, the
+  // brightest thing in the air.
+  const numeralGlowMaterial = trackMaterial(
+    new THREE.MeshBasicMaterial({
+      map: tokenHaloTexture,
+      color: 0xffedc6,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+    }),
+  );
+  const numeralGlow = new THREE.Mesh(
+    trackGeometry(new THREE.PlaneGeometry(NUMBER_TOKEN.glow.size, NUMBER_TOKEN.glow.size)),
+    numeralGlowMaterial,
+  );
+  numeralGlow.position.z = NUMBER_TOKEN_NUMERAL_Z - 0.004;
+  numeralGlow.renderOrder = 5;
+  tokenGroup.add(numeralGlow);
+
   const trailMaterial = trackMaterial(
     new THREE.MeshBasicMaterial({
       map: tokenHaloTexture,
@@ -3237,6 +3400,7 @@ export async function createLuckyMeterScene({
       opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      depthTest: false,
     }),
   );
   const trailGeometry = trackGeometry(new THREE.PlaneGeometry(0.2, 0.2));
@@ -3247,6 +3411,65 @@ export async function createLuckyMeterScene({
     root.add(sprite);
     trailSprites.push(sprite);
   }
+
+  // ── The illuminated transfer path ──────────────────────────────────────
+  // Two additive ribbons follow the number's own curve: a soft outer glow and
+  // a bright core. Their drawn length is the storyboard's transfer progress, so
+  // the light's head and the numeral can never separate. A contained head glow
+  // marks the leading edge, and the whole group is hidden outside the window.
+  const beamTexture = beamRibbonTexture(THREE);
+  const beamGlowMaterial = trackMaterial(
+    new THREE.MeshBasicMaterial({
+      map: beamTexture,
+      color: 0xffc46a,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    }),
+  );
+  const beamCoreMaterial = trackMaterial(
+    new THREE.MeshBasicMaterial({
+      map: beamTexture,
+      color: 0xfff4d6,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    }),
+  );
+  const beamGroup = new THREE.Group();
+  beamGroup.name = 'number-transfer-beam';
+  beamGroup.visible = false;
+  root.add(beamGroup);
+  const beamHeadMaterial = trackMaterial(
+    new THREE.MeshBasicMaterial({
+      map: tokenHaloTexture,
+      color: 0xffe9c0,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+    }),
+  );
+  const beamHead = new THREE.Mesh(
+    trackGeometry(new THREE.PlaneGeometry(TRANSFER_BEAM.headSize, TRANSFER_BEAM.headSize)),
+    beamHeadMaterial,
+  );
+  beamHead.renderOrder = 2;
+  beamHead.visible = false;
+  beamGroup.add(beamHead);
+  let beamKey = '';
+  let beamGlow = null;
+  let beamCore = null;
 
   let flightPoints = [];
   let flightPathKey = '';
@@ -3267,6 +3490,40 @@ export async function createLuckyMeterScene({
       wheelAngle: state.targetWheelAngle,
     });
     flightPathKey = key;
+  }
+
+  /**
+   * Rebuilds the two ribbons whenever the number's path changes. The path is
+   * published before the transfer starts, so this normally runs once per
+   * reading and never inside the flight itself.
+   */
+  function ensureBeam() {
+    if (flightPoints.length === 0) return;
+    const key = flightPathKey || `${selectedIndex}`;
+    if (beamCore && beamGlow && key === beamKey) return;
+    beamKey = key;
+    if (beamCore && beamGlow) {
+      beamGroup.remove(beamCore);
+      beamGroup.remove(beamGlow);
+      beamCore.geometry.dispose();
+      beamGlow.geometry.dispose();
+    }
+    beamGlow = new THREE.Mesh(
+      trackGeometry(
+        beamRibbonGeometry(THREE, flightPoints, TRANSFER_BEAM.glowWidth, TRANSFER_BEAM.samples),
+      ),
+      beamGlowMaterial,
+    );
+    beamGlow.renderOrder = 1;
+    beamCore = new THREE.Mesh(
+      trackGeometry(
+        beamRibbonGeometry(THREE, flightPoints, TRANSFER_BEAM.coreWidth, TRANSFER_BEAM.samples),
+      ),
+      beamCoreMaterial,
+    );
+    beamCore.renderOrder = 2;
+    beamGroup.add(beamGlow);
+    beamGroup.add(beamCore);
   }
 
   // ── Ambient dust ───────────────────────────────────────────────────────
@@ -3410,6 +3667,9 @@ export async function createLuckyMeterScene({
     targetBeam: 0,
     numberReveal: 0,
     targetNumberReveal: 0,
+    // True once the DOM value has mounted: the seated 3D numeral yields in the
+    // same frame, so the plaque is never blank and never shows two numbers.
+    numberSettled: false,
     phase: 'idle',
     colour: new THREE.Color(0xf5c451),
     targetColour: new THREE.Color(0xf5c451),
@@ -3539,13 +3799,24 @@ export async function createLuckyMeterScene({
     bannerEnamelMaterial.emissiveIntensity = 0.36 + clamp01(choreo.banner ?? 0) * 0.42;
     spoutChannelMaterial.opacity = clamp01(choreo.pourGlow ?? 0) * 0.8;
     spoutChannelMaterial.color.copy(state.colour).offsetHSL(0, -0.05, 0.2);
-    plaqueSlotMaterial.opacity = state.numberReveal > 0.004 ? 0 : 1;
+    // The empty slot stays readable through the flight and yields only as the
+    // token actually reaches the recess.
+    const slotFade = clamp01((clamp01(state.numberReveal) - 0.7) / 0.2);
+    plaqueSlotMaterial.opacity = 1 - slotFade * slotFade * (3 - 2 * slotFade);
 
-    // The plaque's interior warms as the number approaches and settles.
+    // The plaque's interior warms as the number approaches, receives one
+    // contained flare on arrival, and settles into the finished reading.
+    const arrivalFlare = Math.sin(
+      clamp01((clamp01(state.numberReveal) - 0.78) / 0.22) * Math.PI,
+    );
     plaqueGlowMaterial.opacity =
       (state.phase === 'idle' ? 0.08 : 0.22) +
       clamp01(state.numberReveal) * 0.34 +
-      clamp01(choreo.plaque ?? 0) * 0.24;
+      clamp01(choreo.plaque ?? 0) * 0.24 +
+      arrivalFlare * 0.16;
+    plaqueGlow.scale.setScalar(1 + arrivalFlare * 0.08);
+    plaqueFlareMaterial.opacity = arrivalFlare * 0.46;
+    plaqueFlare.visible = plaqueFlareMaterial.opacity > 0.004;
 
     // Crystal glints ride the bowl continuously and quicken as it fills. The
     // glass itself is lit by the same choreography, so the highlights and the
@@ -3622,18 +3893,30 @@ export async function createLuckyMeterScene({
     const transfer = clamp01(state.numberReveal);
     ensureFlightPath();
     const presence = numberTokenPresence(transfer);
-    const flying = presence.visible && flightPoints.length > 0;
+    // The seated numeral is the bridge between the flight and the DOM value: it
+    // stays in the recess through the settle and is removed in the same frame
+    // the DOM panel mounts.
+    const flying = presence.visible && flightPoints.length > 0 && !state.numberSettled;
     tokenGroup.visible = flying;
     if (flying) {
-      const head = sampleNumberPath(flightPoints, transfer);
-      tokenGroup.position.set(head.x, head.y, head.z);
+      const head = sampleNumberPath(flightPoints, presence.seated ? 1 : transfer);
+      // The flight ends just in front of the plaque; the last tenth of the
+      // window carries the numeral back onto the recess's face so it is seated
+      // where the DOM value will appear.
+      const seatedZ = METER_LAYOUT.plaque.z + 0.05;
+      tokenGroup.position.set(head.x, head.y, head.z + (seatedZ - head.z) * presence.seat);
       tokenGroup.quaternion.copy(camera.quaternion);
-      tokenGroup.rotateZ(Math.sin(transfer * Math.PI * 2) * 0.14);
+      tokenGroup.rotateZ(presence.seated ? 0 : Math.sin(transfer * Math.PI * 2) * 0.14);
       tokenGroup.scale.setScalar(presence.scale);
       // The numeral is the subject: fully opaque, while the plate and its halo
       // are held well below it so the glyph is the brightest thing in the air.
       numeralMaterial.opacity = presence.numeralOpacity;
+      numeralGlowMaterial.opacity = presence.glowOpacity;
       tokenHaloMaterial.opacity = presence.haloOpacity;
+      // Once seated, the carrier and its halo step away and only the glyph and
+      // its soft light remain in the plaque.
+      tokenPlate.visible = !presence.seated;
+      tokenHalo.visible = !presence.seated;
       tokenPlate.material.emissiveIntensity = presence.plateEmissive;
       const trailStrength = presence.trailOpacity;
       trailMaterial.opacity = trailStrength;
@@ -3648,6 +3931,35 @@ export async function createLuckyMeterScene({
     } else {
       trailMaterial.opacity = 0;
       for (const sprite of trailSprites) sprite.visible = false;
+    }
+
+    // The illuminated path follows the token exactly and dissolves before the
+    // plaque, so no ghost light is left beside the reading.
+    const beamPresence = transferBeamPresence(state.beam);
+    if (beamPresence.visible) ensureBeam();
+    beamGroup.visible =
+      beamPresence.visible && beamCore !== null && beamGlow !== null && !state.numberSettled;
+    if (beamGroup.visible && beamCore && beamGlow) {
+      beamGlowMaterial.opacity = beamPresence.glow;
+      beamCoreMaterial.opacity = beamPresence.core;
+      const drawnSegments = Math.max(
+        1,
+        Math.min(
+          TRANSFER_BEAM.samples,
+          Math.round(beamPresence.length * TRANSFER_BEAM.samples),
+        ),
+      );
+      const indexCount = drawnSegments * 6;
+      beamGlow.geometry.setDrawRange(0, indexCount);
+      beamCore.geometry.setDrawRange(0, indexCount);
+      beamHeadMaterial.opacity = beamPresence.head;
+      beamHead.visible = beamPresence.head > 0.01;
+      const headPoint = sampleNumberPath(flightPoints, beamPresence.length);
+      beamHead.position.set(headPoint.x, headPoint.y, headPoint.z + 0.04);
+      beamHead.quaternion.copy(camera.quaternion);
+      beamHead.scale.setScalar(0.85 + beamPresence.head * 0.35);
+    } else {
+      beamHead.visible = false;
     }
 
     // In the cup the number is revealed by the falling liquid; once it detaches
@@ -3827,6 +4139,7 @@ export async function createLuckyMeterScene({
         leaf: state.targetLeaf,
         beam: state.targetBeam,
         numberReveal: state.targetNumberReveal,
+        numberSettled: state.numberSettled,
         phase: state.phase,
         colour: state.targetColour.getHex(),
       };
@@ -3853,6 +4166,9 @@ export async function createLuckyMeterScene({
       }
       if (typeof next.numberReveal === 'number' && Number.isFinite(next.numberReveal)) {
         state.targetNumberReveal = clamp01(next.numberReveal);
+      }
+      if (typeof next.numberSettled === 'boolean') {
+        state.numberSettled = next.numberSettled;
       }
       if (typeof next.phase === 'string') {
         state.phase = next.phase;
@@ -3886,6 +4202,7 @@ export async function createLuckyMeterScene({
         state.targetLeaf !== previous.leaf ||
         state.targetBeam !== previous.beam ||
         state.targetNumberReveal !== previous.numberReveal ||
+        state.numberSettled !== previous.numberSettled ||
         state.phase !== previous.phase ||
         state.targetColour.getHex() !== previous.colour;
 
@@ -3996,6 +4313,7 @@ export async function createLuckyMeterScene({
       numberTexture?.dispose();
       numberTexture = null;
       tokenHaloTexture?.dispose();
+      beamTexture?.dispose();
       for (const texture of engravingTextures) texture?.dispose?.();
       bowlShadowTexture?.dispose();
       liquidSheenTexture?.dispose();

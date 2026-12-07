@@ -1584,6 +1584,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             colourSettled={colourSettled}
             number={hasDetails ? result?.luckyNumber ?? null : null}
             numberSettled={numberSettled}
+            numberLanding={runStarted}
             numberReveal={motion.numberReveal}
             chamberDrain={motion.chamberDrain}
             // The landed beat is the result's first readable frame and the pour
@@ -1598,6 +1599,10 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             showDetails={hasDetails}
             seasonName={result ? getSeasonForDateKey(result.dateKey)?.name ?? '' : ''}
             reducedMotion={reducedMotion}
+            // The introduction is a first-visit event. `leavesCleared` also
+            // turns true at midnight rollover, so clearing the old result must
+            // not re-add the arrival class and fade the already-visible meter.
+            arrival={!result && !leavesCleared}
             sparkWriting={sparkWriting}
             sparkWritingProbe={sparkWritingProbeRef}
             className={isCompact ? 'mt-2' : 'mt-3 sm:mt-4'}
@@ -1664,8 +1669,10 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             <div
               data-testid="lucky-meter-start"
               data-ready={leavesCleared ? 'true' : 'false'}
-              className={`lucky-meter-start-slot mt-2 flex w-full justify-center transition-opacity duration-700 ${
-                leavesCleared ? 'opacity-100' : 'pointer-events-none opacity-0'
+              className={`lucky-meter-start-slot mt-2 flex w-full justify-center transition-all duration-700 ease-out ${
+                leavesCleared
+                  ? 'translate-y-0 opacity-100'
+                  : 'pointer-events-none translate-y-2 opacity-0'
               }`}
             >
               {/* The kicker is read-only and lives beside the control it

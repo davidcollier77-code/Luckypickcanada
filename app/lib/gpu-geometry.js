@@ -185,11 +185,16 @@ export function mapleLeafOutline() {
  * Each band owns its own vertices so normals break at the crease, which is what
  * gives the ornament a crisp bevelled edge instead of a soft blob.
  *
+ * By default the plateau is fanned from its centre, preserving the existing
+ * pointer and falling-leaf relief. `clipCap` ear-clips the plateau instead, for
+ * a concave outline (the flag leaf's deep V notches) where a fan would bridge a
+ * notch with a triangle that lies outside the blade.
+ *
  * `cup` lifts the lobes away from the midrib so the blade curves rather than
  * sitting flat, and every vertex carries a subtle tonal falloff toward the stem
  * so the face has surface variation instead of one flat pigment.
  *
- * @param {{ thickness?: number, bevel?: number, dome?: number, cup?: number, size?: number, albedo?: number[] }} [options]
+ * @param {{ thickness?: number, bevel?: number, dome?: number, cup?: number, size?: number, albedo?: number[], clipCap?: boolean }} [options]
  * @returns {{ positions: Float32Array, normals: Float32Array, albedos: Float32Array, indices: Uint16Array }}
  */
 export function buildMapleLeafGeometry({
@@ -199,6 +204,9 @@ export function buildMapleLeafGeometry({
   cup = 0,
   size = 1,
   albedo = [0.92, 0.7, 0.3],
+  // Opt-in: a concave outline must be ear-clipped, while the existing default
+  // outline deliberately keeps its original fanned relief.
+  clipCap = false,
   // An optional closed outline. The default stays the shared pointer/ornament
   // silhouette; the medallion passes its own Canadian 11-point blade so the
   // relief machinery is authored once.
@@ -243,9 +251,11 @@ export function buildMapleLeafGeometry({
   };
 
   /**
-   * Builds one surface from a centre point out to a ring, with a per-vertex
-   * offset applied along +Z. Normals come from accumulated face normals inside
-   * this call only, so neighbouring bands stay creased.
+   * Builds one surface over a ring, with a per-vertex offset applied along +Z.
+   * With `clipCap`, the plateau is ear-clipped so a concave ring cannot bridge
+   * a notch; otherwise it is fanned from its centre, preserving the original
+   * pointer and falling-leaf relief. Normals come from accumulated face normals
+   * inside this call only, so neighbouring bands stay creased.
    */
   const buildCap = (ring, zAt, direction) => {
     const base = positions.length / 3;
@@ -262,8 +272,8 @@ export function buildMapleLeafGeometry({
       vertexNormals.push(index);
     }
 
-    const centreIndex = pushVertex(0, 0, zAt + direction * dome, 0, 0, direction);
     const ringIndices = vertexNormals;
+    const clockwise = polygonArea(ring) < 0;
 
     const accumulator = new Map();
     const accumulate = (index, normal) => {
@@ -275,20 +285,16 @@ export function buildMapleLeafGeometry({
       ]);
     };
 
-    for (let index = 0; index < ringIndices.length; index += 1) {
-      const current = ringIndices[index];
-      const next = ringIndices[(index + 1) % ringIndices.length];
-      addTriangle(centreIndex, current, next);
-
-      const ax = positions[current * 3];
-      const ay = positions[current * 3 + 1];
-      const az = positions[current * 3 + 2];
-      const bx = positions[next * 3];
-      const by = positions[next * 3 + 1];
-      const bz = positions[next * 3 + 2];
-      const cx = 0;
-      const cy = 0;
-      const cz = positions[centreIndex * 3 + 2];
+    const accumulateFace = (a, b, c) => {
+      const ax = positions[a * 3];
+      const ay = positions[a * 3 + 1];
+      const az = positions[a * 3 + 2];
+      const bx = positions[b * 3];
+      const by = positions[b * 3 + 1];
+      const bz = positions[b * 3 + 2];
+      const cx = positions[c * 3];
+      const cy = positions[c * 3 + 1];
+      const cz = positions[c * 3 + 2];
 
       const edge1 = [bx - ax, by - ay, bz - az];
       const edge2 = [cx - ax, cy - ay, cz - az];
@@ -297,9 +303,39 @@ export function buildMapleLeafGeometry({
         edge1[2] * edge2[0] - edge1[0] * edge2[2],
         edge1[0] * edge2[1] - edge1[1] * edge2[0],
       ]);
-      accumulate(current, face);
-      accumulate(next, face);
-      accumulate(centreIndex, face);
+      accumulate(a, face);
+      accumulate(b, face);
+      accumulate(c, face);
+    };
+
+    let centreIndex = null;
+    if (!clipCap) {
+      centreIndex = pushVertex(0, 0, zAt + direction * dome, 0, 0, direction);
+      for (let index = 0; index < ringIndices.length; index += 1) {
+        const current = ringIndices[index];
+        const next = ringIndices[(index + 1) % ringIndices.length];
+        addTriangle(centreIndex, current, next);
+        accumulateFace(centreIndex, current, next);
+      }
+    } else {
+      const triangles = triangulatePolygon(ring);
+      for (let index = 0; index < triangles.length; index += 3) {
+        let a = triangles[index];
+        let b = triangles[index + 1];
+        let c = triangles[index + 2];
+        // Ear clipping reports counter-clockwise triangles; keep the cap's
+        // winding tied to its ring so it shades like the fanned default.
+        if (clockwise) {
+          const swap = b;
+          b = c;
+          c = swap;
+        }
+        const first = ringIndices[a];
+        const second = ringIndices[b];
+        const third = ringIndices[c];
+        addTriangle(first, second, third);
+        accumulateFace(first, second, third);
+      }
     }
 
     for (const [index, normal] of accumulator) {

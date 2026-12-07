@@ -5,12 +5,19 @@ import { createLuckyMeterScene } from '../app/lib/lucky-meter/meter-scene';
 import {
   CHAMBER_COUNT,
   METER_LAYOUT,
+  POINTER_ANGLE_DEGREES,
   STAGE_ASPECT,
   chamberGradient,
   selectedChamberIndex,
   stageFraming,
 } from '../app/lib/lucky-meter/meter-layout';
 import { LUCKY_COLOUR_LABEL, LUCKY_NUMBER_MAX, LUCKY_NUMBER_MIN } from '../app/lib/lucky-meter/config';
+import { MAPLE_CLIP_ASPECT, mapleClipPath } from '../app/lib/lucky-meter/maple-clip';
+import { ARRIVAL_TIMELINE } from '../app/lib/lucky-meter/arrival-leaves';
+import { beamStreakPose } from '../app/lib/lucky-meter/transfer-beam';
+import arrivalStyles from './LuckyMeterArrival.module.css';
+import plaqueStyles from './LuckyMeterColourBar.module.css';
+import numberPlaqueStyles from './LuckyMeterNumberPlaque.module.css';
 
 /** The stage's camera maps the wheel centre to this point in its box. */
 const WHEEL_CENTRE_TOP = 'var(--meter-wheel-top, 34.2%)';
@@ -36,17 +43,34 @@ function project(x, y) {
 
 const POINTER_POSITION = project(METER_LAYOUT.spout.socket[0], METER_LAYOUT.spout.socket[1]);
 const VESSEL_POSITION = project(METER_LAYOUT.vessel.x, METER_LAYOUT.vessel.y);
-const COLOUR_BAR_POSITION = project(METER_LAYOUT.colourBar.x, METER_LAYOUT.colourBar.y - 0.03);
 const PLAQUE_POSITION = project(METER_LAYOUT.plaque.x, METER_LAYOUT.plaque.y - 0.09);
 const BAR_WIDTH = `${((METER_LAYOUT.colourBar.width / (HALF_WIDTH * 2)) * 100).toFixed(2)}%`;
 const PLAQUE_WIDTH = `${((METER_LAYOUT.plaque.insetWidth / (HALF_WIDTH * 2)) * 100).toFixed(2)}%`;
+const COLOUR_TEXT_POSITION = project(
+  METER_LAYOUT.colourBar.x,
+  METER_LAYOUT.colourBar.y + METER_LAYOUT.colourBar.textY,
+);
 
 /**
- * The CSS maple silhouette used only when WebGL is unavailable. It is a
- * clip-path, not SVG: the fallback is a complete object drawn from CSS layers.
+ * The selected cup's world centre once the wheel has landed. Every selection
+ * arrives under the fixed 7:30 spout, so this is one position for every colour.
  */
-const CSS_LEAF_CLIP =
-  'polygon(50% 0%, 57% 24%, 72% 17%, 68% 33%, 100% 29%, 84% 47%, 98% 57%, 74% 59%, 80% 82%, 58% 70%, 50% 100%, 42% 70%, 20% 82%, 26% 59%, 2% 57%, 16% 47%, 0% 29%, 32% 33%, 28% 17%, 43% 24%)';
+const LANDED_CUP = (() => {
+  const radius =
+    (METER_LAYOUT.wheel.chamberInnerRadius + METER_LAYOUT.wheel.chamberOuterRadius) / 2;
+  const angle = (POINTER_ANGLE_DEGREES * Math.PI) / 180;
+  return project(
+    METER_LAYOUT.wheel.x + radius * Math.sin(angle),
+    METER_LAYOUT.wheel.y + radius * Math.cos(angle),
+  );
+})();
+
+/**
+ * The one CSS maple silhouette, projected from the same Canadian outline the
+ * 3D medallion uses. It is a clip-path, not SVG: the fallback is a complete
+ * object drawn from CSS layers.
+ */
+const CSS_LEAF_CLIP = mapleClipPath();
 
 function clamp01(value) {
   const number = Number(value);
@@ -80,6 +104,8 @@ function formatNumber(value) {
  * @param {boolean} [props.colourSettled]
  * @param {number|null} [props.number]
  * @param {boolean} [props.numberSettled]
+ * @param {boolean} [props.numberLanding] Play the plaque's landing pulse because
+ *   the number arrived through the live transfer (a restored reading mounts at rest).
  * @param {number} [props.numberReveal]
  * @param {number} [props.chamberDrain]
  * @param {number} [props.vesselFill]
@@ -99,6 +125,8 @@ function formatNumber(value) {
  *   visitor page passes nothing, which is the identity response.
  * @param {boolean} [props.auditioning] Hold the settled meter awake while a cue plays
  *   (the development-only Workbench passes this; a visitor page passes nothing).
+ * @param {boolean} [props.arrival] Play the composed introduction entrance and
+ *   light bloom (a visitor page passes this only while the arrival is running).
  * @param {boolean} [props.sparkWriting] Wake the settled meter for the Spark's writing
  *   window (a visitor page passes the Spark's writing state).
  * @param {{ current: { active: boolean, penX: number, progress: number } }|null}
@@ -117,6 +145,7 @@ export default function LuckyMeterStage({
   colourSettled = false,
   number = null,
   numberSettled = false,
+  numberLanding = false,
   numberReveal = 0,
   chamberDrain = 0,
   vesselFill = 0,
@@ -132,6 +161,7 @@ export default function LuckyMeterStage({
   quality = null,
   audioTuning = null,
   auditioning = false,
+  arrival = false,
   sparkWriting = false,
   sparkWritingProbe = null,
   children,
@@ -172,6 +202,7 @@ export default function LuckyMeterStage({
     colourIndex: selectedIndex,
     colour: colour?.hex ?? null,
     number: shownNumber,
+    numberSettled,
     chamberDrain: drain,
     vesselFill: fillRatio,
     pour: pourRatio,
@@ -413,6 +444,7 @@ export default function LuckyMeterStage({
       beam: beamRatio,
       leafExit: leaf,
       numberReveal: reveal,
+      numberSettled,
       choreography,
       reducedMotion,
     });
@@ -423,6 +455,7 @@ export default function LuckyMeterStage({
     drain,
     fillRatio,
     leaf,
+    numberSettled,
     palette,
     phase,
     pourRatio,
@@ -462,12 +495,26 @@ export default function LuckyMeterStage({
       data-chamber-ids={palette.map((entry) => entry.id).join(' ')}
       data-leaf-exit={leaf.toFixed(2)}
       data-beam={beamRatio.toFixed(2)}
-      style={{ '--meter-wheel-top': `${wheelTop}%` }}
+      data-arrival={arrival ? 'true' : 'false'}
+      style={{
+        '--meter-wheel-top': `${wheelTop}%`,
+        ...(arrival
+          ? {
+              '--meter-arrive-ms': `${ARRIVAL_TIMELINE.assembleMs}ms`,
+              '--meter-hold-ms': `${ARRIVAL_TIMELINE.holdMs}ms`,
+              '--meter-breeze-ms': `${ARRIVAL_TIMELINE.breezeMs}ms`,
+            }
+          : {}),
+      }}
       className={`lucky-meter-stage resonance-ring relative isolate mx-auto w-full shrink-0 ${
         compact ? 'is-compact' : ''
       } ${className}`}
     >
-      <div className="lucky-meter-stage__scene lucky-vessel-scene">
+      <div
+        className={`lucky-meter-stage__scene lucky-vessel-scene ${
+          arrival ? arrivalStyles.arrivalScene : ''
+        }`}
+      >
         <div
           ref={hostRef}
           data-testid="lucky-vessel-canvas-host"
@@ -511,7 +558,11 @@ export default function LuckyMeterStage({
             />
             <span
               className="lucky-meter-fallback__pointer-wrap"
-              style={{ left: POINTER_POSITION.left, top: POINTER_POSITION.top }}
+              style={{
+                left: POINTER_POSITION.left,
+                top: POINTER_POSITION.top,
+                aspectRatio: MAPLE_CLIP_ASPECT,
+              }}
             >
               <span
                 className="lucky-meter-fallback__pointer"
@@ -525,6 +576,13 @@ export default function LuckyMeterStage({
                 style={{
                   left: '50%',
                   top: WHEEL_CENTRE_TOP,
+                  // Above the wheel and its dark well: the leaf is only a little
+                  // wider than the well, so without this it reads as a ring of
+                  // points around a dark disc (the star the fallback used to show).
+                  zIndex: 8,
+                  aspectRatio: MAPLE_CLIP_ASPECT,
+                  clipPath: CSS_LEAF_CLIP,
+                  WebkitClipPath: CSS_LEAF_CLIP,
                   opacity: 1 - leaf,
                   transform: `translate(-50%, -50%) rotate(${leaf * 38}deg) scale(${
                     1 - leaf * 0.55
@@ -550,7 +608,15 @@ export default function LuckyMeterStage({
             <span
               className="lucky-meter-fallback__beam"
               aria-hidden="true"
-              style={{ opacity: beamRatio > 0.02 ? Math.sin(beamRatio * Math.PI) * 0.9 : 0 }}
+              style={beamStreakPose(
+                { left: Number.parseFloat(LANDED_CUP.left), top: Number.parseFloat(LANDED_CUP.top) },
+                {
+                  left: Number.parseFloat(PLAQUE_POSITION.left),
+                  top: Number.parseFloat(PLAQUE_POSITION.top),
+                },
+                beamRatio,
+                STAGE_ASPECT,
+              )}
             />
 
             <span
@@ -608,45 +674,26 @@ export default function LuckyMeterStage({
             data-vessel-renderer={renderMode}
             data-vessel-motion={reducedMotion ? 'calm' : 'full'}
             data-vessel-phase={vesselPhase}
-            className={`lucky-colour-bar ${compact ? 'is-compact' : ''}`}
+            className={`lucky-colour-bar ${compact ? 'is-compact' : ''} ${plaqueStyles.plaque}`}
             style={{
-              left: COLOUR_BAR_POSITION.left,
-              top: COLOUR_BAR_POSITION.top,
+              left: COLOUR_TEXT_POSITION.left,
+              top: COLOUR_TEXT_POSITION.top,
               width: BAR_WIDTH,
               // Above the WebGL canvas (10): the reading's colour is printed on
               // the plaque, not behind it.
               zIndex: 12,
-              // The plaque prints its own caption; the reading stacks under it.
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: '0.28rem',
-              // The plaque prints its own caption, so the reading sits as one
-              // line in the plaque's lower body, clear of the engraving.
-              paddingTop: 0,
-              paddingBottom: 0,
-              marginTop: '0.45rem',
-              justifyContent: 'center',
             }}
           >
             <h2 className="sr-only">{LUCKY_COLOUR_LABEL}</h2>
-            <span className="lucky-colour-bar__text">
+            <span className={`lucky-colour-bar__text ${plaqueStyles.text}`}>
               <span
-                className="lucky-colour-bar__name"
+                className={`lucky-colour-bar__name ${plaqueStyles.name}`}
                 data-colour-name={colour?.name ?? undefined}
-                style={{
-                  opacity: colour ? 0.45 + fillRatio * 0.55 : 0.6,
-                  fontSize: '0.54rem',
-                  lineHeight: 1,
-                  letterSpacing: '0.06em',
-                  whiteSpace: 'nowrap',
-                }}
+                style={{ opacity: colour ? 0.45 + fillRatio * 0.55 : 0.6 }}
               >
                 {colour ? colour.name : 'Awaiting the reading'}
               </span>
-              <span
-                className="lucky-colour-bar__meta"
-                style={{ fontSize: '0.42rem', lineHeight: 1, whiteSpace: 'nowrap' }}
-              >
+              <span className={`lucky-colour-bar__meta ${plaqueStyles.meta}`}>
                 {/* The stored colour is shown only as a small enamel chip and
                     its readable season; the raw HEX is a diagnostic, never
                     visitor-facing text. */}
@@ -671,6 +718,7 @@ export default function LuckyMeterStage({
         {numberSettled && shownNumber !== null && (
           <section
             data-testid="lucky-number-panel"
+            data-number-landing={numberLanding ? 'true' : 'false'}
             className={`lucky-number-plaque ${compact ? 'is-compact' : ''}`}
             style={{
               left: PLAQUE_POSITION.left,
@@ -681,7 +729,9 @@ export default function LuckyMeterStage({
             }}
           >
             <p
-              className="lucky-number-value lucky-number-plaque__value"
+              className={`lucky-number-value lucky-number-plaque__value ${
+                numberLanding ? numberPlaqueStyles.value : ''
+              }`}
               data-testid="lucky-number-value"
               data-value={shownNumber}
             >

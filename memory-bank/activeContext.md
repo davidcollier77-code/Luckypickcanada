@@ -1,3 +1,88 @@
+# Active Context — The Lucky Meter arrives as one instrument (Spec 277)
+
+**Updated:** 2026-12-07
+**Base:** `main` at `e49479ad7a0c29bf3d575365566557e1451f6e6f`, the squash merge of PR #2132
+(Spec 276).
+**Task branch:** `freebuff/ed32cd41a1036d4c2ff98f46`
+**Spec Kit feature:** `specs/277-lucky-meter-visual-refinement`
+**PR:** opened after this record as one regular, non-draft PR against `main`; see GitHub for the
+number and current head.
+
+## Current task
+
+The owner's phone screenshot showed the Lucky Meter's arrival and number transfer reading as
+separate layers. Spec 277 makes the maple leaf consistent (both the 3D medallion and the CSS
+fallback use the shared Canadian outline, and the fallback leaf now sits above the wheel's well
+instead of disappearing into it), gives the entrance/instrument/breeze/Start presentation one
+timeline, enlarges only the gold-framed colour plaque so all 48 names and seasons read at 320 px,
+and turns the number's journey into a visible illuminated transfer from the cup to the receiving
+plaque. The 48 colours, algorithms, Three.js/GPU architecture, twelve-chamber wheel, medallion flip
+and audio, storyboard timings, reduced motion and breakpoints are preserved; no dependency or asset
+was added.
+
+## Implemented and verified
+
+- `app/lib/lucky-meter/maple-clip.js` projects the shared `CANADIAN_MAPLE_OUTLINE` into a CSS
+  `clip-path` polygon, so the fallback leaf and pointer use exactly the 3D silhouette. The
+  outline is now the National Flag leaf's published 37-vertex polygon (the government vector,
+  arc endpoints included), not a constructed ring: it has eleven points at five radii, four deep
+  V cuts, shallow side shoulders, broad lower lobes and a narrow stem. The earlier 21-vertex
+  notch ring read as a star however deep its notches were pulled. The fallback leaf's `z-index: 8`
+  is what lifted it out of the wheel's inset dark well, which had hidden all but its spike tips.
+- Rendered at 390×844 and 1440×900 in both the 3D medallion and the WebGL-disabled fallback, the
+  leaf is recognizable as the flag leaf at normal viewing size; the deep notches, lower lobes and
+  stem survive the extrusion, the gold rim and the enamel inlay.
+- `app/lib/lucky-meter/storyboard.js` now owns `ARRIVAL_TIMELINE`; the CSS entrance/bloom durations
+  and the Start slot's lift consume its custom properties, so one source times the introduction.
+  Post-Start storyboard timings and reduced motion are unchanged.
+- `app/lib/lucky-meter/meter-layout.js` enlarges the colour plaque to `1.44 × 0.42` at `y: -1.60`,
+  with a two-line DOM name/chip + season layout in `LuckyMeterColourBar.module.css`. The bowl,
+  stand and spout are untouched. The longest name (`Prairie Sunflower`) is whole at 320 px and no
+  name collides with the chip or season at any tested width.
+- `app/lib/lucky-meter/transfer-beam.js` owns the additive ribbon path, presence curve, head and
+  fallback pose. The token plate, numeral field, halo and glow use `depthTest: false` with explicit
+  render orders, so the flying numeral and its beam draw over the wheel; the seated numeral blends
+  down to the DOM plaque's size and depth over the final 10 % of the flight.
+- The second review pass over the review commit found that the first cap fix auto-ear-clipped
+  the default 22-vertex ornament whenever the origin-fan test failed, changing the
+  pointer/falling-leaf relief. `clipCap` is now strictly opt-in: the default ornament keeps its
+  22-triangle fan (352 triangles total, one centre vertex per face), the medallion still uses the
+  concave ear-clipped cap, and a regression test asserts the two default centre vertices.
+- Focused review suites passed **82/82**; the full suite passed **138/138 files and 1,655 tests**;
+  TypeScript was clean; `./freebuff-verify.sh --pre-submit` passed. A clean production build
+  measured **405.00 MiB** (424,669,679 bytes for `.next` + `public`), strictly below 495 MiB.
+- Playwright at 320×568, 390×844, 412×915, 820×1180, 844×390 landscape and 1440×900 passed with
+  `renderer=three`: no horizontal overflow, no clipped name, no name/meta collision and the number
+  panel present. A WebGL-disabled pass confirmed the fallback renderer and the shared polygon. The
+  post-review production build was captured again at 390×844 and 1440×900: both pages used the
+  Three.js medallion and restored at `data-number-landing="false"`; the captures are committed
+  under `specs/277-lucky-meter-visual-refinement/evidence/`.
+- The pre-Start front-enamel state was captured at 390×844 and 1440×900 with the Start control
+  visible: `data-phase="idle"`, `data-leaf-exit="0.00"`, both renderers `three`, and no
+  horizontal overflow. The red enamel and shortened upper veins read at full resolution. The
+  literal `data-arrival="true"` window could not contain the Three.js face on this software host
+  because renderer initialization completed after the 5.3 s arrival clock, including on a warm
+  reload; the pre-Start welcome is the reachable production front state and is recorded as such.
+- The ear-clipped blade and enamel caps were checked in isolation from oblique and side views and
+  measured: the blade's front cap spans 0.060–0.103 in Z, with central cap triangles at
+  0.070–0.098. The side profile curves and the cap reads domed rather than flat; the ear-clipped
+  triangulation is visibly faceted compared with the smoother fanned default.
+- Limitation: the original six-viewport Playwright pass and the slowed-clock transfer captures were
+  taken before the review fixes. The post-review full-app captures cover 390×844 and 1440×900 only;
+  the other four viewports were not re-run. Verification used software WebGL in headless Chromium,
+  not a physical phone or iOS Safari.
+
+## Open handoff
+
+- The PR is regular, non-draft, open and unmerged for the owner. The six-category report and the
+  PR-triggered workflows are for the owner to observe; no automated result is claimed locally.
+- The four post-review captures (two restored-state and two pre-Start front-enamel) are committed
+  under `specs/277-lucky-meter-visual-refinement/evidence/`; other screenshots from this run remain
+  temporary `/tmp` review files, not repository assets. The evidence record is
+  `specs/277-lucky-meter-visual-refinement/evidence.md`.
+
+---
+
 # Active Context — The Spark's dust writes with the pen (Spec 276)
 
 **Updated:** 2026-12-06

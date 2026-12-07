@@ -1,0 +1,91 @@
+/*
+ * The Lucky Meter's introduction.
+ *
+ * The stage owns one entrance and one warm light bloom, and both take their
+ * durations from the arrival timeline the leaves use: the instrument settles
+ * while the pile assembles, holds complete while the pile rests, brightens once
+ * as the breeze carries the leaves away, and is at rest before Start appears.
+ *
+ * Only opacity and transform animate on the scene box, so a phone composites
+ * the entrance without extra layout or paint work. The glow is a static radial
+ * gradient behind the canvas; the animation only moves and fades it.
+ */
+.arrivalScene {
+  animation: luckyMeterArrive var(--meter-arrive-ms, 900ms) cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: 50% 34%;
+}
+
+.arrivalScene::before {
+  content: '';
+  position: absolute;
+  inset: -7% -5%;
+  z-index: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 208, 128, 0.3) 0%,
+    rgba(255, 184, 92, 0.14) 42%,
+    rgba(255, 168, 66, 0) 72%
+  );
+  opacity: 0.34;
+  /* Two animations, both timed from the one arrival timeline: the light comes
+     up while the pile assembles, then blooms once as the breeze takes it. */
+  animation:
+    luckyMeterArrivalGlow var(--meter-arrive-ms, 900ms) ease-out both,
+    luckyMeterArrivalBloom var(--meter-breeze-ms, 2100ms) ease-in-out
+      var(--meter-hold-ms, 2400ms) both;
+}
+
+@keyframes luckyMeterArrive {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.955);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.004);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes luckyMeterArrivalGlow {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+}
+
+/* The breeze's own bloom: brightest as the pile is carried away, then rested. */
+@keyframes luckyMeterArrivalBloom {
+  0% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  55% {
+    opacity: 0.82;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0.34;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrivalScene,
+  .arrivalScene::before {
+    animation: none;
+  }
+
+  .arrivalScene::before {
+    opacity: 0.32;
+  }
+}

@@ -53,9 +53,28 @@ describe('number token flight presence', () => {
     }
   });
 
+  it('seats the flying numeral at the DOM plaque’s size', () => {
+    // The numeral flies large, then recedes onto the recess's face over the
+    // last tenth of the transfer, so the handoff has no size jump.
+    const flying = numberTokenPresence(0.5);
+    const seating = numberTokenPresence(0.95);
+    const seated = numberTokenPresence(1);
+    expect(flying.seat).toBe(0);
+    expect(seating.seat).toBeGreaterThan(0);
+    expect(seating.scale).toBeLessThan(flying.scale);
+    expect(seated.seat).toBe(1);
+    expect(seated.scale).toBeCloseTo(1.08 * 0.5, 6);
+    expect(seated.trailOpacity).toBe(0);
+    expect(seated.glowOpacity).toBe(0.3);
+  });
+
   it('uses the whole transfer window and tapers the trail before the plaque', () => {
     expect(numberTokenPresence(0).visible).toBe(false);
-    expect(numberTokenPresence(1).visible).toBe(false);
+    // The numeral stays seated through the settle so the plaque is never blank
+    // between the flight and the DOM value; the scene hides it on the handoff.
+    expect(numberTokenPresence(1).visible).toBe(true);
+    expect(numberTokenPresence(1).seated).toBe(true);
+    expect(numberTokenPresence(0.99).seated).toBe(false);
     expect(numberTokenPresence(0.5).trailOpacity).toBeGreaterThan(0.3);
     expect(numberTokenPresence(0.87).trailOpacity).toBeLessThan(0.02);
     expect(numberTokenPresence(0.99).trailOpacity).toBe(0);

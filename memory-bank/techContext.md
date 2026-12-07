@@ -18,12 +18,45 @@
   rates, so the existing feel is preserved at 60 Hz and becomes refresh-rate independent.
 - The wheel angle and the medallion's leaf-exit progress are assigned directly from the reveal's
   elapsed-time samples; the scene must never add a second smoothing pass to either.
-- `app/lib/lucky-meter/medallion.js` owns the Canadian 11-point outline (the flag leaf's published
-  geometry with a notch between every pair), the outline-derived vein targets and `medallionFlip`. The blade is extruded by `buildMapleLeafGeometry` with an optional
-  outline; the pointer leaf and the falling leaves keep the default silhouette.
+- `app/lib/lucky-meter/medallion.js` owns the National Flag leaf's published 37-vertex polygon
+  (the government vector, with each small corner arc represented by its endpoints), its eleven
+  outer points, the outline-derived vein targets and `medallionFlip`. The polygon has five
+  different tip radii, four deep V cuts, shallow side shoulders, broad lower lobes and a narrow
+  central stem;   it is not a constructed ring of points. The blade is extruded by
+  `buildMapleLeafGeometry` with an optional outline. `clipCap` is opt-in and only the flag
+  medallion (blade and enamel) requests the concave ear-clipped plateau; the pointer leaf and the
+  falling leaves keep the default silhouette and its original fanned cap relief.
+- Ear clipping removes the plateau's fan centre, but the cap remains domed: the blade's front cap
+  has a Z range of 0.060–0.103 and its central cap triangles span 0.070–0.098, and the side
+  profile curves. The ear-clipped face reads as a faceted dome, not a flat plate; do not treat a
+  missing centre vertex as evidence of flatness, and do not reintroduce an origin fan without
+  checking for triangles outside the concave notches.
 - `app/lib/lucky-meter/number-token.js` owns the token's plate/numeral budget and the flight
   presence curve. The numeral plane's Z is derived from `depth + bevel`, because an extruded bevel
   extends beyond `depth`; placing the glyph inside that range hides it in opaque gold.
+
+## Lucky Meter arrival, colour plaque and transfer (Spec 277)
+
+- `app/lib/lucky-meter/maple-clip.js` converts `CANADIAN_MAPLE_OUTLINE` into the fallback's CSS
+  `clip-path` polygon (`MAPLE_CLIP_VERTICES`, `MAPLE_CLIP_ASPECT`). The fallback leaf must render at
+  `z-index: 8`: the wheel's `::before` well covers the centre with a 26.5 % inset, and without the
+  stacking fix the leaf's spikes are all that remain visible.
+- Both the 3D medallion and the CSS leaf consume `CANADIAN_MAPLE_OUTLINE`. It is the flag's own
+  polygon, not a generated notch ring: any future change must preserve the narrow stem, the broad
+  lower lobes and the uneven deep/shallow notches, because point count alone does not make the
+  silhouette read as the flag leaf.
+- `app/lib/lucky-meter/storyboard.js` exports `ARRIVAL_TIMELINE` (entrance, hold, breeze, Start and
+  `totalMs`). `LuckyMeterStage` writes its values as CSS custom properties; the module CSS and the
+  Start slot's lift consume them, so the introduction has one clock. Do not add a second duration
+  in a component or stylesheet.
+- `app/lib/lucky-meter/meter-layout.js` places the gold-framed colour plaque at `1.44 × 0.42`,
+  `y: -1.60`, `textY: -0.06`, `labelY: 0.145`. The DOM uses two lines (name, then chip + season) via
+  `LuckyMeterColourBar.module.css`; the longest name is 17 characters.
+- `app/lib/lucky-meter/transfer-beam.js` owns the additive ribbon geometry/constants, presence
+  curve, head and the fallback beam pose along the projected cup → plaque points. In the scene the
+  token plate, numeral field, halo and glow use `depthTest: false` with render orders 4–6 so the
+  number is not hidden by the wheel. The seated numeral uses `seat` scaling and moves to
+  `plaque.z + 0.05` for the DOM handoff.
 
 ## Lucky Meter sky scene
 

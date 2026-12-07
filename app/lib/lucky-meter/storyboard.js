@@ -30,8 +30,12 @@
 export const STORYBOARD_TIMING = Object.freeze({
   /** Stages 1–2: the resting pile holds long enough to register as an object. */
   leafHoldMs: 2400,
+  /** Stage 1: the pile assembles while the instrument itself arrives. */
+  leafAssembleMs: 900,
   /** Stage 2: the gust lifts the pile and carries every leaf out of frame. */
   leafBreezeMs: 2100,
+  /** The breeze reaches each leaf inside this window. */
+  leafLiftSpreadMs: 220,
   /** A short quiet beat after the last leaf before Start appears. */
   startDelayMs: 800,
 

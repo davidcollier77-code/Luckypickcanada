@@ -14,25 +14,47 @@
  * Nothing here selects, changes or reads the daily result.
  */
 import { pickLeafColour, sampleWindField } from './leaf-wind';
+import { STORYBOARD_TIMING } from './storyboard.js';
 
-/** When the breeze arrives, and how the crossing is shaped. */
+/**
+ * When the breeze arrives, and how the crossing is shaped.
+ *
+ * Every value is derived from the storyboard's own intro constants, so the
+ * leaves, the instrument's entrance and the Start gate share one timeline.
+ * The leaf's random flight is bounded by `flightMs`, which is why the last leaf
+ * can never outlive the storyboard's `leafHoldMs + leafBreezeMs` window.
+ */
 export const ARRIVAL_TIMING = Object.freeze({
   /** Stages 1–2: the pile has settled and holds long enough to register. */
-  restMs: 2400,
+  restMs: STORYBOARD_TIMING.leafHoldMs,
   /**
    * The pile assembles inside this window, before the hold: every leaf falls
-   * into its place, lands and stays there. The total arrival duration is
-   * unchanged, so the storyboard gate is untouched.
+   * into its place, lands and stays there, while the instrument arrives.
    */
-  assembleMs: 900,
+  assembleMs: STORYBOARD_TIMING.leafAssembleMs,
   /** One leaf's fall, from its entry point to its place in the pile. */
   dropMs: 700,
   /** The breeze reaches each leaf inside this window. */
-  liftSpreadMs: 220,
+  liftSpreadMs: STORYBOARD_TIMING.leafLiftSpreadMs,
   /** A short, accelerating lift before the crossing carries the leaf away. */
-  flightMs: 2100,
+  flightMs: STORYBOARD_TIMING.leafBreezeMs - STORYBOARD_TIMING.leafLiftSpreadMs,
   /** The fraction of the crossing that is fully opaque. */
   holdFraction: 0.62,
+});
+
+/**
+ * The one introduction timeline.
+ *
+ * `holdMs` is shared by the pile and the instrument, `breezeMs` is the whole
+ * gust and `startDelayMs` is the quiet beat before Start. `totalMs` is the last
+ * leaf's exit; the storyboard's `ARRIVAL_TOTAL_MS` adds the Start beat.
+ */
+export const ARRIVAL_TIMELINE = Object.freeze({
+  assembleMs: ARRIVAL_TIMING.assembleMs,
+  holdMs: ARRIVAL_TIMING.restMs,
+  breezeMs: STORYBOARD_TIMING.leafBreezeMs,
+  startDelayMs: STORYBOARD_TIMING.startDelayMs,
+  totalMs: ARRIVAL_TIMING.restMs + STORYBOARD_TIMING.leafBreezeMs,
 });
 
 /**
@@ -139,7 +161,9 @@ export function createArrivalLeaves(
       dropSpin: (random() > 0.5 ? 1 : -1) * randomBetween(random, 0.18, 0.5),
       entryX: randomBetween(random, -0.035, 0.035),
       liftDelay: randomBetween(random, 0, ARRIVAL_TIMING.liftSpreadMs),
-      flightMs: ARRIVAL_TIMING.flightMs * randomBetween(random, 0.88, 1.12),
+      // Bounded by the authored crossing: a leaf may leave early or late inside
+      // the gust, but never after it. Storyboard timing stays the authority.
+      flightMs: ARRIVAL_TIMING.flightMs * randomBetween(random, 0.88, 1),
       driftX: randomBetween(random, 0.16, 0.34),
       // Half the pile is carried right and half left, so the gust opens out
       // from the centre instead of sliding everything one way.
@@ -174,7 +198,13 @@ export function getArrivalDurationMs(leaves) {
       : ARRIVAL_TIMING.flightMs;
     longest = Math.max(longest, delay + flight);
   }
-  return Math.round(ARRIVAL_TIMING.restMs + longest);
+  // The gust's own window is the ceiling: a malformed leaf cannot stretch the
+  // introduction past the storyboard or delay Start.
+  const breeze = Math.min(
+    ARRIVAL_TIMING.liftSpreadMs + ARRIVAL_TIMING.flightMs,
+    Math.max(0, longest),
+  );
+  return Math.round(ARRIVAL_TIMING.restMs + breeze);
 }
 
 /**

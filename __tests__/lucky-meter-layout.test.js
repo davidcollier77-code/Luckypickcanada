@@ -110,6 +110,22 @@ describe('Lucky Meter physical layout', () => {
     expect(chamberGradient([])).toContain('conic-gradient');
   });
 
+  it('grows only the colour plaque, keeping its two lines inside the frame', () => {
+    const bar = METER_LAYOUT.colourBar;
+    // The frame is large enough for a caption and a two-line reading, and it
+    // still sits above the stage's bottom edge.
+    expect(bar.width).toBeGreaterThanOrEqual(1.4);
+    expect(bar.height).toBeGreaterThanOrEqual(0.4);
+    expect(bar.labelY).toBeGreaterThan(bar.textY);
+    expect(bar.y - bar.height / 2).toBeGreaterThan(-1.91);
+    // The plaque sits under the untouched bowl, with the stage's bottom margin
+    // still below it.
+    expect(METER_LAYOUT.vessel.height).toBeGreaterThan(0);
+    expect(bar.y + bar.height / 2).toBeLessThanOrEqual(
+      METER_LAYOUT.vessel.y - METER_LAYOUT.vessel.height / 2 + 1e-9,
+    );
+  });
+
   it('normalises angles and polar positions consistently', () => {
     expect(normalizeDegrees(360)).toBe(0);
     expect(normalizeDegrees(-30)).toBe(330);

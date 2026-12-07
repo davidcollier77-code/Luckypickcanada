@@ -366,6 +366,12 @@ describe('Lucky Meter cinematic lifecycle', () => {
       'data-value',
       String(result.luckyNumber),
     );
+    // A restored reading mounts at rest: the plaque's landing pulse is reserved
+    // for a number that actually arrived through the live transfer.
+    expect(screen.getByTestId('lucky-number-panel')).toHaveAttribute(
+      'data-number-landing',
+      'false',
+    );
     expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute('data-state', 'written');
     expect(screen.getByTestId('lucky-meter-home')).toBeInTheDocument();
     expect(screen.getByTestId('lucky-meter-countdown')).toBeInTheDocument();
@@ -532,6 +538,9 @@ describe('Lucky Meter cinematic lifecycle', () => {
 
     expect(screen.getAllByText(/Daily Resonance Ritual/i).length).toBeGreaterThan(0);
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-phase', 'idle');
+    // Clearing yesterday's result must not restart the introduction behind the
+    // already-visible Start control.
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-arrival', 'false');
     // A new day returns to the welcome state: Home is still available, but the
     // previous reading's countdown is gone with the reading itself.
     expect(screen.getByTestId('lucky-meter-home')).toBeInTheDocument();

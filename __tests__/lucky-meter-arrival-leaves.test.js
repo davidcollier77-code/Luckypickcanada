@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARRIVAL_TIMELINE,
   ARRIVAL_TIMING,
   createArrivalLeaves,
   getArrivalDurationMs,
@@ -202,12 +203,17 @@ describe('arrival leaves motion', () => {
     expect(gone.visible).toBe(false);
   });
 
-  it('reports the full duration from every leaf', () => {
+  it('reports the full duration from every leaf, capped by the storyboard', () => {
     const leaves = [
       { liftDelay: 0, flightMs: 1000 },
       { liftDelay: 240, flightMs: 2350 },
     ];
-    expect(getArrivalDurationMs(leaves)).toBe(ARRIVAL_TIMING.restMs + 240 + 2350);
+    // The gust's own window is the ceiling: even a malformed leaf cannot stretch
+    // the introduction past the storyboard and delay Start.
+    expect(getArrivalDurationMs(leaves)).toBe(ARRIVAL_TIMELINE.totalMs);
+    expect(getArrivalDurationMs([{ liftDelay: 0, flightMs: 1000 }])).toBe(
+      ARRIVAL_TIMING.restMs + 1000,
+    );
     expect(getArrivalDurationMs([])).toBe(ARRIVAL_TIMING.restMs);
   });
 
