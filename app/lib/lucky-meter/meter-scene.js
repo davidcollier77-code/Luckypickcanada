@@ -3782,6 +3782,7 @@ export async function createLuckyMeterScene({
   }
 
   let hasSelectedHue = false;
+  const selectedVesselColour = new THREE.Color();
 
   /**
    * Copies the reading's colour into an existing material/light colour. The
@@ -3790,6 +3791,25 @@ export async function createLuckyMeterScene({
    */
   function tintSelected(target, saturation = 0, lightness = 0) {
     target.copy(state.colour).offsetHSL(0, saturation, lightness);
+    return target;
+  }
+
+  /**
+   * Blends the authored empty-vessel finish toward the selected hue with the
+   * liquid's fill. The result is available from the start for the wheel, but
+   * the receiving bowl itself stays neutral until its own liquid arrives.
+   */
+  function blendVesselTint(
+    target,
+    authored,
+    reveal,
+    saturation = 0,
+    lightness = 0,
+    scale = 1,
+  ) {
+    selectedVesselColour.copy(state.colour).offsetHSL(0, saturation, lightness);
+    if (scale !== 1) selectedVesselColour.multiplyScalar(scale);
+    target.copy(authored).lerp(selectedVesselColour, clamp01(reveal));
     return target;
   }
 
@@ -3992,56 +4012,76 @@ export async function createLuckyMeterScene({
     liquidSheenMaterial.opacity =
       vesselFill > 0.02 ? VESSEL_COLOUR_TUNING.sheen.opacity : 0;
     if (hasSelectedHue) {
-      liquidLight.color.copy(state.colour);
-      liquidLight.intensity =
+      blendVesselTint(liquidLight.color, authoredVessel.liquidLight, vesselFill);
+      const selectedIntensity =
         VESSEL_COLOUR_TUNING.liquidLight.baseIntensity +
         vesselFill * VESSEL_COLOUR_TUNING.liquidLight.fillLift;
+      liquidLight.intensity =
+        authoredVessel.liquidLightIntensity +
+        (selectedIntensity - authoredVessel.liquidLightIntensity) * vesselFill;
     } else {
       liquidLight.color.copy(authoredVessel.liquidLight);
       liquidLight.intensity = authoredVessel.liquidLightIntensity;
     }
     liquidLight.position.y = BOWL_LIQUID_BASE + (liquidLevel - BOWL_LIQUID_BASE) * 0.65;
-    // The crystal is a tinted lens in front of the liquid. Leaving its two
-    // fixed pale-cyan tints in place is what made every reading look aqua;
-    // the selected hue now owns the glass as well as the liquid inside it.
+    // The crystal is a tinted lens in front of the liquid. As the bowl fills,
+    // its ambient tint blends from the authored empty finish to the reading's
+    // hue, so the glass cannot announce the result before the liquid arrives.
     if (hasSelectedHue) {
-      tintSelected(
+      blendVesselTint(
         bowlGlassMaterial.uniforms.uTint.value,
+        authoredVessel.glassTint,
+        vesselFill,
         VESSEL_COLOUR_TUNING.glass.saturation,
         VESSEL_COLOUR_TUNING.glass.lightness,
       );
       // Three.js stores these components linearly, so a negative HSL
       // lightness offset clamps a dark Evergreen to black. Darken the deep
       // tint multiplicatively instead; the hue is untouched.
-      tintSelected(
+      blendVesselTint(
         bowlGlassMaterial.uniforms.uTintDeep.value,
+        authoredVessel.glassDeepTint,
+        vesselFill,
         VESSEL_COLOUR_TUNING.glass.deepSaturation,
         0,
-      ).multiplyScalar(VESSEL_COLOUR_TUNING.glass.deepScale);
-      tintSelected(
+        VESSEL_COLOUR_TUNING.glass.deepScale,
+      );
+      blendVesselTint(
         bowlRimMaterial.uniforms.uTint.value,
+        authoredVessel.rimTint,
+        vesselFill,
         VESSEL_COLOUR_TUNING.rim.saturation,
         VESSEL_COLOUR_TUNING.rim.lightness,
       );
-      tintSelected(
+      blendVesselTint(
         bowlRimMaterial.uniforms.uTintDeep.value,
+        authoredVessel.rimDeepTint,
+        vesselFill,
         VESSEL_COLOUR_TUNING.rim.deepSaturation,
         0,
-      ).multiplyScalar(VESSEL_COLOUR_TUNING.rim.deepScale);
-      tintSelected(
+        VESSEL_COLOUR_TUNING.rim.deepScale,
+      );
+      blendVesselTint(
         vesselEdge.color,
+        authoredVessel.edge,
+        vesselFill,
         VESSEL_COLOUR_TUNING.edge.saturation,
         VESSEL_COLOUR_TUNING.edge.lightness,
       );
       if (bowlRimLight) {
-        tintSelected(
+        blendVesselTint(
           bowlRimLight.color,
+          authoredVessel.rimLight,
+          vesselFill,
           VESSEL_COLOUR_TUNING.rimLight.saturation,
           VESSEL_COLOUR_TUNING.rimLight.lightness,
         );
-        bowlRimLight.intensity =
+        const selectedIntensity =
           VESSEL_COLOUR_TUNING.rimLight.baseIntensity +
           vesselFill * VESSEL_COLOUR_TUNING.rimLight.fillLift;
+        bowlRimLight.intensity =
+          authoredVessel.rimLightIntensity +
+          (selectedIntensity - authoredVessel.rimLightIntensity) * vesselFill;
       }
     }
 
