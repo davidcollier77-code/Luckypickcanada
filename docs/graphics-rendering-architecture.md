@@ -76,7 +76,11 @@ On the surface path:
   constrained profile);
 - high requires at least six hardware threads and a canvas that fits 2.2 MP at native density;
 - `maxPixelRatio` is the highest step of `PIXEL_RATIO_STEPS` (`1, 1.25, 1.6, 2, 2.5, 3`) that fits
-  that budget, never above the device ratio or 3;
+  that budget, never above the device ratio or 3. A scene that earns the high tier may spend that
+  fitted native density because the 2.2 MP budget already bounds the buffer; a scene that does not
+  keep the balanced profile's existing 1.6× cap even when its bounded canvas could fit more. Without
+  that cap a four-thread DPR-3 phone would receive nine times the balanced profile's pixels with no
+  governor to shed them;
 - the `deviceMemory >= 6` rule is not used. The Device Memory API reports a power of two, so a 4 GB
   and a 6 GB phone both report 4 and the rule silently meant “8 GB only”. The constrained floor and
   the pixel budget are the safeguards on this path.
@@ -87,7 +91,9 @@ losing two of four lights, the well's clear coat and much of the geometry. It no
 3×.
 
 The runtime resolution governor and the MSAA change remain deferred until on-device frame-time
-measurements exist; this phase changes selection and density only. A zero-sized canvas returns the
+measurements exist; this phase changes selection and density only, and a device that does not earn
+the high tier keeps that tier's existing density cap rather than trading its safeguard for a sharper
+buffer. A zero-sized canvas returns the
 caller to the viewport path, and the cap is fixed when the scene is created: a later resize
 re-measures the drawing buffer without re-resolving the tier.
 

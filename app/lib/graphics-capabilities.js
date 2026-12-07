@@ -526,7 +526,7 @@ export function resolveRenderQuality({
     // The surface path measures the drawing buffer the renderer will allocate.
     // A 331 x 436 CSS canvas at 3x is 1.30 MP: smaller than the phone's own
     // screen and far below the viewport gate it used to be judged by.
-    const maxPixelRatio = resolveSurfacePixelRatio({
+    const fittedPixelRatio = resolveSurfacePixelRatio({
       width: surface.width,
       height: surface.height,
       devicePixelRatio: ratio,
@@ -546,14 +546,24 @@ export function resolveRenderQuality({
       plentifulCores &&
       nativeSurfacePixels <= SURFACE_GATES.cinematic3dPixels
     ) {
+      // The high tier may spend the fitted native density up to the surface
+      // ceiling: the 2.2 MP budget already bounds the buffer, which is the
+      // point of measuring the canvas instead of the viewport.
       return Object.freeze({
         ...RENDER_QUALITY_PROFILES.high,
-        maxPixelRatio,
+        maxPixelRatio: fittedPixelRatio,
       });
     }
+    // A scene that does not earn the high tier keeps the balanced profile's
+    // existing 1.6x density cap even when its bounded canvas could fit more.
+    // Without it a four-thread DPR-3 phone would receive 9x the balanced
+    // profile's pixels with no governor to shed them.
     return Object.freeze({
       ...RENDER_QUALITY_PROFILES.balanced,
-      maxPixelRatio,
+      maxPixelRatio: Math.min(
+        fittedPixelRatio,
+        RENDER_QUALITY_PROFILES.balanced.maxPixelRatio,
+      ),
     });
   }
 

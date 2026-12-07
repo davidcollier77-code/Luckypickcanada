@@ -17,8 +17,10 @@
   viewport path (3 MP backing-store gate, coarse-pointer DPR-3 gate, `deviceMemory >= 6`) for every
   caller that does not measure a canvas. A bounded 3D scene may pass `renderSurface` (its CSS
   width/height): the constrained floor still wins, high needs six threads and a 2.2 MP
-  native-density budget, and `maxPixelRatio` is the highest fitting step of `1, 1.25, 1.6, 2, 2.5,
-  3`, capped at the device ratio and 3. Only the Lucky Meter passes a surface today.
+  native-density budget, and the high tier's `maxPixelRatio` is the highest fitting step of
+  `1, 1.25, 1.6, 2, 2.5, 3`, capped at the device ratio and 3. A scene that fails the high-tier gate
+  keeps the balanced profile's 1.6× cap, so a four-thread phone does not gain native density through
+  its bounded canvas. Only the Lucky Meter passes a surface today.
 - `describeRenderBudget` names `surface` or `legacy-pointer-density` on the viewport path and
   `canvas-surface` on the surface path, and reports `gates.canvasSurface`. A zero-size canvas
   returns the caller to the viewport path. The tier is resolved when a scene is created; a resize

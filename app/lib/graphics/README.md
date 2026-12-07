@@ -352,7 +352,8 @@ empty without `preserveDrawingBuffer`, which the stage deliberately does not set
   light count, particle count and post-processing resolution are capped per tier.
   A scene with a bounded canvas may pass its measured CSS size as
   `renderSurface`, so its density is judged on the buffer it allocates rather
-  than the page viewport; every other caller keeps the viewport gates.
+  than the page viewport, within the resolved tier's own ratio cap; every other
+  caller keeps the viewport gates.
 - **The browser owns the backend.** No user-agent or vendor branching, no
   `powerPreference`, no `failIfMajorPerformanceCaveat`, no renderer strings.
 - **Lazy by default.** `three`, `gsap`, `canvas-confetti` and `howler` are loaded

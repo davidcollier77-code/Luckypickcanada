@@ -121,7 +121,10 @@ native-density class in the A17 context.
 - **FR-004**: The surface path MUST NOT use the `deviceMemory >= 6` rule, which the Device Memory
   API cannot satisfy below 8 GB.
 - **FR-005**: The surface path MUST choose its pixel ratio from a bounded ladder, capped at the
-  device ratio and at 3×, selecting the highest step that fits the same budget.
+  device ratio and at 3×, selecting the highest step that fits the same budget. A scene that earns
+  the high tier MAY spend that fitted native density; a device that does not earn the high tier
+  MUST keep the balanced profile's existing 1.6× cap rather than gaining native density through its
+  bounded canvas.
 - **FR-006**: Without a render surface, every current rule and result MUST be unchanged, including
   the viewport backing-store gate, the coarse-pointer gate and the memory rule.
 - **FR-007**: The constrained floor MUST remain unchanged for Save-Data, ≤2 GB, ≤2 cores and the

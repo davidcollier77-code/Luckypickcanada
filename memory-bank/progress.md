@@ -9,7 +9,8 @@ This file records durable project milestones and decisions, not a chronological 
   six threads and a 2.2 MP native-density budget for the high tier, and picks the highest fitting
   step of `1, 1.25, 1.6, 2, 2.5, 3`. The `deviceMemory >= 6` rule is not used on that path because
   the API reports a power of two; every caller without a surface keeps the existing viewport gates
-  and results byte-for-byte.
+  and results byte-for-byte. A scene that fails the high-tier gate keeps the balanced profile's
+  1.6× cap, so the change does not hand a four-thread phone native density.
 - On the reviewed Galaxy A17 5G the meter canvas is 330 × 434 CSS px. It now renders at 990 × 1305
   (1.292 MP, native 3×) with the high tier's four-light rig, clear-coated well and full geometry,
   instead of a 1.6× buffer upscaled 1.875× with the balanced tier's reduced detail. The runtime
@@ -18,7 +19,7 @@ This file records durable project milestones and decisions, not a chronological 
   8-core context and fails below a 2.4× backing store, so the previous 1.6× cap cannot return
   unnoticed. The existing mobile projects run at DPR 1 and resolve the high tier at 1×, which is
   why they never saw it.
-- Full suite 138/138 files and 1,663 tests, TypeScript, the pre-submission gate, a 405.19 MiB
+- Full suite 138/138 files and 1,664 tests, TypeScript, the pre-submission gate, a 405.21 MiB
   production build and the A17 spec against that build all pass.
 
 ## 2026-12-06 — The Lucky Meter arrives as one instrument (Spec 277)

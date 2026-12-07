@@ -704,7 +704,8 @@ describe('surface-aware render quality', () => {
     const graphics = await loadModule();
 
     // 544 x 716 at 3x is 3.51 MP: over the surface budget, so the tier and the
-    // ladder step down together rather than asking a tablet for a 4K buffer.
+    // density step down together rather than asking a tablet for a 4K buffer.
+    // The balanced profile's own 1.6x cap still applies.
     expect(
       graphics.resolveRenderQuality({
         ...a17,
@@ -712,7 +713,23 @@ describe('surface-aware render quality', () => {
         deviceMemory: 8,
         renderSurface: { width: 544, height: 716 },
       }),
-    ).toMatchObject({ tier: 'balanced', maxPixelRatio: 2 });
+    ).toMatchObject({ tier: 'balanced', maxPixelRatio: 1.6 });
+  });
+
+  it('keeps the balanced density safeguard when the core gate fails', async () => {
+    const graphics = await loadModule();
+
+    // A four-thread DPR-3 phone is not weak enough for the constrained floor,
+    // but it must not receive the high tier's native density either: the
+    // balanced profile's 1.6x cap is its existing safeguard until a runtime
+    // governor can measure the real frame cost.
+    expect(
+      graphics.resolveRenderQuality({
+        ...a17,
+        hardwareConcurrency: 4,
+        renderSurface: { width: 331, height: 436 },
+      }),
+    ).toMatchObject({ tier: 'balanced', maxPixelRatio: 1.6 });
   });
 
   it('keeps the constrained floor on the surface path', async () => {
@@ -785,6 +802,7 @@ describe('surface-aware render quality', () => {
     });
 
     expect(budget.render.tier).toBe('balanced');
+    expect(budget.render.maxPixelRatio).toBe(1.6);
     expect(budget.limitedBy).toEqual(['canvas-surface']);
     expect(budget.gates.canvasSurface).toEqual({
       limit: 2_200_000,

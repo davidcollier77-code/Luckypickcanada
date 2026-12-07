@@ -14,4 +14,5 @@
 - [x] T012 Run the focused suites, TypeScript, the pre-submission gate and the production build with the combined size check.
 - [x] T013 Run the A17 Playwright spec if the local Chromium and server prerequisites are available; otherwise record the exact blocker.
 - [x] T014 Update the Memory Bank (`activeContext.md`, `progress.md`, `techContext.md`) and write `evidence.md`.
+- [x] T016 After the HeyDeer review finding: keep the balanced profile's 1.6× density cap when the surface path fails the high-tier core gate, extend the unit tests, and rerun the suite, build, gate and A17 check.
 - [ ] T015 Review the complete diff against every applicable checker, open one regular non-draft PR and hand it off unmerged.

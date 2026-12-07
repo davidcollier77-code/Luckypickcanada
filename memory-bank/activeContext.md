@@ -29,8 +29,10 @@ geometry throughout.
   `PIXEL_RATIO_STEPS` (`1, 1.25, 1.6, 2, 2.5, 3`). `resolveRenderQuality` and `getRenderQuality`
   accept an optional `renderSurface`. With a surface, the constrained floor is evaluated first and
   unchanged, high requires at least six threads and the canvas fitting the native-density budget,
-  the pixel ratio is the highest fitting ladder step, and the memory rule and coarse-pointer
-  viewport gate are not used. Without a surface every existing rule and result is untouched.
+  the high tier uses the highest fitting ladder step, and the memory rule and coarse-pointer
+  viewport gate are not used. A scene that fails the high-tier gate keeps the balanced profile's
+  1.6× cap, so a four-thread phone does not receive native density. Without a surface every existing
+  rule and result is untouched.
 - `app/lib/lucky-meter/meter-scene.js` measures `clientWidth`/`clientHeight` and passes the
   surface; a zero-size measurement returns the caller to the viewport path, and a forced Workbench
   tier still bypasses resolution.
@@ -45,15 +47,24 @@ geometry throughout.
 
 ## Verified
 
-- Focused graphics and scheduler suites passed 77/77; the full suite passed **138/138 files and
-  1,663 tests**; TypeScript was clean; `./freebuff-verify.sh --pre-submit` passed.
-- A clean production build measured **405.19 MiB** (424,872,529 bytes for `.next` + `public`),
+- Focused graphics, config and scheduler suites passed 84/84; the full suite passed **138/138 files
+  and 1,664 tests**; TypeScript was clean; `./freebuff-verify.sh --pre-submit` passed.
+- A clean production build measured **405.21 MiB** (424,895,738 bytes for `.next` + `public`),
   strictly below 495 MiB.
-- The A17 spec passed against that production build in 14.4 s. The same context measured
-  `renderer=three`, 330 × 434 CSS → 990 × 1305 backing (3.0× / 3.007×), 1.292 MP, no stage
-  transform and 0 px horizontal overflow. The previous 1.6× cap is below the assertion's 2.4× floor.
+- The A17 spec passed against that production build in 14.5 s. The same context measured
+  `renderer=three`, 330 × 434 CSS → 990 × 1305 backing (3.0× / 3.007×), 1.292 MP and 0 px
+  horizontal overflow. The previous 1.6× cap is below the assertion's 2.4× floor.
+- HeyDeer's medium finding was valid and repaired: the first surface implementation gave a
+  four-thread DPR-3 phone balanced effects at 3×. The balanced 1.6× cap now applies whenever the
+  high-tier gate fails; the eight-thread A17 is unaffected. Amazon Q found no issues.
 - The viewport path still resolves the same phone profile to `balanced` at 1.6×; the asymmetry is
   pinned by a unit test so no other renderer silently leaves its gates.
+
+## Post-submission review
+
+The PR (#2134) drew three reviewer results: Amazon Q found no issues, Pullfrog posted only progress,
+and HeyDeer reported one medium performance finding. The finding was validated against the code,
+repaired in a follow-up commit, covered by a new unit case, and re-verified end to end.
 
 ## Not verified
 

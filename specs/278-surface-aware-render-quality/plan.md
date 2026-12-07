@@ -83,7 +83,9 @@ No `research.md` is needed.
 - `resolveRenderQuality({ ..., renderSurface })` — when a surface is supplied:
   - constrained floor is evaluated exactly as today and wins;
   - high requires at least six hardware threads and a canvas that fits the budget at native density;
-  - `maxPixelRatio` is the fitted ladder step;
+  - `maxPixelRatio` is the fitted ladder step for the high tier (native density within the surface
+    budget, up to 3×), while a scene that fails the high-tier gate keeps the balanced 1.6× cap, so
+    a four-thread phone does not receive native density through its bounded canvas;
   - the memory rule and the coarse-pointer viewport gate are not used for this path.
 - `getRenderQuality({ renderSurface })` forwards the optional surface; a no-argument call behaves
   exactly as before.
