@@ -31,6 +31,7 @@ import {
   COLOUR_FINISHES,
   COLOURS_BY_ID,
   LEGACY_COLOUR_IDS,
+  RETIRED_COLOURS_BY_ID,
   SEASONS_BY_KEY,
   dateFromLocalKey,
   getPaletteForDate,
@@ -245,7 +246,18 @@ export function normalizeStoredColour(value) {
   const id = typeof value.id === 'string' ? value.id.trim() : '';
   if (!id || !isKnownColourId(id)) return null;
 
-  const known = COLOURS_BY_ID.get(id) || null;
+  // A retired winter id is still recognised. The stored name and HEX below
+  // remain authoritative; the canonical record is only a fallback for a
+  // historical payload that omitted them. A retained id such as
+  // `winter-evergreen` or `winter-cranberry` has two canonical records, and a
+  // missing HEX cannot identify the new reading: new readings always store
+  // their HEX, so the old record is the historical fallback. This keeps the
+  // old chamber and palette instead of silently moving the reading.
+  const hasStoredHex =
+    typeof value.hex === 'string' && HEX_PATTERN.test(value.hex.trim());
+  const active = COLOURS_BY_ID.get(id) || null;
+  const retired = RETIRED_COLOURS_BY_ID.get(id) || null;
+  const known = hasStoredHex ? active || retired : retired || active;
   const name =
     typeof value.name === 'string' && value.name.trim()
       ? value.name.trim()

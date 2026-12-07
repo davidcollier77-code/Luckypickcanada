@@ -2,6 +2,32 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-07 — Permanent winter palette and selected-hue liquid (Spec 279)
+
+- The Lucky Meter's twelve winter colours are now the owner's permanent palette, in order:
+  Evergreen `#145A32`, Ruby Red `#B5122B`, Sapphire `#174A8B`, Amethyst `#633A7D`, Champagne Gold
+  `#C6A15B`, Cranberry `#7A1732`, Pine Green `#176B45`, Burgundy `#681C35`, Midnight Blue
+  `#172B55`, Teal `#087E83`, Copper `#A6532A`, Silver Frost `#AAB7C4`. Spring, summer, autumn and
+  all seasonal date logic are unchanged; the old winters are preserved as retired records so saved
+  readings keep their stored names and HEX values. An exact old id + HEX match renders its original
+  retired twelve-colour wheel read-only for that reading, so an old Aurora Green stays in its
+  original chamber; new readings use the new palette and retired colours never become selectable.
+- The pale-aqua receiving bowl was a runtime tint problem: the crystal kept `#DFFCFF`/`#9FC6FF`,
+  the rim light kept `#BFE8FF`, and the surface layers added large lightness lifts while only the
+  inner liquid followed the reading. The selected hue now owns the liquid body, surface, meniscus,
+  sheen, stream, droplets, spout channel, crystal tints, rim edge and rim light. Deep tints darken
+  multiplicatively to survive Three.js's linear colour space.
+- Review repairs give the production scene and Creative Workbench one frozen vessel tuning table,
+  restore the authored empty-bowl crystal/rim/liquid-light finish when midnight clears the reading,
+  snap the next reading to its own hue, and keep a retained winter id with no stored HEX on its
+  retired record and chamber.
+- Focused 125 tests, the full 1,678-test suite, TypeScript, the 435-test pre-submission gate, a
+  451.09 MiB production build and the desktop/mobile winter browser checks pass. The full desktop
+  cinematic spec passed 6/6 and the full resume/palette spec passed 14/14 against that build.
+- The A17 performance workstream remains blocked: no physical SM-A176W frame-time, p95, long-frame,
+  thermal, first-composite or Samsung Internet evidence exists. No governor or MSAA change was made,
+  and SwiftShader results were not treated as Mali-G68 performance.
+
 ## 2026-12-07 — The Lucky Meter is judged by its own canvas (Spec 278)
 
 - A bounded 3D scene may now resolve its tier from its own measured canvas instead of the page

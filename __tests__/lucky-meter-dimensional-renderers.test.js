@@ -26,6 +26,7 @@ import {
 import { resolveRenderQuality } from '../app/lib/graphics-capabilities';
 import {
   READY_WATCHDOG_MS,
+  VESSEL_COLOUR_TUNING,
   createLuckyMeterScene,
   revolvedRingGeometry,
 } from '../app/lib/lucky-meter/meter-scene';
@@ -687,6 +688,182 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     const liquidLight = surface.stage.scene.getObjectByName('bowl-liquid-light');
     expect(liquidLight).toBeDefined();
     expect(liquidLight.color.getHex()).toBe(new THREE.Color(target.hex).getHex());
+  });
+
+  it('carries every winter hue through the pour and crystal at both extreme tiers', async () => {
+    const winter = getPaletteForSeasonKey('winter');
+    const hueDistance = (a, b) => {
+      const distance = Math.abs(a - b) % 1;
+      return Math.min(distance, 1 - distance);
+    };
+
+    for (const tier of ['high', 'constrained']) {
+      // Rebuild the stage at the requested tier. The scene reads the stage's
+      // quality for crystal detail and light budget, exactly as production does.
+      surface.stage = makeStage();
+      surface.stage.quality = { ...surface.stage.quality, tier };
+      surface.stage.budget = {
+        ...surface.stage.budget,
+        maxLights: tier === 'high' ? 4 : 1,
+      };
+      const scene = await createScene();
+
+      for (let index = 0; index < winter.length; index += 1) {
+        const target = winter[index];
+        scene.setState({
+          palette: winter,
+          colour: target.hex,
+          colourIndex: index,
+          phase: 'pouring',
+          pour: 0.8,
+          vesselFill: 0.5,
+          drain: 0.5,
+          choreography: { pourGlow: 1, bowl: 1 },
+          reducedMotion: true,
+        });
+        callbacks.onFrame({ elapsed: 0.016 });
+
+        const expected = new THREE.Color(target.hex).getHSL({ h: 0, s: 0, l: 0 });
+        const sceneObjects = surface.stage.scene;
+        const actual = [
+          ['liquid body', sceneObjects.getObjectByName('vessel-liquid').material.uniforms.uColor.value],
+          [
+            'liquid surface',
+            sceneObjects.getObjectByName('vessel-liquid-surface').material.color,
+          ],
+          [
+            'liquid meniscus',
+            sceneObjects.getObjectByName('vessel-liquid-meniscus').material.color,
+          ],
+          ['liquid sheen', sceneObjects.getObjectByName('vessel-liquid-sheen').material.color],
+          ['stream', sceneObjects.getObjectByName('vessel-stream').material.color],
+          [
+            'stream glow',
+            sceneObjects.getObjectByName('vessel-stream-glow').material.color,
+          ],
+          ['droplet', sceneObjects.getObjectByName('vessel-droplet').material.color],
+          ['splash', sceneObjects.getObjectByName('vessel-splash').material.color],
+          [
+            'spout channel',
+            sceneObjects.getObjectByName('spout-channel').material.color,
+          ],
+          [
+            'crystal tint',
+            sceneObjects.getObjectByName('vessel-glass').material.uniforms.uTint.value,
+          ],
+          [
+            'crystal deep tint',
+            sceneObjects.getObjectByName('vessel-glass').material.uniforms.uTintDeep.value,
+          ],
+          [
+            'crystal rim tint',
+            sceneObjects.getObjectByName('vessel-rim').material.uniforms.uTint.value,
+          ],
+          [
+            'crystal rim edge',
+            sceneObjects.getObjectByName('vessel-glass-rim').material.color,
+          ],
+          ['liquid light', sceneObjects.getObjectByName('bowl-liquid-light').color],
+        ];
+        if (tier === 'high') {
+          actual.push([
+            'crystal rim light',
+            sceneObjects.getObjectByName('vessel-rim-light').color,
+          ]);
+        }
+
+        for (const [label, colour] of actual) {
+          const actualHsl = colour.getHSL({ h: 0, s: 0, l: 0 });
+          expect(
+            hueDistance(actualHsl.h, expected.h),
+            `${tier} ${target.name} ${label}`,
+          ).toBeLessThan(0.021);
+        }
+
+        // The old fixed ice tints and rim light must no longer survive a reading.
+        const glass = sceneObjects.getObjectByName('vessel-glass').material;
+        expect(glass.uniforms.uTint.value.getHex()).not.toBe(0xdffcff);
+        expect(glass.uniforms.uTintDeep.value.getHex()).not.toBe(0x9fc6ff);
+        if (tier === 'high') {
+          expect(
+            sceneObjects.getObjectByName('vessel-rim-light').color.getHex(),
+          ).not.toBe(0xbfe8ff);
+        }
+      }
+    }
+  });
+
+  it('restores the authored crystal finish when the reading is cleared', async () => {
+    const scene = await createScene({ quality: HIGH_QUALITY });
+    const glass = surface.stage.scene.getObjectByName('vessel-glass').material;
+    const rim = surface.stage.scene.getObjectByName('vessel-rim').material;
+    const edge = surface.stage.scene.getObjectByName('vessel-glass-rim').material;
+    const rimLight = surface.stage.scene.getObjectByName('vessel-rim-light');
+    const liquidLight = surface.stage.scene.getObjectByName('bowl-liquid-light');
+    const authored = {
+      glassTint: glass.uniforms.uTint.value.getHex(),
+      glassDeepTint: glass.uniforms.uTintDeep.value.getHex(),
+      rimTint: rim.uniforms.uTint.value.getHex(),
+      rimDeepTint: rim.uniforms.uTintDeep.value.getHex(),
+      edge: edge.color.getHex(),
+      rimLight: rimLight.color.getHex(),
+      rimLightIntensity: rimLight.intensity,
+      liquidLight: liquidLight.color.getHex(),
+      liquidLightIntensity: liquidLight.intensity,
+    };
+
+    const selected = getPaletteForSeasonKey('winter')[2];
+    scene.setState({
+      colour: selected.hex,
+      phase: 'pouring',
+      vesselFill: 0.6,
+      reducedMotion: true,
+    });
+    callbacks.onFrame({ elapsed: 0.016 });
+    expect(glass.uniforms.uTint.value.getHex()).not.toBe(authored.glassTint);
+    expect(rimLight.color.getHex()).not.toBe(authored.rimLight);
+    expect(liquidLight.color.getHex()).not.toBe(authored.liquidLight);
+
+    // Midnight clears the result. The empty READY vessel must not keep the
+    // previous reading's tint on its crystal, edge or rim light.
+    scene.setState({ colour: null, phase: 'idle', vesselFill: 0, reducedMotion: true });
+    callbacks.onFrame({ elapsed: 0.032 });
+    expect(glass.uniforms.uTint.value.getHex()).toBe(authored.glassTint);
+    expect(glass.uniforms.uTintDeep.value.getHex()).toBe(authored.glassDeepTint);
+    expect(rim.uniforms.uTint.value.getHex()).toBe(authored.rimTint);
+    expect(rim.uniforms.uTintDeep.value.getHex()).toBe(authored.rimDeepTint);
+    expect(edge.color.getHex()).toBe(authored.edge);
+    expect(rimLight.color.getHex()).toBe(authored.rimLight);
+    expect(rimLight.intensity).toBe(authored.rimLightIntensity);
+    expect(liquidLight.color.getHex()).toBe(authored.liquidLight);
+    expect(liquidLight.intensity).toBe(authored.liquidLightIntensity);
+  });
+
+  it('snaps the first colour after a clear instead of blending from yesterday', async () => {
+    const scene = await createScene({ quality: HIGH_QUALITY });
+    const glass = surface.stage.scene.getObjectByName('vessel-glass').material;
+    const [yesterday, , , today] = getPaletteForSeasonKey('winter');
+
+    scene.setState({
+      colour: yesterday.hex,
+      phase: 'pouring',
+      vesselFill: 0.6,
+      reducedMotion: true,
+    });
+    callbacks.onFrame({ elapsed: 0.016 });
+    scene.setState({ colour: null, phase: 'idle', vesselFill: 0, reducedMotion: true });
+    callbacks.onFrame({ elapsed: 0.032 });
+
+    // Ordinary motion, not the instant/reduced-motion branch. The first frame
+    // of the new reading must be the new hue, not a mix with yesterday's.
+    scene.setState({ colour: today.hex, phase: 'pouring', vesselFill: 0.4 });
+    callbacks.onFrame({ elapsed: 0.048 });
+    const expectedGlass = new THREE.Color(today.hex).offsetHSL(
+      0,
+      VESSEL_COLOUR_TUNING.glass.saturation,
+      VESSEL_COLOUR_TUNING.glass.lightness,
+    );
+    expect(glass.uniforms.uTint.value.getHex()).toBe(expectedGlass.getHex());
   });
 });
 

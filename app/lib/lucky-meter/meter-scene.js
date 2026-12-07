@@ -57,6 +57,38 @@ import {
 } from './number-token.js';
 import { TRANSFER_BEAM, transferBeamPresence } from './transfer-beam.js';
 import { dampPerFrame, frameDelta } from './motion-time.js';
+
+/**
+ * The selected-hue vessel tuning, shared with the Creative Workbench replica.
+ * The values are HSL offsets from the reading's colour; the deep crystal tints
+ * also carry a multiplicative darkening so linear-light dark colours survive.
+ */
+export const VESSEL_COLOUR_TUNING = Object.freeze({
+  liquid: Object.freeze({ saturation: 0.12, lightness: 0.04 }),
+  surface: Object.freeze({ saturation: -0.02, lightness: 0.06, opacity: 0.46 }),
+  meniscus: Object.freeze({ saturation: -0.03, lightness: 0.08, opacity: 0.72 }),
+  sheen: Object.freeze({ saturation: 0.05, lightness: 0.1, opacity: 0.28 }),
+  glass: Object.freeze({
+    saturation: 0.02,
+    lightness: 0.14,
+    deepSaturation: 0.08,
+    deepScale: 0.62,
+  }),
+  rim: Object.freeze({
+    saturation: 0.02,
+    lightness: 0.2,
+    deepSaturation: 0.08,
+    deepScale: 0.78,
+  }),
+  edge: Object.freeze({ saturation: -0.1, lightness: 0.28 }),
+  rimLight: Object.freeze({
+    saturation: -0.1,
+    lightness: 0.16,
+    baseIntensity: 0.34,
+    fillLift: 0.22,
+  }),
+  liquidLight: Object.freeze({ baseIntensity: 0.12, fillLift: 1 }),
+});
 import {
   SPARK_DUST_BLEND_PER_FRAME,
   SPARK_DUST_REST_SIZE,
@@ -2634,9 +2666,24 @@ export async function createLuckyMeterScene({
 
   const bowlRimLight = constrained ? null : new THREE.PointLight(0xbfe8ff, 0.6, 2.2, 2);
   if (bowlRimLight) {
+    bowlRimLight.name = 'vessel-rim-light';
     bowlRimLight.position.set(-0.2, METER_LAYOUT.vessel.height - 0.02, 0.35);
     bowlGroup.add(bowlRimLight);
   }
+
+  // The authored empty-vessel finish. A cleared reading restores these exact
+  // values, so the READY bowl cannot keep the previous day's selected hue.
+  const authoredVessel = {
+    glassTint: bowlGlassMaterial.uniforms.uTint.value.clone(),
+    glassDeepTint: bowlGlassMaterial.uniforms.uTintDeep.value.clone(),
+    rimTint: bowlRimMaterial.uniforms.uTint.value.clone(),
+    rimDeepTint: bowlRimMaterial.uniforms.uTintDeep.value.clone(),
+    edge: vesselEdge.color.clone(),
+    rimLight: bowlRimLight?.color.clone() || null,
+    rimLightIntensity: bowlRimLight?.intensity || 0,
+    liquidLight: liquidLight.color.clone(),
+    liquidLightIntensity: liquidLight.intensity,
+  };
 
   const bowlShadowTexture = radialTexture(THREE, [
     [0, 'rgba(0, 0, 0, 0.55)'],
@@ -3219,6 +3266,7 @@ export async function createLuckyMeterScene({
     }),
   );
   const stream = new THREE.Mesh(streamGeometry, streamMaterial);
+  stream.name = 'vessel-stream';
   stream.renderOrder = 4;
   root.add(stream);
 
@@ -3235,6 +3283,7 @@ export async function createLuckyMeterScene({
     new THREE.TubeGeometry(streamCurve, 48, 0.05, 6, false),
   );
   const streamGlow = new THREE.Mesh(streamGlowGeometry, streamGlowMaterial);
+  streamGlow.name = 'vessel-stream-glow';
   streamGlow.renderOrder = 5;
   root.add(streamGlow);
 
@@ -3250,6 +3299,7 @@ export async function createLuckyMeterScene({
   );
   const splashGeometry = trackGeometry(new THREE.RingGeometry(0.03, 0.055, 36));
   const splash = new THREE.Mesh(splashGeometry, splashMaterial);
+  splash.name = 'vessel-splash';
   splash.rotation.x = -Math.PI / 2;
   splash.position.set(METER_LAYOUT.vessel.x, -0.66, METER_LAYOUT.vessel.z + 0.02);
   splash.renderOrder = 6;
@@ -3266,6 +3316,7 @@ export async function createLuckyMeterScene({
   );
   const dropletGeometry = trackGeometry(new THREE.SphereGeometry(0.02, 8, 6));
   const droplet = new THREE.Mesh(dropletGeometry, dropletMaterial);
+  droplet.name = 'vessel-droplet';
   droplet.renderOrder = 6;
   root.add(droplet);
 
@@ -3730,9 +3781,53 @@ export async function createLuckyMeterScene({
     selectedIndex = next;
   }
 
+  let hasSelectedHue = false;
+
+  /**
+   * Copies the reading's colour into an existing material/light colour. The
+   * hue is never shifted: only saturation and lightness may move, so a crystal
+   * highlight can brighten the selected colour without replacing it.
+   */
+  function tintSelected(target, saturation = 0, lightness = 0) {
+    target.copy(state.colour).offsetHSL(0, saturation, lightness);
+    return target;
+  }
+
+  function restoreAuthoredVessel() {
+    bowlGlassMaterial.uniforms.uTint.value.copy(authoredVessel.glassTint);
+    bowlGlassMaterial.uniforms.uTintDeep.value.copy(authoredVessel.glassDeepTint);
+    bowlRimMaterial.uniforms.uTint.value.copy(authoredVessel.rimTint);
+    bowlRimMaterial.uniforms.uTintDeep.value.copy(authoredVessel.rimDeepTint);
+    vesselEdge.color.copy(authoredVessel.edge);
+    if (bowlRimLight) {
+      bowlRimLight.color.copy(authoredVessel.rimLight);
+      bowlRimLight.intensity = authoredVessel.rimLightIntensity;
+    }
+    liquidLight.color.copy(authoredVessel.liquidLight);
+    liquidLight.intensity = authoredVessel.liquidLightIntensity;
+  }
+
+  let needsColourSnap = false;
+
   function applyColour(hex) {
+    // Midnight clears the reading. The empty READY vessel must return to its
+    // authored crystal finish rather than keep yesterday's selected hue.
+    if (hex === null) {
+      const hadSelectedHue = hasSelectedHue;
+      hasSelectedHue = false;
+      // The next reading must not interpolate from yesterday's hue. Snap its
+      // first frame to the new target while the empty vessel stays authored.
+      needsColourSnap = needsColourSnap || hadSelectedHue;
+      restoreAuthoredVessel();
+      return;
+    }
     if (typeof hex !== 'string' || !/^#[0-9a-f]{6}$/i.test(hex)) return;
     state.targetColour.set(hex);
+    if (needsColourSnap) {
+      state.colour.set(hex);
+      needsColourSnap = false;
+    }
+    hasSelectedHue = true;
   }
 
   function update(frameElapsed = 0) {
@@ -3818,7 +3913,7 @@ export async function createLuckyMeterScene({
     bannerTextMaterial.opacity = 0.8 + clamp01(choreo.banner ?? 0) * 0.2;
     bannerEnamelMaterial.emissiveIntensity = 0.36 + clamp01(choreo.banner ?? 0) * 0.42;
     spoutChannelMaterial.opacity = clamp01(choreo.pourGlow ?? 0) * 0.8;
-    spoutChannelMaterial.color.copy(state.colour).offsetHSL(0, -0.05, 0.2);
+    tintSelected(spoutChannelMaterial.color, -0.05, 0.08);
     // The empty slot stays readable through the flight and yields only as the
     // token actually reaches the recess.
     const slotFade = clamp01((clamp01(state.numberReveal) - 0.7) / 0.2);
@@ -3861,22 +3956,94 @@ export async function createLuckyMeterScene({
     liquid.visible = vesselFill > 0.002;
     liquidMaterial.uniforms.uLevel.value = liquidLevel;
     liquidMaterial.uniforms.uOpacity.value = liquid.visible ? 1 : 0;
-    liquidMaterial.uniforms.uColor.value.copy(state.colour).offsetHSL(0, 0.12, 0.04);
+    tintSelected(
+      liquidMaterial.uniforms.uColor.value,
+      VESSEL_COLOUR_TUNING.liquid.saturation,
+      VESSEL_COLOUR_TUNING.liquid.lightness,
+    );
     liquidSurface.position.y = liquidLevel + 0.004;
     liquidSurface.scale.setScalar(surfaceRadius);
-    liquidSurfaceMaterial.color.copy(state.colour).offsetHSL(0, -0.02, 0.24);
-    liquidSurfaceMaterial.opacity = vesselFill > 0.02 ? 0.52 : 0;
+    // The surface layers keep the selected hue. Their former +0.24/+0.30
+    // lightness lifts, combined with additive blending over bright crystal,
+    // were what turned a dark green or red into a pale wash.
+    tintSelected(
+      liquidSurfaceMaterial.color,
+      VESSEL_COLOUR_TUNING.surface.saturation,
+      VESSEL_COLOUR_TUNING.surface.lightness,
+    );
+    liquidSurfaceMaterial.opacity =
+      vesselFill > 0.02 ? VESSEL_COLOUR_TUNING.surface.opacity : 0;
     meniscus.position.y = liquidLevel + 0.008;
     meniscus.scale.setScalar(surfaceRadius);
-    meniscusMaterial.color.copy(state.colour).offsetHSL(0, -0.03, 0.24);
-    meniscusMaterial.opacity = vesselFill > 0.02 ? 0.78 : 0;
+    tintSelected(
+      meniscusMaterial.color,
+      VESSEL_COLOUR_TUNING.meniscus.saturation,
+      VESSEL_COLOUR_TUNING.meniscus.lightness,
+    );
+    meniscusMaterial.opacity =
+      vesselFill > 0.02 ? VESSEL_COLOUR_TUNING.meniscus.opacity : 0;
     liquidSheen.position.y = liquidLevel + 0.01;
     liquidSheen.scale.setScalar(surfaceRadius * 1.02);
-    liquidSheenMaterial.color.copy(state.colour).offsetHSL(0, 0.05, 0.3);
-    liquidSheenMaterial.opacity = vesselFill > 0.02 ? 0.34 : 0;
-    liquidLight.color.copy(state.colour);
-    liquidLight.intensity = 0.12 + vesselFill * 1.0;
+    tintSelected(
+      liquidSheenMaterial.color,
+      VESSEL_COLOUR_TUNING.sheen.saturation,
+      VESSEL_COLOUR_TUNING.sheen.lightness,
+    );
+    liquidSheenMaterial.opacity =
+      vesselFill > 0.02 ? VESSEL_COLOUR_TUNING.sheen.opacity : 0;
+    if (hasSelectedHue) {
+      liquidLight.color.copy(state.colour);
+      liquidLight.intensity =
+        VESSEL_COLOUR_TUNING.liquidLight.baseIntensity +
+        vesselFill * VESSEL_COLOUR_TUNING.liquidLight.fillLift;
+    } else {
+      liquidLight.color.copy(authoredVessel.liquidLight);
+      liquidLight.intensity = authoredVessel.liquidLightIntensity;
+    }
     liquidLight.position.y = BOWL_LIQUID_BASE + (liquidLevel - BOWL_LIQUID_BASE) * 0.65;
+    // The crystal is a tinted lens in front of the liquid. Leaving its two
+    // fixed pale-cyan tints in place is what made every reading look aqua;
+    // the selected hue now owns the glass as well as the liquid inside it.
+    if (hasSelectedHue) {
+      tintSelected(
+        bowlGlassMaterial.uniforms.uTint.value,
+        VESSEL_COLOUR_TUNING.glass.saturation,
+        VESSEL_COLOUR_TUNING.glass.lightness,
+      );
+      // Three.js stores these components linearly, so a negative HSL
+      // lightness offset clamps a dark Evergreen to black. Darken the deep
+      // tint multiplicatively instead; the hue is untouched.
+      tintSelected(
+        bowlGlassMaterial.uniforms.uTintDeep.value,
+        VESSEL_COLOUR_TUNING.glass.deepSaturation,
+        0,
+      ).multiplyScalar(VESSEL_COLOUR_TUNING.glass.deepScale);
+      tintSelected(
+        bowlRimMaterial.uniforms.uTint.value,
+        VESSEL_COLOUR_TUNING.rim.saturation,
+        VESSEL_COLOUR_TUNING.rim.lightness,
+      );
+      tintSelected(
+        bowlRimMaterial.uniforms.uTintDeep.value,
+        VESSEL_COLOUR_TUNING.rim.deepSaturation,
+        0,
+      ).multiplyScalar(VESSEL_COLOUR_TUNING.rim.deepScale);
+      tintSelected(
+        vesselEdge.color,
+        VESSEL_COLOUR_TUNING.edge.saturation,
+        VESSEL_COLOUR_TUNING.edge.lightness,
+      );
+      if (bowlRimLight) {
+        tintSelected(
+          bowlRimLight.color,
+          VESSEL_COLOUR_TUNING.rimLight.saturation,
+          VESSEL_COLOUR_TUNING.rimLight.lightness,
+        );
+        bowlRimLight.intensity =
+          VESSEL_COLOUR_TUNING.rimLight.baseIntensity +
+          vesselFill * VESSEL_COLOUR_TUNING.rimLight.fillLift;
+      }
+    }
 
     // The stream exists only while colour is arriving; the vessel never drains.
     const pour = clamp01(state.pour);
@@ -3889,19 +4056,19 @@ export async function createLuckyMeterScene({
         const indexCount = geometry.index ? geometry.index.count : 0;
         if (indexCount > 0) geometry.setDrawRange(0, Math.max(6, Math.floor(indexCount * Math.min(1, pour * 1.2))));
       }
-      streamMaterial.color.copy(state.colour).offsetHSL(0, -0.02, 0.02);
+      tintSelected(streamMaterial.color, -0.02, 0.01);
       streamMaterial.emissive.copy(state.colour).multiplyScalar(0.32);
-      streamGlowMaterial.color.copy(state.colour).offsetHSL(0, -0.05, 0.22);
+      tintSelected(streamGlowMaterial.color, -0.05, 0.08);
       const head = streamCurve.getPointAt(Math.min(0.999, Math.max(0, pour)));
       droplet.position.copy(head);
       droplet.scale.set(1, 1.5 + Math.sin(secs * 12) * 0.12, 1);
-      dropletMaterial.color.copy(state.colour).offsetHSL(0, -0.05, 0.18);
+      tintSelected(dropletMaterial.color, -0.05, 0.08);
       const impactY = METER_LAYOUT.vessel.y + liquidLevel + 0.02;
       splash.position.y = impactY;
       const pulse = (secs * 1.9) % 1;
       splash.scale.setScalar(0.5 + pulse * 1.6);
       splashMaterial.opacity = (1 - pulse) * 0.55;
-      splashMaterial.color.copy(state.colour).offsetHSL(0, -0.08, 0.3);
+      tintSelected(splashMaterial.color, -0.08, 0.12);
     } else {
       splashMaterial.opacity = 0;
     }
@@ -4196,7 +4363,9 @@ export async function createLuckyMeterScene({
       if (next.choreography && typeof next.choreography === 'object') {
         state.choreography = { ...state.choreography, ...next.choreography };
       }
-      if (typeof next.colour === 'string') applyColour(next.colour);
+      if (next.colour === null || typeof next.colour === 'string') {
+        applyColour(next.colour);
+      }
       if (Array.isArray(next.palette)) setChamberPalette(next.palette);
       if (typeof next.colourIndex === 'number') setSelectedIndex(next.colourIndex);
       const nextNumber = Number.isInteger(next.number)

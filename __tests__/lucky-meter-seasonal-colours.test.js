@@ -3,11 +3,14 @@ import {
   ALL_COLOURS,
   COLOURS_BY_ID,
   LEGACY_COLOUR_IDS,
+  RETIRED_COLOURS_BY_ID,
+  RETIRED_WINTER_COLOURS,
   SEASONS,
   SEASON_DATE_RANGES,
   dateFromLocalKey,
   getPaletteForDate,
   getPaletteForSeasonKey,
+  getPaletteForStoredColour,
   getSeasonForDate,
   getSeasonForDateKey,
   getSeasonKeyForDate,
@@ -26,9 +29,13 @@ describe('Sparks & Seasonal Colours configuration', () => {
       expect(season.label).toMatch(/–/);
     }
     const ids = new Set(ALL_COLOURS.map((colour) => colour.id));
-    const names = new Set(ALL_COLOURS.map((colour) => colour.name));
     expect(ids.size).toBe(48);
-    expect(names.size).toBe(48);
+    // Display names may legitimately repeat across seasons: Burgundy and
+    // Copper are both required winter names and existing autumn names. Each
+    // individual palette still has twelve distinct names.
+    for (const season of SEASONS) {
+      expect(new Set(season.colours.map((colour) => colour.name)).size).toBe(12);
+    }
   });
 
   it('keeps the owner’s exact autumn values and names', () => {
@@ -48,6 +55,63 @@ describe('Sparks & Seasonal Colours configuration', () => {
     ]);
   });
 
+  it('pins the exact permanent winter values and order', () => {
+    expect(getPaletteForSeasonKey('winter').map(({ name, hex }) => [name, hex])).toEqual([
+      ['Evergreen', '#145A32'],
+      ['Ruby Red', '#B5122B'],
+      ['Sapphire', '#174A8B'],
+      ['Amethyst', '#633A7D'],
+      ['Champagne Gold', '#C6A15B'],
+      ['Cranberry', '#7A1732'],
+      ['Pine Green', '#176B45'],
+      ['Burgundy', '#681C35'],
+      ['Midnight Blue', '#172B55'],
+      ['Teal', '#087E83'],
+      ['Copper', '#A6532A'],
+      ['Silver Frost', '#AAB7C4'],
+    ]);
+  });
+
+  it('pins the exact unchanged spring and summer values', () => {
+    expect(getPaletteForSeasonKey('spring').map(({ name, hex }) => [name, hex])).toEqual([
+      ['Cherry Blossom', '#E9A6B8'],
+      ['Blossom Blush', '#D4809A'],
+      ['Tulip Rose', '#C25C79'],
+      ['Lilac Haze', '#B7A4D6'],
+      ['Crocus Violet', '#8266A8'],
+      ['Fresh Foliage', '#86AE63'],
+      ['Spring Leaf', '#5C8C4A'],
+      ['Thaw Birch', '#D8C9A6'],
+      ['Maple Sap', '#C39352'],
+      ['Spring Sky', '#93BCE0'],
+      ['April Rain', '#7B8FA4'],
+      ['Thawwater', '#6BA3B2'],
+    ]);
+    expect(getPaletteForSeasonKey('summer').map(({ name, hex }) => [name, hex])).toEqual([
+      ['Lake Huron', '#2E6F8E'],
+      ['Georgian Teal', '#2F8A8C'],
+      ['Wildflower Gold', '#E0B23C'],
+      ['Prairie Sunflower', '#D6A11F'],
+      ['Lupine Violet', '#6C58A4'],
+      ['Fireweed Rose', '#C2547E'],
+      ['Boreal Pine', '#2D583C'],
+      ['Cedar Grove', '#4A6A3A'],
+      ['Okanagan Peach', '#E29A6B'],
+      ['Sunset Coral', '#D96B4E'],
+      ['Pacific Sand', '#C9B18A'],
+      ['Rocky Shore', '#6B7078'],
+    ]);
+  });
+
+  it('returns the same permanent winter palette in every future winter', () => {
+    const expected = getPaletteForSeasonKey('winter').map(({ id, hex }) => [id, hex]);
+    for (const year of [2027, 2028, 2030, 2032, 2036, 2040]) {
+      expect(getPaletteForDate(new Date(year, 0, 15, 12)).map(({ id, hex }) => [id, hex])).toEqual(
+        expected,
+      );
+    }
+  });
+
   it('gives every colour an exact HEX value and a subtle painted finish', () => {
     for (const colour of ALL_COLOURS) {
       expect(colour.hex).toMatch(/^#[0-9A-F]{6}$/);
@@ -65,7 +129,7 @@ describe('Sparks & Seasonal Colours configuration', () => {
       hex: '#A83232',
       light: false,
     });
-    expect(COLOURS_BY_ID.get('winter-snowfall')?.light).toBe(true);
+    expect(COLOURS_BY_ID.get('winter-silver-frost')?.light).toBe(true);
   });
 });
 
@@ -146,5 +210,33 @@ describe('seasonal date boundaries', () => {
     expect(LEGACY_COLOUR_IDS.every((id) => isKnownColourId(id))).toBe(true);
     expect(isKnownColourId('not-a-colour')).toBe(false);
     expect(getPaletteForSeasonKey('monsoon')).toEqual([]);
+  });
+
+  it('keeps every retired winter id readable without exposing it as a current colour', () => {
+    expect(RETIRED_WINTER_COLOURS).toHaveLength(12);
+    expect(RETIRED_COLOURS_BY_ID.size).toBe(12);
+    for (const retired of RETIRED_WINTER_COLOURS) {
+      expect(isKnownColourId(retired.id)).toBe(true);
+      expect(
+        ALL_COLOURS.some((colour) => colour.id === retired.id && colour.hex === retired.hex),
+      ).toBe(false);
+    }
+    expect(COLOURS_BY_ID.size).toBe(48);
+  });
+
+  it('uses a retired palette only for an exact historical reading', () => {
+    const winter = getPaletteForSeasonKey('winter');
+    const retiredAurora = RETIRED_WINTER_COLOURS[5];
+    const oldEvergreen = RETIRED_WINTER_COLOURS[7];
+
+    expect(getPaletteForStoredColour(retiredAurora, winter)).toBe(RETIRED_WINTER_COLOURS);
+    expect(getPaletteForStoredColour(oldEvergreen, winter)).toBe(RETIRED_WINTER_COLOURS);
+    // The retained id alone is not enough: the new Evergreen must keep the
+    // active palette, while the old HEX selects the historical display.
+    expect(getPaletteForStoredColour(winter[0], winter)).toBe(winter);
+    expect(
+      getPaletteForStoredColour({ id: 'winter-evergreen', hex: '#2C4A3B' }, winter),
+    ).toBe(RETIRED_WINTER_COLOURS);
+    expect(getPaletteForStoredColour({ id: 'maple-red', hex: '#B52B32' }, winter)).toBe(winter);
   });
 });

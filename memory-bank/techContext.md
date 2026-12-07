@@ -73,6 +73,45 @@
   number is not hidden by the wheel. The seated numeral uses `seat` scaling and moves to
   `plaque.z + 0.05` for the DOM handoff.
 
+## Lucky Meter winter palette and liquid hue (Spec 279)
+
+- `app/lib/lucky-meter/sparks-and-seasonal-colours.js` is still the only palette source. Winter is
+  the permanent twelve-colour list in Spec 279; spring, summer and autumn keep their exact values,
+  finishes and boundaries. `RETIRED_WINTER_COLOURS` / `RETIRED_COLOURS_BY_ID` preserve the replaced
+  winter records for historical payloads but are excluded from `ALL_COLOURS` and every draw.
+- `normalizeStoredColour` prefers a current record when a stored HEX identifies the active palette,
+  and a retired winter record for an old id or a retained id with no stored HEX. New readings always
+  store a HEX, so a missing one is historical and must keep its old chamber. Stored name and HEX are
+  authoritative: an old `winter-evergreen` reading keeps `#2C4A3B`; it is never reinterpreted as the
+  new `#145A32`.
+- `getPaletteForStoredColour` selects `RETIRED_WINTER_COLOURS` only for an exact historical id + HEX
+  match, and `DailyResonance.tsx` uses it for the wheel, spin, resume angle and reduced-motion
+  completion. The retired palette is read-only display state: it never enters `ALL_COLOURS`, a new
+  draw or the active winter palette. A new Evergreen uses the active palette at chamber 0; an old
+  Aurora Green keeps its original chamber 5.
+- The receiving vessel is part of the colour path, not a neutral filter. `meter-scene.js` sets the
+  liquid body/surface/meniscus/sheen/stream/droplet/splash/spout and the crystal `uTint`,
+  `uTintDeep`, rim tints, glass rim edge, rim light and `bowl-liquid-light` from `state.colour`.
+  The crystal previously kept `#DFFCFF`/`#9FC6FF` and the rim light `#BFE8FF`, which is why every
+  reading looked pale aqua.
+- Three.js colour components are linear. A dark green's linear HSL lightness is near `0.05`, so a
+  negative lightness offset can clamp it to black. Deep crystal tints use `.multiplyScalar`
+  (`0.62` bowl, `0.78` rim) to darken without changing hue; surface/meniscus/sheen use small positive
+  lifts and lower additive opacity. The first selection switches the authored cool crystal to the
+  reading's hue; before any reading the authored finish remains. An explicit `colour: null` restores
+  the authored crystal/rim/edge/rim-light and liquid-light values, so the midnight reset cannot keep
+  yesterday's hue; the next selection seeds the current colour at its target instead of interpolating
+  through the cleared hue.
+- `VESSEL_COLOUR_TUNING` in `meter-scene.js` is the one frozen selected-hue table for offsets,
+  surface/meniscus/sheen opacity and liquid-light intensity. The Creative Workbench replica imports
+  it for its liquid, surface, meniscus, crystal, edge and rim-light preview; do not reintroduce local
+  tint or opacity literals there.
+- The physical A17 measurement gate is unchanged. The visitor route exposes `data-meter-renderer`,
+  `data-chamber-count`, `data-chamber-ids` and `data-colour-id`; `getPerformanceDiagnostics()` is
+  only surfaced by the development Workbench. Frame time, p95, long frames, thermal state, first
+  composite and Samsung Internet GPU behaviour remain unmeasured, so no runtime resolution governor
+  or MSAA change exists.
+
 ## Lucky Meter sky scene
 
 - `app/lib/lucky-meter/sky-audio-scene.js` is the only bridge from the existing shared

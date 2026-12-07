@@ -36,7 +36,11 @@ import {
   getSparkCharacterScheduleMs,
   getSparkWritingMs,
 } from '../app/lib/lucky-meter/storyboard';
-import { getPaletteForSeasonKey } from '../app/lib/lucky-meter/sparks-and-seasonal-colours';
+import {
+  RETIRED_WINTER_COLOURS,
+  getPaletteForSeasonKey,
+  getPaletteForStoredColour,
+} from '../app/lib/lucky-meter/sparks-and-seasonal-colours';
 
 const autumn = getPaletteForSeasonKey('autumn');
 const noJitter = () => 0.5;
@@ -328,6 +332,23 @@ describe('fixed 7:30 colour wheel', () => {
         expect(chamberIndexForColour(colour.id, palette)).toBe(index);
       });
     }
+  });
+
+  it('keeps a retired winter reading on its original palette and chamber', () => {
+    const winter = getPaletteForSeasonKey('winter');
+    const oldAurora = RETIRED_WINTER_COLOURS[5];
+    const display = getPaletteForStoredColour(oldAurora, winter);
+
+    expect(display).toBe(RETIRED_WINTER_COLOURS);
+    expect(display[5]).toBe(oldAurora);
+    expect(oldAurora.hex).toBe('#4E9E7E');
+    expect(getColourIndex(oldAurora.id, display)).toBe(5);
+    expect(chamberIndexForColour(oldAurora.id, display)).toBe(5);
+    expect(colourPointerRotation(oldAurora.id, display)).toBe(75);
+
+    // A new Evergreen uses the new active palette and its new first chamber.
+    expect(getPaletteForStoredColour(winter[0], winter)).toBe(winter);
+    expect(chamberIndexForColour(winter[0].id, winter)).toBe(0);
   });
 
   it('spins exactly five full turns from a random start and lands exactly', () => {

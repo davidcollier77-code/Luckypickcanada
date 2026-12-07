@@ -1,85 +1,93 @@
-# Active Context — The meter is judged by its own canvas (Spec 278)
+# Active Context — Permanent winter palette and selected-hue liquid (Spec 279)
 
 **Updated:** 2026-12-07
-**Base:** `main` at `d477100`, the squash merge of PR #2133 (Spec 277).
-**Task branch:** `freebuff/e93ee229eb5b9c04b844e3b3`
-**Spec Kit feature:** `specs/278-surface-aware-render-quality`
-**PR:** opened after this record as one regular, non-draft PR against `main`; see GitHub for the
-number and current head.
+**Base:** `main` at `556a025`, the squash merge of PR #2134 (Spec 278).
+**Task branch:** `freebuff/279-winter-palette-liquid-hue`
+**Spec Kit feature:** `specs/279-winter-palette-liquid-hue`
+**PR:** [#2135](https://github.com/davidcollier77-code/Luckypickcanada/pull/2135), one regular,
+non-draft PR against `main`; it remains open and unmerged.
 
 ## Current task
 
-The owner reported that the Lucky Meter graphics do not look crisp or rich on the Samsung Galaxy
-A17 5G (SM-A176W) and approved Phase 1: fix the quality-tier eligibility using the meter canvas's
-own backing store, allow native-resolution rendering on that phone, and add an A17-emulated
-Playwright check so CI stops missing the regression. The runtime resolution governor and the MSAA
-change remain deferred until on-device measurements exist.
+Phase 2 has two independent workstreams:
 
-The investigation found the meter already renders through Three.js; the CSS meter is the first
-paint and the fallback when WebGL is missing or lost, and the tier never selects it. The phone
-received the balanced tier because `resolveRenderQuality` read the page viewport and two
-unsatisfiable hints: `deviceMemory >= 6` (the API reports powers of two, so 4 GB and 6 GB both
-report 4) and a coarse-pointer DPR-3 veto. On a 331 × 436 CSS canvas that meant a 530 × 698 buffer
-upscaled 1.875×, two lights instead of four, no clear coat in the wheel's well, and reduced
-geometry throughout.
+1. Replace the twelve winter colours with the owner's permanent palette and make the receiving
+   liquid visibly carry the selected colour, without changing spring, summer, autumn, the wheel,
+   the number choreography or historical results.
+2. Decide whether the A17 can sustain the runtime resolution governor and MSAA change. That decision
+   remains gated by the approved "Galaxy A17 5G — On-Device Measurement Plan for Phase 2",
+   revision 6, and no physical measurements are available here.
 
 ## Implemented
 
-- `app/lib/graphics-capabilities.js` exposes `SURFACE_GATES` (2.2 MP, 3× ceiling) and
-  `PIXEL_RATIO_STEPS` (`1, 1.25, 1.6, 2, 2.5, 3`). `resolveRenderQuality` and `getRenderQuality`
-  accept an optional `renderSurface`. With a surface, the constrained floor is evaluated first and
-  unchanged, high requires at least six threads and the canvas fitting the native-density budget,
-  the high tier uses the highest fitting ladder step, and the memory rule and coarse-pointer
-  viewport gate are not used. A scene that fails the high-tier gate keeps the balanced profile's
-  1.6× cap, so a four-thread phone does not receive native density. Without a surface every existing
-  rule and result is untouched.
-- `app/lib/lucky-meter/meter-scene.js` measures `clientWidth`/`clientHeight` and passes the
-  surface; a zero-size measurement returns the caller to the viewport path, and a forced Workbench
-  tier still bypasses resolution.
-- `describeRenderBudget` reports `gates.canvasSurface` and the `canvas-surface` limiter on the
-  surface path, and keeps `surface` / `legacy-pointer-density` on the viewport path.
-- `tests/visual/lucky-meter-a17-render-quality.spec.ts` creates a 360 × 780, DPR 3, coarse-pointer,
-  4 GB / 8-core context, waits for Three.js and the Start gate, and asserts a 2.4–3.1× backing
-  store and no horizontal overflow. It is desktop-only through `VIEWPORT_INDEPENDENT_SPECS`, mapped
-  in the impact map, planned at 30,000 ms, and counted by the scheduler tests (19 specs).
-- `docs/graphics-rendering-architecture.md` and `app/lib/graphics/README.md` state the two paths and
-  the deferred governor/MSAA work.
+- `app/lib/lucky-meter/sparks-and-seasonal-colours.js` now has the exact twelve winter values in the
+  owner's order: Evergreen `#145A32`, Ruby Red `#B5122B`, Sapphire `#174A8B`, Amethyst `#633A7D`,
+  Champagne Gold `#C6A15B`, Cranberry `#7A1732`, Pine Green `#176B45`, Burgundy `#681C35`,
+  Midnight Blue `#172B55`, Teal `#087E83`, Copper `#A6532A`, Silver Frost `#AAB7C4`. The old
+  winters are retained as non-selectable `RETIRED_WINTER_COLOURS`; spring, summer and autumn and all
+  seasonal date logic are untouched. The stale pale winter accent moved to `#174A8B`.
+- `app/lib/lucky-meter/selection.js` recognises retired winter IDs, preserves the stored name and
+  HEX (including old `winter-evergreen` `#2C4A3B`), and uses the retired record when a retained id
+  has no stored HEX. New readings always store a HEX, so the missing-HEX case is historical and
+  keeps its old chamber. New draws still use only the active palette.
+- `getPaletteForStoredColour` resolves an exact old id + HEX match to the retired winter palette for
+  that historical reading only. `DailyResonance.tsx` uses it for the rendered wheel, spin, resumed
+  angle and reduced-motion completion, so an old Aurora Green reading stays in its original chamber.
+  New readings use the new palette; retired colours never become selectable.
+- `app/lib/lucky-meter/meter-scene.js` now drives the bowl crystal `uTint`/`uTintDeep`, the polished
+  rim tints, the glass rim edge, the high-tier rim light and `bowl-liquid-light` from `state.colour`,
+  in addition to the existing liquid body, surface, meniscus, sheen, stream, glow, droplet, splash and
+  spout channel. Surface/meniscus/sheen lightness lifts were reduced, and the deep crystal tints are
+  darkened multiplicatively because Three.js stores components linearly and a negative HSL lightness
+  clamps dark colours to black. Geometry, count of materials/lights, render passes and timing are
+  unchanged.
+- The liquid mismatch cause was **not** an initial-default problem alone. The runtime kept the
+  crystal at fixed `#DFFCFF`/`#9FC6FF` and the rim light at `#BFE8FF` while only the inner liquid
+  followed the reading; the additive surface layers also lifted lightness by `+0.24`/`+0.30`. The
+  bowl therefore acted as a pale-cyan filter over every selected colour.
+- Review repairs: an explicit cleared colour restores the authored crystal/rim/edge/rim-light and
+  liquid-light finish so the midnight reset cannot retain yesterday's hue; the next ordinary-motion
+  selection snaps to its own hue; a retained id without a stored HEX keeps its historical record;
+  and `VESSEL_COLOUR_TUNING` is the single frozen table for offsets, opacities and liquid-light
+  intensity, consumed by the production scene and the Creative Workbench replica.
+- Spec 279 records the winter-only supersession of Spec 265 FR-005 and Spec 277 FR-012. Those
+  historical files are intentionally unchanged because their original text is the decision record
+  and the repository's Spec Kit gate allows one feature directory per task.
 
 ## Verified
 
-- Focused graphics, config and scheduler suites passed 85/85; the full suite passed **138/138 files
-  and 1,665 tests**; TypeScript was clean; `./freebuff-verify.sh --pre-submit` passed.
-- A clean production build measured **405.22 MiB** (424,905,416 bytes for `.next` + `public`),
-  strictly below 495 MiB.
-- The A17 spec passed against that production build in 14.3 s. The same context measured
-  `renderer=three`, 330 × 434 CSS → 990 × 1305 backing (3.0× / 3.007×), 1.292 MP and 0 px
-  horizontal overflow. The previous 1.6× cap is below the assertion's 2.4× floor.
-- HeyDeer's medium finding was valid and repaired: the first surface implementation gave a
-  four-thread DPR-3 phone balanced effects at 3×. The balanced 1.6× cap now applies whenever the
-  high-tier gate fails; the eight-thread A17 is unaffected. Two follow-up lows were also valid and
-  repaired: a four-thread over-budget surface now names both `canvas-surface` and `capability`, and
-  the rationale states the real 3.5× pixel ratio rather than 9×. Amazon Q found no issues.
-- The viewport path still resolves the same phone profile to `balanced` at 1.6×; the asymmetry is
-  pinned by a unit test so no other renderer silently leaves its gates.
-
-## Post-submission review
-
-The PR (#2134) drew three reviewer results: Amazon Q found no issues, Pullfrog posted only progress,
-and HeyDeer reported one medium performance finding. The finding was validated against the code,
-repaired in a follow-up commit, covered by a new unit case, and re-verified end to end.
+- Focused suites: 5 files, **125 tests** passed.
+- Full suite: **138 files, 1,678 tests** passed.
+- TypeScript `--noEmit`: exit 0.
+- `./freebuff-verify.sh --pre-submit`: passed, including all 435 Python checker tests.
+- Production build: **451.09 MiB** (473,003,442 bytes for `.next` + `public`), below 495 MiB.
+- Playwright against the production build:
+  - full `lucky-meter-daily-resonance.spec.ts` desktop: **6/6** passed;
+  - full `lucky-meter-daily-resonance-resume.spec.ts` desktop: **14/14** passed, including the
+    retired Aurora Green wheel; one earlier run hit a reduced-motion timeout, then passed standalone
+    and in the full rerun;
+  - final winter case mobile-390 and mobile-412: **2/2**.
+- The new unit coverage pins the exact twelve winter values and order, every-season date activation
+  including 29 February, the unchanged spring/summer/autumn values, retired-result preservation and
+  historical wheel resolution, all twelve winter colours reaching wheel fill/glass, and the selected
+  hue reaching the full liquid and crystal path at high and constrained tiers, plus the authored
+  empty-vessel restore, the post-clear colour snap and the missing-HEX historical fallback.
 
 ## Not verified
 
-- No physical SM-A176W: real `deviceMemory`/`hardwareConcurrency`, the Mali-G68 WebGL2 backend,
-  90 Hz frame pacing, thermals and Samsung Internet behaviour remain unmeasured. This is why the
-  governor and MSAA change stay deferred.
-- Only Node 24.22.1 was available locally (the repository pins 26.x); install, suites, typecheck,
-  build and Playwright all ran on it.
-- The A17 check renders through SwiftShader here. It verifies selection, density and layout, not
-  GPU frame time.
+- **No physical A17 evidence was collected.** There is no SM-A176W, desktop, USB/ADB connection or
+  production on-device frame HUD in this environment. No frame time, p95, long-frame ratio, thermal
+  state, first composite or Samsung Internet/Mali-G68 result is claimed.
+- `getPerformanceDiagnostics()` is only exposed by the development Workbench; the visitor route
+  exposes renderer and palette attributes, not frame timing.
+- No owner-supplied still images were present in this workspace, so no visual comparison against the
+  A17 stills was made. The original videos were not viewed.
+- Only Node 24.22.1 was available locally; the repository pins Node 26.x.
 
 ## Next
 
-Phase 2, only after device measurements: drive resolution from the existing frame monitor and
-evaluate disabling MSAA at high effective pixel ratios. The creation-time cap is known: a later
-resize re-measures the buffer but does not re-resolve the tier.
+- The runtime resolution governor and MSAA change remain blocked until the plan's physical-device
+  evidence exists. Do not infer Mali-G68 performance from SwiftShader.
+- A phone-only measurement path would need an authorized on-device diagnostic surface that reports
+  frame time, long frames, thermal state and first composite without a desktop or ADB. No such
+  visitor surface exists today.

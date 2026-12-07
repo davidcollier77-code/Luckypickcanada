@@ -63,6 +63,7 @@ import {
 } from '../app/lib/lucky-meter/reveal';
 import {
   getPaletteForSeasonKey,
+  getPaletteForStoredColour,
   getSeasonForDateKey,
 } from '../app/lib/lucky-meter/sparks-and-seasonal-colours';
 import { shareDailyResult } from '../app/lib/lucky-meter/share';
@@ -368,10 +369,15 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   const palette = useMemo(() => {
     if (result?.season) {
       const stored = getPaletteForSeasonKey(result.season);
-      if (stored.length > 0) return stored as ColourRecord[];
+      if (stored.length > 0) {
+        return getPaletteForStoredColour(result.colour, stored) as ColourRecord[];
+      }
     }
     if (result) {
-      return (getSeasonForDateKey(result.dateKey)?.colours ?? []) as ColourRecord[];
+      return getPaletteForStoredColour(
+        result.colour,
+        getSeasonForDateKey(result.dateKey)?.colours ?? [],
+      ) as ColourRecord[];
     }
     // Before Start the wheel still shows the current season's twelve chambers,
     // so READY is the same object the reveal will use. This reads the local
@@ -685,10 +691,12 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       duration: number,
       options: { fresh: boolean },
     ) => {
-      const activePalette =
+      const activePalette = getPaletteForStoredColour(
+        next.colour,
         getPaletteForSeasonKey(next.season || '').length > 0
           ? getPaletteForSeasonKey(next.season || '')
-          : getSeasonForDateKey(next.dateKey)?.colours || [];
+          : getSeasonForDateKey(next.dateKey)?.colours || [],
+      );
       const spin = buildColourSpin(next.colour.id, Math.random, activePalette);
       wheelSpinRef.current = spin;
       generationPaintedRef.current = false;
@@ -965,9 +973,12 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       setMotion({
         wheelAngle: colourPointerRotation(
           saved.colour.id,
-          getPaletteForSeasonKey(saved.season || '').length > 0
-            ? getPaletteForSeasonKey(saved.season || '')
-            : getSeasonForDateKey(saved.dateKey)?.colours || [],
+          getPaletteForStoredColour(
+            saved.colour,
+            getPaletteForSeasonKey(saved.season || '').length > 0
+              ? getPaletteForSeasonKey(saved.season || '')
+              : getSeasonForDateKey(saved.dateKey)?.colours || [],
+          ),
         ),
         percentage: saved.percentage,
         numberReveal: 1,
@@ -1164,10 +1175,12 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   /** Reduced motion presents the completed reading and the dock at once. */
   const completeCalmly = useCallback(
     (next: DailyResult, nextHistory: ReturnType<typeof emptyMeterHistory>, duration: number) => {
-      const activePalette =
+      const activePalette = getPaletteForStoredColour(
+        next.colour,
         getPaletteForSeasonKey(next.season || '').length > 0
           ? getPaletteForSeasonKey(next.season || '')
-          : getSeasonForDateKey(next.dateKey)?.colours || [];
+          : getSeasonForDateKey(next.dateKey)?.colours || [],
+      );
       setStage('revealed');
       setMotion({
         wheelAngle: colourPointerRotation(next.colour.id, activePalette),
