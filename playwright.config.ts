@@ -52,14 +52,15 @@ configureChromiumRuntime();
 configurePlaywrightFonts();
 
 /**
- * Specs that assert state, storage or HTTP contracts and never read a layout:
- * they set no viewport and reference neither `viewport` nor
- * `testInfo.project.name`. Running them once per project repeated identical work
- * three times — 473 s of the committed per-shard weights — so the two mobile
- * projects ignore them by path and the desktop project remains their single run.
- * Layout coverage for the meter lives in
- * `lucky-meter-responsive-composition.spec.ts`, and the homepage matrix stays in
- * `homepage.spec.ts`; both set their own viewports and still run everywhere.
+ * Specs that assert state, storage or HTTP contracts and never read the
+ * project's layout: they set no viewport and reference neither `viewport` nor
+ * `testInfo.project.name`, or they create their own browser context and set the
+ * viewport, device scale factor and device hints themselves. Running them once
+ * per project repeated identical work three times — 473 s of the committed
+ * per-shard weights — so the two mobile projects ignore them by path and the
+ * desktop project remains their single run. Layout coverage for the meter lives
+ * in `lucky-meter-responsive-composition.spec.ts`, and the homepage matrix stays
+ * in `homepage.spec.ts`; both set their own viewports and still run everywhere.
  */
 export const VIEWPORT_INDEPENDENT_SPECS = [
   '**/security-headers.spec.ts',
@@ -68,6 +69,7 @@ export const VIEWPORT_INDEPENDENT_SPECS = [
   '**/crystal-ball-greeting.spec.ts',
   '**/crystal-ball-interactions.spec.ts',
   '**/lucky-reveal-selection.spec.ts',
+  '**/lucky-meter-a17-render-quality.spec.ts',
 ];
 
 export const PORT = 3000;

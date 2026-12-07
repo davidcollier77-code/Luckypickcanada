@@ -70,17 +70,21 @@ describe('Playwright configuration modes', () => {
     );
     expect(mobile).toHaveLength(2);
 
-    // These six assert state, storage or HTTP contracts and are repeated exactly
-    // in every project unless they are scoped. Each one must stay scoped, and the
-    // list must not grow to a spec that reads a viewport.
+    // These assert state, storage or HTTP contracts, or create their own browser
+    // context with its own viewport and device hints, so they do not read the
+    // project's layout and would otherwise repeat exactly in every project. Each
+    // one must stay scoped; the list must not grow to a spec that depends on the
+    // project's viewport.
     const expected = [
       'crystal-ball-daily-limit.spec.ts',
       'crystal-ball-follow-up-outage.spec.ts',
       'crystal-ball-greeting.spec.ts',
       'crystal-ball-interactions.spec.ts',
+      'lucky-meter-a17-render-quality.spec.ts',
       'lucky-reveal-selection.spec.ts',
       'security-headers.spec.ts',
     ];
+    expect(expected).toHaveLength(7);
     for (const project of mobile) {
       const ignored = (project.testIgnore ?? []).map((pattern) =>
         String(pattern).replace(/^\*\*\//, ''),

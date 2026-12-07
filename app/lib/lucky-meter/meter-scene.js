@@ -1363,6 +1363,23 @@ function makeNumberTexture(THREE, value) {
 }
 
 /**
+ * Measures the drawing surface the scene is about to create. The tier resolver
+ * uses this canvas's own backing store instead of the page viewport, so a
+ * bounded instrument is not judged by the size of the phone's screen. A hidden
+ * stage, a server render or a test environment reports no layout size, and the
+ * resolver then keeps its existing viewport path.
+ *
+ * @param {HTMLCanvasElement} canvas
+ * @returns {{ width: number, height: number }|null}
+ */
+function measureRenderSurface(canvas) {
+  const width = Number(canvas?.clientWidth);
+  const height = Number(canvas?.clientHeight);
+  if (!(width > 0 && height > 0)) return null;
+  return { width, height };
+}
+
+/**
  * Creates the meter scene on a caller-owned canvas.
  *
  * @param {{
@@ -1408,7 +1425,10 @@ export async function createLuckyMeterScene({
   // Resolve the tier with the same helper the shared surface uses, then pass it
   // on: the requested reactive plan and the built stage must agree. Every 3D
   // tier follows the sound; the tier only scales how far each response travels.
-  const resolvedQuality = quality ?? getRenderQuality();
+  // The canvas's own size, not the phone's screen, is what the tier may spend;
+  // a forced tier from the Workbench bypasses this path.
+  const resolvedQuality =
+    quality ?? getRenderQuality({ renderSurface: measureRenderSurface(canvas) });
   const reactiveScale = REACTIVE_TIER_SCALE[resolvedQuality?.tier] ?? 0;
   // Reduced motion selects no sound response either: the resolved plan turns
   // reactivity off with the rest of the motion, so a still frame installs no

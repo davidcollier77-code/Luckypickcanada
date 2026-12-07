@@ -38,9 +38,11 @@ these rules:
   `constrained`.
 - **Two axes.** Device capability and display demand are reported separately. Backing-store cost is
   derived from the live viewport × DPR and never rewrites the capability classification.
-- **Legacy gates are named, not hidden.** The 3 MP backing-store gate and the coarse-pointer DPR-3
-  gate remain in `resolveRenderQuality` for now. Diagnostics report `surface` or
-  `legacy-pointer-density` so a capable device is not mistaken for a weak one.
+- **A measured surface may replace the viewport, never the floor.** The 3 MP backing-store gate and
+  the coarse-pointer DPR-3 gate still decide every caller that does not measure a canvas. A bounded
+  3D scene passes its own CSS size as `renderSurface`; its density is then judged on the drawing
+  buffer it will actually allocate (spec 278). Diagnostics name `surface`,
+  `legacy-pointer-density` or `canvas-surface`, and an active gate is never hidden.
 - **Bounded work.** Pixel ratio is capped per tier, particle counts and point batches are bounded, and
   the frame governor lowers resolution and budgets before it drops an optional layer.
 - **Lifecycle-aware.** Reduced motion suppresses animation, hidden documents stop work, and WebGL
@@ -60,6 +62,34 @@ strings.
 The boundary is deliberate. Capability is classified now; the actual render budget still uses the
 existing conservative gates. Removing them changes visual density and GPU work, so that remains
 adaptive-rendering work informed by the observational monitor.
+
+### Surface-aware render quality (spec 278)
+
+`resolveRenderQuality({ renderSurface })` accepts the measured CSS size of the canvas a caller is
+about to draw. Without it, every rule and result above is unchanged. Only the Lucky Meter scene
+passes one, because it owns a bounded instrument on a phone-sized screen; the cosmic stage, the
+Canvas 2D surfaces and the registry keep the viewport path.
+
+On the surface path:
+
+- the constrained floor is evaluated exactly as before and wins (Save-Data, ≤2 GB, ≤2 cores, the
+  constrained profile);
+- high requires at least six hardware threads and a canvas that fits 2.2 MP at native density;
+- `maxPixelRatio` is the highest step of `PIXEL_RATIO_STEPS` (`1, 1.25, 1.6, 2, 2.5, 3`) that fits
+  that budget, never above the device ratio or 3;
+- the `deviceMemory >= 6` rule is not used. The Device Memory API reports a power of two, so a 4 GB
+  and a 6 GB phone both report 4 and the rule silently meant “8 GB only”. The constrained floor and
+  the pixel budget are the safeguards on this path.
+
+The reviewed Galaxy A17 canvas is 331 × 436 CSS px: 1.30 MP at 3×, about half the 2.53 MP screen.
+Judged by the viewport it was capped at 1.6× (a 1.875× upscale) and dropped to the balanced tier,
+losing two of four lights, the well's clear coat and much of the geometry. It now resolves high at
+3×.
+
+The runtime resolution governor and the MSAA change remain deferred until on-device frame-time
+measurements exist; this phase changes selection and density only. A zero-sized canvas returns the
+caller to the viewport path, and the cap is fixed when the scene is created: a later resize
+re-measures the drawing buffer without re-resolving the tier.
 
 ## Renderer inventory
 
@@ -193,7 +223,10 @@ availability, haze and spark budget, and adds `meshSegments` and
 `ornament: { far, near }` to the profile. Consumers resolve their budget when
 they create a surface; the hardware assessment is cached while display demand is
 live. The 3 MP backing-store gate and the coarse-pointer DPR-3 gate remain in
-place and are named by `describeRenderBudget()`.
+place for callers that do not measure their own canvas, and are named by
+`describeRenderBudget()`; a scene that passes `renderSurface` is judged on the
+drawing buffer it allocates instead, and the report names `canvas-surface` when
+that budget is the limiter.
 
 ### Observational frame monitor (spec 215)
 

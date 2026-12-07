@@ -71,6 +71,24 @@ export const RENDER_GATES = Object.freeze({
   coarsePointerPixelRatio: 3,
 });
 
+// A 3D scene pays for its own drawing buffer, not the whole page viewport. These
+// gates apply only to a caller that supplies a measured `renderSurface`; every
+// other caller keeps the viewport gates above unchanged.
+export const SURFACE_GATES = Object.freeze({
+  /** Native-density pixels one bounded 3D canvas may ask for. */
+  cinematic3dPixels: 2_200_000,
+  /** The highest device pixel ratio any render surface may use. */
+  maxPixelRatio: 3,
+});
+
+/**
+ * The density ladder a render surface may use, ascending. The resolver picks
+ * the highest step whose backing store still fits the surface budget, so a
+ * small canvas can reach native density while a large one steps down instead
+ * of allocating the full buffer.
+ */
+export const PIXEL_RATIO_STEPS = Object.freeze([1, 1.25, 1.6, 2, 2.5, 3]);
+
 const CAPABILITY_LOW_VALUE = 2;
 const CAPABILITY_PLENTIFUL_VALUE = 6;
 
@@ -401,6 +419,58 @@ export function getGraphicsProfile() {
 }
 
 /**
+ * Normalises a measured render surface to positive CSS pixels. A hidden stage,
+ * a server render or jsdom reports no layout size, and an invalid surface must
+ * never influence the tier: those callers keep the viewport path.
+ *
+ * @param {{ width?: number, height?: number }|null} [renderSurface]
+ * @returns {{ width: number, height: number }|null}
+ */
+function normalizeRenderSurface(renderSurface) {
+  if (!renderSurface || typeof renderSurface !== 'object') return null;
+  const width = normalizePositiveNumber(renderSurface.width);
+  const height = normalizePositiveNumber(renderSurface.height);
+  if (width === null || height === null) return null;
+  return Object.freeze({ width, height });
+}
+
+/**
+ * Chooses the device pixel ratio for one bounded render surface. The backing
+ * store is the cost, so the ladder selects the highest step that fits the
+ * budget, never above the device ratio or the shared ceiling, and never below
+ * 1×. Returns `null` when the surface has no measurable size.
+ *
+ * @param {{
+ *   width?: number,
+ *   height?: number,
+ *   devicePixelRatio?: number,
+ *   budgetPixels?: number,
+ * }} [options]
+ * @returns {number|null}
+ */
+export function resolveSurfacePixelRatio({
+  width,
+  height,
+  devicePixelRatio = 1,
+  budgetPixels = SURFACE_GATES.cinematic3dPixels,
+} = {}) {
+  const surfaceWidth = normalizePositiveNumber(width);
+  const surfaceHeight = normalizePositiveNumber(height);
+  if (surfaceWidth === null || surfaceHeight === null) return null;
+
+  const ratio = normalizePositiveNumber(devicePixelRatio) ?? 1;
+  const ceiling = Math.max(1, Math.min(ratio, SURFACE_GATES.maxPixelRatio));
+  const budget = normalizePositiveNumber(budgetPixels) ?? SURFACE_GATES.cinematic3dPixels;
+
+  let chosen = 1;
+  for (const step of PIXEL_RATIO_STEPS) {
+    if (step > ceiling) break;
+    if (surfaceWidth * surfaceHeight * step * step <= budget) chosen = step;
+  }
+  return chosen;
+}
+
+/**
  * Resolves the cinematic render quality from real device and viewport facts.
  *
  * The result is deliberately conservative about the expensive near/far layered
@@ -418,7 +488,10 @@ export function getGraphicsProfile() {
  *   viewportHeight?: number,
  *   pixelRatio?: number,
  *   coarsePointer?: boolean,
- * }} [options]
+ *   renderSurface?: { width?: number, height?: number }|null,
+ * }} [options] `renderSurface` is the measured CSS size of the canvas a caller
+ *   is about to render. Supplying it switches the density decision from the
+ *   page viewport to that canvas; omitting it keeps every existing rule.
  * @returns {{ tier: 'high'|'balanced'|'constrained', maxPixelRatio: number, particleScale: number, foreground: boolean, haze: boolean, sparkBudget: number }}
  */
 export function resolveRenderQuality({
@@ -430,6 +503,7 @@ export function resolveRenderQuality({
   viewportHeight = 800,
   pixelRatio = 1,
   coarsePointer = false,
+  renderSurface = null,
 } = {}) {
   const width = Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1280;
   const height = Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 800;
@@ -446,6 +520,42 @@ export function resolveRenderQuality({
       hardwareConcurrency <= 2);
 
   if (constrained) return RENDER_QUALITY_PROFILES.constrained;
+
+  const surface = normalizeRenderSurface(renderSurface);
+  if (surface) {
+    // The surface path measures the drawing buffer the renderer will allocate.
+    // A 331 x 436 CSS canvas at 3x is 1.30 MP: smaller than the phone's own
+    // screen and far below the viewport gate it used to be judged by.
+    const maxPixelRatio = resolveSurfacePixelRatio({
+      width: surface.width,
+      height: surface.height,
+      devicePixelRatio: ratio,
+    });
+    const nativeSurfacePixels =
+      surface.width *
+      surface.height *
+      Math.min(ratio, SURFACE_GATES.maxPixelRatio) ** 2;
+    const plentifulCores =
+      typeof hardwareConcurrency !== 'number' || hardwareConcurrency >= 6;
+    // The memory hint is deliberately not consulted here. The Device Memory API
+    // reports a power of two, so a 4 GB and a 6 GB phone both report 4 and the
+    // old `>= 6` rule silently meant "8 GB only". The constrained floor above
+    // still protects genuinely low-memory devices, and this path can only ask
+    // for a drawing buffer that fits the surface budget.
+    if (
+      plentifulCores &&
+      nativeSurfacePixels <= SURFACE_GATES.cinematic3dPixels
+    ) {
+      return Object.freeze({
+        ...RENDER_QUALITY_PROFILES.high,
+        maxPixelRatio,
+      });
+    }
+    return Object.freeze({
+      ...RENDER_QUALITY_PROFILES.balanced,
+      maxPixelRatio,
+    });
+  }
 
   const plentifulCores =
     typeof hardwareConcurrency !== 'number' || hardwareConcurrency >= 6;
@@ -470,9 +580,10 @@ export function resolveRenderQuality({
  * Reads the current browser facts and resolves the cinematic render quality.
  * Safe on the server: it falls back to the balanced profile.
  *
+ * @param {{ renderSurface?: { width?: number, height?: number }|null }} [options]
  * @returns {{ tier: 'high'|'balanced'|'constrained', maxPixelRatio: number, particleScale: number, foreground: boolean, haze: boolean, sparkBudget: number }}
  */
-export function getRenderQuality() {
+export function getRenderQuality({ renderSurface } = {}) {
   if (typeof window === 'undefined') return RENDER_QUALITY_PROFILES.balanced;
 
   const assessment = getDeviceAssessment();
@@ -487,6 +598,7 @@ export function getRenderQuality() {
     viewportHeight: display.height,
     pixelRatio: display.pixelRatio,
     coarsePointer: readCoarsePointer(),
+    renderSurface,
   });
 }
 
@@ -505,6 +617,7 @@ export function getRenderQuality() {
  *   display?: ReturnType<typeof getDisplayDemand>,
  *   saveData?: boolean,
  *   coarsePointer?: boolean,
+ *   renderSurface?: { width?: number, height?: number }|null,
  * }} [input]
  * @returns {{
  *   render: ReturnType<typeof getRenderQuality>,
@@ -514,6 +627,7 @@ export function getRenderQuality() {
  *   gates: {
  *     backingStore: { limit: number, value: number, active: boolean },
  *     coarsePointerDensity: { ratio: number, coarsePointer: boolean, pixelRatio: number, active: boolean },
+ *     canvasSurface: { limit: number, value: number, active: boolean }|null,
  *   },
  * }}
  */
@@ -523,8 +637,9 @@ export function describeRenderBudget({
   display,
   saveData,
   coarsePointer,
+  renderSurface,
 } = {}) {
-  const resolvedQuality = quality ?? getRenderQuality();
+  const resolvedQuality = quality ?? getRenderQuality({ renderSurface });
   const resolvedAssessment = assessment ?? getDeviceAssessment();
   const resolvedDisplay = display ?? getDisplayDemand();
   const resolvedSaveData = typeof saveData === 'boolean' ? saveData : readSaveData();
@@ -544,6 +659,22 @@ export function describeRenderBudget({
       resolvedCoarsePointer &&
       resolvedDisplay.pixelRatio >= RENDER_GATES.coarsePointerPixelRatio,
   });
+  const resolvedSurface = normalizeRenderSurface(renderSurface);
+  const surfaceValue = resolvedSurface
+    ? Math.round(
+        resolvedSurface.width *
+          resolvedSurface.height *
+          Math.min(resolvedDisplay.pixelRatio, SURFACE_GATES.maxPixelRatio) ** 2,
+      )
+    : null;
+  const canvasSurface =
+    resolvedSurface === null
+      ? null
+      : Object.freeze({
+          limit: SURFACE_GATES.cinematic3dPixels,
+          value: surfaceValue,
+          active: surfaceValue > SURFACE_GATES.cinematic3dPixels,
+        });
 
   const limitedBy = [];
   if (resolvedQuality.tier === RENDER_QUALITY.CONSTRAINED) {
@@ -556,6 +687,11 @@ export function describeRenderBudget({
     // render would otherwise have no stated cause; report the capability path
     // rather than an empty explanation.
     if (limitedBy.length === 0) limitedBy.push('capability');
+  } else if (canvasSurface) {
+    // The viewport gates are not consulted on the surface path, so an active
+    // viewport gate would be a false explanation here.
+    if (canvasSurface.active) limitedBy.push('canvas-surface');
+    else if (resolvedQuality.tier === RENDER_QUALITY.BALANCED) limitedBy.push('capability');
   } else {
     if (backingStore.active) limitedBy.push('surface');
     if (coarsePointerDensity.active) limitedBy.push('legacy-pointer-density');
@@ -573,7 +709,7 @@ export function describeRenderBudget({
     assessment: resolvedAssessment,
     display: resolvedDisplay,
     limitedBy: Object.freeze(limitedBy),
-    gates: Object.freeze({ backingStore, coarsePointerDensity }),
+    gates: Object.freeze({ backingStore, coarsePointerDensity, canvasSurface }),
   });
 }
 

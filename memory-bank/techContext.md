@@ -11,6 +11,19 @@
 - **Payments and email:** Stripe Checkout and Resend.
 - **Public-form protection:** Cloudflare Turnstile plus application validation, sanitization and rate limits.
 
+## Graphics capability selection
+
+- `app/lib/graphics-capabilities.js` is the one capability layer. `resolveRenderQuality` keeps the
+  viewport path (3 MP backing-store gate, coarse-pointer DPR-3 gate, `deviceMemory >= 6`) for every
+  caller that does not measure a canvas. A bounded 3D scene may pass `renderSurface` (its CSS
+  width/height): the constrained floor still wins, high needs six threads and a 2.2 MP
+  native-density budget, and `maxPixelRatio` is the highest fitting step of `1, 1.25, 1.6, 2, 2.5,
+  3`, capped at the device ratio and 3. Only the Lucky Meter passes a surface today.
+- `describeRenderBudget` names `surface` or `legacy-pointer-density` on the viewport path and
+  `canvas-surface` on the surface path, and reports `gates.canvasSurface`. A zero-size canvas
+  returns the caller to the viewport path. The tier is resolved when a scene is created; a resize
+  re-measures the buffer but does not re-resolve the tier.
+
 ## Lucky Meter motion and medallion
 
 - `app/lib/lucky-meter/motion-time.js` owns the clamped frame delta (`0…0.1 s`) and the time-based

@@ -6,7 +6,7 @@
     "Visual QA run 46726886715 of PR #2096: shard 1 attempt 2 (green) and shard 2 attempt 1, per-file durations summed across the projects each spec now runs in (2026-12-01)",
     "Visual QA run 46747551769 of PR #2096: desktop-only per-file durations for the six VIEWPORT_INDEPENDENT_SPECS after they were scoped to the desktop project (2026-12-01)"
   ],
-  "note": "Weights are per-spec durations from a Visual QA run, summed across the projects that spec runs in. Refresh with .github/scripts/update-playwright-shard-plan.mjs from the run timings artifacts. The shard-2 sample for sitewide-gold-cta was excluded because the pre-fix substring filter also ran it there. The three lucky-meter entries are measured, not estimated: run 46726886715 reported 258.3+249.2+191.2 s for the cinematic file, 240.4+198.6+188.2 s for the stored-state file and 142.3+133.2+120.4 s for the composition file. The six specs in VIEWPORT_INDEPENDENT_SPECS now run on desktop only, so their entries were re-measured from run 46747551769's desktop-only durations (crystal-ball-daily-limit 57.2 s, crystal-ball-follow-up-outage 15.3 s, crystal-ball-greeting 21.0 s, crystal-ball-interactions 20.8 s, lucky-reveal-selection 65.0 s, security-headers 7.4 s). The cinematic entry is kept for reference only: lucky-meter-daily-resonance.spec.ts now runs in its own Visual QA (cinematic) job and both shards exclude it. The cinematic desktop duration includes one retry-pass, so that entry is an upper bound.",
+  "note": "Weights are per-spec durations from a Visual QA run, summed across the projects that spec runs in. Refresh with .github/scripts/update-playwright-shard-plan.mjs from the run timings artifacts. The shard-2 sample for sitewide-gold-cta was excluded because the pre-fix substring filter also ran it there. The three lucky-meter entries are measured, not estimated: run 46726886715 reported 258.3+249.2+191.2 s for the cinematic file, 240.4+198.6+188.2 s for the stored-state file and 142.3+133.2+120.4 s for the composition file. The six specs in VIEWPORT_INDEPENDENT_SPECS now run on desktop only, so their entries were re-measured from run 46747551769's desktop-only durations (crystal-ball-daily-limit 57.2 s, crystal-ball-follow-up-outage 15.3 s, crystal-ball-greeting 21.0 s, crystal-ball-interactions 20.8 s, lucky-reveal-selection 65.0 s, security-headers 7.4 s). The cinematic entry is kept for reference only: lucky-meter-daily-resonance.spec.ts now runs in its own Visual QA (cinematic) job and both shards exclude it. The cinematic desktop duration includes one retry-pass, so that entry is an upper bound. The A17 render-quality entry is a 30 s desktop-only estimate (one context, one load, one measurement) until a Visual QA run supplies its measured duration; with it the committed two-shard ratio stays about 1.004, well inside the scheduler test's 1.1 tolerance.",
   "weights_ms": {
     "crystal-ball-daily-limit.spec.ts": 57200,
     "crystal-ball-follow-up-outage.spec.ts": 15300,
@@ -16,6 +16,7 @@
     "gold-cta.spec.ts": 63023,
     "homepage-content-refresh.spec.ts": 146064,
     "homepage.spec.ts": 134998,
+    "lucky-meter-a17-render-quality.spec.ts": 30000,
     "lucky-meter-daily-resonance.spec.ts": 698700,
     "lucky-meter-daily-resonance-resume.spec.ts": 627200,
     "lucky-meter-responsive-composition.spec.ts": 395900,
