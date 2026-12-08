@@ -14,22 +14,28 @@ import {
   onVisibilityChange,
   prefersReducedMotion,
 } from '../app/lib/graphics-capabilities';
+import { createAdaptiveFrameLoop } from '../app/lib/adaptive-performance';
 
 /**
  * The maple-leaf arrival.
  *
- * A substantial pile of earth-toned maple leaves rests in the foreground around
- * the base of the meter when the Lucky Meter appears. A few seconds later the
- * shared wind lifts the pile, turns every leaf and carries it out of frame; the
- * canvas then removes itself, so the introduction costs nothing once it is over
- * and nothing runs while a visitor reads the headline or presses Start.
+ * A substantial pile of earth-toned maple leaves is already resting in the
+ * foreground around the base of the meter on the first frame the Lucky Meter
+ * appears. It holds while the scene is taken in; then one soft gust works its
+ * way across the pile, turns every leaf and carries it out of frame. The canvas
+ * then removes itself, so the introduction costs nothing once it is over and
+ * nothing runs while a visitor reads the headline or presses Start.
  *
  * It is one canvas with depth-sorted leaves at a capped backing-store ratio,
  * no filter passes and no WebGL context. Each leaf carries a contact shadow and
  * a moonlit sheen, and the near leaves are drawn larger and warmer, so the pile
- * reads as a mound of real leaves rather than a flat decal. Under reduced
- * motion the leaves are drawn once at rest and never animate. The layer is
- * decorative, hidden from assistive technology and pointer-transparent.
+ * reads as a mound of real leaves rather than a flat decal.
+ *
+ * The drawing is gated by the shared adaptive frame loop, so it paints at the
+ * resolved cadence of the display instead of every vsync; the leaves move by
+ * elapsed time, so their authored speed is unchanged. Under reduced motion the
+ * leaves are drawn once at rest and never animate. The layer is decorative,
+ * hidden from assistive technology and pointer-transparent.
  */
 const ARRIVAL_LEAF_COUNT = 34;
 const LEAF_PATH = 'M50 3 C52.5 10 55 14 59 16.5 C57.3 19.2 57.8 22.1 60.6 24.6 '
@@ -227,11 +233,13 @@ function drawScene(ctx, leaves, elapsedMs, width, height) {
   }
 }
 
-export default function LuckyMeterArrivalLeaves({ onCleared }) {
+export default function LuckyMeterArrivalLeaves({ onCleared, onBreeze }) {
   const canvasRef = useRef(null);
   const [phase, setPhase] = useState('resting');
   const onClearedRef = useRef(onCleared);
+  const onBreezeRef = useRef(onBreeze);
   onClearedRef.current = onCleared;
+  onBreezeRef.current = onBreeze;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -249,23 +257,29 @@ export default function LuckyMeterArrivalLeaves({ onCleared }) {
     }
     const ratio = getCanvasPixelRatio(quality?.maxPixelRatio);
 
-    let leaves = createArrivalLeaves(Math.random, ARRIVAL_LEAF_COUNT, {
+    const leaves = createArrivalLeaves(Math.random, ARRIVAL_LEAF_COUNT, {
       width: window.innerWidth,
       height: window.innerHeight,
     });
     const duration = getArrivalDurationMs(leaves);
+    // The scene is already settled, so the first painted frame is the resting
+    // pile: nothing has to fall into place before the visitor can take it in.
     let startedAt = performance.now();
     let elapsed = 0;
-    let frameId = null;
+    let breezeAnnounced = false;
     let stopped = false;
     let cleared = false;
     let size = { width: 1, height: 1 };
 
+    // The one shared frame scheduler. It owns the resolved cadence, so a 90 Hz
+    // display paints the arrival at the plan's 45 FPS instead of every vsync
+    // while the leaves move by elapsed time, exactly as authored.
+    const loop = createAdaptiveFrameLoop();
+
     const finish = () => {
       if (stopped || cleared) return;
       cleared = true;
-      if (frameId !== null) window.cancelAnimationFrame(frameId);
-      frameId = null;
+      loop.cancel();
       onClearedRef.current?.();
       setPhase('gone');
     };
@@ -280,17 +294,23 @@ export default function LuckyMeterArrivalLeaves({ onCleared }) {
       drawScene(context, leaves, elapsed, width, height);
     };
 
-    const frame = (now) => {
+    const frame = (stamp) => {
       if (stopped) return;
-      elapsed = now - startedAt;
+      const now = Number.isFinite(stamp) ? stamp : performance.now();
+      elapsed = Math.max(0, now - startedAt);
       drawScene(context, leaves, elapsed, size.width, size.height);
+
+      if (!breezeAnnounced && elapsed >= ARRIVAL_TIMING.restMs) {
+        // The visual gust and its soundscape start on the same frame.
+        breezeAnnounced = true;
+        onBreezeRef.current?.();
+      }
+
       if (elapsed >= duration) {
         // The resting scene and the breeze are over: the caller may now show
         // Start after its own short pause.
         finish();
-        return;
       }
-      frameId = window.requestAnimationFrame(frame);
     };
 
     // A resize re-composes the same leaves at the new fractions instead of
@@ -306,7 +326,8 @@ export default function LuckyMeterArrivalLeaves({ onCleared }) {
 
     if (reducedMotion) {
       setPhase('resting');
-      // No animation means no animation frame will ever report completion.
+      // No animation means no animation frame will ever report completion, and
+      // no breeze means no breeze soundscape either.
       const calmTimer = window.setTimeout(finish, ARRIVAL_TIMING.restMs);
       return () => {
         stopped = true;
@@ -329,21 +350,20 @@ export default function LuckyMeterArrivalLeaves({ onCleared }) {
       if (stopped) return;
       if (visible) {
         // Resume from where the introduction stopped rather than jumping to
-        // the end because the tab was hidden.
+        // the end because the tab was hidden. The shared loop restarts on the
+        // next request; its own estimator resets after the interruption.
         startedAt = performance.now() - elapsed;
-        if (frameId === null) frameId = window.requestAnimationFrame(frame);
-      } else if (frameId !== null) {
-        window.cancelAnimationFrame(frameId);
-        frameId = null;
+        loop.request(frame);
+      } else {
+        loop.cancel();
       }
     });
 
-    frameId = window.requestAnimationFrame(frame);
+    loop.request(frame);
 
     return () => {
       stopped = true;
-      if (frameId !== null) window.cancelAnimationFrame(frameId);
-      frameId = null;
+      loop.dispose();
       window.clearTimeout(liftTimer);
       window.clearTimeout(finishTimer);
       window.clearTimeout(resizeTimer);

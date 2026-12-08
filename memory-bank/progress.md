@@ -375,6 +375,14 @@ This file records durable project milestones and decisions, not a chronological 
 - Completed the repository security audit and monitoring foundation.
 - Added device capability and observational frame monitoring so rendering quality can adapt to actual browser capabilities.
 
+## 2026-12-08 — Lucky Meter arrival, breeze and entry (Spec 282)
+
+- Reworked the Lucky Meter introduction into a settled pile, a calm hold, one soft breeze and a quiet
+  beat before Start; retimed the storyboard and removed the assembly phase.
+- Gated the arrival canvas to the shared Spec 281 frame loop, added the breeze soundscape through the
+  existing audio set, and unlocked the shared audio context from the home-page press.
+- Documented the no-change widget decision and removed two obsolete tracked patch artifacts.
+
 ## 2026-11-20 to 2026-11-21 — Dimensional vessel and approved build
 
 - Rebuilt the Lucky Meter vessel and pour presentation as a dimensional experience.

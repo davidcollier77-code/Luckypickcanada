@@ -500,7 +500,7 @@ export default function LuckyMeterStage({
         '--meter-wheel-top': `${wheelTop}%`,
         ...(arrival
           ? {
-              '--meter-arrive-ms': `${ARRIVAL_TIMELINE.assembleMs}ms`,
+              '--meter-arrive-ms': `${ARRIVAL_TIMELINE.settleMs}ms`,
               '--meter-hold-ms': `${ARRIVAL_TIMELINE.holdMs}ms`,
               '--meter-breeze-ms': `${ARRIVAL_TIMELINE.breezeMs}ms`,
             }

@@ -75,14 +75,16 @@ describe('the illuminated transfer path', () => {
 
 describe('one introduction timeline', () => {
   it('derives every duration from the storyboard', () => {
-    expect(ARRIVAL_TIMELINE.assembleMs).toBe(ARRIVAL_TIMING.assembleMs);
+    // There is no assembly phase any more: the pile is already resting when the
+    // scene appears, so the hold covers the whole settled moment.
+    expect(ARRIVAL_TIMELINE).not.toHaveProperty('assembleMs');
+    expect(ARRIVAL_TIMING).not.toHaveProperty('assembleMs');
     expect(ARRIVAL_TIMELINE.holdMs).toBe(ARRIVAL_TIMING.restMs);
     expect(ARRIVAL_TIMELINE.totalMs).toBe(
       ARRIVAL_TIMELINE.holdMs + ARRIVAL_TIMELINE.breezeMs,
     );
     // The instrument, the pile and Start all fit the approved window.
     expect(ARRIVAL_TIMELINE.totalMs + ARRIVAL_TIMELINE.startDelayMs).toBe(ARRIVAL_TOTAL_MS);
-    expect(ARRIVAL_TIMELINE.assembleMs).toBeLessThan(ARRIVAL_TIMELINE.holdMs);
 
     const leaves = createArrivalLeaves(() => 0.5, 34, { width: 390, height: 844 });
     expect(getArrivalDurationMs(leaves)).toBeLessThanOrEqual(ARRIVAL_TIMELINE.totalMs);

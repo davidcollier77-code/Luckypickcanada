@@ -1,0 +1,22 @@
+# Spec 282 tasks
+
+- [x] T001 Verify the base precondition: PR #2137 (Spec 281) is merged into `main` at `3e4cc79`; branch based on that merge; no implementation before the check.
+- [x] T002 Read `AGENTS.md`, `PR_SUBMISSION.md`, the constitution, the storyboard, the arrival modules, the audio set, the event-cue layers, the adaptive plan and the frame loop.
+- [x] T003 Measure the CTA path: prefetch policy, `pointerdown` prefetch, press → canvas timings on desktop and 390/412 px, and the plan's network classification.
+- [x] T004 Retime the storyboard to `leafHoldMs 2800`, `leafBreezeMs 2800`, `leafLiftSpreadMs 900`, `startDelayMs 700`, add `meterSettleMs 900`, and derive the arrival timeline from it.
+- [x] T005 Rewrite `arrival-leaves.js` so the pile is settled at `t = 0`, breathes through the hold, lifts at staggered times and fades gradually; remove every assembly field and the assembly constant.
+- [x] T006 Move `LuckyMeterArrivalLeaves` onto `createAdaptiveFrameLoop`, with an immediate first draw, one `onBreeze` callback, visibility pause/resume, reduced-motion still frame, completion and full cleanup.
+- [x] T007 Point the instrument's CSS entrance at the storyboard's `meterSettleMs` and update the arrival stylesheet comments to the new sequence.
+- [x] T008 Add the synchronous press acknowledgment (`flushSync`, `data-opening`, `aria-busy`, polite status) to the homepage CTA without touching navigation or the prefetch policy.
+- [x] T009 Add `unlockAudioContext()` to the shared audio helpers and call it from the CTA press; cache success and allow a retry after refusal.
+- [x] T010 Add the `arrivalBreeze` source to the eager core set and the `'arrival-breeze'` cue layers, reusing the existing whoosh and leaf recordings.
+- [x] T011 Warm the core set from `DailyResonance` when `allowSpeculativeAudio()` permits, and wire the breeze to the arrival while skipping it under reduced motion.
+- [x] T012 Update the arrival, beam, audio-delivery and opening-audio fixtures for the new timeline, the five eager cues and the new file.
+- [x] T013 Add focused tests: leaf composition/motion/fade/timeline, arrival canvas cadence/lifecycle/reduced motion, breeze cue and audio unlock, and the removed artifacts.
+- [x] T014 Add a Playwright entry spec (press acknowledgment, resting scene, Start gate) that runs on desktop, 390 px and 412 px.
+- [x] T015 Remove `components/DailyResonance.tsx.orig` and `components/DailyResonance.tsx.rej` after confirming they are tracked, unreferenced and orphaned.
+- [x] T016 Investigate the compact widget: references, sitemap, embed snippets, framing headers and accessibility-monitor inclusion; record the no-change decision.
+- [x] T017 Run the focused Vitest suites and fix the in-scope failures (transfer-beam assembly assertions, cadence expectations, duration cap).
+- [x] T018 Run `tsc --noEmit`, the production build and the `.next` + `public` size measurement.
+- [x] T019 Verify in a browser: press acknowledgment on all three viewports, breeze playback with a running context, reduced-motion path, and the removed loading shell's measured non-appearance.
+- [x] T020 Run `./freebuff-verify.sh --pre-submit`, review the full diff against the scope and checker requirements, update the Memory Bank, and open one regular, non-draft PR against `main` left open and unmerged.

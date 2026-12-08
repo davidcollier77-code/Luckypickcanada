@@ -374,8 +374,8 @@ describe('Lucky Meter stage surface', () => {
     expect(ring).toHaveAttribute('data-arrival', 'true');
     // One timeline drives the entrance, the hold and the breeze’s bloom.
     expect(ring.style.getPropertyValue('--meter-arrive-ms')).toBe('900ms');
-    expect(ring.style.getPropertyValue('--meter-hold-ms')).toBe('2400ms');
-    expect(ring.style.getPropertyValue('--meter-breeze-ms')).toBe('2100ms');
+    expect(ring.style.getPropertyValue('--meter-hold-ms')).toBe('2800ms');
+    expect(ring.style.getPropertyValue('--meter-breeze-ms')).toBe('2800ms');
     view.unmount();
 
     sceneFactory.create.mockReset();

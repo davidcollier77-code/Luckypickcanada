@@ -231,7 +231,8 @@ describe('Lucky Meter cinematic lifecycle', () => {
       '-1',
     );
 
-    advance(6000);
+    // 2.8 s hold + 2.8 s breeze + 0.7 s quiet beat: the full authored arrival.
+    advance(6600);
     expect(start).toHaveAttribute('data-ready', 'true');
     expect(screen.getByRole('button', { name: /Start My Lucky Meter/i })).toHaveAttribute(
       'tabindex',

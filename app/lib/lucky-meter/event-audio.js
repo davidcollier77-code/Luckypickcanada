@@ -28,9 +28,18 @@ export const EVENT_CUE_LAYERS = Object.freeze({
   //   colour-pour  the existing sparkle recording, slowed into a pour
   //   message-write / spark-write  the leaf recording at two soft rates
   //
-  // The arrival breeze is visual only: browsers block audio before the visitor
-  // interacts, so a whoosh at page load could never play reliably.
+  // The arrival soundscape is the one cue that can play before Start:
+  //   arrival-breeze  the existing cinematic whoosh, slowed into a breeze, with
+  //                   the leaf recording as a dry rustle underneath it.
+  // Browsers only allow it once the document has been activated. A press on the
+  // Luck Generator unlocks the shared context before the client navigation, so
+  // the cue can play on the arrival; a direct visit stays silent rather than
+  // fighting the autoplay policy, and reduced motion skips the cue entirely.
   //   dock-arrive  the existing chime
+  'arrival-breeze': [
+    { sound: 'arrivalBreeze', rate: 0.58, volume: 0.22 },
+    { sound: 'segmentOpen', rate: 1.24, volume: 0.05, jitter: 0.04 },
+  ],
   'wheel-start': [{ sound: 'buildup', rate: 0.94, volume: 0.62 }],
   'wheel-stop': [{ sound: 'segmentOpen', rate: 0.78, volume: 0.34 }],
   'segment-open': [{ sound: 'segmentOpen', rate: 1.04, volume: 0.42 }],
