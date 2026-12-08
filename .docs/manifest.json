@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-08T02:21:55-04:00",
+  "lastUpdated": "2026-12-08T06:21:53-04:00",
   "groups": {
     "creation": [
       "/github/docs",
@@ -497,7 +497,7 @@
     "/numpy/numpy"
   ],
   "githubShas": {
-    "/github/docs": "aa63ff5b39f345f56e80e018bbae6b6e668db174",
+    "/github/docs": "4f48d8d1f0fc9323ae11b88bac6a459ec057b55b",
     "/vercel/next.js": "0755a3810e1bc63a5632f2b236e1b936d8d40477",
     "/reactjs/react.dev": "2e6dca162985d438d7a834b339d89177cf0a92b9",
     "/microsoft/typescript": "6aa91ad4015c3e6d0a8dc00ada77bbe842c1dc18",
