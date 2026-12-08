@@ -1,6 +1,6 @@
 {
   "integration": "speckit",
-  "version": "1.4.7",
+  "version": "1.4.8",
   "installed_at": "2026-09-07T04:11:21.808342+00:00",
   "files": {
     ".specify/scripts/bash/setup-plan.sh": "5a64d608ab33a74de1fdd0630123d11073df05ff22778cfa3d1d49fca7726026",
@@ -15,6 +15,6 @@
     ".specify/templates/tasks-template.md": "a58b6a5df2e2b9e8883714c8b8705fd06c900b3987ca5dcc3aad1aabd55fa498",
     ".specify/templates/constitution-template.md": "0d27b9f08ea064a731c5a1adabf1556dcfe9f2c2ea06c94a3c85a1401e2339cd",
     ".specify/.gitignore": "d105eba44b298ad22fb91a11972537e6cd690d1bc9b1631233a9d09e3fa6d86c",
-    ".specify/scripts/bash/markdown_sections.py": "2611930fa22f3a7747ed465e45c410a65c8f5afb0451b6bea96a6dbc9b7954f3"
+    ".specify/scripts/bash/markdown_sections.py": "5d3920f3049e629d9f5761ee6a221d16ea526070eedce5be3224ecc4ea491e60"
   }
 }
