@@ -15,7 +15,7 @@ like Apple Pay and the Payment Request API.
 Include the Stripe.js script on each page of your site—it should always be loaded directly from `https://js.stripe.com`, rather than included in a bundle or hosted yourself.
 
 To best leverage Stripe’s advanced fraud functionality, include this script on every page, not just the checkout page.
-This [allows Stripe to detect suspicious behavior](https://docs.stripe.com/disputes/prevention/advanced-fraud-detection.md) that may be indicative of fraud as customers browse your website.
+This [allows Stripe to detect suspicious behavior](https://docs.stripe.com/risk/fraud/advanced-fraud-detection.md) that may be indicative of fraud as customers browse your website.
 
 **Using Stripe.js as a module**
 
@@ -14496,6 +14496,24 @@ Verify with micro-deposits for payment
 `stripe.createRadarSession()`
 
 Use `stripe.createRadarSession()` to associate client browser information with a Radar Session ID. This ID can then be passed to Stripe when [creating charges and payment methods](https://docs.stripe.com/radar/radar-session.md) to associate client browser information with those charges and improve Radar's ability to identify fraud.
+
+To create Radar Sessions without loading Stripe.js, load Radar.js and initialize it with your publishable key:
+
+```html
+<script src="https://js.stripe.com/endive/radar.js"></script>
+<script>
+  const radar = Radar('pk_test_TYooMQauvdEDq54NiTphI7jx');
+  radar.createRadarSession().then(function(result) {
+    if (result.error) {
+      // Continue without a Radar Session ID.
+      return;
+    }
+    // Send result.radarSession.id to your server.
+  });
+</script>
+```
+
+See the [server-side integration steps](https://docs.stripe.com/radar/radar-session.md#submit-payment-info). Load only one of Radar.js or Stripe.js on each page.
 
 We've prefilled the example with a sample [test API key](https://docs.stripe.com/keys.md). Don’t submit any personally identifiable information in requests made with this key.
 To create a Stripe object using your account, replace the sample API key with your actual API key or [sign in](https://docs.stripe.com/login.md?redirect=%2Fdocs%2Fjs%2Finitializing).
