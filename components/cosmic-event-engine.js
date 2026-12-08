@@ -34,7 +34,15 @@ import {
   prefersReducedMotion,
   watchContextLoss,
 } from '../app/lib/graphics-capabilities';
-import { FRAME_SOURCES, recordFrameSample } from '../app/lib/adaptive-performance';
+import { FRAME_SOURCES, getAdaptivePlan, recordFrameSample } from '../app/lib/adaptive-performance';
+import { observeRefreshTimestamp } from '../app/lib/frame-cadence';
+import { createCelebrationCadence } from '../app/lib/lucky-meter/celebration-cadence';
+import {
+  completeEngineDiagnostics,
+  publishEngineDiagnostics,
+  publishEnginePaintedFrame,
+  resetEngineDiagnostics,
+} from '../app/lib/lucky-meter/engine-diagnostics';
 import {
   POINT_FRAGMENT_SHADER,
   POINT_VERTEX_SHADER,
@@ -509,6 +517,10 @@ export function createCosmicEventEngine({
   let elapsed = 0;
   let lastFrame = 0;
   let animationFrame = 0;
+  // The paint gate owns the due-frame decision and the elapsed paint delta.
+  // The raw callback below stays the timebase for refresh measurement, the
+  // authored timeline, spawning, cues and the local quality governor.
+  const cadenceGate = createCelebrationCadence();
   let destroyed = false;
   let completed = false;
   let contextLost = false;
@@ -579,6 +591,28 @@ export function createCosmicEventEngine({
   }
 
   resize();
+
+  /** Publishes the engine-only diagnostic facts the evidence panel may show. */
+  function publishDiagnostics() {
+    publishEngineDiagnostics({
+      running: !completed && !destroyed && !contextLost,
+      eventId,
+      qualitySteps,
+      qualityScale,
+      resolutionScale,
+      nearSurface: Boolean(nearSurface),
+      nearDead,
+      contextLost,
+      stageWidth: width,
+      stageHeight: height,
+      canvasWidth: canvas.width,
+      canvasHeight: canvas.height,
+      pixelRatio,
+    });
+  }
+
+  resetEngineDiagnostics('started');
+  publishDiagnostics();
 
   function emitCue(cue) {
     if (cueHandler) cueHandler(cue);
@@ -1816,6 +1850,7 @@ export function createCosmicEventEngine({
       qualityScale = qualitySteps === 1 ? 0.78 : 0.56;
       resolutionScale = qualitySteps === 1 ? 0.86 : 0.7;
       resize();
+      publishDiagnostics();
       return;
     }
 
@@ -1823,17 +1858,12 @@ export function createCosmicEventEngine({
       nearDead = true;
       nearSurface.clear();
       nearBatch?.reset();
+      publishDiagnostics();
     }
   }
 
   function frame(timestamp) {
     if (destroyed || contextLost) return;
-
-    // Observation only. The engine's own 42/18 fps quality step below remains
-    // independent; this timestamp never changes its cadence or artwork. The
-    // source tag keeps this cinematic series separate from the shared loop so
-    // one fast renderer cannot mask a slow one in the combined diagnostics.
-    recordFrameSample(timestamp, FRAME_SOURCES.COSMIC);
 
     if (!lastFrame) lastFrame = timestamp;
     // Two clocks. The timeline must follow real time so the reveal keeps its
@@ -1841,9 +1871,11 @@ export function createCosmicEventEngine({
     // so a long frame cannot teleport particles or tunnel through a curve.
     const wallDeltaMs = Math.min(120, Math.max(0, timestamp - lastFrame));
     lastFrame = timestamp;
-    const deltaSeconds = Math.min(0.064, wallDeltaMs / 1000);
     elapsed += wallDeltaMs;
 
+    // The engine's own 42/18 fps quality step remains independent and measures
+    // raw callback delivery, so intentional cadence skips are not mistaken for
+    // degradation while a genuinely slow callback stream still steps down.
     trackPerformance(wallDeltaMs);
 
     while (nextSpawnIndex < plan.length && elapsed >= plan[nextSpawnIndex].at) {
@@ -1861,6 +1893,29 @@ export function createCosmicEventEngine({
       spawnFinale();
     }
 
+    // The plan's emitted cadence, measured from this raw callback stream,
+    // decides which callbacks may paint. Expensive simulation, buffer
+    // preparation, surface clears and WebGL drawing happen only here.
+    // Completion always forces one final paint.
+    const adaptivePlan = getAdaptivePlan();
+    const refreshRate = observeRefreshTimestamp(timestamp);
+    const completedNow = elapsed >= durationMs;
+    const paint = cadenceGate.step({
+      timestamp,
+      deltaMs: wallDeltaMs,
+      planFps: adaptivePlan.frameRate,
+      refreshRate,
+      force: completedNow,
+    });
+
+    if (!paint.due) {
+      animationFrame = window.requestAnimationFrame(frame);
+      return;
+    }
+
+    // Particles advance by the time since the previous painted frame, not by
+    // this raw callback, so skipping a callback never slows the animation.
+    const deltaSeconds = paint.paintDeltaMs / 1000;
     const fadeIn = clamp(elapsed / 340, 0, 1);
     const fadeOut = clamp((durationMs - elapsed) / 900, 0, 1);
     const nearFadeOut = clamp((durationMs - elapsed) / 700, 0, 1);
@@ -1939,7 +1994,13 @@ export function createCosmicEventEngine({
     farSurface.drawPoints(farBatch, globalAlpha);
     if (nearSurface && !nearDead) nearSurface.drawPoints(nearBatch, nearAlpha);
 
-    if (elapsed >= durationMs) {
+    // Report the actual painted cadence with the resolved target, never the raw
+    // display callback stream. The engine's own cadence changes reset the
+    // monitor's window instead of being classified as degradation.
+    recordFrameSample(timestamp, FRAME_SOURCES.COSMIC, paint.cadence.fps);
+    publishEnginePaintedFrame(paint.cadence.fps, paint.paintDeltaMs);
+
+    if (completedNow) {
       finish();
       return;
     }
@@ -1956,13 +2017,16 @@ export function createCosmicEventEngine({
       farSurface.clear();
       if (nearSurface && !nearDead) nearSurface.clear();
     }
-    // The stage is over: stop lighting the page.
+    // The stage is over: stop lighting the page. The final quality, surface and
+    // painted-frame facts stay available to the evidence panel.
     clearSceneLights();
+    completeEngineDiagnostics();
     if (doneHandler) doneHandler();
   }
 
   function handleResize() {
     resize();
+    publishDiagnostics();
   }
 
   window.addEventListener('resize', handleResize);
@@ -1970,6 +2034,9 @@ export function createCosmicEventEngine({
 
   const stopVisibilityListener = onVisibilityChange((visible) => {
     lastFrame = 0;
+    // The next callback is a fresh start, not a cadence interval that began
+    // before the interruption.
+    cadenceGate.reset();
     if (!visible) {
       if (animationFrame) window.cancelAnimationFrame(animationFrame);
       animationFrame = 0;
@@ -1988,6 +2055,7 @@ export function createCosmicEventEngine({
       animationFrame = 0;
       farSurface.dispose();
       clearSceneLights();
+      publishDiagnostics();
       if (lostHandler) lostHandler();
     },
   });
@@ -2003,6 +2071,7 @@ export function createCosmicEventEngine({
             } catch {
               // The context is already gone.
             }
+            publishDiagnostics();
           },
         })
       : () => {};
@@ -2018,6 +2087,7 @@ export function createCosmicEventEngine({
     destroyed = true;
     if (animationFrame) window.cancelAnimationFrame(animationFrame);
     animationFrame = 0;
+    resetEngineDiagnostics('destroyed');
     window.removeEventListener('resize', handleResize);
     window.removeEventListener('orientationchange', handleResize);
     stopVisibilityListener();
