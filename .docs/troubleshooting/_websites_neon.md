@@ -165,7 +165,7 @@ S3-compatible object storage that branches with your projects.
 
 Access frontier and open-source models through a single API. Requests need prepaid AI Gateway credits ($5 minimum, any plan), which a person buys in the Neon Console.
 
-- [All 13 AI Gateway pages](https://neon.com/docs/ai-gateway/llms.txt) — key pages below
+- [All 28 AI Gateway pages](https://neon.com/docs/ai-gateway/llms.txt) — key pages below
 
 - [Neon AI Gateway](https://neon.com/docs/ai-gateway/overview.md): One API for open-weight and foundation models from OpenAI, Google, and more. Built into your Neon project.
 - [Get started with Neon AI Gateway](https://neon.com/docs/ai-gateway/get-started.md): Make your first inference request in minutes
@@ -320,7 +320,7 @@ Postgres extensions supported by Neon, with install and usage instructions.
 
 Contributor guides, component architecture, and documentation standards.
 
-- [All 11 Community pages](https://neon.com/docs/community/llms.txt) — key pages below
+- [All 10 Community pages](https://neon.com/docs/community/llms.txt) — key pages below
 
 - [Docs contribution guide](https://neon.com/docs/community/contribution-guide.md): Learn how to contribute to the Neon documentation
 - [Getting Neon docs as Markdown](https://neon.com/docs/community/llms-markdown-guide.md): How to get our documentation as plain Markdown for LLMs, tools, and scripts
