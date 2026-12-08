@@ -51,8 +51,8 @@ Complete three Lucky Meter improvements as one coherent task:
 
 ## Tests
 
-- New deterministic suites: `celebration-cadence` (15), `cosmic-event-engine-cadence` (10),
-  `daily-resonance-frame-gate` (2), `lucky-meter-evidence` (5) — 32 tests.
+- New deterministic suites: `celebration-cadence` (15), `cosmic-event-engine-cadence` (11),
+  `daily-resonance-frame-gate` (2), `lucky-meter-evidence` (5) — 33 tests.
 - New `tests/visual/lucky-meter-evidence.spec.ts` (12 project-tests) covers the absent normal route,
   non-`1` values, content, compactness, legibility, pointer transparency and the 360 px check.
 - Updated only behaviour-coupled assertions: `performance-monitor.test.js` now expects the paint
@@ -63,7 +63,7 @@ Complete three Lucky Meter improvements as one coherent task:
 
 ## Verified
 
-- Focused new suites: **32 tests** across 4 files passed.
+- Focused new suites: **33 tests** across 4 files passed.
 - Full Vitest on the merged `main`: **146 files / 1,797 tests** passed in 56.55 s.
 - TypeScript `--noEmit`: exit 0.
 - Clean production build (`rm -rf .next && pnpm build`): exit 0; `.next` + `public` =
@@ -83,9 +83,10 @@ Complete three Lucky Meter improvements as one coherent task:
   `endEngineDiagnostics(token, { preserve: completed || contextLost })`; deterministic tests cover a
   completed run and a context-lost run surviving teardown.
 - Amazon Q's singleton note was valid as a latent risk. The store now issues a run token from
-  `beginEngineDiagnostics()`; only the newest token may publish state or painted counters, so a
-  second overlapping engine cannot corrupt the active run. A deterministic store test covers the
-  superseded writer.
+  `beginEngineDiagnostics()`; only the newest token may publish state or painted counters, and the
+  newest run alone owns the active count, so a second overlapping engine cannot corrupt the active
+  run or strand its teardown record. Deterministic store tests cover the superseded writer and a
+  newest-first teardown.
 - Visual QA shard 2/2 failed on the evidence spec's desktop case: the panel mounts on hydration and
   the loaded shard exceeded the default action/test budget. The spec now navigates on
   `domcontentloaded`, waits up to 60 s for the opt-in panel (the hydration marker), and gives both

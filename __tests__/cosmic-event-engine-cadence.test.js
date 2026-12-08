@@ -367,4 +367,21 @@ describe('cosmic engine painted cadence', () => {
     endEngineDiagnostics(second, { preserve: true });
     endEngineDiagnostics(first, { preserve: true });
   });
+
+  it('clears the record when the newest run ends before its superseded predecessor', () => {
+    const first = beginEngineDiagnostics();
+    publishEngineDiagnostics({ running: true }, first);
+    const second = beginEngineDiagnostics();
+    publishEngineDiagnostics({ running: true }, second);
+
+    // Teardown order is not guaranteed. The newest owner must still clear its
+    // record even though the superseded engine has not ended yet.
+    endEngineDiagnostics(second);
+    expect(getEngineDiagnostics().running).toBe(false);
+    expect(getEngineDiagnostics().lastResetReason).toBe('destroyed');
+
+    // The older engine's late teardown is ignored and cannot change that.
+    endEngineDiagnostics(first);
+    expect(getEngineDiagnostics().lastResetReason).toBe('destroyed');
+  });
 });

@@ -140,7 +140,12 @@ Amazon Q's singleton note was valid as a latent correctness risk rather than a c
 store now issues a run token from `beginEngineDiagnostics()`. `publishEngineDiagnostics`,
 `publishEnginePaintedFrame`, `completeEngineDiagnostics` and `endEngineDiagnostics` ignore a token
 that a newer run has superseded, so two overlapping engines can no longer silently overwrite each
-other's counters. The newest run owns the record; current lifecycles remain sequential.
+other's counters. The newest run sets the active count to one and is the only token that may
+decrement or clear it, so an older engine ending after its successor cannot strand a stale record.
+Current lifecycles remain sequential. Pullfrog's incremental review then identified the complementary
+teardown-order edge: if the newest run ended first, the older run's un-released count could skip the
+clear. The newest run now owns the count outright, only the owning token decrements it, and a test
+covers newest-first teardown.
 
 ### Visual QA shard 2/2 hydration race
 
@@ -163,7 +168,7 @@ and gives both hydration-dependent tests a 120 s budget. No assertion was shorte
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Focused suites after repair | PASS | 32 tests across the four new files |
+| Focused suites after repair | PASS | 33 tests across the four new files |
 | `tsc --noEmit` after repair | PASS | exit 0 |
 | Evidence Playwright spec after repair | PASS | 12/12 on desktop, 390 px and 412 px on the clean production build (3.4 m under local two-worker load) |
 

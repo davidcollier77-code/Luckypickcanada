@@ -45,15 +45,15 @@ let activeEngines = 0;
  * Starts one engine's diagnostic run and returns the token that owns the store.
  *
  * The newest run always wins: starting a second engine resets the visible
- * record and invalidates the older run's token. Current-engine lifecycles are
- * sequential, so this only matters for a future overlapping or multi-stage
- * mount, but the guard keeps that case observable instead of corrupting both
- * runs' counters.
+ * record, invalidates the older run's token and takes sole ownership of the
+ * active count. Current-engine lifecycles are sequential, so this only matters
+ * for a future overlapping or multi-stage mount, but the guard keeps that case
+ * observable instead of corrupting both runs' counters.
  *
  * @returns {number} This run's ownership token.
  */
 export function beginEngineDiagnostics() {
-  activeEngines += 1;
+  activeEngines = 1;
   runToken += 1;
   state = { ...EMPTY_STATE, lastResetReason: 'started' };
   return runToken;
@@ -128,15 +128,17 @@ export function completeEngineDiagnostics(token) {
  * A normal teardown (unmount, cancellation, route change) clears the record for
  * the next run. A completed or context-lost run is preserved so the evidence
  * panel can still show the quality, surface and painted-frame facts of the
- * event the visitor just saw. A superseded engine cannot clear a newer run.
+ * event the visitor just saw. Only the owning token may decrement or clear, so
+ * a superseded engine ending later can never strand a newer run's record.
  *
  * @param {number} token The owner token returned by `beginEngineDiagnostics`.
  * @param {{ preserve?: boolean }} [options]
  * @returns {void}
  */
 export function endEngineDiagnostics(token, { preserve = false } = {}) {
+  if (!ownsState(token)) return;
   activeEngines = Math.max(0, activeEngines - 1);
-  if (!ownsState(token) || preserve || activeEngines > 0) return;
+  if (preserve || activeEngines > 0) return;
   resetEngineDiagnostics('destroyed');
 }
 
