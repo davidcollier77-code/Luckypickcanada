@@ -894,7 +894,12 @@ describe('preservation guards', () => {
   it('gates the reveal storyboard React commits to the resolved cadence', () => {
     const source = readSource('components/DailyResonance.tsx');
 
-    expect(source).toContain('isFrameDue(lastMotionPaintRef.current, elapsedMs, cadence.fps)');
+    expect(source).toContain('isFrameDue(lastMotionPaintRef.current, stamp, cadence.fps)');
+    expect(source).toContain(
+      'const stamp = Number.isFinite(timestamp) ? timestamp : performance.now();',
+    );
+    // The storyboard values and completion still use the elapsed-time clock.
+    expect(source).toContain('const elapsedMs = performance.now() - startedAt;');
     expect(source).toContain('getAdaptivePlan().frameRate');
     expect(source).toContain('getDisplayRefreshRate()');
     // Completion still runs on every callback, not only on a committed frame.

@@ -19,10 +19,16 @@ This file records durable project milestones and decisions, not a chronological 
 - `DailyResonance` now commits its elapsed-time storyboard state only when the resolved cadence is
   due. It still computes every value and checks completion on every raw callback; at 90 Hz the React
   commits halve.
+- Advisory review repair: whole-millisecond timestamps are the normal browser case, and the first
+  estimator snapped only within 4%, so a 60 Hz stream measured 62.5 Hz and painted 31.25 FPS while a
+  120 Hz stream measured 125 Hz and painted 41.67 FPS. Snapping is now the nearest common rate within
+  10%, and the divisor has a 6% stability margin capped at the target. The same deterministic jitter
+  runs drop from 39–756 cadence changes in 20 s to 0–4. The reveal commit gate now uses the rAF
+  timestamp rather than a performance.now() sample.
 - Deterministic counts: 90 Hz goes from 181 to 91 paints in 2 s, 144 Hz from 289 to 97 and 165 Hz
-  from 331 to 111; 60/120 Hz remain 60 FPS. Focused 121 tests, reveal 44, the full 1,738-test suite,
-  TypeScript, the 435-test pre-submission gate and a 406.26 MiB production build pass. No phone
-  frame-time, GPU or thermal measurement was taken.
+  from 331 to 111; 60/120 Hz remain 60 FPS. Focused 128 tests, the full 1,745-test suite, TypeScript,
+  the pre-submission gate and a 406.30 MiB clean production build pass. PR #2137 is open and
+  unmerged. No phone frame-time, GPU or thermal measurement was taken.
 
 ## 2026-12-07 — The receiving bowl waits for its liquid (Spec 280)
 

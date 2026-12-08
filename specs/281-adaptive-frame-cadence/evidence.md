@@ -6,6 +6,33 @@
 **Environment:** Node v24.22.1 (repository engines pin Node 26.x), pnpm 10.30.3, Linux cloud workspace, no
 physical phone and no hardware GPU.
 
+## Post-review correction (2026-12-08)
+
+Advisory reviewers reported one cadence-cliff class and two smaller items. Each was checked against the
+shipped code before changing anything.
+
+### Valid findings and disposition
+
+- **Pullfrog P1 and HeyDeer medium — the divisor stepped at a refresh multiple under ordinary
+  timestamp quantization/jitter.** Valid and reproduced. Before the repair, `estimateRefreshRate`
+  snapped only within 4%, so a whole-millisecond 60 Hz stream measured 62.5 Hz and `ceil(62.5 / 60)`
+  chose divisor 2 (**31.25 FPS**); a 120 Hz stream measured 125 Hz and chose divisor 3 (**41.67 FPS**).
+  A deterministic 20 s jitter run produced 39 cadence changes at 60 Hz (±0.9 ms), 109 at 120 Hz
+  (±0.45 ms), 529 at 144 Hz (±0.5 ms) and 756 at 165 Hz (±0.5 ms). Fixed by snapping to the nearest
+  common rate within 10% and adding a 6% divisor margin with a target cap. The five quantized streams
+  now resolve 60/45/60/48/55 FPS with divisors 1/2/2/3/3, and the same jitter runs produce 0/0/4/1
+  changes (90 Hz ±0.6 ms: 1) with averages of 59.7/44.7/60.0/47.6/54.5 FPS.
+- **HeyDeer medium — the reveal commit gate sampled `performance.now()` at callback start.** Valid.
+  The gate now compares the vsync-aligned rAF timestamp; `elapsedMs`, the storyboard values and the
+  completion check still use the existing elapsed clock.
+- **Doc/code mismatch (Pullfrog).** Valid. The architecture contract now describes the actual
+  `draw(stamp, { delta, fps, refreshRate, divisor })` signature.
+- **75/100 Hz pacing (Pullfrog, non-blocking).** Valid as a deliberate trade-off, not a defect: the
+  integer-divisor rule paints 37.5/50 FPS on those panels rather than a juddering cadence. The
+  consequence is now explicit in the spec, plan and architecture contract; the even-cadence priority
+  is unchanged.
+- **Amazon Q and the automated changed-code review** reported no findings.
+
 ## What was verified, and how
 
 All results below are either deterministic source/tests or a count from the pure cadence helpers. No FPS,
@@ -48,6 +75,10 @@ depends on the scene, browser and device and remains unmeasured.
 - doubled and tripled dropped callbacks, which still resolve the panel rate;
 - fewer than four valid samples returning `null` (the nominal target is used);
 - an uncommon 75 Hz rate not being snapped to a common rate;
+- whole-millisecond timestamp streams for 60/90/120/144/165 Hz resolving to the same cadence as
+  clean streams;
+- a 20-second deterministic jitter run for 60/90/120/144/165 Hz asserting one divisor, no cadence
+  churn and an average within 2.5 FPS of the target;
 - same-turn duplicate timestamps from sibling loops being ignored;
 - a 250 ms suspension resetting the window;
 - a non-monotonic timestamp resetting the window;
@@ -85,13 +116,14 @@ hand-offs, and the reduced-motion path never starts this storyboard.
 | Command | Result |
 | --- | --- |
 | `corepack pnpm install --frozen-lockfile` | **PASS**, 456 packages, no lockfile change; Node 24 vs 26 engine warning |
-| `corepack pnpm exec vitest run __tests__/frame-cadence.test.js __tests__/adaptive-performance.test.js __tests__/performance-monitor.test.js` | **PASS**, 3 files / 121 tests |
-| `corepack pnpm exec vitest run` (five reveal suites) | **PASS**, 5 files / 44 tests |
-| `corepack pnpm exec vitest run` (full suite) | **PASS**, 139 files / 1,738 tests, 55.22 s |
+| `corepack pnpm exec vitest run __tests__/frame-cadence.test.js __tests__/adaptive-performance.test.js __tests__/performance-monitor.test.js` | **PASS**, 3 files / 128 tests |
+| `corepack pnpm exec vitest run` (five reveal suites) | **PASS** (covered by the full suite below; not separately rerun after the review repair) |
+| `corepack pnpm exec vitest run` (full suite) | **PASS**, 139 files / 1,745 tests, 47.26 s |
 | `corepack pnpm exec tsc --noEmit` | **PASS**, exit 0 |
 | `./freebuff-verify.sh --pre-submit` | **PASS**, Spec Kit artifacts verified, 435 Python checker tests passed |
 | `corepack pnpm build` | **PASS**, Next.js 16.4.6 webpack build, 21 static pages |
-| `.next` + `public` byte sum | **406.26 MiB (425,990,133 bytes)**, strictly below 495 MiB |
+| `.next` + `public` byte sum | **406.30 MiB (426,032,519 bytes)**, strictly below 495 MiB |
+| `git diff --check` | **PASS**, no whitespace errors |
 
 The pre-submission changed-code review printed one advisory, confirmed warning at
 `__tests__/hero.test.js:1` for an `it.only`. That file is pre-existing, is not in this diff and was not

@@ -29,15 +29,19 @@
 ## Frame cadence and shared animation
 
 - `app/lib/frame-cadence.js` owns the refresh estimator and the integer-vsync
-  cadence rule: `divisor = ceil(refresh / target)` and `fps = refresh / divisor`.
+  cadence rule: `divisor = max(1, ceil((refresh / target) × (1 − 0.06)))` and
+  `fps = min(target, refresh / divisor)`. The 6% margin keeps a noisy estimate
+  just above a divisor boundary on the lower divisor; it can never add one.
   A 60 fps plan paints 60 at 60/120 Hz, 45 at 90 Hz, 48 at 144 Hz and 55 at
   165 Hz; a 30 fps plan paints 30/30/30/28.8/27.5. The shared loop no longer uses
   a zero interval at 60 fps.
 - The estimator uses a lower-quartile rAF interval so dropped callbacks do not
-  look like a faster panel, snaps to a common rate within 4%, ignores same-turn
-  duplicate timestamps from sibling loops, resets after a 250 ms gap and uses the
-  nominal target until four valid samples exist. The refresh rate is measured,
-  never assumed.
+  look like a faster panel, snaps to the nearest common rate within 10% (covering
+  whole-millisecond quantization: 60 Hz measures 62.5 Hz, 120 Hz measures 125 Hz,
+  and ordinary jitter), ignores same-turn duplicate timestamps from sibling loops,
+  resets after a 250 ms gap and uses the nominal target until four valid samples
+  exist. The refresh rate is measured, never assumed. 75/100 Hz stay unsnapped and
+  deliberately paint 37.5/50 fps.
 - `createAdaptiveFrameLoop` passes `(delta, fps, refreshRate, divisor)` to the
   draw callback. Starfield, TwinklingStars, ShootingStars, Aurora and the
   homepage canvas multiply per-frame increments by `frameStepScale(delta)`, so
@@ -47,8 +51,8 @@
   unchanged; `refreshRate` and `cadence` are diagnostics.
 - The `DailyResonance` storyboard still computes every motion value from elapsed
   time and keeps its timer-owned completion, but commits React state only when
-  the resolved cadence is due. This reduces React updates without changing the
-  reveal's authored timing.
+  the resolved cadence is due at the vsync-aligned rAF timestamp. This reduces
+  React updates without changing the reveal's authored timing.
 - No density, tier, MSAA, material, light, geometry, particle, colour or artwork
   changed. 2x remains the first resolution fallback and 1.6x the lower fallback.
 

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   COMMON_REFRESH_RATES,
   REFRESH_GAP_RESET_MS,
+  REFRESH_SAMPLE_WINDOW,
   estimateRefreshRate,
   frameStepScale,
   getDisplayRefreshRate,
@@ -15,6 +16,60 @@ function timestampsFor(hz, seconds = 2) {
   const step = 1000 / hz;
   const count = Math.floor((seconds * 1000) / step + 0.001);
   return Array.from({ length: count + 1 }, (_, index) => index * step);
+}
+
+function quantizedIntervals(hz, count = 24) {
+  const step = 1000 / hz;
+  let previous = 0;
+  const intervals = [];
+  for (let index = 1; index <= count; index += 1) {
+    const at = Math.round(index * step);
+    intervals.push(at - previous);
+    previous = at;
+  }
+  return intervals;
+}
+
+function jitteredCadence(hz, jitterMs, targetFps = 60, seconds = 20, seed = 1) {
+  const step = 1000 / hz;
+  let state = seed >>> 0;
+  const random = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+
+  let time = 0;
+  let previous = null;
+  let lastPaint = -Infinity;
+  let paints = 0;
+  let changes = 0;
+  let previousFps = null;
+  const intervals = [];
+
+  while (time < seconds * 1000) {
+    if (previous !== null) {
+      intervals.push(time - previous);
+      if (intervals.length > REFRESH_SAMPLE_WINDOW) intervals.shift();
+    }
+    previous = time;
+
+    const cadence = resolveFrameCadence(targetFps, estimateRefreshRate(intervals));
+    if (previousFps !== null && cadence.fps !== previousFps) changes += 1;
+    previousFps = cadence.fps;
+
+    if (isFrameDue(lastPaint, time, cadence.fps)) {
+      paints += 1;
+      lastPaint = time;
+    }
+
+    time += step + (random() * 2 - 1) * jitterMs;
+  }
+
+  return {
+    cadence: resolveFrameCadence(targetFps, estimateRefreshRate(intervals)),
+    changes,
+    fps: paints / seconds,
+  };
 }
 
 function simulate(hz, targetFps, seconds = 2) {
@@ -86,6 +141,14 @@ describe('frame cadence resolution', () => {
     expect(resolveFrameCadence(60, 100)).toMatchObject({ divisor: 2, fps: 50 });
     expect(resolveFrameCadence(60, 240)).toMatchObject({ divisor: 4, fps: 60 });
   });
+
+  it('does not step the divisor for a noisy estimate just above a boundary', () => {
+    expect(resolveFrameCadence(60, 60.5)).toMatchObject({ divisor: 1, fps: 60 });
+    expect(resolveFrameCadence(60, 62.5)).toMatchObject({ divisor: 1, fps: 60 });
+    expect(resolveFrameCadence(60, 125)).toMatchObject({ divisor: 2, fps: 60 });
+    expect(resolveFrameCadence(30, 62.5)).toMatchObject({ divisor: 2, fps: 30 });
+    expect(resolveFrameCadence(30, 125)).toMatchObject({ divisor: 4, fps: 30 });
+  });
 });
 
 describe('refresh-rate estimation', () => {
@@ -110,6 +173,31 @@ describe('refresh-rate estimation', () => {
 
   it('reports an uncommon panel rate without snapping it to a common one', () => {
     expect(estimateRefreshRate(Array.from({ length: 8 }, () => 1000 / 75))).toBe(75);
+  });
+
+  it('recognises whole-millisecond timestamp streams', () => {
+    for (const hz of COMMON_REFRESH_RATES) {
+      expect(estimateRefreshRate(quantizedIntervals(hz))).toBe(hz);
+    }
+  });
+});
+
+describe('noisy refresh estimation', () => {
+  it.each([
+    [60, 0.9, 60, 1],
+    [90, 0.6, 45, 2],
+    [120, 0.45, 60, 2],
+    [144, 0.5, 48, 3],
+    [165, 0.5, 55, 3],
+  ])('holds %i Hz with +/-%s ms jitter at %i FPS (divisor %i)', (hz, jitter, fps, divisor) => {
+    const result = jitteredCadence(hz, jitter, 60, 20, hz * 7);
+
+    expect(result.cadence.divisor).toBe(divisor);
+    expect(result.cadence.fps).toBe(fps);
+    // A borderline estimate must not flip the divisor or churn the monitor target.
+    expect(result.changes).toBeLessThanOrEqual(5);
+    expect(result.fps).toBeGreaterThanOrEqual(fps - 2.5);
+    expect(result.fps).toBeLessThanOrEqual(fps + 1);
   });
 });
 

@@ -85,11 +85,16 @@ No `research.md` is needed.
 
 `app/lib/frame-cadence.js` owns four pure decisions and one shared estimator:
 
-- `resolveFrameCadence(targetFps, refreshHz)` — `divisor = max(1, ceil(refresh / target))`,
-  `fps = refresh / divisor`, frozen result. With no refresh estimate it returns the nominal target.
+- `resolveFrameCadence(targetFps, refreshHz)` —
+  `divisor = max(1, ceil((refresh / target) × (1 − 0.06)))`, `fps = min(target, refresh / divisor)`,
+  frozen result. The 6% margin keeps a noisy estimate just above a divisor boundary on the lower
+  divisor, so it cannot halve the cadence; it can only lower a divisor. With no refresh estimate it
+  returns the nominal target.
 - `estimateRefreshRate(deltas)` — ignores deltas outside 2–50 ms, sorts, takes the 25th percentile so
-  dropped callbacks do not look like a faster panel, converts to Hz, and snaps to 60, 90, 120, 144 or
-  165 within 4%. Fewer than four samples returns `null`.
+  dropped callbacks do not look like a faster panel, converts to Hz, and snaps to the nearest of 60,
+  90, 120, 144 or 165 within 10%. The band covers whole-millisecond timestamp quantization (16 ms →
+  62.5 Hz, 8 ms → 125 Hz) and ordinary jitter while leaving 75/100 Hz unsnapped. Fewer than four
+  samples returns `null`.
 - `observeRefreshTimestamp(timestamp)` — a module-level rolling 24-sample estimator shared by every
   loop. Duplicate same-frame timestamps (within 1 ms) are ignored, a gap over 250 ms resets the
   window, and the estimate is recomputed from four or more samples.
@@ -136,9 +141,11 @@ keep their own elapsed-time clocks and ignore the new argument.
 ### The reveal storyboard
 
 `DailyResonance.tsx`'s raw rAF loop keeps computing every motion value from `elapsedMs`, but calls
-`setMotion` only when `isFrameDue(lastMotionPaint, elapsedMs, cadence.fps)`. The cadence comes from
-the adaptive plan's nominal target and the live refresh estimate. The completion check, persistence,
-reduced-motion path and all motion values are unchanged; only the React update frequency is capped.
+`setMotion` only when `isFrameDue(lastMotionPaint, stamp, cadence.fps)`, where `stamp` is the
+vsync-aligned rAF callback timestamp rather than a `performance.now()` sample taken at callback
+start. The cadence comes from the adaptive plan's nominal target and the live refresh estimate. The
+completion check, persistence, reduced-motion path and all motion values are unchanged; only the
+React update frequency is capped.
 
 ### Preserved behaviour and the 2× fallback
 

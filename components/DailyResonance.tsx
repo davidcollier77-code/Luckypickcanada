@@ -849,8 +849,13 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       }, NUMBER_PAUSE_END_MS);
       schedule(finish, REVEAL_COMPLETE_MS + 20);
 
-      const step = () => {
+      const step = (timestamp: number) => {
         if (!isMountedRef.current) return;
+        // The gate uses the vsync-aligned rAF timestamp; elapsed-time motion
+        // values keep their existing performance.now() clock. Sampling the gate
+        // with performance.now() would compare callback start latency instead of
+        // frame cadence and could hold an available frame.
+        const stamp = Number.isFinite(timestamp) ? timestamp : performance.now();
         const elapsedMs = performance.now() - startedAt;
 
         const leafExit = clampUnit(
@@ -900,8 +905,8 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
           getAdaptivePlan().frameRate,
           getDisplayRefreshRate(),
         );
-        if (isFrameDue(lastMotionPaintRef.current, elapsedMs, cadence.fps)) {
-          lastMotionPaintRef.current = elapsedMs;
+        if (isFrameDue(lastMotionPaintRef.current, stamp, cadence.fps)) {
+          lastMotionPaintRef.current = stamp;
           setMotion({
             wheelAngle,
             percentage,

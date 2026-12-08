@@ -19,6 +19,14 @@
  *   - Dropped callbacks produce longer intervals. A low percentile, not the
  *     mean, identifies the panel rate so one stall does not look like a faster
  *     display.
+ *   - Timestamp quantization and jitter are normal, so a measured rate snaps to
+ *     the nearest common panel rate within 10%. Whole-millisecond timestamps
+ *     turn 60 Hz into a repeating 16/17/17 ms pattern (62.5 Hz) and 120 Hz into
+ *     8/9 ms (125 Hz); both are the same panel, not a faster one.
+ *   - The divisor carries a small stability margin, so an estimate a few percent
+ *     above a divisor boundary cannot step up and halve the cadence. The margin
+ *     can only lower a divisor, never raise one, and the emitted rate is capped
+ *     at the nominal target.
  *   - Importing this module allocates only an empty estimator; it starts no
  *     frame, listener or timer.
  */
@@ -32,8 +40,20 @@ export const REFRESH_SAMPLE_WINDOW = 24;
 /** Minimum valid intervals before an estimate is trusted. */
 export const REFRESH_MIN_SAMPLES = 4;
 
-/** A measured rate within this fraction of a common rate snaps to it. */
-export const REFRESH_SNAP_RATIO = 0.04;
+/**
+ * A measured rate within this fraction of a common rate snaps to it. The band
+ * is wide enough to absorb whole-millisecond timestamp quantization (~4%) and
+ * normal rAF jitter without snapping an uncommon panel (75, 100 or 240 Hz).
+ */
+export const REFRESH_SNAP_RATIO = 0.1;
+
+/**
+ * Divisor boundary guard. A measured rate within this fraction above an integer
+ * multiple of the target stays on the lower divisor, so estimator noise cannot
+ * step the divisor and halve the paint rate. It can only lower a divisor, never
+ * raise one.
+ */
+export const CADENCE_DIVISOR_MARGIN = 0.06;
 
 /** Intervals outside this range are dropped as malformed or backgrounded. */
 export const REFRESH_MIN_INTERVAL_MS = 2;
@@ -74,9 +94,12 @@ function roundCadence(value) {
  * Resolves the highest integer-divisor cadence of a refresh rate that does not
  * exceed the nominal target.
  *
- * `divisor = ceil(refresh / target)` and `fps = refresh / divisor`. When the
- * refresh rate is unknown the nominal target is used unchanged, so a device
- * with no reliable estimate is never capped below its plan.
+ * `divisor = max(1, ceil((refresh / target) * (1 - margin)))` and
+ * `fps = min(target, refresh / divisor)`. The margin absorbs an estimate just
+ * above a boundary without ever adding a divisor, and the cap keeps a noisy
+ * rate from reporting a cadence above the plan. When the refresh rate is
+ * unknown the nominal target is used unchanged, so a device with no reliable
+ * estimate is never capped below its plan.
  *
  * @param {number} targetFps Nominal product cadence, normally 60 or 30.
  * @param {number|null|undefined} refreshHz Measured display refresh, if known.
@@ -105,12 +128,15 @@ export function resolveFrameCadence(targetFps, refreshHz) {
     });
   }
 
-  const divisor = Math.max(1, Math.ceil(refresh / target));
+  const divisor = Math.max(
+    1,
+    Math.ceil((refresh / target) * (1 - CADENCE_DIVISOR_MARGIN)),
+  );
   return Object.freeze({
     targetFps: target,
     refreshRate: roundCadence(refresh),
     divisor,
-    fps: roundCadence(refresh / divisor),
+    fps: roundCadence(Math.min(target, refresh / divisor)),
   });
 }
 
@@ -119,8 +145,10 @@ export function resolveFrameCadence(targetFps, refreshHz) {
  *
  * A low percentile is used deliberately: a dropped callback doubles or triples
  * one interval, but the shortest common interval still describes the panel. A
- * measured rate near a common panel rate snaps to it; an uncommon rate is
- * returned rounded to one decimal so the divisor rule still applies.
+ * measured rate snaps to the nearest common panel rate within 10%, which
+ * includes whole-millisecond timestamp quantization and ordinary jitter; an
+ * uncommon rate is returned rounded to one decimal so the divisor rule still
+ * applies.
  *
  * @param {number[]} deltas Recent positive intervals in milliseconds.
  * @returns {number|null} Refresh rate in Hz, or null with too few valid samples.
@@ -145,11 +173,12 @@ export function estimateRefreshRate(deltas) {
   const measuredHz = 1000 / valid[index];
 
   let best = null;
+  let bestError = Infinity;
   for (const rate of COMMON_REFRESH_RATES) {
-    if (Math.abs(measuredHz - rate) / rate <= REFRESH_SNAP_RATIO) {
-      if (best === null || Math.abs(measuredHz - rate) < Math.abs(measuredHz - best)) {
-        best = rate;
-      }
+    const error = Math.abs(measuredHz - rate) / rate;
+    if (error <= REFRESH_SNAP_RATIO && error < bestError) {
+      best = rate;
+      bestError = error;
     }
   }
 

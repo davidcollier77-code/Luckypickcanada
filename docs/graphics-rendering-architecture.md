@@ -352,16 +352,21 @@ tiers stay there, and the adaptive layer composes with them.
 ### Frame cadence (spec 281)
 
 `app/lib/frame-cadence.js` resolves the plan's nominal target against the measured
-display refresh. The divisor is `ceil(refresh / target)` and the emitted cadence
-is `refresh / divisor`: a 60 fps plan paints 60 fps at 60 and 120 Hz, 45 at 90 Hz,
-48 at 144 Hz and 55 at 165 Hz. A constrained 30 fps plan paints 30/30/30/28.8/27.5.
-The 60 fps path no longer uses a zero interval. The refresh rate is estimated from
-rAF timestamp deltas with a lower-quartile interval, so a dropped callback does not
-look like a faster panel, and snaps to a common rate within 4%; fewer than four
-samples uses the nominal target. The loop passes `(delta, fps, refreshRate,
-divisor)` to the draw callback. The five per-frame Canvas 2D surfaces scale their
-increments by `frameStepScale(delta)`, preserving their authored 60 fps speed at
-45/48/55 fps. The monitor records the emitted cadence per source, and the
+display refresh. The divisor carries a 6% stability margin,
+`ceil((refresh / target) × (1 − 0.06))`, and the emitted cadence is
+`min(target, refresh / divisor)`, so an estimate a few percent above a divisor
+boundary cannot step up and halve the cadence: a 60 fps plan paints 60 fps at 60
+and 120 Hz, 45 at 90 Hz, 48 at 144 Hz and 55 at 165 Hz. A constrained 30 fps plan
+paints 30/30/30/28.8/27.5. An uncommon 75 or 100 Hz panel resolves to 37.5 or 50 fps;
+the even cadence is deliberate. The 60 fps path no longer uses a zero interval. The
+refresh rate is estimated from rAF timestamp deltas with a lower-quartile interval,
+so a dropped callback does not look like a faster panel, and snaps to the nearest
+common rate within 10%, which absorbs whole-millisecond timestamp quantization
+(60 Hz measures as 62.5 Hz) and ordinary jitter; fewer than four samples uses the
+nominal target. The loop passes the paint timestamp and a
+`{ delta, fps, refreshRate, divisor }` descriptor to the draw callback. The five
+per-frame Canvas 2D surfaces scale their increments by `frameStepScale(delta)`,
+preserving their authored 60 fps speed at 45/48/55 fps. The monitor records the emitted cadence per source, and the
 `DailyResonance` storyboard keeps its elapsed-time values and timer-owned
 completion while committing React state only when that cadence is due. The high
 tier, 3x density, MSAA, materials, lights, geometry and artwork are unchanged; 2x

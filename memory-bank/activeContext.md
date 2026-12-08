@@ -1,10 +1,10 @@
 # Active Context — Adaptive frame cadence (Spec 281)
 
-**Updated:** 2026-12-07
+**Updated:** 2026-12-08
 **Base:** `main` at `a882b51`, the squash merge of PR #2136 (Spec 280).
 **Task branch:** `freebuff/775fd1553bd6353850abf127`
 **Spec Kit feature:** `specs/281-adaptive-frame-cadence`
-**PR:** pending creation.
+**PR:** #2137, open, non-draft, unmerged.
 
 ## Current task
 
@@ -17,10 +17,11 @@ artwork are unchanged. 2× remains the first fallback only.
 ## Implemented
 
 - `app/lib/frame-cadence.js` is a pure module: `resolveFrameCadence` uses
-  `divisor = ceil(refresh / target)`, `estimateRefreshRate` uses a lower-quartile rAF interval and
-  snaps to 60/90/120/144/165 within 4%, `observeRefreshTimestamp` owns the one shared rolling
-  estimator, `isFrameDue` is the common skip rule and `frameStepScale` converts a paint delta into a
-  60 FPS-relative step.
+  `divisor = max(1, ceil((refresh / target) × (1 − 0.06)))` and caps the emitted rate at the target,
+  `estimateRefreshRate` uses a lower-quartile rAF interval and snaps to the nearest of
+  60/90/120/144/165 within 10% (covering whole-millisecond quantization and jitter),
+  `observeRefreshTimestamp` owns the one shared rolling estimator, `isFrameDue` is the common skip
+  rule and `frameStepScale` converts a paint delta into a 60 FPS-relative step.
 - `createAdaptiveFrameLoop` resolves the live cadence on every callback, skips early callbacks, passes
   `(delta, fps, refreshRate, divisor)` as the second draw argument, records the emitted cadence as the
   monitor target, and resets the delta after a suspension. The zero-interval 60 FPS path is gone.
@@ -30,21 +31,24 @@ artwork are unchanged. 2× remains the first fallback only.
 - Starfield, TwinklingStars, ShootingStars, Aurora and the homepage canvas scale their per-frame
   increments by `frameStepScale(delta)`, preserving one second of authored motion at 45/48/55 FPS.
 - `DailyResonance.tsx` computes its storyboard values from elapsed time as before, but commits
-  `setMotion` only when the resolved cadence is due. At 90 Hz that halves the React commits; the
-  completion check and timer-owned phase hand-offs still run every callback.
+  `setMotion` only when the resolved cadence is due at the rAF callback timestamp. At 90 Hz that
+  halves the React commits; the completion check and timer-owned phase hand-offs still run every
+  callback.
 - The architecture contract, graphics README, `techContext.md` and the Spec 281 evidence record the
   rule. `.specify/feature.json` points to `specs/281-adaptive-frame-cadence`.
 
 ## Verified
 
-- Focused cadence, adaptive-loop and monitor suites: **3 files / 121 tests** passed.
-- Five reveal component suites: **5 files / 44 tests** passed.
-- Full Vitest: **139 files / 1,738 tests** passed in 55.22 s.
+- Advisory review repair (Pullfrog P1 + HeyDeer medium): whole-millisecond 60 Hz previously resolved
+  to 62.5 Hz / 31.25 FPS and 120 Hz to 125 Hz / 41.67 FPS; both now resolve to 60 FPS. The 20 s
+  jitter runs drop from 39–756 cadence changes to 0–4. The reveal gate now uses the rAF timestamp.
+- Focused cadence, adaptive-loop and monitor suites: **3 files / 128 tests** passed.
+- Full Vitest: **139 files / 1,745 tests** passed in 47.26 s, including the reveal suites.
 - TypeScript `--noEmit`: exit 0.
-- `./freebuff-verify.sh --pre-submit`: passed; 435 Python checker tests passed and the Spec Kit
-  artifacts were verified. One pre-existing advisory `it.only` warning in `__tests__/hero.test.js`
-  remains; that file is not in this diff.
-- Production build: **406.26 MiB (425,990,133 bytes)** for `.next` + `public`, below 495 MiB.
+- `./freebuff-verify.sh --pre-submit`: passed; the Spec Kit artifacts and Python checker suites were
+  verified. One pre-existing advisory `it.only` warning in `__tests__/hero.test.js` remains; that file
+  is not in this diff.
+- Clean production build: **406.30 MiB (426,032,519 bytes)** for `.next` + `public`, below 495 MiB.
 - Deterministic 2 s counts: 90 Hz 91 paints vs 181 callbacks (45 FPS); 144 Hz 97 vs 289 (48 FPS);
   165 Hz 111 vs 331 (55 FPS); 60/120 Hz 121 vs 121/241 (60 FPS).
 
@@ -65,6 +69,6 @@ artwork are unchanged. 2× remains the first fallback only.
 
 ## Next
 
-- Commit, push, and open one regular, non-draft PR against `main`. Leave it open and unmerged for owner
-  review. The further storyboard computation optimization and any resolution governor remain separate
-  work.
+- Commit and push the review repair, refresh the PR description, and confirm the current-head
+  verification report. Leave #2137 open and unmerged for owner review. The further storyboard
+  computation optimization and any resolution governor remain separate work.

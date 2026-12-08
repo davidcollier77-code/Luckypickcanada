@@ -154,7 +154,13 @@ elapsed-time calculations and completion timing unchanged.
   timestamps must not enter the estimator as zero-length intervals.
 - A 30 Hz display: the integer-divisor rule paints 30 rather than trying to exceed the panel.
 - An uncommon rate such as 75, 100 or 240 Hz: the rule still selects the highest integer-divisor
-  cadence at or below the target.
+  cadence at or below the target. A 75 Hz panel therefore paints 37.5 FPS and a 100 Hz panel 50 FPS;
+  the even cadence is deliberately preferred over a juddering 60 FPS.
+- Whole-millisecond timestamps turn a 60 Hz stream into repeating 16/17/17 ms intervals (62.5 Hz)
+  and a 120 Hz stream into 8/9 ms intervals (125 Hz): both are the same panel and MUST resolve to the
+  same cadence as clean timestamps.
+- Ordinary rAF jitter around a common rate MUST NOT flip the divisor or repeatedly change the
+  emitted cadence and monitor target.
 - A constrained 30 FPS plan on a 90 Hz display: the cadence is 30 (every third refresh), not 45.
 - Reduced motion or a hidden document: no frames are scheduled; the existing pause semantics remain.
 - A resize, orientation change or refresh-rate change: the cadence may change, and the monitor must
@@ -167,13 +173,18 @@ elapsed-time calculations and completion timing unchanged.
 - **FR-001**: The shared frame loop MUST NOT use a zero interval at the 60 FPS plan. It MUST compare
   elapsed time with the resolved cadence interval and skip callbacks that are too early.
 - **FR-002**: A frame-cadence resolver MUST choose the highest integer-divisor cadence of the
-  detected refresh rate that does not exceed the plan's nominal target:
-  `divisor = ceil(refresh / target)`, `fps = refresh / divisor`.
+  detected refresh rate that does not exceed the plan's nominal target. The divisor MUST carry a
+  stability margin, `divisor = max(1, ceil((refresh / target) × (1 − 0.06)))`, and the emitted rate
+  MUST be `fps = min(target, refresh / divisor)`. The margin absorbs estimation noise just above a
+  divisor boundary so it cannot step the divisor and halve the cadence; it can only lower a divisor,
+  never raise one.
 - **FR-003**: The resolver MUST produce 60 FPS at 60 Hz, 45 at 90 Hz, 60 at 120 Hz, 48 at 144 Hz and
   55 at 165 Hz for a 60 FPS target, and 30/30/30/28.8/27.5 for a constrained 30 FPS target.
 - **FR-004**: The refresh rate MUST be estimated from `requestAnimationFrame` timestamps, using a
   lower-percentile interval so dropped callbacks do not masquerade as a faster display, and MUST snap
-  to 60, 90, 120, 144 or 165 Hz within a small tolerance.
+  to the nearest of 60, 90, 120, 144 or 165 Hz within 10%. The tolerance MUST absorb whole-millisecond
+  timestamp quantization (a 60 Hz stream measures 62.5 Hz) and ordinary rAF jitter; an uncommon rate
+  stays unsnapped.
 - **FR-005**: When no reliable estimate exists, the loop MUST use the nominal target and MUST NOT
   assume a 90 Hz display.
 - **FR-006**: The loop MUST supply the elapsed paint delta (clamped for interruptions) and the
@@ -195,7 +206,9 @@ elapsed-time calculations and completion timing unchanged.
   `tests/visual/lucky-meter-a17-render-quality.spec.ts` MUST remain unchanged.
 - **FR-013**: The separate `DailyResonance.tsx` raw `requestAnimationFrame` loop MUST be inspected;
   if it updates React state every callback, gate that update to the resolved cadence without changing
-  the elapsed-time motion values, completion timing, persistence or reduced-motion behaviour.
+  the elapsed-time motion values, completion timing, persistence or reduced-motion behaviour. The gate
+  MUST use the rAF callback timestamp, not a `performance.now()` sample taken at callback start, so
+  variable callback latency cannot hold an available frame.
 - **FR-014**: Automated tests MUST cover cadence selection, the five common refresh rates, frame
   skipping, monitor classification and target changes, the refresh estimator, and the delta step used
   by shared consumers.
@@ -225,12 +238,20 @@ elapsed-time calculations and completion timing unchanged.
   resolver or meter scene is modified by this task.
 - **SC-006**: The focused suites, full Vitest suite, TypeScript, the pre-submission gate and a
   production build below 495 MiB pass; any local environment limitation is reported exactly.
+- **SC-007**: Whole-millisecond timestamp streams for 60, 90, 120, 144 and 165 Hz resolve to the same
+  cadence as clean streams, and a 20-second jitter stream at 60/90/120/144/165 Hz keeps one divisor
+  and averages within 2.5 FPS of its target.
+- **SC-008**: The reveal commit gate uses the rAF timestamp; the storyboard values and completion
+  still use elapsed time.
 
 ## Assumptions
 
 - The browser delivers `requestAnimationFrame` at or near the display refresh rate when it can keep
   up; the estimator verifies this rather than assuming 90 Hz.
-- A 1 ms tolerance is sufficient for the 60 Hz boundary, matching the existing loop's tolerance.
+- The 1 ms tolerance in `isFrameDue` is the paint-skip rule; it is separate from the estimator's
+  10% common-rate snap band, which also covers timestamp quantization.
+- Uncommon 75 and 100 Hz panels accept 37.5/50 FPS rather than a non-integer cadence; the even
+  integer-vsync cadence is the approved priority.
 - The constrained plan remains 30 FPS; no new 30/45/60 user setting is introduced.
 - The separate cinematic engine and other raw loops keep their existing targets; only the shared
   adaptive loop and the reveal storyboard are in scope.
