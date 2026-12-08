@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion as motionComponent } from 'motion/react';
 import IntentPrefetchLink from './IntentPrefetchLink';
 import { createMotionSequence } from '../app/lib/motion-sequence';
-import { getAdaptivePlan } from '../app/lib/adaptive-performance';
+import { allowSpeculativeAudio, getAdaptivePlan } from '../app/lib/adaptive-performance';
 import {
   getDisplayRefreshRate,
   isFrameDue,
@@ -271,6 +271,17 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // activation path below still owns playback and the toolkit does not draw.
   useCreativeExperience('lucky-meter');
 
+  // The arrival breeze is due a few seconds after the route appears, so the
+  // opening cues must already be decoded when it reaches the pile. Preparing
+  // loads (never unlocks or plays) and shares the hub's set, so this is a
+  // deduplicated warm-up that still obeys the plan's speculative-audio policy.
+  useEffect(() => {
+    if (!allowSpeculativeAudio()) return;
+    prepareLuckyMeterAudio().catch(() => {
+      // Audio is optional; a missing cue must never disturb the arrival.
+    });
+  }, []);
+
   const { ready, dateKey, formatted: resetCountdown } = useDailyResetCountdown();
 
   /** The quiet beat between the last leaf leaving and Start arriving. */
@@ -518,6 +529,16 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
 
     getCueLayers(cue).forEach((layer) => play(layer.sound, layer.rate, layer.volume));
   }, []);
+
+  /**
+   * The arrival's breeze soundscape. It is one one-shot cue, played on the same
+   * frame the gust reaches the pile, and it stays silent when the shared set is
+   * not prepared or the browser refused playback.
+   */
+  const handleArrivalBreeze = useCallback(() => {
+    if (!isMountedRef.current) return;
+    playEventCue('arrival-breeze');
+  }, [playEventCue]);
 
   const persistLifecycle = useCallback(
     (
@@ -1544,10 +1565,14 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         </div>
       )}
 
-      {/* The resting scene: a few leaves sit at the edges, then the breeze
-          carries them away and Start appears after a quiet beat. */}
+      {/* The settled scene: the pile is already resting around the base, then
+          one breeze carries it away and Start appears after a quiet beat. */}
       {!result && (
-        <LuckyMeterArrivalLeaves onCleared={handleArrivalCleared} />
+        <LuckyMeterArrivalLeaves
+          onCleared={handleArrivalCleared}
+          // Reduced motion draws a still scene, so there is no breeze to hear.
+          onBreeze={reducedMotion ? undefined : handleArrivalBreeze}
+        />
       )}
 
       {stageActive && result && (

@@ -260,7 +260,7 @@ describe('cue allowlist', () => {
     for (const key of LUCKY_METER_SOUND_KEYS) {
       expect(isWorkbenchCue(key)).toBe(true);
     }
-    expect(LUCKY_METER_SOUND_KEYS).toHaveLength(12);
+    expect(LUCKY_METER_SOUND_KEYS).toHaveLength(13);
     expect(isWorkbenchCue('colourPour')).toBe(true);
     expect(isWorkbenchCue('segmentOpen')).toBe(true);
   });

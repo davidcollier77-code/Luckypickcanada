@@ -70,8 +70,26 @@ artwork are unchanged. 2× remains the first fallback only.
 - Spec 278's 3× criteria and A17 2.4× assertion are untouched.
 - 2× remains the first resolution fallback and 1.6× the lower fallback; neither is implemented.
 
+## 2026-12-08 — Lucky Meter arrival and entry (Spec 282)
+
+- PR #2137 is merged into `main`; this work is based on that merge.
+- The home-page CTA acknowledges the press synchronously (`flushSync`, `data-opening`, `aria-busy`,
+  polite status) and unlocks the shared Howler context in the same gesture. The prefetch policy and
+  `IntentPrefetchLink` are unchanged: the measured wait was route chunk/RSC/hydration work, not the
+  intent policy.
+- The arrival is settled on its first frame (no assembly), holds 2.8 s, crosses in one 2.8 s breeze
+  with a 0.9 s lift spread and a 0.7 s quiet beat, then Start. Every value derives from
+  `STORYBOARD_TIMING`; `meterSettleMs` owns the instrument's CSS entrance.
+- The arrival canvas now uses `createAdaptiveFrameLoop`; there is no second scheduler.
+- The breeze reuses `/sounds/mixkit-cinematic-whoosh.mp3` with the leaf recording as rustle, joins the
+  eager set, and is gated by `allowSpeculativeAudio()` and reduced motion. A direct visit stays
+  silent by design.
+- The compact widget is unchanged: no embed references, no sitemap entry, and `frame-ancestors 'self'`
+  with `X-Frame-Options: SAMEORIGIN` prevent third-party framing.
+- `components/DailyResonance.tsx.orig` and `.rej` were removed.
+
 ## Next
 
-- Commit and push the review repair, refresh the PR description, and confirm the current-head
-  verification report. Leave #2137 open and unmerged for owner review. The further storyboard
-  computation optimization and any resolution governor remain separate work.
+- Open the regular, non-draft PR for Spec 282, leave it unmerged, and hand off the verification
+  report. Widget redesign, celebration-surface prewarming (#9) and resolution-governor work remain
+  separate tasks.

@@ -6,6 +6,57 @@ import {
 
 const audioCache = {};
 
+let audioUnlockPromise = null;
+
+/**
+ * Resumes the shared Howler audio context from inside a user gesture.
+ *
+ * Browsers create the context suspended until the document has been activated,
+ * and a client-side route change is the same document, so a press that happens
+ * before the navigation can warm the context for the destination's opening
+ * sound. It never loads a cue, creates a Howl or plays anything: preparation and
+ * playback keep their existing owners. A blocked or unsupported context resolves
+ * false so callers can stay silent instead of retrying into the policy, and no
+ * attempt is cached, so a later press always re-checks the live state.
+ *
+ * @returns {Promise<boolean>} True once the shared context is running.
+ */
+export function unlockAudioContext() {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  if (audioUnlockPromise) return audioUnlockPromise;
+
+  audioUnlockPromise = import('howler')
+    .then(({ Howler }) => {
+      if (!Howler) return false;
+
+      // Howler creates the shared context together with the first Howl. When a
+      // press wins that race, the public volume getter performs the same lazy
+      // setup inside this gesture, so the context starts unlocked instead of
+      // waiting for an activation that already happened.
+      if (!Howler.ctx) Howler.volume();
+
+      const context = Howler.ctx;
+      if (!context) return false;
+      if (context.state === 'running') return true;
+      if (typeof context.resume !== 'function') return false;
+      return context.resume().then(
+        () => context.state === 'running',
+        () => false,
+      );
+    })
+    .catch(() => false)
+    .then((unlocked) => {
+      // This gesture only proves this attempt. Browsers may suspend a running
+      // context again later, so a success is not cached: the next press reads
+      // the live state and resumes it when needed. An in-flight attempt is
+      // still shared, so simultaneous presses collapse into one resume.
+      audioUnlockPromise = null;
+      return unlocked;
+    });
+
+  return audioUnlockPromise;
+}
+
 /**
  * Plays the button-click sound in the browser, loading Howler on demand and
  * reusing the cached sound instance. Does nothing when called on the server.

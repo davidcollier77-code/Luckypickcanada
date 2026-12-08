@@ -52,13 +52,18 @@ export const TIERS = {
 
 export type TierId = keyof typeof TIERS;
 
-/** The five cues needed to begin the ritual; these may load before Start. */
+/**
+ * The six cues needed to begin the ritual; these may load before Start. The
+ * arrival breeze reuses the whoosh the site already ships, so it joins the
+ * opening set instead of the activation-gated celebration set.
+ */
 export const OPENING_AUDIO = [
   '/freesound_community-starship-rail-gun-charge-35904.mp3',
   '/sounds/crystal-ball-leaf.mp3',
   '/sounds/crystal-ball-leaf.wav',
   '/sounds/mixkit-magic-sparkles.mp3',
   '/sounds/chime-sound.mp3',
+  '/sounds/mixkit-cinematic-whoosh.mp3',
 ];
 
 /** The eight celebration cues; none may be requested before activation. */

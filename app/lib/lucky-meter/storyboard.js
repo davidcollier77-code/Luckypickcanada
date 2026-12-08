@@ -28,16 +28,31 @@
  */
 
 export const STORYBOARD_TIMING = Object.freeze({
-  /** Stages 1–2: the resting pile holds long enough to register as an object. */
-  leafHoldMs: 2400,
-  /** Stage 1: the pile assembles while the instrument itself arrives. */
-  leafAssembleMs: 900,
-  /** Stage 2: the gust lifts the pile and carries every leaf out of frame. */
-  leafBreezeMs: 2100,
-  /** The breeze reaches each leaf inside this window. */
-  leafLiftSpreadMs: 220,
+  /**
+   * Stages 1–2: the pile is already resting when the meter appears, and it
+   * holds long enough to be taken in. Nothing falls into place: the first
+   * frame the visitor sees is the settled scene.
+   */
+  leafHoldMs: 2800,
+  /**
+   * Stage 2: one soft gust lifts the pile and carries every leaf out of frame.
+   * The window is long enough that the breeze builds instead of snatching the
+   * leaves away.
+   */
+  leafBreezeMs: 2800,
+  /**
+   * The breeze reaches each leaf inside this window. The spread is what makes
+   * the gust read as a breeze crossing the pile rather than a single snap.
+   */
+  leafLiftSpreadMs: 900,
   /** A short quiet beat after the last leaf before Start appears. */
-  startDelayMs: 800,
+  startDelayMs: 700,
+  /**
+   * The instrument's own CSS entrance. The pile is already in place, so this
+   * only settles the meter itself into the scene: it finishes inside the hold
+   * and is not a leaf-assembly phase.
+   */
+  meterSettleMs: 900,
 
   /** Stage 1: a held breath after Start, before anything moves. */
   anticipationMs: 1000,

@@ -2,9 +2,10 @@
  * The Lucky Meter's introduction.
  *
  * The stage owns one entrance and one warm light bloom, and both take their
- * durations from the arrival timeline the leaves use: the instrument settles
- * while the pile assembles, holds complete while the pile rests, brightens once
- * as the breeze carries the leaves away, and is at rest before Start appears.
+ * durations from the arrival timeline the leaves use: the instrument settles as
+ * the scene appears while the pile is already resting, holds complete through
+ * the calm moment, brightens once as the breeze carries the leaves away, and is
+ * at rest before Start appears.
  *
  * Only opacity and transform animate on the scene box, so a phone composites
  * the entrance without extra layout or paint work. The glow is a static radial
@@ -30,7 +31,7 @@
   );
   opacity: 0.34;
   /* Two animations, both timed from the one arrival timeline: the light comes
-     up while the pile assembles, then blooms once as the breeze takes it. */
+     up with the instrument, then blooms once as the breeze takes the pile. */
   animation:
     luckyMeterArrivalGlow var(--meter-arrive-ms, 900ms) ease-out both,
     luckyMeterArrivalBloom var(--meter-breeze-ms, 2100ms) ease-in-out

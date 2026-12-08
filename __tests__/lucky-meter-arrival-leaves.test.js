@@ -7,36 +7,83 @@ import {
   sampleArrivalLeaf,
   sampleArrivalWind,
 } from '../app/lib/lucky-meter/arrival-leaves';
+import {
+  ARRIVAL_TOTAL_MS,
+  STORYBOARD_TIMING,
+} from '../app/lib/lucky-meter/storyboard';
 
 const still = () => 0.5;
+
+/** A leaf with every authored field, so the sampler is exercised in full. */
+const leaf = {
+  x: 0.5,
+  y: 0.8,
+  rotation: 0.2,
+  tilt: 0.8,
+  liftDelay: 0,
+  flightMs: 1900,
+  driftX: 0.25,
+  driftSign: 1,
+  rise: 0.2,
+  spin: 1.5,
+  flutterSpeed: 6,
+  flutterPhase: 0.3,
+  swayAmp: 0.002,
+  swayPhase: 0.5,
+  breathSpeed: 0.75,
+};
 
 describe('arrival leaves composition', () => {
   it('piles substantial leaves in the foreground around the base of the meter', () => {
     const leaves = createArrivalLeaves(still, 34, { width: 1440, height: 900 });
 
     expect(leaves).toHaveLength(34);
-    for (const leaf of leaves) {
+    for (const item of leaves) {
       // The whole pile sits below the headline and the Start control.
-      expect(leaf.y).toBeGreaterThanOrEqual(0.55);
-      expect(leaf.y).toBeLessThanOrEqual(0.94);
-      expect(leaf.x).toBeGreaterThanOrEqual(0.03);
-      expect(leaf.x).toBeLessThanOrEqual(0.97);
-      expect(leaf.size).toBeGreaterThanOrEqual(24);
-      expect(leaf.size).toBeLessThanOrEqual(56);
-      expect(leaf.colour.albedo).toHaveLength(3);
-      expect(leaf.id).toMatch(/^arrival-leaf-/);
+      expect(item.y).toBeGreaterThanOrEqual(0.55);
+      expect(item.y).toBeLessThanOrEqual(0.94);
+      expect(item.x).toBeGreaterThanOrEqual(0.03);
+      expect(item.x).toBeLessThanOrEqual(0.97);
+      expect(item.size).toBeGreaterThanOrEqual(24);
+      expect(item.size).toBeLessThanOrEqual(56);
+      expect(item.colour.albedo).toHaveLength(3);
+      expect(item.id).toMatch(/^arrival-leaf-/);
     }
 
     // A pile needs depth and overlap, not one flat row of the same object.
-    const depths = leaves.map((leaf) => leaf.depth);
+    const depths = leaves.map((item) => item.depth);
     expect(Math.min(...depths)).toBeLessThan(0.6);
     expect(Math.max(...depths)).toBeGreaterThan(0.9);
     // Back to front, so the near leaves always paint over the far ones.
     expect(depths).toEqual([...depths].sort((left, right) => left - right));
     // Most of the composition is the central mound around the meter.
-    expect(leaves.filter((leaf) => leaf.x > 0.2 && leaf.x < 0.8).length).toBeGreaterThan(
+    expect(leaves.filter((item) => item.x > 0.2 && item.x < 0.8).length).toBeGreaterThan(
       leaves.length / 2,
     );
+  });
+
+  it('places every leaf in its settled pose: nothing falls into place', () => {
+    const leaves = createArrivalLeaves(still, 34, { width: 1440, height: 900 });
+
+    for (const item of leaves) {
+      // The old assembly fields are gone, so no leaf can start above the pile
+      // and drop into it before the scene can be taken in.
+      expect(item).not.toHaveProperty('dropDelay');
+      expect(item).not.toHaveProperty('dropMs');
+      expect(item).not.toHaveProperty('dropDistance');
+      expect(item).not.toHaveProperty('entryX');
+      expect(item).not.toHaveProperty('dropSpin');
+
+      const first = sampleArrivalLeaf(item, 0, { gust: 0, cross: 0 });
+      expect(first.visible).toBe(true);
+      expect(first.settled).toBe(true);
+      expect(first.lifted).toBe(false);
+      expect(first.alpha).toBe(1);
+      expect(first.y).toBe(item.y);
+      // The resting breath is a small rotation and sway, never a fall.
+      expect(Math.abs(first.x - item.x)).toBeLessThanOrEqual(item.swayAmp + 1e-9);
+      expect(Math.abs(first.rotation - item.rotation)).toBeLessThanOrEqual(0.03);
+    }
   });
 
   it('uses a smaller, lower pile on a phone without moving it into the copy', () => {
@@ -44,44 +91,15 @@ describe('arrival leaves composition', () => {
     const desktop = createArrivalLeaves(still, 34, { width: 1440, height: 900 });
 
     expect(mobile).toHaveLength(34);
-    expect(Math.max(...mobile.map((leaf) => leaf.size))).toBeLessThan(
-      Math.max(...desktop.map((leaf) => leaf.size)),
+    expect(Math.max(...mobile.map((item) => item.size))).toBeLessThan(
+      Math.max(...desktop.map((item) => item.size)),
     );
-    for (const leaf of mobile) {
+    for (const item of mobile) {
       // The phone headline and Start span the width, so the leaves stay below.
-      expect(leaf.y).toBeGreaterThanOrEqual(0.72);
-      expect(leaf.y).toBeLessThanOrEqual(0.975);
-      expect(leaf.x).toBeGreaterThanOrEqual(0.03);
-      expect(leaf.x).toBeLessThanOrEqual(0.97);
-    }
-  });
-
-  it('lays the pile in visible overlapping layers with a staggered landing', () => {
-    const leaves = createArrivalLeaves(still, 34, { width: 1440, height: 900 });
-
-    // The mound is layered, not scattered: many pairs are close enough to
-    // overlap, and each leaf carries its own fall into the pile.
-    let overlaps = 0;
-    for (let a = 0; a < leaves.length; a += 1) {
-      for (let b = a + 1; b < leaves.length; b += 1) {
-        const first = leaves[a];
-        const second = leaves[b];
-        if (
-          Math.abs(first.x - second.x) * 1440 < (first.size + second.size) * 0.5 &&
-          Math.abs(first.y - second.y) * 900 < (first.size + second.size) * 0.5
-        ) {
-          overlaps += 1;
-        }
-      }
-    }
-    expect(overlaps).toBeGreaterThan(leaves.length);
-
-    for (const leaf of leaves) {
-      expect(leaf.dropDelay).toBeGreaterThanOrEqual(0);
-      expect(leaf.dropDelay).toBeLessThan(ARRIVAL_TIMING.assembleMs);
-      expect(leaf.dropMs).toBeGreaterThan(0);
-      expect(leaf.dropDelay + leaf.dropMs).toBeLessThan(ARRIVAL_TIMING.restMs);
-      expect(leaf.dropDistance).toBeGreaterThan(0);
+      expect(item.y).toBeGreaterThanOrEqual(0.72);
+      expect(item.y).toBeLessThanOrEqual(0.975);
+      expect(item.x).toBeGreaterThanOrEqual(0.03);
+      expect(item.x).toBeLessThanOrEqual(0.97);
     }
   });
 
@@ -96,95 +114,76 @@ describe('arrival leaves composition', () => {
       return value;
     };
     const varied = createArrivalLeaves(stepping, 34, { width: 1440, height: 900 });
-    expect(varied.map((leaf) => leaf.x)).not.toEqual(first.map((leaf) => leaf.x));
+    expect(varied.map((item) => item.x)).not.toEqual(first.map((item) => item.x));
   });
 });
 
 describe('arrival leaves motion', () => {
-  const leaf = {
-    x: 0.1,
-    y: 0.4,
-    rotation: 0.2,
-    tilt: 0.8,
-    liftDelay: 100,
-    flightMs: 2000,
-    driftX: 0.25,
-    rise: 0.2,
-    spin: 1.5,
-    flutterSpeed: 6,
-    flutterPhase: 0.3,
-    swayAmp: 0.002,
-    swayPhase: 0.5,
-  };
+  it('holds the settled pile still for the whole calm moment', () => {
+    for (const elapsed of [0, 400, 1200, ARRIVAL_TIMING.restMs - 1]) {
+      const state = sampleArrivalLeaf(leaf, elapsed, { gust: 0, cross: 0 });
+      expect(state.settled).toBe(true);
+      expect(state.lifted).toBe(false);
+      expect(state.alpha).toBe(1);
+      expect(state.progress).toBe(0);
+      expect(Math.abs(state.y - leaf.y)).toBe(0);
+    }
 
-  it('assembles the pile before it rests: leaves fall in and settle', () => {
-    // The arrival is a sequence, not a still image: the leaf enters above its
-    // place invisible, falls in and lands before the hold begins.
-    const entering = sampleArrivalLeaf(leaf, 0, { gust: 0, cross: 0 });
-    expect(entering.visible).toBe(true);
-    expect(entering.lifted).toBe(false);
-    expect(entering.settled).toBe(false);
-    expect(entering.alpha).toBeLessThan(0.2);
-    expect(entering.y).toBeLessThan(leaf.y);
-
-    const landing = sampleArrivalLeaf(leaf, 500, { gust: 0, cross: 0 });
-    expect(landing.lifted).toBe(false);
-    expect(landing.alpha).toBeGreaterThan(0.9);
-    expect(landing.y).toBeLessThanOrEqual(leaf.y);
-
-    const settled = sampleArrivalLeaf(
-      leaf,
-      ARRIVAL_TIMING.assembleMs + 200,
-      { gust: 0, cross: 0 },
-    );
-    expect(settled.settled).toBe(true);
-    expect(settled.alpha).toBe(1);
-    expect(settled.y).toBeCloseTo(leaf.y, 6);
-    expect(settled.lifted).toBe(false);
-    expect(settled.progress).toBe(0);
+    // The hold is a real pause, not a rushed pre-roll.
+    expect(ARRIVAL_TIMING.restMs).toBeGreaterThanOrEqual(2500);
   });
 
-  it('keeps a leaf hidden until its own fall begins', () => {
-    const waiting = sampleArrivalLeaf({ ...leaf, dropDelay: 500, dropMs: 300 }, 0, {
+  it('starts the breeze softly and reaches leaves at different times', () => {
+    const firstTouch = sampleArrivalLeaf(leaf, ARRIVAL_TIMING.restMs + 1, {
       gust: 0,
       cross: 0,
     });
-    expect(waiting.visible).toBe(false);
-    expect(waiting.alpha).toBe(0);
-    expect(waiting.settled).toBe(false);
-    expect(waiting.progress).toBe(0);
+    // One frame into the gust the first leaf has barely moved.
+    expect(firstTouch.lifted).toBe(true);
+    expect(Math.abs(firstTouch.x - leaf.x)).toBeLessThan(0.002);
+    expect(firstTouch.alpha).toBe(1);
+
+    const later = sampleArrivalLeaf(leaf, ARRIVAL_TIMING.restMs + 400, {
+      gust: 0,
+      cross: 0,
+    });
+    expect(Math.abs(later.x - leaf.x)).toBeGreaterThan(Math.abs(firstTouch.x - leaf.x));
+    expect(later.y).toBeLessThan(leaf.y);
   });
 
-  it('keeps the assembled pile inside the existing hold window', () => {
-    // The whole assembly has to finish before the gust, so the total arrival
-    // duration and the storyboard gate are unchanged.
-    expect(ARRIVAL_TIMING.assembleMs).toBeLessThan(ARRIVAL_TIMING.restMs);
+  it('leaves the late-start leaves resting while the gust crosses the pile', () => {
+    const late = { ...leaf, liftDelay: 600 };
+    const waiting = sampleArrivalLeaf(late, ARRIVAL_TIMING.restMs + 400, {
+      gust: 0,
+      cross: 0,
+    });
+    expect(waiting.settled).toBe(true);
+    expect(waiting.lifted).toBe(false);
+    expect(waiting.alpha).toBe(1);
 
-    for (const elapsed of [ARRIVAL_TIMING.restMs - 1, ARRIVAL_TIMING.restMs]) {
-      const state = sampleArrivalLeaf(leaf, elapsed, { gust: 0, cross: 0 });
-      expect(state.visible).toBe(true);
-      expect(state.lifted).toBe(false);
-      expect(state.settled).toBe(true);
-      expect(state.alpha).toBe(1);
-      expect(state.progress).toBe(0);
-    }
+    const lifting = sampleArrivalLeaf(late, ARRIVAL_TIMING.restMs + 700, {
+      gust: 0,
+      cross: 0,
+    });
+    expect(lifting.lifted).toBe(true);
+    expect(lifting.settled).toBe(false);
   });
 
-  it('lifts after the breeze reaches the leaf and travels across the sky', () => {
-    const start = ARRIVAL_TIMING.restMs + leaf.liftDelay + 200;
-    const state = sampleArrivalLeaf(leaf, start, { gust: 0.4, cross: 0.2 });
+  it('drifts, turns and flutters while it is carried away', () => {
+    const start = ARRIVAL_TIMING.restMs + 300;
+    const early = sampleArrivalLeaf(leaf, start, { gust: 0.4, cross: 0.2 });
     const later = sampleArrivalLeaf(leaf, start + 900, { gust: 0.4, cross: 0.2 });
 
-    expect(state.lifted).toBe(true);
-    expect(state.visible).toBe(true);
-    expect(state.progress).toBeGreaterThan(0);
-    expect(later.x).toBeGreaterThan(state.x);
-    expect(later.y).toBeLessThan(state.y);
-    expect(later.alpha).toBe(1);
+    expect(early.progress).toBeGreaterThan(0);
+    expect(later.x).toBeGreaterThan(early.x);
+    expect(later.y).toBeLessThan(early.y);
+    expect(later.rotation).not.toBe(early.rotation);
+    expect(later.scaleX).not.toBe(early.scaleX);
+    expect(early.alpha).toBe(1);
   });
 
   it('carries the left half of the pile the other way so the gust opens out', () => {
-    const start = ARRIVAL_TIMING.restMs + leaf.liftDelay + 300;
+    const start = ARRIVAL_TIMING.restMs + 1000;
     const right = sampleArrivalLeaf({ ...leaf, driftSign: 1 }, start, { gust: 0, cross: 0 });
     const left = sampleArrivalLeaf({ ...leaf, driftSign: -1 }, start, { gust: 0, cross: 0 });
 
@@ -192,13 +191,27 @@ describe('arrival leaves motion', () => {
     expect(left.x).toBeLessThan(leaf.x);
   });
 
-  it('fades and disappears exactly at the end of its crossing', () => {
-    const end = ARRIVAL_TIMING.restMs + leaf.liftDelay + leaf.flightMs;
-    const fading = sampleArrivalLeaf(leaf, end - 200, { gust: 0, cross: 0 });
-    const gone = sampleArrivalLeaf(leaf, end, { gust: 0, cross: 0 });
+  it('fades out gradually instead of disappearing', () => {
+    const fadeStart = leaf.flightMs * ARRIVAL_TIMING.holdFraction;
+    const at = (progress) =>
+      sampleArrivalLeaf(leaf, ARRIVAL_TIMING.restMs + progress * leaf.flightMs, {
+        gust: 0,
+        cross: 0,
+      });
 
-    expect(fading.alpha).toBeGreaterThan(0);
-    expect(fading.alpha).toBeLessThan(1);
+    const beforeFade = at(ARRIVAL_TIMING.holdFraction - 0.02);
+    expect(beforeFade.alpha).toBe(1);
+
+    const earlyFade = at((fadeStart / leaf.flightMs + 1) / 2);
+    const lateFade = at(0.9);
+    expect(earlyFade.alpha).toBeGreaterThan(lateFade.alpha);
+    expect(lateFade.alpha).toBeGreaterThan(0);
+    expect(lateFade.visible).toBe(true);
+
+    // The fade spans a deliberate window, not a single frame.
+    expect(1 - ARRIVAL_TIMING.holdFraction).toBeGreaterThanOrEqual(0.4);
+
+    const gone = at(1);
     expect(gone.alpha).toBe(0);
     expect(gone.visible).toBe(false);
   });
@@ -208,13 +221,18 @@ describe('arrival leaves motion', () => {
       { liftDelay: 0, flightMs: 1000 },
       { liftDelay: 240, flightMs: 2350 },
     ];
-    // The gust's own window is the ceiling: even a malformed leaf cannot stretch
-    // the introduction past the storyboard and delay Start.
-    expect(getArrivalDurationMs(leaves)).toBe(ARRIVAL_TIMELINE.totalMs);
+    // The longest leaf decides how long the crossing takes.
+    expect(getArrivalDurationMs(leaves)).toBe(ARRIVAL_TIMING.restMs + 240 + 2350);
     expect(getArrivalDurationMs([{ liftDelay: 0, flightMs: 1000 }])).toBe(
       ARRIVAL_TIMING.restMs + 1000,
     );
     expect(getArrivalDurationMs([])).toBe(ARRIVAL_TIMING.restMs);
+
+    // The gust's own window is still the ceiling: even a malformed leaf cannot
+    // stretch the introduction past the storyboard or delay Start.
+    expect(
+      getArrivalDurationMs([{ liftDelay: 5000, flightMs: 5000 }]),
+    ).toBe(ARRIVAL_TIMELINE.totalMs);
   });
 
   it('uses the shared, finite wind field', () => {
@@ -224,5 +242,30 @@ describe('arrival leaves motion', () => {
       expect(value).toBeGreaterThanOrEqual(-1);
       expect(value).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe('arrival timeline source', () => {
+  it('derives every arrival value from the storyboard', () => {
+    expect(ARRIVAL_TIMING.restMs).toBe(STORYBOARD_TIMING.leafHoldMs);
+    expect(ARRIVAL_TIMING.liftSpreadMs).toBe(STORYBOARD_TIMING.leafLiftSpreadMs);
+    expect(ARRIVAL_TIMING.flightMs).toBe(
+      STORYBOARD_TIMING.leafBreezeMs - STORYBOARD_TIMING.leafLiftSpreadMs,
+    );
+    expect(ARRIVAL_TIMELINE.breezeMs).toBe(STORYBOARD_TIMING.leafBreezeMs);
+    expect(ARRIVAL_TIMELINE.startDelayMs).toBe(STORYBOARD_TIMING.startDelayMs);
+    expect(ARRIVAL_TOTAL_MS).toBe(ARRIVAL_TIMELINE.totalMs + ARRIVAL_TIMELINE.startDelayMs);
+  });
+
+  it('gives the breeze a longer, gentler passage than a rushed gust', () => {
+    // The previous 2,100 ms gust crossed the whole pile almost immediately.
+    expect(STORYBOARD_TIMING.leafBreezeMs).toBeGreaterThanOrEqual(2800);
+    // The spread is what makes it a breeze crossing the pile.
+    expect(STORYBOARD_TIMING.leafLiftSpreadMs).toBeGreaterThanOrEqual(800);
+    expect(STORYBOARD_TIMING.leafLiftSpreadMs).toBeLessThan(
+      STORYBOARD_TIMING.leafBreezeMs / 2,
+    );
+    // The quiet beat before Start is preserved.
+    expect(STORYBOARD_TIMING.startDelayMs).toBeGreaterThan(0);
   });
 });

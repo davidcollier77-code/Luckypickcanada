@@ -20,6 +20,9 @@ const SOUND_SOURCES = Object.freeze({
   },
   colourPour: { src: ['/sounds/mixkit-magic-sparkles.mp3'], volume: 0.7 },
   dockChime: { src: ['/sounds/chime-sound.mp3'], volume: 0.7 },
+  // The arrival breeze. It reuses the cinematic whoosh the site already ships
+  // and is the only cue that can be heard before Start.
+  arrivalBreeze: { src: ['/sounds/mixkit-cinematic-whoosh.mp3'], volume: 0.7 },
   impactMeteor: { src: ['/dragon-studio-whoosh-cinematic-376875.mp3'], volume: 1.0 },
   impactLightning: { src: ['/sounds/mixkit-cinematic-impact.mp3'], volume: 1.0 },
   fireworkBurst: { src: ['/freesound_community-fireworks-1-94483.mp3'], volume: 1.0 },
@@ -31,11 +34,17 @@ const SOUND_SOURCES = Object.freeze({
 });
 
 /**
- * The cues needed to begin the ritual. They stay eager so the opening sound is
- * ready when Start is pressed. The celebration set is fetched only after the
- * visitor commits.
+ * The cues needed to begin the ritual, including the arrival breeze that plays
+ * before Start. They stay eager so the opening sound is ready when it is due.
+ * The celebration set is fetched only after the visitor commits.
  */
-const CORE_SOUND_KEYS = Object.freeze(['buildup', 'segmentOpen', 'colourPour', 'dockChime']);
+const CORE_SOUND_KEYS = Object.freeze([
+  'buildup',
+  'segmentOpen',
+  'colourPour',
+  'dockChime',
+  'arrivalBreeze',
+]);
 const CORE_SOUND_KEY_SET = new Set(CORE_SOUND_KEYS);
 
 export const LUCKY_METER_SOUND_KEYS = Object.freeze(Object.keys(SOUND_SOURCES));
