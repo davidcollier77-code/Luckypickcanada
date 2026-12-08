@@ -2,6 +2,7 @@
 title: "Next.js"
 description: "Learn how to set up Sentry in your Next.js application using the Sentry CLI and capture your first events."
 url: https://docs.sentry.io/platforms/javascript/guides/nextjs/
+last_updated: 2026-11-17T10:44:30.000Z
 ---
 
 # Sentry for Next.js
