@@ -218,6 +218,24 @@ describe('arrival canvas lifecycle', () => {
     expect(onCleared).not.toHaveBeenCalled();
   });
 
+  it('does not restart the loop when the tab is shown after completion', () => {
+    const onCleared = vi.fn();
+    render(<LuckyMeterArrivalLeaves onCleared={onCleared} />);
+
+    act(() => advance(450, 16.67));
+    expect(onCleared).toHaveBeenCalledTimes(1);
+    const settled = paints.clear;
+
+    // The arrival is over and its canvas is gone; a later visibility change
+    // must not schedule frames against the detached canvas.
+    setVisibility('hidden');
+    setVisibility('visible');
+    act(() => advance(30, 16.67));
+
+    expect(paints.clear).toBe(settled);
+    expect(onCleared).toHaveBeenCalledTimes(1);
+  });
+
   it('stops every frame and listener when it is unmounted', () => {
     const onCleared = vi.fn();
     const { unmount } = render(<LuckyMeterArrivalLeaves onCleared={onCleared} />);

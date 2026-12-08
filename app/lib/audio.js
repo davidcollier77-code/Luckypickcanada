@@ -16,8 +16,8 @@ let audioUnlockPromise = null;
  * before the navigation can warm the context for the destination's opening
  * sound. It never loads a cue, creates a Howl or plays anything: preparation and
  * playback keep their existing owners. A blocked or unsupported context resolves
- * false so callers can stay silent instead of retrying into the policy, and the
- * refusal is not cached so a later press can still unlock it.
+ * false so callers can stay silent instead of retrying into the policy, and no
+ * attempt is cached, so a later press always re-checks the live state.
  *
  * @returns {Promise<boolean>} True once the shared context is running.
  */
@@ -27,7 +27,15 @@ export function unlockAudioContext() {
 
   audioUnlockPromise = import('howler')
     .then(({ Howler }) => {
-      const context = Howler?.ctx;
+      if (!Howler) return false;
+
+      // Howler creates the shared context together with the first Howl. When a
+      // press wins that race, the public volume getter performs the same lazy
+      // setup inside this gesture, so the context starts unlocked instead of
+      // waiting for an activation that already happened.
+      if (!Howler.ctx) Howler.volume();
+
+      const context = Howler.ctx;
       if (!context) return false;
       if (context.state === 'running') return true;
       if (typeof context.resume !== 'function') return false;
@@ -38,7 +46,11 @@ export function unlockAudioContext() {
     })
     .catch(() => false)
     .then((unlocked) => {
-      if (!unlocked) audioUnlockPromise = null;
+      // This gesture only proves this attempt. Browsers may suspend a running
+      // context again later, so a success is not cached: the next press reads
+      // the live state and resumes it when needed. An in-flight attempt is
+      // still shared, so simultaneous presses collapse into one resume.
+      audioUnlockPromise = null;
       return unlocked;
     });
 

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The arrival breeze soundscape and the audio unlock that makes it possible.
@@ -10,13 +10,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * refusal is never cached.
  */
 
-const howler = vi.hoisted(() => ({ context: null }));
+const howler = vi.hoisted(() => ({ context: null, volume: null }));
 
 vi.mock('howler', () => ({
   Howler: {
     get ctx() {
       return howler.context;
     },
+    volume: (...args) => howler.volume?.(...args),
   },
   Howl: vi.fn(),
 }));
@@ -49,10 +50,18 @@ function suspendedContext() {
 
 beforeEach(() => {
   howler.context = null;
+  howler.volume = null;
 });
 
 afterEach(() => {
   vi.resetModules();
+});
+
+// This file is the only one that fakes Howler; hand the real module back so no
+// later test can inherit the mock even if file isolation changes. `doUnmock`
+// runs here rather than being hoisted like `unmock`.
+afterAll(() => {
+  vi.doUnmock('howler');
 });
 
 describe('audio context unlock', () => {
@@ -71,16 +80,41 @@ describe('audio context unlock', () => {
 
     await expect(audio.unlockAudioContext()).resolves.toBe(true);
     expect(context.resume).not.toHaveBeenCalled();
+    expect(howler.volume).toBeNull();
   });
 
-  it('caches a successful unlock instead of resuming on every press', async () => {
+  it('shares one attempt between presses that arrive together', async () => {
     const context = suspendedContext();
     const audio = await loadSiteAudio();
 
     await Promise.all([audio.unlockAudioContext(), audio.unlockAudioContext()]);
-    await audio.unlockAudioContext();
 
     expect(context.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-checks and resumes a context the browser suspended again', async () => {
+    const context = suspendedContext();
+    const audio = await loadSiteAudio();
+
+    await audio.unlockAudioContext();
+    context.state = 'suspended';
+    await expect(audio.unlockAudioContext()).resolves.toBe(true);
+
+    // A success is not cached: the later press resumed the live context again.
+    expect(context.resume).toHaveBeenCalledTimes(2);
+  });
+
+  it('creates the shared context inside the press when no Howl exists yet', async () => {
+    howler.volume = vi.fn(() => {
+      howler.context = suspendedContext();
+    });
+    const audio = await loadSiteAudio();
+
+    await expect(audio.unlockAudioContext()).resolves.toBe(true);
+
+    // Howler's public volume getter performs the lazy setup without a Howl.
+    expect(howler.volume).toHaveBeenCalledTimes(1);
+    expect(howler.context.resume).toHaveBeenCalledTimes(1);
   });
 
   it('resolves false and retries when the browser refuses the gesture', async () => {

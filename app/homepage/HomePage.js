@@ -82,6 +82,9 @@ export default function HomePage({ slots }) {
   // The Luck Generator press is acknowledged immediately, while the route's
   // own chunks are still on the wire.
   const [openingMeter, setOpeningMeter] = useState(false);
+  // One press acknowledges once: pointerdown and click both fire for the same
+  // mouse press, and a canceled press must release the pressed state.
+  const arrivalPressRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingTimeoutRef = useRef(null);
   const [suggestionError, setSuggestionError] = useState('');
@@ -463,13 +466,32 @@ export default function HomePage({ slots }) {
    * delay is introduced: the pressed state only says the press was received
    * while the route's chunks and render work finish.
    */
-  function beginLuckMeterArrival() {
+  function beginLuckMeterArrival(event) {
+    // A modified or secondary press opens the destination elsewhere or does
+    // nothing at all, so this page must not stay pressed.
+    if (
+      event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey
+      || (event?.type === 'pointerdown' && event.button !== 0)
+    ) {
+      return;
+    }
+    // pointerdown and click describe the same physical press; the first one
+    // acknowledges it and the second must not flush a second time.
+    if (arrivalPressRef.current) return;
+    arrivalPressRef.current = true;
+
     // A client navigation can replace this page before the next frame, so the
     // pressed state is committed synchronously inside the gesture. The
     // navigation itself is untouched: nothing is delayed, intercepted or
     // resolved early.
     flushSync(() => setOpeningMeter(true));
     void unlockAudioContext();
+  }
+
+  function cancelLuckMeterArrival() {
+    if (!arrivalPressRef.current) return;
+    arrivalPressRef.current = false;
+    setOpeningMeter(false);
   }
 
   function closeLuckyReveal() {
@@ -505,6 +527,7 @@ export default function HomePage({ slots }) {
               href="/lucky-meter"
               onPointerDown={beginLuckMeterArrival}
               onClick={beginLuckMeterArrival}
+              onPointerCancel={cancelLuckMeterArrival}
               data-opening={openingMeter ? 'true' : undefined}
               aria-busy={openingMeter ? true : undefined}
               className="gold-3d-btn relative group inline-flex items-center justify-center px-6 py-3 rounded-full bg-linear-to-b from-yellow-400 to-amber-600 text-slate-900 font-bold transition-all duration-300 shadow-[0_4px_10px_rgba(0,0,0,0.3),inset_0_2px_2px_rgba(255,255,255,0.5)] hover:shadow-[0_6px_20px_rgba(251,191,36,0.6),inset_0_2px_2px_rgba(255,255,255,0.6)] hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"

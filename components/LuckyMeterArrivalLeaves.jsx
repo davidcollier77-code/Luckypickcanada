@@ -295,7 +295,7 @@ export default function LuckyMeterArrivalLeaves({ onCleared, onBreeze }) {
     };
 
     const frame = (stamp) => {
-      if (stopped) return;
+      if (stopped || cleared) return;
       const now = Number.isFinite(stamp) ? stamp : performance.now();
       elapsed = Math.max(0, now - startedAt);
       drawScene(context, leaves, elapsed, size.width, size.height);
@@ -347,7 +347,9 @@ export default function LuckyMeterArrivalLeaves({ onCleared, onBreeze }) {
     const liftTimer = window.setTimeout(liftArrival, ARRIVAL_TIMING.restMs);
 
     const stopVisibility = onVisibilityChange((visible) => {
-      if (stopped) return;
+      // Completion already cancelled the loop; a later visibility change must
+      // not restart it against the detached canvas.
+      if (stopped || cleared) return;
       if (visible) {
         // Resume from where the introduction stopped rather than jumping to
         // the end because the tab was hidden. The shared loop restarts on the

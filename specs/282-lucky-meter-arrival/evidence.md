@@ -119,3 +119,23 @@ unaffected.
   embed/referrer evidence, the compact redesign should be its own task.
 - PR-triggered checks (full Vitest, Visual QA, CodeQL, OpenNext) run in GitHub Actions after creation
   and are not claimed here.
+
+## Post-submission review follow-up
+
+Five inline findings were reported by the PR reviewers. Each was reproduced against the code before
+it was changed; none was accepted on the reviewer's word alone.
+
+| Finding | Verdict | Change |
+| --- | --- | --- |
+| `unlockAudioContext` cached a resolved `true` forever, so a context the browser suspended again was never resumed | Confirmed | No attempt is cached; simultaneous presses still share one in-flight attempt, and each later press re-reads `Howler.ctx.state` and resumes when needed. |
+| The helper resolved `false` when Howler had not created its context yet, losing a press that wins the race against the first `Howl` | Confirmed — Howler 2.2.4 creates `Howler.ctx` in `setupAudioContext()`, reached from `Howl`, `Howler.volume()` and `Howler.mute()` | A missing context is set up inside the same gesture through Howler's public `Howler.volume()` getter, then resumed. |
+| `beginLuckMeterArrival` ran for both `pointerdown` and `click`, flushing twice per mouse press | Confirmed | A press ref acknowledges once; the handler stays on both events so keyboard activation still acknowledges. |
+| A modified or secondary press (Ctrl/Cmd-click, middle button) left the CTA pressed and `aria-busy` on a page that never navigated | Confirmed | Modified and secondary activations return before any state change, and `pointercancel` releases the pressed state. |
+| After completion, hiding and showing the tab restarted the frame loop against the detached canvas | Confirmed | The frame and visibility guards also check `cleared`; pause and resume during the introduction are unchanged. |
+
+The changed-code advisory about the `howler` module mock in `__tests__/arrival-breeze-audio.test.js`
+was also addressed: the file now calls `vi.doUnmock('howler')` in `afterAll`.
+
+Post-fix verification: full Vitest **142 files / 1,768 tests passed**, `tsc --noEmit` exit 0,
+production build succeeded, `.next` + `public` = **474,486,821 bytes (452.51 MiB)**, and the entry
+spec passed 3/3 on desktop, 390 px and 412 px.
