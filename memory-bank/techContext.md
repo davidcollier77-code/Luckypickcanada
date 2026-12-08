@@ -54,6 +54,26 @@
   time and keeps its timer-owned completion, but commits React state only when
   the resolved cadence is due at the vsync-aligned rAF timestamp. This reduces
   React updates without changing the reveal's authored timing.
+- The cosmic celebration uses the same rule through the pure
+  `app/lib/lucky-meter/celebration-cadence.js`. Its raw callback remains the
+  timebase for refresh measurement, elapsed time, spawning, cues and the local
+  42/18 fps governor; simulation, buffer preparation, surface clears and WebGL
+  drawing happen only on due frames and receive the accumulated paint delta
+  (clamped to 64 ms). Painted frames record the resolved cadence as their
+  monitor target. Completion forces one final paint before cleanup.
+- `app/lib/lucky-meter/engine-diagnostics.js` is the small, non-sensitive
+  engine diagnostic store consumed by the opt-in evidence panel; it is updated
+  at lifecycle and quality boundaries plus three counters per painted frame,
+  never per callback. Each engine run owns a token from `beginEngineDiagnostics`,
+  so a superseded overlapping engine cannot overwrite the active run, and
+  `endEngineDiagnostics` preserves a completed or context-lost run through
+  teardown instead of clearing it. The panel reads it and the existing
+  plan/monitor state at most every 1,200 ms while visible, and normal visits
+  render nothing.
+- The `DailyResonance` reveal keeps its elapsed read, due decision, completion
+  check and lifecycle on every callback, but colour-spin, percentage,
+  drain/pour/transfer and choreography calculations now run only in the due
+  branch, immediately before the React commit.
 - No density, tier, MSAA, material, light, geometry, particle, colour or artwork
   changed. 2x remains the first resolution fallback and 1.6x the lower fallback.
 

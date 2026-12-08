@@ -1,0 +1,21 @@
+# Spec 283 tasks
+
+- [x] T001 Confirm the base, branch and worktree; re-read `AGENTS.md`, `PR_SUBMISSION.md`, the constitution, the adaptive plan, the frame-cadence contract, the cosmic engine and the reveal loop.
+- [x] T002 Add the pure celebration paint gate with accumulated paint delta, 64 ms clamp and visibility reset.
+- [x] T003 Gate the engine's particle simulation, buffer preparation, surface clears and WebGL drawing to due frames while keeping the raw callback as the timebase for refresh, spawning, cues, elapsed time, visibility and the local 42/18 governor.
+- [x] T004 Report painted frames through `recordFrameSample` with the resolved cadence as the target and collect non-sensitive engine diagnostics.
+- [x] T005 Add the opt-in `?luckyMeterEvidence=1` panel that reuses the adaptive plan, monitor and engine state, refreshes only while visible and cleans up.
+- [x] T006 Mount the evidence panel on the real Lucky Meter route without affecting normal visits.
+- [x] T007 Move the reveal's colour-spin, percentage, drain/pour/transfer and choreography calculations inside the due-frame branch while keeping elapsed time, the due decision and completion on every callback.
+- [x] T008 Add deterministic cadence, paint-delta, completion and monitor-target tests.
+- [x] T009 Add a fake-WebGL engine harness proving painted-only recording, governor independence, completion and resume.
+- [x] T010 Add reveal gate tests for skipped/run calculations and completion between paints.
+- [x] T011 Add evidence-panel tests for gating, honest states, polling and cleanup.
+- [x] T012 Add the Playwright evidence spec and update the impact map and shard plan for the new coverage.
+- [x] T013 Run the focused Vitest suites and `tsc --noEmit`; fix in-scope failures.
+- [x] T014 Run the full Vitest suite, the production build and the `.next` + `public` size measurement.
+- [x] T015 Run the Playwright evidence spec at desktop, 390 px and 412 px plus the 360 px check.
+- [x] T016 Run `./freebuff-verify.sh --pre-submit`; record exact results.
+- [x] T017 Update the Memory Bank and write `evidence.md`.
+- [x] T018 Review the complete diff against scope, preservation, Spec Kit and QA checker requirements.
+- [x] T019 Open one regular, non-draft PR against `main`, leave it unmerged, and hand off the verification report.

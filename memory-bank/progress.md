@@ -2,6 +2,37 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-08 — The celebration and reveal share the frame gate (Spec 283)
+
+- The cosmic celebration now paints the adaptive plan's resolved cadence instead of every display
+  callback. A pure `celebration-cadence` gate owns the due decision and the accumulated paint delta,
+  so particle simulation, buffer preparation, surface clears and WebGL drawing are skipped on
+  non-due callbacks while the raw callback still drives refresh measurement, elapsed time, spawning,
+  cues and the local 42/18 fps governor. The celebration remains exactly 12,000 ms and keeps its
+  final fade, tiers, particle counts, effects, cues, reduced motion, visibility handling and cleanup.
+- Painted frames report their emitted cadence as the monitor target, so the `cosmic-engine` source is
+  evaluated against what it actually drew. The engine publishes non-sensitive lifecycle, quality,
+  surface and painted-frame facts to a small diagnostic store.
+- An opt-in `?luckyMeterEvidence=1` panel on the real `/lucky-meter` route shows the plan, refresh,
+  resolved cadence, monitor source, engine quality/surface state and painted cadence. Normal visits
+  render nothing; the panel refreshes only while visible and names missing values instead of
+  reporting zeros or health.
+- `DailyResonance` keeps elapsed time, completion and lifecycle on every callback but computes colour
+  spin, percentage, drain/pour/transfer and choreography only in its due branch, so React commits are
+  not wasted on skipped callbacks.
+- Verified on the merged `main`: 1,797 Vitest tests, TypeScript, the pre-submission gate, a 407.13 MiB
+  clean production build, 12/12 evidence Playwright checks at desktop/390/412/360 px, 9/9 reveal
+  selection checks and the two reveal-critical cinematic desktop checks. PR opened at handoff,
+  unmerged. No physical phone GPU or thermal measurement was taken.
+
+## 2026-12-08 — Lucky Meter arrival, breeze and entry (Spec 282)
+
+- Reworked the Lucky Meter introduction into a settled pile, a calm hold, one soft breeze and a quiet
+  beat before Start; retimed the storyboard and removed the assembly phase.
+- Gated the arrival canvas to the shared Spec 281 frame loop, added the breeze soundscape through the
+  existing audio set, and unlocked the shared audio context from the home-page press.
+- Documented the no-change widget decision and removed two obsolete tracked patch artifacts.
+
 ## 2026-12-07 — The shared frame loop paints an even cadence (Spec 281)
 
 - The 60 FPS path no longer uses a zero interval. `app/lib/frame-cadence.js` resolves the plan's
@@ -374,14 +405,6 @@ This file records durable project milestones and decisions, not a chronological 
 
 - Completed the repository security audit and monitoring foundation.
 - Added device capability and observational frame monitoring so rendering quality can adapt to actual browser capabilities.
-
-## 2026-12-08 — Lucky Meter arrival, breeze and entry (Spec 282)
-
-- Reworked the Lucky Meter introduction into a settled pile, a calm hold, one soft breeze and a quiet
-  beat before Start; retimed the storyboard and removed the assembly phase.
-- Gated the arrival canvas to the shared Spec 281 frame loop, added the breeze soundscape through the
-  existing audio set, and unlocked the shared audio context from the home-page press.
-- Documented the no-change widget decision and removed two obsolete tracked patch artifacts.
 
 ## 2026-11-20 to 2026-11-21 — Dimensional vessel and approved build
 

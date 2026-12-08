@@ -24,6 +24,7 @@
     {
       "match": [
         "app/lucky-meter/**",
+        "app/lucky-meter-client/**",
         "app/lib/lucky-meter/**",
         "components/lucky-meter/**",
         "components/lucky-meter*",
@@ -35,9 +36,14 @@
         "lucky-meter-arrival-entry.spec.ts",
         "lucky-meter-daily-resonance.spec.ts",
         "lucky-meter-daily-resonance-resume.spec.ts",
+        "lucky-meter-evidence.spec.ts",
         "lucky-meter-responsive-composition.spec.ts",
         "lucky-reveal-selection.spec.ts"
       ]
+    },
+    {
+      "match": ["components/LuckyMeterEvidence*"],
+      "specs": ["lucky-meter-evidence.spec.ts"]
     },
     {
       "match": ["components/LuckyMeterSkyWriting*", "components/DailyResonance*"],

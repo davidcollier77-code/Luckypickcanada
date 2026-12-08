@@ -501,7 +501,12 @@ describe('monitor preservation guards', () => {
     expect(adaptiveSource).toContain(
       'recordFrameSample(stamp, FRAME_SOURCES.SHARED, cadence.fps)',
     );
-    expect(engineSource).toContain('recordFrameSample(timestamp, FRAME_SOURCES.COSMIC)');
+    // The celebration reports the cadence it deliberately painted, not the raw
+    // display callback stream it uses as a timebase.
+    expect(engineSource).toContain(
+      'recordFrameSample(timestamp, FRAME_SOURCES.COSMIC, paint.cadence.fps)',
+    );
+    expect(engineSource).toContain('if (!paint.due)');
     expect(monitorSource).not.toMatch(/requestAnimationFrame|setInterval|setTimeout|addEventListener/);
   });
 

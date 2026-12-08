@@ -879,55 +879,60 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         const stamp = Number.isFinite(timestamp) ? timestamp : performance.now();
         const elapsedMs = performance.now() - startedAt;
 
-        const leafExit = clampUnit(
-          (elapsedMs - STORYBOARD_TIMING.anticipationMs) / STORYBOARD_TIMING.leafExitMs,
-        );
-        const wheelElapsed = Math.max(
-          0,
-          Math.min(STORYBOARD_TIMING.wheelMs, elapsedMs - PERCENTAGE_START_MS),
-        );
-        const wheel = sampleColourSpin(
-          wheelElapsed,
-          spin,
-          next.colour.id,
-          STORYBOARD_TIMING.wheelMs,
-          activePalette,
-        );
-        const wheelAngle = elapsedMs >= WHEEL_END_MS ? spin.endRotation : wheel.rotation;
-        const percentageElapsed = Math.max(
-          0,
-          Math.min(STORYBOARD_TIMING.percentageMs, elapsedMs - PERCENTAGE_START_MS),
-        );
-        const percentage = !generationPaintedRef.current
-          ? 0
-          : elapsedMs >= PERCENTAGE_END_MS
-            ? next.percentage
-            : sampleGenerationPercentage(
-                percentageElapsed,
-                STORYBOARD_TIMING.percentageMs,
-                next.percentage,
-              );
-        const drain = clampUnit(
-          (elapsedMs - PERCENTAGE_END_MS) / Math.max(1, STORYBOARD_TIMING.pourMs),
-        );
-        const pour =
-          elapsedMs < PERCENTAGE_END_MS || elapsedMs > POUR_END_MS
-            ? 0
-            : clampUnit(Math.min(1, drain < 0.14 ? drain / 0.14 : (1 - drain) / 0.14));
-        const transfer = clampUnit(
-          (elapsedMs - NUMBER_PAUSE_END_MS) / Math.max(1, STORYBOARD_TIMING.transferMs),
-        );
-
-        // The storyboard samples elapsed time every callback, but committing
-        // those values to React at the display rate is unnecessary when the
-        // scene paints at the resolved cadence. Gate only the state commit; the
-        // completion check below still runs on every callback.
+        // The storyboard samples elapsed time every callback, but the colour
+        // spin, percentage sampling, drain/pour/transfer derivation and
+        // choreography are only needed when a new visual state will actually be
+        // committed. They run inside the due-frame branch so a high-refresh
+        // callback stream never repeats that math for a frame it skips. The
+        // elapsed-time read, the due decision and the completion check below
+        // still run on every callback, and the first callback is due because
+        // `lastMotionPaintRef` starts at -Infinity.
         const cadence = resolveFrameCadence(
           getAdaptivePlan().frameRate,
           getDisplayRefreshRate(),
         );
         if (isFrameDue(lastMotionPaintRef.current, stamp, cadence.fps)) {
           lastMotionPaintRef.current = stamp;
+
+          const leafExit = clampUnit(
+            (elapsedMs - STORYBOARD_TIMING.anticipationMs) / STORYBOARD_TIMING.leafExitMs,
+          );
+          const wheelElapsed = Math.max(
+            0,
+            Math.min(STORYBOARD_TIMING.wheelMs, elapsedMs - PERCENTAGE_START_MS),
+          );
+          const wheel = sampleColourSpin(
+            wheelElapsed,
+            spin,
+            next.colour.id,
+            STORYBOARD_TIMING.wheelMs,
+            activePalette,
+          );
+          const wheelAngle = elapsedMs >= WHEEL_END_MS ? spin.endRotation : wheel.rotation;
+          const percentageElapsed = Math.max(
+            0,
+            Math.min(STORYBOARD_TIMING.percentageMs, elapsedMs - PERCENTAGE_START_MS),
+          );
+          const percentage = !generationPaintedRef.current
+            ? 0
+            : elapsedMs >= PERCENTAGE_END_MS
+              ? next.percentage
+              : sampleGenerationPercentage(
+                  percentageElapsed,
+                  STORYBOARD_TIMING.percentageMs,
+                  next.percentage,
+                );
+          const drain = clampUnit(
+            (elapsedMs - PERCENTAGE_END_MS) / Math.max(1, STORYBOARD_TIMING.pourMs),
+          );
+          const pour =
+            elapsedMs < PERCENTAGE_END_MS || elapsedMs > POUR_END_MS
+              ? 0
+              : clampUnit(Math.min(1, drain < 0.14 ? drain / 0.14 : (1 - drain) / 0.14));
+          const transfer = clampUnit(
+            (elapsedMs - NUMBER_PAUSE_END_MS) / Math.max(1, STORYBOARD_TIMING.transferMs),
+          );
+
           setMotion({
             wheelAngle,
             percentage,
