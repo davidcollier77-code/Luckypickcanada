@@ -153,9 +153,10 @@ elapsed-time calculations and completion timing unchanged.
 - Multiple shared loops receive the same timestamp in one `requestAnimationFrame` turn: duplicate
   timestamps must not enter the estimator as zero-length intervals.
 - A 30 Hz display: the integer-divisor rule paints 30 rather than trying to exceed the panel.
-- An uncommon rate such as 75, 100 or 240 Hz: the rule still selects the highest integer-divisor
+- An uncommon rate such as 75, 100, 180 or 240 Hz: the rule still selects the highest integer-divisor
   cadence at or below the target. A 75 Hz panel therefore paints 37.5 FPS and a 100 Hz panel 50 FPS;
-  the even cadence is deliberately preferred over a juddering 60 FPS.
+  the even cadence is deliberately preferred over a juddering 60 FPS. A steady 180 Hz panel stays
+  unsnapped and paints 60 FPS every third refresh.
 - Whole-millisecond timestamps turn a 60 Hz stream into repeating 16/17/17 ms intervals (62.5 Hz)
   and a 120 Hz stream into 8/9 ms intervals (125 Hz): both are the same panel and MUST resolve to the
   same cadence as clean timestamps.
@@ -182,9 +183,10 @@ elapsed-time calculations and completion timing unchanged.
   55 at 165 Hz for a 60 FPS target, and 30/30/30/28.8/27.5 for a constrained 30 FPS target.
 - **FR-004**: The refresh rate MUST be estimated from `requestAnimationFrame` timestamps, using a
   lower-percentile interval so dropped callbacks do not masquerade as a faster display, and MUST snap
-  to the nearest of 60, 90, 120, 144 or 165 Hz within 10%. The tolerance MUST absorb whole-millisecond
+  to the nearest of 60, 90, 120, 144 or 165 Hz within 8%. The tolerance MUST absorb whole-millisecond
   timestamp quantization (a 60 Hz stream measures 62.5 Hz) and ordinary rAF jitter; an uncommon rate
-  stays unsnapped.
+  stays unsnapped. The band MUST stay below the 9.09% distance from 165 to 180 Hz so a steady 180 Hz
+  panel keeps divisor 3 and 60 FPS.
 - **FR-005**: When no reliable estimate exists, the loop MUST use the nominal target and MUST NOT
   assume a 90 Hz display.
 - **FR-006**: The loop MUST supply the elapsed paint delta (clamped for interruptions) and the
@@ -249,7 +251,7 @@ elapsed-time calculations and completion timing unchanged.
 - The browser delivers `requestAnimationFrame` at or near the display refresh rate when it can keep
   up; the estimator verifies this rather than assuming 90 Hz.
 - The 1 ms tolerance in `isFrameDue` is the paint-skip rule; it is separate from the estimator's
-  10% common-rate snap band, which also covers timestamp quantization.
+  8% common-rate snap band, which also covers timestamp quantization and stays below the 165/180 Hz gap.
 - Uncommon 75 and 100 Hz panels accept 37.5/50 FPS rather than a non-integer cadence; the even
   integer-vsync cadence is the approved priority.
 - The constrained plan remains 30 FPS; no new 30/45/60 user setting is introduced.

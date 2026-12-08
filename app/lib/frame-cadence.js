@@ -20,9 +20,11 @@
  *     mean, identifies the panel rate so one stall does not look like a faster
  *     display.
  *   - Timestamp quantization and jitter are normal, so a measured rate snaps to
- *     the nearest common panel rate within 10%. Whole-millisecond timestamps
+ *     the nearest common panel rate within 8%. Whole-millisecond timestamps
  *     turn 60 Hz into a repeating 16/17/17 ms pattern (62.5 Hz) and 120 Hz into
- *     8/9 ms (125 Hz); both are the same panel, not a faster one.
+ *     8/9 ms (125 Hz); both are the same panel, not a faster one. The band stays
+ *     below the 9.09% distance from 165 to 180 Hz, so a 180 Hz panel keeps its
+ *     third-refresh 60 FPS cadence instead of being capped to 45.
  *   - The divisor carries a small stability margin, so an estimate a few percent
  *     above a divisor boundary cannot step up and halve the cadence. The margin
  *     can only lower a divisor, never raise one, and the emitted rate is capped
@@ -43,9 +45,11 @@ export const REFRESH_MIN_SAMPLES = 4;
 /**
  * A measured rate within this fraction of a common rate snaps to it. The band
  * is wide enough to absorb whole-millisecond timestamp quantization (~4%) and
- * normal rAF jitter without snapping an uncommon panel (75, 100 or 240 Hz).
+ * normal rAF jitter, but narrower than the 9.09% gap from 165 to 180 Hz, so an
+ * uncommon 180 Hz panel keeps divisor 3 and 60 FPS. 75, 100 and 240 Hz also
+ * stay unsnapped.
  */
-export const REFRESH_SNAP_RATIO = 0.1;
+export const REFRESH_SNAP_RATIO = 0.08;
 
 /**
  * Divisor boundary guard. A measured rate within this fraction above an integer
@@ -145,7 +149,7 @@ export function resolveFrameCadence(targetFps, refreshHz) {
  *
  * A low percentile is used deliberately: a dropped callback doubles or triples
  * one interval, but the shortest common interval still describes the panel. A
- * measured rate snaps to the nearest common panel rate within 10%, which
+ * measured rate snaps to the nearest common panel rate within 8%, which
  * includes whole-millisecond timestamp quantization and ordinary jitter; an
  * uncommon rate is returned rounded to one decimal so the divisor rule still
  * applies.

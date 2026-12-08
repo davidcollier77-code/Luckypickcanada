@@ -139,6 +139,7 @@ describe('frame cadence resolution', () => {
   it('keeps an uncommon integer refresh rate on the divisor rule', () => {
     expect(resolveFrameCadence(60, 75)).toMatchObject({ divisor: 2, fps: 37.5 });
     expect(resolveFrameCadence(60, 100)).toMatchObject({ divisor: 2, fps: 50 });
+    expect(resolveFrameCadence(60, 180)).toMatchObject({ divisor: 3, fps: 60 });
     expect(resolveFrameCadence(60, 240)).toMatchObject({ divisor: 4, fps: 60 });
   });
 
@@ -173,6 +174,13 @@ describe('refresh-rate estimation', () => {
 
   it('reports an uncommon panel rate without snapping it to a common one', () => {
     expect(estimateRefreshRate(Array.from({ length: 8 }, () => 1000 / 75))).toBe(75);
+  });
+
+  it('does not snap a steady 180 Hz stream to 165 Hz', () => {
+    // 180 is 9.09% above 165; the 8% band leaves it unsnapped and divisor 3
+    // still paints every third refresh at 60 FPS.
+    expect(estimateRefreshRate(Array.from({ length: 8 }, () => 1000 / 180))).toBe(180);
+    expect(resolveFrameCadence(60, 180)).toMatchObject({ divisor: 3, fps: 60 });
   });
 
   it('recognises whole-millisecond timestamp streams', () => {

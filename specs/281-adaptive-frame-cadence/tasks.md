@@ -16,6 +16,7 @@
 - [x] T014 Review the complete diff against the scope, protected-file, Spec Kit and QA checker requirements.
 - [x] T015 Open one regular, non-draft PR against `main`, leave it unmerged, and hand it off with the verification report.
 - [x] T016 Reproduce the reviewers' cadence findings against the shipped helpers: whole-millisecond timestamps resolved 60 Hz to 31.25 FPS and 120 Hz to 41.67 FPS, and jitter produced 39–756 cadence changes in 20 s.
-- [x] T017 Snap to the nearest common refresh rate within 10% and add the 6% divisor stability margin with a target cap; add whole-millisecond and jitter regression tests.
+- [x] T017 Snap to the nearest common refresh rate within 8% (below the 165/180 Hz gap) and add the 6% divisor stability margin with a target cap; add whole-millisecond, 180 Hz and jitter regression tests.
 - [x] T018 Gate the reveal's React commit on the rAF timestamp while keeping the elapsed-time values and completion unchanged.
 - [x] T019 Update the spec, plan, architecture contract, graphics README, evidence and Memory Bank; rerun the focused, full, TypeScript, pre-submission and production-build checks.
+- [x] T020 Address the 180 Hz follow-up: narrow the snap to 8%, add the 180 Hz regression and record it.

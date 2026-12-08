@@ -361,9 +361,10 @@ paints 30/30/30/28.8/27.5. An uncommon 75 or 100 Hz panel resolves to 37.5 or 50
 the even cadence is deliberate. The 60 fps path no longer uses a zero interval. The
 refresh rate is estimated from rAF timestamp deltas with a lower-quartile interval,
 so a dropped callback does not look like a faster panel, and snaps to the nearest
-common rate within 10%, which absorbs whole-millisecond timestamp quantization
-(60 Hz measures as 62.5 Hz) and ordinary jitter; fewer than four samples uses the
-nominal target. The loop passes the paint timestamp and a
+common rate within 8%, which absorbs whole-millisecond timestamp quantization
+(60 Hz measures as 62.5 Hz) and ordinary jitter while leaving a steady 180 Hz
+stream unsnapped at divisor 3 / 60 fps; fewer than four samples uses the nominal
+target. The loop passes the paint timestamp and a
 `{ delta, fps, refreshRate, divisor }` descriptor to the draw callback. The five
 per-frame Canvas 2D surfaces scale their increments by `frameStepScale(delta)`,
 preserving their authored 60 fps speed at 45/48/55 fps. The monitor records the emitted cadence per source, and the

@@ -19,7 +19,8 @@ artwork are unchanged. 2× remains the first fallback only.
 - `app/lib/frame-cadence.js` is a pure module: `resolveFrameCadence` uses
   `divisor = max(1, ceil((refresh / target) × (1 − 0.06)))` and caps the emitted rate at the target,
   `estimateRefreshRate` uses a lower-quartile rAF interval and snaps to the nearest of
-  60/90/120/144/165 within 10% (covering whole-millisecond quantization and jitter),
+  60/90/120/144/165 within 8% (covering whole-millisecond quantization and jitter, and staying
+  below the 165/180 Hz gap so 180 Hz keeps 60 FPS),
   `observeRefreshTimestamp` owns the one shared rolling estimator, `isFrameDue` is the common skip
   rule and `frameStepScale` converts a paint delta into a 60 FPS-relative step.
 - `createAdaptiveFrameLoop` resolves the live cadence on every callback, skips early callbacks, passes
@@ -42,13 +43,15 @@ artwork are unchanged. 2× remains the first fallback only.
 - Advisory review repair (Pullfrog P1 + HeyDeer medium): whole-millisecond 60 Hz previously resolved
   to 62.5 Hz / 31.25 FPS and 120 Hz to 125 Hz / 41.67 FPS; both now resolve to 60 FPS. The 20 s
   jitter runs drop from 39–756 cadence changes to 0–4. The reveal gate now uses the rAF timestamp.
-- Focused cadence, adaptive-loop and monitor suites: **3 files / 128 tests** passed.
-- Full Vitest: **139 files / 1,745 tests** passed in 47.26 s, including the reveal suites.
+- HeyDeer follow-up: the 10% band snapped a steady 180 Hz stream to 165 Hz and painted 45 FPS; the
+  band is now 8%, so 180 Hz stays at divisor 3 / 60 FPS while 60–165 Hz are unchanged.
+- Focused cadence, adaptive-loop and monitor suites: **3 files / 129 tests** passed.
+- Full Vitest: **139 files / 1,746 tests** passed in 47.95 s, including the reveal suites.
 - TypeScript `--noEmit`: exit 0.
 - `./freebuff-verify.sh --pre-submit`: passed; the Spec Kit artifacts and Python checker suites were
   verified. One pre-existing advisory `it.only` warning in `__tests__/hero.test.js` remains; that file
   is not in this diff.
-- Clean production build: **406.30 MiB (426,032,519 bytes)** for `.next` + `public`, below 495 MiB.
+- Clean production build: **406.30 MiB (426,038,448 bytes)** for `.next` + `public`, below 495 MiB.
 - Deterministic 2 s counts: 90 Hz 91 paints vs 181 callbacks (45 FPS); 144 Hz 97 vs 289 (48 FPS);
   165 Hz 111 vs 331 (55 FPS); 60/120 Hz 121 vs 121/241 (60 FPS).
 

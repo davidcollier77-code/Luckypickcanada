@@ -36,12 +36,13 @@
   165 Hz; a 30 fps plan paints 30/30/30/28.8/27.5. The shared loop no longer uses
   a zero interval at 60 fps.
 - The estimator uses a lower-quartile rAF interval so dropped callbacks do not
-  look like a faster panel, snaps to the nearest common rate within 10% (covering
+  look like a faster panel, snaps to the nearest common rate within 8% (covering
   whole-millisecond quantization: 60 Hz measures 62.5 Hz, 120 Hz measures 125 Hz,
   and ordinary jitter), ignores same-turn duplicate timestamps from sibling loops,
   resets after a 250 ms gap and uses the nominal target until four valid samples
-  exist. The refresh rate is measured, never assumed. 75/100 Hz stay unsnapped and
-  deliberately paint 37.5/50 fps.
+  exist. The refresh rate is measured, never assumed. The band stays below the
+  9.09% gap from 165 to 180 Hz: a steady 180 Hz stream stays unsnapped at divisor
+  3 / 60 fps, while 75/100 Hz deliberately paint 37.5/50 fps.
 - `createAdaptiveFrameLoop` passes `(delta, fps, refreshRate, divisor)` to the
   draw callback. Starfield, TwinklingStars, ShootingStars, Aurora and the
   homepage canvas multiply per-frame increments by `frameStepScale(delta)`, so

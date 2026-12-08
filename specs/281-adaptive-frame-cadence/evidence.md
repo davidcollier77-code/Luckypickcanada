@@ -19,9 +19,14 @@ shipped code before changing anything.
   chose divisor 2 (**31.25 FPS**); a 120 Hz stream measured 125 Hz and chose divisor 3 (**41.67 FPS**).
   A deterministic 20 s jitter run produced 39 cadence changes at 60 Hz (±0.9 ms), 109 at 120 Hz
   (±0.45 ms), 529 at 144 Hz (±0.5 ms) and 756 at 165 Hz (±0.5 ms). Fixed by snapping to the nearest
-  common rate within 10% and adding a 6% divisor margin with a target cap. The five quantized streams
+  common rate within 8% and adding a 6% divisor margin with a target cap. The five quantized streams
   now resolve 60/45/60/48/55 FPS with divisors 1/2/2/3/3, and the same jitter runs produce 0/0/4/1
-  changes (90 Hz ±0.6 ms: 1) with averages of 59.7/44.7/60.0/47.6/54.5 FPS.
+  changes (90 Hz ±0.6 ms: 1) with averages of 59.7/44.7/60.0/47.6/54.5 FPS. A steady 180 Hz stream
+  stays unsnapped and paints every third refresh at 60 FPS.
+- **HeyDeer follow-up on the repair — a steady 180 Hz stream snapped to 165 Hz.** Valid and fixed:
+  180 is 9.09% above 165, so the 10% repair band reported 165 and the gate painted every fourth
+  callback (45 FPS). The band is now 8%, which preserves the 4.17% quantization correction, keeps every
+  60–165 Hz result, and leaves 180 unsnapped at divisor 3 / 60 FPS.
 - **HeyDeer medium — the reveal commit gate sampled `performance.now()` at callback start.** Valid.
   The gate now compares the vsync-aligned rAF timestamp; `elapsedMs`, the storyboard values and the
   completion check still use the existing elapsed clock.
@@ -77,6 +82,7 @@ depends on the scene, browser and device and remains unmeasured.
 - an uncommon 75 Hz rate not being snapped to a common rate;
 - whole-millisecond timestamp streams for 60/90/120/144/165 Hz resolving to the same cadence as
   clean streams;
+- a steady 180 Hz stream staying unsnapped at divisor 3 / 60 FPS instead of snapping to 165 Hz;
 - a 20-second deterministic jitter run for 60/90/120/144/165 Hz asserting one divisor, no cadence
   churn and an average within 2.5 FPS of the target;
 - same-turn duplicate timestamps from sibling loops being ignored;
@@ -116,13 +122,13 @@ hand-offs, and the reduced-motion path never starts this storyboard.
 | Command | Result |
 | --- | --- |
 | `corepack pnpm install --frozen-lockfile` | **PASS**, 456 packages, no lockfile change; Node 24 vs 26 engine warning |
-| `corepack pnpm exec vitest run __tests__/frame-cadence.test.js __tests__/adaptive-performance.test.js __tests__/performance-monitor.test.js` | **PASS**, 3 files / 128 tests |
+| `corepack pnpm exec vitest run __tests__/frame-cadence.test.js __tests__/adaptive-performance.test.js __tests__/performance-monitor.test.js` | **PASS**, 3 files / 129 tests |
 | `corepack pnpm exec vitest run` (five reveal suites) | **PASS** (covered by the full suite below; not separately rerun after the review repair) |
-| `corepack pnpm exec vitest run` (full suite) | **PASS**, 139 files / 1,745 tests, 47.26 s |
+| `corepack pnpm exec vitest run` (full suite) | **PASS**, 139 files / 1,746 tests, 47.95 s |
 | `corepack pnpm exec tsc --noEmit` | **PASS**, exit 0 |
 | `./freebuff-verify.sh --pre-submit` | **PASS**, Spec Kit artifacts verified, 435 Python checker tests passed |
 | `corepack pnpm build` | **PASS**, Next.js 16.4.6 webpack build, 21 static pages |
-| `.next` + `public` byte sum | **406.30 MiB (426,032,519 bytes)**, strictly below 495 MiB |
+| `.next` + `public` byte sum | **406.30 MiB (426,038,448 bytes)**, strictly below 495 MiB |
 | `git diff --check` | **PASS**, no whitespace errors |
 
 The pre-submission changed-code review printed one advisory, confirmed warning at

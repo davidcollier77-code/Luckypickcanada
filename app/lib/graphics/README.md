@@ -110,9 +110,10 @@ so a component never branches on the technology:
 Frames come from `createAdaptiveFrameLoop`, so a hidden tab stops, a constrained
 device steps down, and a 60 fps plan paints an even integer-vsync cadence of the
 measured refresh (45 fps on 90 Hz, 48 on 144 Hz, 55 on 165 Hz; 60 on 60 and
-120 Hz). The refresh estimate snaps to those common rates within 10%, so
-whole-millisecond timestamps and ordinary jitter cannot halve the cadence, and the
-divisor carries a small stability margin. The loop supplies the elapsed `delta`
+120 Hz). The refresh estimate snaps to those common rates within 8%, so
+whole-millisecond timestamps and ordinary jitter cannot halve the cadence, and a
+steady 180 Hz panel keeps its third-refresh 60 fps instead of snapping to 165 Hz.
+The divisor also carries a small stability margin. The loop supplies the elapsed `delta`
 and the emitted `fps`/`refreshRate`/`divisor`; per-frame Canvas 2D consumers
 scale with `frameStepScale(delta)` so their authored speed is unchanged.
 Reduced motion paints one composed frame. Context loss stops the surface and

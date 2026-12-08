@@ -22,11 +22,13 @@ This file records durable project milestones and decisions, not a chronological 
 - Advisory review repair: whole-millisecond timestamps are the normal browser case, and the first
   estimator snapped only within 4%, so a 60 Hz stream measured 62.5 Hz and painted 31.25 FPS while a
   120 Hz stream measured 125 Hz and painted 41.67 FPS. Snapping is now the nearest common rate within
-  10%, and the divisor has a 6% stability margin capped at the target. The same deterministic jitter
-  runs drop from 39–756 cadence changes in 20 s to 0–4. The reveal commit gate now uses the rAF
-  timestamp rather than a performance.now() sample.
+  8%, and the divisor has a 6% stability margin capped at the target. The band stays below the
+  9.09% gap from 165 to 180 Hz, so a steady 180 Hz stream keeps divisor 3 / 60 FPS instead of
+  snapping to 165 Hz and painting 45. The same deterministic jitter runs drop from 39–756 cadence
+  changes in 20 s to 0–4. The reveal commit gate now uses the rAF timestamp rather than a
+  performance.now() sample.
 - Deterministic counts: 90 Hz goes from 181 to 91 paints in 2 s, 144 Hz from 289 to 97 and 165 Hz
-  from 331 to 111; 60/120 Hz remain 60 FPS. Focused 128 tests, the full 1,745-test suite, TypeScript,
+  from 331 to 111; 60/120 Hz remain 60 FPS. Focused 129 tests, the full 1,746-test suite, TypeScript,
   the pre-submission gate and a 406.30 MiB clean production build pass. PR #2137 is open and
   unmerged. No phone frame-time, GPU or thermal measurement was taken.
 

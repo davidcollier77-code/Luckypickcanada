@@ -92,9 +92,10 @@ No `research.md` is needed.
   returns the nominal target.
 - `estimateRefreshRate(deltas)` — ignores deltas outside 2–50 ms, sorts, takes the 25th percentile so
   dropped callbacks do not look like a faster panel, converts to Hz, and snaps to the nearest of 60,
-  90, 120, 144 or 165 within 10%. The band covers whole-millisecond timestamp quantization (16 ms →
-  62.5 Hz, 8 ms → 125 Hz) and ordinary jitter while leaving 75/100 Hz unsnapped. Fewer than four
-  samples returns `null`.
+  90, 120, 144 or 165 within 8%. The band covers whole-millisecond timestamp quantization (16 ms →
+  62.5 Hz, 8 ms → 125 Hz) and ordinary jitter while leaving 75/100 Hz unsnapped; it is deliberately
+  below the 9.09% distance from 165 to 180 Hz, so a steady 180 Hz panel keeps divisor 3 and 60 FPS.
+  Fewer than four samples returns `null`.
 - `observeRefreshTimestamp(timestamp)` — a module-level rolling 24-sample estimator shared by every
   loop. Duplicate same-frame timestamps (within 1 ms) are ignored, a gap over 250 ms resets the
   window, and the estimate is recomputed from four or more samples.
