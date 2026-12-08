@@ -4,7 +4,7 @@
 
 **Branch**: `freebuff/8edb3450686b5132c9bc94cd-spec283`
 
-**Base**: `main` at `eb0deeb` (Spec 281 merged; Spec 282 remains a separate open PR)
+**Base**: `main` at `5f308b9` (Spec 282 and its documentation updates merged)
 
 **Delivery**: one regular, non-draft, unmerged pull request.
 
@@ -84,30 +84,30 @@ Existing tests updated only where the intended behaviour changed:
 
 - `__tests__/performance-monitor.test.js` now asserts the painted-frame call carries the resolved
   cadence target and that the engine has a due-frame early return.
-- `__tests__/playwright-smart-scheduling.test.js` discovers 20 committed specs instead of 19 and
-  includes the new evidence spec.
+- `__tests__/playwright-smart-scheduling.test.js` discovers all 21 committed specs, including the
+  new evidence spec and Spec 282's arrival-entry spec.
 
 ## Verification actually run
 
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Focused new suites | PASS | 29 tests across 4 files |
-| Full Vitest | PASS | 143 files / 1,775 tests in 78.27 s |
+| Full Vitest (merged `main`) | PASS | 146 files / 1,797 tests in 56.55 s |
 | `tsc --noEmit` | PASS | exit 0 |
 | Clean production build (`rm -rf .next && pnpm build`) | PASS | exit 0 |
-| `.next` + `public` size | PASS | 426,943,744 bytes = **407.17 MiB**, below 495 MiB |
-| Playwright evidence spec (production build) | PASS | 12/12 on desktop, 390 px and 412 px, including 360 px check, 1.3 m |
-| Playwright `lucky-reveal-selection.spec.ts` | PASS | included in the 18-test combined run |
+| `.next` + `public` size | PASS | 426,902,538 bytes = **407.13 MiB**, below 495 MiB |
+| Playwright evidence spec (production build) | PASS | 12/12 on desktop, 390 px and 412 px, including 360 px check |
+| Playwright `lucky-reveal-selection.spec.ts` | PASS | 9/9 in the 21-test combined run, 2.6 m |
 | Playwright reveal timing (desktop, focused) | PASS | "stops the wheel at 6.3 s…" 35.3 s |
-| Playwright celebration/dock (desktop, focused) | PASS | "clears the tier message before the celebration…" 1.0 m |
-| `./freebuff-verify.sh --pre-submit` | PASS | exit 0; 435 checker tests OK; one pre-existing `it.only` advisory in `__tests__/hero.test.js`, not in this diff |
+| Playwright celebration/dock (desktop, focused) | PASS | "clears the tier message before the celebration…" 56.2 s |
+| `./freebuff-verify.sh --pre-submit` | PASS | run on the merge commit; exit 0, one pre-existing `it.only` advisory in `__tests__/hero.test.js`, not in this diff |
 | Visual baselines | N/A | none changed or added |
 | Dependency manifests / lockfile | N/A | unchanged |
 
 The size measurement includes only a clean production build; `.next/cache` and `.next/dev` are dev
-artifacts and were removed before the measurement. The 407.17 MiB result is 0.87 MiB above the
-406.30 MiB recorded for `main` after Spec 281, consistent with the new component, modules and tests;
-it remains 87.83 MiB below the hard cap.
+artifacts and were removed before the measurement. The merged 407.13 MiB result includes Spec 282's
+arrival work and this task's new component, modules and tests; it remains 87.87 MiB below the hard
+cap.
 
 ## Not verified
 

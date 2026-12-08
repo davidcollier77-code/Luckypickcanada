@@ -1,7 +1,7 @@
 # Active Context — Celebration cadence, evidence view and reveal gate (Spec 283)
 
 **Updated:** 2026-12-08
-**Base:** `main` at `eb0deeb` (Spec 281 merged; Spec 282 is a separate open PR).
+**Base:** `main` at `5f308b9` (Spec 282 and its documentation updates merged).
 **Task branch:** `freebuff/8edb3450686b5132c9bc94cd-spec283`
 **Spec Kit feature:** `specs/283-lucky-meter-celebration-cadence`
 **PR:** one regular, non-draft, unmerged pull request opened at handoff.
@@ -21,7 +21,9 @@ Complete three Lucky Meter improvements as one coherent task:
 
 - `app/lib/lucky-meter/celebration-cadence.js` is a pure gate: `step({timestamp, deltaMs, planFps,
   refreshRate, force})` resolves the cadence with `resolveFrameCadence`, accumulates the painted delta
-  up to 64 ms, returns `{due, paintDeltaMs, cadence}`, and `reset()` starts a fresh interval.
+  up to 64 ms, returns `{due, paintDeltaMs, cadence}`, and `reset()` starts a fresh interval. A paused
+  cached plan (`frameRate 0`) resolves the constrained nominal 30 FPS fallback so a stale visibility
+  read cannot freeze the finite celebration.
 - `components/cosmic-event-engine.js` keeps the raw callback for `observeRefreshTimestamp`,
   `trackPerformance`, elapsed time, spawning, cues, the finale, the safety timer and visibility. A
   non-due callback returns before particle updates, buffer resets, surface clears and WebGL draws.
@@ -52,21 +54,23 @@ Complete three Lucky Meter improvements as one coherent task:
 - New `tests/visual/lucky-meter-evidence.spec.ts` (12 project-tests) covers the absent normal route,
   non-`1` values, content, compactness, legibility, pointer transparency and the 360 px check.
 - Updated only behaviour-coupled assertions: `performance-monitor.test.js` now expects the paint
-  cadence target and the due-frame return; `playwright-smart-scheduling.test.js` discovers 20 specs.
+  cadence target and the due-frame return; `playwright-smart-scheduling.test.js` discovers all 21
+  specs, including this task's evidence spec and Spec 282's arrival-entry spec.
 - Impact map and shard plan include the new spec (`lucky-meter-evidence.spec.ts: 147500` ms), with the
   two shards still within 1.1×.
 
 ## Verified
 
 - Focused new suites: **29 tests** across 4 files passed.
-- Full Vitest: **143 files / 1,775 tests** passed in 78.27 s.
+- Full Vitest on the merged `main`: **146 files / 1,797 tests** passed in 56.55 s.
 - TypeScript `--noEmit`: exit 0.
 - Clean production build (`rm -rf .next && pnpm build`): exit 0; `.next` + `public` =
-  **426,943,744 bytes / 407.17 MiB**, below 495 MiB.
-- Evidence Playwright spec against the production build: **12/12** passed in 1.3 m on desktop,
-  390 px and 412 px, including the 360 px assertion.
-- Reveal selection passed in the combined 18-test run; the two reveal-critical cinematic desktop
-  tests passed (wheel at 6.3 s / percentage at 11.3 s; celebration and dock).
+  **426,902,538 bytes / 407.13 MiB**, below 495 MiB.
+- Evidence Playwright spec against the production build: **12/12** passed on desktop, 390 px and
+  412 px, including the 360 px assertion; reveal selection passed 9/9 in the 21-test combined run
+  in 2.6 m.
+- The two reveal-critical cinematic desktop tests passed on the merged tree (wheel at 6.3 s /
+  percentage at 11.3 s; celebration and dock) in 1.6 m.
 - `./freebuff-verify.sh --pre-submit`: exit 0; 435 checker tests OK. The single advisory is the
   pre-existing `it.only` in `__tests__/hero.test.js`, which is not in this diff.
 
@@ -90,6 +94,8 @@ Complete three Lucky Meter improvements as one coherent task:
   unchanged. Resource readiness, palettes, results and unrelated routes are untouched.
 - No dependency, environment variable, secret, hosted resource, analytics or network reporting was
   added.
+- Spec 282's arrival, breeze, entry-press and audio work merged into `main`; its durable record is in
+  `progress.md` and `specs/282-lucky-meter-arrival/`.
 
 ## Next
 

@@ -20,10 +20,18 @@ This file records durable project milestones and decisions, not a chronological 
 - `DailyResonance` keeps elapsed time, completion and lifecycle on every callback but computes colour
   spin, percentage, drain/pour/transfer and choreography only in its due branch, so React commits are
   not wasted on skipped callbacks.
-- Verified: 1,775 Vitest tests, TypeScript, the pre-submission gate, a 407.17 MiB clean production
-  build, 12/12 evidence Playwright checks at desktop/390/412/360 px and the two reveal-critical
-  cinematic desktop checks. PR opened at handoff, unmerged. No physical phone GPU or thermal
-  measurement was taken.
+- Verified on the merged `main`: 1,797 Vitest tests, TypeScript, the pre-submission gate, a 407.13 MiB
+  clean production build, 12/12 evidence Playwright checks at desktop/390/412/360 px, 9/9 reveal
+  selection checks and the two reveal-critical cinematic desktop checks. PR opened at handoff,
+  unmerged. No physical phone GPU or thermal measurement was taken.
+
+## 2026-12-08 — Lucky Meter arrival, breeze and entry (Spec 282)
+
+- Reworked the Lucky Meter introduction into a settled pile, a calm hold, one soft breeze and a quiet
+  beat before Start; retimed the storyboard and removed the assembly phase.
+- Gated the arrival canvas to the shared Spec 281 frame loop, added the breeze soundscape through the
+  existing audio set, and unlocked the shared audio context from the home-page press.
+- Documented the no-change widget decision and removed two obsolete tracked patch artifacts.
 
 ## 2026-12-07 — The shared frame loop paints an even cadence (Spec 281)
 

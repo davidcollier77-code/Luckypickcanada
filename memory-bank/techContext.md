@@ -248,3 +248,15 @@
 - Retain capture scripts, useful JSON performance measurements and concise evidence summaries; do not keep repeated intermediate frames merely because a capture script generated them.
 - Accumulation is assessed whenever the Memory Bank or a Spec Kit evidence collection is touched, per the shared accumulation-awareness requirement being added to `AGENTS.md` in its dedicated governance pull request: measure image and binary counts, duplication, obsolete evidence and stale references, and clean up only what is demonstrably redundant.
 - Deleting a file from the current tree does not remove its older Git objects. Repository history size must be assessed separately from current-tree file size.
+
+## Lucky Meter arrival contract
+
+- The introduction is one storyboard sequence: settled pile, hold, one breeze with a lift spread,
+  quiet beat, Start. `app/lib/lucky-meter/arrival-leaves.js` derives its timeline from
+  `STORYBOARD_TIMING`; do not add a second timing source or a re-introduced assembly phase.
+- The arrival canvas draws through `createAdaptiveFrameLoop` and must keep elapsed-time motion,
+  visibility pause/resume, the reduced-motion still frame, completion timing and full cleanup.
+- The arrival breeze reuses an existing shipped recording and is the only pre-Start cue. It is eager
+  only when `allowSpeculativeAudio()` permits, is skipped under reduced motion, and relies on the
+  home-page press resuming the shared Howler context; a direct visit stays silent rather than fighting
+  the autoplay policy.

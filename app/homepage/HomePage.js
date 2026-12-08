@@ -2,7 +2,8 @@
 import "../../themes/default/homepage.css";
 
 
-import { playButtonClick } from '../lib/audio';
+import { flushSync } from 'react-dom';
+import { playButtonClick, unlockAudioContext } from '../lib/audio';
 import {
   getCanvas2DContext,
   getGraphicsProfile,
@@ -78,6 +79,12 @@ export default function HomePage({ slots }) {
   const [checkoutType, setCheckoutType] = useState(null);
   const [luckyReveal, setLuckyReveal] = useState(null);
   const [suggested, setSuggested] = useState(false);
+  // The Luck Generator press is acknowledged immediately, while the route's
+  // own chunks are still on the wire.
+  const [openingMeter, setOpeningMeter] = useState(false);
+  // One press acknowledges once: pointerdown and click both fire for the same
+  // mouse press, and a canceled press must release the pressed state.
+  const arrivalPressRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingTimeoutRef = useRef(null);
   const [suggestionError, setSuggestionError] = useState('');
@@ -449,6 +456,44 @@ export default function HomePage({ slots }) {
     setCheckoutType('tip');
   }
 
+  /**
+   * Acknowledges the Luck Generator press on the same frame and unlocks the
+   * shared audio context.
+   *
+   * The route change is a client navigation in the same document, so resuming
+   * the context inside this press lets the arrival breeze play once the meter
+   * is on screen. Nothing is played here, no navigation is intercepted and no
+   * delay is introduced: the pressed state only says the press was received
+   * while the route's chunks and render work finish.
+   */
+  function beginLuckMeterArrival(event) {
+    // A modified or secondary press opens the destination elsewhere or does
+    // nothing at all, so this page must not stay pressed.
+    if (
+      event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey
+      || (event?.type === 'pointerdown' && event.button !== 0)
+    ) {
+      return;
+    }
+    // pointerdown and click describe the same physical press; the first one
+    // acknowledges it and the second must not flush a second time.
+    if (arrivalPressRef.current) return;
+    arrivalPressRef.current = true;
+
+    // A client navigation can replace this page before the next frame, so the
+    // pressed state is committed synchronously inside the gesture. The
+    // navigation itself is untouched: nothing is delayed, intercepted or
+    // resolved early.
+    flushSync(() => setOpeningMeter(true));
+    void unlockAudioContext();
+  }
+
+  function cancelLuckMeterArrival() {
+    if (!arrivalPressRef.current) return;
+    arrivalPressRef.current = false;
+    setOpeningMeter(false);
+  }
+
   function closeLuckyReveal() {
     setLuckyReveal(null);
     const url = new URL(window.location.href);
@@ -478,7 +523,23 @@ export default function HomePage({ slots }) {
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">LUCK GENERATOR</h2>
           <p className="text-[15px] sm:text-base text-white/80 leading-relaxed mb-5">How's your luck looking today? Give the Luck Generator a try and discover your daily reading. Sit back and enjoy the show as your result comes to life with a little sparkle and Canadian inspiration!</p>
           <div className="flex flex-col items-center gap-2">
-            <IntentPrefetchLink href="/lucky-meter" className="gold-3d-btn relative group inline-flex items-center justify-center px-6 py-3 rounded-full bg-linear-to-b from-yellow-400 to-amber-600 text-slate-900 font-bold transition-all duration-300 shadow-[0_4px_10px_rgba(0,0,0,0.3),inset_0_2px_2px_rgba(255,255,255,0.5)] hover:shadow-[0_6px_20px_rgba(251,191,36,0.6),inset_0_2px_2px_rgba(255,255,255,0.6)] hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"><span className="gold-cta-emoji" aria-hidden="true">✨</span>Check Luck Generator <span aria-hidden="true">→</span></IntentPrefetchLink>
+            <IntentPrefetchLink
+              href="/lucky-meter"
+              onPointerDown={beginLuckMeterArrival}
+              onClick={beginLuckMeterArrival}
+              onPointerCancel={cancelLuckMeterArrival}
+              data-opening={openingMeter ? 'true' : undefined}
+              aria-busy={openingMeter ? true : undefined}
+              className="gold-3d-btn relative group inline-flex items-center justify-center px-6 py-3 rounded-full bg-linear-to-b from-yellow-400 to-amber-600 text-slate-900 font-bold transition-all duration-300 shadow-[0_4px_10px_rgba(0,0,0,0.3),inset_0_2px_2px_rgba(255,255,255,0.5)] hover:shadow-[0_6px_20px_rgba(251,191,36,0.6),inset_0_2px_2px_rgba(255,255,255,0.6)] hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+              // The gold CTA's own pressed rules own transform and box-shadow;
+              // dimming acknowledges the press without overriding them.
+              style={openingMeter ? { opacity: 0.82 } : undefined}
+            >
+              <span className="gold-cta-emoji" aria-hidden="true">✨</span>Check Luck Generator <span aria-hidden="true">→</span>
+            </IntentPrefetchLink>
+            <span className="sr-only" role="status" aria-live="polite">
+              {openingMeter ? 'Opening your Daily Resonance' : ''}
+            </span>
             {totalVisits !== null && (
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-200 text-[12px] font-medium tracking-wide">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
