@@ -38,10 +38,11 @@ import { FRAME_SOURCES, getAdaptivePlan, recordFrameSample } from '../app/lib/ad
 import { observeRefreshTimestamp } from '../app/lib/frame-cadence';
 import { createCelebrationCadence } from '../app/lib/lucky-meter/celebration-cadence';
 import {
+  beginEngineDiagnostics,
   completeEngineDiagnostics,
+  endEngineDiagnostics,
   publishEngineDiagnostics,
   publishEnginePaintedFrame,
-  resetEngineDiagnostics,
 } from '../app/lib/lucky-meter/engine-diagnostics';
 import {
   POINT_FRAGMENT_SHADER,
@@ -608,10 +609,12 @@ export function createCosmicEventEngine({
       canvasWidth: canvas.width,
       canvasHeight: canvas.height,
       pixelRatio,
-    });
+    }, diagnosticsToken);
   }
 
-  resetEngineDiagnostics('started');
+  // The newest engine owns the shared diagnostic store; an older overlapping
+  // run becomes read-only instead of overwriting this run's counters.
+  const diagnosticsToken = beginEngineDiagnostics();
   publishDiagnostics();
 
   function emitCue(cue) {
@@ -1998,7 +2001,7 @@ export function createCosmicEventEngine({
     // display callback stream. The engine's own cadence changes reset the
     // monitor's window instead of being classified as degradation.
     recordFrameSample(timestamp, FRAME_SOURCES.COSMIC, paint.cadence.fps);
-    publishEnginePaintedFrame(paint.cadence.fps, paint.paintDeltaMs);
+    publishEnginePaintedFrame(paint.cadence.fps, paint.paintDeltaMs, diagnosticsToken);
 
     if (completedNow) {
       finish();
@@ -2020,7 +2023,7 @@ export function createCosmicEventEngine({
     // The stage is over: stop lighting the page. The final quality, surface and
     // painted-frame facts stay available to the evidence panel.
     clearSceneLights();
-    completeEngineDiagnostics();
+    completeEngineDiagnostics(diagnosticsToken);
     if (doneHandler) doneHandler();
   }
 
@@ -2087,7 +2090,9 @@ export function createCosmicEventEngine({
     destroyed = true;
     if (animationFrame) window.cancelAnimationFrame(animationFrame);
     animationFrame = 0;
-    resetEngineDiagnostics('destroyed');
+    // A finished or context-lost run stays inspectable in the evidence panel;
+    // an unfinished teardown clears the record for the next run.
+    endEngineDiagnostics(diagnosticsToken, { preserve: completed || contextLost });
     window.removeEventListener('resize', handleResize);
     window.removeEventListener('orientationchange', handleResize);
     stopVisibilityListener();

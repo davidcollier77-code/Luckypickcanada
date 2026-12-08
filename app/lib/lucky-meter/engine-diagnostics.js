@@ -10,6 +10,11 @@
  * The engine updates the store only when something changes (start, quality
  * step, resize, context loss, finish, destroy) plus three counters per painted
  * frame, so normal visits pay no per-frame allocation.
+ *
+ * One engine owns a run at a time. A run token makes a superseded engine
+ * read-only: if a second stage mounts before the first is torn down, the newest
+ * run keeps the store instead of both engines silently overwriting each other's
+ * painted-frame counters.
  */
 
 const EMPTY_STATE = Object.freeze({
@@ -33,14 +38,46 @@ const EMPTY_STATE = Object.freeze({
 });
 
 let state = { ...EMPTY_STATE };
+let runToken = 0;
+let activeEngines = 0;
+
+/**
+ * Starts one engine's diagnostic run and returns the token that owns the store.
+ *
+ * The newest run always wins: starting a second engine resets the visible
+ * record and invalidates the older run's token. Current-engine lifecycles are
+ * sequential, so this only matters for a future overlapping or multi-stage
+ * mount, but the guard keeps that case observable instead of corrupting both
+ * runs' counters.
+ *
+ * @returns {number} This run's ownership token.
+ */
+export function beginEngineDiagnostics() {
+  activeEngines += 1;
+  runToken += 1;
+  state = { ...EMPTY_STATE, lastResetReason: 'started' };
+  return runToken;
+}
+
+/**
+ * Whether a token still owns the shared store.
+ *
+ * @param {number} token
+ * @returns {boolean}
+ */
+function ownsState(token) {
+  return token === runToken;
+}
 
 /**
  * Merges a changed subset into the engine diagnostic state.
  *
- * @param {Partial<typeof EMPTY_STATE>} [patch]
+ * @param {Partial<typeof EMPTY_STATE>} patch
+ * @param {number} token The owner token returned by `beginEngineDiagnostics`.
  * @returns {void}
  */
-export function publishEngineDiagnostics(patch) {
+export function publishEngineDiagnostics(patch, token) {
+  if (!ownsState(token)) return;
   if (patch && typeof patch === 'object') Object.assign(state, patch);
 }
 
@@ -49,21 +86,25 @@ export function publishEngineDiagnostics(patch) {
  *
  * @param {number} cadenceFps The cadence this paint was due at.
  * @param {number} deltaMs The elapsed time this paint simulated.
+ * @param {number} token The owner token returned by `beginEngineDiagnostics`.
  * @returns {void}
  */
-export function publishEnginePaintedFrame(cadenceFps, deltaMs) {
+export function publishEnginePaintedFrame(cadenceFps, deltaMs, token) {
+  if (!ownsState(token)) return;
   state.paintedFrames += 1;
   state.paintCadence = Number.isFinite(cadenceFps) ? cadenceFps : 0;
   state.lastPaintDeltaMs = Number.isFinite(deltaMs) ? deltaMs : 0;
 }
 
 /**
- * Clears the state at a lifecycle boundary.
+ * Clears the state and invalidates every in-flight engine token.
  *
  * @param {'idle'|'started'|'finished'|'destroyed'} [reason]
  * @returns {void}
  */
 export function resetEngineDiagnostics(reason = 'idle') {
+  runToken += 1;
+  activeEngines = 0;
   state = { ...EMPTY_STATE, lastResetReason: reason };
 }
 
@@ -72,11 +113,31 @@ export function resetEngineDiagnostics(reason = 'idle') {
  * facts available for inspection. A finished celebration is the moment the
  * on-device evidence panel is most useful, so the run's numbers are not erased.
  *
+ * @param {number} token The owner token returned by `beginEngineDiagnostics`.
  * @returns {void}
  */
-export function completeEngineDiagnostics() {
+export function completeEngineDiagnostics(token) {
+  if (!ownsState(token)) return;
   state.running = false;
   state.lastResetReason = 'finished';
+}
+
+/**
+ * Releases one engine's run.
+ *
+ * A normal teardown (unmount, cancellation, route change) clears the record for
+ * the next run. A completed or context-lost run is preserved so the evidence
+ * panel can still show the quality, surface and painted-frame facts of the
+ * event the visitor just saw. A superseded engine cannot clear a newer run.
+ *
+ * @param {number} token The owner token returned by `beginEngineDiagnostics`.
+ * @param {{ preserve?: boolean }} [options]
+ * @returns {void}
+ */
+export function endEngineDiagnostics(token, { preserve = false } = {}) {
+  activeEngines = Math.max(0, activeEngines - 1);
+  if (!ownsState(token) || preserve || activeEngines > 0) return;
+  resetEngineDiagnostics('destroyed');
 }
 
 /**

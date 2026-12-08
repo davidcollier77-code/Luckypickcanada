@@ -28,10 +28,15 @@ test.describe('Lucky Meter performance evidence view', () => {
   test('appears for the opt-in flag and stays compact, legible and touch-transparent', async ({
     page,
   }) => {
-    await page.goto('/lucky-meter?luckyMeterEvidence=1');
+    // The panel mounts on hydration, which a loaded shard can delay past the
+    // default 30 s budget (Visual QA run 48077973939). Wait for the DOM first
+    // and give hydration its own generous window instead of shortening an
+    // assertion or accepting an unhydrated absence.
+    test.setTimeout(120_000);
+    await page.goto('/lucky-meter?luckyMeterEvidence=1', { waitUntil: 'domcontentloaded' });
 
     const panel = page.getByTestId('lucky-meter-evidence');
-    await expect(panel).toBeVisible();
+    await expect(panel).toBeVisible({ timeout: 60_000 });
     await expect(panel).toContainText('Lucky Meter evidence');
     await expect(panel).toContainText('Plan');
     await expect(panel).toContainText('refresh');
@@ -70,11 +75,13 @@ test.describe('Lucky Meter performance evidence view', () => {
   });
 
   test('remains contained and legible at 360 CSS pixels', async ({ page }) => {
+    // Same hydration wait as the compact-panel test, with its own budget.
+    test.setTimeout(120_000);
     await page.setViewportSize({ width: 360, height: 740 });
-    await page.goto('/lucky-meter?luckyMeterEvidence=1');
+    await page.goto('/lucky-meter?luckyMeterEvidence=1', { waitUntil: 'domcontentloaded' });
 
     const panel = page.getByTestId('lucky-meter-evidence');
-    await expect(panel).toBeVisible();
+    await expect(panel).toBeVisible({ timeout: 60_000 });
 
     const box = await panel.boundingBox();
     expect(box).not.toBeNull();

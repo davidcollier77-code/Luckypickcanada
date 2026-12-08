@@ -64,8 +64,12 @@
 - `app/lib/lucky-meter/engine-diagnostics.js` is the small, non-sensitive
   engine diagnostic store consumed by the opt-in evidence panel; it is updated
   at lifecycle and quality boundaries plus three counters per painted frame,
-  never per callback. The panel reads it and the existing plan/monitor state at
-  most every 1,200 ms while visible, and normal visits render nothing.
+  never per callback. Each engine run owns a token from `beginEngineDiagnostics`,
+  so a superseded overlapping engine cannot overwrite the active run, and
+  `endEngineDiagnostics` preserves a completed or context-lost run through
+  teardown instead of clearing it. The panel reads it and the existing
+  plan/monitor state at most every 1,200 ms while visible, and normal visits
+  render nothing.
 - The `DailyResonance` reveal keeps its elapsed read, due decision, completion
   check and lifecycle on every callback, but colour-spin, percentage,
   drain/pour/transfer and choreography calculations now run only in the due

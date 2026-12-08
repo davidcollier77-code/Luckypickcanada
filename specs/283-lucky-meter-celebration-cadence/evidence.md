@@ -57,7 +57,7 @@ New files and results:
 | File | Tests | Result |
 | --- | --- | --- |
 | `__tests__/celebration-cadence.test.js` | 15 | PASS |
-| `__tests__/cosmic-event-engine-cadence.test.js` | 7 | PASS |
+| `__tests__/cosmic-event-engine-cadence.test.js` | 10 | PASS |
 | `__tests__/daily-resonance-frame-gate.test.jsx` | 2 | PASS |
 | `__tests__/lucky-meter-evidence.test.jsx` | 5 | PASS |
 
@@ -91,7 +91,7 @@ Existing tests updated only where the intended behaviour changed:
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Focused new suites | PASS | 29 tests across 4 files |
+| Focused new suites | PASS | 32 tests across 4 files |
 | Full Vitest (merged `main`) | PASS | 146 files / 1,797 tests in 56.55 s |
 | `tsc --noEmit` | PASS | exit 0 |
 | Clean production build (`rm -rf .next && pnpm build`) | PASS | exit 0 |
@@ -120,6 +120,52 @@ cap.
 - The workspace runs Node 24.22.1 while the repository pins Node 26.x; install, tests, TypeScript and
   the build completed, and CI's pinned runtime remains authoritative.
 - No screenshot was visually inspected; the Playwright checks are layout and DOM assertions.
+
+## Review follow-up (2026-12-08)
+
+Two advisory review findings and the failed Visual QA shard were verified and repaired after
+PR #2142 was opened. No new files or paths were added.
+
+### Completed-run diagnostics preserved through teardown
+
+HeyDeer's low finding was correct. `finish()` called `completeEngineDiagnostics()` and the stage's
+unmount cleanup then called `engine.destroy()`, which reset the record to `EMPTY_STATE`, so the next
+panel poll showed `stopped` and `none painted yet` for the run the visitor had just watched.
+`destroy()` now releases the run through `endEngineDiagnostics(token, { preserve: completed ||
+contextLost })`, and only an unfinished teardown or a genuinely superseded run clears the record.
+
+### Overlapping-engine ownership
+
+Amazon Q's singleton note was valid as a latent correctness risk rather than a current defect. The
+store now issues a run token from `beginEngineDiagnostics()`. `publishEngineDiagnostics`,
+`publishEnginePaintedFrame`, `completeEngineDiagnostics` and `endEngineDiagnostics` ignore a token
+that a newer run has superseded, so two overlapping engines can no longer silently overwrite each
+other's counters. The newest run owns the record; current lifecycles remain sequential.
+
+### Visual QA shard 2/2 hydration race
+
+The check failed on `lucky-meter-evidence.spec.ts`'s desktop `appears for the opt-in flag` test: the
+panel is mounted on hydration, and the loaded shard exceeded the default 5 s action timeout on the
+first attempt and the 30 s test budget on the retry. The spec now navigates with
+`waitUntil: 'domcontentloaded'`, waits up to 60 s for the panel as the explicit hydration marker,
+and gives both hydration-dependent tests a 120 s budget. No assertion was shortened or removed.
+
+### QA advisories reviewed without change
+
+- `animation-frame-without-cancel` at `components/cosmic-event-engine.js`: the handle is stored in
+  `animationFrame` on both the due and skipped paths and is cancelled by `finish()`, `destroy()` and
+  the hidden-tab visibility path. The advisory is a generic pattern match, not a leak in this code.
+- `mock-without-restore` in `__tests__/lucky-meter-evidence.test.jsx`: the `vi.mock` factories are
+  file-scoped and hoisted by design; later test files do not inherit them, and the mutable controls
+  are reset in `beforeEach`. No module mock is left in a changed state between tests.
+
+### Review follow-up verification
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Focused suites after repair | PASS | 32 tests across the four new files |
+| `tsc --noEmit` after repair | PASS | exit 0 |
+| Evidence Playwright spec after repair | PASS | 12/12 on desktop, 390 px and 412 px on the clean production build (3.4 m under local two-worker load) |
 
 ## Preserved behaviour
 

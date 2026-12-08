@@ -4,7 +4,7 @@
 **Base:** `main` at `5f308b9` (Spec 282 and its documentation updates merged).
 **Task branch:** `freebuff/8edb3450686b5132c9bc94cd-spec283`
 **Spec Kit feature:** `specs/283-lucky-meter-celebration-cadence`
-**PR:** one regular, non-draft, unmerged pull request opened at handoff.
+**PR:** [#2142](https://github.com/davidcollier77-code/Luckypickcanada/pull/2142), regular, open and unmerged; review follow-up repairs applied on the source branch.
 
 ## Current task
 
@@ -35,6 +35,8 @@ Complete three Lucky Meter improvements as one coherent task:
   event id, quality step/scale, resolution scale, near/far surface state, context loss, CSS stage and
   canvas sizes, DPR, painted frames, painted cadence and the last paint delta. It is updated at
   lifecycle boundaries and by three counters per painted frame; finished runs keep their final facts.
+  A run token makes a superseded engine read-only if two stages ever overlap, and teardown preserves
+  a completed or context-lost run instead of erasing the evidence the panel exists to show.
 - `components/LuckyMeterEvidence.jsx` renders nothing — and starts no timer or listener — unless the
   URL has exactly `?luckyMeterEvidence=1`. When active it reads the plan, the separate
   `cosmic-engine` monitor source and engine state immediately and every 1,200 ms only while visible,
@@ -49,8 +51,8 @@ Complete three Lucky Meter improvements as one coherent task:
 
 ## Tests
 
-- New deterministic suites: `celebration-cadence` (15), `cosmic-event-engine-cadence` (7),
-  `daily-resonance-frame-gate` (2), `lucky-meter-evidence` (5) — 29 tests.
+- New deterministic suites: `celebration-cadence` (15), `cosmic-event-engine-cadence` (10),
+  `daily-resonance-frame-gate` (2), `lucky-meter-evidence` (5) — 32 tests.
 - New `tests/visual/lucky-meter-evidence.spec.ts` (12 project-tests) covers the absent normal route,
   non-`1` values, content, compactness, legibility, pointer transparency and the 360 px check.
 - Updated only behaviour-coupled assertions: `performance-monitor.test.js` now expects the paint
@@ -61,7 +63,7 @@ Complete three Lucky Meter improvements as one coherent task:
 
 ## Verified
 
-- Focused new suites: **29 tests** across 4 files passed.
+- Focused new suites: **32 tests** across 4 files passed.
 - Full Vitest on the merged `main`: **146 files / 1,797 tests** passed in 56.55 s.
 - TypeScript `--noEmit`: exit 0.
 - Clean production build (`rm -rf .next && pnpm build`): exit 0; `.next` + `public` =
@@ -73,6 +75,25 @@ Complete three Lucky Meter improvements as one coherent task:
   percentage at 11.3 s; celebration and dock) in 1.6 m.
 - `./freebuff-verify.sh --pre-submit`: exit 0; 435 checker tests OK. The single advisory is the
   pre-existing `it.only` in `__tests__/hero.test.js`, which is not in this diff.
+
+## Review follow-up (2026-12-08)
+
+- HeyDeer's low finding was valid: `destroy()` erased the diagnostics `finish()` had deliberately
+  preserved, so the panel lost the completed run exactly when it is most useful. Teardown now calls
+  `endEngineDiagnostics(token, { preserve: completed || contextLost })`; deterministic tests cover a
+  completed run and a context-lost run surviving teardown.
+- Amazon Q's singleton note was valid as a latent risk. The store now issues a run token from
+  `beginEngineDiagnostics()`; only the newest token may publish state or painted counters, so a
+  second overlapping engine cannot corrupt the active run. A deterministic store test covers the
+  superseded writer.
+- Visual QA shard 2/2 failed on the evidence spec's desktop case: the panel mounts on hydration and
+  the loaded shard exceeded the default action/test budget. The spec now navigates on
+  `domcontentloaded`, waits up to 60 s for the opt-in panel (the hydration marker), and gives both
+  hydration-dependent tests a 120 s budget. Re-run locally on a clean production build: 12/12 passed
+  in 3.4 m under two-worker load.
+- The two QA advisories were reviewed without change: the engine's rAF handle is stored in
+  `animationFrame` and cancelled by `finish()`, `destroy()` and the hidden-tab path; the evidence
+  test's `vi.mock` factories are file-scoped and their mutable controls are reset in `beforeEach`.
 
 ## Not verified
 

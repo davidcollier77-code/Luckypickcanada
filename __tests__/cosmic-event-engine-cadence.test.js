@@ -111,7 +111,15 @@ vi.mock('../app/lib/adaptive-performance', async (importOriginal) => {
 });
 
 import { createCosmicEventEngine } from '../components/cosmic-event-engine.js';
-import { getEngineDiagnostics, resetEngineDiagnostics } from '../app/lib/lucky-meter/engine-diagnostics.js';
+import {
+  beginEngineDiagnostics,
+  completeEngineDiagnostics,
+  endEngineDiagnostics,
+  getEngineDiagnostics,
+  publishEngineDiagnostics,
+  publishEnginePaintedFrame,
+  resetEngineDiagnostics,
+} from '../app/lib/lucky-meter/engine-diagnostics.js';
 import { CELEBRATION_MS } from '../app/lib/lucky-meter/storyboard.js';
 
 const COSMIC = 'cosmic-engine';
@@ -288,5 +296,75 @@ describe('cosmic engine painted cadence', () => {
     // waiting for a cadence interval and simulates no suspended time.
     expect(control.recordFrameSample).toHaveBeenCalledTimes(1);
     expect(getEngineDiagnostics().lastPaintDeltaMs).toBe(0);
+  });
+
+  it('keeps a completed run inspectable after the stage is torn down', () => {
+    const onDone = vi.fn();
+    createEngine({ onDone });
+
+    let timestamp = 100;
+    let frames = 0;
+    while (onDone.mock.calls.length === 0 && frames < 2_000) {
+      timestamp += 1000 / 90;
+      flushFrame(timestamp);
+      frames += 1;
+    }
+
+    const finished = getEngineDiagnostics();
+    expect(finished.lastResetReason).toBe('finished');
+    expect(finished.paintedFrames).toBeGreaterThan(0);
+
+    activeEngine.destroy();
+
+    // The evidence panel is most useful after the celebration: teardown must
+    // not erase the run's quality, surface and painted-frame facts.
+    const retained = getEngineDiagnostics();
+    expect(retained.lastResetReason).toBe('finished');
+    expect(retained.running).toBe(false);
+    expect(retained.paintedFrames).toBe(finished.paintedFrames);
+    expect(retained.paintCadence).toBe(45);
+  });
+
+  it('keeps context-loss evidence after the stage is torn down', () => {
+    createEngine();
+    drive(90, 12);
+    expect(getEngineDiagnostics().paintedFrames).toBeGreaterThan(0);
+    expect(control.contextLostHandler).toBeTypeOf('function');
+
+    control.contextLostHandler();
+    expect(getEngineDiagnostics().contextLost).toBe(true);
+
+    activeEngine.destroy();
+
+    const retained = getEngineDiagnostics();
+    expect(retained.contextLost).toBe(true);
+    expect(retained.lastResetReason).not.toBe('destroyed');
+  });
+
+  it('ignores writes from an engine that a newer run has superseded', () => {
+    const first = beginEngineDiagnostics();
+    publishEnginePaintedFrame(60, 16.7, first);
+    expect(getEngineDiagnostics().paintedFrames).toBe(1);
+
+    const second = beginEngineDiagnostics();
+    publishEngineDiagnostics({ running: true, qualitySteps: 1 }, second);
+    publishEnginePaintedFrame(30, 33.3, second);
+
+    // The older engine is read-only now: it cannot overwrite the active run.
+    publishEnginePaintedFrame(60, 16.7, first);
+    publishEngineDiagnostics({ qualitySteps: 2 }, first);
+    completeEngineDiagnostics(first);
+
+    const active = getEngineDiagnostics();
+    expect(active.running).toBe(true);
+    expect(active.qualitySteps).toBe(1);
+    expect(active.paintedFrames).toBe(1);
+    expect(active.paintCadence).toBe(30);
+
+    completeEngineDiagnostics(second);
+    expect(getEngineDiagnostics().running).toBe(false);
+
+    endEngineDiagnostics(second, { preserve: true });
+    endEngineDiagnostics(first, { preserve: true });
   });
 });
