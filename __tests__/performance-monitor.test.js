@@ -58,10 +58,10 @@ function createHarness(
     setPlan(value) {
       currentPlan = value;
     },
-    run(from, to, step, source) {
+    run(from, to, step, source, targetFps) {
       for (let timestamp = from; timestamp <= to + 0.001; timestamp += step) {
         clock = timestamp;
-        monitor.record(timestamp, source);
+        monitor.record(timestamp, source, targetFps);
       }
     },
   };
@@ -114,6 +114,62 @@ describe('observational frame monitor', () => {
     expect(snapshot.p95FrameMs).toBeLessThan(20);
     expect(snapshot.sampleCount).toBeGreaterThan(60);
     expect(snapshot.warnings).toEqual([]);
+  });
+
+  it('treats a deliberate 45 fps stream as healthy against its emitted target', async () => {
+    const adaptive = await loadModule();
+    const harness = createHarness(adaptive);
+
+    harness.run(0, 5_000, 1000 / 45, undefined, 45);
+
+    const snapshot = harness.monitor.snapshot();
+    expect(snapshot.status).toBe('healthy');
+    expect(snapshot.evidence).toBe('measured');
+    expect(snapshot.targetFps).toBe(45);
+    expect(snapshot.fps).toBeGreaterThan(44);
+    expect(snapshot.thresholds).toMatchObject({
+      targetFps: 45,
+      healthyFps: 37.5,
+      strainedFps: 21,
+      healthyP95Ms: 37.3,
+      criticalP95Ms: 93.3,
+      longFrameMs: 66.7,
+    });
+    expect(snapshot.warnings).toEqual([]);
+  });
+
+  it('still classifies 45 fps as strained when the target is the nominal 60 fps', async () => {
+    const adaptive = await loadModule();
+    const harness = createHarness(adaptive);
+
+    harness.run(0, 5_000, 1000 / 45);
+
+    const snapshot = harness.monitor.snapshot();
+    expect(snapshot.status).toBe('strained');
+    expect(snapshot.targetFps).toBe(60);
+    expect(snapshot.fps).toBeCloseTo(45, 1);
+    expect(snapshot.warnings).toContain('frame-rate-below-target');
+  });
+
+  it('resets when a source changes its emitted cadence', async () => {
+    const adaptive = await loadModule();
+    const harness = createHarness(adaptive);
+
+    harness.run(0, 4_200, 16.667, undefined, 60);
+    expect(harness.monitor.snapshot().status).toBe('healthy');
+
+    harness.setClock(4_216);
+    harness.monitor.record(4_216, undefined, 45);
+    expect(harness.monitor.snapshot()).toMatchObject({
+      status: 'warming',
+      lastResetReason: 'target-change',
+      targetFps: 45,
+    });
+
+    harness.run(4_250, 8_500, 1000 / 45, undefined, 45);
+    const snapshot = harness.monitor.snapshot();
+    expect(snapshot.status).toBe('healthy');
+    expect(snapshot.targetFps).toBe(45);
   });
 
   it('treats 30 fps delivery as healthy when the active plan targets 30 fps', async () => {
@@ -442,7 +498,9 @@ describe('monitor preservation guards', () => {
     const monitorSource = adaptiveSource.slice(startIndex, endIndex);
     expect(monitorSource.trim().length).toBeGreaterThan(0);
 
-    expect(adaptiveSource).toContain('recordFrameSample(stamp)');
+    expect(adaptiveSource).toContain(
+      'recordFrameSample(stamp, FRAME_SOURCES.SHARED, cadence.fps)',
+    );
     expect(engineSource).toContain('recordFrameSample(timestamp, FRAME_SOURCES.COSMIC)');
     expect(monitorSource).not.toMatch(/requestAnimationFrame|setInterval|setTimeout|addEventListener/);
   });

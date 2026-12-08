@@ -158,6 +158,28 @@ describe('device evaluation', () => {
     expect(plan.releaseIdleResources).toBe(false);
   });
 
+  it('reports the emitted cadence for common refresh rates without changing the nominal frame rate', async () => {
+    stubDevice({ memory: 8, cores: 8 });
+    const adaptive = await loadModule();
+
+    for (const [refreshRate, fps, divisor] of [
+      [60, 60, 1],
+      [90, 45, 2],
+      [120, 60, 2],
+      [144, 48, 3],
+      [165, 55, 3],
+    ]) {
+      const plan = adaptive.resolveAdaptivePlan({
+        network: adaptive.readNetworkState(),
+        device: adaptive.readDeviceState(),
+        refreshRate,
+      });
+      expect(plan.frameRate).toBe(60);
+      expect(plan.refreshRate).toBe(refreshRate);
+      expect(plan.cadence).toEqual({ targetFps: 60, refreshRate, divisor, fps });
+    }
+  });
+
   it('ignores non-numeric and zero hints', async () => {
     stubDevice({ memory: 0, cores: Number.NaN });
     const adaptive = await loadModule();
@@ -580,6 +602,77 @@ describe('animation frame governor', () => {
     loop.dispose();
   });
 
+  it.each([
+    [60, 60, 1],
+    [90, 45, 2],
+    [120, 60, 2],
+    [144, 48, 3],
+    [165, 55, 3],
+  ])('paints %i Hz callbacks at %i FPS for a 60 FPS plan', async (hz, fps, divisor) => {
+    stubDevice({ memory: 8, cores: 8 });
+    const adaptive = await loadModule();
+    adaptive.refreshAdaptivePlan();
+
+    const scheduler = createFakeScheduler();
+    const draw = vi.fn();
+    const loop = adaptive.createAdaptiveFrameLoop({
+      requestFrame: scheduler.requestFrame,
+      cancelFrame: scheduler.cancelFrame,
+      refreshRate: hz,
+    });
+    loop.request(draw);
+
+    const step = 1000 / hz;
+    let callbacks = 0;
+    for (let timestamp = 0; timestamp <= 2000 + 0.001; timestamp += step) {
+      scheduler.runNext(timestamp);
+      callbacks += 1;
+    }
+
+    expect(draw.mock.calls.length).toBeGreaterThanOrEqual(fps * 2 - 2);
+    expect(draw.mock.calls.length).toBeLessThanOrEqual(fps * 2 + 2);
+    expect(draw.mock.calls[0][1]).toMatchObject({ fps, refreshRate: hz, divisor });
+    expect(draw.mock.calls[1][1].delta).toBeCloseTo(1000 / fps, 1);
+    if (hz > 60) expect(draw.mock.calls.length).toBeLessThan(callbacks);
+
+    loop.dispose();
+  });
+
+  it.each([
+    [60, 30, 2],
+    [90, 30, 3],
+    [120, 30, 4],
+    [144, 28.8, 5],
+    [165, 27.5, 6],
+  ])(
+    'paints %i Hz callbacks at %i FPS for a constrained 30 FPS plan',
+    async (hz, fps, divisor) => {
+      stubDevice({ memory: 1, cores: 2 });
+      const adaptive = await loadModule();
+      adaptive.refreshAdaptivePlan();
+
+      const scheduler = createFakeScheduler();
+      const draw = vi.fn();
+      const loop = adaptive.createAdaptiveFrameLoop({
+        requestFrame: scheduler.requestFrame,
+        cancelFrame: scheduler.cancelFrame,
+        refreshRate: hz,
+      });
+      loop.request(draw);
+
+      const step = 1000 / hz;
+      for (let timestamp = 0; timestamp <= 2000 + 0.001; timestamp += step) {
+        scheduler.runNext(timestamp);
+      }
+
+      expect(draw.mock.calls.length).toBeGreaterThanOrEqual(fps * 2 - 2);
+      expect(draw.mock.calls.length).toBeLessThanOrEqual(fps * 2 + 2);
+      expect(draw.mock.calls[0][1]).toMatchObject({ fps, refreshRate: hz, divisor });
+
+      loop.dispose();
+    },
+  );
+
   it('halves the cadence on a constrained device and restores it when conditions improve', async () => {
     stubDevice({ memory: 1, cores: 2 });
     const adaptive = await loadModule();
@@ -587,7 +680,11 @@ describe('animation frame governor', () => {
 
     const scheduler = createFakeScheduler();
     const draw = vi.fn();
-    const loop = adaptive.createAdaptiveFrameLoop(scheduler);
+    const loop = adaptive.createAdaptiveFrameLoop({
+      requestFrame: scheduler.requestFrame,
+      cancelFrame: scheduler.cancelFrame,
+      refreshRate: 60,
+    });
     loop.request(draw);
 
     scheduler.runNext(0); // Paints.
@@ -775,6 +872,7 @@ describe('preservation guards', () => {
 
     for (const source of [starfield, twinkling, shooting, aurora, homepage]) {
       expect(source).toContain('createAdaptiveFrameLoop');
+      expect(source).toContain('frameStepScale');
       expect(source).not.toMatch(/animationFrameId\s*=\s*requestAnimationFrame/);
     }
 
@@ -791,6 +889,22 @@ describe('preservation guards', () => {
     expect(source).toMatch(
       /onReducedMotionChange\(\(matches\) => \{[\s\S]{0,240}?frameLoop\.cancel\(\);[\s\S]{0,120}?draw\(\);/,
     );
+  });
+
+  it('gates the reveal storyboard React commits to the resolved cadence', () => {
+    const source = readSource('components/DailyResonance.tsx');
+
+    expect(source).toContain('isFrameDue(lastMotionPaintRef.current, stamp, cadence.fps)');
+    expect(source).toContain(
+      'const stamp = Number.isFinite(timestamp) ? timestamp : performance.now();',
+    );
+    // The storyboard values and completion still use the elapsed-time clock.
+    expect(source).toContain('const elapsedMs = performance.now() - startedAt;');
+    expect(source).toContain('getAdaptivePlan().frameRate');
+    expect(source).toContain('getDisplayRefreshRate()');
+    // Completion still runs on every callback, not only on a committed frame.
+    expect(source).toContain('if (elapsedMs >= REVEAL_COMPLETE_MS) {');
+    expect(source).toContain('finish();');
   });
 
   it('does not disable features, remove animation branches or weaken accessibility', () => {

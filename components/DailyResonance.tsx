@@ -8,6 +8,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion as motionComponent } from 'motion/react';
 import IntentPrefetchLink from './IntentPrefetchLink';
 import { createMotionSequence } from '../app/lib/motion-sequence';
+import { getAdaptivePlan } from '../app/lib/adaptive-performance';
+import {
+  getDisplayRefreshRate,
+  isFrameDue,
+  resolveFrameCadence,
+} from '../app/lib/frame-cadence';
 import { useSequencePhase } from '../app/lib/motion';
 import {
   METER_MOTION_PHASES,
@@ -299,6 +305,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   const auroraRef = useRef<AuroraHandle>(null);
   const timersRef = useRef<number[]>([]);
   const rafRef = useRef<number | null>(null);
+  // The storyboard values are computed from elapsed time; this gate only limits
+  // how often they are committed to React, matching the scene's paint cadence.
+  const lastMotionPaintRef = useRef(-Infinity);
   const shareTimerRef = useRef<number | null>(null);
   const wheelSpinRef = useRef<ReturnType<typeof buildColourSpin> | null>(null);
   const revealStartRef = useRef(0);
@@ -734,6 +743,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
 
       const startedAt = performance.now();
       revealStartRef.current = startedAt;
+      lastMotionPaintRef.current = -Infinity;
       let finished = false;
 
       const finish = () => {
@@ -839,8 +849,13 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       }, NUMBER_PAUSE_END_MS);
       schedule(finish, REVEAL_COMPLETE_MS + 20);
 
-      const step = () => {
+      const step = (timestamp: number) => {
         if (!isMountedRef.current) return;
+        // The gate uses the vsync-aligned rAF timestamp; elapsed-time motion
+        // values keep their existing performance.now() clock. Sampling the gate
+        // with performance.now() would compare callback start latency instead of
+        // frame cadence and could hold an available frame.
+        const stamp = Number.isFinite(timestamp) ? timestamp : performance.now();
         const elapsedMs = performance.now() - startedAt;
 
         const leafExit = clampUnit(
@@ -882,17 +897,28 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
           (elapsedMs - NUMBER_PAUSE_END_MS) / Math.max(1, STORYBOARD_TIMING.transferMs),
         );
 
-        setMotion({
-          wheelAngle,
-          percentage,
-          chamberDrain: drain,
-          vesselFill: drain,
-          pour,
-          beam: elapsedMs >= REVEAL_COMPLETE_MS ? 0 : transfer,
-          numberReveal: transfer,
-          leafExit,
-          choreography: getChoreography(elapsedMs),
-        });
+        // The storyboard samples elapsed time every callback, but committing
+        // those values to React at the display rate is unnecessary when the
+        // scene paints at the resolved cadence. Gate only the state commit; the
+        // completion check below still runs on every callback.
+        const cadence = resolveFrameCadence(
+          getAdaptivePlan().frameRate,
+          getDisplayRefreshRate(),
+        );
+        if (isFrameDue(lastMotionPaintRef.current, stamp, cadence.fps)) {
+          lastMotionPaintRef.current = stamp;
+          setMotion({
+            wheelAngle,
+            percentage,
+            chamberDrain: drain,
+            vesselFill: drain,
+            pour,
+            beam: elapsedMs >= REVEAL_COMPLETE_MS ? 0 : transfer,
+            numberReveal: transfer,
+            leafExit,
+            choreography: getChoreography(elapsedMs),
+          });
+        }
 
         if (elapsedMs >= REVEAL_COMPLETE_MS) {
           finish();

@@ -1,77 +1,77 @@
-# Active Context — Vessel colour reveal (Spec 280)
+# Active Context — Adaptive frame cadence (Spec 281)
 
-**Updated:** 2026-12-07
-**Base:** `main` at `1ef3c67`, the squash merge of PR #2135 (Spec 279).
-**Task branch:** `freebuff/280-vessel-colour-reveal`
-**Spec Kit feature:** `specs/280-vessel-colour-reveal`
-**PR:** [#2136](https://github.com/davidcollier77-code/Luckypickcanada/pull/2136) — regular, non-draft, open and unmerged against `main`.
+**Updated:** 2026-12-08
+**Base:** `main` at `a882b51`, the squash merge of PR #2136 (Spec 280).
+**Task branch:** `freebuff/775fd1553bd6353850abf127`
+**Spec Kit feature:** `specs/281-adaptive-frame-cadence`
+**PR:** #2137, open, non-draft, unmerged.
 
 ## Current task
 
-Keep the Lucky Meter's selected result available from the start for the wheel, but keep the receiving
-bowl authored-neutral until its liquid begins. The bowl's crystal tints, polished rim, glass edge,
-rim light and liquid light now blend from the authored empty-vessel finish to the selected hue with
-the existing `vesselFill`; zero fill is exactly authored and full fill is exactly selected. No timer,
-renderer, storyboard change or component prop change is introduced.
+Enforce the shared adaptive frame loop's intended cadence. The old 60 FPS path used a zero interval
+and painted every `requestAnimationFrame` callback. A 90 Hz Galaxy A17 5G now paints an even 45 FPS,
+a 60 Hz or 120 Hz display paints 60, a 144 Hz display paints 48 and a 165 Hz display paints 55. The
+high tier, 3× density, MSAA, materials, lights, geometry, particle appearance, winter colours and
+artwork are unchanged. 2× remains the first fallback only.
 
 ## Implemented
 
-- `app/lib/lucky-meter/meter-scene.js` adds one preallocated selected-colour endpoint and one
-  `blendVesselTint` helper. The helper applies the existing `VESSEL_COLOUR_TUNING` offsets, then
-  lerps from the captured `authoredVessel` value by `clamp01(vesselFill)`.
-- The blend covers `bowlGlassMaterial.uniforms.uTint`/`uTintDeep`, `bowlRimMaterial.uniforms.uTint`/
-  `uTintDeep`, `vesselEdge.color`, `bowlRimLight.color` and intensity, and `liquidLight.color` and
-  intensity.
-- The blend rule and the authored liquid/rim light pair are exported as `blendVesselColour`,
-  `blendVesselIntensity` and `VESSEL_AUTHORED_LIGHTS`. The Creative Workbench replica consumes them
-  and captures its authored finish, so its empty READY bowl is neutral and its fill preview follows
-  the production gate. This answers the HeyDeer parity finding.
-- The liquid body, surface, meniscus, sheen, stream, droplet, splash and spout channel remain on
-  their selected-hue paths. The liquid and stream are still hidden until fill/pour, so they cannot
-  reveal the selected colour early.
-- `DailyResonance.tsx` is unchanged. Its result is still created and passed to the stage before the
-  sequence, so the wheel continues to land on the already-selected colour.
-- `__tests__/lucky-meter-dimensional-renderers.test.js` adds a regression that selects a colour while
-  `phase: 'generating'` and `vesselFill: 0`, asserts the liquid is invisible and all ambient vessel
-  values equal their authored values, then confirms a 0.5 fill has begun the blend. The all-colour
-  crystal-hue contract now samples a full bowl, where the selected hue is required; the mid-pour
-  crystal is intentionally blended.
-- Spec 280 is recorded under `specs/280-vessel-colour-reveal/`; `.specify/feature.json` points to it.
-- The architecture contract and `memory-bank/techContext.md` now describe the fill-blended vessel
-  colour reveal.
+- `app/lib/frame-cadence.js` is a pure module: `resolveFrameCadence` uses
+  `divisor = max(1, ceil((refresh / target) × (1 − 0.06)))` and caps the emitted rate at the target,
+  `estimateRefreshRate` uses a lower-quartile rAF interval and snaps to the nearest of
+  60/90/120/144/165 within 8% (covering whole-millisecond quantization and jitter, and staying
+  below the 165/180 Hz gap so 180 Hz keeps 60 FPS),
+  `observeRefreshTimestamp` owns the one shared rolling estimator, `isFrameDue` is the common skip
+  rule and `frameStepScale` converts a paint delta into a 60 FPS-relative step.
+- `createAdaptiveFrameLoop` resolves the live cadence on every callback, skips early callbacks, passes
+  `(delta, fps, refreshRate, divisor)` as the second draw argument, records the emitted cadence as the
+  monitor target, and resets the delta after a suspension. The zero-interval 60 FPS path is gone.
+- The adaptive plan now reports `refreshRate` and `cadence`; its nominal `frameRate` remains 60 or 30.
+- The monitor accepts an optional per-source emitted cadence. A 45 FPS stream is healthy against 45
+  and strained against 60; a cadence change resets the window with `target-change`.
+- Starfield, TwinklingStars, ShootingStars, Aurora and the homepage canvas scale their per-frame
+  increments by `frameStepScale(delta)`, preserving one second of authored motion at 45/48/55 FPS.
+- `DailyResonance.tsx` computes its storyboard values from elapsed time as before, but commits
+  `setMotion` only when the resolved cadence is due at the rAF callback timestamp. At 90 Hz that
+  halves the React commits; the completion check and timer-owned phase hand-offs still run every
+  callback.
+- The architecture contract, graphics README, `techContext.md` and the Spec 281 evidence record the
+  rule. `.specify/feature.json` points to `specs/281-adaptive-frame-cadence`.
 
 ## Verified
 
-- Focused scene suite: **45/45 tests** passed.
-- Full Vitest suite: **138 files, 1,682 tests** passed.
+- Advisory review repair (Pullfrog P1 + HeyDeer medium): whole-millisecond 60 Hz previously resolved
+  to 62.5 Hz / 31.25 FPS and 120 Hz to 125 Hz / 41.67 FPS; both now resolve to 60 FPS. The 20 s
+  jitter runs drop from 39–756 cadence changes to 0–4. The reveal gate now uses the rAF timestamp.
+- HeyDeer follow-up: the 10% band snapped a steady 180 Hz stream to 165 Hz and painted 45 FPS; the
+  band is now 8%, so 180 Hz stays at divisor 3 / 60 FPS while 60–165 Hz are unchanged.
+- Focused cadence, adaptive-loop and monitor suites: **3 files / 129 tests** passed.
+- Full Vitest: **139 files / 1,746 tests** passed in 47.95 s, including the reveal suites.
 - TypeScript `--noEmit`: exit 0.
-- `./freebuff-verify.sh --pre-submit`: passed, including all 435 Python checker tests. The changed-code
-  review printed one pre-existing advisory warning in `__tests__/hero.test.js`; it is unrelated to
-  this diff and was not modified.
-- Production build: **451.25 MiB** (473,175,602 bytes for `.next` + `public`), below 495 MiB.
-- Production-build Playwright check (`next start`, 1440×900, WebGL2, ordinary motion): the bowl
-  crop is unchanged through number generation and only shifts as the vessel fills. In-frame
-  `readPixels` bright-pixel means at zero fill during the spin were `[170.0, 184.5, 194.2]`
-  (Amethyst), `[170.6, 184.9, 194.8]` (Midnight Blue) and `[169.9, 184.0, 194.0]` (Burgundy) — the
-  same neutral bowl for three different selected colours. The fill curve then moves monotonically
-  toward the selected hue (Amethyst bright green 184.5 → 160.6 by 80–90% fill; Midnight Blue full
-  fill `[123.0, 141.2, 176.8]`). The no-colour READY clip and the generation clip read within 4/255
-  per channel; the full bowl differs by about 35/255 in green.
+- `./freebuff-verify.sh --pre-submit`: passed; the Spec Kit artifacts and Python checker suites were
+  verified. One pre-existing advisory `it.only` warning in `__tests__/hero.test.js` remains; that file
+  is not in this diff.
+- Clean production build: **406.30 MiB (426,038,448 bytes)** for `.next` + `public`, below 495 MiB.
+- Deterministic 2 s counts: 90 Hz 91 paints vs 181 callbacks (45 FPS); 144 Hz 97 vs 289 (48 FPS);
+  165 Hz 111 vs 331 (55 FPS); 60/120 Hz 121 vs 121/241 (60 FPS).
 
 ## Not verified
 
-- The refreshed six-category PR Verification Report for the new head runs after the push; the local
-  checks and the Playwright evidence above are what this environment recorded.
-- No physical A17 evidence was collected; it is unrelated to this correction.
+- No physical phone FPS, GPU time, thermal, first-composite or Samsung Internet evidence was collected
+  or requested. The paint-count reduction is not a measured frame-time reduction.
+- Playwright, Visual QA, CodeQL and OpenNext are PR-triggered and have not run locally.
+- The workspace runs Node 24.22.1 while the repository pins Node 26.x; the install, tests, TypeScript
+  and build still completed, and CI's pinned Node remains authoritative.
 
 ## Preserved
 
-- The winter palette, wheel, number selection, storyboard timings, audio, reduced motion, historical
-  readings, midnight reset, rendering tiers and CSS fallback are unchanged.
-- The selected result remains available early for the wheel; only the bowl's visual onset is gated.
-- The existing cleared-reading restore and post-clear colour snap remain in place.
+- The high tier, 3× density, MSAA, materials, lighting, geometry, particle counts, winter palette,
+  artwork, CSS fallback, audio, reduced motion and storyboard timings are unchanged.
+- Spec 278's 3× criteria and A17 2.4× assertion are untouched.
+- 2× remains the first resolution fallback and 1.6× the lower fallback; neither is implemented.
 
 ## Next
 
-- Owner review and merge. The PR is open and unmerged, the reviewer findings are answered, and the
-  handoff is complete.
+- Commit and push the review repair, refresh the PR description, and confirm the current-head
+  verification report. Leave #2137 open and unmerged for owner review. The further storyboard
+  computation optimization and any resolution governor remain separate work.

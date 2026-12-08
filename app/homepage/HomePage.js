@@ -13,6 +13,7 @@ import {
   watchContextLoss,
 } from '../lib/graphics-capabilities';
 import { createAdaptiveFrameLoop } from '../lib/adaptive-performance';
+import { frameStepScale } from '../lib/frame-cadence';
 
 import { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
@@ -295,8 +296,9 @@ export default function HomePage({ slots }) {
      * and schedules the next animation frame. Reduced motion paints one static
      * frame; a hidden document or a lost context schedules nothing.
      */
-    const draw = () => {
+    const draw = (_time, frame) => {
       if (contextLost) return;
+      const step = frameStepScale(frame?.delta);
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -331,9 +333,9 @@ export default function HomePage({ slots }) {
       for (let i = shootingStars.length - 1; i >= 0; i--) {
         const star = shootingStars[i];
 
-        star.x += Math.cos(star.angle) * star.speed;
-        star.y += Math.sin(star.angle) * star.speed;
-        star.life -= star.decay;
+        star.x += Math.cos(star.angle) * star.speed * step;
+        star.y += Math.sin(star.angle) * star.speed * step;
+        star.life -= star.decay * step;
 
         if (star.life <= 0) {
             shootingStars.splice(i, 1);

@@ -26,6 +26,37 @@
   returns the caller to the viewport path. The tier is resolved when a scene is created; a resize
   re-measures the buffer but does not re-resolve the tier.
 
+## Frame cadence and shared animation
+
+- `app/lib/frame-cadence.js` owns the refresh estimator and the integer-vsync
+  cadence rule: `divisor = max(1, ceil((refresh / target) × (1 − 0.06)))` and
+  `fps = min(target, refresh / divisor)`. The 6% margin keeps a noisy estimate
+  just above a divisor boundary on the lower divisor; it can never add one.
+  A 60 fps plan paints 60 at 60/120 Hz, 45 at 90 Hz, 48 at 144 Hz and 55 at
+  165 Hz; a 30 fps plan paints 30/30/30/28.8/27.5. The shared loop no longer uses
+  a zero interval at 60 fps.
+- The estimator uses a lower-quartile rAF interval so dropped callbacks do not
+  look like a faster panel, snaps to the nearest common rate within 8% (covering
+  whole-millisecond quantization: 60 Hz measures 62.5 Hz, 120 Hz measures 125 Hz,
+  and ordinary jitter), ignores same-turn duplicate timestamps from sibling loops,
+  resets after a 250 ms gap and uses the nominal target until four valid samples
+  exist. The refresh rate is measured, never assumed. The band stays below the
+  9.09% gap from 165 to 180 Hz: a steady 180 Hz stream stays unsnapped at divisor
+  3 / 60 fps, while 75/100 Hz deliberately paint 37.5/50 fps.
+- `createAdaptiveFrameLoop` passes `(delta, fps, refreshRate, divisor)` to the
+  draw callback. Starfield, TwinklingStars, ShootingStars, Aurora and the
+  homepage canvas multiply per-frame increments by `frameStepScale(delta)`, so
+  their authored 60 fps speed is preserved at 45/48/55 fps.
+- The monitor stores a per-source emitted target: 45 fps against 45 is healthy,
+  while 45 against 60 remains strained. The plan's nominal `frameRate` is
+  unchanged; `refreshRate` and `cadence` are diagnostics.
+- The `DailyResonance` storyboard still computes every motion value from elapsed
+  time and keeps its timer-owned completion, but commits React state only when
+  the resolved cadence is due at the vsync-aligned rAF timestamp. This reduces
+  React updates without changing the reveal's authored timing.
+- No density, tier, MSAA, material, light, geometry, particle, colour or artwork
+  changed. 2x remains the first resolution fallback and 1.6x the lower fallback.
+
 ## Lucky Meter motion and medallion
 
 - `app/lib/lucky-meter/motion-time.js` owns the clamped frame delta (`0…0.1 s`) and the time-based

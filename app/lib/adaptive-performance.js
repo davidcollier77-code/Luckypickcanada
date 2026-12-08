@@ -37,6 +37,13 @@ import {
   prefersReducedMotion,
   refreshDeviceAssessment,
 } from './graphics-capabilities.js';
+import {
+  REFRESH_GAP_RESET_MS,
+  getDisplayRefreshRate,
+  isFrameDue,
+  observeRefreshTimestamp,
+  resolveFrameCadence,
+} from './frame-cadence.js';
 
 /** Coarse network classes derived from measured throughput and latency. */
 export const NETWORK_CLASS = Object.freeze({
@@ -149,6 +156,13 @@ const SERVER_PLAN = Object.freeze({
   visible: true,
   reducedMotion: false,
   frameRate: FRAME_RATE.FULL,
+  refreshRate: null,
+  cadence: Object.freeze({
+    targetFps: FRAME_RATE.FULL,
+    refreshRate: null,
+    divisor: 1,
+    fps: FRAME_RATE.FULL,
+  }),
   animationBudget: 'full',
   prefetch: PREFETCH_POLICY.INTENT,
   audioPreload: 'eager',
@@ -351,6 +365,7 @@ export function readHeapPressure(performanceObject = typeof performance === 'und
  *   device?: ReturnType<typeof readDeviceState>,
  *   heap?: ReturnType<typeof readHeapPressure>,
  *   visible?: boolean,
+ *   refreshRate?: number|null,
  * }} [input]
  * @returns {typeof SERVER_PLAN}
  */
@@ -359,6 +374,7 @@ export function resolveAdaptivePlan({
   device = DEFAULT_DEVICE,
   heap = { supported: false, ratio: null, pressure: false },
   visible = true,
+  refreshRate = null,
 } = {}) {
   const networkClass = classifyNetwork(network);
   const saveData = Boolean(network?.saveData);
@@ -411,6 +427,7 @@ export function resolveAdaptivePlan({
         : FRAME_RATE.FULL;
 
   const animationBudget = reducedMotion ? 'minimal' : constrained ? 'reduced' : 'full';
+  const cadence = resolveFrameCadence(frameRate, refreshRate);
 
   return {
     tier,
@@ -419,6 +436,8 @@ export function resolveAdaptivePlan({
     visible: Boolean(visible),
     reducedMotion,
     frameRate,
+    refreshRate: cadence.refreshRate,
+    cadence,
     animationBudget,
     prefetch,
     audioPreload,
@@ -443,6 +462,7 @@ function computeLivePlan() {
     device: readDeviceState({ windowObject }),
     heap: readHeapPressure(),
     visible: typeof document === 'undefined' || document.visibilityState !== 'hidden',
+    refreshRate: getDisplayRefreshRate(),
   });
 }
 
@@ -454,6 +474,8 @@ function planSignature(plan) {
     plan.visible ? 1 : 0,
     plan.reducedMotion ? 1 : 0,
     plan.frameRate,
+    plan.cadence?.fps ?? 0,
+    plan.refreshRate ?? 0,
     plan.animationBudget,
     plan.prefetch,
     plan.audioPreload,
@@ -775,6 +797,8 @@ function defaultPlanReference() {
   return {
     tier: PERFORMANCE_TIER.BALANCED,
     frameRate: FRAME_RATE.FULL,
+    refreshRate: null,
+    cadence: null,
     animationBudget: 'full',
     reducedMotion: false,
     visible: true,
@@ -790,11 +814,36 @@ function normalizePlan(value) {
   return {
     tier: typeof value.tier === 'string' ? value.tier : PERFORMANCE_TIER.BALANCED,
     frameRate: Number.isFinite(value.frameRate) ? value.frameRate : FRAME_RATE.FULL,
+    refreshRate: Number.isFinite(value.refreshRate) ? value.refreshRate : null,
+    cadence:
+      value.cadence && typeof value.cadence === 'object'
+        ? Object.freeze({
+            targetFps: Number.isFinite(value.cadence.targetFps)
+              ? value.cadence.targetFps
+              : 0,
+            refreshRate: Number.isFinite(value.cadence.refreshRate)
+              ? value.cadence.refreshRate
+              : null,
+            divisor: Number.isFinite(value.cadence.divisor) ? value.cadence.divisor : 0,
+            fps: Number.isFinite(value.cadence.fps) ? value.cadence.fps : 0,
+          })
+        : null,
     animationBudget:
       typeof value.animationBudget === 'string' ? value.animationBudget : 'full',
     reducedMotion: value.reducedMotion === true,
     visible: value.visible !== false,
   };
+}
+
+/**
+ * Compares two emitted cadences without floating-point noise. A null cadence
+ * (a source that did not declare one) is intentionally not equal to a number,
+ * so the first declared cadence resets the old window.
+ */
+function sameCadence(previous, next) {
+  return (
+    Number.isFinite(previous) && Number.isFinite(next) && Math.abs(previous - next) < 0.01
+  );
 }
 
 function monitorPlanSignature(plan) {
@@ -925,14 +974,15 @@ export function createPerformanceMonitor({
     return entry;
   }
 
-  function resetSource(entry, reason, timestamp, plan) {
+  function resetSource(entry, reason, timestamp, plan, expectedFps = null) {
     entry.status = PERFORMANCE_STATUS.WARMING;
     entry.statusSince = timestamp;
     entry.updatedAt = timestamp;
     entry.lastTimestamp = timestamp;
     entry.target = readTargetSafely();
     entry.lastTargetSignature = entry.target ? targetSignature(entry.target) : null;
-    entry.targetFps = plan.frameRate;
+    entry.targetFps =
+      Number.isFinite(expectedFps) && expectedFps > 0 ? expectedFps : plan.frameRate;
     entry.samples = [];
     entry.firstCollectedAt = null;
     entry.warmupUntil = timestamp + FRAME_MONITOR.warmupMs;
@@ -1118,10 +1168,12 @@ export function createPerformanceMonitor({
       evidence,
       paused: Boolean(pauseReason),
       source: pauseReason ? null : measuredSource?.id ?? driver?.id ?? null,
-      targetFps: plan.frameRate,
+      targetFps: pauseReason ? plan.frameRate : driver?.targetFps ?? plan.frameRate,
       plan: Object.freeze({
         tier: plan.tier,
         frameRate: plan.frameRate,
+        refreshRate: plan.refreshRate ?? null,
+        cadence: plan.cadence ?? null,
         animationBudget: plan.animationBudget,
         reducedMotion: plan.reducedMotion,
         visible: plan.visible,
@@ -1136,7 +1188,10 @@ export function createPerformanceMonitor({
       lastResetReason: driver?.lastResetReason ?? 'startup',
       updatedAt: driver?.updatedAt ?? null,
       target: driver?.target ?? null,
-      thresholds: plan.frameRate > 0 ? monitorThresholds(plan.frameRate) : null,
+      thresholds:
+        pauseReason || !(plan.frameRate > 0)
+          ? null
+          : monitorThresholds(driver?.targetFps ?? plan.frameRate),
       warnings: Object.freeze(
         pauseReason
           ? [`paused-${pauseReason}`]
@@ -1148,12 +1203,13 @@ export function createPerformanceMonitor({
     });
   }
 
-  function record(timestamp, source = FRAME_SOURCES.SHARED) {
+  function record(timestamp, source = FRAME_SOURCES.SHARED, targetFps = null) {
     if (!Number.isFinite(timestamp)) return;
 
     const entry = getSource(normalizeSource(source));
     const plan = readPlanSafely();
     const pauseReason = pauseReasonFor(plan, readVisibility());
+    const expectedFps = Number.isFinite(targetFps) && targetFps > 0 ? targetFps : null;
 
     if (pauseReason) {
       const wasPaused = entry.status === PERFORMANCE_STATUS.PAUSED;
@@ -1163,7 +1219,7 @@ export function createPerformanceMonitor({
       entry.pendingSince = 0;
       entry.updatedAt = timestamp;
       entry.lastTimestamp = timestamp;
-      entry.targetFps = plan.frameRate;
+      entry.targetFps = expectedFps ?? plan.frameRate;
       if (!wasPaused) {
         entry.status = PERFORMANCE_STATUS.PAUSED;
         entry.statusSince = timestamp;
@@ -1173,17 +1229,26 @@ export function createPerformanceMonitor({
     }
 
     if (entry.status === PERFORMANCE_STATUS.PAUSED) {
-      resetSource(entry, 'resumed', timestamp, plan);
+      resetSource(entry, 'resumed', timestamp, plan, expectedFps);
       return;
     }
 
     if (entry.lastTimestamp === null) {
-      resetSource(entry, 'startup', timestamp, plan);
+      resetSource(entry, 'startup', timestamp, plan, expectedFps);
       return;
     }
 
     if (entry.planSignature !== monitorPlanSignature(plan)) {
-      resetSource(entry, 'plan-change', timestamp, plan);
+      resetSource(entry, 'plan-change', timestamp, plan, expectedFps);
+      return;
+    }
+
+    // A loop that declares its emitted cadence gets its own target. 45 fps is
+    // healthy against 45 but still strained against the nominal 60, so a
+    // deliberate cadence change must reset the window rather than be compared
+    // with samples from the previous target.
+    if (expectedFps !== null && !sameCadence(entry.targetFps, expectedFps)) {
+      resetSource(entry, 'target-change', timestamp, plan, expectedFps);
       return;
     }
 
@@ -1194,14 +1259,14 @@ export function createPerformanceMonitor({
       nextSignature !== null &&
       nextSignature !== entry.lastTargetSignature
     ) {
-      resetSource(entry, 'target-change', timestamp, plan);
+      resetSource(entry, 'target-change', timestamp, plan, expectedFps);
       entry.target = nextTarget;
       entry.lastTargetSignature = nextSignature;
       return;
     }
 
     if (timestamp - entry.lastTimestamp > FRAME_MONITOR.gapResetMs) {
-      resetSource(entry, 'gap', timestamp, plan);
+      resetSource(entry, 'gap', timestamp, plan, expectedFps);
       return;
     }
     if (timestamp - entry.lastTimestamp < FRAME_MONITOR.duplicateSampleMs) return;
@@ -1275,11 +1340,16 @@ function getPerformanceMonitor() {
  *
  * @param {number} timestamp
  * @param {string} [source]
+ * @param {number} [targetFps] The cadence this source deliberately emits.
  * @returns {void}
  */
-export function recordFrameSample(timestamp, source = FRAME_SOURCES.SHARED) {
+export function recordFrameSample(
+  timestamp,
+  source = FRAME_SOURCES.SHARED,
+  targetFps = null,
+) {
   try {
-    getPerformanceMonitor().record(timestamp, source);
+    getPerformanceMonitor().record(timestamp, source, targetFps);
   } catch {
     // Diagnostics must not break the frame loop they observe.
   }
@@ -1323,6 +1393,8 @@ export function getPerformanceDiagnostics() {
     plan: Object.freeze({
       tier: plan.tier,
       frameRate: plan.frameRate,
+      refreshRate: plan.refreshRate ?? null,
+      cadence: plan.cadence ?? null,
       animationBudget: plan.animationBudget,
       reducedMotion: plan.reducedMotion,
       visible: plan.visible,
@@ -1355,15 +1427,30 @@ function nowMs() {
  * function and simply schedule it through the returned controller instead of
  * calling `requestAnimationFrame` directly.
  *
- * A capable device paints every frame. A constrained device drops to the plan's
- * frame rate, a hidden page or reduced-motion preference stops scheduling, and
- * the next `request` after the condition improves resumes at full rate. The
+ * The plan's nominal frame rate is resolved to an integer-vsync cadence of the
+ * measured display refresh: 60 fps on a 60 or 120 Hz panel, 45 on 90 Hz, 48 on
+ * 144 Hz and 55 on 165 Hz. A hidden page or reduced-motion preference stops
+ * scheduling, and the next `request` after the condition improves resumes. The
  * plan is read from the cache on each frame, so no listener is required.
  *
- * @param {{ requestFrame?: (callback: (time: number) => void) => number, cancelFrame?: (id: number) => void }} [override]
- * @returns {{ request: (draw: (time?: number) => void) => void, cancel: () => void, dispose: () => void, get scheduled: () => boolean }}
+ * The draw callback receives the paint timestamp and a frame descriptor with the
+ * elapsed `delta`, the emitted `fps`, the measured `refreshRate` and the integer
+ * `divisor`. Per-frame consumers use `frameStepScale(delta)` from
+ * `frame-cadence.js` so their authored 60 fps speed survives a lower cadence.
+ *
+ * @param {{
+ *   requestFrame?: (callback: (time: number) => void) => number,
+ *   cancelFrame?: (id: number) => void,
+ *   refreshRate?: number,
+ * }} [override] A fixed refresh rate is for deterministic tests only.
+ * @returns {{
+ *   request: (draw: (time?: number, frame?: { delta: number, fps: number, refreshRate: number|null, divisor: number }) => void) => void,
+ *   cancel: () => void,
+ *   dispose: () => void,
+ *   get scheduled: () => boolean,
+ * }}
  */
-export function createAdaptiveFrameLoop({ requestFrame, cancelFrame } = {}) {
+export function createAdaptiveFrameLoop({ requestFrame, cancelFrame, refreshRate } = {}) {
   const request =
     requestFrame ??
     (typeof requestAnimationFrame === 'function'
@@ -1378,6 +1465,8 @@ export function createAdaptiveFrameLoop({ requestFrame, cancelFrame } = {}) {
   let frameId = 0;
   let callback = null;
   let lastPaint = -Infinity;
+  const fixedRefreshRate =
+    Number.isFinite(refreshRate) && refreshRate > 0 ? refreshRate : null;
 
   const tick = (time) => {
     frameId = 0;
@@ -1391,20 +1480,39 @@ export function createAdaptiveFrameLoop({ requestFrame, cancelFrame } = {}) {
       return;
     }
 
-    const interval = plan.frameRate >= FRAME_RATE.FULL ? 0 : 1000 / plan.frameRate;
     const stamp = Number.isFinite(time) ? time : nowMs();
-    if (interval > 0 && stamp - lastPaint < interval - 1) {
+    // Observe the callback, not the paint: the estimator needs the display's
+    // full callback rate to know whether a cap is needed at all. Sibling loops
+    // in the same rAF turn share one timestamp and do not corrupt the window.
+    const measuredRefreshRate = fixedRefreshRate ?? observeRefreshTimestamp(stamp);
+    const cadence = resolveFrameCadence(plan.frameRate, measuredRefreshRate);
+
+    if (!isFrameDue(lastPaint, stamp, cadence.fps)) {
       frameId = request(tick);
       return;
     }
 
+    // A fresh start or a suspension advances one authored step instead of
+    // applying a multi-second jump to per-frame animation.
+    const previousPaint = lastPaint;
+    const delta =
+      Number.isFinite(previousPaint) && stamp - previousPaint <= REFRESH_GAP_RESET_MS
+        ? Math.max(0, stamp - previousPaint)
+        : 0;
+
     lastPaint = stamp;
     const draw = callback;
     try {
-      draw(stamp);
+      draw(stamp, {
+        delta,
+        fps: cadence.fps,
+        refreshRate: cadence.refreshRate,
+        divisor: cadence.divisor,
+      });
     } finally {
       // Observation only: the monitor never schedules work or changes cadence.
-      recordFrameSample(stamp);
+      // The emitted cadence, not the nominal plan, is this source's target.
+      recordFrameSample(stamp, FRAME_SOURCES.SHARED, cadence.fps);
       // Keep the loop alive even when a consumer's draw no longer re-requests
       // (for example after it switches to a static reduced-motion frame).
       // `cancel()` clears the callback, so an explicit stop is never undone.

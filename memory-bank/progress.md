@@ -2,6 +2,36 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-07 — The shared frame loop paints an even cadence (Spec 281)
+
+- The 60 FPS path no longer uses a zero interval. `app/lib/frame-cadence.js` resolves the plan's
+  nominal target to an integer-vsync cadence of the measured display: 60 FPS at 60/120 Hz, 45 at
+  90 Hz, 48 at 144 Hz and 55 at 165 Hz for a 60 FPS target; a 30 FPS plan paints 30/30/30/28.8/27.5.
+  The refresh rate is estimated from rAF timestamps with a low percentile and common-rate snapping;
+  fewer than four samples uses the nominal target, so 90 Hz is measured, never assumed.
+- `createAdaptiveFrameLoop` passes the elapsed delta and emitted cadence to every draw callback.
+  Starfield, TwinklingStars, ShootingStars, Aurora and the homepage canvas scale their per-frame
+  increments by `frameStepScale(delta)`, preserving the authored 60 FPS speed at 45/48/55 FPS.
+- The monitor stores a per-source emitted target. 45 FPS against 45 is healthy; 45 against the
+  nominal 60 remains strained. The high tier, 3× density, MSAA, materials, lights, geometry,
+  particles, winter colours and artwork are unchanged; 2× remains the first fallback and 1.6× the
+  lower fallback.
+- `DailyResonance` now commits its elapsed-time storyboard state only when the resolved cadence is
+  due. It still computes every value and checks completion on every raw callback; at 90 Hz the React
+  commits halve.
+- Advisory review repair: whole-millisecond timestamps are the normal browser case, and the first
+  estimator snapped only within 4%, so a 60 Hz stream measured 62.5 Hz and painted 31.25 FPS while a
+  120 Hz stream measured 125 Hz and painted 41.67 FPS. Snapping is now the nearest common rate within
+  8%, and the divisor has a 6% stability margin capped at the target. The band stays below the
+  9.09% gap from 165 to 180 Hz, so a steady 180 Hz stream keeps divisor 3 / 60 FPS instead of
+  snapping to 165 Hz and painting 45. The same deterministic jitter runs drop from 39–756 cadence
+  changes in 20 s to 0–4. The reveal commit gate now uses the rAF timestamp rather than a
+  performance.now() sample.
+- Deterministic counts: 90 Hz goes from 181 to 91 paints in 2 s, 144 Hz from 289 to 97 and 165 Hz
+  from 331 to 111; 60/120 Hz remain 60 FPS. Focused 129 tests, the full 1,746-test suite, TypeScript,
+  the pre-submission gate and a 406.30 MiB clean production build pass. PR #2137 is open and
+  unmerged. No phone frame-time, GPU or thermal measurement was taken.
+
 ## 2026-12-07 — The receiving bowl waits for its liquid (Spec 280)
 
 - The Lucky Meter's selected result is still chosen before the wheel spin, but the receiving bowl no

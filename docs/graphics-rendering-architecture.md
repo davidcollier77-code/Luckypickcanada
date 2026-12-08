@@ -287,15 +287,17 @@ that budget is the limiter.
 
 ### Observational frame monitor (spec 215)
 
-`recordFrameSample(timestamp, source)` is called by the existing shared animation
-loop (`adaptive-frame-loop`) and by the cosmic engine's existing frame function
-(`cosmic-engine`). It uses rAF timestamps, so several loops painting one frame
-collapse into one sample, and samples are kept per rendering source inside the
-one monitor so a fast renderer cannot hide a slower one. The monitor compares
-delivery with the active adaptive plan: a 60 fps target keeps the 50/28 fps and
-28/70 ms policy, while a 30 fps plan is healthy at 25 fps or better, strained
-below 25 fps and critical below 14 fps, with 56/140 ms p95 and 100 ms long-frame
-budgets. Status is `warming`, `healthy`, `strained`, `critical`, `paused` (the
+`recordFrameSample(timestamp, source, targetFps)` is called by the existing
+shared animation loop (`adaptive-frame-loop`) and by the cosmic engine's
+existing frame function (`cosmic-engine`). It uses rAF timestamps, so several
+loops painting one frame collapse into one sample, and samples are kept per
+rendering source inside the one monitor so a fast renderer cannot hide a slower
+one. A source that declares its emitted cadence is judged against that target; a
+source that does not keeps the active plan's nominal target. A deliberate 45 fps
+stream is therefore healthy against 45 and remains strained against 60. The
+60 fps policy keeps 50/28 fps and 28/70 ms, while a 30 fps target is healthy at
+25 fps or better, strained below 25 fps and critical below 14 fps, with 56/140 ms
+p95 and 100 ms long-frame budgets. Status is `warming`, `healthy`, `strained`, `critical`, `paused` (the
 plan intentionally asks for no frames, for example a hidden page or reduced
 motion) or `idle` (the plan expects frames but the observed source stopped
 delivering them). `evidence` distinguishes `measured`, `insufficient`,
@@ -332,10 +334,12 @@ tiers stay there, and the adaptive layer composes with them.
   flag, each with a `reasons` entry naming the signal that caused it. All
   consumers share one listener set (connection, resize, visibility, motion,
   online/offline, optional heap poll) and the last unsubscribe removes it.
-- **Cadence, not removal.** `createAdaptiveFrameLoop` keeps capable devices at
-  60 fps, steps constrained devices to 30 fps, stops when the page is hidden or
-  reduced motion is preferred, and resumes when conditions improve. Artwork,
-  density, interactions and features are unchanged.
+- **Cadence, not removal.** `createAdaptiveFrameLoop` keeps the plan's nominal
+  60 fps target, resolved to an even integer-vsync cadence of the measured
+  display (60/45/60/48/55 at 60/90/120/144/165 Hz), steps constrained devices to
+  30 fps, stops when the page is hidden or reduced motion is preferred, and
+  resumes when conditions improve. Artwork, density, interactions and features
+  are unchanged.
 - **Deferred loading recovers.** Prefetch waits for strong intent on a moderate
   connection and is skipped on slow/Save-Data; speculative audio is skipped under
   constraint while every playback path loads on demand. Image delivery remains
@@ -345,9 +349,34 @@ tiers stay there, and the adaptive layer composes with them.
   per pressure episode (for example unloading idle decoded audio) and never
   interrupts an active sound.
 
+### Frame cadence (spec 281)
+
+`app/lib/frame-cadence.js` resolves the plan's nominal target against the measured
+display refresh. The divisor carries a 6% stability margin,
+`ceil((refresh / target) × (1 − 0.06))`, and the emitted cadence is
+`min(target, refresh / divisor)`, so an estimate a few percent above a divisor
+boundary cannot step up and halve the cadence: a 60 fps plan paints 60 fps at 60
+and 120 Hz, 45 at 90 Hz, 48 at 144 Hz and 55 at 165 Hz. A constrained 30 fps plan
+paints 30/30/30/28.8/27.5. An uncommon 75 or 100 Hz panel resolves to 37.5 or 50 fps;
+the even cadence is deliberate. The 60 fps path no longer uses a zero interval. The
+refresh rate is estimated from rAF timestamp deltas with a lower-quartile interval,
+so a dropped callback does not look like a faster panel, and snaps to the nearest
+common rate within 8%, which absorbs whole-millisecond timestamp quantization
+(60 Hz measures as 62.5 Hz) and ordinary jitter while leaving a steady 180 Hz
+stream unsnapped at divisor 3 / 60 fps; fewer than four samples uses the nominal
+target. The loop passes the paint timestamp and a
+`{ delta, fps, refreshRate, divisor }` descriptor to the draw callback. The five
+per-frame Canvas 2D surfaces scale their increments by `frameStepScale(delta)`,
+preserving their authored 60 fps speed at 45/48/55 fps. The monitor records the emitted cadence per source, and the
+`DailyResonance` storyboard keeps its elapsed-time values and timer-owned
+completion while committing React state only when that cadence is due. The high
+tier, 3x density, MSAA, materials, lights, geometry and artwork are unchanged; 2x
+remains the first resolution fallback and 1.6x the lower fallback.
+
 `docs/graphics-rendering-architecture.md` remains the rendering contract;
-`specs/180-adaptive-performance-rendering/` holds this layer's specification,
-plan, tasks and evidence.
+`specs/180-adaptive-performance-rendering/` holds the adaptive layer's
+specification, plan, tasks and evidence, and `specs/281-adaptive-frame-cadence/`
+holds this cadence work.
 
 ## Resource-readiness hub
 

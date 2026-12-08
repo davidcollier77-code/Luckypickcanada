@@ -1,0 +1,22 @@
+# Spec 281 tasks
+
+- [x] T001 Confirm the task base, branch and clean worktree; re-read `AGENTS.md`, `PR_SUBMISSION.md`, the constitution, the frame loop and every shared consumer.
+- [x] T002 Add the pure frame-cadence module with refresh estimation, common-rate snapping, integer-divisor cadence resolution and the clamped frame step scale.
+- [x] T003 Enforce the resolved cadence in `createAdaptiveFrameLoop`, including the 60 FPS path, the 30 FPS path, interruption reset, delta supply and per-paint monitor target.
+- [x] T004 Report the detected refresh rate and resolved cadence in the adaptive plan and diagnostics without changing the nominal `frameRate`.
+- [x] T005 Teach the performance monitor to store and classify against a per-source expected cadence, and to reset on a cadence change.
+- [x] T006 Delta-scale the per-frame increments in `Starfield`, `TwinklingStars`, `ShootingStars`, `Aurora` and `HomePage`.
+- [x] T007 Gate the `DailyResonance` storyboard's React state update to the resolved cadence while preserving its elapsed-time values and completion path.
+- [x] T008 Add the cadence/refresh/step unit suite and update the adaptive-loop and monitor suites for 60/90/120/144/165 and 30 FPS.
+- [x] T009 Update the graphics architecture contract and the graphics README with the cadence rule.
+- [x] T010 Run the focused suites and TypeScript; fix in-scope failures.
+- [x] T011 Run the full Vitest suite and the pre-submission gate; record exact results.
+- [x] T012 Run the production build and the combined `.next` + `public` size check; confirm it is below 495 MiB.
+- [x] T013 Update the Memory Bank and write `evidence.md` with the deterministic measurements and limitations.
+- [x] T014 Review the complete diff against the scope, protected-file, Spec Kit and QA checker requirements.
+- [x] T015 Open one regular, non-draft PR against `main`, leave it unmerged, and hand it off with the verification report.
+- [x] T016 Reproduce the reviewers' cadence findings against the shipped helpers: whole-millisecond timestamps resolved 60 Hz to 31.25 FPS and 120 Hz to 41.67 FPS, and jitter produced 39–756 cadence changes in 20 s.
+- [x] T017 Snap to the nearest common refresh rate within 8% (below the 165/180 Hz gap) and add the 6% divisor stability margin with a target cap; add whole-millisecond, 180 Hz and jitter regression tests.
+- [x] T018 Gate the reveal's React commit on the rAF timestamp while keeping the elapsed-time values and completion unchanged.
+- [x] T019 Update the spec, plan, architecture contract, graphics README, evidence and Memory Bank; rerun the focused, full, TypeScript, pre-submission and production-build checks.
+- [x] T020 Address the 180 Hz follow-up: narrow the snap to 8%, add the 180 Hz regression and record it.
