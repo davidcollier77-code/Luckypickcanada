@@ -22,8 +22,19 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     // The press state lives on the homepage, which a client navigation unmounts,
     // so record it with an observer that runs before the click.
     await page.addInitScript(() => {
-      const press = { opening: false };
+      const press = { opening: false, phase: '', ariaHidden: '' };
       (window as Window & { __luckyMeterPress?: typeof press }).__luckyMeterPress = press;
+
+      // A main-thread stall can finish the whole arrival before the test gets a
+      // turn to query the DOM, so record the layer the moment it is inserted.
+      const recordLayer = () => {
+        if (press.phase) return;
+        const layer = document.querySelector('[data-testid="lucky-meter-arrival-leaves"]');
+        const phase = layer?.getAttribute('data-phase');
+        if (!phase) return;
+        press.phase = phase;
+        press.ariaHidden = layer?.getAttribute('aria-hidden') ?? '';
+      };
 
       // A client navigation can remove the homepage before this callback runs,
       // so read the mutation records themselves rather than the live document.
@@ -38,6 +49,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
             press.opening = true;
           }
         }
+        recordLayer();
       };
 
       // `document.documentElement` is still null at document-start, so observe
@@ -46,7 +58,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ['data-opening'],
+        attributeFilter: ['data-opening', 'data-phase'],
       });
     });
 
@@ -78,18 +90,19 @@ test.describe('Lucky Meter arrival from the homepage', () => {
 
     const press = await page.evaluate(
       () =>
-        (window as Window & { __luckyMeterPress?: { opening: boolean } })
+        (window as Window & { __luckyMeterPress?: { opening: boolean; phase: string; ariaHidden: string } })
           .__luckyMeterPress,
     );
     // The control reported the press while the route was still loading. This is
     // the acknowledgement that used to be missing, not an artificial delay.
     expect(press?.opening).toBe(true);
 
-    // The leaves are already in place: there is no assembly or drop phase, and
-    // the layer is decorative, so it stays out of the accessibility tree.
-    const leaves = page.getByTestId('lucky-meter-arrival-leaves');
-    await expect(leaves).toHaveAttribute('aria-hidden', 'true');
-    await expect(leaves).toHaveAttribute('data-phase', /^(resting|lifting)$/);
+    // The layer was recorded when it appeared: the leaves are already in place
+    // (no assembly or drop phase) and the decorative layer stays out of the
+    // accessibility tree. A stalled frame clock can clear it before a live
+    // query would run, which is why this reads the recorded sighting.
+    expect(press?.phase).toMatch(/^(resting|lifting)$/);
+    expect(press?.ariaHidden).toBe('true');
 
     // The authored arrival still ends at the same gate.
     await waitForStart(page);

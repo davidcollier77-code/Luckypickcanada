@@ -531,7 +531,9 @@ export default function HomePage({ slots }) {
               data-opening={openingMeter ? 'true' : undefined}
               aria-busy={openingMeter ? true : undefined}
               className="gold-3d-btn relative group inline-flex items-center justify-center px-6 py-3 rounded-full bg-linear-to-b from-yellow-400 to-amber-600 text-slate-900 font-bold transition-all duration-300 shadow-[0_4px_10px_rgba(0,0,0,0.3),inset_0_2px_2px_rgba(255,255,255,0.5)] hover:shadow-[0_6px_20px_rgba(251,191,36,0.6),inset_0_2px_2px_rgba(255,255,255,0.6)] hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
-              style={openingMeter ? { transform: 'scale(0.95)', opacity: 0.82 } : undefined}
+              // The gold CTA's own pressed rules own transform and box-shadow;
+              // dimming acknowledges the press without overriding them.
+              style={openingMeter ? { opacity: 0.82 } : undefined}
             >
               <span className="gold-cta-emoji" aria-hidden="true">✨</span>Check Luck Generator <span aria-hidden="true">→</span>
             </IntentPrefetchLink>
