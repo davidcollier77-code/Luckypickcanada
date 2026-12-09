@@ -226,7 +226,7 @@ Filters out payment methods based on intended use.
 
 Three-letter [ISO currency code](https://www.iso.org/iso-4217-currency-codes.html), in lowercase. Must be a [supported currency](https://docs.stripe.com/currencies.md).
     - `amount`
-      Used with the [Payment Element](https://docs.stripe.com/payments/payment-element.md) and [Express Checkout Element](https://docs.stripe.com/elements/express-checkout-element.md). Required when `mode` is `payment` or `subscription`.
+      Used with the [Payment Element](https://docs.stripe.com/payments/payment-element.md) and [Express Checkout Element](https://docs.stripe.com/elements/express-checkout-element.md). Required when `mode` is `payment` or `subscription`. Not supported when `mode` is `setup`.
 
 Shown in Apple Pay, Google Pay, or Buy now, pay later UIs. The amount intended to be collected from the customer right now. A positive integer representing how much to charge in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge 1.00 USD or 100 to charge 100 JPY, a zero-decimal currency).
 
@@ -512,8 +512,6 @@ When providing a `customerSessionClientSecret` and using the Payment Element, th
             Use `none` if you do not intend to reuse this payment method and want to override the top-level setup_future_usage value for this payment method.
       - `paypal`
         If this is a `paypal` PaymentMethod, this sub-hash contains details about the PayPal payment method options.
-        - `capture_method`
-          Controls when the funds will be captured.
         - `setup_future_usage`
           Indicates that you intend to make future payments with the payment details collected by the Payment Element.
           - `none`
@@ -752,7 +750,7 @@ This should match the [setup_future_usage](https://docs.stripe.com/api/payment_i
     - `captureMethod`
       Used with the [Payment Element](https://docs.stripe.com/payments/payment-element.md) and the [Express Checkout Element](https://docs.stripe.com/elements/express-checkout-element.md).
 
-Influences available payment methods. This should match the [capture method](https://docs.stripe.com/api/payment_intents/create.md#create_payment_intent-capture_method) provided on the PaymentIntent or SetupIntent used when confirming payment.
+Influences available payment methods. This should match the [capture method](https://docs.stripe.com/api/payment_intents/create.md#create_payment_intent-capture_method) provided on the PaymentIntent used when confirming payment.
     - `onBehalfOf`
       Used with the [Payment Element](https://docs.stripe.com/payments/payment-element.md) and the [Express Checkout Element](https://docs.stripe.com/elements/express-checkout-element.md). This property can't be updated when used with the [Card Element](https://docs.stripe.com/payments/card-element.md).
 
@@ -795,12 +793,6 @@ Additional payment-method-specific options for configuring behavior when initial
             Use `none` if you do not intend to reuse this payment method and want to override the top-level setup_future_usage value for this payment method.
           - `off_session`
             Use `off_session` if your customer may or may not be present in your checkout flow.
-      - `alma`
-        If this is an `alma` PaymentMethod, this sub-hash contains details about the Alma payment method options.
-        - `setup_future_usage`
-          Indicates that you intend to make future payments with the payment details collected by the Payment Element.
-          - `none`
-            Use `none` if you do not intend to reuse this payment method and want to override the top-level setup_future_usage value for this payment method.
       - `amazon_pay`
         If this is an `amazon_pay` PaymentMethod, this sub-hash contains details about the Amazon Pay payment method options.
         - `setup_future_usage`
@@ -837,12 +829,6 @@ Additional payment-method-specific options for configuring behavior when initial
             Use `none` if you do not intend to reuse this payment method and want to override the top-level setup_future_usage value for this payment method.
           - `off_session`
             Use `off_session` if your customer may or may not be present in your checkout flow.
-      - `billie`
-        If this is a `billie` PaymentMethod, this sub-hash contains details about the Billie payment method options.
-        - `setup_future_usage`
-          Indicates that you intend to make future payments with the payment details collected by the Payment Element.
-          - `none`
-            Use `none` if you do not intend to reuse this payment method and want to override the top-level setup_future_usage value for this payment method.
       - `blik`
         If this is a `blik` PaymentMethod, this sub-hash contains details about the BLIK payment method options.
         - `setup_future_usage`
@@ -954,12 +940,6 @@ Incompatible with `paymentMethodCreation='manual'`.
           Indicates that you intend to make future payments with the payment details collected by the Payment Element.
           - `none`
             Use `none` if you do not intend to reuse this payment method and want to override the top-level setup_future_usage value for this payment method.
-      - `netbanking`
-        If this is a `netbanking` PaymentMethod, this sub-hash contains details about the NetBanking payment method options.
-        - `setup_future_usage`
-          Indicates that you intend to make future payments with the payment details collected by the Payment Element.
-          - `none`
-            Use `none` if you do not intend to reuse this payment method and want to override the top-level setup_future_usage value for this payment method.
       - `oxxo`
         If this is an `oxxo` PaymentMethod, this sub-hash contains details about the OXXO payment method options.
         - `setup_future_usage`
@@ -980,8 +960,6 @@ Incompatible with `paymentMethodCreation='manual'`.
             Use `none` if you do not intend to reuse this payment method and want to override the top-level setup_future_usage value for this payment method.
       - `paypal`
         If this is a `paypal` PaymentMethod, this sub-hash contains details about the PayPal payment method options.
-        - `capture_method`
-          Controls when the funds will be captured.
         - `setup_future_usage`
           Indicates that you intend to make future payments with the payment details collected by the Payment Element.
           - `none`
@@ -1108,7 +1086,7 @@ Any fonts that have already been loaded during creation or previous updates will
     - `customerSessionClientSecret`
       Used with the [Payment Element](https://docs.stripe.com/payments/payment-element.md) and [Address Element](https://docs.stripe.com/elements/address-element.md).
 
-The client_secret returned from create a [CustomerSession](https://docs.stripe.com/api/customer_sessions.md) associated with the [Customer ID](https://docs.stripe.com/api/customers/object.md#customer_object-id). When the `customerSessionClientSecret` is used with `element.update()`, saved payment methods associated with the previous session are cleared, and the payment element is re-rendered with any saved payment methods associated with the updated secret.
+The client_secret returned from create a [CustomerSession](https://docs.stripe.com/api/customer_sessions.md) associated with the [Customer ID](https://docs.stripe.com/api/customers/object.md#customer_object-id). When the `customerSessionClientSecret` is used with `elements.update()`, saved payment methods associated with the previous session are cleared, and the payment element is re-rendered with any saved payment methods associated with the updated secret.
     - `allowedPaymentMethodTypes`
       Used with the [Payment Element](https://docs.stripe.com/payments/payment-element.md) and the [Express Checkout Element](https://docs.stripe.com/elements/express-checkout-element.md).
 
@@ -1440,9 +1418,11 @@ Link makes a best effort to return the phone number registered to the wallet, bu
           - `deferredPaymentDate`
         - `billingAgreement`
         - `freeCancellationDate`
-          If set, you must also supply a freeCancellationDateTimeZone.,
+          If set, you must also supply a freeCancellationDateTimeZone.
         - `freeCancellationDateTimeZone`
-          "If set, you must also supply a freeCancellationDate.,
+          If set, you must also supply a freeCancellationDate.
+
+These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) time zones, such as `America/Los_Angeles`, `Europe/Dublin`, and `Asia/Singapore`.
       - `automaticReloadPaymentRequest`
         Specify a request to set up an automatic reload payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
         - `paymentDescription`
@@ -1931,7 +1911,7 @@ These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) tim
     - `billingAddressRequired`
       Controls whether the Express Checkout Element collects the billing address. The default value depends on your integration:
 
-- If you pass `allowedShippingCountries`, `phoneNumberRequired`, `shippingAddressRequired`, `emailRequired`, `applePay`, `lineItems`, or `business` when creating the Express Checkout Element, `billingAddressRequired` defaults to false.
+- If you pass `allowedShippingCountries`, `phoneNumberRequired`, `shippingAddressRequired`, `shippingRates`, `emailRequired`, `applePay`, `lineItems`, or `business` when creating the Express Checkout Element, or later update the element with `allowedShippingCountries`, `phoneNumberRequired`, `shippingAddressRequired`, or `emailRequired`, `billingAddressRequired` defaults to false.
 - Otherwise, `billingAddressRequired` defaults to true.
 
 You can explicitly set `billingAddressRequired` to true or false to override the default behavior.
@@ -1972,7 +1952,7 @@ Elements determines the layout by using certain factors, such as available space
       - `maxColumns`
         Defines the maximum number of columns the Express Checkout Element can use to render. Default is `0`, meaning unlimited.
       - `maxRows`
-        Defines the maximum number of rows the Express Checkout Element can use to render. Default is `0`, meaning unlimited.
+        Defines the maximum number of rows the Express Checkout Element can use to render before it moves the remaining buttons into the overflow menu. Default is `0`, which renders one row when `overflow` is `auto`. To render every button without an overflow menu, set `overflow: 'never'`.
       - `overflow`
         Specify whether or not to always hide the overflow menu or allow Elements to determine when to show the overflow menu. Default is `auto`.
 You can't specify both `overflow: 'never'` and set `maxRows` to a number greater than 0.
@@ -2092,7 +2072,7 @@ You can specify which countries are allowed for shipping in the Express Checkout
     - `billingAddressRequired`
       Controls whether the Express Checkout Element collects the billing address. The default value depends on your integration:
 
-- If you pass `allowedShippingCountries`, `phoneNumberRequired`, `shippingAddressRequired`, `emailRequired`, `applePay`, `lineItems`, or `business` when creating the Express Checkout Element, `billingAddressRequired` defaults to false.
+- If you pass `allowedShippingCountries`, `phoneNumberRequired`, `shippingAddressRequired`, `shippingRates`, `emailRequired`, `applePay`, `lineItems`, or `business` when creating the Express Checkout Element, or later update the element with `allowedShippingCountries`, `phoneNumberRequired`, `shippingAddressRequired`, or `emailRequired`, `billingAddressRequired` defaults to false.
 - Otherwise, `billingAddressRequired` defaults to true.
 
 You can explicitly set `billingAddressRequired` to true or false to override the default behavior.
@@ -2106,7 +2086,7 @@ Elements determines the layout by using certain factors, such as available space
       - `maxColumns`
         Defines the maximum number of columns the Express Checkout Element can use to render. Default is `0`, meaning unlimited.
       - `maxRows`
-        Defines the maximum number of rows the Express Checkout Element can use to render. Default is `0`, meaning unlimited.
+        Defines the maximum number of rows the Express Checkout Element can use to render before it moves the remaining buttons into the overflow menu. Default is `0`, which renders one row when `overflow` is `auto`. To render every button without an overflow menu, set `overflow: 'never'`.
       - `overflow`
         Specify whether or not to always hide the overflow menu or allow Elements to determine when to show the overflow menu. Default is `auto`.
 You can't specify both `overflow: 'never'` and set `maxRows` to a number greater than 0.
@@ -3313,7 +3293,7 @@ When called it will be passed an event object with the following properties:
 Handle an Element loaderror event
 ```
 
-## LoadStart event
+## LoaderStart event
 
 `element.on(event: 'loaderstart', handler: function)`
 
@@ -4671,7 +4651,7 @@ _This property is only applicable to the `accordion` layout._
 You can override the default order in which payment methods are displayed in the Payment Element with a list of payment method types.
 
 If the associated Checkout Session has payment method types not specified in `paymentMethodOrder`, they will be displayed
-after the payment methods you specify. If you specify payment method types not on the associated PaymentIntent, they will be ignored.
+after the payment methods you specify. If you specify payment method types not on the associated Checkout Session, they will be ignored.
     - `readOnly`
       Applies a read-only state to the Payment Element so that payment details can’t be changed. Default is false.
 
@@ -4897,7 +4877,7 @@ Elements determines the layout by using certain factors, such as available space
       - `maxColumns`
         Defines the maximum number of columns the Express Checkout Element can use to render. Default is `0`, meaning unlimited.
       - `maxRows`
-        Defines the maximum number of rows the Express Checkout Element can use to render. Default is `0`, meaning unlimited.
+        Defines the maximum number of rows the Express Checkout Element can use to render before it moves the remaining buttons into the overflow menu. Default is `0`, which renders one row when `overflow` is `auto`. To render every button without an overflow menu, set `overflow: 'never'`.
       - `overflow`
         Specify whether or not to always hide the overflow menu or allow Elements to determine when to show the overflow menu. Default is `auto`.
 You can't specify both `overflow: 'never'` and set `maxRows` to a number greater than 0.
@@ -7229,7 +7209,7 @@ _This property is only applicable to the `accordion` layout._
 You can override the default order in which payment methods are displayed in the Payment Element with a list of payment method types.
 
 If the associated Checkout Session has payment method types not specified in `paymentMethodOrder`, they will be displayed
-after the payment methods you specify. If you specify payment method types not on the associated PaymentIntent, they will be ignored.
+after the payment methods you specify. If you specify payment method types not on the associated Checkout Session, they will be ignored.
     - `readOnly`
       Applies a read-only state to the Payment Element so that payment details can’t be changed. Default is false.
 
@@ -7353,7 +7333,7 @@ Elements determines the layout by using certain factors, such as available space
       - `maxColumns`
         Defines the maximum number of columns the Express Checkout Element can use to render. Default is `0`, meaning unlimited.
       - `maxRows`
-        Defines the maximum number of rows the Express Checkout Element can use to render. Default is `0`, meaning unlimited.
+        Defines the maximum number of rows the Express Checkout Element can use to render before it moves the remaining buttons into the overflow menu. Default is `0`, which renders one row when `overflow` is `auto`. To render every button without an overflow menu, set `overflow: 'never'`.
       - `overflow`
         Specify whether or not to always hide the overflow menu or allow Elements to determine when to show the overflow menu. Default is `auto`.
 You can't specify both `overflow: 'never'` and set `maxRows` to a number greater than 0.
@@ -9014,7 +8994,7 @@ Call useCheckout hook
 
 Use the `CheckoutForm` from `@stripe/react-stripe-js/checkout` to render the embedded form; a single form that handles payment, address, and other elements.
 
-The component must be rendered inside a [CheckoutFormProvider](https://docs.stripe.com/js/react_stripe_js/checkout/checkout_form_provider.md).
+The component must be rendered inside a [CheckoutFormProvider](https://docs.stripe.com/js/react_stripe_js/checkout_form/checkout_form_provider.md).
 
 ### Props
 
@@ -9249,7 +9229,7 @@ You can't disallow every supported card funding type.
 The Payment Element applies this option as client-side validation. It isn't server-side enforcement of your payment policy. See [Enforce card restrictions](https://docs.stripe.com/payments/customize-payment-methods.md#enforce-card-restrictions) for server-side enforcement options.
 
 - `children`
-  `Elements` renders its children once the Stripe object and Elements instance are ready.
+  `Elements` renders its children immediately. Until the Stripe object and Elements instance are ready, `useStripe` and `useElements` return `null` inside them.
 
 ### Example
 
@@ -9294,7 +9274,7 @@ Filters out payment methods based on intended use.
 
 Three-letter [ISO currency code](https://www.iso.org/iso-4217-currency-codes.html), in lowercase. Must be a [supported currency](https://docs.stripe.com/currencies.md).
     - `amount`
-      Used with the [Payment Element](https://docs.stripe.com/payments/payment-element.md) and [Express Checkout Element](https://docs.stripe.com/elements/express-checkout-element.md). Required when `mode` is `payment` or `subscription`.
+      Used with the [Payment Element](https://docs.stripe.com/payments/payment-element.md) and [Express Checkout Element](https://docs.stripe.com/elements/express-checkout-element.md). Required when `mode` is `payment` or `subscription`. Not supported when `mode` is `setup`.
 
 Shown in Apple Pay, Google Pay, or Buy now, pay later UIs. The amount intended to be collected from the customer right now. A positive integer representing how much to charge in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge 1.00 USD or 100 to charge 100 JPY, a zero-decimal currency).
 
@@ -9580,8 +9560,6 @@ When providing a `customerSessionClientSecret` and using the Payment Element, th
             Use `none` if you do not intend to reuse this payment method and want to override the top-level setup_future_usage value for this payment method.
       - `paypal`
         If this is a `paypal` PaymentMethod, this sub-hash contains details about the PayPal payment method options.
-        - `capture_method`
-          Controls when the funds will be captured.
         - `setup_future_usage`
           Indicates that you intend to make future payments with the payment details collected by the Payment Element.
           - `none`
@@ -9771,7 +9749,7 @@ You can't disallow every supported card funding type.
 The Payment Element applies this option as client-side validation. It isn't server-side enforcement of your payment policy. See [Enforce card restrictions](https://docs.stripe.com/payments/customize-payment-methods.md#enforce-card-restrictions) for server-side enforcement options.
 
 - `children`
-  `Elements` renders its children once the Stripe object and Elements instance are ready.
+  `Elements` renders its children immediately. Until the Stripe object and Elements instance are ready, `useStripe` and `useElements` return `null` inside them.
 
 ### Example
 
@@ -10094,9 +10072,11 @@ Link makes a best effort to return the phone number registered to the wallet, bu
           - `deferredPaymentDate`
         - `billingAgreement`
         - `freeCancellationDate`
-          If set, you must also supply a freeCancellationDateTimeZone.,
+          If set, you must also supply a freeCancellationDateTimeZone.
         - `freeCancellationDateTimeZone`
-          "If set, you must also supply a freeCancellationDate.,
+          If set, you must also supply a freeCancellationDate.
+
+These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) time zones, such as `America/Los_Angeles`, `Europe/Dublin`, and `Asia/Singapore`.
       - `automaticReloadPaymentRequest`
         Specify a request to set up an automatic reload payment. See the [Apple Pay documentation](https://developer.apple.com/documentation/applepayontheweb/applepayautomaticreloadpaymentrequest) for more details.
         - `paymentDescription`
@@ -10207,7 +10187,7 @@ These are [tz](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) tim
     - `billingAddressRequired`
       Controls whether the Express Checkout Element collects the billing address. The default value depends on your integration:
 
-- If you pass `allowedShippingCountries`, `phoneNumberRequired`, `shippingAddressRequired`, `emailRequired`, `applePay`, `lineItems`, or `business` when creating the Express Checkout Element, `billingAddressRequired` defaults to false.
+- If you pass `allowedShippingCountries`, `phoneNumberRequired`, `shippingAddressRequired`, `shippingRates`, `emailRequired`, `applePay`, `lineItems`, or `business` when creating the Express Checkout Element, or later update the element with `allowedShippingCountries`, `phoneNumberRequired`, `shippingAddressRequired`, or `emailRequired`, `billingAddressRequired` defaults to false.
 - Otherwise, `billingAddressRequired` defaults to true.
 
 You can explicitly set `billingAddressRequired` to true or false to override the default behavior.
@@ -10248,7 +10228,7 @@ Elements determines the layout by using certain factors, such as available space
       - `maxColumns`
         Defines the maximum number of columns the Express Checkout Element can use to render. Default is `0`, meaning unlimited.
       - `maxRows`
-        Defines the maximum number of rows the Express Checkout Element can use to render. Default is `0`, meaning unlimited.
+        Defines the maximum number of rows the Express Checkout Element can use to render before it moves the remaining buttons into the overflow menu. Default is `0`, which renders one row when `overflow` is `auto`. To render every button without an overflow menu, set `overflow: 'never'`.
       - `overflow`
         Specify whether or not to always hide the overflow menu or allow Elements to determine when to show the overflow menu. Default is `auto`.
 You can't specify both `overflow: 'never'` and set `maxRows` to a number greater than 0.
@@ -10828,7 +10808,7 @@ Render CardElement
 
 ## CardCvcElement
 
-Use the `CardCvcElement` from `@stripe/react-stripe-js` to collect the card's expiration date
+Use the `CardCvcElement` from `@stripe/react-stripe-js` to collect the card's CVC
 independently from other card fields.
 
 ### Props
@@ -11095,7 +11075,7 @@ Defaults to `StripeElement--webkit-autofill`.
 Must be `['SEPA']`.
     - `placeholderCountry`
       Customize the country and format of the placeholder IBAN.
-Default is `DE`.
+If not set, the placeholder country is based on the Elements `locale` for some locales (for example, `FR` for `fr`), and is `DE` for all other locales.
     - `iconStyle`
       Appearance of the icon in the Element.
 Either `solid` or `default`.
@@ -11449,7 +11429,7 @@ Confirm with an attached PaymentMethod
       - `account_holder_type`
         Account holder type: individual or company.
       - `account_type`
-        Account type: checkings or savings. Defaults to checking if omitted.
+        Account type: `checking` or `savings`. Defaults to `checking` if omitted.
 
 ### Example
 
@@ -14851,7 +14831,7 @@ Confirm with an attached PaymentMethod
       - `account_holder_type`
         Account holder type: individual or company.
       - `account_type`
-        Account type: checkings or savings. Defaults to checking if omitted.
+        Account type: `checking` or `savings`. Defaults to `checking` if omitted.
 
 ### Example
 
@@ -16044,7 +16024,7 @@ Note that the sum of the line item amounts does not need to add up to the `total
     - `requestPayerName`
       By default, the browser‘s payment interface only asks the customer for actual payment information.
 A customer name can be collected by setting this option to `true`.
-This collected name will appears in the [PaymentResponse](https://docs.stripe.com/js/appendix/payment_response.md) object.
+This collected name appears in the [PaymentResponse](https://docs.stripe.com/js/appendix/payment_response.md) object.
 
 We highly recommend you collect name as this also results in collection of billing address for Apple Pay.
 The billing address can be used to perform address verification and block fraudulent payments.
@@ -16057,7 +16037,7 @@ For all other payment methods, the billing address is automatically collected wh
       Collect shipping address by setting this option to `true`.
 The address appears in the [PaymentResponse](https://docs.stripe.com/js/appendix/payment_response.md).
 
-You must also supply a valid [ShippingOptions] to the `shippingOptions` property.
+You must also supply a valid array of [ShippingOption](https://docs.stripe.com/js/appendix/shipping_option.md) objects to the `shippingOptions` property.
 This can be up front at the time `stripe.paymentRequest` is called, or in response to a `shippingaddresschange` event using the `updateWith` callback.
     - `shippingOptions`
       An array of [ShippingOption](https://docs.stripe.com/js/appendix/shipping_option.md) objects.
@@ -16658,7 +16638,7 @@ Use Financial Connections to collect a bank account Token for payouts
 
 In order to comply with [co-badged cards compliance](https://docs.stripe.com/co-badged-cards-compliance), eligible businesses must honor customers’ card brand choice for co-badged cards.
 
-Stripe-hosted UIs, such as [Checkout](https://docs.stripe.com/payments/checkout), [Payment Links](https://docs.stripe.com/payment-links), and [Elements](https://docs.stripe.com/payments/elements), can automatically display a network selector when you meet the elgibility criteria. You can migrate to a Stripe-hosted UI to use these features.
+Stripe-hosted UIs, such as [Checkout](https://docs.stripe.com/payments/checkout), [Payment Links](https://docs.stripe.com/payment-links), and [Elements](https://docs.stripe.com/payments/elements), can automatically display a network selector when you meet the eligibility criteria. You can migrate to a Stripe-hosted UI to use these features.
 
 If you instead maintain a [custom checkout integration](https://docs.stripe.com/co-badged-cards-compliance?type=custom-integration#integration-guides) and [have access to raw card data APIs](https://support.stripe.com/questions/enabling-access-to-raw-card-data-apis), Stripe provides the following method to identify available networks for customer card numbers.
 
@@ -16730,12 +16710,12 @@ The `PaymentItem` object is used to configure a [PaymentRequest](https://docs.st
   A name that the browser shows the customer in the payment interface.
 
 - `pending`
-  If you might change this amount later (for example, after you have calcluated shipping costs), set this to `true`.
+  If you might change this amount later (for example, after you have calculated shipping costs), set this to `true`.
 Note that browsers treat this as a hint for how to display things, and not necessarily as something that will prevent submission.
 
 ## The PaymentResponse object
 
-This object is returned as the payload of the `PaymentRequest` object's [`token`](https://docs.stripe.com/js/payment_request/events/on_token.md), [`paymentmethod`](https://docs.stripe.com/js/payment_request/events/on_payment_method.md), or [`source`](https://docs.stripe.com/js/payment_request/events/on_source.md) event handlers.
+This object is returned as the payload of the `PaymentRequest` object's [`token`](https://docs.stripe.com/js/payment_request/events/on_token.md), [`paymentmethod`](https://docs.stripe.com/js/payment_request/events/on_paymentmethod.md), or [`source`](https://docs.stripe.com/js/payment_request/events/on_source.md) event handlers.
 
 - `token`
   A [Token](https://docs.stripe.com/api/tokens.md) object.
@@ -16752,7 +16732,7 @@ Present if this was the result of a `source` event listener.
 - `complete`
   `complete(status) => void` is a Stripe.js provided function.
 Call this when you have processed the token data provided by the API.
-Note that you must must call `complete` within 30 seconds.
+Note that you must call `complete` within 30 seconds.
 
 Accepts one of the following values:
     - `'success'`
@@ -17042,7 +17022,7 @@ Value   | Locale                                   | Elements | Checkout
 `es-419`| Spanish (Latin America)                  | ✔        | ✔
 `et`    | Estonian (Estonia)                       | ✔        | ✔
 `fi`    | Finnish (Finland)                        | ✔        | ✔
-`fil`   | Filipino (Philipines)                    | ✔        | ✔
+`fil`   | Filipino (Philippines)                   | ✔        | ✔
 `fr`    | French (France)                          | ✔        | ✔
 `fr-CA` | French (Canada)                          | ✔        | ✔
 `he`    | Hebrew (Israel)                          | ✔        | ✔
@@ -17060,7 +17040,7 @@ Value   | Locale                                   | Elements | Checkout
 `nl`    | Dutch (Netherlands)                      | ✔        | ✔
 `pl`    | Polish (Poland)                          | ✔        | ✔
 `pt-BR` | Portuguese (Brazil)                      | ✔        | ✔
-`pt`    | Portuguese (Brazil)                      | ✔        | ✔
+`pt`    | Portuguese                               | ✔        | ✔
 `ro`    | Romanian (Romania)                       | ✔        | ✔
 `ru`    | Russian (Russia)                         | ✔        | ✔
 `sk`    | Slovak (Slovakia)                        | ✔        | ✔
@@ -17072,6 +17052,8 @@ Value   | Locale                                   | Elements | Checkout
 `zh`    | Chinese Simplified (China)               | ✔        | ✔
 `zh-HK` | Chinese Traditional (Hong Kong)          | ✔        | ✔
 `zh-TW` | Chinese Traditional (Taiwan)             | ✔        | ✔
+
+In Checkout, `pt` displays Brazilian Portuguese. In Elements, `pt` displays European Portuguese, so use `pt-BR` for Brazilian Portuguese.
 
 ## Cookies
 
@@ -17501,7 +17483,7 @@ Handle a FPX payment
 
 ## PaymentRequestButtonElement
 
-*The `PaymentRequestButtonElement` is deprecated. [Migrate to the Express Checkout Element](https://docs.stripe.com/elements/express-checkout-element/migration.md).*
+*The `PaymentRequestButtonElement` is deprecated and isn't supported in Stripe.js `endive` or later, or in `@stripe/react-stripe-js` 7.0.0 or later. It continues to work with Stripe.js `dahlia` and earlier and `@stripe/react-stripe-js` 6.x. [Migrate to the Express Checkout Element](https://docs.stripe.com/elements/express-checkout-element/migration.md).*
 
 Use the `PaymentRequestButtonElement` from `@stripe/react-stripe-js` to display Apple Pay, Google Pay,
 Link (also known as Onelink in the UK), and browser-based payment request buttons powered by the Payment Request API.
@@ -17562,7 +17544,7 @@ The default is `dark`.
 
 - `onClick`
   Callback called when the customer clicks the Element.
-Receives the [click event payload](https://docs.stripe.com/js/element/events/on_click?type=expressCheckoutElement.md#element_on_click-handler).
+Receives the [click event payload](https://docs.stripe.com/js/element/events/on_click?type=paymentRequestButton.md#element_on_click-handler).
 
 - `onReady`
   Callback called once the Element is fully rendered.
