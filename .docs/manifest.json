@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-08T17:58:21-04:00",
+  "lastUpdated": "2026-12-08T20:44:13-04:00",
   "groups": {
     "creation": [
       "/github/docs",
@@ -497,7 +497,7 @@
     "/numpy/numpy"
   ],
   "githubShas": {
-    "/github/docs": "732b1d0e0f77ae0757989abbaed92e54e5e3a35c",
+    "/github/docs": "1786ead80137c817211938e68b02e3cf23b848dd",
     "/vercel/next.js": "0755a3810e1bc63a5632f2b236e1b936d8d40477",
     "/reactjs/react.dev": "2e6dca162985d438d7a834b339d89177cf0a92b9",
     "/microsoft/typescript": "6aa91ad4015c3e6d0a8dc00ada77bbe842c1dc18",
@@ -506,11 +506,11 @@
     "/react-hook-form/resolvers": "a5e34e5b65f2a9ba452b174e9b556db8f3498241",
     "/emilkowalski/sonner": "8e4662b39255120b62138312058f5d77c0139a5e",
     "/bvaughn/react-error-boundary": "175249cc5beaa66ae7febef803f883876b05cffd",
-    "/cloudflare/cloudflare-docs/turnstile": "7ac90b42924ff54327f39033155109b44b827e46",
-    "/cloudflare/cloudflare-docs/pages": "7ac90b42924ff54327f39033155109b44b827e46",
+    "/cloudflare/cloudflare-docs/turnstile": "b01cecde49cd2910981a5ff84de6867a538b9e26",
+    "/cloudflare/cloudflare-docs/pages": "b01cecde49cd2910981a5ff84de6867a538b9e26",
     "/dequelabs/axe-core": "95892fab99156635b4ba824210feb952a7630f1a",
     "/testing-library/react-testing-library": "20ce75f2907ca0e5c5a8ae595c0e9a4e368c7800",
-    "/microsoft/playwright": "dc9273b434af9cf1155570c66ee80bb9b4e7fb86",
+    "/microsoft/playwright": "549ddbf7f6728340a32ffc88f4bbd8e3fca47b00",
     "/vitest-dev/vitest": "f21f224bad11e738840bda1f4b6d64dd7de4a425",
     "/colinhacks/zod": "19c40d2072288b4cafec851e9d056a72a88e5973",
     "/cure53/dompurify": "c94ccaa959f7bf37c56b54b7694ad86108234357",
@@ -522,7 +522,7 @@
     "/neondatabase/neon": "fa504217c61bbcaf5c512d75830564541f917f8f",
     "/upstash/docs": "4de977888b79048b5cc66dd1c43d010eb099eb0c",
     "/getsentry/sentry-docs": "c363ae896db4672454ba646266e7611458385d21",
-    "/marsidev/react-turnstile": "602ebaf9ea87ede4e19236383d5c549602716716",
+    "/marsidev/react-turnstile": "559e7f871b3c4be3ee7291173cd993dbfd6806d0",
     "/dropbox/zxcvbn": "67c4ece9efc40c9d0a1d7d995b2b22a91be500c2",
     "/resend/resend-node": "523b71a3e9553f1c127ab2b1617ae485216f0123",
     "/numpy/numpy": "c60f172b3330f76d6592362137f34c4a3030a001",
