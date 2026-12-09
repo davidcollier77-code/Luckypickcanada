@@ -1,14 +1,17 @@
 /**
  * The Lucky Meter sound set.
  *
- * Every cue is an existing same-origin recording the site already ships; the
- * redesign adds no new download, licence or provider. The set is created once
- * and shared with the resource-readiness hub, which may warm the opening cues
- * before Start while the adaptive plan allows speculative audio. The
- * celebration cues are created without a preload so route-time preparation
- * does not spend their bytes before the visitor commits; activation asks for
- * them explicitly. Preparation never unlocks or plays anything: the Start
- * press still owns playback.
+ * The set is created once and shared with the resource-readiness hub, which may
+ * warm the opening cues before Start while the adaptive plan allows speculative
+ * audio. The celebration cues are created without a preload so route-time
+ * preparation does not spend their bytes before the visitor commits;
+ * activation asks for them explicitly. Preparation never unlocks or plays
+ * anything: the Start press still owns playback.
+ *
+ * The arrival uses two genuine Mixkit woodland recordings, documented in
+ * `public/sounds/lucky-meter-arrival-audio-sources.md`. Every other cue is an
+ * existing same-origin recording the site already ships. The cinematic whoosh
+ * is no longer part of this set; it remains in `app/lucky-card-reveal.js`.
  */
 const SOUND_SOURCES = Object.freeze({
   // These two legacy recordings ship from the web root, not /sounds/; keep
@@ -20,9 +23,10 @@ const SOUND_SOURCES = Object.freeze({
   },
   colourPour: { src: ['/sounds/mixkit-magic-sparkles.mp3'], volume: 0.7 },
   dockChime: { src: ['/sounds/chime-sound.mp3'], volume: 0.7 },
-  // The arrival breeze. It reuses the cinematic whoosh the site already ships
-  // and is the only cue that can be heard before Start.
-  arrivalBreeze: { src: ['/sounds/mixkit-cinematic-whoosh.mp3'], volume: 0.7 },
+  // The arrival's natural woodland bed and dry-leaf accent. These are the only
+  // cues that can be heard before Start.
+  arrivalWind: { src: ['/sounds/lucky-meter-arrival-wind.wav'], volume: 0.8 },
+  arrivalRustle: { src: ['/sounds/lucky-meter-arrival-rustle.wav'], volume: 0.55 },
   impactMeteor: { src: ['/dragon-studio-whoosh-cinematic-376875.mp3'], volume: 1.0 },
   impactLightning: { src: ['/sounds/mixkit-cinematic-impact.mp3'], volume: 1.0 },
   fireworkBurst: { src: ['/freesound_community-fireworks-1-94483.mp3'], volume: 1.0 },
@@ -34,16 +38,17 @@ const SOUND_SOURCES = Object.freeze({
 });
 
 /**
- * The cues needed to begin the ritual, including the arrival breeze that plays
- * before Start. They stay eager so the opening sound is ready when it is due.
- * The celebration set is fetched only after the visitor commits.
+ * The cues needed to begin the ritual, including the natural arrival wind and
+ * rustle that play before Start. They stay eager so the opening sound is ready
+ * when it is due. The celebration set is fetched only after the visitor commits.
  */
 const CORE_SOUND_KEYS = Object.freeze([
   'buildup',
   'segmentOpen',
   'colourPour',
   'dockChime',
-  'arrivalBreeze',
+  'arrivalWind',
+  'arrivalRustle',
 ]);
 const CORE_SOUND_KEY_SET = new Set(CORE_SOUND_KEYS);
 

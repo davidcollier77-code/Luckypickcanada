@@ -60,7 +60,8 @@ const soundFor = (file) => howls.find((sound) => sound.src.endsWith(file));
 // These recordings belong to the arrival, wheel, pour, message and dock stages;
 // they are not part of the celebration's cue vocabulary.
 const REVEAL_SOUNDS = [
-  'mixkit-cinematic-whoosh.mp3',
+  'lucky-meter-arrival-wind.wav',
+  'lucky-meter-arrival-rustle.wav',
   'starship-rail-gun-charge-35904.mp3',
   'crystal-ball-leaf.mp3',
   'mixkit-magic-sparkles.mp3',
@@ -199,6 +200,27 @@ describe('Lucky Meter event cue playback', () => {
     expect(stageControl.onCue).toBeTruthy();
   });
 
+
+  it('cancels a queued arrival rustle when the arrival ends', async () => {
+    await startEvent();
+    const rustle = soundFor('lucky-meter-arrival-rustle.wav');
+
+    // The first accent is queued for 120 ms; the second waits 1,200 ms. End the
+    // arrival after the first accent starts, then advance past the second.
+    act(() => stageControl.onCue('arrival-breeze'));
+    await act(async () => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(rustle.play).toHaveBeenCalledTimes(1);
+
+    act(() => stageControl.onComplete());
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+
+    // The queued second accent must not play during the reading.
+    expect(rustle.play).toHaveBeenCalledTimes(1);
+  });
 
   it('releases every sound on unmount', async () => {
     await startEvent();

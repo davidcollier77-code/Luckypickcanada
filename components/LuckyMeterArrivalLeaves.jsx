@@ -36,6 +36,11 @@ import { createAdaptiveFrameLoop } from '../app/lib/adaptive-performance';
  * elapsed time, so their authored speed is unchanged. Under reduced motion the
  * leaves are drawn once at rest and never animate. The layer is decorative,
  * hidden from assistive technology and pointer-transparent.
+ *
+ * The readiness gate prepares and paints the resting pile while the layer is
+ * still hidden. `onReady` fires after that first draw, and the introduction
+ * clock starts only when the parent sets `active` and reveals the complete
+ * meter and this canvas together.
  */
 const ARRIVAL_LEAF_COUNT = 34;
 const LEAF_PATH = 'M50 3 C52.5 10 55 14 59 16.5 C57.3 19.2 57.8 22.1 60.6 24.6 '
@@ -233,20 +238,36 @@ function drawScene(ctx, leaves, elapsedMs, width, height) {
   }
 }
 
-export default function LuckyMeterArrivalLeaves({ onCleared, onBreeze }) {
+export default function LuckyMeterArrivalLeaves({
+  active = true,
+  onCleared,
+  onBreeze,
+  onReady,
+}) {
   const canvasRef = useRef(null);
   const [phase, setPhase] = useState('resting');
   const onClearedRef = useRef(onCleared);
   const onBreezeRef = useRef(onBreeze);
+  const onReadyRef = useRef(onReady);
+  const runtimeRef = useRef(null);
   onClearedRef.current = onCleared;
   onBreezeRef.current = onBreeze;
+  onReadyRef.current = onReady;
 
+  // The canvas is prepared and painted while the readiness gate still hides
+  // it. The first visible frame is therefore the resting pile, and the
+  // introduction clock does not start until `active` becomes true.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || typeof window === 'undefined') return undefined;
 
     const context = canvas.getContext('2d');
-    if (!context) return undefined;
+    if (!context) {
+      // The stage must still be allowed to reveal; the parent's bounded leaf
+      // wait is the fallback for a canvas that cannot draw at all.
+      onReadyRef.current?.();
+      return undefined;
+    }
 
     const reducedMotion = prefersReducedMotion();
     let quality = null;
@@ -262,14 +283,18 @@ export default function LuckyMeterArrivalLeaves({ onCleared, onBreeze }) {
       height: window.innerHeight,
     });
     const duration = getArrivalDurationMs(leaves);
-    // The scene is already settled, so the first painted frame is the resting
-    // pile: nothing has to fall into place before the visitor can take it in.
-    let startedAt = performance.now();
+    let startedAt = 0;
     let elapsed = 0;
     let breezeAnnounced = false;
-    let stopped = false;
+    let started = false;
     let cleared = false;
+    let disposed = false;
     let size = { width: 1, height: 1 };
+    let liftTimer = 0;
+    let finishTimer = 0;
+    let calmTimer = 0;
+    let resizeTimer = 0;
+    let stopVisibility = null;
 
     // The one shared frame scheduler. It owns the resolved cadence, so a 90 Hz
     // display paints the arrival at the plan's 45 FPS instead of every vsync
@@ -277,9 +302,23 @@ export default function LuckyMeterArrivalLeaves({ onCleared, onBreeze }) {
     const loop = createAdaptiveFrameLoop();
 
     const finish = () => {
-      if (stopped || cleared) return;
+      if (disposed || cleared) return;
       cleared = true;
       loop.cancel();
+      if (liftTimer) {
+        window.clearTimeout(liftTimer);
+        liftTimer = 0;
+      }
+      if (finishTimer) {
+        window.clearTimeout(finishTimer);
+        finishTimer = 0;
+      }
+      if (calmTimer) {
+        window.clearTimeout(calmTimer);
+        calmTimer = 0;
+      }
+      stopVisibility?.();
+      stopVisibility = null;
       onClearedRef.current?.();
       setPhase('gone');
     };
@@ -295,7 +334,7 @@ export default function LuckyMeterArrivalLeaves({ onCleared, onBreeze }) {
     };
 
     const frame = (stamp) => {
-      if (stopped || cleared) return;
+      if (disposed || cleared) return;
       const now = Number.isFinite(stamp) ? stamp : performance.now();
       elapsed = Math.max(0, now - startedAt);
       drawScene(context, leaves, elapsed, size.width, size.height);
@@ -315,64 +354,102 @@ export default function LuckyMeterArrivalLeaves({ onCleared, onBreeze }) {
 
     // A resize re-composes the same leaves at the new fractions instead of
     // stretching the old drawing.
-    let resizeTimer = 0;
     const onResize = () => {
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(resize, 120);
     };
 
-    resize();
-    window.addEventListener('resize', onResize);
-
-    if (reducedMotion) {
+    const start = () => {
+      if (disposed || cleared || started) return;
+      started = true;
+      // Resume from the already-painted resting frame; the first visible frame
+      // is never a blank canvas.
+      startedAt = performance.now() - elapsed;
       setPhase('resting');
-      // No animation means no animation frame will ever report completion, and
-      // no breeze means no breeze soundscape either.
-      const calmTimer = window.setTimeout(finish, ARRIVAL_TIMING.restMs);
-      return () => {
-        stopped = true;
-        window.clearTimeout(calmTimer);
-        window.clearTimeout(resizeTimer);
-        window.removeEventListener('resize', onResize);
-      };
-    }
 
-    setPhase('resting');
-    // A completion latch: a paused or throttled frame clock must never leave
-    // Start hidden behind a canvas loop that will not run.
-    const finishTimer = window.setTimeout(finish, duration + 120);
-    const liftArrival = () => {
-      if (!stopped) setPhase('lifting');
-    };
-    const liftTimer = window.setTimeout(liftArrival, ARRIVAL_TIMING.restMs);
-
-    const stopVisibility = onVisibilityChange((visible) => {
-      // Completion already cancelled the loop; a later visibility change must
-      // not restart it against the detached canvas.
-      if (stopped || cleared) return;
-      if (visible) {
-        // Resume from where the introduction stopped rather than jumping to
-        // the end because the tab was hidden. The shared loop restarts on the
-        // next request; its own estimator resets after the interruption.
-        startedAt = performance.now() - elapsed;
-        loop.request(frame);
-      } else {
-        loop.cancel();
+      if (reducedMotion) {
+        // No animation means no animation frame will ever report completion,
+        // and no breeze means no breeze soundscape either.
+        calmTimer = window.setTimeout(finish, ARRIVAL_TIMING.restMs);
+        return;
       }
-    });
 
-    loop.request(frame);
+      // A completion latch: a paused or throttled frame clock must never leave
+      // Start hidden behind a canvas loop that will not run.
+      finishTimer = window.setTimeout(finish, duration + 120);
+      liftTimer = window.setTimeout(() => {
+        if (!disposed && !cleared) setPhase('lifting');
+      }, ARRIVAL_TIMING.restMs);
 
-    return () => {
-      stopped = true;
+      stopVisibility = onVisibilityChange((visible) => {
+        // Completion already cancelled the loop; a later visibility change must
+        // not restart it against the detached canvas.
+        if (disposed || cleared) return;
+        if (visible) {
+          // Resume from where the introduction stopped rather than jumping to
+          // the end because the tab was hidden. The shared loop restarts on the
+          // next request; its own estimator resets after the interruption.
+          startedAt = performance.now() - elapsed;
+          loop.request(frame);
+        } else {
+          loop.cancel();
+        }
+      });
+
+      loop.request(frame);
+    };
+
+    const stop = () => {
+      if (disposed || cleared) return;
+      loop.cancel();
+      if (liftTimer) {
+        window.clearTimeout(liftTimer);
+        liftTimer = 0;
+      }
+      if (finishTimer) {
+        window.clearTimeout(finishTimer);
+        finishTimer = 0;
+      }
+      if (calmTimer) {
+        window.clearTimeout(calmTimer);
+        calmTimer = 0;
+      }
+      stopVisibility?.();
+      stopVisibility = null;
+      started = false;
+    };
+
+    const dispose = () => {
+      if (disposed) return;
+      // Stop before marking disposed: stop() intentionally refuses to touch a
+      // disposed runtime, so the timers and visibility listener must be
+      // released first.
+      stop();
+      disposed = true;
       loop.dispose();
-      window.clearTimeout(liftTimer);
-      window.clearTimeout(finishTimer);
       window.clearTimeout(resizeTimer);
       window.removeEventListener('resize', onResize);
-      stopVisibility();
+    };
+
+    resize();
+    window.addEventListener('resize', onResize);
+    // The resting pile is on the canvas before the gate can reveal it.
+    onReadyRef.current?.();
+    runtimeRef.current = { start, stop, dispose };
+
+    return () => {
+      runtimeRef.current = null;
+      dispose();
     };
   }, []);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const runtime = runtimeRef.current;
+    if (!runtime) return undefined;
+    runtime.start();
+    return () => runtime.stop();
+  }, [active]);
 
   if (phase === 'gone') return null;
 
@@ -382,7 +459,8 @@ export default function LuckyMeterArrivalLeaves({ onCleared, onBreeze }) {
       aria-hidden="true"
       data-testid="lucky-meter-arrival-leaves"
       data-phase={phase}
-      className="pointer-events-none absolute inset-0 z-[22] h-full w-full"
+      data-leaf-count={ARRIVAL_LEAF_COUNT}
+      className="lucky-meter-arrival-leaves pointer-events-none absolute inset-0 z-[22] h-full w-full"
     />
   );
 }

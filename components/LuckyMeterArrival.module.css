@@ -1,19 +1,17 @@
 /*
  * The Lucky Meter's introduction.
  *
- * The stage owns one entrance and one warm light bloom, and both take their
- * durations from the arrival timeline the leaves use: the instrument settles as
- * the scene appears while the pile is already resting, holds complete through
- * the calm moment, brightens once as the breeze carries the leaves away, and is
- * at rest before Start appears.
+ * The complete instrument and the resting pile are revealed together by the
+ * readiness gate; this stylesheet owns only the warm light bloom. The bloom
+ * takes its durations from the arrival timeline the leaves use: it comes up
+ * with the revealed scene, brightens once as the breeze carries the leaves
+ * away, and is at rest before Start appears.
  *
- * Only opacity and transform animate on the scene box, so a phone composites
- * the entrance without extra layout or paint work. The glow is a static radial
- * gradient behind the canvas; the animation only moves and fades it.
+ * The scene box itself never fades, translates or scales. The glow is a static
+ * radial gradient behind the canvas; the animation only moves and fades it.
  */
 .arrivalScene {
-  animation: luckyMeterArrive var(--meter-arrive-ms, 900ms) cubic-bezier(0.16, 1, 0.3, 1) both;
-  transform-origin: 50% 34%;
+  /* The gate reveals the complete scene; no entrance animation belongs here. */
 }
 
 .arrivalScene::before {
@@ -36,21 +34,6 @@
     luckyMeterArrivalGlow var(--meter-arrive-ms, 900ms) ease-out both,
     luckyMeterArrivalBloom var(--meter-breeze-ms, 2100ms) ease-in-out
       var(--meter-hold-ms, 2400ms) both;
-}
-
-@keyframes luckyMeterArrive {
-  0% {
-    opacity: 0;
-    transform: translateY(14px) scale(0.955);
-  }
-  62% {
-    opacity: 1;
-    transform: translateY(-2px) scale(1.004);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 @keyframes luckyMeterArrivalGlow {

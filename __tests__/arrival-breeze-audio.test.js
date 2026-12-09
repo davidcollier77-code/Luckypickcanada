@@ -141,7 +141,7 @@ describe('audio context unlock', () => {
 });
 
 describe('arrival breeze cue', () => {
-  it('layers the existing whoosh and leaf recordings as a quiet arrival cue', async () => {
+  it('layers the natural wind and two dry-leaf accents without a whoosh', async () => {
     const {
       EVENT_CUE_NAMES,
       getCueLayers,
@@ -151,24 +151,80 @@ describe('arrival breeze cue', () => {
     expect(EVENT_CUE_NAMES).toContain('arrival-breeze');
 
     const layers = getCueLayers('arrival-breeze', () => 0.5);
-    expect(layers).toHaveLength(2);
-    expect(layers[0].sound).toBe('arrivalBreeze');
-    // The whoosh is slowed into a breeze and the leaf recording sits under it
-    // as a dry rustle.
-    expect(layers[0].rate).toBeLessThan(1);
-    expect(layers[1].sound).toBe('segmentOpen');
-    expect(getCueLoudness('arrival-breeze')).toBeLessThan(0.3);
+    expect(layers).toHaveLength(3);
+    expect(layers[0]).toMatchObject({
+      sound: 'arrivalWind',
+      rate: 1,
+      volume: 0.5,
+      fadeInMs: 700,
+      fadeOutAtMs: 2100,
+      fadeOutMs: 700,
+    });
+    expect(layers[1]).toMatchObject({
+      sound: 'arrivalRustle',
+      rate: 1,
+      volume: 0.28,
+      delayMs: 120,
+      fadeInMs: 400,
+      fadeOutAtMs: 420,
+      fadeOutMs: 300,
+    });
+    expect(layers[2]).toMatchObject({
+      sound: 'arrivalRustle',
+      rate: 0.96,
+      volume: 0.18,
+      delayMs: 1200,
+      fadeInMs: 400,
+      fadeOutAtMs: 420,
+      fadeOutMs: 300,
+    });
+    // The exit cannot begin before the entrance completes, or Howler jumps the
+    // gain to the target for a moment before fading it down.
+    for (const layer of layers) {
+      if (layer.fadeInMs && layer.fadeOutAtMs) {
+        expect(layer.fadeOutAtMs).toBeGreaterThanOrEqual(layer.fadeInMs);
+      }
+    }
+    // The three layers stay inside a safe mix budget.
+    expect(getCueLoudness('arrival-breeze')).toBeLessThan(1);
     for (const layer of layers) {
       expect(layer.volume).toBeGreaterThan(0);
+      expect(layer.sound).not.toBe('arrivalBreeze');
+      expect(layer.sound).not.toBe('segmentOpen');
     }
   });
 
-  it('reuses a recording the site already ships and loads it with the opening cues', async () => {
-    const audio = await import('../app/lib/lucky-meter/audio');
+  it('finishes the whole arrival cue before the Start gate', async () => {
+    const { getCueLayers } = await import('../app/lib/lucky-meter/event-audio');
+    const { ARRIVAL_TIMING } = await import('../app/lib/lucky-meter/arrival-leaves');
+    const { ARRIVAL_TOTAL_MS } = await import('../app/lib/lucky-meter/storyboard');
 
-    expect(audio.LUCKY_METER_CORE_SOUND_KEYS).toContain('arrivalBreeze');
-    expect(audio.LUCKY_METER_AUDIO_FILES).toContain('/sounds/mixkit-cinematic-whoosh.mp3');
-    // The arrival cue is the only addition: the twelve existing cues remain.
-    expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(13);
+    const layers = getCueLayers('arrival-breeze', () => 0.5);
+    const lastEnd = Math.max(
+      ...layers.map(
+        (layer) =>
+          (layer.delayMs ?? 0) + (layer.fadeOutAtMs ?? 0) + (layer.fadeOutMs ?? 0),
+      ),
+    );
+    expect(ARRIVAL_TIMING.restMs + lastEnd).toBeLessThan(ARRIVAL_TOTAL_MS);
+  });
+
+  it('loads both natural recordings with the opening cues and keeps the whoosh elsewhere', async () => {
+    const audio = await import('../app/lib/lucky-meter/audio');
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+
+    expect(audio.LUCKY_METER_CORE_SOUND_KEYS).toContain('arrivalWind');
+    expect(audio.LUCKY_METER_CORE_SOUND_KEYS).toContain('arrivalRustle');
+    expect(audio.LUCKY_METER_CORE_SOUND_KEYS).not.toContain('arrivalBreeze');
+    expect(audio.LUCKY_METER_AUDIO_FILES).toContain('/sounds/lucky-meter-arrival-wind.wav');
+    expect(audio.LUCKY_METER_AUDIO_FILES).toContain('/sounds/lucky-meter-arrival-rustle.wav');
+    expect(audio.LUCKY_METER_AUDIO_FILES).not.toContain('/sounds/mixkit-cinematic-whoosh.mp3');
+    // The two new sources replace one arrival key; the twelve existing cues remain.
+    expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(14);
+
+    // The cinematic whoosh is still used by the other reveal experience.
+    const reveal = readFileSync(join(process.cwd(), 'app/lucky-card-reveal.js'), 'utf8');
+    expect(reveal).toContain('/sounds/mixkit-cinematic-whoosh.mp3');
   });
 });

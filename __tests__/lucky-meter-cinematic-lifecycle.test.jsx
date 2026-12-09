@@ -231,7 +231,11 @@ describe('Lucky Meter cinematic lifecycle', () => {
       '-1',
     );
 
-    // 2.8 s hold + 2.8 s breeze + 0.7 s quiet beat: the full authored arrival.
+    // The complete scene must be ready before the introduction clock starts.
+    // jsdom has no WebGL, so the bounded fallback locks the complete CSS meter
+    // at 5 s; the authored 2.8 s hold + 2.8 s breeze + 0.7 s quiet beat then
+    // runs from that reveal.
+    advance(5000);
     advance(6600);
     expect(start).toHaveAttribute('data-ready', 'true');
     expect(screen.getByRole('button', { name: /Start My Lucky Meter/i })).toHaveAttribute(
@@ -552,8 +556,13 @@ describe('Lucky Meter cinematic lifecycle', () => {
 
   it('never renders Home in the compact widget', () => {
     render(<DailyResonance isCompact />);
-    expect(screen.getByTestId('lucky-meter-ring')).toBeInTheDocument();
+    const ring = screen.getByTestId('lucky-meter-ring');
+    expect(ring).toBeInTheDocument();
     expect(screen.queryByTestId('lucky-meter-home')).not.toBeInTheDocument();
+    // The full-route readiness gate must not hide the compact instrument.
+    const experience = ring.closest('.lucky-meter-experience');
+    expect(experience).toHaveAttribute('data-arrival-pending', 'false');
+    expect(experience).toHaveAttribute('data-arrival-ready', 'true');
   });
 
   it('leaves the Milky Way picture, position and overlay unchanged', () => {

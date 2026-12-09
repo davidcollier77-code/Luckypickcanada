@@ -53,9 +53,10 @@ export const TIERS = {
 export type TierId = keyof typeof TIERS;
 
 /**
- * The six cues needed to begin the ritual; these may load before Start. The
- * arrival breeze reuses the whoosh the site already ships, so it joins the
- * opening set instead of the activation-gated celebration set.
+ * The opening files needed to begin the ritual; these may load before Start.
+ * The arrival uses two natural recordings, so they join the opening set
+ * instead of the activation-gated celebration set. The cinematic whoosh is
+ * no longer part of the Lucky Meter; it remains in the other reveal.
  */
 export const OPENING_AUDIO = [
   '/freesound_community-starship-rail-gun-charge-35904.mp3',
@@ -63,7 +64,8 @@ export const OPENING_AUDIO = [
   '/sounds/crystal-ball-leaf.wav',
   '/sounds/mixkit-magic-sparkles.mp3',
   '/sounds/chime-sound.mp3',
-  '/sounds/mixkit-cinematic-whoosh.mp3',
+  '/sounds/lucky-meter-arrival-wind.wav',
+  '/sounds/lucky-meter-arrival-rustle.wav',
 ];
 
 /** The eight celebration cues; none may be requested before activation. */

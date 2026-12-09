@@ -20,25 +20,54 @@
 
 /** Sound keys must exist in `DailyResonance`'s Howler set. */
 export const EVENT_CUE_LAYERS = Object.freeze({
-  // The spaces between the editable stages. Every cue reuses a recording the
-  // site already ships, so no new licence or download is introduced:
+  // The spaces between the editable stages. Every cue except the arrival reuses
+  // a recording the site already ships:
   //   wheel-start  the existing charge-up
   //   wheel-stop   the existing crystal reveal, pitched up into a soft stop
   //   segment-open the existing leaf recording, as a short metallic slide
   //   colour-pour  the existing sparkle recording, slowed into a pour
   //   message-write / spark-write  the leaf recording at two soft rates
   //
-  // The arrival soundscape is the one cue that can play before Start:
-  //   arrival-breeze  the existing cinematic whoosh, slowed into a breeze, with
-  //                   the leaf recording as a dry rustle underneath it.
+  // The arrival soundscape is the one cue that can play before Start. It is
+  // two genuine Mixkit woodland recordings, not a slowed cinematic effect:
+  //   arrival-breeze  a natural wind through trees with two short dry-leaf
+  //                   accents. The wind fades in over 700 ms and out from
+  //                   2.1 s; the accents sit at 120 ms and 1.2 s, fade in over
+  //                   400 ms and start their exit at 420 ms. The last layer
+  //                   is silent by 1.98 s and the wind by 2.8 s, so the whole
+  //                   cue finishes before the 6.3 s Start gate.
   // Browsers only allow it once the document has been activated. A press on the
   // Luck Generator unlocks the shared context before the client navigation, so
   // the cue can play on the arrival; a direct visit stays silent rather than
   // fighting the autoplay policy, and reduced motion skips the cue entirely.
   //   dock-arrive  the existing chime
   'arrival-breeze': [
-    { sound: 'arrivalBreeze', rate: 0.58, volume: 0.22 },
-    { sound: 'segmentOpen', rate: 1.24, volume: 0.05, jitter: 0.04 },
+    {
+      sound: 'arrivalWind',
+      rate: 1,
+      volume: 0.5,
+      fadeInMs: 700,
+      fadeOutAtMs: 2100,
+      fadeOutMs: 700,
+    },
+    {
+      sound: 'arrivalRustle',
+      rate: 1,
+      volume: 0.28,
+      fadeInMs: 400,
+      fadeOutAtMs: 420,
+      fadeOutMs: 300,
+      delayMs: 120,
+    },
+    {
+      sound: 'arrivalRustle',
+      rate: 0.96,
+      volume: 0.18,
+      fadeInMs: 400,
+      fadeOutAtMs: 420,
+      fadeOutMs: 300,
+      delayMs: 1200,
+    },
   ],
   'wheel-start': [{ sound: 'buildup', rate: 0.94, volume: 0.62 }],
   'wheel-stop': [{ sound: 'segmentOpen', rate: 0.78, volume: 0.34 }],
@@ -96,11 +125,17 @@ export const EVENT_CUE_LAYERS = Object.freeze({
 /** Every cue the engine is allowed to emit. */
 export const EVENT_CUE_NAMES = Object.freeze(Object.keys(EVENT_CUE_LAYERS));
 
-/** Sounds that outlive a single action and must be faded when the stage ends. */
+/**
+ * Sounds that outlive a single action, or must be stopped when the experience
+ * leaves the arrival. They are faded when the stage ends, at midnight and when
+ * Start is pressed.
+ */
 export const SUSTAINED_EVENT_SOUNDS = Object.freeze([
   'thunderRumble',
   'willowCrackle',
   'finaleBoom',
+  'arrivalWind',
+  'arrivalRustle',
 ]);
 
 /** Thunder follows the flash by a distance-dependent delay instead of stacking on it. */
@@ -137,7 +172,7 @@ export function getThunderCue(depth, isFinale = false) {
  *
  * @param {string} cue Cue name emitted by the event engine.
  * @param {() => number} [random] Injectable source for the opt-in rate jitter.
- * @returns {{ sound: string, rate: number, volume: number }[]} Empty when the cue is unknown.
+ * @returns {{ sound: string, rate: number, volume: number, delayMs?: number, fadeInMs?: number, fadeOutAtMs?: number, fadeOutMs?: number }[]} Empty when the cue is unknown.
  */
 export function getCueLayers(cue, random = Math.random) {
   const layers = EVENT_CUE_LAYERS[cue];
@@ -150,6 +185,12 @@ export function getCueLayers(cue, random = Math.random) {
       sound: layer.sound,
       rate: layer.rate * (1 + signed * 2 * jitter),
       volume: layer.volume,
+      // Arrival layers carry their own envelope. Other cues omit these fields,
+      // so their resolved shape and exact-equality tests stay unchanged.
+      ...(Number.isFinite(layer.delayMs) ? { delayMs: layer.delayMs } : {}),
+      ...(Number.isFinite(layer.fadeInMs) ? { fadeInMs: layer.fadeInMs } : {}),
+      ...(Number.isFinite(layer.fadeOutAtMs) ? { fadeOutAtMs: layer.fadeOutAtMs } : {}),
+      ...(Number.isFinite(layer.fadeOutMs) ? { fadeOutMs: layer.fadeOutMs } : {}),
     };
   });
 }

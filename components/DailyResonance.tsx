@@ -88,6 +88,7 @@ import {
   prepareLuckyMeterAudio,
   releaseLuckyMeterAudio,
 } from '../app/lib/lucky-meter/audio';
+import { useExperienceScrollLock } from '../app/lib/lucky-meter/use-experience-scroll-lock';
 
 interface ColourRecord {
   id: string;
@@ -201,6 +202,17 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   const [sparkResumeElapsedMs, setSparkResumeElapsedMs] = useState(0);
   const [dockReady, setDockReady] = useState(false);
   const [leavesCleared, setLeavesCleared] = useState(false);
+  // The introduction is revealed only when the complete meter and the resting
+  // leaf pile are both ready. The two readiness signals are independent: the
+  // stage can finish its 3D hand-off while the leaf canvas is still drawing its
+  // first hidden frame, or the reverse.
+  const [stageReady, setStageReady] = useState(false);
+  const [leavesReady, setLeavesReady] = useState(false);
+  // The compact widget keeps its original, immediate arrival. Only the full
+  // route waits for both renderers before it reveals the complete scene.
+  const [arrivalReady, setArrivalReady] = useState(isCompact);
+  const [stageFallbackLocked, setStageFallbackLocked] = useState(false);
+  const [arrivalReadyMs, setArrivalReadyMs] = useState<number | null>(null);
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
   const [announcement, setAnnouncement] = useState('');
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -208,6 +220,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // True only after this mount has run the live storyboard. A refresh that
   // restores a finished reading must not replay the result's one-shot entrance.
   const [runStarted, setRunStarted] = useState(false);
+
+  // The full route owns the page while the introduction, reading or
+  // celebration is active. The compact widget never locks, and the finished
+  // dock unlocks the closing note and footer.
+  useExperienceScrollLock(!isCompact && !dockReady);
 
   // One interface progression for the whole meter. The phase is derived from the
   // storyboard-driven stage state below; the sequence adds no clock and drives
@@ -294,14 +311,16 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   }, []);
 
   // A static fallback: if the arrival canvas cannot run at all, Start still
-  // appears after the same total beat instead of being hidden forever.
+  // appears after the same total beat instead of being hidden forever. The
+  // clock starts only after the complete scene is revealed, so a slow readiness
+  // wait can never shorten the authored introduction.
   useEffect(() => {
-    if (result || leavesCleared) return undefined;
+    if (result || leavesCleared || !arrivalReady) return undefined;
     const timer = window.setTimeout(() => {
       if (isMountedRef.current) setLeavesCleared(true);
     }, ARRIVAL_TOTAL_MS);
     return () => window.clearTimeout(timer);
-  }, [result, leavesCleared]);
+  }, [arrivalReady, result, leavesCleared]);
 
   useEffect(
     () => () => {
@@ -357,6 +376,52 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   const revealProtectionRef = useRef<(() => void) | null>(null);
   const startRevealTimerRef = useRef<number | null>(null);
   const revealSafetyTimerRef = useRef<number | null>(null);
+  // When the route mounted, for the readiness-wait measurement. It is a
+  // diagnostic attribute, never a timing input.
+  const arrivalMountAtRef = useRef(0);
+
+  useEffect(() => {
+    arrivalMountAtRef.current = performance.now();
+  }, []);
+
+  const handleStageReady = useCallback(() => setStageReady(true), []);
+  const handleLeavesReady = useCallback(() => setLeavesReady(true), []);
+
+  useEffect(() => {
+    if (isCompact) setArrivalReady(true);
+  }, [isCompact]);
+
+  // A stalled WebGL scene must not hold the introduction forever. After five
+  // seconds the complete CSS fallback is locked in and revealed; a late canvas
+  // cannot replace it mid-arrival.
+  useEffect(() => {
+    if (isCompact || result || stageReady) return undefined;
+    const timer = window.setTimeout(() => {
+      if (!isMountedRef.current) return;
+      setStageFallbackLocked(true);
+      setStageReady(true);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [isCompact, result, stageReady]);
+
+  // The leaf canvas is Canvas 2D and normally paints on mount. This bound is a
+  // safety for a browser that refuses a 2D context: the complete meter still
+  // appears, and the Start fallback below still owns the gate.
+  useEffect(() => {
+    if (result || leavesReady) return undefined;
+    const timer = window.setTimeout(() => {
+      if (isMountedRef.current) setLeavesReady(true);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [result, leavesReady]);
+
+  // Reveal the stage and the resting pile together, then start the leaf clock.
+  // The measured wait is exposed for QA; it is not used to time the arrival.
+  useEffect(() => {
+    if (result || arrivalReady || !stageReady || !leavesReady) return;
+    setArrivalReady(true);
+    setArrivalReadyMs(Math.max(0, Math.round(performance.now() - arrivalMountAtRef.current)));
+  }, [arrivalReady, leavesReady, result, stageReady]);
 
   // Sampling waits for the generating stage to commit, so the percentage never
   // appears part-way up its curve. Effects run after the commit that paints it.
@@ -451,6 +516,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
    * when the cinematic finishes, when the day rolls over and on unmount.
    */
   const stopEventAudio = useCallback((fadeMs = 320) => {
+    // Cancel queued arrival playback and stale fade/stop timers first. A timer
+    // that is already waiting to play a second rustle must not start during the
+    // reveal after Start has ended the arrival.
+    audioStopTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    audioStopTimersRef.current = [];
     const sounds = getLuckyMeterAudio();
     if (!sounds) return;
     const activeInstances = eventSoundInstancesRef.current;
@@ -461,9 +531,19 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
 
       instances.forEach(({ id, volume }) => {
         let shouldScheduleStop = false;
+        // Start the fade from the live volume: an arrival layer may still be
+        // fading in when Start is pressed, and fading from its target would
+        // briefly raise it before it falls.
+        let current = volume;
+        try {
+          const live = typeof sound.volume === 'function' ? sound.volume(id) : undefined;
+          if (Number.isFinite(live)) current = live;
+        } catch {
+          // Keep the authored target if the getter is unavailable.
+        }
         try {
           if (typeof sound.fade === 'function') {
-            sound.fade(volume, 0, fadeMs, id);
+            sound.fade(current, 0, fadeMs, id);
             shouldScheduleStop = true;
           } else {
             sound.stop(id);
@@ -495,21 +575,77 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     if (!isMountedRef.current || !isEventCue(cue)) return;
     const sounds = getLuckyMeterAudio();
     if (!sounds) return;
-    const play = (key: string, rate: number, volume: number) => {
-      const sound = sounds[key];
+    const play = (layer: {
+      sound: string;
+      rate: number;
+      volume: number;
+      delayMs?: number;
+      fadeInMs?: number;
+      fadeOutAtMs?: number;
+      fadeOutMs?: number;
+    }) => {
+      const sound = sounds[layer.sound];
       if (!sound) return;
       try {
         const id = sound.play();
-        if (typeof sound.rate === 'function') sound.rate(rate, id);
-        if (typeof sound.volume === 'function') sound.volume(volume, id);
-        if (SUSTAINED_EVENT_SOUNDS.includes(key) && typeof id === 'number') {
-          const instances = eventSoundInstancesRef.current[key] ?? [];
-          instances.push({ id, volume });
-          eventSoundInstancesRef.current[key] = instances;
+        if (typeof sound.rate === 'function') sound.rate(layer.rate, id);
+        const target = layer.volume;
+        if (typeof sound.volume === 'function') {
+          if (
+            typeof layer.fadeInMs === 'number' &&
+            layer.fadeInMs > 0 &&
+            typeof sound.fade === 'function'
+          ) {
+            sound.volume(0, id);
+            sound.fade(0, target, layer.fadeInMs, id);
+          } else {
+            sound.volume(target, id);
+          }
+        }
+        if (SUSTAINED_EVENT_SOUNDS.includes(layer.sound) && typeof id === 'number') {
+          const instances = eventSoundInstancesRef.current[layer.sound] ?? [];
+          instances.push({ id, volume: target });
+          eventSoundInstancesRef.current[layer.sound] = instances;
+        }
+        // The arrival layers own their exit. The wind and both rustle accents
+        // are silent before the Start gate; a stopped sound makes the timer a
+        // harmless no-op.
+        if (
+          typeof layer.fadeOutAtMs === 'number' &&
+          layer.fadeOutAtMs > 0 &&
+          typeof layer.fadeOutMs === 'number' &&
+          layer.fadeOutMs > 0 &&
+          typeof sound.fade === 'function'
+        ) {
+          const fadeTimer = window.setTimeout(() => {
+            try {
+              sound.fade(target, 0, layer.fadeOutMs, id);
+            } catch {
+              // Optional audio only.
+            }
+            const stopTimer = window.setTimeout(() => {
+              try {
+                sound.stop(id);
+              } catch {
+                // Optional audio only.
+              }
+            }, layer.fadeOutMs + 60);
+            audioStopTimersRef.current.push(stopTimer);
+          }, layer.fadeOutAtMs);
+          audioStopTimersRef.current.push(fadeTimer);
         }
       } catch {
         // A failed cue never affects the visual sequence.
       }
+    };
+
+    const scheduleLayer = (layer: Parameters<typeof play>[0]) => {
+      if (typeof layer.delayMs === 'number' && layer.delayMs > 0) {
+        const timer = window.setTimeout(() => play(layer), layer.delayMs);
+        audioStopTimersRef.current.push(timer);
+        return;
+      }
+      play(layer);
     };
 
     // Normal strikes are capped at two. The finale has one reserved rumble slot,
@@ -527,13 +663,14 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       };
     }
 
-    getCueLayers(cue).forEach((layer) => play(layer.sound, layer.rate, layer.volume));
+    getCueLayers(cue).forEach(scheduleLayer);
   }, []);
 
   /**
-   * The arrival's breeze soundscape. It is one one-shot cue, played on the same
-   * frame the gust reaches the pile, and it stays silent when the shared set is
-   * not prepared or the browser refused playback.
+   * The arrival's breeze soundscape. It is one cue with a natural wind bed and
+   * two dry-leaf accents, played on the same frame the gust reaches the pile.
+   * It stays silent when the shared set is not prepared or the browser refused
+   * playback.
    */
   const handleArrivalBreeze = useCallback(() => {
     if (!isMountedRef.current) return;
@@ -982,12 +1119,6 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     return undefined;
   }, []);
 
-  // Under reduced motion the leaves are a still composition, so Start is not
-  // blocked by a breeze that will never arrive.
-  useEffect(() => {
-    if (reducedMotion) setLeavesCleared(true);
-  }, [reducedMotion]);
-
   // Load today's persisted result. Refresh resumes exactly the stage that never
   // finished: the wheel and pour, the message, the celebration or the Spark.
   useEffect(() => {
@@ -1285,6 +1416,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   const handleReveal = useCallback(() => {
     if (stage !== 'idle' || result || typeof window === 'undefined') return;
 
+    // The arrival cue belongs to the introduction only. If a visitor presses
+    // Start while the wind or a rustle accent is still audible, fade it out
+    // before the reveal's own cues begin.
+    stopEventAudio(240);
+
     const localKey = ready && dateKey ? dateKey : getLocalDateKey();
     let next: DailyResult;
     try {
@@ -1370,6 +1506,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     reducedMotion,
     result,
     stage,
+    stopEventAudio,
   ]);
 
   const handleStageComplete = useCallback(() => {
@@ -1458,8 +1595,8 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         ? 'Unavailable'
         : 'Share';
 
-  const panelClass = 'lucky-panel rounded-2xl';
   const showSparkWriting = (sparkWriting || sparkComplete) && Boolean(result);
+  const arrivalPending = !isCompact && !result && !arrivalReady && !leavesCleared;
 
   const countdownBlock = (
     <div className="lucky-countdown lucky-countdown--dock" data-testid="lucky-meter-countdown">
@@ -1479,6 +1616,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     <div
       data-finished={result ? 'true' : 'false'}
       data-motion-phase={meterMotionPhase ?? 'arrival'}
+      data-arrival-pending={arrivalPending ? 'true' : 'false'}
+      data-arrival-ready={arrivalReady ? 'true' : 'false'}
+      data-arrival-ready-ms={arrivalReadyMs ?? undefined}
       className={`lucky-meter-experience relative flex w-full flex-1 flex-col items-center overflow-x-clip z-0 ${
         isCompact ? 'is-compact' : ''
       }`}
@@ -1572,8 +1712,10 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
 
       {/* The settled scene: the pile is already resting around the base, then
           one breeze carries it away and Start appears after a quiet beat. */}
-      {!result && (
+      {!result && !leavesCleared && (
         <LuckyMeterArrivalLeaves
+          active={isCompact || arrivalReady}
+          onReady={handleLeavesReady}
           onCleared={handleArrivalCleared}
           // Reduced motion draws a still scene, so there is no breeze to hear.
           onBreeze={reducedMotion ? undefined : handleArrivalBreeze}
@@ -1671,7 +1813,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             // The introduction is a first-visit event. `leavesCleared` also
             // turns true at midnight rollover, so clearing the old result must
             // not re-add the arrival class and fade the already-visible meter.
-            arrival={!result && !leavesCleared}
+            // The bloom starts only once the readiness gate has revealed the
+            // complete scene, not while the stage is still hidden.
+            arrival={!result && !leavesCleared && (isCompact || arrivalReady)}
+            onReady={handleStageReady}
+            forceFallback={!isCompact && stageFallbackLocked}
             sparkWriting={sparkWriting}
             sparkWritingProbe={sparkWritingProbeRef}
             className={isCompact ? 'mt-2' : 'mt-3 sm:mt-4'}

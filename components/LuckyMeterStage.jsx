@@ -125,8 +125,13 @@ function formatNumber(value) {
  *   visitor page passes nothing, which is the identity response.
  * @param {boolean} [props.auditioning] Hold the settled meter awake while a cue plays
  *   (the development-only Workbench passes this; a visitor page passes nothing).
- * @param {boolean} [props.arrival] Play the composed introduction entrance and
- *   light bloom (a visitor page passes this only while the arrival is running).
+ * @param {boolean} [props.arrival] Play the introduction's light bloom (a visitor
+ *   page passes this only while the arrival is running).
+ * @param {() => void} [props.onReady] Report that the complete meter is visible:
+ *   the 3D canvas is fully opaque, the CSS fallback is the final renderer, or
+ *   the parent has locked the bounded fallback.
+ * @param {boolean} [props.forceFallback] Keep the complete CSS fallback even if
+ *   the 3D scene becomes ready later (the parent's bounded wait expired).
  * @param {boolean} [props.sparkWriting] Wake the settled meter for the Spark's writing
  *   window (a visitor page passes the Spark's writing state).
  * @param {{ current: { active: boolean, penX: number, progress: number } }|null}
@@ -162,6 +167,8 @@ export default function LuckyMeterStage({
   audioTuning = null,
   auditioning = false,
   arrival = false,
+  onReady = null,
+  forceFallback = false,
   sparkWriting = false,
   sparkWritingProbe = null,
   children,
@@ -173,6 +180,7 @@ export default function LuckyMeterStage({
   const [renderMode, setRenderMode] = useState('pending');
   const [fallbackRetired, setFallbackRetired] = useState(false);
   const [wheelTop, setWheelTop] = useState(34.2);
+  const readyNotifiedRef = useRef(false);
 
   const palette = Array.isArray(colours) ? colours : [];
   const selectedIndex = selectedChamberIndex(palette, colourId);
@@ -191,7 +199,7 @@ export default function LuckyMeterStage({
     Number.isInteger(number) && number >= LUCKY_NUMBER_MIN && number <= LUCKY_NUMBER_MAX
       ? number
       : null;
-  const showFallback = renderMode !== 'three' || !fallbackRetired;
+  const showFallback = forceFallback || renderMode !== 'three' || !fallbackRetired;
 
   const latestStateRef = useRef({});
   latestStateRef.current = {
@@ -234,6 +242,10 @@ export default function LuckyMeterStage({
   }, []);
 
   useEffect(() => {
+    // A forced fallback is permanent for this arrival. Do not create a scene
+    // that nobody can see; if a scene already exists, this dependency change
+    // runs the normal cleanup below and releases it.
+    if (forceFallback) return undefined;
     let cancelled = false;
     let scene = null;
     let canvas = null;
@@ -313,7 +325,7 @@ export default function LuckyMeterStage({
       canvas?.remove();
       canvas = null;
     };
-  }, []);
+  }, [forceFallback]);
 
   // The Workbench's four-band tuning is applied between frames; a visitor
   // never passes it, so the identity response is the production one.
@@ -376,7 +388,10 @@ export default function LuckyMeterStage({
       if (cancelled || retired) return;
       const raw = window.getComputedStyle(host).opacity;
       const opacity = raw === '' ? Number.NaN : Number(raw);
-      if (!Number.isFinite(opacity) || opacity > 0) {
+      // Keep the complete fallback beneath the canvas until the canvas is
+      // fully opaque. Retiring at the first non-zero value exposed a nearly
+      // transparent canvas over nothing for the rest of the 300 ms fade.
+      if (!Number.isFinite(opacity) || opacity >= 0.99) {
         retire();
         return;
       }
@@ -395,7 +410,7 @@ export default function LuckyMeterStage({
       if (cancelled || retired) return;
       const current = window.getComputedStyle(host).opacity;
       const value = current === '' ? Number.NaN : Number(current);
-      if (!Number.isFinite(value) || value > 0) {
+      if (!Number.isFinite(value) || value >= 0.99) {
         retire();
         return;
       }
@@ -410,9 +425,9 @@ export default function LuckyMeterStage({
 
     const raw = window.getComputedStyle(host).opacity;
     const opacity = raw === '' ? Number.NaN : Number(raw);
-    if (!Number.isFinite(opacity) || opacity > 0) {
-      // No opacity signal (for example jsdom) or already visible: there is
-      // nothing to retain. A browser starts this at 0 and waits.
+    if (!Number.isFinite(opacity) || opacity >= 0.99) {
+      // No opacity signal (for example jsdom) or already fully visible: there
+      // is nothing to retain. A browser starts this at 0 and waits.
       retire();
     } else {
       frame = window.requestAnimationFrame(sample);
@@ -429,6 +444,22 @@ export default function LuckyMeterStage({
       host.removeEventListener('transitionend', onTransitionEnd);
     };
   }, [renderMode]);
+
+  // Report readiness only when the visitor can see the complete meter. The
+  // scene's own onReady means two frames were presented, but the canvas still
+  // fades in over the fallback; the fallback retirement above is the signal
+  // that the complete 3D composition is actually visible. A no-WebGL or
+  // bounded-fallback path is complete as soon as the CSS composition is final.
+  useEffect(() => {
+    if (readyNotifiedRef.current) return;
+    const complete =
+      forceFallback ||
+      renderMode === 'fallback' ||
+      (renderMode === 'three' && fallbackRetired);
+    if (!complete) return;
+    readyNotifiedRef.current = true;
+    onReady?.();
+  }, [fallbackRetired, forceFallback, onReady, renderMode]);
 
   useEffect(() => {
     sceneRef.current?.setState({
@@ -479,8 +510,8 @@ export default function LuckyMeterStage({
       ref={stageRef}
       data-testid="lucky-meter-ring"
       data-phase={phase}
-      data-medallion={renderMode}
-      data-meter-renderer={renderMode}
+      data-medallion={forceFallback ? 'fallback' : renderMode}
+      data-meter-renderer={forceFallback ? 'fallback' : renderMode}
       data-wheel-angle={hasWheelAngle ? rotation.toFixed(2) : undefined}
       data-colour-id={selected?.id ?? undefined}
       data-colour-settled={colourSettled ? 'true' : 'false'}
@@ -519,7 +550,7 @@ export default function LuckyMeterStage({
           ref={hostRef}
           data-testid="lucky-vessel-canvas-host"
           className={`lucky-vessel-canvas-host lucky-meter-stage__canvas-host ${
-            renderMode === 'three' ? 'is-ready' : ''
+            renderMode === 'three' && !forceFallback ? 'is-ready' : ''
           }`}
         />
 
