@@ -29,13 +29,14 @@ const mapStories = Array.from({ length: 21 }, (_, index) => {
   return {
     id: String(index + 1),
     firstName: index < 2 ? `Recent${index + 1}` : `Tester${province.code}`,
+    displayName: index === 0 ? 'Sarah MacLeod' : index === 4 ? 'David' : index < 2 ? `Recent${index + 1}` : `Tester${province.code}`,
     province: province.code,
     provinceName: province.name,
     preview: `Preview for ${province.name}.`,
     story: `Full story for ${province.name}.`,
     createdAt: new Date(Date.now() - (index < 2 ? (index + 1) * 3_600_000 : (48 + index) * 3_600_000)).toISOString(),
     reactionCount: 0,
-    isFictional: index === 0,
+    isStarterStory: index === 0,
     isCreatorNote: index === 4,
   };
 });
@@ -134,7 +135,10 @@ async function openPopulatedMap(page: Page) {
   await expect(page.locator('.map-statistics .map-statistic')).toHaveCount(1);
   await expect(page.locator('.map-statistics')).toContainText('Stories on the map (All-time)');
   await expect(page.locator('.map-statistics')).toContainText('21');
-  await expect(page.getByText('Fictional character: Recent1')).toBeVisible();
+  await expect(page.getByText('Sarah MacLeod', { exact: true })).toBeVisible();
+  await expect(page.locator('.map-community-intro')).toContainText('The first few stories are here to give the map something to explore.');
+  await expect(page.locator('.map-community-intro')).not.toContainText(/fictional|vignette/i);
+  await expect(page.locator('.map-story-card')).not.toContainText(/fictional|vignette|visitor submission/i);
   await expect(page.locator('.map-statistics')).not.toContainText('Provinces with lucky moments');
   await expect(page.locator('.map-statistics')).not.toContainText('Mapped story markers');
   await expect(page.locator('.map-statistics')).toContainText('21');
@@ -167,8 +171,8 @@ test('the rolling 24-hour filter shows only the two recent stories', async ({ pa
   await page.getByRole('button', { name: 'Last 24 Hours' }).click();
   const recentStoryCards = page.locator('.map-community-section section[aria-label$="recent stories"] button');
   await expect(recentStoryCards).toHaveCount(2);
-  await expect(page.getByText('Fictional character: Recent1', { exact: true })).toBeVisible();
-  await expect(page.getByText('Visitor submission: Recent2', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sarah MacLeod', { exact: true })).toBeVisible();
+  await expect(page.getByText('Recent2', { exact: true })).toBeVisible();
 });
 
 async function captureStoryShare(page: Page, provinceCode: string, storyId: string, storyHeading: string) {
@@ -196,23 +200,23 @@ async function captureStoryShare(page: Page, provinceCode: string, storyId: stri
   );
 }
 
-test('shares fictional vignettes with explicit fictional provenance', async ({ page }) => {
-  const payload = await captureStoryShare(page, 'YT', '1', 'Fictional vignette featuring Recent1');
-  expect(payload?.title).toBe('A fictional Lucky Pick Canada vignette');
-  expect(payload?.text).toContain('Fictional community-inspired vignette');
-  expect(payload?.text).not.toContain('visitor submission');
+test('shares a starter story with starter context and its original story URL', async ({ page }) => {
+  const payload = await captureStoryShare(page, 'YT', '1', 'Sarah MacLeod');
+  expect(payload?.title).toBe('A Lucky Pick Canada starter story');
+  expect(payload?.text).toContain('A starter story from Yukon.');
+  expect(payload?.text).not.toMatch(/fictional|vignette|visitor submission/i);
   expect(payload?.url).toContain('story=1');
 });
 
 test('shares the creator note as a personal creator note', async ({ page }) => {
-  const payload = await captureStoryShare(page, 'AB', '5', "The site creator's note");
+  const payload = await captureStoryShare(page, 'AB', '5', 'David');
   expect(payload?.title).toBe('A note from the creator of Lucky Pick Canada');
   expect(payload?.text).toContain('A personal note from the creator of Lucky Pick Canada.');
   expect(payload?.url).toContain('story=5');
 });
 
 test('shares genuine visitor stories as community submissions', async ({ page }) => {
-  const payload = await captureStoryShare(page, 'BC', '4', 'Visitor story from TesterBC');
+  const payload = await captureStoryShare(page, 'BC', '4', 'TesterBC');
   expect(payload?.title).toBe('Lucky Pick Canada community story from TesterBC');
   expect(payload?.text).toContain('A community story shared with Lucky Pick Canada.');
   expect(payload?.url).toContain('story=4');

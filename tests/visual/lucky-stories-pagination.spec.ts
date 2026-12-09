@@ -13,13 +13,14 @@ const PROVINCE_ORDER = ['BC', 'AB', 'SK', 'MB', 'ON', 'QC', 'NB', 'NS', 'PE', 'N
 const onStories = Array.from({ length: 7 }, (_, index) => ({
   id: String(100 + index),
   firstName: `Ontario${index + 1}`,
+  displayName: index === 0 ? 'Sarah MacLeod' : `Ontario${index + 1}`,
   province: 'ON',
   provinceName: 'Ontario',
   preview: `Ontario preview ${index + 1}.`,
   story: `Ontario story ${index + 1}.`,
   createdAt: new Date(Date.now() - (index + 1) * 3_600_000).toISOString(),
   reactionCount: 0,
-  isFictional: index === 0,
+  isStarterStory: index === 0,
 }));
 
 const bcStories = Array.from({ length: 2 }, (_, index) => ({
@@ -135,8 +136,8 @@ test('the first page is three province stories and scrolling loads the rest', as
 
   const cards = page.locator('.map-story-card');
   await expect(cards).toHaveCount(3);
-  await expect(cards.first()).toContainText('Fictional vignette featuring Ontario1');
-  await expect(cards.first()).toContainText('Fictional character: Ontario1');
+  await expect(cards.first()).toContainText('Sarah MacLeod');
+  await expect(cards.first()).not.toContainText(/fictional|vignette|visitor submission/i);
 
   const sentinel = page.locator('.map-feed-sentinel');
   await sentinel.scrollIntoViewIfNeeded();
