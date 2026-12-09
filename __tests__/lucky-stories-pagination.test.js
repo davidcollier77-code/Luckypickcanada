@@ -180,14 +180,14 @@ describe('toLuckyStory', () => {
   });
 
   it('marks explicitly tagged fictional characters without changing their display first name', () => {
-    const story = toLuckyStory(storyRow({ display_name: 'Sarah (fictional character)' }));
+    const story = toLuckyStory(storyRow({ id: '1', display_name: 'Sarah (fictional character)' }));
     expect(story.firstName).toBe('Sarah');
     expect(story.isFictional).toBe(true);
   });
 
   it('does not mark genuine creator or visitor names as fictional', () => {
-    expect(toLuckyStory(storyRow({ display_name: 'David' })).isFictional).toBe(false);
-    expect(toLuckyStory(storyRow({ display_name: 'Nora Bennett' })).isFictional).toBe(false);
+    expect(toLuckyStory(storyRow({ id: '5', display_name: 'David' })).isFictional).toBe(false);
+    expect(toLuckyStory(storyRow({ id: '22', display_name: 'Nora Bennett' })).isFictional).toBe(false);
   });
 
   it('returns null for a location that is not a Canadian province', () => {
