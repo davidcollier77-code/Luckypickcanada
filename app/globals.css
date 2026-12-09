@@ -2114,6 +2114,15 @@ html[data-lucky-meter-scroll-locked='true'] body {
   }
 }
 
+/* Very short portrait phones: the stage must leave room for Start below it.
+   The locked page cannot scroll, so a control below the fold would strand the
+   visitor. The A17-sized 360 × 780 viewport keeps its larger stage. */
+@media (max-width: 639px) and (max-height: 640px) {
+  .lucky-meter-stage:not(.is-compact) {
+    max-width: min(17rem, 62vw);
+  }
+}
+
 /* ── Spec 227: the dock clock's icon ─────────────────────────────────────────
    The chip's size and value type are owned by the Spec 264 container family
    above, so they are declared once instead of twice. */

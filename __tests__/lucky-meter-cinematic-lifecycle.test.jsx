@@ -556,8 +556,13 @@ describe('Lucky Meter cinematic lifecycle', () => {
 
   it('never renders Home in the compact widget', () => {
     render(<DailyResonance isCompact />);
-    expect(screen.getByTestId('lucky-meter-ring')).toBeInTheDocument();
+    const ring = screen.getByTestId('lucky-meter-ring');
+    expect(ring).toBeInTheDocument();
     expect(screen.queryByTestId('lucky-meter-home')).not.toBeInTheDocument();
+    // The full-route readiness gate must not hide the compact instrument.
+    const experience = ring.closest('.lucky-meter-experience');
+    expect(experience).toHaveAttribute('data-arrival-pending', 'false');
+    expect(experience).toHaveAttribute('data-arrival-ready', 'true');
   });
 
   it('leaves the Milky Way picture, position and overlay unchanged', () => {

@@ -4,7 +4,7 @@
 **Base:** `main` at `e2c6c7e` (Spec 282 and Spec 283 merged).
 **Task branch:** `freebuff/540dc809b78f4bdc6741a9b4`
 **Spec Kit feature:** `specs/284-lucky-meter-arrival-polish`
-**PR:** Regular, non-draft and unmerged; number and URL are added at handoff.
+**PR:** #2145 — https://github.com/davidcollier77-code/Luckypickcanada/pull/2145; regular, non-draft and unmerged for owner review.
 
 ## Current task
 
@@ -42,9 +42,15 @@ the experience is active.
 - Tests cover stage readiness, leaf readiness, the audio layers and delivery, the Start gate, scroll
   lock/restoration and the first-frame/scroll/footer Playwright checks.
 
+## Review follow-up
+
+- Repaired the verified advisories: the rustle fade starts after its 400 ms fade-in; Start cancels queued arrival play/fade timers; the compact widget keeps its immediate arrival instead of the full-route readiness gate; a forced CSS fallback disposes the unseen Three.js scene; the closing note and footer are hidden and out of the tab order while locked; and the 390×568 short-portrait layout keeps Start in the viewport.
+- The first-frame Playwright check captures Start in the same readiness snapshot as the scene, removing the race that failed Visual QA shard 2 on the initial head.
+- The scroll-to-top on restore was not changed: it is the intentional top reset, and the finished-dock check proves the note and footer are reachable by scrolling. The low history-entry restoration nuance remains a browser-history limitation, not a blocker.
+
 ## Verified
 
-- Focused Vitest: 7 files, 80 tests passed.
+- Focused Vitest: 6 files, 89 tests passed after the follow-up.
 - Full Vitest: 147 files, 1,811 tests passed.
 - TypeScript `--noEmit`: exit 0.
 - Clean production build: exit 0; `.next` + `public` = 418.64 MiB, below 495 MiB.
@@ -52,7 +58,10 @@ the experience is active.
 - Playwright `tests/visual/lucky-meter-arrival-entry.spec.ts`: 10 passed, 2 skipped across
   desktop 1440×900, mobile 390×844 and mobile 412×915, with the 360×780 first-frame/scroll check on
   the desktop project. The skipped cases are only the mobile duplicates of that self-sized viewport.
-- `tests/visual/shard-plan.json` arrival weight updated to 217,500 ms; the scheduling test passes.
+- `tests/visual/shard-plan.json` arrival weight updated to 247,500 ms; the scheduling test passes.
+- Review follow-up full Vitest: 147 files, 1,813 tests passed; TypeScript passed.
+- Production A17 check at 360×780, DPR 3, 4 GB: passed. Production arrival spec: 5/5 passed. Combined `.next` + `public`: 477,016,729 bytes (454.92 MiB), below 495 MiB.
+- `./freebuff-verify.sh --pre-submit`: 435 Python checker tests passed.
 - Local production-build first-frame probe at 390×844: at readiness the leaf canvas reported phase
   `resting`, 34 leaves and 38,510 non-transparent pixels while Start was still hidden (`data-ready`
   false, opacity 0); a canvas capture confirms the resting pile.

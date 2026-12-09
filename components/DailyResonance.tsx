@@ -208,7 +208,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // first hidden frame, or the reverse.
   const [stageReady, setStageReady] = useState(false);
   const [leavesReady, setLeavesReady] = useState(false);
-  const [arrivalReady, setArrivalReady] = useState(false);
+  // The compact widget keeps its original, immediate arrival. Only the full
+  // route waits for both renderers before it reveals the complete scene.
+  const [arrivalReady, setArrivalReady] = useState(isCompact);
   const [stageFallbackLocked, setStageFallbackLocked] = useState(false);
   const [arrivalReadyMs, setArrivalReadyMs] = useState<number | null>(null);
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
@@ -385,18 +387,22 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   const handleStageReady = useCallback(() => setStageReady(true), []);
   const handleLeavesReady = useCallback(() => setLeavesReady(true), []);
 
+  useEffect(() => {
+    if (isCompact) setArrivalReady(true);
+  }, [isCompact]);
+
   // A stalled WebGL scene must not hold the introduction forever. After five
   // seconds the complete CSS fallback is locked in and revealed; a late canvas
   // cannot replace it mid-arrival.
   useEffect(() => {
-    if (result || stageReady) return undefined;
+    if (isCompact || result || stageReady) return undefined;
     const timer = window.setTimeout(() => {
       if (!isMountedRef.current) return;
       setStageFallbackLocked(true);
       setStageReady(true);
     }, 5000);
     return () => window.clearTimeout(timer);
-  }, [result, stageReady]);
+  }, [isCompact, result, stageReady]);
 
   // The leaf canvas is Canvas 2D and normally paints on mount. This bound is a
   // safety for a browser that refuses a 2D context: the complete meter still
@@ -510,6 +516,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
    * when the cinematic finishes, when the day rolls over and on unmount.
    */
   const stopEventAudio = useCallback((fadeMs = 320) => {
+    // Cancel queued arrival playback and stale fade/stop timers first. A timer
+    // that is already waiting to play a second rustle must not start during the
+    // reveal after Start has ended the arrival.
+    audioStopTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    audioStopTimersRef.current = [];
     const sounds = getLuckyMeterAudio();
     if (!sounds) return;
     const activeInstances = eventSoundInstancesRef.current;
@@ -1584,9 +1595,8 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         ? 'Unavailable'
         : 'Share';
 
-  const panelClass = 'lucky-panel rounded-2xl';
   const showSparkWriting = (sparkWriting || sparkComplete) && Boolean(result);
-  const arrivalPending = !result && !arrivalReady && !leavesCleared;
+  const arrivalPending = !isCompact && !result && !arrivalReady && !leavesCleared;
 
   const countdownBlock = (
     <div className="lucky-countdown lucky-countdown--dock" data-testid="lucky-meter-countdown">
@@ -1704,7 +1714,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
           one breeze carries it away and Start appears after a quiet beat. */}
       {!result && !leavesCleared && (
         <LuckyMeterArrivalLeaves
-          active={arrivalReady}
+          active={isCompact || arrivalReady}
           onReady={handleLeavesReady}
           onCleared={handleArrivalCleared}
           // Reduced motion draws a still scene, so there is no breeze to hear.
@@ -1805,9 +1815,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             // not re-add the arrival class and fade the already-visible meter.
             // The bloom starts only once the readiness gate has revealed the
             // complete scene, not while the stage is still hidden.
-            arrival={!result && !leavesCleared && arrivalReady}
+            arrival={!result && !leavesCleared && (isCompact || arrivalReady)}
             onReady={handleStageReady}
-            forceFallback={stageFallbackLocked}
+            forceFallback={!isCompact && stageFallbackLocked}
             sparkWriting={sparkWriting}
             sparkWritingProbe={sparkWritingProbeRef}
             className={isCompact ? 'mt-2' : 'mt-3 sm:mt-4'}

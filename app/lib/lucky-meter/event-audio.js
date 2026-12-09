@@ -32,9 +32,10 @@ export const EVENT_CUE_LAYERS = Object.freeze({
   // two genuine Mixkit woodland recordings, not a slowed cinematic effect:
   //   arrival-breeze  a natural wind through trees with two short dry-leaf
   //                   accents. The wind fades in over 700 ms and out from
-  //                   2.1 s; the accents sit at 120 ms and 1.2 s. The last
-  //                   layer is silent by 1.8 s and the wind by 2.8 s, so the
-  //                   whole cue finishes before the 6.3 s Start gate.
+  //                   2.1 s; the accents sit at 120 ms and 1.2 s, fade in over
+  //                   400 ms and start their exit at 420 ms. The last layer
+  //                   is silent by 1.98 s and the wind by 2.8 s, so the whole
+  //                   cue finishes before the 6.3 s Start gate.
   // Browsers only allow it once the document has been activated. A press on the
   // Luck Generator unlocks the shared context before the client navigation, so
   // the cue can play on the arrival; a direct visit stays silent rather than
@@ -54,7 +55,7 @@ export const EVENT_CUE_LAYERS = Object.freeze({
       rate: 1,
       volume: 0.28,
       fadeInMs: 400,
-      fadeOutAtMs: 300,
+      fadeOutAtMs: 420,
       fadeOutMs: 300,
       delayMs: 120,
     },
@@ -63,7 +64,7 @@ export const EVENT_CUE_LAYERS = Object.freeze({
       rate: 0.96,
       volume: 0.18,
       fadeInMs: 400,
-      fadeOutAtMs: 300,
+      fadeOutAtMs: 420,
       fadeOutMs: 300,
       delayMs: 1200,
     },

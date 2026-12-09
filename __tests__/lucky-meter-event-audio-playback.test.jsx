@@ -201,6 +201,27 @@ describe('Lucky Meter event cue playback', () => {
   });
 
 
+  it('cancels a queued arrival rustle when the arrival ends', async () => {
+    await startEvent();
+    const rustle = soundFor('lucky-meter-arrival-rustle.wav');
+
+    // The first accent is queued for 120 ms; the second waits 1,200 ms. End the
+    // arrival after the first accent starts, then advance past the second.
+    act(() => stageControl.onCue('arrival-breeze'));
+    await act(async () => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(rustle.play).toHaveBeenCalledTimes(1);
+
+    act(() => stageControl.onComplete());
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+
+    // The queued second accent must not play during the reading.
+    expect(rustle.play).toHaveBeenCalledTimes(1);
+  });
+
   it('releases every sound on unmount', async () => {
     await startEvent();
     expect(howls.length).toBeGreaterThan(0);

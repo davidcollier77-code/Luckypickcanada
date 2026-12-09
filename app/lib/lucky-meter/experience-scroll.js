@@ -67,6 +67,21 @@ export function lockExperienceScroll() {
     scrollRestoration: stored ?? readScrollRestoration(),
   };
 
+  // The closing note and the shared footer are outside the active experience.
+  // Keep them out of the tab order as well as out of view on a tall viewport;
+  // the dock's cleanup restores both exactly.
+  const hiddenRegions = Array.from(
+    document.querySelectorAll('footer, .lucky-meter-note'),
+  ).map((element) => ({
+    element,
+    visibility: element.style.visibility,
+    ariaHidden: element.getAttribute('aria-hidden'),
+  }));
+  hiddenRegions.forEach(({ element }) => {
+    element.style.visibility = 'hidden';
+    element.setAttribute('aria-hidden', 'true');
+  });
+
   const scrollbarWidth = Math.max(0, window.innerWidth - html.clientWidth);
 
   html.style.overflow = 'hidden';
@@ -107,6 +122,11 @@ export function lockExperienceScroll() {
     body.style.paddingRight = previous.bodyPaddingRight;
     body.style.touchAction = previous.bodyTouchAction;
     html.removeAttribute(HTML_ATTRIBUTE);
+    hiddenRegions.forEach(({ element, visibility, ariaHidden }) => {
+      element.style.visibility = visibility;
+      if (ariaHidden === null) element.removeAttribute('aria-hidden');
+      else element.setAttribute('aria-hidden', ariaHidden);
+    });
     writeScrollRestoration(previous.scrollRestoration);
 
     if (typeof window.__luckyMeterScrollRestoration === 'string') {

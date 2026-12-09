@@ -139,6 +139,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
           '[data-testid="lucky-vessel-canvas-host"]',
         );
         const fallback = document.querySelector('[data-testid="lucky-meter-fallback"]');
+        const start = document.querySelector('[data-testid="lucky-meter-start"]');
         const renderer = stage?.getAttribute('data-meter-renderer') ?? '';
         return {
           pending: experience.getAttribute('data-arrival-pending'),
@@ -146,6 +147,8 @@ test.describe('Lucky Meter arrival from the homepage', () => {
           phase: leaves?.getAttribute('data-phase'),
           leafCount: leaves?.getAttribute('data-leaf-count'),
           renderer,
+          startReady: start?.getAttribute('data-ready') ?? null,
+          startOpacity: start ? getComputedStyle(start).opacity : null,
           stageVisibility: stage ? getComputedStyle(stage).visibility : null,
           leavesVisibility: leaves ? getComputedStyle(leaves).visibility : null,
           complete:
@@ -163,6 +166,8 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       phase: string | null;
       leafCount: string | null;
       renderer: string;
+      startReady: string | null;
+      startOpacity: string | null;
       stageVisibility: string | null;
       leavesVisibility: string | null;
       complete: boolean;
@@ -176,6 +181,10 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     expect(first.complete).toBe(true);
     expect(first.stageVisibility).toBe('visible');
     expect(first.leavesVisibility).toBe('visible');
+    // Capture Start at the same readiness point as the scene. Checking it after
+    // the scroll assertions made this test race the 6.3 s Start gate on CI.
+    expect(first.startReady).toBe('false');
+    expect(first.startOpacity).toBe('0');
 
     // The full route owns the page: it is at the top, cannot scroll, and does
     // not expose the closing note or footer while the introduction is active.
@@ -189,13 +198,31 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
     await expect(page.locator('.lucky-meter-note')).not.toBeInViewport();
     await expect(page.locator('footer')).not.toBeInViewport();
+    // They are also hidden from the tab order, not merely below the viewport.
+    await expect(page.locator('.lucky-meter-note')).toBeHidden();
+    await expect(page.locator('footer')).toBeHidden();
 
-    // Start is still gated by the authored introduction.
-    await expect(page.getByTestId('lucky-meter-start')).toHaveAttribute(
-      'data-ready',
-      'false',
-    );
+    // The authored arrival still ends at the same Start gate.
     await waitForStart(page);
+  });
+
+  test('keeps Start reachable at 390×568', async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop',
+      'This check sets its own 390×568 viewport.',
+    );
+    test.slow();
+    await page.setViewportSize({ width: 390, height: 568 });
+    await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
+
+    // The locked page cannot scroll, so the Start control must fit in the
+    // initial viewport at this short portrait height.
+    await waitForStart(page);
+    await expect(page.getByTestId('lucky-meter-start')).toBeInViewport();
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-lucky-meter-scroll-locked',
+      'true',
+    );
   });
 
   test('restores the previous scroll restoration when leaving the route', async ({
@@ -244,8 +271,10 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       }, selector);
 
     await scrollTo('.lucky-meter-note');
+    await expect(page.locator('.lucky-meter-note')).toBeVisible();
     await expect(page.locator('.lucky-meter-note')).toBeInViewport();
     await scrollTo('footer');
+    await expect(page.locator('footer')).toBeVisible();
     await expect(page.locator('footer')).toBeInViewport();
   });
 });

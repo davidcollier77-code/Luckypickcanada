@@ -108,6 +108,28 @@ describe('full-route scroll lock', () => {
     expect(window.scrollTo).toHaveBeenCalledTimes(2);
   });
 
+  it('hides the closing note and footer while locked and restores them', () => {
+    const note = document.createElement('div');
+    note.className = 'lucky-meter-note';
+    const footer = document.createElement('footer');
+    document.body.append(note, footer);
+
+    try {
+      const restore = lockExperienceScroll();
+      expect(note.style.visibility).toBe('hidden');
+      expect(footer.style.visibility).toBe('hidden');
+      expect(note).toHaveAttribute('aria-hidden', 'true');
+
+      restore();
+      expect(note.style.visibility).toBe('');
+      expect(footer.style.visibility).toBe('');
+      expect(note).not.toHaveAttribute('aria-hidden');
+    } finally {
+      note.remove();
+      footer.remove();
+    }
+  });
+
   it('uses the pre-hydration value so a remount cannot overwrite the original', () => {
     // The inline script records `auto` and then sets the live value to manual.
     window.__luckyMeterScrollRestoration = 'auto';

@@ -242,6 +242,10 @@ export default function LuckyMeterStage({
   }, []);
 
   useEffect(() => {
+    // A forced fallback is permanent for this arrival. Do not create a scene
+    // that nobody can see; if a scene already exists, this dependency change
+    // runs the normal cleanup below and releases it.
+    if (forceFallback) return undefined;
     let cancelled = false;
     let scene = null;
     let canvas = null;
@@ -321,7 +325,7 @@ export default function LuckyMeterStage({
       canvas?.remove();
       canvas = null;
     };
-  }, []);
+  }, [forceFallback]);
 
   // The Workbench's four-band tuning is applied between frames; a visitor
   // never passes it, so the identity response is the production one.

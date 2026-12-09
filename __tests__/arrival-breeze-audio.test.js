@@ -166,7 +166,7 @@ describe('arrival breeze cue', () => {
       volume: 0.28,
       delayMs: 120,
       fadeInMs: 400,
-      fadeOutAtMs: 300,
+      fadeOutAtMs: 420,
       fadeOutMs: 300,
     });
     expect(layers[2]).toMatchObject({
@@ -174,7 +174,17 @@ describe('arrival breeze cue', () => {
       rate: 0.96,
       volume: 0.18,
       delayMs: 1200,
+      fadeInMs: 400,
+      fadeOutAtMs: 420,
+      fadeOutMs: 300,
     });
+    // The exit cannot begin before the entrance completes, or Howler jumps the
+    // gain to the target for a moment before fading it down.
+    for (const layer of layers) {
+      if (layer.fadeInMs && layer.fadeOutAtMs) {
+        expect(layer.fadeOutAtMs).toBeGreaterThanOrEqual(layer.fadeInMs);
+      }
+    }
     // The three layers stay inside a safe mix budget.
     expect(getCueLoudness('arrival-breeze')).toBeLessThan(1);
     for (const layer of layers) {

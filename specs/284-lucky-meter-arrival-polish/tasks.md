@@ -18,6 +18,7 @@
 - [x] T016 Run focused Vitest, `tsc --noEmit`, the production build and the build-size check.
 - [x] T017 Run the relevant Playwright arrival checks at 1440×900, 390×844, 412×915 and 360×780.
 - [x] T018 Run `./freebuff-verify.sh --pre-submit`, review the full diff, update the Memory Bank and open one regular, non-draft, unmerged PR.
+- [x] T019 Review the advisory findings and repair the verified ones: meet the rustle fade ramps, cancel queued arrival layers on Start, keep the compact widget immediate, dispose a forced-fallback scene, hide the note/footer while locked, keep Start reachable at 390×568, and remove the first-frame test race.
 
 ## Verification
 
@@ -33,8 +34,10 @@
   - Scroll lock at 360×780: `html[data-lucky-meter-scroll-locked="true"]`, `scrollY` stays 0 after a programmatic 600 px scroll, document scroll width 360, note and footer not in viewport, Start `data-ready=false` until the authored gate.
   - Scroll restoration: leaving the route restores `history.scrollRestoration` to the pre-hydration `auto` value.
   - Finished dock: the lock attribute is gone and the closing note and footer are reachable with instant scrolling.
-- `tests/visual/shard-plan.json`: arrival weight raised from 52,300 ms to 217,500 ms as an upper bound from the local four-test run; the smart-scheduling unit test still passes.
+- `tests/visual/shard-plan.json`: arrival weight raised from 52,300 ms to 247,500 ms as an upper bound from the local four-test run plus the short-height check; the smart-scheduling unit test still passes.
 - Local production-build first-frame probe at 390×844: at `data-arrival-ready=true`, the leaf canvas reported phase `resting`, count `34`, 38,510 non-transparent pixels, while Start was `data-ready=false` with opacity 0. A canvas capture confirms the resting pile. The live first-frame timeline is covered by the Playwright checks above.
+- Review follow-up: focused Vitest 89 tests passed; full Vitest 1,813 tests passed; TypeScript passed; `CI=1` arrival Playwright 5/5 passed; the Galaxy A17 production render-quality check passed; `./freebuff-verify.sh --pre-submit` passed 435 Python checker tests; combined `.next` + `public` was 477,016,729 bytes (454.92 MiB) after removing the local dev cache.
+- The first-frame test now captures Start in the same readiness snapshot as the scene, so a loaded CI runner cannot race the 6.3 s gate. The earlier shard-2 failure was this test race, not a product defect.
 
 ## Limitations
 
