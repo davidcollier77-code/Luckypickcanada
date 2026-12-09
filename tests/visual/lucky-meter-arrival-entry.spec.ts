@@ -249,6 +249,68 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('auto');
   });
 
+  test('restores the original scroll restoration after an early Back and Forward', async ({
+    page,
+  }) => {
+    // Two full traversals plus hydration. The dev server can serve the first
+    // lock slowly; CI uses the production build and is much faster.
+    test.setTimeout(180_000);
+    await page.addInitScript(() => {
+      window.history.scrollRestoration = 'auto';
+    });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+    const cta = page
+      .locator('#lucky-meter')
+      .getByRole('link', { name: /Check Luck Generator/i })
+      .first();
+    await expect(cta).toBeVisible();
+    // Use the interactive entry so both traversals stay inside one document and
+    // the route cleanup actually runs when Back leaves the meter.
+    await expect
+      .poll(
+        () =>
+          cta.evaluate((element) =>
+            Object.keys(element).some((key) => key.startsWith('__reactProps')),
+          ),
+        { timeout: 30_000 },
+      )
+      .toBe(true);
+    await cta.click();
+    await page.waitForURL('**/lucky-meter', { waitUntil: 'domcontentloaded' });
+
+    const html = page.locator('html');
+    await expect(html).toHaveAttribute('data-lucky-meter-scroll-locked', 'true', {
+      timeout: 40_000,
+    });
+    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('manual');
+    expect(
+      await page.evaluate(() =>
+        window.sessionStorage.getItem('lucky-pick-lucky-meter-scroll-restoration'),
+      ),
+    ).toBe('auto');
+
+    // Leave before the dock, while the meter still owns the page. The meter
+    // entry becomes inactive before its cleanup can write the original back.
+    await page.goBack();
+    await page.waitForURL('**/');
+    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('auto');
+
+    // Forward returns to the entry that is still marked manual. The persisted
+    // original must win over that stale entry value.
+    await page.goForward();
+    await page.waitForURL('**/lucky-meter');
+    await expect(html).toHaveAttribute('data-lucky-meter-scroll-locked', 'true', {
+      timeout: 40_000,
+    });
+    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('manual');
+
+    // Leaving again restores the real original, not the entry's manual value.
+    await page.getByTestId('lucky-meter-home').click();
+    await page.waitForURL('**/');
+    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('auto');
+  });
+
   test('unlocks the closing note and footer at the finished dock', async ({ page }) => {
     await pinNoon(page);
     await seed(page, buildState({ tierId: 'high', started: true }));

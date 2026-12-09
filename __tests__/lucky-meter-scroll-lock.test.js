@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lockExperienceScroll } from '../app/lib/lucky-meter/experience-scroll';
+import {
+  lockExperienceScroll,
+  SCROLL_RESTORATION_BOOTSTRAP,
+} from '../app/lib/lucky-meter/experience-scroll';
 
 /**
  * The full-route scroll lock is a plain function so its exact restore path can
@@ -107,7 +110,9 @@ describe('full-route scroll lock', () => {
     expect(document.body.style.paddingRight).toBe('4px');
     expect(document.body.style.touchAction).toBe('auto');
     expect(window.history.scrollRestoration).toBe('auto');
-    expect(window.scrollTo).toHaveBeenCalledTimes(2);
+    // The lock resets to the top once. Restoring must not move the document
+    // again: after Back, that would overwrite the destination's scroll offset.
+    expect(window.scrollTo).toHaveBeenCalledTimes(1);
     expect(
       window.sessionStorage.getItem('lucky-pick-lucky-meter-scroll-restoration'),
     ).toBe('auto');
@@ -165,6 +170,27 @@ describe('full-route scroll lock', () => {
 
     expect(window.history.scrollRestoration).toBe('auto');
     expect(window.__luckyMeterScrollRestoration).toBeUndefined();
+  });
+
+  it('still records the original and locks when storage is blocked', () => {
+    // Safari with blocked cookies and other storage-restricted browsers throw
+    // on sessionStorage access. That must not skip the manual override.
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('storage blocked');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage blocked');
+    });
+    window.history.scrollRestoration = 'auto';
+
+    window.eval(SCROLL_RESTORATION_BOOTSTRAP);
+
+    expect(window.history.scrollRestoration).toBe('manual');
+    expect(window.__luckyMeterScrollRestoration).toBe('auto');
+
+    const restore = lockExperienceScroll();
+    restore();
+    expect(window.history.scrollRestoration).toBe('auto');
   });
 
   it('is safe to restore twice', () => {

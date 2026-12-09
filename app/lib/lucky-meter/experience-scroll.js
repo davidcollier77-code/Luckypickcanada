@@ -18,7 +18,24 @@ const HTML_ATTRIBUTE = 'data-lucky-meter-scroll-locked';
 // cannot be written back. Keep the original in sessionStorage as well; a later
 // Forward visit can then use the real original instead of the lock's manual
 // mode.
-const SCROLL_RESTORATION_STORAGE_KEY = 'lucky-pick-lucky-meter-scroll-restoration';
+export const SCROLL_RESTORATION_STORAGE_KEY =
+  'lucky-pick-lucky-meter-scroll-restoration';
+
+/**
+ * The pre-hydration override used by app/lucky-meter/layout.js.
+ *
+ * It records the browser's original value and sets `manual` before hydration.
+ * Storage access has its own guard, so a browser that blocks sessionStorage
+ * still gets the manual override instead of skipping the whole script.
+ */
+export const SCROLL_RESTORATION_BOOTSTRAP =
+  "try{window.scrollTo(0,0)}catch(e){};" +
+  "try{var h=window.history,s=h.scrollRestoration;" +
+  "if(typeof s==='string'){window.__luckyMeterScrollRestoration=s;" +
+  "try{var k='lucky-pick-lucky-meter-scroll-restoration',v=sessionStorage.getItem(k);" +
+  "if(typeof v==='string')window.__luckyMeterScrollRestoration=v;" +
+  "else sessionStorage.setItem(k,s)}catch(e){}}" +
+  "h.scrollRestoration='manual'}catch(e){}";
 
 function readScrollRestoration() {
   try {
@@ -157,10 +174,8 @@ export function lockExperienceScroll() {
       delete window.__luckyMeterScrollRestoration;
     }
 
-    try {
-      window.scrollTo(0, 0);
-    } catch {
-      // The restored document is already at the top.
-    }
+    // Do not move the document here. The lock already keeps the experience at
+    // the top, and a cleanup after Back must not reset the destination page's
+    // restored scroll offset.
   };
 }

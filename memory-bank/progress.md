@@ -16,10 +16,11 @@ This file records durable project milestones and decisions, not a chronological 
 - The full route now owns its page while the introduction, reading and celebration are active: a
   fixed-body lock with scrollbar compensation, a reset to the top, a saved and restored
   `history.scrollRestoration`, and unlock at the finished dock. The compact widget never locks.
-- Verified: 1,811 Vitest tests, TypeScript, a 418.64 MiB production build, the 435-test
-  pre-submission gate, and 10/10 applicable Playwright arrival checks at 1440×900, 390×844,
-  412×915 and 360×780. No subjective audio listening or physical iOS device was available; the
-  Mixkit provenance, licence and signal measurements are committed for owner review.
+- Verified: 1,814 Vitest tests, TypeScript, a 454.28 MiB production build, the 435-test
+  pre-submission gate, and the full Playwright arrival spec, including the early-Back/Forward
+  scroll-restoration check, at 1440×900, 390×844, 412×915 and 360×780. No subjective audio
+  listening or physical iOS device was available; the Mixkit provenance, licence and signal
+  measurements are committed for owner review.
 
 ## 2026-12-08 — The celebration and reveal share the frame gate (Spec 283)
 
