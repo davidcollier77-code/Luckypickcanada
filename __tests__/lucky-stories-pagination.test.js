@@ -55,7 +55,7 @@ const countsRow = {
 
 function storyRow(overrides = {}) {
   return {
-    id: '1',
+    id: '99',
     display_name: 'Nora Bennett',
     location: 'Toronto, Ontario',
     story: '[dev-seed] A borrowed sled came back with a note.',
@@ -179,7 +179,7 @@ describe('toLuckyStory', () => {
     expect(story.provinceName).toBe('Ontario');
   });
 
-  it('marks explicitly tagged fictional characters without changing their display first name', () => {
+  it('marks only known fictional seed IDs without changing their display first name', () => {
     const story = toLuckyStory(storyRow({ id: '1', display_name: 'Sarah (fictional character)' }));
     expect(story.firstName).toBe('Sarah');
     expect(story.isFictional).toBe(true);
