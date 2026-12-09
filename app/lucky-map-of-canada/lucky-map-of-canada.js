@@ -603,7 +603,7 @@ export default function LuckyMapOfCanada({ mapData }) {
 
         <section aria-label="Lucky Community Stories statistics" className="map-statistics" style={{ display: 'grid', gridTemplateColumns: 'minmax(190px, 1fr)', gap: '1rem', marginTop: '1.25rem' }}>
           <div className="premium-surface map-statistic" style={{ ...cardStyle, padding: '1.2rem 1.4rem' }}>
-            <p style={{ margin: 0, color: '#fde68a', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1.5, fontSize: '0.8rem', opacity: 0.9 }}>Total lucky stories shared (All-time)</p>
+            <p style={{ margin: 0, color: '#fde68a', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1.5, fontSize: '0.8rem', opacity: 0.9 }}>Stories on the map (All-time)</p>
             <strong style={{ display: 'block', marginTop: '0.45rem', fontSize: 'clamp(2rem, 6vw, 2.8rem)', lineHeight: 1, color: '#fff', textShadow: '0 2px 10px rgba(255, 255, 255, 0.1)' }}>{summary.totalStories || 0}</strong>
           </div>
         </section>
@@ -731,7 +731,7 @@ export default function LuckyMapOfCanada({ mapData }) {
                 ))}
               </div>
             ) : (
-              <p style={{ lineHeight: 1.65, color: 'rgba(255,247,214,0.82)' }}>No Lucky Community Stories have been shared from {selectedProvinceInfo.name} yet. Select another province to keep exploring the Lucky Community Stories map.</p>
+              <p style={{ lineHeight: 1.65, color: 'rgba(255,247,214,0.82)' }}>No stories are available from {selectedProvinceInfo.name} yet. Select another province to keep exploring the map.</p>
             )}
             <div ref={feedSentinelRef} className="map-feed-sentinel" aria-live="polite" style={{ marginTop: '1rem', textAlign: 'center', color: '#fde68a', fontWeight: 800 }}>
               {feedError ? 'Unable to load lucky stories right now. Please try again.' : null}
