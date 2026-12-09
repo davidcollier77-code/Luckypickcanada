@@ -9,11 +9,14 @@ export default function DailyMeterLayout({ children }) {
       {/* The full experience owns the page while it is active. Record the
           browser's scroll-restoration preference before hydration, switch it
           to manual so a refresh cannot land halfway down, and start at the
-          top. The client hook restores the recorded value on leave. */}
+          top. The original also goes into sessionStorage, so a Back or Forward
+          traversal that leaves this history entry marked manual still lets a
+          later visit restore the real original. The client hook restores the
+          recorded value on leave. */}
       <script
         dangerouslySetInnerHTML={{
           __html:
-            "try{window.scrollTo(0,0)}catch(e){};try{window.__luckyMeterScrollRestoration=history.scrollRestoration;history.scrollRestoration='manual'}catch(e){}",
+            "try{window.scrollTo(0,0)}catch(e){};try{var k='lucky-pick-lucky-meter-scroll-restoration',s=sessionStorage.getItem(k);window.__luckyMeterScrollRestoration=s||history.scrollRestoration;if(!s)sessionStorage.setItem(k,history.scrollRestoration);history.scrollRestoration='manual'}catch(e){}",
         }}
       />
       {children}

@@ -13,6 +13,12 @@
  */
 
 const HTML_ATTRIBUTE = 'data-lucky-meter-scroll-locked';
+// The browser stores scroll restoration per history entry. When the visitor
+// leaves before the dock, the meter entry is already inactive, so its value
+// cannot be written back. Keep the original in sessionStorage as well; a later
+// Forward visit can then use the real original instead of the lock's manual
+// mode.
+const SCROLL_RESTORATION_STORAGE_KEY = 'lucky-pick-lucky-meter-scroll-restoration';
 
 function readScrollRestoration() {
   try {
@@ -52,6 +58,14 @@ export function lockExperienceScroll() {
     typeof window.__luckyMeterScrollRestoration === 'string'
       ? window.__luckyMeterScrollRestoration
       : undefined;
+  let persisted;
+  try {
+    persisted = window.sessionStorage.getItem(SCROLL_RESTORATION_STORAGE_KEY);
+  } catch {
+    // Private mode can refuse storage; the live value remains the fallback.
+  }
+  const original =
+    stored ?? (typeof persisted === 'string' ? persisted : readScrollRestoration());
   const previous = {
     htmlOverflow: html.style.overflow,
     htmlOverscroll: html.style.overscrollBehavior,
@@ -64,8 +78,16 @@ export function lockExperienceScroll() {
     bodyOverscroll: body.style.overscrollBehavior,
     bodyPaddingRight: body.style.paddingRight,
     bodyTouchAction: body.style.touchAction,
-    scrollRestoration: stored ?? readScrollRestoration(),
+    scrollRestoration: original,
   };
+
+  if (typeof persisted !== 'string' && typeof original === 'string') {
+    try {
+      window.sessionStorage.setItem(SCROLL_RESTORATION_STORAGE_KEY, original);
+    } catch {
+      // The current visit still restores even when storage is unavailable.
+    }
+  }
 
   // The closing note and the shared footer are outside the active experience.
   // Keep them out of the tab order as well as out of view on a tall viewport;
@@ -127,6 +149,8 @@ export function lockExperienceScroll() {
       if (ariaHidden === null) element.removeAttribute('aria-hidden');
       else element.setAttribute('aria-hidden', ariaHidden);
     });
+    // The meter entry may be inactive already after a Back traversal. Do not
+    // clear the sessionStorage original: a later Forward visit needs it.
     writeScrollRestoration(previous.scrollRestoration);
 
     if (typeof window.__luckyMeterScrollRestoration === 'string') {

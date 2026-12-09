@@ -22,6 +22,7 @@ beforeEach(() => {
     configurable: true,
     value: 1000,
   });
+  window.sessionStorage.clear();
   document.documentElement.style.overflow = 'auto';
   document.documentElement.style.overscrollBehavior = 'auto';
   document.body.style.position = 'relative';
@@ -55,6 +56,7 @@ afterEach(() => {
   document.documentElement.style.overflow = '';
   document.documentElement.style.overscrollBehavior = '';
   document.body.removeAttribute('style');
+  window.sessionStorage.clear();
   delete window.__luckyMeterScrollRestoration;
   vi.restoreAllMocks();
 });
@@ -106,6 +108,28 @@ describe('full-route scroll lock', () => {
     expect(document.body.style.touchAction).toBe('auto');
     expect(window.history.scrollRestoration).toBe('auto');
     expect(window.scrollTo).toHaveBeenCalledTimes(2);
+    expect(
+      window.sessionStorage.getItem('lucky-pick-lucky-meter-scroll-restoration'),
+    ).toBe('auto');
+  });
+
+  it('uses the session original after a traversal left the meter entry manual', () => {
+    // A Back traversal leaves the meter history entry on `manual`. The original
+    // is still in sessionStorage, so a later Forward visit must use it.
+    window.sessionStorage.setItem(
+      'lucky-pick-lucky-meter-scroll-restoration',
+      'auto',
+    );
+    window.history.scrollRestoration = 'manual';
+
+    const restore = lockExperienceScroll();
+    expect(window.history.scrollRestoration).toBe('manual');
+    restore();
+
+    expect(window.history.scrollRestoration).toBe('auto');
+    expect(
+      window.sessionStorage.getItem('lucky-pick-lucky-meter-scroll-restoration'),
+    ).toBe('auto');
   });
 
   it('hides the closing note and footer while locked and restores them', () => {

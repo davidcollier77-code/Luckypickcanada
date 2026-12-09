@@ -19,6 +19,7 @@
 - [x] T017 Run the relevant Playwright arrival checks at 1440×900, 390×844, 412×915 and 360×780.
 - [x] T018 Run `./freebuff-verify.sh --pre-submit`, review the full diff, update the Memory Bank and open one regular, non-draft, unmerged PR.
 - [x] T019 Review the advisory findings and repair the verified ones: meet the rustle fade ramps, cancel queued arrival layers on Start, keep the compact widget immediate, dispose a forced-fallback scene, hide the note/footer while locked, keep Start reachable at 390×568, and remove the first-frame test race.
+- [x] T020 Preserve the real history scroll-restoration value in sessionStorage so an early Back traversal cannot make a later Forward visit treat `manual` as the original; add the focused regression test.
 
 ## Verification
 
@@ -36,8 +37,10 @@
   - Finished dock: the lock attribute is gone and the closing note and footer are reachable with instant scrolling.
 - `tests/visual/shard-plan.json`: arrival weight raised from 52,300 ms to 247,500 ms as an upper bound from the local four-test run plus the short-height check; the smart-scheduling unit test still passes.
 - Local production-build first-frame probe at 390×844: at `data-arrival-ready=true`, the leaf canvas reported phase `resting`, count `34`, 38,510 non-transparent pixels, while Start was `data-ready=false` with opacity 0. A canvas capture confirms the resting pile. The live first-frame timeline is covered by the Playwright checks above.
-- Review follow-up: focused Vitest 89 tests passed; full Vitest 1,813 tests passed; TypeScript passed; `CI=1` arrival Playwright 5/5 passed; the Galaxy A17 production render-quality check passed; `./freebuff-verify.sh --pre-submit` passed 435 Python checker tests; combined `.next` + `public` was 477,016,729 bytes (454.92 MiB) after removing the local dev cache.
+- Review follow-up: focused Vitest 90 tests passed; full Vitest 1,814 tests passed; TypeScript passed; `CI=1` arrival Playwright 5/5 passed; the Galaxy A17 production render-quality check passed; `./freebuff-verify.sh --pre-submit` passed 435 Python checker tests; combined `.next` + `public` was 476,344,561 bytes (454.28 MiB) after removing the local dev cache.
+- Scroll-restoration follow-up: focused scroll-lock Vitest 6/6 passed; full Vitest 147 files / 1,814 tests passed; TypeScript passed; the focused production scroll-restoration Playwright test passed; the build-size cap remains clear.
 - The first-frame test now captures Start in the same readiness snapshot as the scene, so a loaded CI runner cannot race the 6.3 s gate. The earlier shard-2 failure was this test race, not a product defect.
+- Low history-entry restoration: the original is now persisted in sessionStorage and preferred over a later entry's `manual` value. The browser cannot write an inactive entry, so a Back traversal still leaves the inactive meter entry marked manual; the next Forward visit restores the real original. The scroll-lock test simulates that later entry.
 
 ## Limitations
 

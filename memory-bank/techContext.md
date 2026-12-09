@@ -102,11 +102,13 @@
   arrival instance on Start. The cinematic whoosh remains in `app/lucky-card-reveal.js`.
 - `app/lib/lucky-meter/experience-scroll.js` is the route-scoped lock. It saves the previous inline
   styles and `window.__luckyMeterScrollRestoration` (written by `app/lucky-meter/layout.js` before
-  hydration), sets `html` overflow hidden, fixes the body at the top with scrollbar padding,
+  hydration), preferring the real original persisted in sessionStorage over a later entry's
+  `manual` value, sets `html` overflow hidden, fixes the body at the top with scrollbar padding,
   preserves pinch zoom with `touch-action: pinch-zoom`, scrolls to the top and marks
   `html[data-lucky-meter-scroll-locked='true']`. The cleanup restores every value and removes the
   marker. `useExperienceScrollLock(!isCompact && !dockReady)` applies it only to the full route;
-  `dockReady` unlocks the closing note and footer.
+  `dockReady` unlocks the closing note and footer. The sessionStorage original survives an early
+  Back traversal and is used again on a later Forward visit.
 
 ## Lucky Meter motion and medallion
 

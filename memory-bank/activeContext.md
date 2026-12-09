@@ -37,8 +37,9 @@ the experience is active.
   to the top and a saved `history.scrollRestoration`. The cleanup restores every inline style and the
   previous history setting. The compact widget never locks; `dockReady` unlocks the closing note and
   footer.
-- `app/lucky-meter/layout.js` records `history.scrollRestoration` before hydration, sets `manual` and
-  scrolls to the top, so a refresh cannot land halfway down the experience.
+- `app/lucky-meter/layout.js` records `history.scrollRestoration` before hydration, keeps the
+  original in `sessionStorage`, sets `manual` and scrolls to the top, so a refresh cannot land
+  halfway down the experience. The client helper prefers the original for a later Forward visit.
 - Tests cover stage readiness, leaf readiness, the audio layers and delivery, the Start gate, scroll
   lock/restoration and the first-frame/scroll/footer Playwright checks.
 
@@ -46,12 +47,13 @@ the experience is active.
 
 - Repaired the verified advisories: the rustle fade starts after its 400 ms fade-in; Start cancels queued arrival play/fade timers; the compact widget keeps its immediate arrival instead of the full-route readiness gate; a forced CSS fallback disposes the unseen Three.js scene; the closing note and footer are hidden and out of the tab order while locked; and the 390×568 short-portrait layout keeps Start in the viewport.
 - The first-frame Playwright check captures Start in the same readiness snapshot as the scene, removing the race that failed Visual QA shard 2 on the initial head.
-- The scroll-to-top on restore was not changed: it is the intentional top reset, and the finished-dock check proves the note and footer are reachable by scrolling. The low history-entry restoration nuance remains a browser-history limitation, not a blocker.
+- The scroll-to-top on restore was not changed: it is the intentional top reset, and the finished-dock check proves the note and footer are reachable by scrolling.
+- The low history-entry restoration finding is repaired safely: the inline script saves the real original in `sessionStorage`, and the lock prefers it over a later entry's `manual` value. A Back traversal can still leave the inactive meter entry marked manual because the browser only exposes that property on the active entry, but the next Forward visit now restores the real original. The focused scroll-lock test covers this path.
 
 ## Verified
 
-- Focused Vitest: 6 files, 89 tests passed after the follow-up.
-- Full Vitest: 147 files, 1,811 tests passed.
+- Focused scroll-lock Vitest: 6 tests passed; the focused six-file review set is 90 tests.
+- Full Vitest: 147 files, 1,814 tests passed after the scroll-restoration follow-up.
 - TypeScript `--noEmit`: exit 0.
 - Clean production build: exit 0; `.next` + `public` = 418.64 MiB, below 495 MiB.
 - `./freebuff-verify.sh --pre-submit`: exit 0; 435 Python checker tests OK.
@@ -59,8 +61,7 @@ the experience is active.
   desktop 1440×900, mobile 390×844 and mobile 412×915, with the 360×780 first-frame/scroll check on
   the desktop project. The skipped cases are only the mobile duplicates of that self-sized viewport.
 - `tests/visual/shard-plan.json` arrival weight updated to 247,500 ms; the scheduling test passes.
-- Review follow-up full Vitest: 147 files, 1,813 tests passed; TypeScript passed.
-- Production A17 check at 360×780, DPR 3, 4 GB: passed. Production arrival spec: 5/5 passed. Combined `.next` + `public`: 477,016,729 bytes (454.92 MiB), below 495 MiB.
+- Production A17 check at 360×780, DPR 3, 4 GB: passed. Production arrival spec: 5/5 passed. Combined `.next` + `public`: 476,344,561 bytes (454.28 MiB), below 495 MiB after the scroll-restoration follow-up.
 - `./freebuff-verify.sh --pre-submit`: 435 Python checker tests passed.
 - Local production-build first-frame probe at 390×844: at readiness the leaf canvas reported phase
   `resting`, 34 leaves and 38,510 non-transparent pixels while Start was still hidden (`data-ready`
