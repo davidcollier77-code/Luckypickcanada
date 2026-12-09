@@ -19,6 +19,7 @@ const onStories = Array.from({ length: 7 }, (_, index) => ({
   story: `Ontario story ${index + 1}.`,
   createdAt: new Date(Date.now() - (index + 1) * 3_600_000).toISOString(),
   reactionCount: 0,
+  isFictional: index === 0,
 }));
 
 const bcStories = Array.from({ length: 2 }, (_, index) => ({
@@ -134,7 +135,8 @@ test('the first page is three province stories and scrolling loads the rest', as
 
   const cards = page.locator('.map-story-card');
   await expect(cards).toHaveCount(3);
-  await expect(cards.first()).toContainText('Ontario1');
+  await expect(cards.first()).toContainText('Fictional vignette featuring Ontario1');
+  await expect(cards.first()).toContainText('Fictional character: Ontario1');
 
   const sentinel = page.locator('.map-feed-sentinel');
   await sentinel.scrollIntoViewIfNeeded();

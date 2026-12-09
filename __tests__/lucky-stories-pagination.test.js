@@ -55,7 +55,7 @@ const countsRow = {
 
 function storyRow(overrides = {}) {
   return {
-    id: '1',
+    id: '99',
     display_name: 'Nora Bennett',
     location: 'Toronto, Ontario',
     story: '[dev-seed] A borrowed sled came back with a note.',
@@ -177,6 +177,22 @@ describe('toLuckyStory', () => {
     expect(story.story).toBe('[dev-seed] A borrowed sled came back with a note.');
     expect(story.province).toBe('ON');
     expect(story.provinceName).toBe('Ontario');
+  });
+
+  it('marks only known fictional seed IDs without changing their display first name', () => {
+    const story = toLuckyStory(storyRow({ id: '1', display_name: 'Sarah (fictional character)' }));
+    expect(story.firstName).toBe('Sarah');
+    expect(story.isFictional).toBe(true);
+  });
+
+  it('marks only the retained creator-note seed ID and leaves later visitor records genuine', () => {
+    const creatorNote = toLuckyStory(storyRow({ id: '5', display_name: 'David' }));
+    expect(creatorNote.isFictional).toBe(false);
+    expect(creatorNote.isCreatorNote).toBe(true);
+
+    const laterVisitor = toLuckyStory(storyRow({ id: '22', display_name: 'David' }));
+    expect(laterVisitor.isFictional).toBe(false);
+    expect(laterVisitor.isCreatorNote).toBe(false);
   });
 
   it('returns null for a location that is not a Canadian province', () => {

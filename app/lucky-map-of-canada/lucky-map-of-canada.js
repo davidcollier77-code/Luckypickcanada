@@ -538,11 +538,17 @@ export default function LuckyMapOfCanada({ mapData }) {
 
   async function shareStory(story) {
     const url = storyUrl(story.id);
-    const shareData = {
-      title: `Lucky story from ${story.firstName || story.provinceName}`,
-      text: story.preview || 'Explore this LuckyPickCanada community story.',
-      url,
-    };
+    const title = story.isFictional
+      ? 'A fictional Lucky Pick Canada vignette'
+      : story.isCreatorNote
+        ? 'A note from the creator of Lucky Pick Canada'
+        : `Lucky Pick Canada community story from ${story.firstName || story.provinceName}`;
+    const text = story.isFictional
+      ? `Fictional community-inspired vignette from Lucky Pick Canada, set in ${story.provinceName}. ${story.preview || ''}`.trim()
+      : story.isCreatorNote
+        ? `A personal note from the creator of Lucky Pick Canada. ${story.preview || ''}`.trim()
+        : `A community story shared with Lucky Pick Canada. ${story.preview || ''}`.trim();
+    const shareData = { title, text, url };
 
     try {
       if (navigator.share) {
@@ -586,7 +592,7 @@ export default function LuckyMapOfCanada({ mapData }) {
           </h1>
           <div className="map-community-intro">
             <p>Luck means something different to everyone. It might be a funny coincidence, an unexpected helping hand, a life-changing moment, a second chance, or simply being lucky to be here. Every story, big or small, has a place in our community.</p>
-            <p>Explore stories shared across Canada, browse by province and territory, and see how our community is growing province by province. Read the experiences people have shared, celebrate the stories that resonate with you, and see each story's celebration count. Then share a lucky story of your own.</p>
+            <p>This map brings together clearly labelled fictional, community-inspired vignettes and genuine notes. Fictional characters are not real submitters or verified testimonials; each entry is identified so you can tell the difference. Browse by province, celebrate a story that resonates, or share a real moment of your own.</p>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginTop: '1.35rem' }}>
             <a href="#lucky-story-map" className="story-link gold-3d-btn" style={{ textDecoration: 'none', fontWeight: 900, padding: '0.85rem 1.4rem', borderRadius: 999 }}>
@@ -603,13 +609,13 @@ export default function LuckyMapOfCanada({ mapData }) {
 
         <section aria-label="Lucky Community Stories statistics" className="map-statistics" style={{ display: 'grid', gridTemplateColumns: 'minmax(190px, 1fr)', gap: '1rem', marginTop: '1.25rem' }}>
           <div className="premium-surface map-statistic" style={{ ...cardStyle, padding: '1.2rem 1.4rem' }}>
-            <p style={{ margin: 0, color: '#fde68a', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1.5, fontSize: '0.8rem', opacity: 0.9 }}>Total lucky stories shared (All-time)</p>
+            <p style={{ margin: 0, color: '#fde68a', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1.5, fontSize: '0.8rem', opacity: 0.9 }}>Stories on the map (All-time)</p>
             <strong style={{ display: 'block', marginTop: '0.45rem', fontSize: 'clamp(2rem, 6vw, 2.8rem)', lineHeight: 1, color: '#fff', textShadow: '0 2px 10px rgba(255, 255, 255, 0.1)' }}>{summary.totalStories || 0}</strong>
           </div>
         </section>
 
         <p style={{ ...cardStyle, margin: '1rem 0 0', padding: '1rem 1.15rem', lineHeight: 1.65, color: 'rgba(255, 247, 214, 0.9)', fontWeight: 750 }}>
-          Explore lucky stories shared by people across Canada. Find yours on the map or share your own lucky moment.
+          Explore fictional vignettes and genuine community contributions across Canada. Every entry is labelled; choose a province to read, or share a real moment of your own.
         </p>
 
 
@@ -701,9 +707,9 @@ export default function LuckyMapOfCanada({ mapData }) {
                 {displayStories.map((story) => (
                   <article key={story.id} id={`story-${story.id}`} className="map-story-card" style={{ padding: '1.2rem', borderRadius: 24, border: selectedStory?.id === story.id ? '1px solid rgba(250,204,21,0.72)' : '1px solid rgba(250, 204, 21, 0.38)', background: selectedStory?.id === story.id ? 'linear-gradient(145deg, rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.95))' : 'linear-gradient(145deg, rgba(15, 23, 42, 0.65), rgba(15, 23, 42, 0.75))', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.25)', transition: 'all 0.2s ease-in-out' }}>
                     <button type="button" onClick={() => openStory(story)} style={{ padding: 0, border: 0, background: 'transparent', color: '#facc15', fontWeight: 900, cursor: 'pointer', textAlign: 'left' }}>
-                      Story from {story.firstName || 'a Lucky Canadian'}
+                      {story.isFictional ? `Fictional vignette featuring ${story.firstName || 'a character'}` : story.isCreatorNote ? "The site creator's note" : `Visitor story from ${story.firstName || 'a community member'}`}
                     </button>
-                    <p style={{ display: 'inline-flex', margin: '0.55rem 0 0', padding: '0.28rem 0.55rem', border: '1px solid rgba(250,204,21,0.5)', borderRadius: 999, color: '#fde68a', fontSize: '0.8rem', fontWeight: 900, letterSpacing: 0.8, textTransform: 'uppercase' }}>Community Lucky Story</p>
+                    <p style={{ display: 'inline-flex', margin: '0.55rem 0 0', padding: '0.28rem 0.55rem', border: '1px solid rgba(250,204,21,0.5)', borderRadius: 999, color: '#fde68a', fontSize: '0.8rem', fontWeight: 900, letterSpacing: 0.8, textTransform: 'uppercase' }}>{story.isFictional ? 'Fictional vignette' : story.isCreatorNote ? "Site creator's note" : 'Visitor submission'}</p>
                     <p style={{ lineHeight: 1.65 }}>{selectedStory?.id === story.id ? story.story : story.preview}</p>
                     <p style={{ margin: '0.5rem 0 0', color: '#9ca3af', fontSize: '0.85rem' }}>{formatRelativeTime(story.createdAt)}</p>
                     {selectedStory?.id === story.id ? (
@@ -725,13 +731,13 @@ export default function LuckyMapOfCanada({ mapData }) {
                       </button>
                     )}
                     <p style={{ margin: 0, fontWeight: 850 }}>
-                      {story.firstName ? `— ${story.firstName}, ` : '— '}{story.provinceName}
+                      {story.isFictional ? `Fictional character: ${story.firstName}, ${story.provinceName}` : story.isCreatorNote ? `Site creator's note · ${story.provinceName}` : `Visitor submission · ${story.provinceName}`}
                     </p>
                   </article>
                 ))}
               </div>
             ) : (
-              <p style={{ lineHeight: 1.65, color: 'rgba(255,247,214,0.82)' }}>No Lucky Community Stories have been shared from {selectedProvinceInfo.name} yet. Select another province to keep exploring the Lucky Community Stories map.</p>
+              <p style={{ lineHeight: 1.65, color: 'rgba(255,247,214,0.82)' }}>No stories are available from {selectedProvinceInfo.name} yet. Select another province to keep exploring the map.</p>
             )}
             <div ref={feedSentinelRef} className="map-feed-sentinel" aria-live="polite" style={{ marginTop: '1rem', textAlign: 'center', color: '#fde68a', fontWeight: 800 }}>
               {feedError ? 'Unable to load lucky stories right now. Please try again.' : null}
@@ -753,7 +759,7 @@ export default function LuckyMapOfCanada({ mapData }) {
                   <div style={{ display: 'grid', gap: '0.65rem', marginTop: '0.55rem' }}>
                     {recentStoriesByProvince[province.code].slice(0, 3).map((story) => (
                       <button key={story.id} type="button" onClick={() => openStory(story)} style={{ display: 'grid', gap: '0.35rem', padding: '1rem', border: '1px solid rgba(250, 204, 21, 0.38)', borderRadius: 20, color: '#fff7d6', background: 'linear-gradient(145deg, rgba(15, 23, 42, 0.65), rgba(15, 23, 42, 0.8))', cursor: 'pointer', font: 'inherit', textAlign: 'left', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04), 0 4px 12px rgba(0,0,0,0.15)' }}>
-                        <strong>{story.firstName || 'A Lucky Canadian'}</strong>
+                        <strong>{story.isFictional ? `Fictional character: ${story.firstName}` : story.isCreatorNote ? "Site creator's note" : `Visitor submission: ${story.firstName || 'Community member'}`}</strong>
                         <span style={{ color: 'rgba(255,247,214,0.82)', lineHeight: 1.55 }}>{story.preview}</span>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.2rem' }}><span style={{ color: '#9ca3af', fontSize: '0.8rem' }}>{formatRelativeTime(story.createdAt)}</span><span style={{ color: '#fde68a', fontSize: '0.85rem', fontWeight: 700 }}>Read full story &rarr;</span></div>
                       </button>
