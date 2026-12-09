@@ -10,3 +10,4 @@
 - [x] T008 Expose the creator-note provenance flag from the public story mapper and test that later visitor records remain unclassified as creator notes.
 - [x] T009 Remove client-side database-ID checks and make share titles/descriptions accurately reflect fictional, creator-note and visitor provenance.
 - [x] T010 Repair stale unit/browser assertions for the current map introduction and recent-activity labels; add browser coverage for all three share payloads.
+- [x] T011 Select each share-test fixture by its unique story record ID so duplicate visitor names cannot make the browser test ambiguous.
