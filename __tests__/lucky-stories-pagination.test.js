@@ -185,9 +185,14 @@ describe('toLuckyStory', () => {
     expect(story.isFictional).toBe(true);
   });
 
-  it('does not mark genuine creator or visitor names as fictional', () => {
-    expect(toLuckyStory(storyRow({ id: '5', display_name: 'David' })).isFictional).toBe(false);
-    expect(toLuckyStory(storyRow({ id: '22', display_name: 'Nora Bennett' })).isFictional).toBe(false);
+  it('marks only the retained creator-note seed ID and leaves later visitor records genuine', () => {
+    const creatorNote = toLuckyStory(storyRow({ id: '5', display_name: 'David' }));
+    expect(creatorNote.isFictional).toBe(false);
+    expect(creatorNote.isCreatorNote).toBe(true);
+
+    const laterVisitor = toLuckyStory(storyRow({ id: '22', display_name: 'David' }));
+    expect(laterVisitor.isFictional).toBe(false);
+    expect(laterVisitor.isCreatorNote).toBe(false);
   });
 
   it('returns null for a location that is not a Canadian province', () => {
