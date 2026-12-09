@@ -26,7 +26,7 @@ As the site owner, existing map structure and story metadata remain stable while
 
 ## Requirements
 
-- **FR-001**: The public story shape MUST expose an explicit fictional-content flag derived from the existing fictional-character marker in display_name.
+- **FR-001**: The public story shape MUST expose an explicit fictional-content flag derived from the fixed IDs of the 20 fictional seed entries, so later visitor submissions cannot be misclassified.
 - **FR-002**: The UI MUST label fictional entries as fictional vignettes in the province feed and recent activity.
 - **FR-003**: The UI MUST identify the existing creator note separately.
 - **FR-004**: The map introduction MUST clearly state that fictional vignettes are not real submitters or verified testimonials.
