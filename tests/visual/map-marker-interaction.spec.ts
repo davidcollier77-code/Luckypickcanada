@@ -35,6 +35,7 @@ const mapStories = Array.from({ length: 21 }, (_, index) => {
     story: `Full story for ${province.name}.`,
     createdAt: new Date(Date.now() - (index < 2 ? (index + 1) * 3_600_000 : (48 + index) * 3_600_000)).toISOString(),
     reactionCount: 0,
+    isFictional: index === 0,
   };
 });
 
@@ -130,8 +131,9 @@ async function openPopulatedMap(page: Page) {
   await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
   await expect(page.locator('.province-marker')).toHaveCount(PROVINCES.length, { timeout: 30_000 });
   await expect(page.locator('.map-statistics .map-statistic')).toHaveCount(1);
-  await expect(page.locator('.map-statistics')).toContainText('Total lucky stories shared (All-time)');
+  await expect(page.locator('.map-statistics')).toContainText('Stories on the map (All-time)');
   await expect(page.locator('.map-statistics')).toContainText('21');
+  await expect(page.getByText('Fictional character: Recent1')).toBeVisible();
   await expect(page.locator('.map-statistics')).not.toContainText('Provinces with lucky moments');
   await expect(page.locator('.map-statistics')).not.toContainText('Mapped story markers');
   await expect(page.locator('.map-statistics')).toContainText('21');
