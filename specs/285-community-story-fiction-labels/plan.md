@@ -32,4 +32,4 @@ The live story rows now mark the 20 fictional character names with the suffix (f
 ## Risks and Mitigations
 
 - Name truncation could hide the fictional marker: keep the existing first-name field for display and add a separate boolean flag from the full stored display name.
-- Future genuine submissions must not be mislabelled: only the explicit stored suffix marks fiction; the creator's existing record receives its own label.
+- Future genuine submissions must not be mislabelled: only the explicit seed-ID allowlist marks fiction; the creator's existing record receives its own label.
