@@ -171,7 +171,7 @@ test('the rolling 24-hour filter shows only the two recent stories', async ({ pa
   await expect(page.getByText('Visitor submission: Recent2', { exact: true })).toBeVisible();
 });
 
-async function captureStoryShare(page: Page, provinceCode: string, storyHeading: string) {
+async function captureStoryShare(page: Page, provinceCode: string, storyId: string, storyHeading: string) {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'share', {
       configurable: true,
@@ -183,10 +183,9 @@ async function captureStoryShare(page: Page, provinceCode: string, storyHeading:
 
   await openPopulatedMap(page);
   await page.locator(`.province-marker[data-province="${provinceCode}"]`).click();
-  const storyCard = page.locator('.map-story-card').filter({
-    has: page.getByRole('button', { name: storyHeading, exact: true }),
-  });
+  const storyCard = page.locator(`.map-story-card#story-${storyId}`);
   await expect(storyCard).toHaveCount(1);
+  await expect(storyCard.getByRole('button', { name: storyHeading, exact: true })).toBeVisible();
   await storyCard.getByRole('button', { name: storyHeading, exact: true }).click();
   await storyCard.getByRole('button', { name: /Share This Story/ }).click();
 
@@ -198,7 +197,7 @@ async function captureStoryShare(page: Page, provinceCode: string, storyHeading:
 }
 
 test('shares fictional vignettes with explicit fictional provenance', async ({ page }) => {
-  const payload = await captureStoryShare(page, 'YT', 'Fictional vignette featuring Recent1');
+  const payload = await captureStoryShare(page, 'YT', '1', 'Fictional vignette featuring Recent1');
   expect(payload?.title).toBe('A fictional Lucky Pick Canada vignette');
   expect(payload?.text).toContain('Fictional community-inspired vignette');
   expect(payload?.text).not.toContain('visitor submission');
@@ -206,14 +205,14 @@ test('shares fictional vignettes with explicit fictional provenance', async ({ p
 });
 
 test('shares the creator note as a personal creator note', async ({ page }) => {
-  const payload = await captureStoryShare(page, 'AB', "The site creator's note");
+  const payload = await captureStoryShare(page, 'AB', '5', "The site creator's note");
   expect(payload?.title).toBe('A note from the creator of Lucky Pick Canada');
   expect(payload?.text).toContain('A personal note from the creator of Lucky Pick Canada.');
   expect(payload?.url).toContain('story=5');
 });
 
 test('shares genuine visitor stories as community submissions', async ({ page }) => {
-  const payload = await captureStoryShare(page, 'BC', 'Visitor story from TesterBC');
+  const payload = await captureStoryShare(page, 'BC', '4', 'Visitor story from TesterBC');
   expect(payload?.title).toBe('Lucky Pick Canada community story from TesterBC');
   expect(payload?.text).toContain('A community story shared with Lucky Pick Canada.');
   expect(payload?.url).toContain('story=4');
