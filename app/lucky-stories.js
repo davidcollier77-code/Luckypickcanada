@@ -23,6 +23,10 @@ const FICTIONAL_SEED_STORY_IDS = new Set([
   '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21',
 ]);
 
+// Keep the creator's one genuine seed note distinct from fictional seeds and
+// later visitor submissions. Provenance is resolved before data reaches the UI.
+const CREATOR_NOTE_STORY_IDS = new Set(['5']);
+
 // translate() needs a one-to-one character mapping; keep both strings aligned.
 const PROVINCE_ACCENT_FROM = 'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ';
 const PROVINCE_ACCENT_TO = 'aaaaaaceeeeiiiinoooooouuuuyy';
@@ -254,6 +258,7 @@ export function toLuckyStory(row) {
     id: String(row.id),
     firstName: sanitizeSingleLine(row.display_name, 40).split(' ')[0],
     isFictional: FICTIONAL_SEED_STORY_IDS.has(String(row.id)),
+    isCreatorNote: CREATOR_NOTE_STORY_IDS.has(String(row.id)),
     province: province.code,
     provinceName: province.name,
     story: sanitizePlainText(row.story, 600),
