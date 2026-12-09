@@ -246,6 +246,7 @@ export function toLuckyStory(row) {
   return {
     id: String(row.id),
     firstName: sanitizeSingleLine(row.display_name, 40).split(' ')[0],
+    isFictional: /\s\(fictional character\)$/i.test(sanitizeSingleLine(row.display_name, 40)),
     province: province.code,
     provinceName: province.name,
     story: sanitizePlainText(row.story, 600),
