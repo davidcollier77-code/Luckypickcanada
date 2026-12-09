@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  *
  * Route-time preparation must fetch only the opening cues; the celebration set
  * stays deferred until the visitor presses Start, then the same shared Howl set
- * loads every remaining file. No cue, volume, source, mix or API is changed.
+ * loads every remaining file. The arrival uses two new natural recordings;
+ * every other cue, volume, source, mix and API is unchanged.
  */
 
 const howls = vi.hoisted(() => []);
@@ -20,7 +21,14 @@ vi.mock('howler', () => ({
   }),
 }));
 
-const CORE_KEYS = ['buildup', 'segmentOpen', 'colourPour', 'dockChime', 'arrivalBreeze'];
+const CORE_KEYS = [
+  'buildup',
+  'segmentOpen',
+  'colourPour',
+  'dockChime',
+  'arrivalWind',
+  'arrivalRustle',
+];
 const EVENT_KEYS = [
   'impactMeteor',
   'impactLightning',
@@ -47,7 +55,7 @@ describe('Lucky Meter audio delivery', () => {
     vi.resetModules();
   });
 
-  it('keeps the twelve existing cues, adds the arrival breeze and keeps every source', async () => {
+  it('keeps the twelve existing cues and adds two natural arrival recordings', async () => {
     const audio = await loadAudioModule();
     expect(audio.LUCKY_METER_SOUND_KEYS).toEqual([...CORE_KEYS, ...EVENT_KEYS]);
     expect(audio.LUCKY_METER_CORE_SOUND_KEYS).toEqual(CORE_KEYS);
@@ -58,7 +66,8 @@ describe('Lucky Meter audio delivery', () => {
       '/sounds/crystal-ball-leaf.wav',
       '/sounds/mixkit-magic-sparkles.mp3',
       '/sounds/chime-sound.mp3',
-      '/sounds/mixkit-cinematic-whoosh.mp3',
+      '/sounds/lucky-meter-arrival-wind.wav',
+      '/sounds/lucky-meter-arrival-rustle.wav',
       '/dragon-studio-whoosh-cinematic-376875.mp3',
       '/sounds/mixkit-cinematic-impact.mp3',
       '/freesound_community-fireworks-1-94483.mp3',
@@ -70,11 +79,11 @@ describe('Lucky Meter audio delivery', () => {
     ]);
   });
 
-  it('creates the opening five eager and the celebration eight deferred', async () => {
+  it('creates the opening six eager and the celebration eight deferred', async () => {
     const audio = await loadAudioModule();
     const set = await audio.prepareLuckyMeterAudio();
     expect(set).not.toBeNull();
-    expect(howls).toHaveLength(13);
+    expect(howls).toHaveLength(14);
 
     const byKey = Object.fromEntries(
       audio.LUCKY_METER_SOUND_KEYS.map((key, index) => [key, howls[index]])
@@ -92,7 +101,8 @@ describe('Lucky Meter audio delivery', () => {
     expect(byKey.buildup.options.volume).toBe(0.8);
     expect(byKey.thunderRumble.options.volume).toBe(0.24);
     expect(byKey.finaleBoom.options.src).toEqual(['/sounds/lucky-meter-finale-boom.wav']);
-    expect(byKey.arrivalBreeze.options.src).toEqual(['/sounds/mixkit-cinematic-whoosh.mp3']);
+    expect(byKey.arrivalWind.options.src).toEqual(['/sounds/lucky-meter-arrival-wind.wav']);
+    expect(byKey.arrivalRustle.options.src).toEqual(['/sounds/lucky-meter-arrival-rustle.wav']);
   });
 
   it('loads every deferred cue only when activation asks for them', async () => {
@@ -107,7 +117,7 @@ describe('Lucky Meter audio delivery', () => {
     // The Start press uses the same shared set and the same API.
     const set = await audio.prepareLuckyMeterAudio({ loadEventCues: true });
     expect(set).not.toBeNull();
-    expect(howls).toHaveLength(13);
+    expect(howls).toHaveLength(14);
     for (const key of CORE_KEYS) {
       expect(byKey[key].load, key).not.toHaveBeenCalled();
     }
@@ -126,7 +136,7 @@ describe('Lucky Meter audio delivery', () => {
     );
     await audio.prepareLuckyMeterAudio({ loadEventCues: true });
 
-    expect(howls).toHaveLength(13);
+    expect(howls).toHaveLength(14);
     for (const key of EVENT_KEYS) {
       expect(byKey[key].load, `${key} should load once`).toHaveBeenCalledTimes(1);
     }
@@ -142,7 +152,7 @@ describe('Lucky Meter audio delivery', () => {
     await audio.prepareLuckyMeterAudio({ loadEventCues: true });
     const recreated = howls.slice(before);
 
-    expect(recreated).toHaveLength(13);
+    expect(recreated).toHaveLength(14);
     const deferred = recreated.filter((howl) => howl.options.preload === false);
     expect(deferred).toHaveLength(EVENT_KEYS.length);
     expect(deferred.every((howl) => howl.load.mock.calls.length === 1)).toBe(true);

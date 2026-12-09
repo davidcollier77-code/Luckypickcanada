@@ -1538,6 +1538,23 @@ body {
   overflow-x: clip;
 }
 
+/* The readiness gate hides only the instrument and its leaf layer. The sky,
+   the copy and the Start slot keep their layout, so the first visible frame is
+   the complete scene rather than a reflowed page. */
+.lucky-meter-experience[data-arrival-pending='true'] .lucky-meter-stage,
+.lucky-meter-experience[data-arrival-pending='true'] [data-testid='lucky-meter-arrival-leaves'] {
+  visibility: hidden;
+}
+
+/* The route-scoped lock. The helper also sets these inline; the attribute rule
+   keeps the document locked if a later style write tries to restore overflow
+   before the hook's cleanup. */
+html[data-lucky-meter-scroll-locked='true'],
+html[data-lucky-meter-scroll-locked='true'] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .lucky-meter-experience.is-compact {
   min-height: 200px;
 }

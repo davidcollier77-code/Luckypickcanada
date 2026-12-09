@@ -60,7 +60,8 @@ const soundFor = (file) => howls.find((sound) => sound.src.endsWith(file));
 // These recordings belong to the arrival, wheel, pour, message and dock stages;
 // they are not part of the celebration's cue vocabulary.
 const REVEAL_SOUNDS = [
-  'mixkit-cinematic-whoosh.mp3',
+  'lucky-meter-arrival-wind.wav',
+  'lucky-meter-arrival-rustle.wav',
   'starship-rail-gun-charge-35904.mp3',
   'crystal-ball-leaf.mp3',
   'mixkit-magic-sparkles.mp3',

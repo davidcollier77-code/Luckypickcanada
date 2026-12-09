@@ -182,14 +182,15 @@ describe('Lucky Meter stage surface', () => {
     expect(sceneFactory.create.mock.calls[0][0].audioTuning).toBeNull();
   });
 
-  it('keeps the complete fallback until the canvas opacity leaves zero', async () => {
+  it('keeps the complete fallback until the canvas is fully opaque', async () => {
     const { callbacks } = mountScene();
     const view = render(<LuckyMeterStage {...stageProps()} />);
     await waitFor(() => expect(callbacks.onReady).toBeTypeOf('function'));
 
     const host = screen.getByTestId('lucky-vessel-canvas-host');
     // jsdom has no stylesheet, so supply the opacity signal the CSS transition
-    // starts from. The fallback must survive the transparent phase.
+    // starts from. The fallback must survive the transparent phase and the
+    // partial fade, not disappear at the first non-zero value.
     host.style.opacity = '0';
     act(() => callbacks.onReady());
     await act(async () => {
@@ -202,9 +203,64 @@ describe('Lucky Meter stage surface', () => {
     );
 
     host.style.opacity = '0.35';
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+    expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
+
+    host.style.opacity = '1';
     await waitFor(() =>
       expect(screen.queryByTestId('lucky-meter-fallback')).not.toBeInTheDocument(),
     );
+    view.unmount();
+  });
+
+  it('reports readiness only after the complete canvas is visible', async () => {
+    const { callbacks } = mountScene();
+    const onReady = vi.fn();
+    const view = render(<LuckyMeterStage {...stageProps({ onReady })} />);
+    await waitFor(() => expect(callbacks.onReady).toBeTypeOf('function'));
+
+    const host = screen.getByTestId('lucky-vessel-canvas-host');
+    host.style.opacity = '0';
+    act(() => callbacks.onReady());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+    expect(onReady).not.toHaveBeenCalled();
+
+    host.style.opacity = '0.35';
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+    expect(onReady).not.toHaveBeenCalled();
+
+    host.style.opacity = '1';
+    await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
+    view.unmount();
+  });
+
+  it('reports the complete CSS fallback as ready when WebGL is unavailable', async () => {
+    const { callbacks } = mountScene();
+    const onReady = vi.fn();
+    render(<LuckyMeterStage {...stageProps({ onReady })} />);
+    await waitFor(() => expect(callbacks.onUnavailable).toBeTypeOf('function'));
+
+    act(() => callbacks.onUnavailable());
+    await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
+  });
+
+  it('locks the complete fallback when the bounded wait expires', async () => {
+    mountScene();
+    const onReady = vi.fn();
+    const view = render(
+      <LuckyMeterStage {...stageProps({ onReady, forceFallback: true })} />,
+    );
+
+    await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
+    expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass('is-ready');
     view.unmount();
   });
 

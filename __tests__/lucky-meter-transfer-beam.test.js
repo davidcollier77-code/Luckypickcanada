@@ -90,12 +90,14 @@ describe('one introduction timeline', () => {
     expect(getArrivalDurationMs(leaves)).toBeLessThanOrEqual(ARRIVAL_TIMELINE.totalMs);
   });
 
-  it('takes the rendered entrance and bloom from that timeline in CSS', () => {
-    expect(arrivalCss).toContain('animation: luckyMeterArrive');
-    expect(arrivalCss).toContain('@keyframes luckyMeterArrive');
-    // The CSS presentation's own curve, not a parallel JS sampler: settle at 62
-    // percent of the entrance, and bloom at 55 percent of the breeze.
-    expect(arrivalCss).toContain('62%');
+  it('leaves the scene box static and takes only the bloom from that timeline', () => {
+    // The readiness gate reveals the complete scene. There is no wheel-first
+    // fade, translation or scale entrance on the scene box any more.
+    expect(arrivalCss).not.toContain('animation: luckyMeterArrive');
+    expect(arrivalCss).not.toContain('@keyframes luckyMeterArrive');
+    expect(arrivalCss).not.toContain('62%');
+    // The light bloom is the one retained presentation curve: it comes up with
+    // the reveal and brightens at 55 percent of the breeze.
     expect(arrivalCss).toContain('@keyframes luckyMeterArrivalBloom');
     expect(arrivalCss).toContain('55%');
     expect(arrivalCss).toContain('var(--meter-arrive-ms');

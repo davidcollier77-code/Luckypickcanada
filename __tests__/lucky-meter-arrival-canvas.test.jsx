@@ -130,11 +130,44 @@ describe('arrival canvas first frame', () => {
 
     const canvas = getByTestId('lucky-meter-arrival-leaves');
     expect(canvas).toHaveAttribute('data-phase', 'resting');
+    expect(canvas).toHaveAttribute('data-leaf-count', '34');
     expect(canvas).toHaveAttribute('aria-hidden', 'true');
     // The synchronous resize draw is the first frame and it is already the
     // resting scene: nothing has to fall into place first.
     expect(paints.clear).toBe(1);
     expect(onBreeze).not.toHaveBeenCalled();
+  });
+
+  it('paints the resting pile and reports ready before the gate reveals it', () => {
+    const onReady = vi.fn();
+    render(
+      <LuckyMeterArrivalLeaves active={false} onReady={onReady} onCleared={vi.fn()} />,
+    );
+
+    // The hidden canvas already holds the complete resting composition, so the
+    // first visible frame cannot be blank or half-built.
+    expect(paints.clear).toBe(1);
+    expect(onReady).toHaveBeenCalledTimes(1);
+    // No clock and no frame loop run until the parent reveals the scene.
+    expect(frameQueue).toHaveLength(0);
+  });
+
+  it('starts the introduction clock only when active becomes true', () => {
+    const onBreeze = vi.fn();
+    const view = render(
+      <LuckyMeterArrivalLeaves active={false} onCleared={vi.fn()} onBreeze={onBreeze} />,
+    );
+    expect(frameQueue).toHaveLength(0);
+
+    view.rerender(
+      <LuckyMeterArrivalLeaves active onCleared={vi.fn()} onBreeze={onBreeze} />,
+    );
+    act(() => advance(90, 16.67));
+    expect(paints.clear).toBeGreaterThan(1);
+    expect(onBreeze).not.toHaveBeenCalled();
+
+    act(() => advance(90, 16.67));
+    expect(onBreeze).toHaveBeenCalledTimes(1);
   });
 });
 

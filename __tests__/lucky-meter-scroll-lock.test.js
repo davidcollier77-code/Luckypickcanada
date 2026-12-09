@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { lockExperienceScroll } from '../app/lib/lucky-meter/experience-scroll';
+
+/**
+ * The full-route scroll lock is a plain function so its exact restore path can
+ * be tested without React. The hook only decides when to call it.
+ */
+
+let originalScrollTo;
+let originalInnerWidth;
+let originalClientWidth;
+
+beforeEach(() => {
+  originalScrollTo = window.scrollTo;
+  originalInnerWidth = window.innerWidth;
+  originalClientWidth = document.documentElement.clientWidth;
+  window.scrollTo = vi.fn();
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1015 });
+  Object.defineProperty(document.documentElement, 'clientWidth', {
+    configurable: true,
+    value: 1000,
+  });
+  document.documentElement.style.overflow = 'auto';
+  document.documentElement.style.overscrollBehavior = 'auto';
+  document.body.style.position = 'relative';
+  document.body.style.top = '12px';
+  document.body.style.left = '3px';
+  document.body.style.right = '4px';
+  document.body.style.width = '99%';
+  document.body.style.overflow = 'auto';
+  document.body.style.overscrollBehavior = 'auto';
+  document.body.style.paddingRight = '4px';
+  document.body.style.touchAction = 'auto';
+  Object.defineProperty(window.history, 'scrollRestoration', {
+    configurable: true,
+    writable: true,
+    value: 'auto',
+  });
+  delete window.__luckyMeterScrollRestoration;
+});
+
+afterEach(() => {
+  window.scrollTo = originalScrollTo;
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    value: originalInnerWidth,
+  });
+  Object.defineProperty(document.documentElement, 'clientWidth', {
+    configurable: true,
+    value: originalClientWidth,
+  });
+  document.documentElement.removeAttribute('data-lucky-meter-scroll-locked');
+  document.documentElement.style.overflow = '';
+  document.documentElement.style.overscrollBehavior = '';
+  document.body.removeAttribute('style');
+  delete window.__luckyMeterScrollRestoration;
+  vi.restoreAllMocks();
+});
+
+describe('full-route scroll lock', () => {
+  it('fixes the body, compensates the scrollbar and resets to the top', () => {
+    const restore = lockExperienceScroll();
+
+    expect(document.documentElement).toHaveAttribute(
+      'data-lucky-meter-scroll-locked',
+      'true',
+    );
+    expect(document.documentElement.style.overflow).toBe('hidden');
+    expect(document.documentElement.style.overscrollBehavior).toBe('none');
+    expect(document.body.style.position).toBe('fixed');
+    expect(document.body.style.top).toBe('0px');
+    expect(document.body.style.left).toBe('0px');
+    expect(document.body.style.right).toBe('0px');
+    expect(document.body.style.width).toBe('100%');
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.body.style.overscrollBehavior).toBe('none');
+    // 1015 px viewport minus a 1000 px client area leaves 15 px for the bar.
+    expect(document.body.style.paddingRight).toBe('15px');
+    // Pinch zoom stays available; panning is blocked by the fixed body.
+    expect(document.body.style.touchAction).toBe('pinch-zoom');
+    expect(window.history.scrollRestoration).toBe('manual');
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+
+    restore();
+  });
+
+  it('restores every inline style and the previous scroll restoration', () => {
+    const restore = lockExperienceScroll();
+    restore();
+
+    expect(document.documentElement).not.toHaveAttribute(
+      'data-lucky-meter-scroll-locked',
+    );
+    expect(document.documentElement.style.overflow).toBe('auto');
+    expect(document.documentElement.style.overscrollBehavior).toBe('auto');
+    expect(document.body.style.position).toBe('relative');
+    expect(document.body.style.top).toBe('12px');
+    expect(document.body.style.left).toBe('3px');
+    expect(document.body.style.right).toBe('4px');
+    expect(document.body.style.width).toBe('99%');
+    expect(document.body.style.overflow).toBe('auto');
+    expect(document.body.style.overscrollBehavior).toBe('auto');
+    expect(document.body.style.paddingRight).toBe('4px');
+    expect(document.body.style.touchAction).toBe('auto');
+    expect(window.history.scrollRestoration).toBe('auto');
+    expect(window.scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the pre-hydration value so a remount cannot overwrite the original', () => {
+    // The inline script records `auto` and then sets the live value to manual.
+    window.__luckyMeterScrollRestoration = 'auto';
+    window.history.scrollRestoration = 'manual';
+
+    const restore = lockExperienceScroll();
+    expect(window.history.scrollRestoration).toBe('manual');
+    restore();
+
+    expect(window.history.scrollRestoration).toBe('auto');
+    expect(window.__luckyMeterScrollRestoration).toBeUndefined();
+  });
+
+  it('is safe to restore twice', () => {
+    const restore = lockExperienceScroll();
+    restore();
+    expect(() => restore()).not.toThrow();
+    expect(document.body.style.position).toBe('relative');
+  });
+});

@@ -2,6 +2,25 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-09 — The Lucky Meter arrives complete, with natural sound and a locked page (Spec 284)
+
+- The full `/lucky-meter` introduction is now readiness-gated: the complete 3D meter (or the
+  complete CSS fallback) and the 34-leaf resting pile are revealed together, and the authored
+  2.8 s hold + 2.8 s breeze + 0.7 s quiet beat starts from that reveal. The old whole-scene
+  opacity/translation/scale entrance is gone; only the warm light bloom remains. A stalled WebGL
+  scene is bounded at 5 s and locks the complete CSS fallback; the leaf canvas has a 1.2 s bound.
+- The arrival whoosh was replaced by two genuine Mixkit woodland recordings, `arrivalWind` and
+  `arrivalRustle`, layered as a soft breeze with two dry-leaf accents. The cue ends before the
+  Start gate, and Start fades any remaining arrival audio. The cinematic whoosh stays in
+  `app/lucky-card-reveal.js`.
+- The full route now owns its page while the introduction, reading and celebration are active: a
+  fixed-body lock with scrollbar compensation, a reset to the top, a saved and restored
+  `history.scrollRestoration`, and unlock at the finished dock. The compact widget never locks.
+- Verified: 1,811 Vitest tests, TypeScript, a 418.64 MiB production build, the 435-test
+  pre-submission gate, and 10/10 applicable Playwright arrival checks at 1440×900, 390×844,
+  412×915 and 360×780. No subjective audio listening or physical iOS device was available; the
+  Mixkit provenance, licence and signal measurements are committed for owner review.
+
 ## 2026-12-08 — The celebration and reveal share the frame gate (Spec 283)
 
 - The cosmic celebration now paints the adaptive plan's resolved cadence instead of every display

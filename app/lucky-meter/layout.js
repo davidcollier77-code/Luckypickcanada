@@ -4,5 +4,19 @@ export const metadata = {
 };
 
 export default function DailyMeterLayout({ children }) {
-  return <>{children}</>;
+  return (
+    <>
+      {/* The full experience owns the page while it is active. Record the
+          browser's scroll-restoration preference before hydration, switch it
+          to manual so a refresh cannot land halfway down, and start at the
+          top. The client hook restores the recorded value on leave. */}
+      <script
+        dangerouslySetInnerHTML={{
+          __html:
+            "try{window.scrollTo(0,0)}catch(e){};try{window.__luckyMeterScrollRestoration=history.scrollRestoration;history.scrollRestoration='manual'}catch(e){}",
+        }}
+      />
+      {children}
+    </>
+  );
 }

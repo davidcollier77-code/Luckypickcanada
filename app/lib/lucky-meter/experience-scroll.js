@@ -1,0 +1,122 @@
+/**
+ * Route-scoped scroll control for the full Lucky Meter experience.
+ *
+ * The introduction, reading and celebration are one fixed composition. While
+ * they are active the page must not scroll away from the meter or expose the
+ * closing note and site footer. This helper fixes the body at the top, hides
+ * the document overflow, compensates for the removed scrollbar and records the
+ * previous inline styles plus `history.scrollRestoration` so the route can
+ * restore them exactly on leave.
+ *
+ * It is deliberately a plain function, not a component: the caller owns the
+ * active window and the cleanup. The compact widget never calls it.
+ */
+
+const HTML_ATTRIBUTE = 'data-lucky-meter-scroll-locked';
+
+function readScrollRestoration() {
+  try {
+    return window.history.scrollRestoration;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeScrollRestoration(value) {
+  if (typeof value !== 'string') return;
+  try {
+    window.history.scrollRestoration = value;
+  } catch {
+    // Older browsers may not support the property; the lock still works.
+  }
+}
+
+/**
+ * Locks the document and returns the exact restore function.
+ *
+ * @returns {() => void} Restores every value the lock changed.
+ */
+export function lockExperienceScroll() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return () => {};
+  }
+
+  const html = document.documentElement;
+  const body = document.body;
+  if (!html || !body) return () => {};
+
+  // The inline script in app/lucky-meter/layout.js stores the browser's value
+  // before hydration. Prefer it so a Strict Mode remount cannot overwrite the
+  // original with the already-manual value.
+  const stored =
+    typeof window.__luckyMeterScrollRestoration === 'string'
+      ? window.__luckyMeterScrollRestoration
+      : undefined;
+  const previous = {
+    htmlOverflow: html.style.overflow,
+    htmlOverscroll: html.style.overscrollBehavior,
+    bodyPosition: body.style.position,
+    bodyTop: body.style.top,
+    bodyLeft: body.style.left,
+    bodyRight: body.style.right,
+    bodyWidth: body.style.width,
+    bodyOverflow: body.style.overflow,
+    bodyOverscroll: body.style.overscrollBehavior,
+    bodyPaddingRight: body.style.paddingRight,
+    bodyTouchAction: body.style.touchAction,
+    scrollRestoration: stored ?? readScrollRestoration(),
+  };
+
+  const scrollbarWidth = Math.max(0, window.innerWidth - html.clientWidth);
+
+  html.style.overflow = 'hidden';
+  html.style.overscrollBehavior = 'none';
+  body.style.position = 'fixed';
+  body.style.top = '0';
+  body.style.left = '0';
+  body.style.right = '0';
+  body.style.width = '100%';
+  body.style.overflow = 'hidden';
+  body.style.overscrollBehavior = 'none';
+  body.style.paddingRight = scrollbarWidth > 0 ? `${scrollbarWidth}px` : '';
+  // Keep pinch zoom available while blocking panning of the fixed body.
+  body.style.touchAction = 'pinch-zoom';
+  html.setAttribute(HTML_ATTRIBUTE, 'true');
+  writeScrollRestoration('manual');
+
+  try {
+    window.scrollTo(0, 0);
+  } catch {
+    // A browser that refuses the call still has the fixed body at the top.
+  }
+
+  let restored = false;
+  return () => {
+    if (restored) return;
+    restored = true;
+
+    html.style.overflow = previous.htmlOverflow;
+    html.style.overscrollBehavior = previous.htmlOverscroll;
+    body.style.position = previous.bodyPosition;
+    body.style.top = previous.bodyTop;
+    body.style.left = previous.bodyLeft;
+    body.style.right = previous.bodyRight;
+    body.style.width = previous.bodyWidth;
+    body.style.overflow = previous.bodyOverflow;
+    body.style.overscrollBehavior = previous.bodyOverscroll;
+    body.style.paddingRight = previous.bodyPaddingRight;
+    body.style.touchAction = previous.bodyTouchAction;
+    html.removeAttribute(HTML_ATTRIBUTE);
+    writeScrollRestoration(previous.scrollRestoration);
+
+    if (typeof window.__luckyMeterScrollRestoration === 'string') {
+      delete window.__luckyMeterScrollRestoration;
+    }
+
+    try {
+      window.scrollTo(0, 0);
+    } catch {
+      // The restored document is already at the top.
+    }
+  };
+}

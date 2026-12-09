@@ -77,6 +77,37 @@
 - No density, tier, MSAA, material, light, geometry, particle, colour or artwork
   changed. 2x remains the first resolution fallback and 1.6x the lower fallback.
 
+## Lucky Meter arrival readiness, natural audio and route scroll lock (Spec 284)
+
+- `LuckyMeterStage` exposes `onReady` and `forceFallback`. `onReady` fires only after the complete
+  3D canvas is fully opaque (the CSS fallback is retired at opacity ≥ 0.99), when the CSS fallback is
+  the final renderer, or when the parent's bounded fallback is locked. The parent bounds a stalled
+  WebGL hand-off at 5 s and passes `forceFallback`; `data-meter-renderer` reports `fallback` in that
+  state. The complete CSS composition is never removed before the canvas is visible.
+- `LuckyMeterArrivalLeaves` paints the 34-leaf resting composition while hidden and calls `onReady`
+  after that first draw. Its clock starts only when `active` becomes true; under reduced motion it
+  holds the still pile for the authored 2.8 s resting pause and then reports cleared. The parent
+  bounds a refused Canvas 2D context at 1.2 s.
+- `DailyResonance` reveals the stage and leaves together when both readiness signals are present.
+  `[data-arrival-pending='true']` hides only `.lucky-meter-stage` and the leaf test id, preserving the
+  rest of the layout. `data-arrival-ready-ms` records the measured wait from mount to reveal. The
+  introduction clock starts from the reveal, not from mount.
+- `components/LuckyMeterArrival.module.css` no longer animates the scene box. The retained
+  `luckyMeterArrivalGlow`/`luckyMeterArrivalBloom` pseudo-element uses `--meter-arrive-ms`,
+  `--meter-hold-ms` and `--meter-breeze-ms`; reduced motion disables both animations.
+- Arrival audio is `arrivalWind` (`/sounds/lucky-meter-arrival-wind.wav`) and `arrivalRustle`
+  (`/sounds/lucky-meter-arrival-rustle.wav`), both 44.1 kHz stereo 16-bit derivatives of Mixkit
+  recordings. `app/lib/lucky-meter/event-audio.js` layers them for `arrival-breeze` with fade-in,
+  delay and fade-out metadata; `DailyResonance` schedules those envelopes and fades any remaining
+  arrival instance on Start. The cinematic whoosh remains in `app/lucky-card-reveal.js`.
+- `app/lib/lucky-meter/experience-scroll.js` is the route-scoped lock. It saves the previous inline
+  styles and `window.__luckyMeterScrollRestoration` (written by `app/lucky-meter/layout.js` before
+  hydration), sets `html` overflow hidden, fixes the body at the top with scrollbar padding,
+  preserves pinch zoom with `touch-action: pinch-zoom`, scrolls to the top and marks
+  `html[data-lucky-meter-scroll-locked='true']`. The cleanup restores every value and removes the
+  marker. `useExperienceScrollLock(!isCompact && !dockReady)` applies it only to the full route;
+  `dockReady` unlocks the closing note and footer.
+
 ## Lucky Meter motion and medallion
 
 - `app/lib/lucky-meter/motion-time.js` owns the clamped frame delta (`0…0.1 s`) and the time-based
