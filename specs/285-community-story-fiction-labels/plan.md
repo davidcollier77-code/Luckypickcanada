@@ -4,7 +4,7 @@
 
 ## Summary
 
-The live story rows now mark the 20 fictional character names with the suffix (fictional character), and each fictional narrative begins with Fictional vignette:. Preserve that data distinction in the public story mapper and render clear labels in the map's introduction, province cards, and recent activity. Keep the creator's existing note distinct.
+The live story rows now mark the 20 fictional character names with the suffix (fictional character), and each fictional narrative begins with Fictional vignette:. Use the explicit set of the 20 stable fictional seed IDs in the public story mapper and render clear labels in the map's introduction, province cards, and recent activity. Keep the creator's existing note distinct.
 
 ## Technical Context
 
@@ -31,5 +31,5 @@ The live story rows now mark the 20 fictional character names with the suffix (f
 
 ## Risks and Mitigations
 
-- Name truncation could hide the fictional marker: keep the existing first-name field for display and add a separate boolean flag from the full stored display name.
-- Future genuine submissions must not be mislabelled: only the explicit seed-ID allowlist marks fiction; the creator's existing record receives its own label.
+- Keep the existing first-name display field unchanged and expose a separate boolean flag from the stable seed-ID allowlist.
+- Future genuine submissions receive new IDs and therefore remain genuine, even if a visitor happens to choose a similar display name.
