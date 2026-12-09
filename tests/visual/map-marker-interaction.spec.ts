@@ -36,6 +36,7 @@ const mapStories = Array.from({ length: 21 }, (_, index) => {
     createdAt: new Date(Date.now() - (index < 2 ? (index + 1) * 3_600_000 : (48 + index) * 3_600_000)).toISOString(),
     reactionCount: 0,
     isFictional: index === 0,
+    isCreatorNote: index === 4,
   };
 });
 
@@ -166,8 +167,56 @@ test('the rolling 24-hour filter shows only the two recent stories', async ({ pa
   await page.getByRole('button', { name: 'Last 24 Hours' }).click();
   const recentStoryCards = page.locator('.map-community-section section[aria-label$="recent stories"] button');
   await expect(recentStoryCards).toHaveCount(2);
-  await expect(page.getByText('Recent1', { exact: true })).toBeVisible();
-  await expect(page.getByText('Recent2', { exact: true })).toBeVisible();
+  await expect(page.getByText('Fictional character: Recent1', { exact: true })).toBeVisible();
+  await expect(page.getByText('Visitor submission: Recent2', { exact: true })).toBeVisible();
+});
+
+async function captureStoryShare(page: Page, provinceCode: string, storyHeading: string) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async (data: { title?: string; text?: string; url?: string }) => {
+        (window as Window & { __luckyStoryShareData?: typeof data }).__luckyStoryShareData = data;
+      },
+    });
+  });
+
+  await openPopulatedMap(page);
+  await page.locator(`.province-marker[data-province="${provinceCode}"]`).click();
+  const storyCard = page.locator('.map-story-card').filter({
+    has: page.getByRole('button', { name: storyHeading, exact: true }),
+  });
+  await expect(storyCard).toHaveCount(1);
+  await storyCard.getByRole('button', { name: storyHeading, exact: true }).click();
+  await storyCard.getByRole('button', { name: /Share This Story/ }).click();
+
+  return page.evaluate(() =>
+    (window as Window & {
+      __luckyStoryShareData?: { title?: string; text?: string; url?: string };
+    }).__luckyStoryShareData,
+  );
+}
+
+test('shares fictional vignettes with explicit fictional provenance', async ({ page }) => {
+  const payload = await captureStoryShare(page, 'YT', 'Fictional vignette featuring Recent1');
+  expect(payload?.title).toBe('A fictional Lucky Pick Canada vignette');
+  expect(payload?.text).toContain('Fictional community-inspired vignette');
+  expect(payload?.text).not.toContain('visitor submission');
+  expect(payload?.url).toContain('story=1');
+});
+
+test('shares the creator note as a personal creator note', async ({ page }) => {
+  const payload = await captureStoryShare(page, 'AB', "The site creator's note");
+  expect(payload?.title).toBe('A note from the creator of Lucky Pick Canada');
+  expect(payload?.text).toContain('A personal note from the creator of Lucky Pick Canada.');
+  expect(payload?.url).toContain('story=5');
+});
+
+test('shares genuine visitor stories as community submissions', async ({ page }) => {
+  const payload = await captureStoryShare(page, 'BC', 'Visitor story from TesterBC');
+  expect(payload?.title).toBe('Lucky Pick Canada community story from TesterBC');
+  expect(payload?.text).toContain('A community story shared with Lucky Pick Canada.');
+  expect(payload?.url).toContain('story=4');
 });
 
 test('province marker centres are their own hit targets and the Maritime fan is intact', async ({ page }) => {
