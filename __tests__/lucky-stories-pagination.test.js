@@ -179,19 +179,24 @@ describe('toLuckyStory', () => {
     expect(story.provinceName).toBe('Ontario');
   });
 
-  it('marks only known fictional seed IDs without changing their display first name', () => {
-    const story = toLuckyStory(storyRow({ id: '1', display_name: 'Sarah (fictional character)' }));
+  it('shows the full name for a known starter story', () => {
+    const story = toLuckyStory(storyRow({ id: '1', display_name: 'Sarah MacLeod' }));
     expect(story.firstName).toBe('Sarah');
-    expect(story.isFictional).toBe(true);
+    expect(story.displayName).toBe('Sarah MacLeod');
+    expect(story.isStarterStory).toBe(true);
   });
 
-  it('marks only the retained creator-note seed ID and leaves later visitor records genuine', () => {
+  it('keeps the creator note distinct and shows future visitor names first-name-only', () => {
     const creatorNote = toLuckyStory(storyRow({ id: '5', display_name: 'David' }));
-    expect(creatorNote.isFictional).toBe(false);
+    expect(creatorNote.firstName).toBe('David');
+    expect(creatorNote.displayName).toBe('David');
+    expect(creatorNote.isStarterStory).toBe(false);
     expect(creatorNote.isCreatorNote).toBe(true);
 
-    const laterVisitor = toLuckyStory(storyRow({ id: '22', display_name: 'David' }));
-    expect(laterVisitor.isFictional).toBe(false);
+    const laterVisitor = toLuckyStory(storyRow({ id: '22', display_name: 'Nora Bennett' }));
+    expect(laterVisitor.firstName).toBe('Nora');
+    expect(laterVisitor.displayName).toBe('Nora');
+    expect(laterVisitor.isStarterStory).toBe(false);
     expect(laterVisitor.isCreatorNote).toBe(false);
   });
 

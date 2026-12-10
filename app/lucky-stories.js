@@ -16,15 +16,15 @@ const RECENT_STORIES_PER_PROVINCE_LIMIT = 3;
 /** KV cache-aside namespace for the province summary aggregates. */
 const SUMMARY_CACHE_NAMESPACE = 'lucky-stories-summary';
 
-// Stable IDs identify the original fictional seed entries. Later visitor
-// submissions receive new IDs and cannot inherit the fictional label by name.
-const FICTIONAL_SEED_STORY_IDS = new Set([
+// Stable IDs identify the twenty starter stories. New visitor submissions
+// receive different IDs and keep the existing first-name-only display.
+const STARTER_STORY_IDS = new Set([
   '1', '2', '3', '4', '6', '7', '8', '9', '10',
   '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21',
 ]);
 
-// Keep the creator's one genuine seed note distinct from fictional seeds and
-// later visitor submissions. Provenance is resolved before data reaches the UI.
+// Keep the creator's genuine note distinct from starter stories and later
+// visitor submissions. Provenance is resolved before data reaches the UI.
 const CREATOR_NOTE_STORY_IDS = new Set(['5']);
 
 // translate() needs a one-to-one character mapping; keep both strings aligned.
@@ -254,11 +254,16 @@ export function toLuckyStory(row) {
   const province = getStoryProvince(row.location);
   if (!province) return null;
 
+  const storyId = String(row.id);
+  const safeDisplayName = sanitizeSingleLine(row.display_name, 40);
+  const isStarterStory = STARTER_STORY_IDS.has(storyId);
+
   return {
-    id: String(row.id),
-    firstName: sanitizeSingleLine(row.display_name, 40).split(' ')[0],
-    isFictional: FICTIONAL_SEED_STORY_IDS.has(String(row.id)),
-    isCreatorNote: CREATOR_NOTE_STORY_IDS.has(String(row.id)),
+    id: storyId,
+    firstName: safeDisplayName.split(' ')[0],
+    displayName: isStarterStory ? safeDisplayName : safeDisplayName.split(' ')[0],
+    isStarterStory,
+    isCreatorNote: CREATOR_NOTE_STORY_IDS.has(storyId),
     province: province.code,
     provinceName: province.name,
     story: sanitizePlainText(row.story, 600),

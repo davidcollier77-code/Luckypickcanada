@@ -43,7 +43,7 @@ const SUGGESTION_PLACEHOLDER =
 
 const MAP_INTRO_PARAGRAPHS = [
   'Luck means something different to everyone. It might be a funny coincidence, an unexpected helping hand, a life-changing moment, a second chance, or simply being lucky to be here. Every story, big or small, has a place in our community.',
-  "This map brings together clearly labelled fictional, community-inspired vignettes and genuine notes. Fictional characters are not real submitters or verified testimonials; each entry is identified so you can tell the difference. Browse by province, celebrate a story that resonates, or share a real moment of your own.",
+  'The starter stories are imagined examples to give the map something to explore. As people across Canada share their own lucky moments, their stories will join the collection too.',
 ];
 
 /** Routes the visit counter so the homepage never waits on the database. */
@@ -298,6 +298,7 @@ test.describe('Homepage content refresh', () => {
     for (const [index, paragraph] of MAP_INTRO_PARAGRAPHS.entries()) {
       await expect(passages.nth(index)).toHaveText(paragraph);
     }
+    await expect(intro).not.toContainText(/fictional|vignette|visitor submission/i);
 
     await attachSection(page, '.map-community-intro', 'map-community-intro', testInfo);
   });

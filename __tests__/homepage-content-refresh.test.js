@@ -50,7 +50,7 @@ const STORIES_CARD_COPY =
 
 const MAP_INTRO_PARAGRAPHS = [
   'Luck means something different to everyone. It might be a funny coincidence, an unexpected helping hand, a life-changing moment, a second chance, or simply being lucky to be here. Every story, big or small, has a place in our community.',
-  "This map brings together clearly labelled fictional, community-inspired vignettes and genuine notes. Fictional characters are not real submitters or verified testimonials; each entry is identified so you can tell the difference. Browse by province, celebrate a story that resonates, or share a real moment of your own.",
+  'The starter stories are imagined examples to give the map something to explore. As people across Canada share their own lucky moments, their stories will join the collection too.',
 ];
 
 describe('Homepage section wording', () => {
@@ -129,6 +129,12 @@ describe('Lucky Community Stories and Community Map', () => {
     for (const paragraph of MAP_INTRO_PARAGRAPHS) {
       expect(mapSource).toContain(paragraph);
     }
+  });
+
+  it('uses one unobtrusive starter-story explanation and avoids per-story labels', () => {
+    expect(mapSource).toContain(MAP_INTRO_PARAGRAPHS[1]);
+    expect(mapSource).toContain('A starter story from ${story.provinceName}');
+    expect(mapSource).not.toMatch(/Fictional vignette|Fictional character|Visitor submission/i);
   });
 
   it('aligns the homepage Lucky Community Stories card with the approved wording', () => {
