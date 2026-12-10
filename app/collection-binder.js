@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { LUCKY_CARDS } from './lucky-card-data';
+import { useFocusTrap } from './lib/focus-trap';
 
 
 
@@ -10,6 +11,19 @@ export default function CollectionBinder() {
   const [isOpen, setIsOpen] = useState(false);
   const [unlockedCards, setUnlockedCards] = useState([]);
   const fileInputRef = useRef(null);
+  const openerRef = useRef(null);
+  const dialogRef = useRef(null);
+  const closeRef = useRef(null);
+
+  // The binder is a modal dialog: its own name, initial focus on Close, a
+  // contained tab order, and focus back on the trigger when it closes.
+  useFocusTrap({
+    active: isOpen,
+    containerRef: dialogRef,
+    initialFocusRef: closeRef,
+    returnFocusRef: openerRef,
+    onEscape: () => setIsOpen(false),
+  });
 
   // Load unlocked cards
   const loadUnlockedCards = () => {
@@ -113,23 +127,15 @@ export default function CollectionBinder() {
   const collectedCount = LUCKY_CARDS.filter(c => unlockedCards.includes(c.id)).length;
 
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
-
   return (
     <>
       {/* Trigger Button */}
       <div className="flex-1 min-w-0 flex justify-center">
         <button
-          onClick={() => setIsOpen(true)}
+          onClick={(event) => {
+            openerRef.current = event.currentTarget;
+            setIsOpen(true);
+          }}
           className="w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-xl bg-black/40 backdrop-blur-md border border-amber-300/20 text-amber-200/90 text-sm font-semibold tracking-wide whitespace-nowrap shadow-[0_4px_12px_rgba(0,0,0,0.3)] hover:bg-black/60 hover:border-amber-300/40 hover:text-amber-100 active:scale-[0.98] transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
           tabIndex={0}
         >
@@ -142,7 +148,13 @@ export default function CollectionBinder() {
 
       {/* Modal Overlay */}
       {isOpen && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div
+          ref={dialogRef}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="collection-binder-title"
+        >
           {/* Backdrop Click Handler */}
           <div className="absolute inset-0" onClick={() => setIsOpen(false)} />
 
@@ -152,15 +164,16 @@ export default function CollectionBinder() {
             {/* Header */}
             <div className="flex-shrink-0 flex items-center justify-between p-4 border-b border-gray-800 bg-gray-900/90 z-10">
               <div>
-                <h2 className="text-lg font-bold text-white">Series 1 Binder</h2>
+                <h2 id="collection-binder-title" className="text-lg font-bold text-white">Series 1 Binder</h2>
                 <p className="text-xs text-gray-400 font-medium tracking-wider uppercase mt-1">
                   {collectedCount} / {totalCards} Collected
                 </p>
               </div>
               <button
+                ref={closeRef}
                 onClick={() => setIsOpen(false)}
                 className="p-2 -mr-2 text-gray-400 hover:text-white transition-colors rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                aria-label="Close"
+                aria-label="Close collection binder"
               >
                 <svg className="w-6 h-6" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

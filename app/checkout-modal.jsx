@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useFocusTrap } from './lib/focus-trap';
 
 const COPY = {
   lucky_reveal: {
@@ -40,14 +41,24 @@ const DELIVERY_OPTIONS = [
   },
 ];
 
-export default function CheckoutModal({ type, onClose }) {
+export default function CheckoutModal({ type, onClose, openerElement = null }) {
   const [luckyPickGame, setLuckyPickGame] = useState('6');
   const [deliveryType, setDeliveryType] = useState('lucky_pick');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const dialogRef = useRef(null);
   const copy = COPY[type];
-  if (!copy) {
-    return null;
-  }
+
+  // The dialog owns the keyboard while it is open: focus starts on the close
+  // control, Tab cannot reach the page behind it, Escape closes it, and the
+  // control that opened it receives focus again on close. The homepage passes
+  // that control from the click, before the lazy modal mounts and before Tab
+  // can move focus.
+  useFocusTrap({
+    active: Boolean(copy),
+    containerRef: dialogRef,
+    returnFocusElement: openerElement,
+    onEscape: onClose,
+  });
 
   // The unified popup resolves its delivery choice into the existing checkout
   // type; the direct Lucky Pick, Gift and Tip flows keep their own type.
@@ -55,16 +66,6 @@ export default function CheckoutModal({ type, onClose }) {
   const checkoutType = isUnified ? deliveryType : type;
   const isRevealFlow = checkoutType === 'lucky_pick' || checkoutType === 'gift_package';
   const chosenDelivery = DELIVERY_OPTIONS.find((option) => option.value === checkoutType);
-
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
 
   useEffect(() => {
     const handlePageShow = (e) => {
@@ -75,6 +76,10 @@ export default function CheckoutModal({ type, onClose }) {
     window.addEventListener('pageshow', handlePageShow);
     return () => window.removeEventListener('pageshow', handlePageShow);
   }, []);
+
+  if (!copy) {
+    return null;
+  }
 
   /**
    * Guards against duplicate paid submissions only. The form always posts to
@@ -95,8 +100,8 @@ export default function CheckoutModal({ type, onClose }) {
 
   return (
     <div className="checkout-modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <section className={`checkout-modal checkout-modal-${type}`} role="dialog" aria-modal="true" aria-labelledby="checkout-modal-title" onMouseDown={(event) => event.stopPropagation()}>
-        <button type="button" className="checkout-modal-close focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" onClick={onClose} aria-label="Close checkout options" autoFocus>×</button>
+      <section ref={dialogRef} className={`checkout-modal checkout-modal-${type}`} role="dialog" aria-modal="true" aria-labelledby="checkout-modal-title" onMouseDown={(event) => event.stopPropagation()}>
+        <button type="button" className="checkout-modal-close focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" onClick={onClose} aria-label="Close checkout options">×</button>
         <p className="homepage-offer-kicker">Lucky Pick Canada</p>
         <h2 id="checkout-modal-title">{copy.title}</h2>
         <p>{copy.description}</p>

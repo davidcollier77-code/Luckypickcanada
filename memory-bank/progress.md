@@ -2,6 +2,31 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-10 — One press language, one real click and verified dialogs (Spec 287)
+
+- Buttons now share a subtle 2 px press with a flattened shadow and a 60 ms transition. The gold
+  CTA remains the visual reference, each family keeps its shape and anchor, and reduced motion
+  keeps a static darker state instead of movement.
+- The click sound is a 0.153 s derivative of Mixkit “Light switch sound” (asset 2579), used under
+  the Mixkit Sound Effects Free License: commercial website use, no attribution, no standalone
+  redistribution. The source, licence and processing are recorded beside the WAV.
+- One preloaded Howl pool and a 45 ms repeat guard prevent stacking. A single delegated
+  capture-phase click listener serves the whole site; hover is silent and the first pointer/key
+  intent prepares playback under the browser's audio policy.
+- The Crystal Ball now has compact Share (top left) and Return Home (top right) controls at the
+  Lucky Meter scale; the repeated bottom Home row and the Luck Generator/Community Map shortcuts
+  are gone. Map story links now generate `/map` only, while both legacy aliases keep permanent
+  redirects and preserve query strings. The unverified X footer link is removed.
+- Checkout, map story form and collection binder now share one focus-trap contract: named dialog,
+  initial focus, contained Tab/focusin, background `inert`, Escape close and opener restoration.
+  The binder gained real dialog semantics; the checkout close target is 44 × 44; map filters expose
+  `aria-pressed`; the Lucky Meter lock makes the hidden footer and closing note inert.
+- Verified with 1,840 Vitest tests, TypeScript, the full pre-submission script and a 419.68 MiB
+  production build. The new Playwright suite passed 24 tests against the production build with six
+  intentional desktop-only skips, and the three existing map share checks passed. No physical
+  device, synthetic touch `:active`, or audible output was available; those limits are recorded in
+  the active context and the task report.
+
 ## 2026-12-09 — Community Map starter stories read naturally (Spec 286)
 
 - Reworked the twenty starter entries with ordinary invented Canadian full names and distinct first-person accounts. Individual cards and recent activity show names without provenance badges; one quiet map-introduction sentence explains that these are imagined starter examples as the community grows.

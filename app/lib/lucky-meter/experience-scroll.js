@@ -115,10 +115,15 @@ export function lockExperienceScroll() {
     element,
     visibility: element.style.visibility,
     ariaHidden: element.getAttribute('aria-hidden'),
+    inert: element.inert,
   }));
   hiddenRegions.forEach(({ element }) => {
     element.style.visibility = 'hidden';
     element.setAttribute('aria-hidden', 'true');
+    // `visibility: hidden` already removes most controls from the tab order,
+    // but `inert` is the explicit guarantee on every browser and also covers
+    // programmatic focus. The finished dock restores the exact prior value.
+    element.inert = true;
   });
 
   const scrollbarWidth = Math.max(0, window.innerWidth - html.clientWidth);
@@ -161,10 +166,11 @@ export function lockExperienceScroll() {
     body.style.paddingRight = previous.bodyPaddingRight;
     body.style.touchAction = previous.bodyTouchAction;
     html.removeAttribute(HTML_ATTRIBUTE);
-    hiddenRegions.forEach(({ element, visibility, ariaHidden }) => {
+    hiddenRegions.forEach(({ element, visibility, ariaHidden, inert }) => {
       element.style.visibility = visibility;
       if (ariaHidden === null) element.removeAttribute('aria-hidden');
       else element.setAttribute('aria-hidden', ariaHidden);
+      element.inert = inert;
     });
     // The meter entry may be inactive already after a Back traversal. Do not
     // clear the sessionStorage original: a later Forward visit needs it.

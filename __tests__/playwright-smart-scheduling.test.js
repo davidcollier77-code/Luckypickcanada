@@ -33,8 +33,9 @@ function assertExactCoverage(files, buckets) {
 
 describe('Playwright shard planning', () => {
   it('discovers every committed spec file and only specs', () => {
-    expect(discovered).toHaveLength(21);
+    expect(discovered).toHaveLength(22);
     expect(discovered.every((file) => file.endsWith('.spec.ts'))).toBe(true);
+    expect(discovered).toContain('button-experience.spec.ts');
     expect(discovered).toContain('crystal-ball.spec.ts');
     expect(discovered).toContain('lucky-meter-arrival-entry.spec.ts');
     expect(discovered).toContain('lucky-meter-evidence.spec.ts');
@@ -49,11 +50,12 @@ describe('Playwright shard planning', () => {
   });
 
   it('is deterministic and balances by recorded weight', () => {
-    const weights = {
-      'crystal-ball.spec.ts': 180000,
-      'homepage.spec.ts': 120000,
-      'gold-cta.spec.ts': 30000,
-    };
+    // Seed every discovered spec so the equal-weight fallback cannot outweigh
+    // the deliberately heavy files as the suite grows.
+    const weights = Object.fromEntries(discovered.map((file) => [file, 1000]));
+    weights['crystal-ball.spec.ts'] = 180000;
+    weights['homepage.spec.ts'] = 120000;
+    weights['gold-cta.spec.ts'] = 30000;
     const first = planShards(discovered, weights, 2);
     const second = planShards([...discovered].reverse(), weights, 2);
     expect(first).toEqual(second);

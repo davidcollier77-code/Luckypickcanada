@@ -15,6 +15,7 @@ import { startLuckyStoriesRefresh } from './lucky-stories-refresh';
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { createMotionSequence } from '../lib/motion-sequence';
+import { useFocusTrap } from '../lib/focus-trap';
 import { useReducedMotionPreference, useSequencePhase } from '../lib/motion';
 
 const provinces = [
@@ -101,6 +102,8 @@ export default function LuckyMapOfCanada({ mapData }) {
   const [timeframeFilter, setTimeframeFilter] = useState('all-time');
   const [storyFormText, setStoryFormText] = useState('');
   const storyPanelRef = useRef(null);
+  const storyFormDialogRef = useRef(null);
+  const storyFormOpenerRef = useRef(null);
   const feedSentinelRef = useRef(null);
   const feedRequestRef = useRef(0);
   const loadingMoreRef = useRef(false);
@@ -119,6 +122,16 @@ export default function LuckyMapOfCanada({ mapData }) {
   const submittingTimeoutRef = useRef(null);
   const [reactions, setReactions] = useState({});
   const [localCelebrated, setLocalCelebrated] = useState(new Set());
+
+  // The story form owns the keyboard while it is open. Focus starts on its
+  // close control, Tab cannot reach the map behind it, Escape closes it, and
+  // the control that opened it receives focus again on close.
+  useFocusTrap({
+    active: isStoryFormOpen,
+    containerRef: storyFormDialogRef,
+    returnFocusRef: storyFormOpenerRef,
+    onEscape: () => setIsStoryFormOpen(false),
+  });
 
   // Motion owns the map's interface transitions only. The Canada artwork,
   // province markers and their CSS transforms keep their existing ownership.
@@ -347,17 +360,6 @@ export default function LuckyMapOfCanada({ mapData }) {
   }, [feedHasMore, isLoadingFeed, selectedProvince, feedLoaded, hoursWindow, loadProvincePage]);
 
   useEffect(() => {
-    if (!isStoryFormOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setIsStoryFormOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isStoryFormOpen]);
-
-  useEffect(() => {
     const handlePageShow = (e) => {
       if (e.persisted) {
         clearTimeout(submittingTimeoutRef.current);
@@ -383,10 +385,10 @@ export default function LuckyMapOfCanada({ mapData }) {
   }
 
   function storyUrl(storyId) {
-    if (typeof window === 'undefined') return '/lucky-map-of-canada';
+    if (typeof window === 'undefined') return '/map';
 
     const url = new URL(window.location.href);
-    url.pathname = '/lucky-map-of-canada';
+    url.pathname = '/map';
     url.searchParams.set('story', storyId);
     url.hash = 'lucky-story-map';
     return url.toString();
@@ -453,7 +455,7 @@ export default function LuckyMapOfCanada({ mapData }) {
 
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
-      url.pathname = '/lucky-map-of-canada';
+      url.pathname = '/map';
       url.searchParams.set('story', story.id);
       url.hash = 'lucky-story-map';
       window.history.replaceState(null, '', url);
@@ -523,7 +525,7 @@ export default function LuckyMapOfCanada({ mapData }) {
 
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
-      url.pathname = '/lucky-map-of-canada';
+      url.pathname = '/map';
       url.searchParams.delete('story');
       url.hash = 'lucky-story-map';
       window.history.replaceState(null, '', url);
@@ -598,7 +600,7 @@ export default function LuckyMapOfCanada({ mapData }) {
             <a href="#lucky-story-map" className="story-link gold-3d-btn" style={{ textDecoration: 'none', fontWeight: 900, padding: '0.85rem 1.4rem', borderRadius: 999 }}>
               <span className="clover-3d gold-cta-emoji" aria-hidden="true">🍀</span> View Lucky Community Stories
             </a>
-            <button type="button" onClick={() => { playButtonClick(); setIsStoryFormOpen(true); }} className="story-link gold-3d-btn" style={{ fontWeight: 900, padding: '0.85rem 1.4rem', borderRadius: 999, cursor: 'pointer' }}><span className="gold-cta-emoji" aria-hidden="true">✍️</span>Share your lucky story</button>
+            <button type="button" onClick={(event) => { storyFormOpenerRef.current = event.currentTarget; playButtonClick(); setIsStoryFormOpen(true); }} className="story-link gold-3d-btn" style={{ fontWeight: 900, padding: '0.85rem 1.4rem', borderRadius: 999, cursor: 'pointer' }}><span className="gold-cta-emoji" aria-hidden="true">✍️</span>Share your lucky story</button>
           </div>
           {!summary.isConfigured ? (
             <p style={{ margin: '1rem 0 0', padding: '0.85rem 1rem', borderRadius: 16, background: 'rgba(250, 204, 21, 0.14)', color: '#fde68a', border: '1px solid rgba(250, 204, 21, 0.32)', fontWeight: 800 }}>
@@ -624,14 +626,16 @@ export default function LuckyMapOfCanada({ mapData }) {
             <button
               type="button"
               onClick={() => changeTimeframe('all-time')}
-              style={{ padding: '0.65rem 1.45rem', borderRadius: 999, border: timeframeFilter === 'all-time' ? '1px solid rgba(250,204,21,0.3)' : '1px solid rgba(255,255,255,0.1)', background: timeframeFilter === 'all-time' ? 'linear-gradient(135deg, rgba(255,248,200,0.15), rgba(250,204,21,0.25))' : 'rgba(255,255,255,0.05)', color: timeframeFilter === 'all-time' ? '#facc15' : '#fdf6e3', fontWeight: timeframeFilter === 'all-time' ? 900 : 700, cursor: 'pointer', transition: 'all 0.2s ease-in-out', boxShadow: timeframeFilter === 'all-time' ? '0 2px 8px rgba(0,0,0,0.2), inset 0 1px rgba(255,255,255,0.1)' : 'none' }}
+              aria-pressed={timeframeFilter === 'all-time'}
+              style={{ padding: '0.65rem 1.45rem', borderRadius: 999, border: timeframeFilter === 'all-time' ? '1px solid rgba(250,204,21,0.3)' : '1px solid rgba(255,255,255,0.1)', background: timeframeFilter === 'all-time' ? 'linear-gradient(135deg, rgba(255,248,200,0.15), rgba(250,204,21,0.25))' : 'rgba(255,255,255,0.05)', color: timeframeFilter === 'all-time' ? '#facc15' : '#fdf6e3', fontWeight: timeframeFilter === 'all-time' ? 900 : 700, cursor: 'pointer', transition: 'translate 60ms ease, box-shadow 60ms ease, filter 60ms ease, border-color 0.2s ease-in-out, background 0.2s ease-in-out, color 0.2s ease-in-out', boxShadow: timeframeFilter === 'all-time' ? '0 2px 8px rgba(0,0,0,0.2), inset 0 1px rgba(255,255,255,0.1)' : 'none' }}
             >
               All-Time
             </button>
             <button
               type="button"
               onClick={() => changeTimeframe('24h')}
-              style={{ padding: '0.65rem 1.45rem', borderRadius: 999, border: timeframeFilter === '24h' ? '1px solid rgba(250,204,21,0.3)' : '1px solid rgba(255,255,255,0.1)', background: timeframeFilter === '24h' ? 'linear-gradient(135deg, rgba(255,248,200,0.15), rgba(250,204,21,0.25))' : 'rgba(255,255,255,0.05)', color: timeframeFilter === '24h' ? '#facc15' : '#fdf6e3', fontWeight: timeframeFilter === '24h' ? 900 : 700, cursor: 'pointer', transition: 'all 0.2s ease-in-out', boxShadow: timeframeFilter === '24h' ? '0 2px 8px rgba(0,0,0,0.2), inset 0 1px rgba(255,255,255,0.1)' : 'none' }}
+              aria-pressed={timeframeFilter === '24h'}
+              style={{ padding: '0.65rem 1.45rem', borderRadius: 999, border: timeframeFilter === '24h' ? '1px solid rgba(250,204,21,0.3)' : '1px solid rgba(255,255,255,0.1)', background: timeframeFilter === '24h' ? 'linear-gradient(135deg, rgba(255,248,200,0.15), rgba(250,204,21,0.25))' : 'rgba(255,255,255,0.05)', color: timeframeFilter === '24h' ? '#facc15' : '#fdf6e3', fontWeight: timeframeFilter === '24h' ? 900 : 700, cursor: 'pointer', transition: 'translate 60ms ease, box-shadow 60ms ease, filter 60ms ease, border-color 0.2s ease-in-out, background 0.2s ease-in-out, color 0.2s ease-in-out', boxShadow: timeframeFilter === '24h' ? '0 2px 8px rgba(0,0,0,0.2), inset 0 1px rgba(255,255,255,0.1)' : 'none' }}
             >
               Last 24 Hours
             </button>
@@ -681,7 +685,7 @@ export default function LuckyMapOfCanada({ mapData }) {
                 <div className="map-empty-state" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', padding: '2rem', textAlign: 'center', background: 'rgba(0,0,0,0.5)', borderRadius: 16 }}>
                   <p style={{ margin: 0, color: '#fde68a', fontSize: '1.2rem', fontWeight: 700 }}>{timeframeFilter === '24h' ? "No stories in the last 24 hours yet. Be the first to share!" : "No community stories with a province are ready for the map yet."}</p>
                   {timeframeFilter === '24h' && (
-                    <button type="button" onClick={() => { playButtonClick(); setIsStoryFormOpen(true); }} className="story-link gold-3d-btn" style={{ fontWeight: 900, padding: '0.65rem 1.25rem', borderRadius: 999, cursor: 'pointer' }}>
+                    <button type="button" onClick={(event) => { storyFormOpenerRef.current = event.currentTarget; playButtonClick(); setIsStoryFormOpen(true); }} className="story-link gold-3d-btn" style={{ fontWeight: 900, padding: '0.65rem 1.25rem', borderRadius: 999, cursor: 'pointer' }}>
                       <span className="gold-cta-emoji" aria-hidden="true">✍️</span>Share your lucky story
                     </button>
                   )}
@@ -705,7 +709,7 @@ export default function LuckyMapOfCanada({ mapData }) {
             {displayStories.length ? (
               <div style={{ display: 'grid', gap: '0.85rem', marginTop: '1rem' }}>
                 {displayStories.map((story) => (
-                  <article key={story.id} id={`story-${story.id}`} className="map-story-card" style={{ padding: '1.2rem', borderRadius: 24, border: selectedStory?.id === story.id ? '1px solid rgba(250,204,21,0.72)' : '1px solid rgba(250, 204, 21, 0.38)', background: selectedStory?.id === story.id ? 'linear-gradient(145deg, rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.95))' : 'linear-gradient(145deg, rgba(15, 23, 42, 0.65), rgba(15, 23, 42, 0.75))', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.25)', transition: 'all 0.2s ease-in-out' }}>
+                  <article key={story.id} id={`story-${story.id}`} className="map-story-card" style={{ padding: '1.2rem', borderRadius: 24, border: selectedStory?.id === story.id ? '1px solid rgba(250,204,21,0.72)' : '1px solid rgba(250, 204, 21, 0.38)', background: selectedStory?.id === story.id ? 'linear-gradient(145deg, rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.95))' : 'linear-gradient(145deg, rgba(15, 23, 42, 0.65), rgba(15, 23, 42, 0.75))', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 24px rgba(0,0,0,0.25)', transition: 'translate 60ms ease, box-shadow 60ms ease, filter 60ms ease, border-color 0.2s ease-in-out, background 0.2s ease-in-out, color 0.2s ease-in-out' }}>
                     <button type="button" onClick={() => openStory(story)} style={{ padding: 0, border: 0, background: 'transparent', color: '#facc15', fontWeight: 900, cursor: 'pointer', textAlign: 'left' }}>
                       {story.displayName || story.firstName || 'A Lucky Canadian'}
                     </button>
@@ -798,6 +802,7 @@ export default function LuckyMapOfCanada({ mapData }) {
             transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: 'easeOut' }}
           >
             <motion.section
+              ref={storyFormDialogRef}
               role="dialog"
               aria-modal="true"
               aria-labelledby="story-form-title"
@@ -818,7 +823,7 @@ export default function LuckyMapOfCanada({ mapData }) {
 
               {/* Form Content */}
               <div style={{ position: 'relative', zIndex: 1 }}>
-                <button type="button" aria-label="Close story form" onClick={() => setIsStoryFormOpen(false)} autoFocus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" style={{ padding: '8px', minWidth: '44px', minHeight: '44px', position: 'absolute', top: '-0.5rem', right: '-0.5rem' }}><span aria-hidden="true" style={{ fontSize: '1.8rem' }}>×</span></button>
+                <button type="button" aria-label="Close story form" onClick={() => setIsStoryFormOpen(false)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" style={{ padding: '8px', minWidth: '44px', minHeight: '44px', position: 'absolute', top: '-0.5rem', right: '-0.5rem' }}><span aria-hidden="true" style={{ fontSize: '1.8rem' }}>×</span></button>
                 <p style={{ margin: 0, textTransform: 'uppercase', letterSpacing: 2, color: '#facc15', fontWeight: 900, fontSize: '0.85rem' }}>Share your moment</p>
                 <h2 id="story-form-title" style={{ margin: "0.2rem 0 0", color: "#fff", fontSize: '2rem', lineHeight: 1.1 }}>Community Stories</h2>
                 <p style={{ margin: "0.8rem 0 1.5rem", color: "#cbd5e1", lineHeight: 1.6, fontSize: '1.05rem' }}>Share your lucky moments, funny experiences, memorable days, or little wins with the LuckyPickCanada community.</p>

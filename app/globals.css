@@ -306,6 +306,34 @@ body {
 }
 
 /* ==========================================================================
+   One press response for every action control.
+
+   The separate `translate` property is used because several buttons already
+   own a `transform` for centring or a hover lift. Composing with that transform
+   gives the same 2 px press without losing their anchor. Families with their
+   own machined shadow keep it and supply their own reduced-depth state, so the
+   shared rule never flattens a surface it does not own.
+   ========================================================================== */
+:where(button, [role="button"], a.gold-3d-btn, a.story-link, a.secondary-action-btn) {
+  touch-action: manipulation;
+}
+
+:where(button, [role="button"]):not(.gold-3d-btn):not(.story-link):not(.secondary-action-btn):not(.province-marker):not(.province-select-card):not(.map-activity-card):not(.map-province-card):not(:disabled):not([aria-disabled="true"]):active {
+  translate: 0 2px;
+  filter: brightness(0.96);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.24);
+  transition: translate 60ms ease, filter 60ms ease, box-shadow 60ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(button, [role="button"]):not(.gold-3d-btn):not(.story-link):not(.secondary-action-btn):not(.province-marker):not(.province-select-card):not(.map-activity-card):not(.map-province-card):not(:disabled):not([aria-disabled="true"]):active {
+    translate: none;
+    filter: brightness(0.94);
+    transition: none;
+  }
+}
+
+/* ==========================================================================
    Shared metallic gold call-to-action (all primary gold CTAs).
 
    Palette measured from the golden maple-leaf emblem rather than assumed:
@@ -330,6 +358,7 @@ body {
   isolation: isolate;
   border: 1px solid var(--gold-cta-specular);
   color: #1c1200;
+  cursor: pointer;
   background-color: var(--gold-cta-main);
   background-image: linear-gradient(
     180deg,
@@ -391,6 +420,11 @@ body {
   transition-duration: 60ms;
 }
 
+.gold-3d-btn:disabled,
+.gold-3d-btn[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
 /* Shared subtle sheen and gentle golden pulse for standard gold CTAs. The Tip Jar
    and Suggestion buttons own their existing shimmer span and 3s glow keyframes,
    so they are excluded and keep their current effects and timing untouched. */
@@ -437,6 +471,22 @@ body {
   pointer-events: none;
 }
 
+/* The checkout close glyph stays visually compact, but its invisible hit area
+   meets the 44 x 44 px touch-target floor. */
+.checkout-modal-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  line-height: 1;
+  border-radius: 999px;
+  top: 0.45rem;
+  right: 0.55rem;
+}
+
 /* Small leading emoji: decorative, balanced with the label, never announced twice. */
 .gold-cta-emoji {
   display: inline-block;
@@ -459,10 +509,18 @@ body {
   }
 
   .gold-3d-btn:hover,
-  .gold-3d-btn:focus-visible,
+  .gold-3d-btn:focus-visible {
+    transform: none;
+    scale: none !important;
+  }
+
+  /* Reduced motion keeps a static pressed state: no movement, but the surface
+     still darkens and its shadow still flattens. Tailwind's independent
+     `scale` utilities must also stop changing the control's size. */
   .gold-3d-btn:active {
     transform: none;
-    filter: none;
+    scale: none !important;
+    filter: brightness(0.94);
   }
 
   .gold-3d-btn::before,

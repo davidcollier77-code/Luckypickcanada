@@ -55,7 +55,6 @@ export async function POST(request) {
     redirectUrl.searchParams.set('storyShared', '1');
     revalidatePath('/map');
     revalidatePath('/where-luck-has-been-found-in-canada');
-    revalidatePath('/lucky-map-of-canada');
   }
 
   return Response.redirect(redirectUrl, 303);

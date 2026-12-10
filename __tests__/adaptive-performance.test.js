@@ -915,7 +915,8 @@ describe('preservation guards', () => {
     // The governor never deletes an effect: only cadence and loading change.
     expect(adaptiveSource).not.toMatch(/prefers-reduced-motion[^\n]*remove/);
     expect(starfield).toContain('ctx.fillRect(star.x, star.y, star.r, star.r);');
-    expect(audio).toContain("src: ['/sounds/button-click.wav']");
+    expect(audio).toContain("const BUTTON_CLICK_URL = '/sounds/button-click.wav';");
+    expect(audio).toContain('src: [BUTTON_CLICK_URL]');
     expect(audio).toContain('releaseIdleAudio');
     // Speculative preload is policy-gated, while playback uses the ungated loader.
     expect(audio).toContain('allowSpeculativeAudio');

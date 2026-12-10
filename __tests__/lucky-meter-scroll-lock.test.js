@@ -148,11 +148,15 @@ describe('full-route scroll lock', () => {
       expect(note.style.visibility).toBe('hidden');
       expect(footer.style.visibility).toBe('hidden');
       expect(note).toHaveAttribute('aria-hidden', 'true');
+      expect(note.inert).toBe(true);
+      expect(footer.inert).toBe(true);
 
       restore();
       expect(note.style.visibility).toBe('');
       expect(footer.style.visibility).toBe('');
       expect(note).not.toHaveAttribute('aria-hidden');
+      expect(note.inert).not.toBe(true);
+      expect(footer.inert).not.toBe(true);
     } finally {
       note.remove();
       footer.remove();

@@ -12,6 +12,14 @@ import {
   whenPageSettled,
 } from '../app/lib/resource-readiness';
 import { HOMEPAGE_LIKELY_NEXT, experiencesForPath } from '../app/lib/resource-readiness-manifest';
+import { playButtonClick, preloadButtonClick } from '../app/lib/audio';
+
+// One delegated press path for every action control. Plain navigation links are
+// not included: the click belongs to buttons and button-styled actions, not to
+// ordinary text navigation. The selector is shared by the preparation and the
+// playback listener so both recognise the same controls.
+const PRESS_SELECTOR =
+  'button, [role="button"], a.gold-3d-btn, a.story-link, a.secondary-action-btn';
 
 /**
  * Maps a delegated link event to the experience that link leads to. Only
@@ -137,6 +145,39 @@ export default function ResourceReadiness() {
       document.removeEventListener('pointerover', handleHover);
       document.removeEventListener('focusin', handleStrongIntent);
       document.removeEventListener('pointerdown', handleStrongIntent);
+    };
+  }, []);
+
+  // The site's single press-sound path. The first pointer or key intent only
+  // prepares the recording, so the context can resume inside that activation;
+  // the capture-phase click then plays one click for an enabled action. Hover
+  // never reaches this listener, and a disabled control is ignored. Existing
+  // handlers that also call playButtonClick() collapse into its repeat window.
+  useEffect(() => {
+    let prepared = false;
+    const prepare = () => {
+      if (prepared) return;
+      prepared = true;
+      void preloadButtonClick();
+    };
+
+    const handlePress = (event) => {
+      if (event.button && event.button !== 0) return;
+      const target = event.target instanceof Element ? event.target.closest(PRESS_SELECTOR) : null;
+      if (!target) return;
+      if (target.matches(':disabled') || target.getAttribute('aria-disabled') === 'true') return;
+      if (target.hasAttribute('data-no-button-sound')) return;
+      void playButtonClick();
+    };
+
+    document.addEventListener('pointerdown', prepare, { passive: true, once: true });
+    document.addEventListener('keydown', prepare, { once: true });
+    document.addEventListener('click', handlePress, true);
+
+    return () => {
+      document.removeEventListener('pointerdown', prepare);
+      document.removeEventListener('keydown', prepare);
+      document.removeEventListener('click', handlePress, true);
     };
   }, []);
 
