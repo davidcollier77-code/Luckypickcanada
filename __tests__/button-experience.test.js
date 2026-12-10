@@ -47,7 +47,7 @@ describe('shared press response', () => {
     expect(globalsCss).toContain('transform: translateY(2px);');
     expect(globalsCss).toContain('transition-duration: 60ms;');
     expect(globalsCss).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.gold-3d-btn:active \{\s*transform: none;\s*scale: none;\s*filter: brightness\(0\.94\);\s*\}/,
+      /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.gold-3d-btn:active \{\s*transform: none;\s*scale: none !important;\s*filter: brightness\(0\.94\);\s*\}/,
     );
     expect(globalsCss).toContain('cursor: pointer;');
     expect(globalsCss).toContain('.gold-3d-btn:disabled,');

@@ -511,7 +511,7 @@ body {
   .gold-3d-btn:hover,
   .gold-3d-btn:focus-visible {
     transform: none;
-    scale: none;
+    scale: none !important;
   }
 
   /* Reduced motion keeps a static pressed state: no movement, but the surface
@@ -519,7 +519,7 @@ body {
      `scale` utilities must also stop changing the control's size. */
   .gold-3d-btn:active {
     transform: none;
-    scale: none;
+    scale: none !important;
     filter: brightness(0.94);
   }
 

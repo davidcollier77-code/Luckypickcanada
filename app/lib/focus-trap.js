@@ -97,6 +97,18 @@ export function activateFocusTrap({
   let addedContainerTabIndex = false;
 
   const focusFirst = () => {
+    // A user or a test can put focus on a control inside the dialog before the
+    // first frame. Respect that choice: only the initial opener (outside) or a
+    // non-control inside the dialog should move focus.
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      container.contains(active) &&
+      (active === container || active.matches(FOCUSABLE_SELECTOR))
+    ) {
+      return;
+    }
+
     const target = initialFocus ?? focusableIn(container)[0] ?? container;
     if (!(target instanceof HTMLElement)) return;
     if (target === container && !container.hasAttribute('tabindex')) {

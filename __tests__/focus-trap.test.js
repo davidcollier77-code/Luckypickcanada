@@ -171,6 +171,25 @@ describe('activateFocusTrap', () => {
     view.unmount();
   });
 
+  it('does not steal focus already inside the dialog before the first frame', () => {
+    const { opener, dialog, second } = buildDialog();
+    let frame = null;
+    globalThis.requestAnimationFrame = (callback) => {
+      frame = callback;
+      return 1;
+    };
+
+    opener.focus();
+    const deactivate = activateFocusTrap({ container: dialog });
+    restoreDeactivate = deactivate;
+
+    // The user selects a control before the scheduled initial-focus frame.
+    second.focus();
+    frame();
+
+    expect(document.activeElement).toBe(second);
+  });
+
   it('keeps focus inside a dialog with no focusable controls', () => {
     const { opener, dialog } = buildDialog({ withControls: false });
     opener.focus();
