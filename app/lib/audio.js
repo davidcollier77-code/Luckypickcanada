@@ -57,25 +57,130 @@ export function unlockAudioContext() {
   return audioUnlockPromise;
 }
 
+/*
+ * One recorded physical switch press for every action button. The recording is
+ * a real light switch, not a synthesised interface tone; its source and licence
+ * are recorded in public/sounds/button-click-audio-source.md.
+ *
+ * A press can reach this function twice in one interaction: once from the
+ * control's own handler and once from the shared delegated listener. The short
+ * repeat window collapses those reports into one sound, and stopping the single
+ * pooled instance before playback means rapid presses restart the click instead
+ * of stacking copies.
+ */
+const BUTTON_CLICK_URL = '/sounds/button-click.wav';
+const BUTTON_CLICK_VOLUME = 0.32;
+const BUTTON_CLICK_REPEAT_WINDOW_MS = 45;
+let buttonClickLoadPromise = null;
+let buttonClickPendingPlay = null;
+let lastButtonClickAt = -Infinity;
+
 /**
- * Plays the button-click sound in the browser, loading Howler on demand and
- * reusing the cached sound instance. Does nothing when called on the server.
+ * Loads and decodes the shared press recording once.
+ *
+ * @returns {Promise<import('howler').Howl | null>} The ready sound, or null when it cannot load.
+ */
+function loadButtonClick() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (audioCache.buttonClick?.state() === 'loaded') {
+    return Promise.resolve(audioCache.buttonClick);
+  }
+  if (buttonClickLoadPromise) return buttonClickLoadPromise;
+
+  buttonClickLoadPromise = import('howler')
+    .then(({ Howl }) => new Promise((resolve, reject) => {
+      const sound = new Howl({
+        src: [BUTTON_CLICK_URL],
+        volume: BUTTON_CLICK_VOLUME,
+        pool: 1,
+        preload: true,
+      });
+      sound.on('playerror', (_id, error) => {
+        // A blocked context or missing output device must never break the control.
+        console.warn('Button click playback failed:', error);
+      });
+      audioCache.buttonClick = sound;
+
+      if (sound.state() === 'loaded') {
+        resolve(sound);
+        return;
+      }
+
+      sound.once('load', () => resolve(sound));
+      sound.once('loaderror', (_id, error) => {
+        reject(new Error(`Button click failed to load: ${String(error)}`));
+      });
+    }))
+    .catch((error) => {
+      buttonClickLoadPromise = null;
+      audioCache.buttonClick = null;
+      console.warn('Button click unavailable', error);
+      return null;
+    });
+
+  return buttonClickLoadPromise;
+}
+
+/**
+ * Prepares the press recording from the first pointer or key intent, so the
+ * later click can start it inside the same user activation on a phone.
+ *
+ * @returns {Promise<unknown>} Resolves when the sound is ready or the load failed.
+ */
+export function preloadButtonClick() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  return loadButtonClick();
+}
+
+/**
+ * Plays the button-click sound from the current user activation, loading Howler
+ * on the first press and reusing the cached, single pooled sound afterwards.
+ * Does nothing when called on the server. Never rejects: a missing or blocked
+ * sound stays silent instead of breaking the control that was pressed.
  *
  * @returns {Promise<void>} Resolves after requesting playback, not when playback ends.
- * Rejects on import failure or a synchronous error during sound creation or playback.
  */
-export async function playButtonClick() {
-  if (typeof window === 'undefined') return;
+export function playButtonClick() {
+  if (typeof window === 'undefined') return Promise.resolve();
 
-  if (!audioCache.buttonClick) {
-    const { Howl } = await import('howler');
-    audioCache.buttonClick = new Howl({
-      src: ['/sounds/button-click.wav'],
-      volume: 0.5,
-    });
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (now - lastButtonClickAt < BUTTON_CLICK_REPEAT_WINDOW_MS) {
+    return Promise.resolve();
+  }
+  lastButtonClickAt = now;
+
+  // Resume the shared context before any await. The gesture that called this
+  // function is the one that unlocks it on a mobile browser.
+  void unlockAudioContext();
+
+  const sound = audioCache.buttonClick;
+  if (sound?.state() === 'loaded') {
+    try {
+      sound.stop();
+      sound.play();
+    } catch (error) {
+      console.warn('Button click playback failed', error);
+    }
+    return Promise.resolve();
   }
 
-  audioCache.buttonClick.play();
+  // A cold first press can take longer than the repeat window to decode. Share
+  // one pending play so several presses during that load start the click once.
+  if (!buttonClickPendingPlay) {
+    buttonClickPendingPlay = loadButtonClick()
+      .then((loaded) => {
+        buttonClickPendingPlay = null;
+        // An idle release may have unloaded the sound while this was waiting.
+        if (!loaded || audioCache.buttonClick !== loaded) return;
+        loaded.stop();
+        loaded.play();
+      })
+      .catch((error) => {
+        buttonClickPendingPlay = null;
+        console.warn('Button click playback failed', error);
+      });
+  }
+  return buttonClickPendingPlay;
 }
 
 /**
@@ -593,6 +698,9 @@ export function releaseIdleAudio() {
   revealSparkleLoadPromise = null;
   revealApplauseLoadPromise = null;
   crystalBallAudioLoadPromise = null;
+  buttonClickLoadPromise = null;
+  buttonClickPendingPlay = null;
+  lastButtonClickAt = -Infinity;
   applauseRequestedSessionId = null;
   applauseSoundId = null;
 

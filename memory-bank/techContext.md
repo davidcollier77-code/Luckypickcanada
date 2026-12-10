@@ -11,6 +11,29 @@
 - **Payments and email:** Stripe Checkout and Resend.
 - **Public-form protection:** Cloudflare Turnstile plus application validation, sanitization and rate limits.
 
+## Shared press feedback and button audio (Spec 287)
+
+- The gold `.gold-3d-btn:active` is the visual reference: 2 px down, flattened shadow and a 60 ms
+  transition. It keeps `transform` because the family's hover lift already uses it. Plain controls
+  compose the separate `translate: 0 2px` property, so a button that already uses `transform` for
+  centring (province markers, map cards) keeps its anchor. The generic rule excludes the gold, map
+  and marker families so each keeps its own machined shadow; reduced motion replaces movement with
+  a static darker filter and no transition.
+- `app/lib/audio.js` owns the single preloaded button-click Howl (`pool: 1`).
+  `playButtonClick()` stops the previous instance, cannot start twice inside 45 ms and resolves
+  without rejecting on a blocked or failed play. `components/ResourceReadiness.jsx` is the one
+  delegated capture-phase click listener and first-intent preloader; it ignores hover, disabled
+  controls and `data-no-button-sound`.
+- The recording is Mixkit “Light switch sound” (asset 2579), used under the Mixkit Sound Effects
+  Free License (commercial website use, no attribution, no standalone redistribution). The
+  committed WAV is a 0.153 s derivative; `public/sounds/button-click-audio-source.md` records the
+  source page, direct asset, licence and processing.
+- `app/lib/focus-trap.js` is the one modal contract: capture or accept the opener, focus the first
+  control or an explicit initial target, trap Tab and focusin, mark background siblings `inert`,
+  handle Escape and restore both focus and the previous inert state. Checkout, the map story form
+  and the collection binder use it; the binder also owns `role="dialog"`, `aria-modal` and a named
+  title.
+
 ## Graphics capability selection
 
 - `app/lib/graphics-capabilities.js` is the one capability layer. `resolveRenderQuality` keeps the
@@ -253,8 +276,8 @@
 - **Workbench suite isolation:** `tests/workbench/` with `playwright.workbench.config.ts`, run only by `pnpm run test:workbench`. It is outside the standard `testDir: './tests/visual'`, so the visual projects, shard planner, impact map, shard plan and scheduler contract do not collect it. `vitest.config.mts` excludes `tests/workbench/**` so Vitest does not collect the Playwright file.
 - **Workbench captures:** `os.tmpdir()/lucky-pick-workbench/<session>/`, outside the repository. 25 MiB per file, 128 MiB per session, 512 MiB total, 12-hour abandoned-session sweep, stable filenames (overwrite), removal at session end; a root inside the repository is refused.
 - **Visual QA:** The classifier determines whether browser checks apply; unknown or unclassified paths fail closed and keep Visual QA required. The Playwright tests and their three projects remain enabled.
-- **Visual spec selection:** the `changes` job computes one decision (`selection_mode`, `selected_specs`, `cinematic_required`) in `select-visual-specs.mjs --mode subset` and both downstream jobs consume it. `plan-playwright-shards.mjs --select` assigns only those specs and refuses a name it cannot discover; a shard with no spec reports `spec_count=0` and an empty filter, and its install, build and browser steps are skipped. Every fallback — unreadable file list, selector error, unknown mode, unmapped path, unreachable spec, empty change set — selects all 18 specs and requires the cinematic suite.
-- **Impact map:** `tests/visual/impact-map.json` keeps three `always_run` specs and maps shared modules (`app/lib/adaptive-performance.js`, `app/lib/use-adaptive-plan.js`, `app/lib/resource-readiness.js`, `app/lib/audio.js`, `app/lib/graphics/**`, `middleware.ts`), global styling, layout, theme and public-asset paths to the full suite. A path no rule reaches fails closed, so an incomplete map costs time, never coverage.
+- **Visual spec selection:** the `changes` job computes one decision (`selection_mode`, `selected_specs`, `cinematic_required`) in `select-visual-specs.mjs --mode subset` and both downstream jobs consume it. `plan-playwright-shards.mjs --select` assigns only those specs and refuses a name it cannot discover; a shard with no spec reports `spec_count=0` and an empty filter, and its install, build and browser steps are skipped. Every fallback — unreadable file list, selector error, unknown mode, unmapped path, unreachable spec, empty change set — selects all 22 specs and requires the cinematic suite.
+- **Impact map:** `tests/visual/impact-map.json` keeps three `always_run` specs and maps shared modules (`app/lib/adaptive-performance.js`, `app/lib/use-adaptive-plan.js`, `app/lib/resource-readiness.js`, `app/lib/audio.js`, `app/lib/graphics/**`, `middleware.ts`), global styling, layout, theme and public-asset paths to the full suite. The Spec 287 `button-experience.spec.ts` is mapped to Crystal Ball, Lucky Meter, map, gold-CTA and dialog/shared-press paths. A path no rule reaches fails closed, so an incomplete map costs time, never coverage.
 - **Cinematic applicability:** `visual-cinematic` runs only when the selection requires `lucky-meter-daily-resonance.spec.ts`. `compute-applicability.sh` derives `visual_cinematic_required` from the trusted base copy of the selector and reports `unknown` when a pull request changes the impact map, the selector or the planner. The verification auditor accepts a missing or skipped cinematic run only on a positive `false`, renders it `SKIPPED — NOT APPLICABLE`, keeps failures blocking, and keeps a required-but-missing run a blocking `NOT RUN`.
 - **Visual trigger exemptions:** a root-level `*.sh` path (no `/`) is non-rendering; `scripts/**`, including `scripts/*.sh`, stays fail-closed, and `review_pr_changes.py` mirrors the same rule for its advisory suggestion.
 

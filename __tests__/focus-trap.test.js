@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { activateFocusTrap } from '../app/lib/focus-trap';
+
+function buildDialog({ withControls = true } = {}) {
+  document.body.innerHTML = `
+    <button id="opener" type="button">Open</button>
+    <div id="background"><button id="background-button" type="button">Background</button></div>
+    <div id="dialog" role="dialog" aria-modal="true" aria-label="Test dialog">
+      ${withControls
+        ? '<button id="first" type="button">First</button><button id="second" type="button">Second</button><button id="last" type="button">Last</button>'
+        : '<p>No controls</p>'}
+    </div>
+  `;
+
+  return {
+    opener: document.getElementById('opener'),
+    background: document.getElementById('background'),
+    backgroundButton: document.getElementById('background-button'),
+    dialog: document.getElementById('dialog'),
+    first: document.getElementById('first'),
+    second: document.getElementById('second'),
+    last: document.getElementById('last'),
+  };
+}
+
+describe('activateFocusTrap', () => {
+  let originalRaf;
+  let originalCancel;
+  let restoreDeactivate = null;
+
+  beforeEach(() => {
+    // jsdom has no layout, so every element reports no client rects. The trap's
+    // visibility filter needs a visible result for this behavioural test.
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue({ length: 1 });
+    originalRaf = globalThis.requestAnimationFrame;
+    originalCancel = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = (callback) => {
+      callback();
+      return 1;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+  });
+
+  afterEach(() => {
+    restoreDeactivate?.();
+    restoreDeactivate = null;
+    globalThis.requestAnimationFrame = originalRaf;
+    globalThis.cancelAnimationFrame = originalCancel;
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it('focuses the first control, cycles Tab, and marks the background inert', () => {
+    const { opener, background, dialog, first, last } = buildDialog();
+    opener.focus();
+
+    restoreDeactivate = activateFocusTrap({ container: dialog });
+
+    expect(document.activeElement).toBe(first);
+    expect(background.inert).toBe(true);
+
+    last.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(first);
+
+    first.focus();
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }),
+    );
+    expect(document.activeElement).toBe(last);
+  });
+
+  it('redirects focus that tries to leave the dialog', () => {
+    const { opener, dialog, first } = buildDialog();
+    opener.focus();
+    restoreDeactivate = activateFocusTrap({ container: dialog });
+
+    // Programmatic focus on inert content is refused by browsers; the focusin
+    // guard is the fallback for anything that still receives it.
+    opener.focus();
+    opener.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+    expect(document.activeElement).toBe(first);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it('calls the Escape handler and restores the opener and inert state', () => {
+    const { opener, background, dialog } = buildDialog();
+    const onEscape = vi.fn();
+    opener.focus();
+
+    const deactivate = activateFocusTrap({ container: dialog, onEscape });
+    restoreDeactivate = deactivate;
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(onEscape).toHaveBeenCalledTimes(1);
+
+    deactivate();
+    restoreDeactivate = null;
+
+    expect(background.inert).not.toBe(true);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('uses the explicit opener captured before autoFocus moves focus', () => {
+    const { opener, dialog, first } = buildDialog();
+    first.focus(); // Simulates an autoFocus that already moved focus.
+
+    const deactivate = activateFocusTrap({
+      container: dialog,
+      returnFocusElement: opener,
+    });
+    restoreDeactivate = deactivate;
+
+    expect(document.activeElement).toBe(first);
+    deactivate();
+    restoreDeactivate = null;
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('keeps focus inside a dialog with no focusable controls', () => {
+    const { opener, dialog } = buildDialog({ withControls: false });
+    opener.focus();
+
+    const deactivate = activateFocusTrap({ container: dialog });
+    restoreDeactivate = deactivate;
+
+    expect(dialog).toHaveAttribute('tabindex', '-1');
+    expect(document.activeElement).toBe(dialog);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(dialog);
+
+    deactivate();
+    restoreDeactivate = null;
+    expect(dialog).not.toHaveAttribute('tabindex');
+  });
+});

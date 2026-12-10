@@ -32,7 +32,6 @@ export async function POST(request) {
     try {
       revalidatePath('/map');
       revalidatePath('/where-luck-has-been-found-in-canada');
-      revalidatePath('/lucky-map-of-canada');
     } catch (e) {
       // ignore
     }

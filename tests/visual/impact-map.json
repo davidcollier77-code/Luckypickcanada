@@ -14,6 +14,7 @@
         "components/CrystalBall*"
       ],
       "specs": [
+        "button-experience.spec.ts",
         "crystal-ball.spec.ts",
         "crystal-ball-interactions.spec.ts",
         "crystal-ball-greeting.spec.ts",
@@ -31,6 +32,7 @@
         "components/cosmic-event-engine.js"
       ],
       "specs": [
+        "button-experience.spec.ts",
         "crystal-ball-daily-limit.spec.ts",
         "lucky-meter-a17-render-quality.spec.ts",
         "lucky-meter-arrival-entry.spec.ts",
@@ -69,11 +71,27 @@
         "components/lucky-map/**",
         "components/LuckyMap*"
       ],
-      "specs": ["map-marker-interaction.spec.ts", "lucky-stories-pagination.spec.ts"]
+      "specs": ["button-experience.spec.ts", "map-marker-interaction.spec.ts", "lucky-stories-pagination.spec.ts"]
     },
     {
       "match": ["components/gold-cta*", "components/GoldCta*", "components/SitewideGoldCta*"],
-      "specs": ["gold-cta.spec.ts", "sitewide-gold-cta.spec.ts"]
+      "specs": ["button-experience.spec.ts", "gold-cta.spec.ts", "sitewide-gold-cta.spec.ts"]
+    },
+    {
+      "match": [
+        "app/checkout-modal.jsx",
+        "app/collection-binder.js",
+        "app/lib/focus-trap.js",
+        "components/ResourceReadiness.jsx",
+        "app/homepage/**",
+        "public/sounds/**"
+      ],
+      "specs": [
+        "button-experience.spec.ts",
+        "homepage.spec.ts",
+        "lucky-reveal-selection.spec.ts",
+        "mobile-accessibility.spec.ts"
+      ]
     },
     {
       "match": ["components/Turnstile*", "app/**/turnstile*"],

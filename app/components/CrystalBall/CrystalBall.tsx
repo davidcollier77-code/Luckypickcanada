@@ -201,8 +201,6 @@ export interface CrystalBallProps {
   fortuneUsed?: boolean;
   followUpUsed?: boolean;
   backHref?: string;
-  luckMeterHref?: string;
-  communityMapHref?: string;
   previewActive?: boolean;
   previewDateKey?: string | null;
   previewNow?: Date | null;
@@ -216,8 +214,6 @@ export default function CrystalBall({
   fortuneUsed = false,
   followUpUsed = false,
   backHref = '/',
-  luckMeterHref = '/lucky-meter',
-  communityMapHref = '/map',
   previewActive = false,
   previewDateKey = null,
   previewNow = null,
@@ -245,6 +241,7 @@ export default function CrystalBall({
   );
   const [followUpError, setFollowUpError] = useState<string | null>(null);
   const [followUpPanelOpen, setFollowUpPanelOpen] = useState(false);
+  const [shareStatus, setShareStatus] = useState('');
   const [answerRevealedCount, setAnswerRevealedCount] = useState<number>(
     initialFollowUp?.answer ? Array.from(initialFollowUp.answer).length : 0,
   );
@@ -642,6 +639,45 @@ export default function CrystalBall({
           ? 'Guiding the Leaf…'
           : 'Revealing Fortune…';
 
+  /**
+   * Shares the Crystal Ball page with the browser's native panel, then falls
+   * back to the clipboard and a visible prompt. This is the same Web Share
+   * approach the Community Map story share already uses; no second sharing
+   * system or dependency is introduced.
+   */
+  async function handleCrystalBallShare() {
+    playButtonClick();
+    setShareStatus('');
+
+    const url = typeof window === 'undefined' ? '' : window.location.href;
+    const shareData = {
+      title: 'The Crystal Ball — Lucky Pick Canada',
+      text: 'Ask the Crystal Ball for a playful Canadian fortune.',
+      url,
+    };
+
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share(shareData);
+        setShareStatus('Share panel opened.');
+        return;
+      }
+
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setShareStatus('Crystal Ball link copied.');
+        return;
+      }
+
+      window.prompt('Copy the Crystal Ball link:', url);
+      setShareStatus('Copy the link to share it.');
+    } catch (error) {
+      if (error?.name !== 'AbortError') {
+        setShareStatus('Unable to open sharing. Copy the page link from your browser.');
+      }
+    }
+  }
+
   return (
     <div className={styles.page} data-motion-phase={motionPhase ?? 'idle'}>
       {leafFlight && (
@@ -669,6 +705,58 @@ export default function CrystalBall({
         </div>
       )}
       <div className={styles.container}>
+        {/* Share and Home are one compact pair. Both use the shared gold CTA and
+            the Lucky Meter Home scale, so they stay small at every width. */}
+        <div className={styles.topActions}>
+          <button
+            type="button"
+            onClick={handleCrystalBallShare}
+            className="gold-3d-btn lucky-home-btn rounded-full font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+            aria-label="Share the Crystal Ball"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-4 w-4 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <path d="M8.6 10.7 15.4 6.3M8.6 13.3l6.8 4.4" />
+            </svg>
+            <span>Share</span>
+          </button>
+          <IntentPrefetchLink
+            href={backHref}
+            className="gold-3d-btn lucky-home-btn rounded-full font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+            aria-label="Return to Home"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-4 w-4 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 10.6 12 3l9 7.6" />
+              <path d="M5.6 9.6V21h12.8V9.6" />
+            </svg>
+            <span>Home</span>
+          </IntentPrefetchLink>
+        </div>
+        {shareStatus ? (
+          <p className={styles.shareStatus} role="status">
+            {shareStatus}
+          </p>
+        ) : null}
         <header className={styles.header}>
           <div className={styles.greeting} data-testid="crystal-ball-greeting">
             <span className="sr-only">{greeting || '\u00A0'}</span>
@@ -989,17 +1077,6 @@ export default function CrystalBall({
           )}
         </section>
 
-        <nav className={styles.nav} aria-label="Crystal Ball navigation">
-          <IntentPrefetchLink href={backHref} className={styles.navButton}>
-            Back to Home
-          </IntentPrefetchLink>
-          <IntentPrefetchLink href={luckMeterHref} className={styles.navButton}>
-            Luck Generator
-          </IntentPrefetchLink>
-          <IntentPrefetchLink href={communityMapHref} className={styles.navButton}>
-            Community Map
-          </IntentPrefetchLink>
-        </nav>
       </div>
     </div>
   );
