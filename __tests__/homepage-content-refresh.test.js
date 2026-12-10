@@ -50,7 +50,7 @@ const STORIES_CARD_COPY =
 
 const MAP_INTRO_PARAGRAPHS = [
   'Luck means something different to everyone. It might be a funny coincidence, an unexpected helping hand, a life-changing moment, a second chance, or simply being lucky to be here. Every story, big or small, has a place in our community.',
-  'The starter stories are here to give the map something to explore. As people across Canada share their own lucky moments, their stories will join the collection too.',
+  'The starter stories are imagined examples to give the map something to explore. As people across Canada share their own lucky moments, their stories will join the collection too.',
 ];
 
 describe('Homepage section wording', () => {

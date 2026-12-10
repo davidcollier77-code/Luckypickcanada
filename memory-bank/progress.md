@@ -4,7 +4,7 @@ This file records durable project milestones and decisions, not a chronological 
 
 ## 2026-12-09 — Community Map starter stories read naturally (Spec 286)
 
-- Reworked the twenty starter entries with ordinary invented Canadian full names and distinct first-person accounts. Individual cards and recent activity show names without provenance badges; one quiet map-introduction sentence explains that these are starter stories as the community grows.
+- Reworked the twenty starter entries with ordinary invented Canadian full names and distinct first-person accounts. Individual cards and recent activity show names without provenance badges; one quiet map-introduction sentence explains that these are imagined starter examples as the community grows.
 - The live Neon collection remains 21 rows. Record 5 (David) is unchanged; all original IDs, location strings, creation timestamps and approval values are preserved.
 - The public mapper exposes full display names only for the fixed starter IDs. Future visitor submissions remain first-name-only. Starter share metadata identifies the content as starter material; creator-note and visitor sharing remain separate.
 - The source, unit/browser guards and Spec Kit artifacts are included in Spec 286. Node 26/pnpm-dependent checks and applicable PR CI evidence remain for the exact current PR head.

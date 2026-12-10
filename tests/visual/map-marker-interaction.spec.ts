@@ -136,7 +136,7 @@ async function openPopulatedMap(page: Page) {
   await expect(page.locator('.map-statistics')).toContainText('Stories on the map (All-time)');
   await expect(page.locator('.map-statistics')).toContainText('21');
   await expect(page.getByText('Sarah MacLeod', { exact: true })).toBeVisible();
-  await expect(page.locator('.map-community-intro')).toContainText('The starter stories are here to give the map something to explore.');
+  await expect(page.locator('.map-community-intro')).toContainText('The starter stories are imagined examples to give the map something to explore.');
   await expect(page.locator('.map-community-intro')).not.toContainText(/fictional|vignette/i);
   await expect(page.locator('.map-story-card')).not.toContainText(/fictional|vignette|visitor submission/i);
   await expect(page.locator('.map-statistics')).not.toContainText('Provinces with lucky moments');

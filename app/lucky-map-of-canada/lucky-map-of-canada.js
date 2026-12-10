@@ -592,7 +592,7 @@ export default function LuckyMapOfCanada({ mapData }) {
           </h1>
           <div className="map-community-intro">
             <p>Luck means something different to everyone. It might be a funny coincidence, an unexpected helping hand, a life-changing moment, a second chance, or simply being lucky to be here. Every story, big or small, has a place in our community.</p>
-            <p>The starter stories are here to give the map something to explore. As people across Canada share their own lucky moments, their stories will join the collection too.</p>
+            <p>The starter stories are imagined examples to give the map something to explore. As people across Canada share their own lucky moments, their stories will join the collection too.</p>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginTop: '1.35rem' }}>
             <a href="#lucky-story-map" className="story-link gold-3d-btn" style={{ textDecoration: 'none', fontWeight: 900, padding: '0.85rem 1.4rem', borderRadius: 999 }}>

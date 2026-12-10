@@ -7,7 +7,7 @@
 
 ## Current task
 
-Polish the Community Map's 20 starter stories so the collection reads naturally: ordinary invented Canadian full names, distinct first-person accounts, no per-entry fiction/visitor badges, and one low-key explanation in the map introduction that the first entries are starter stories while the community grows.
+Polish the Community Map's 20 starter stories so the collection reads naturally: ordinary invented Canadian full names, distinct first-person accounts, no per-entry fiction/visitor badges, and one low-key explanation in the map introduction that the first entries are imagined starter stories while the community grows.
 
 ## Implemented
 
