@@ -233,7 +233,7 @@ test.describe('Site-wide gold CTA', () => {
   test('Crystal Ball primary CTAs adopt the shared gold', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
     await page.goto('/crystal-ball', { waitUntil: 'domcontentloaded', timeout: 60_000 });
-    const seek = page.locator('button.gold-3d-btn').first();
+    const seek = page.locator('button.gold-3d-btn', { hasText: 'Generate My Fortune' }).first();
     await expect(seek).toBeVisible({ timeout: 30_000 });
     await expect(seek.locator('.gold-cta-emoji')).toHaveText('🔮');
     await expect(seek).toHaveCSS('background-image', GOLD_RAMP);
