@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { activateFocusTrap } from '../app/lib/focus-trap';
+import { activateFocusTrap, useFocusTrap } from '../app/lib/focus-trap';
 
 function buildDialog({ withControls = true } = {}) {
   document.body.innerHTML = `
@@ -120,6 +122,55 @@ describe('activateFocusTrap', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('restores an opener that a trigger stores in a ref after the first render', () => {
+    function RefOpenerDialog() {
+      const [open, setOpen] = React.useState(false);
+      const openerRef = React.useRef(null);
+      const dialogRef = React.useRef(null);
+      const closeRef = React.useRef(null);
+
+      useFocusTrap({
+        active: open,
+        containerRef: dialogRef,
+        initialFocusRef: closeRef,
+        returnFocusRef: openerRef,
+      });
+
+      return React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(
+          'button',
+          { ref: openerRef, type: 'button', onClick: () => setOpen(true) },
+          'Open binder',
+        ),
+        open
+          ? React.createElement(
+              'div',
+              { ref: dialogRef, role: 'dialog', 'aria-label': 'Binder' },
+              React.createElement(
+                'button',
+                { ref: closeRef, type: 'button', onClick: () => setOpen(false) },
+                'Close binder',
+              ),
+            )
+          : null,
+      );
+    }
+
+    const view = render(React.createElement(RefOpenerDialog));
+    const opener = screen.getByRole('button', { name: 'Open binder' });
+    opener.focus();
+    fireEvent.click(opener);
+
+    const close = screen.getByRole('button', { name: 'Close binder' });
+    expect(document.activeElement).toBe(close);
+
+    fireEvent.click(close);
+    expect(document.activeElement).toBe(opener);
+    view.unmount();
+  });
+
   it('keeps focus inside a dialog with no focusable controls', () => {
     const { opener, dialog } = buildDialog({ withControls: false });
     opener.focus();
@@ -131,6 +182,11 @@ describe('activateFocusTrap', () => {
     expect(document.activeElement).toBe(dialog);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(dialog);
+
+    // A programmatic focus escape must recover even when the dialog has no
+    // focusable controls; focusFirst supplies the temporary tabindex.
+    document.body.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     expect(document.activeElement).toBe(dialog);
 
     deactivate();

@@ -26,6 +26,7 @@ const crystalCss = readSource('app/components/CrystalBall/CrystalBall.module.css
 const mapSource = readSource('app/lucky-map-of-canada/lucky-map-of-canada.js');
 const layoutSource = readSource('app/layout.js');
 const checkoutSource = readSource('app/checkout-modal.jsx');
+const homeSource = readSource('app/homepage/HomePage.js');
 const binderSource = readSource('app/collection-binder.js');
 const scrollSource = readSource('app/lib/lucky-meter/experience-scroll.js');
 const focusTrapSource = readSource('app/lib/focus-trap.js');
@@ -45,7 +46,9 @@ describe('shared press response', () => {
     expect(globalsCss).toContain('.gold-3d-btn:active {');
     expect(globalsCss).toContain('transform: translateY(2px);');
     expect(globalsCss).toContain('transition-duration: 60ms;');
-    expect(globalsCss).toContain('.gold-3d-btn:active {\n    transform: none;\n    filter: brightness(0.94);\n  }');
+    expect(globalsCss).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.gold-3d-btn:active \{\s*transform: none;\s*scale: none;\s*filter: brightness\(0\.94\);\s*\}/,
+    );
     expect(globalsCss).toContain('cursor: pointer;');
     expect(globalsCss).toContain('.gold-3d-btn:disabled,');
   });
@@ -54,7 +57,7 @@ describe('shared press response', () => {
     expect(mapCss).toContain('.story-link:active, button#lucky-story-submit:active');
     expect(mapCss).toContain('transform: translateY(2px);');
     expect(mapCss).toContain('transition-duration: 60ms;');
-    expect(mapCss).toContain('.province-marker:active { transform: translate(-50%, calc(-50% + 2px));');
+    expect(mapCss).toMatch(/\.province-marker:active \{[^}]*transform: translate\(-50%, calc\(-50% \+ 2px\)\);[^}]*transition-duration: 60ms;/);
     expect(mapCss).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.province-marker:active \{ transform: translate\(-50%, -50%\) !important;/);
   });
 
@@ -157,7 +160,10 @@ describe('dialog and filter accessibility', () => {
   it('contains focus in the checkout and restores its opener', () => {
     expect(checkoutSource).toContain("import { useFocusTrap } from './lib/focus-trap';");
     expect(checkoutSource).toContain('ref={dialogRef}');
+    expect(checkoutSource).toContain('openerElement = null');
     expect(checkoutSource).toContain('returnFocusElement: openerElement');
+    expect(homeSource).toContain('setCheckoutOpener(event?.currentTarget ?? null)');
+    expect(homeSource).toContain('openerElement={checkoutOpener}');
     expect(checkoutSource).toContain('aria-label="Close checkout options"');
     expect(checkoutSource).not.toContain('aria-label="Close checkout options" autoFocus');
     expect(globalsCss).toContain('.checkout-modal-close {');
@@ -167,7 +173,7 @@ describe('dialog and filter accessibility', () => {
   it('contains focus in the map form and exposes the filters', () => {
     expect(mapSource).toContain("import { useFocusTrap } from '../lib/focus-trap';");
     expect(mapSource).toContain('ref={storyFormDialogRef}');
-    expect(mapSource).toContain('returnFocusElement: storyFormOpenerRef.current');
+    expect(mapSource).toContain('returnFocusRef: storyFormOpenerRef');
     expect(mapSource).toContain("aria-pressed={timeframeFilter === 'all-time'}");
     expect(mapSource).toContain("aria-pressed={timeframeFilter === '24h'}");
   });
@@ -178,7 +184,7 @@ describe('dialog and filter accessibility', () => {
     expect(binderSource).toContain('aria-labelledby="collection-binder-title"');
     expect(binderSource).toContain('id="collection-binder-title"');
     expect(binderSource).toContain('initialFocusRef: closeRef');
-    expect(binderSource).toContain('returnFocusElement: openerRef.current');
+    expect(binderSource).toContain('returnFocusRef: openerRef');
   });
 
   it('provides the shared containment, inert and restore contract', () => {

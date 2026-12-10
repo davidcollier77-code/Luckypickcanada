@@ -129,7 +129,7 @@ export default function LuckyMapOfCanada({ mapData }) {
   useFocusTrap({
     active: isStoryFormOpen,
     containerRef: storyFormDialogRef,
-    returnFocusElement: storyFormOpenerRef.current,
+    returnFocusRef: storyFormOpenerRef,
     onEscape: () => setIsStoryFormOpen(false),
   });
 

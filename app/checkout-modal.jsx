@@ -41,21 +41,18 @@ const DELIVERY_OPTIONS = [
   },
 ];
 
-export default function CheckoutModal({ type, onClose }) {
+export default function CheckoutModal({ type, onClose, openerElement = null }) {
   const [luckyPickGame, setLuckyPickGame] = useState('6');
   const [deliveryType, setDeliveryType] = useState('lucky_pick');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const dialogRef = useRef(null);
-  // Capture the control that opened the dialog before its entrance effect can
-  // move the active element.
-  const [openerElement] = useState(() =>
-    typeof document === 'undefined' ? null : document.activeElement,
-  );
   const copy = COPY[type];
 
   // The dialog owns the keyboard while it is open: focus starts on the close
   // control, Tab cannot reach the page behind it, Escape closes it, and the
-  // control that opened it receives focus again on close.
+  // control that opened it receives focus again on close. The homepage passes
+  // that control from the click, before the lazy modal mounts and before Tab
+  // can move focus.
   useFocusTrap({
     active: Boolean(copy),
     containerRef: dialogRef,

@@ -91,6 +91,7 @@ async function readPressedStyle(locator: ReturnType<Page['locator']>) {
     return {
       transform: style.transform,
       translate: style.translate,
+      scale: style.scale,
       boxShadow: style.boxShadow,
       filter: style.filter,
       cursor: style.cursor,
@@ -186,6 +187,8 @@ test.describe('press response', () => {
     const pressed = await readPressedStyle(gold);
     await page.mouse.up();
     expect(pressed.transform).toBe(rest.transform);
+    expect(pressed.scale).toBe(rest.scale);
+    expect(['none', '1']).toContain(pressed.scale);
     expect(pressed.filter).not.toBe(rest.filter);
   });
 });
@@ -344,6 +347,19 @@ test.describe('dialog containment', () => {
     const lastDay = page.getByRole('button', { name: 'Last 24 Hours' });
     await expect(allTime).toHaveAttribute('aria-pressed', 'true');
     await expect(lastDay).toHaveAttribute('aria-pressed', 'false');
+
+    // Province markers must use the same 60 ms press response as the other
+    // families, while keeping their centring transform.
+    const marker = page.locator('.province-marker').first();
+    const markerBox = (await marker.isVisible().catch(() => false)) ? await marker.boundingBox() : null;
+    if (markerBox) {
+      await page.mouse.move(markerBox.x + markerBox.width / 2, markerBox.y + markerBox.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(50);
+      const markerDuration = await marker.evaluate((element) => getComputedStyle(element).transitionDuration);
+      await page.mouse.up();
+      expect(markerDuration.split(',')[0].trim()).toBe('0.06s');
+    }
 
     // The map is a heavy client route; a fast mobile tap can arrive before its
     // handlers attach. A repeated idempotent tap is safe.

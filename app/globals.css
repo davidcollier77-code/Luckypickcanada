@@ -511,12 +511,15 @@ body {
   .gold-3d-btn:hover,
   .gold-3d-btn:focus-visible {
     transform: none;
+    scale: none;
   }
 
   /* Reduced motion keeps a static pressed state: no movement, but the surface
-     still darkens and its shadow still flattens. */
+     still darkens and its shadow still flattens. Tailwind's independent
+     `scale` utilities must also stop changing the control's size. */
   .gold-3d-btn:active {
     transform: none;
+    scale: none;
     filter: brightness(0.94);
   }
 

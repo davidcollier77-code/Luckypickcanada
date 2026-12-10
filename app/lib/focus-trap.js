@@ -150,7 +150,13 @@ export function activateFocusTrap({
   const handleFocusIn = (event) => {
     if (container.contains(event.target)) return;
     const focusables = focusableIn(container);
-    (focusables[0] ?? container).focus?.({ preventScroll: true });
+    if (focusables.length > 0) {
+      focusables[0].focus({ preventScroll: true });
+      return;
+    }
+    // Match the Tab/no-focusables path: focusFirst adds a temporary tabindex
+    // when the container itself must receive focus.
+    focusFirst();
   };
 
   document.addEventListener('keydown', handleKeyDown, true);
@@ -180,6 +186,7 @@ export function activateFocusTrap({
  * @param {boolean} options.active Whether the dialog is open.
  * @param {{ current: HTMLElement | null }} options.containerRef Dialog ref.
  * @param {{ current: HTMLElement | null }} [options.initialFocusRef] First-focus ref.
+ * @param {{ current: HTMLElement | null }} [options.returnFocusRef] Opener ref, read at activation.
  * @param {HTMLElement | null} [options.returnFocusElement] Explicit opener.
  * @param {() => void} [options.onEscape] Escape handler.
  */
@@ -187,6 +194,7 @@ export function useFocusTrap({
   active,
   containerRef,
   initialFocusRef,
+  returnFocusRef = null,
   returnFocusElement = null,
   onEscape,
 }) {
@@ -209,8 +217,11 @@ export function useFocusTrap({
     return activateFocusTrap({
       container,
       initialFocus: initialFocusTargetRef.current?.current ?? null,
-      returnFocusElement,
+      // Read the opener now, not during the render that called the hook. A
+      // trigger stores its element in a ref during the click, and that mutation
+      // does not cause a render, so the activation effect must read `.current`.
+      returnFocusElement: returnFocusRef?.current ?? returnFocusElement,
       onEscape: () => escapeRef.current?.(),
     });
-  }, [active, containerRef, returnFocusElement]);
+  }, [active, containerRef, returnFocusRef, returnFocusElement]);
 }

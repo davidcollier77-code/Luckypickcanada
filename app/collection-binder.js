@@ -21,7 +21,7 @@ export default function CollectionBinder() {
     active: isOpen,
     containerRef: dialogRef,
     initialFocusRef: closeRef,
-    returnFocusElement: openerRef.current,
+    returnFocusRef: openerRef,
     onEscape: () => setIsOpen(false),
   });
 

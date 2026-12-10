@@ -77,6 +77,7 @@ async function fetchVerifiedSession(sessionId, attempt = 0) {
  */
 export default function HomePage({ slots }) {
   const [checkoutType, setCheckoutType] = useState(null);
+  const [checkoutOpener, setCheckoutOpener] = useState(null);
   const [luckyReveal, setLuckyReveal] = useState(null);
   const [suggested, setSuggested] = useState(false);
   // The Luck Generator press is acknowledged immediately, while the route's
@@ -446,13 +447,15 @@ export default function HomePage({ slots }) {
    * Opens the single Lucky Reveal selection popup, where the customer chooses
    * 6 Pick or 7 Pick and then the Personal or Gift delivery option.
    */
-  function openLuckyRevealCheckout() {
-    // Keep the opener focused while the modal mounts so its focus trap can
-    // restore this exact control when the checkout closes.
+  function openLuckyRevealCheckout(event) {
+    // Capture the trigger during the click. The lazy modal can mount after Tab
+    // has moved focus, so reading document.activeElement at mount is unsafe.
+    setCheckoutOpener(event?.currentTarget ?? null);
     setCheckoutType('lucky_reveal');
   }
 
-  function openTipJar() {
+  function openTipJar(event) {
+    setCheckoutOpener(event?.currentTarget ?? null);
     setCheckoutType('tip');
   }
 
@@ -584,7 +587,7 @@ export default function HomePage({ slots }) {
             <p className="text-[14px] sm:text-[15px] text-white/80 leading-relaxed mb-5">One reveal, and you choose how it reaches you. Pick 6 Pick or 7 Pick for your numbers, lucky color, and lucky day — then keep it for yourself on the website, or send the very same reveal to someone by email.</p>
             <div className="homepage-choice-row"><span>6 Pick</span><span>7 Pick</span><span>Personal Reveal</span><span>Gift Reveal</span></div>
             <p className="homepage-offer-note">Personal Reveal · CAD $1.00 — no email delivery. Gift Reveal · CAD $1.99 — same reveal, email delivery included.</p>
-            <button type="button" className="gold-3d-btn relative group inline-flex items-center justify-center px-6 py-3 rounded-full bg-linear-to-b from-yellow-400 to-amber-600 text-slate-900 font-bold transition-all duration-300 shadow-[0_4px_10px_rgba(0,0,0,0.3),inset_0_2px_2px_rgba(255,255,255,0.5)] hover:shadow-[0_6px_20px_rgba(251,191,36,0.6),inset_0_2px_2px_rgba(255,255,255,0.6)] hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" onClick={() => { playButtonClick(); openLuckyRevealCheckout(); }}><span className="gold-cta-emoji" aria-hidden="true">🎁</span>Choose Your Reveal</button>
+            <button type="button" className="gold-3d-btn relative group inline-flex items-center justify-center px-6 py-3 rounded-full bg-linear-to-b from-yellow-400 to-amber-600 text-slate-900 font-bold transition-all duration-300 shadow-[0_4px_10px_rgba(0,0,0,0.3),inset_0_2px_2px_rgba(255,255,255,0.5)] hover:shadow-[0_6px_20px_rgba(251,191,36,0.6),inset_0_2px_2px_rgba(255,255,255,0.6)] hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" onClick={(event) => { playButtonClick(); openLuckyRevealCheckout(event); }}><span className="gold-cta-emoji" aria-hidden="true">🎁</span>Choose Your Reveal</button>
           </article>
         </div>
       </section>
@@ -606,7 +609,7 @@ export default function HomePage({ slots }) {
               <p>Whether it's a tip, a donation, or a suggestion, it's sincerely appreciated. Thank you for being part of the journey!</p>
             </div>
             <p className="homepage-offer-note">Tip jar · Choose your amount</p>
-            <div className="inline-block"><button type="button" className="gold-3d-btn gold-btn-glow relative overflow-hidden group inline-flex items-center justify-center px-6 py-3 rounded-full bg-linear-to-b from-yellow-400 to-amber-600 text-slate-900 font-bold transition-all duration-300 shadow-[0_4px_10px_rgba(0,0,0,0.3),inset_0_2px_2px_rgba(255,255,255,0.5)] hover:shadow-[0_6px_20px_rgba(251,191,36,0.6),inset_0_2px_2px_rgba(255,255,255,0.6)] hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" onClick={() => { playButtonClick(); openTipJar(); }}><span className="gold-cta-emoji" aria-hidden="true">❤️</span>Open the tip jar<span className="gold-shimmer absolute inset-0 block w-full h-full bg-linear-to-r from-transparent via-white/30 to-transparent -translate-x-full group-hover:animate-none animate-shimmer pointer-events-none" aria-hidden="true"></span></button></div>
+            <div className="inline-block"><button type="button" className="gold-3d-btn gold-btn-glow relative overflow-hidden group inline-flex items-center justify-center px-6 py-3 rounded-full bg-linear-to-b from-yellow-400 to-amber-600 text-slate-900 font-bold transition-all duration-300 shadow-[0_4px_10px_rgba(0,0,0,0.3),inset_0_2px_2px_rgba(255,255,255,0.5)] hover:shadow-[0_6px_20px_rgba(251,191,36,0.6),inset_0_2px_2px_rgba(255,255,255,0.6)] hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" onClick={(event) => { playButtonClick(); openTipJar(event); }}><span className="gold-cta-emoji" aria-hidden="true">❤️</span>Open the tip jar<span className="gold-shimmer absolute inset-0 block w-full h-full bg-linear-to-r from-transparent via-white/30 to-transparent -translate-x-full group-hover:animate-none animate-shimmer pointer-events-none" aria-hidden="true"></span></button></div>
           </article>
         </div>
       </section>
@@ -652,7 +655,16 @@ export default function HomePage({ slots }) {
       {slots?.aboutTeaser ?? <div aria-hidden="true" />}
 
 
-      {checkoutType && <CheckoutModal type={checkoutType} onClose={() => setCheckoutType(null)} />}
+      {checkoutType && (
+        <CheckoutModal
+          type={checkoutType}
+          openerElement={checkoutOpener}
+          onClose={() => {
+            setCheckoutType(null);
+            setCheckoutOpener(null);
+          }}
+        />
+      )}
       {luckyReveal && <LuckyRevealPopup reveal={luckyReveal} onClose={closeLuckyReveal} />}
     </div>
   );
