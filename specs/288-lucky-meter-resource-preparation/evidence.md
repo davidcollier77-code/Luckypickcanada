@@ -66,7 +66,7 @@ never reports ready before Howler reports `loaded`.
   READY snapshot for a payload that no longer exists; a late load is disposed at settle time.
 - The READY shortcuts (single resource and cached experience snapshot) revalidate the responsive
   derivative, so a viewport or density increase prepares the wider file instead of returning the
-  old record.
+  old record; the superseded Image is disposed before the new record replaces its key.
 - Derivative widths use the declared source width (candidate or URL token); `naturalWidth` is only
   a fallback because the HTML Standard defines it in density-corrected CSS pixels.
 - The `releaseLuckyMeterAudio` comment, `memory-bank/techContext.md` and the spec no longer claim a

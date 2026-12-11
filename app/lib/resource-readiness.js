@@ -1283,6 +1283,16 @@ function requestResource(definition, resource, priority) {
       if (PRIORITY_RANK[priority] < PRIORITY_RANK[cached.priority]) cached.priority = priority;
       return Promise.resolve(cached);
     }
+    // READY, but too narrow for the current selection. Dispose the superseded
+    // payload before the new request replaces the key: the hub's Image must
+    // release its decoded bitmap and its weight must leave the pool. A leased
+    // record is only retired, so the request waits for the lease to end rather
+    // than overwriting a payload its owner still holds.
+    if (!deleteEntry(key, 'selection-changed')) {
+      return Promise.resolve(
+        skipResource(definition, resource, key, weight, priority, 'selection-change-in-progress'),
+      );
+    }
   }
   if (cached && cached.state === READINESS.FAILED && cached.retryAfter && cached.retryAfter > now()) {
     return Promise.resolve(cached);

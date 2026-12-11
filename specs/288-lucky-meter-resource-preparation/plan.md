@@ -127,13 +127,13 @@ On the press path the hub's intent preparation starts the audio load during navi
 
 `app/lib/resource-readiness.js`:
 
-- `prepareResource(experienceId, resourceId, { priority, trigger })` requests one registered resource through the same queue, admission, adapter and readiness records. This is what lets the scene prepare only its texture without dragging audio into the scene's mount.
+- `prepareResource(experienceId, resourceId, { priority })` requests one registered resource through the same queue, admission, adapter and readiness records; the priority defaults to critical, so the stage passes only the two ids. This is what lets the scene prepare only its texture without dragging audio into the scene's mount.
 - `getPreparedResourceResult(experienceId, resourceId)` returns the retained payload only when its record is READY, and `whenPreparedResource(...)` resolves after an in-flight request settles. Both use the existing records; no new store.
 
 `components/LuckyMeterStage.jsx`:
 
-- On mount, leases the `lucky-meter` resources for the stage's lifetime (existing `leaseExperienceResources`), so memory pressure and release cannot dispose the bitmap underneath the scene.
-- Requests the artwork resource through `prepareResource` and passes the resulting promise to `createLuckyMeterScene`.
+- On mount, requests the artwork resource through `prepareResource('lucky-meter', 'lucky-meter-artwork')` and takes a single-resource lease with `leasePreparedResource('lucky-meter', 'lucky-meter-artwork')` for the stage's lifetime, so memory pressure and release cannot dispose the bitmap underneath the scene.
+- Passes the prepared promise to `createLuckyMeterScene`.
 
 `app/lib/lucky-meter/meter-scene.js`:
 
@@ -154,7 +154,7 @@ On the press path the hub's intent preparation starts the audio load during navi
 | `createImageBitmap` orientation option unsupported | The adapter falls back to the decoded `Image` and reports its orientation; the scene keeps the matching flip behaviour. |
 | The browser selects a different derivative than the computed candidate | The recorded `currentSrc` is authoritative; selection is never assumed. |
 | Delaying scene creation to wait for the bitmap | The scene is created immediately; only the reflection rebuild waits, exactly as the existing async artwork did. |
-| A release invalidates readiness while the visitor is on the route | Invalidation happens only in `releaseLuckyMeterAudio`, which is called on unmount, at midnight and in tests. |
+| A release invalidates readiness while the visitor is on the route | Invalidation happens only in `releaseLuckyMeterAudio`, which is called on unmount, by the Workbench audio panel and in tests. |
 | Homepage loses the small 640 w warm-up | The sky is now prepared only at press/route, with the derivative the device needs; this is less speculative work on the homepage, not more. |
 
 ## Baseline and Verification Plan

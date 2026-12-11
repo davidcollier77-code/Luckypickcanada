@@ -232,6 +232,8 @@ describe('responsive image selection', () => {
     const second = hub.prepareExperience('lucky-meter');
     await flushMicrotasks();
     expect(images).toHaveLength(2);
+    // The superseded 640w Image was disposed, not merely dropped from the map.
+    expect(images[0].src).toBe('');
     images[1].naturalWidth = 1400;
     images[1].currentSrc = 'https://luckypickcanada.ca/images/lucky-meter-night-sky.avif';
     images[1].onload();
