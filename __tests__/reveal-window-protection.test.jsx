@@ -52,6 +52,23 @@ vi.mock('../components/CosmicEventStage', () => ({
   },
 }));
 
+// The route loads these two components with `next/dynamic`, whose loader
+// resolves on a later tick. This suite drives the storyboard with fake timers
+// and asserts on the same tick, so resolve the two known loaders synchronously.
+// The CosmicEventStage mock above still wins because it is hoisted.
+vi.mock('next/dynamic', async () => {
+  const CosmicEventStage = (await import('../components/CosmicEventStage')).default;
+  const LuckyMeterSkyWriting = (await import('../components/LuckyMeterSkyWriting')).default;
+  return {
+    default: (loader) => {
+      const source = String(loader);
+      if (source.includes('CosmicEventStage')) return CosmicEventStage;
+      if (source.includes('LuckyMeterSkyWriting')) return LuckyMeterSkyWriting;
+      return () => null;
+    },
+  };
+});
+
 import DailyResonance from '../components/DailyResonance';
 import {
   isExperienceActive,

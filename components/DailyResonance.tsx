@@ -3,6 +3,7 @@
 import Aurora, { AuroraHandle } from './Aurora';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 // The component's own reveal state is named `motion`; the Motion component
 // factory is aliased so the two cannot shadow each other.
 import { motion as motionComponent } from 'motion/react';
@@ -23,10 +24,19 @@ import {
 } from '../app/lib/lucky-meter/motion-presentation';
 
 import ResonanceButton from './ResonanceButton';
-import CosmicEventStage from './CosmicEventStage';
 import LuckyMeterArrivalLeaves from './LuckyMeterArrivalLeaves';
 import LuckyMeterMessage, { TierMessageState } from './LuckyMeterMessage';
-import LuckyMeterSkyWriting from './LuckyMeterSkyWriting';
+
+// The celebration engine and the sky writing are mounted only after the
+// visitor starts the reading (the finale comes later still). Keeping their
+// chunks out of the arrival bundle leaves the first paint, the 3D scene and
+// the intro audio with the whole route connection to themselves.
+const CosmicEventStage = dynamic(() => import('./CosmicEventStage'), { ssr: false });
+const LuckyMeterSkyWriting = dynamic(() => import('./LuckyMeterSkyWriting'), { ssr: false });
+// `next/dynamic` keeps its loader private. This second reference to the same
+// module lets the route fetch the finale chunk after Start without changing
+// the loader or putting the chunk back into the arrival bundle.
+const loadLuckyMeterSkyWritingChunk = () => import('./LuckyMeterSkyWriting');
 import {
   canStartSparkNow,
   waitForSparkFont,
@@ -360,6 +370,8 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // exact sentence instead of restarting it from the beginning.
   const sparkStartedAtRef = useRef<number | null>(null);
   const sparkWritingStartedRef = useRef(false);
+  const skyWritingChunkRef = useRef<Promise<boolean> | null>(null);
+  const skyWritingChunkReadyRef = useRef(false);
   const beginSequenceRef = useRef<
     | ((
         next: DailyResult,
@@ -733,20 +745,41 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   }, [persistLifecycle, playEventCue, schedule]);
 
   /**
-   * Starts the Spark's writing exactly once and records its saved start.
-   * The resume variant keeps the original start, so the writing edge after a
-   * refresh is the same glyph the visitor had already reached.
+   * Fetches the finale chunk once a reading exists, never before Start. The
+   * writer still mounts through `next/dynamic`; this makes the route-split
+   * download overlap the wheel and celebration instead of the Spark's start.
    */
-  const startSparkWriting = useCallback(
-    (resumeElapsedMs = 0) => {
-      if (sparkCompletedRef.current || sparkWritingStartedRef.current) return;
+  const preloadSkyWriting = useCallback(() => {
+    if (skyWritingChunkRef.current) return skyWritingChunkRef.current;
+    skyWritingChunkRef.current = loadLuckyMeterSkyWritingChunk().then(
+      () => {
+        skyWritingChunkReadyRef.current = true;
+        return true;
+      },
+      () => false,
+    );
+    return skyWritingChunkRef.current;
+  }, []);
+
+  useEffect(() => {
+    if (result) void preloadSkyWriting();
+  }, [preloadSkyWriting, result]);
+
+  /**
+   * Starts the Spark's writing exactly once and records its saved start. The
+   * finale is a route-split chunk; if that chunk is still loading, the saved
+   * start and the cue wait for it, so a slow download cannot play audio over
+   * an empty slot or save progress the glyphs have not reached.
+   */
+  const startSparkWriting = useCallback(() => {
+    if (sparkCompletedRef.current || sparkWritingStartedRef.current) return;
+    const begin = () => {
+      if (!isMountedRef.current || sparkCompletedRef.current || sparkWritingStartedRef.current) {
+        return;
+      }
       sparkWritingStartedRef.current = true;
-      const resumed = Math.max(
-        0,
-        Number.isFinite(resumeElapsedMs) ? (resumeElapsedMs as number) : 0,
-      );
-      sparkStartedAtRef.current = Date.now() - resumed;
-      setSparkResumeElapsedMs(resumed);
+      sparkStartedAtRef.current = Date.now();
+      setSparkResumeElapsedMs(0);
       setSparkWriting(true);
       persistLifecycle(
         resultRef.current,
@@ -759,9 +792,14 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         },
         stageDurationRef.current,
       );
-    },
-    [persistLifecycle],
-  );
+      playEventCue('spark-write');
+    };
+    if (skyWritingChunkReadyRef.current) {
+      begin();
+      return;
+    }
+    void preloadSkyWriting().then(begin);
+  }, [persistLifecycle, playEventCue, preloadSkyWriting]);
 
   /** Starts the tier celebration after the message has settled. */
   const startCelebration = useCallback(
@@ -1279,10 +1317,10 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
           setSparkWriting(true);
         } else {
           // A legacy payload has no start. It restarts the writing once and
-          // records that start, so a later refresh resumes instead.
+          // does not claim a saved start, so a refresh during this replay
+          // restarts the line instead of skipping ahead.
           setSparkResumeElapsedMs(0);
           setSparkWriting(true);
-          startSparkWriting(0);
         }
       } else {
         setStage('revealed');
@@ -1538,8 +1576,10 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         : waitForSparkFont({ reducedMotion });
       const begin = () => {
         if (!isMountedRef.current || sparkCompletedRef.current) return;
-        startSparkWriting(0);
-        playEventCue('spark-write');
+        // The saved start and the cue wait for the preloaded finale chunk, so
+        // a slow download cannot play audio over an empty slot or save
+        // progress the glyphs cannot reach.
+        startSparkWriting();
       };
       schedule(() => {
         if (!isMountedRef.current) return;
@@ -1549,7 +1589,6 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     }
   }, [
     persistLifecycle,
-    playEventCue,
     reducedMotion,
     releaseRevealWindow,
     schedule,

@@ -78,7 +78,12 @@ const Aurora = forwardRef<AuroraHandle, {}>((props, ref) => {
     let contextLost = false;
 
     const initCanvas = () => {
-      const dpr = getCanvasPixelRatio();
+      // The aurora is four soft, low-frequency light bands with no edges. A
+      // full device-ratio backing store spends up to 3× the pixels for detail
+      // this layer cannot show, so it is rendered at CSS resolution and the
+      // browser's bilinear filter reproduces the same smooth gradient. Sharp
+      // layers keep their own pixel ratio.
+      const dpr = Math.min(1, getCanvasPixelRatio());
       const width = window.innerWidth;
       const height = window.innerHeight;
 
@@ -96,17 +101,40 @@ const Aurora = forwardRef<AuroraHandle, {}>((props, ref) => {
 
     let isReducedMotion = prefersReducedMotion();
 
+    // Each wisp is one radial gradient that never changes shape or colour;
+    // only its position, size and opacity move. Rasterise the gradient once
+    // into a small offscreen sprite and blend that sprite under the frame's
+    // transform. This keeps the exact gradient falloff while replacing four
+    // full-screen gradient evaluations per frame with four image blits.
+    const wispSprites = new Map();
+    const getWispSprite = (colorRGB) => {
+      let sprite = wispSprites.get(colorRGB);
+      if (sprite) return sprite;
+      sprite = document.createElement('canvas');
+      sprite.width = 256;
+      sprite.height = 256;
+      const spriteContext = sprite.getContext('2d');
+      if (!spriteContext) return null;
+      const gradient = spriteContext.createRadialGradient(128, 128, 0, 128, 128, 128);
+      gradient.addColorStop(0, `rgba(${colorRGB}, 1)`);
+      gradient.addColorStop(0.4, `rgba(${colorRGB}, 0.4)`);
+      gradient.addColorStop(1, `rgba(${colorRGB}, 0)`);
+      spriteContext.fillStyle = gradient;
+      spriteContext.fillRect(0, 0, 256, 256);
+      wispSprites.set(colorRGB, sprite);
+      return sprite;
+    };
+
     const drawWisp = (ctx, x, y, angle, w, h, colorRGB, opacity) => {
+      if (opacity <= 0) return;
+      const sprite = getWispSprite(colorRGB);
+      if (!sprite) return;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
-      ctx.scale(w / 100, h / 100);
-      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 100);
-      grad.addColorStop(0, `rgba(${colorRGB}, ${opacity})`);
-      grad.addColorStop(0.4, `rgba(${colorRGB}, ${opacity * 0.4})`);
-      grad.addColorStop(1, `rgba(${colorRGB}, 0)`);
-      ctx.fillStyle = grad;
-      ctx.fillRect(-100, -100, 200, 200);
+      ctx.scale(w / 128, h / 128);
+      ctx.globalAlpha = opacity;
+      ctx.drawImage(sprite, -128, -128);
       ctx.restore();
     };
 
