@@ -3,6 +3,7 @@
 import Aurora, { AuroraHandle } from './Aurora';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 // The component's own reveal state is named `motion`; the Motion component
 // factory is aliased so the two cannot shadow each other.
 import { motion as motionComponent } from 'motion/react';
@@ -23,10 +24,15 @@ import {
 } from '../app/lib/lucky-meter/motion-presentation';
 
 import ResonanceButton from './ResonanceButton';
-import CosmicEventStage from './CosmicEventStage';
 import LuckyMeterArrivalLeaves from './LuckyMeterArrivalLeaves';
 import LuckyMeterMessage, { TierMessageState } from './LuckyMeterMessage';
-import LuckyMeterSkyWriting from './LuckyMeterSkyWriting';
+
+// The celebration engine and the sky writing are mounted only after the
+// visitor starts the reading (the finale comes later still). Keeping their
+// chunks out of the arrival bundle leaves the first paint, the 3D scene and
+// the intro audio with the whole route connection to themselves.
+const CosmicEventStage = dynamic(() => import('./CosmicEventStage'), { ssr: false });
+const LuckyMeterSkyWriting = dynamic(() => import('./LuckyMeterSkyWriting'), { ssr: false });
 import {
   canStartSparkNow,
   waitForSparkFont,

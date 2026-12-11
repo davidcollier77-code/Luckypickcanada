@@ -251,6 +251,8 @@ export default function LuckyMeterStage({
     let scene = null;
     let canvas = null;
     let createTimer = 0;
+    let paintFrame = 0;
+    let settleFrame = 0;
     let releaseLease = () => {};
     const host = hostRef.current;
     if (!host) return undefined;
@@ -325,11 +327,24 @@ export default function LuckyMeterStage({
         });
     };
 
-    // One tick lets Strict Mode's first mount clean up before a context exists.
-    createTimer = window.setTimeout(create, 0);
+    // Let the complete server-rendered composition paint first. Creating the
+    // scene is the one long task in the arrival; starting it before the first
+    // contentful frame means a slow device never gets to present that frame
+    // until the renderer has finished. Two frames give the browser a committed
+    // paint, and the zero-delay timer then starts the scene after it. Strict
+    // Mode's first mount is cancelled before either frame runs.
+    paintFrame = window.requestAnimationFrame(() => {
+      paintFrame = 0;
+      settleFrame = window.requestAnimationFrame(() => {
+        settleFrame = 0;
+        createTimer = window.setTimeout(create, 0);
+      });
+    });
 
     return () => {
       cancelled = true;
+      if (paintFrame) window.cancelAnimationFrame(paintFrame);
+      if (settleFrame) window.cancelAnimationFrame(settleFrame);
       window.clearTimeout(createTimer);
       scene?.dispose();
       sceneRef.current = null;

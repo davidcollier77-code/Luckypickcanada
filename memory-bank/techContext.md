@@ -66,6 +66,23 @@
   `data-audio-state`/`data-audio-ready`; Start only resumes the existing audio context on the
   gesture.
 
+## Lucky Meter render path (Spec 289)
+
+- `components/LuckyMeterStage.jsx` creates the scene after two `requestAnimationFrame` callbacks
+  and a zero-delay timer. The two frames let the server-rendered composition commit before the
+  scene's long creation task; cleanup cancels both frames, the timer and the scene. Strict Mode's
+  first mount therefore never creates a WebGL context.
+- `components/Aurora.tsx` keeps one 256 × 256 offscreen canvas per wisp colour. The sprite uses the
+  original radial stops (alpha 1 / 0.4 / 0) and is drawn with `ctx.scale(w / 128, h / 128)` and
+  `globalAlpha = opacity`; this is the same geometry and falloff as the old per-frame gradient. The
+  Aurora backing store is capped at ratio 1 because the layer is four soft, low-frequency bands;
+  the other canvases keep their own ratio.
+- `components/DailyResonance.tsx` loads `CosmicEventStage` and `LuckyMeterSkyWriting` through
+  `next/dynamic` with `ssr: false`. Both mount only after Start, so their chunks are not part of the
+  arrival bundle. The initial route scripts measured 496 KB after the split (521 KB before).
+- The scene's renderer facts are unchanged: 136 draw calls, 128,612 triangles, 19 programs,
+  528 × 694 canvas, MSAA 4×. The arrival timing, leaves, Start gate and audio are unchanged.
+
 ## Graphics capability selection
 
 - `app/lib/graphics-capabilities.js` is the one capability layer. `resolveRenderQuality` keeps the

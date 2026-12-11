@@ -2,6 +2,25 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-11 — Lucky Meter render path and arrival bundle (Spec 289)
+
+- The Three.js scene is created after two animation frames, so the server-rendered composition and
+  the resting leaves can paint before the scene's one long task. Mobile Lighthouse TBT fell from
+  ~2.0 s to ~0.5 s and the median score rose from 54 to 66 in the local lab; the intermediate
+  render-path build measured 63/63/63.
+- The Aurora caches each wisp gradient as a 256 px sprite and renders its soft backing store at CSS
+  resolution. The gradient endpoints, geometry, motion and reduced-motion frame are unchanged.
+- The celebration engine and the finale writing are now `next/dynamic` chunks loaded after Start,
+  removing 25 KB from the initial route scripts (521 KB to 496 KB).
+- Renderer quality, MSAA, resolution, particles, lights, reflections, shaders, cadence and the whole
+  audio set are unchanged. A clean build is 410.17 MiB. On the original base LCP remained ~5 s
+  because the authored arrival reveals the complete composition after the scene and leaves are
+  ready; current main's dependency updates later moved LCP to 1.2 s on their own.
+- On the final base (current main plus this task) mobile measured 73, 74 and 83 against 72–73
+  without the changes; TBT 710–1,720 ms against 1,690–2,020 ms; scripts 487 KB against 500 KB.
+- The PageSpeed desktop 52 was not reproduced locally (97–100 before and after); no PageSpeed or
+  CrUX run was possible here. Physical A17 and audible review remain unavailable.
+
 ## 2026-12-11 — One Lucky Meter preparation (Spec 288)
 
 - The six opening cues moved out of the destination document's load window. The Resource-Readiness
