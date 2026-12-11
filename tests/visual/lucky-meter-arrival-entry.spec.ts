@@ -334,7 +334,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     });
     const page = await context.newPage();
     try {
-      const events: Array<{ kind: 'request' | 'nav' | 'arrival-ready'; url: string }> = [];
+      const events: Array<{ kind: 'request' | 'nav'; url: string }> = [];
       page.on('request', (request) => {
         events.push({ kind: 'request', url: request.url() });
       });
@@ -360,14 +360,21 @@ test.describe('Lucky Meter arrival from the homepage', () => {
 
       await cta.click();
       await page.waitForURL('**/lucky-meter', { waitUntil: 'domcontentloaded' });
-      await expect(page.locator('.lucky-meter-experience')).toHaveAttribute(
-        'data-arrival-ready',
-        'true',
-        { timeout: 30_000 },
-      );
+      // This check owns preparation facts. The arrival gate and the complete
+      // scene are covered by the test above, so waiting for them here only adds
+      // a timing dependency: on a loaded runner the gate can sit behind the
+      // whole arrival choreography while the resources are already prepared.
+      // Audio readiness is the fact that matters and it comes from real loads.
       await expect(page.locator('.lucky-meter-experience')).toHaveAttribute(
         'data-audio-ready',
         'true',
+        { timeout: 30_000 },
+      );
+      // The scene must still resolve a final renderer, which proves the mounted
+      // stage ran its own preparation path instead of staying `pending`.
+      await expect(page.getByTestId('lucky-meter-ring')).toHaveAttribute(
+        'data-meter-renderer',
+        /^(three|fallback)$/,
         { timeout: 30_000 },
       );
 
@@ -420,14 +427,12 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         const root = document.querySelector('.lucky-meter-experience');
         return {
           audioState: root?.getAttribute('data-audio-state') ?? null,
-          readyMs: Number(root?.getAttribute('data-arrival-ready-ms') ?? -1),
           startChecks: Array.from(
             document.querySelectorAll('[data-testid="lucky-meter-start"]'),
           ).length,
         };
       });
       expect(state.audioState).toBe('ready');
-      expect(state.readyMs).toBeGreaterThanOrEqual(0);
       // No second loading surface was added at the gate.
       expect(state.startChecks).toBeLessThanOrEqual(1);
     } finally {
@@ -442,7 +447,9 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       testInfo.project.name !== 'desktop',
       'This check owns its 360 x 780 DPR-3 context.',
     );
-    test.slow();
+    // The Start gate allows 60 s on a starved runner, so the default slow
+    // budget can be tight even though the audio check itself is immediate.
+    test.setTimeout(180_000);
 
     const context = await browser.newContext({
       viewport: { width: 360, height: 780 },
@@ -468,11 +475,26 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     const page = await context.newPage();
     try {
       await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
-      await expect(page.locator('.lucky-meter-experience')).toHaveAttribute(
-        'data-audio-ready',
-        'true',
-        { timeout: 30_000 },
-      );
+      // Make the request set deterministic. The route may prepare the opening
+      // cues after it settles on a capable device, while a constrained plan
+      // defers the whole set to Start; the Start press always asks for them.
+      // Either path must stay outside the document load window, and a cue that
+      // started during the load would still be in this recorded list.
+      const start = await waitForStart(page);
+      await start.click();
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () =>
+                (
+                  (window as Window & { __luckyMeterAudioRequests?: unknown[] })
+                    .__luckyMeterAudioRequests ?? []
+                ).length,
+            ),
+          { timeout: 20_000 },
+        )
+        .toBeGreaterThan(0);
 
       const measured = await page.evaluate(() => {
         const navigation = performance.getEntriesByType(
@@ -485,9 +507,10 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         };
       });
 
+      expect(measured.loadEventEnd).toBeGreaterThan(0);
       expect(measured.audio.length).toBeGreaterThan(0);
-      // The opening cues belong to the route's preparation, not to its document
-      // load: every audio request starts after the load event has completed.
+      // The opening cues belong to preparation or activation, never to the
+      // document load: every audio request starts after the load event.
       for (const startTime of measured.audio) {
         expect(startTime).toBeGreaterThan(measured.loadEventEnd);
       }

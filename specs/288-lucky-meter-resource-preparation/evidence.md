@@ -44,16 +44,20 @@ never reports ready before Howler reports `loaded`.
 - `pnpm run test` — 150 files, 1,859 tests passed.
 - `pnpm run build` — success. `.next` + `public` = 479,938,416 bytes (457.70 MiB), below the
   495 MiB cap.
-- `CI=1 pnpm exec playwright test tests/visual/lucky-meter-arrival-entry.spec.ts --project=desktop`
-  against that production build — 8/8 passed. The two new checks are:
+- `CI=1 pnpm exec playwright test tests/visual/lucky-meter-arrival-entry.spec.ts` against that
+  production build — 16 passed, 8 skipped (the two new checks own a desktop-only context), 0 flaky.
+  The focused `--project=desktop` run passed 8/8. The two new checks are:
   - `prepares the phone derivative, one artwork and the real audio from the press`: press from the
     homepage at 360 × 780 DPR 3; asserts the base sky asset (the candidate set's 1400 w entry) is
     the requested and painted file, the 640 w derivative is never requested, every opening cue is
     requested from the press (not the route's load window), the artwork is requested exactly once,
-    and `data-audio-ready="true"` appears.
+    `data-audio-ready="true"` appears and the scene reports a final renderer. It waits for audio
+    readiness and the renderer, not for the arrival gate: on a starved runner the gate sits behind
+    the whole arrival choreography while the resources are already prepared, which made the first
+    version flaky.
   - `does not start the opening audio inside the direct visit load window`: a direct visit records
-    `PerformanceResourceTiming` for the cues and asserts each `startTime` is after
-    `navigation.loadEventEnd`, then waits for the real audio readiness attribute.
+    `PerformanceResourceTiming` for the cues, taps Start so the request set is deterministic on a
+    constrained plan, and asserts each `startTime` is after `navigation.loadEventEnd`.
 
 ## Specification and QA conflicts reported before merge
 
