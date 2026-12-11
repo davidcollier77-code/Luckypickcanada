@@ -311,6 +311,221 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('auto');
   });
 
+  test('prepares the phone derivative, one artwork and the real audio from the press', async ({
+    browser,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop',
+      'This check owns its 360 x 780 DPR-3 context.',
+    );
+    test.slow();
+
+    const context = await browser.newContext({
+      viewport: { width: 360, height: 780 },
+      deviceScaleFactor: 3,
+      isMobile: true,
+      hasTouch: true,
+      colorScheme: 'dark',
+      locale: 'en-CA',
+    });
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'deviceMemory', { value: 4, configurable: true });
+      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8, configurable: true });
+    });
+    const page = await context.newPage();
+    try {
+      const events: Array<{ kind: 'request' | 'nav'; url: string }> = [];
+      page.on('request', (request) => {
+        events.push({ kind: 'request', url: request.url() });
+      });
+      page.on('framenavigated', (frame) => {
+        if (frame === page.mainFrame()) events.push({ kind: 'nav', url: frame.url() });
+      });
+
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+      const cta = page
+        .locator('#lucky-meter')
+        .getByRole('link', { name: /Check Luck Generator/i })
+        .first();
+      await expect(cta).toBeVisible();
+      await expect
+        .poll(
+          () =>
+            cta.evaluate((element) =>
+              Object.keys(element).some((key) => key.startsWith('__reactProps')),
+            ),
+          { timeout: 30_000 },
+        )
+        .toBe(true);
+
+      await cta.click();
+      await page.waitForURL('**/lucky-meter', { waitUntil: 'domcontentloaded' });
+      // This check owns preparation facts. The arrival gate and the complete
+      // scene are covered by the test above, so waiting for them here only adds
+      // a timing dependency: on a loaded runner the gate can sit behind the
+      // whole arrival choreography while the resources are already prepared.
+      // Audio readiness is the fact that matters and it comes from real loads.
+      await expect(page.locator('.lucky-meter-experience')).toHaveAttribute(
+        'data-audio-ready',
+        'true',
+        { timeout: 30_000 },
+      );
+      // The scene must still resolve a final renderer, which proves the mounted
+      // stage ran its own preparation path instead of staying `pending`.
+      await expect(page.getByTestId('lucky-meter-ring')).toHaveAttribute(
+        'data-meter-renderer',
+        /^(three|fallback)$/,
+        { timeout: 30_000 },
+      );
+
+      const isSky = (url: string) => /lucky-meter-night-sky/.test(url);
+      const isArtwork = (url: string) => /lucky-meter-artwork/.test(url);
+      const isAudio = (url: string) =>
+        /(freesound_community-starship|sounds\/crystal-ball-leaf|sounds\/mixkit-magic-sparkles|sounds\/chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|dragon-studio-whoosh|sounds\/mixkit-cinematic-impact|freesound_community-fireworks-1|sounds\/mixkit-magical-impact|sounds\/mixkit-firework-crackle|sounds\/mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
+          url,
+        );
+      const firstIndex = (predicate: (url: string) => boolean) =>
+        events.findIndex((event) => event.kind === 'request' && predicate(event.url));
+      const navIndex = events.findIndex(
+        (event) => event.kind === 'nav' && event.url.endsWith('/lucky-meter'),
+      );
+
+      // The prepared sky is the derivative this phone displays. The 640w warm-up
+      // that the old manifest declared must never be requested here.
+      const skyRequests = events.filter((event) => event.kind === 'request' && isSky(event.url));
+      expect(skyRequests.length).toBeGreaterThan(0);
+      expect(skyRequests.every((event) => !/-640w/.test(event.url))).toBe(true);
+      expect(skyRequests.some((event) => /\/lucky-meter-night-sky\.avif$/.test(event.url))).toBe(
+        true,
+      );
+
+      const painted = await page.evaluate(() => {
+        const image = document.querySelector<HTMLImageElement>('picture img');
+        return { currentSrc: image?.currentSrc ?? '', naturalWidth: image?.naturalWidth ?? 0 };
+      });
+      expect(painted.currentSrc).toContain('/images/lucky-meter-night-sky.avif');
+
+      // The hub and the scene share one prepared bitmap: one request, no second
+      // decode through TextureLoader.
+      const artworkRequests = events.filter(
+        (event) => event.kind === 'request' && isArtwork(event.url),
+      );
+      expect(new Set(artworkRequests.map((event) => event.url)).size).toBe(1);
+      expect(artworkRequests).toHaveLength(1);
+
+      // Preparation starts from the press: the sky and the artwork are requested
+      // before the destination commits, and every opening cue is requested
+      // inside this one preparation period rather than at Start.
+      expect(navIndex).toBeGreaterThan(0);
+      expect(firstIndex(isSky)).toBeGreaterThan(-1);
+      expect(firstIndex(isSky)).toBeLessThan(navIndex);
+      expect(firstIndex(isArtwork)).toBeGreaterThan(-1);
+      expect(firstIndex(isArtwork)).toBeLessThan(navIndex);
+      expect(firstIndex(isAudio)).toBeGreaterThan(-1);
+
+      const state = await page.evaluate(() => {
+        const root = document.querySelector('.lucky-meter-experience');
+        return {
+          audioState: root?.getAttribute('data-audio-state') ?? null,
+          startChecks: Array.from(
+            document.querySelectorAll('[data-testid="lucky-meter-start"]'),
+          ).length,
+        };
+      });
+      expect(state.audioState).toBe('ready');
+      // No second loading surface was added at the gate.
+      expect(state.startChecks).toBeLessThanOrEqual(1);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('does not start the opening audio inside the direct visit load window', async ({
+    browser,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop',
+      'This check owns its 360 x 780 DPR-3 context.',
+    );
+    // The Start gate allows 60 s on a starved runner, so the default slow
+    // budget can be tight even though the audio check itself is immediate.
+    test.setTimeout(180_000);
+
+    const context = await browser.newContext({
+      viewport: { width: 360, height: 780 },
+      deviceScaleFactor: 3,
+      isMobile: true,
+      hasTouch: true,
+      locale: 'en-CA',
+    });
+    await context.addInitScript(() => {
+      const records: Array<{ name: string; startTime: number }> = [];
+      (window as Window & { __luckyMeterAudioRequests?: typeof records })
+        .__luckyMeterAudioRequests = records;
+      const isAudio = (name: string) =>
+        /(freesound_community-starship|sounds\/crystal-ball-leaf|sounds\/mixkit-magic-sparkles|sounds\/chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|dragon-studio-whoosh|sounds\/mixkit-cinematic-impact|freesound_community-fireworks-1|sounds\/mixkit-magical-impact|sounds\/mixkit-firework-crackle|sounds\/mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
+          name,
+        );
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          if (isAudio(entry.name)) records.push({ name: entry.name, startTime: entry.startTime });
+        }
+      }).observe({ type: 'resource', buffered: true });
+    });
+    const page = await context.newPage();
+    try {
+      await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
+      // Make the request set deterministic. The route may prepare the opening
+      // cues after it settles on a capable device, while a constrained plan
+      // defers the whole set to Start; the Start press always asks for them.
+      // Either path must stay outside the document load window, and a cue that
+      // started during the load would still be in this recorded list.
+      const start = await waitForStart(page);
+      await start.click();
+      // Wait for all six opening cues, not the first record: a celebration cue
+      // can finish while an opening cue is still pending, and that pending cue
+      // is exactly what this check must not miss.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const opening =
+                /(starship-rail-gun-charge|crystal-ball-leaf|mixkit-magic-sparkles|chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle)/;
+              const names = (
+                (window as Window & { __luckyMeterAudioRequests?: Array<{ name: string }> })
+                  .__luckyMeterAudioRequests ?? []
+              )
+                .map((entry) => entry.name.split('/').pop() ?? '')
+                .filter((name) => opening.test(name));
+              return new Set(names).size;
+            }),
+          { timeout: 20_000 },
+        )
+        .toBe(6);
+
+      const measured = await page.evaluate(() => {
+        const navigation = performance.getEntriesByType(
+          'navigation',
+        )[0] as PerformanceNavigationTiming | undefined;
+        return {
+          loadEventEnd: navigation?.loadEventEnd ?? 0,
+          audio: ((window as Window & { __luckyMeterAudioRequests?: Array<{ startTime: number }> })
+            .__luckyMeterAudioRequests ?? []).map((entry) => entry.startTime),
+        };
+      });
+
+      expect(measured.loadEventEnd).toBeGreaterThan(0);
+      expect(measured.audio.length).toBeGreaterThan(0);
+      // The opening cues belong to preparation or activation, never to the
+      // document load: every audio request starts after the load event.
+      for (const startTime of measured.audio) {
+        expect(startTime).toBeGreaterThan(measured.loadEventEnd);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
   test('unlocks the closing note and footer at the finished dock', async ({ page }) => {
     await pinNoon(page);
     await seed(page, buildState({ tierId: 'high', started: true }));

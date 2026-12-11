@@ -1,21 +1,57 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * Activation-gated Lucky Meter audio delivery.
+ * Lucky Meter audio delivery and readiness.
  *
- * Route-time preparation must fetch only the opening cues; the celebration set
- * stays deferred until the visitor presses Start, then the same shared Howl set
- * loads every remaining file. The arrival uses two new natural recordings;
- * every other cue, volume, source, mix and API is unchanged.
+ * Constructing the shared Howl set must make no request. Preparation loads the
+ * requested cues explicitly and resolves only after each one reports loaded and
+ * decoded, which is what lets the readiness hub report a true state. The set,
+ * the authored mix and the activation behaviour are unchanged.
  */
 
 const howls = vi.hoisted(() => []);
+// Per-test load behaviour: 'load' resolves the cue, 'error' emits a load error,
+// 'silent' never settles so the timeout path can be exercised.
+const behaviour = vi.hoisted(() => ({ onLoad: () => 'load' }));
 
 vi.mock('howler', () => ({
   Howl: vi.fn().mockImplementation(function MockHowl(options) {
     this.options = options;
-    this.load = vi.fn();
-    this.unload = vi.fn();
+    this._state = 'unloaded';
+    this._listeners = { load: [], loaderror: [] };
+    this.once = vi.fn((event, listener) => {
+      (this._listeners[event] ??= []).push(listener);
+    });
+    this.off = vi.fn((event, listener) => {
+      const list = this._listeners[event];
+      if (!list) return;
+      this._listeners[event] = list.filter((entry) => entry !== listener);
+    });
+    this._emit = (event, ...args) => {
+      const list = this._listeners[event] ?? [];
+      this._listeners[event] = [];
+      for (const listener of list) listener(...args);
+    };
+    this.state = vi.fn(() => this._state);
+    this.load = vi.fn(() => {
+      this._state = 'loading';
+      const outcome = behaviour.onLoad(this.options);
+      if (outcome === 'load') {
+        queueMicrotask(() => {
+          this._state = 'loaded';
+          this._emit('load');
+        });
+      } else if (outcome === 'error') {
+        queueMicrotask(() => {
+          this._state = 'unloaded';
+          options.onloaderror?.(1, 'Network error');
+          this._emit('loaderror', 1, 'Network error');
+        });
+      }
+    });
+    this.unload = vi.fn(() => {
+      this._state = 'unloaded';
+    });
     this.play = vi.fn(() => 1);
     howls.push(this);
   }),
@@ -46,16 +82,21 @@ async function loadAudioModule() {
   return import('../app/lib/lucky-meter/audio');
 }
 
+function byKey(audio) {
+  return Object.fromEntries(audio.LUCKY_METER_SOUND_KEYS.map((key, index) => [key, howls[index]]));
+}
+
 describe('Lucky Meter audio delivery', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    behaviour.onLoad = () => 'load';
   });
 
   afterEach(() => {
     vi.resetModules();
   });
 
-  it('keeps the twelve existing cues and adds two natural arrival recordings', async () => {
+  it('keeps the fourteen cues, their sources, volumes and the file list', async () => {
     const audio = await loadAudioModule();
     expect(audio.LUCKY_METER_SOUND_KEYS).toEqual([...CORE_KEYS, ...EVENT_KEYS]);
     expect(audio.LUCKY_METER_CORE_SOUND_KEYS).toEqual(CORE_KEYS);
@@ -77,75 +118,97 @@ describe('Lucky Meter audio delivery', () => {
       '/sounds/lucky-meter-finale-boom.wav',
       '/sounds/lucky-meter-thunder-rumble.wav',
     ]);
+
+    // Constructing the set must not fetch anything: no cue is eager any more.
+    await audio.prepareLuckyMeterAudio({ timeoutMs: 50 }).catch(() => {});
+    const set = byKey(audio);
+    for (const key of [...CORE_KEYS, ...EVENT_KEYS]) {
+      expect(set[key].options.preload, key).toBe(false);
+    }
+    expect(set.buildup.options.volume).toBe(0.8);
+    expect(set.thunderRumble.options.volume).toBe(0.24);
+    expect(set.finaleBoom.options.src).toEqual(['/sounds/lucky-meter-finale-boom.wav']);
+    expect(set.arrivalWind.options.src).toEqual(['/sounds/lucky-meter-arrival-wind.wav']);
+    expect(set.arrivalRustle.options.src).toEqual(['/sounds/lucky-meter-arrival-rustle.wav']);
   });
 
-  it('creates the opening six eager and the celebration eight deferred', async () => {
+  it('loads only the six opening cues and resolves after they are loaded', async () => {
     const audio = await loadAudioModule();
     const set = await audio.prepareLuckyMeterAudio();
     expect(set).not.toBeNull();
     expect(howls).toHaveLength(14);
 
-    const byKey = Object.fromEntries(
-      audio.LUCKY_METER_SOUND_KEYS.map((key, index) => [key, howls[index]])
-    );
+    const set_ = byKey(audio);
     for (const key of CORE_KEYS) {
-      expect(byKey[key].options.preload, key).toBe(true);
-      expect(byKey[key].load, key).not.toHaveBeenCalled();
+      expect(set_[key].load, key).toHaveBeenCalledTimes(1);
+      expect(set_[key].state(), key).toBe('loaded');
     }
     for (const key of EVENT_KEYS) {
-      expect(byKey[key].options.preload, key).toBe(false);
-      expect(byKey[key].load, key).not.toHaveBeenCalled();
+      expect(set_[key].load, key).not.toHaveBeenCalled();
+      expect(set_[key].state(), key).toBe('unloaded');
     }
 
-    // The authored mix is untouched.
-    expect(byKey.buildup.options.volume).toBe(0.8);
-    expect(byKey.thunderRumble.options.volume).toBe(0.24);
-    expect(byKey.finaleBoom.options.src).toEqual(['/sounds/lucky-meter-finale-boom.wav']);
-    expect(byKey.arrivalWind.options.src).toEqual(['/sounds/lucky-meter-arrival-wind.wav']);
-    expect(byKey.arrivalRustle.options.src).toEqual(['/sounds/lucky-meter-arrival-rustle.wav']);
+    const readiness = audio.getLuckyMeterAudioReadiness();
+    expect(readiness.ready).toBe(true);
+    expect(readiness.loaded).toEqual(CORE_KEYS);
+    expect(readiness.pending).toEqual([]);
+    expect(readiness.failed).toEqual([]);
+    expect(audio.getLuckyMeterAudioReadiness({ loadEventCues: true }).ready).toBe(false);
   });
 
-  it('loads every deferred cue only when activation asks for them', async () => {
+  it('loads every celebration cue only when activation asks for them', async () => {
     const audio = await loadAudioModule();
     await audio.prepareLuckyMeterAudio();
 
-    const byKey = Object.fromEntries(
-      audio.LUCKY_METER_SOUND_KEYS.map((key, index) => [key, howls[index]])
-    );
-    expect(howls.every((howl) => howl.load.mock.calls.length === 0)).toBe(true);
+    const set = byKey(audio);
+    expect(set.impactMeteor.load).not.toHaveBeenCalled();
 
-    // The Start press uses the same shared set and the same API.
-    const set = await audio.prepareLuckyMeterAudio({ loadEventCues: true });
-    expect(set).not.toBeNull();
-    expect(howls).toHaveLength(14);
-    for (const key of CORE_KEYS) {
-      expect(byKey[key].load, key).not.toHaveBeenCalled();
-    }
+    await audio.prepareLuckyMeterAudio({ loadEventCues: true });
     for (const key of EVENT_KEYS) {
-      expect(byKey[key].load, `${key} should be requested at activation`).toHaveBeenCalledTimes(1);
+      expect(set[key].load, `${key} should be requested at activation`).toHaveBeenCalledTimes(1);
+      expect(set[key].state(), key).toBe('loaded');
     }
+    expect(audio.getLuckyMeterAudioReadiness({ loadEventCues: true }).ready).toBe(true);
+    expect(howls).toHaveLength(14);
   });
 
-  it('does not reload the deferred cues on a second activation', async () => {
+  it('does not reload a cue on a second preparation', async () => {
     const audio = await loadAudioModule();
     await audio.prepareLuckyMeterAudio();
     await audio.prepareLuckyMeterAudio({ loadEventCues: true });
 
-    const byKey = Object.fromEntries(
-      audio.LUCKY_METER_SOUND_KEYS.map((key, index) => [key, howls[index]])
-    );
+    const set = byKey(audio);
     await audio.prepareLuckyMeterAudio({ loadEventCues: true });
 
     expect(howls).toHaveLength(14);
-    for (const key of EVENT_KEYS) {
-      expect(byKey[key].load, `${key} should load once`).toHaveBeenCalledTimes(1);
+    for (const key of [...CORE_KEYS, ...EVENT_KEYS]) {
+      expect(set[key].load, `${key} should load once`).toHaveBeenCalledTimes(1);
     }
   });
 
-  it('loads the deferred cues again after the shared set is released', async () => {
+  it('rejects an unloadable cue instead of reporting it ready', async () => {
+    behaviour.onLoad = (options) =>
+      options.src[0].includes('arrival-wind') ? 'error' : 'load';
+    const audio = await loadAudioModule();
+
+    await expect(audio.prepareLuckyMeterAudio()).rejects.toThrow(/arrivalWind/);
+    const readiness = audio.getLuckyMeterAudioReadiness();
+    expect(readiness.ready).toBe(false);
+    expect(readiness.failed).toEqual(['arrivalWind']);
+    expect(readiness.loaded).toEqual(CORE_KEYS.filter((key) => key !== 'arrivalWind'));
+  });
+
+  it('rejects a cue that never settles instead of waiting forever', async () => {
+    behaviour.onLoad = () => 'silent';
+    const audio = await loadAudioModule();
+
+    await expect(audio.prepareLuckyMeterAudio({ timeoutMs: 20 })).rejects.toThrow(/did not load/);
+    expect(audio.getLuckyMeterAudioReadiness().ready).toBe(false);
+  });
+
+  it('creates a fresh set and loads it again after a release', async () => {
     const audio = await loadAudioModule();
     await audio.prepareLuckyMeterAudio();
-    await audio.prepareLuckyMeterAudio({ loadEventCues: true });
     audio.releaseLuckyMeterAudio();
 
     const before = howls.length;
@@ -153,20 +216,36 @@ describe('Lucky Meter audio delivery', () => {
     const recreated = howls.slice(before);
 
     expect(recreated).toHaveLength(14);
-    const deferred = recreated.filter((howl) => howl.options.preload === false);
-    expect(deferred).toHaveLength(EVENT_KEYS.length);
-    expect(deferred.every((howl) => howl.load.mock.calls.length === 1)).toBe(true);
+    expect(recreated.every((howl) => howl.options.preload === false)).toBe(true);
+    expect(recreated.every((howl) => howl.load.mock.calls.length === 1)).toBe(true);
   });
 
-  it('loads the deferred cues even when activation races route-time preparation', async () => {
-    const audio = await loadAudioModule();
-    // Two calls before the dynamic import settles exercise the shared promise.
-    const first = audio.prepareLuckyMeterAudio();
-    const activation = audio.prepareLuckyMeterAudio({ loadEventCues: true });
-    const [routeSet, activationSet] = await Promise.all([first, activation]);
-    expect(routeSet).toBe(activationSet);
-    const deferred = howls.filter((howl) => howl.options.preload === false);
-    expect(deferred).toHaveLength(EVENT_KEYS.length);
-    expect(deferred.every((howl) => howl.load.mock.calls.length === 1)).toBe(true);
+  it('tells the readiness hub when the shared set is released', async () => {
+    vi.resetModules();
+    howls.length = 0;
+    const hub = await import('../app/lib/resource-readiness.js');
+    const audio = await import('../app/lib/lucky-meter/audio');
+    hub.resetResourceReadiness();
+
+    hub.registerExperienceResources({
+      id: 'lucky-meter',
+      version: 1,
+      resources: [
+        {
+          id: 'lucky-meter-audio',
+          kind: 'audio',
+          prepare: () => audio.prepareLuckyMeterAudio(),
+        },
+      ],
+    });
+
+    const snapshot = await hub.prepareExperience('lucky-meter');
+    expect(snapshot.state).toBe('ready');
+    expect(hub.isExperiencePrepared('lucky-meter')).toBe(true);
+
+    audio.releaseLuckyMeterAudio();
+
+    expect(hub.isExperiencePrepared('lucky-meter')).toBe(false);
+    expect(hub.getExperienceReadiness('lucky-meter')).toBeNull();
   });
 });

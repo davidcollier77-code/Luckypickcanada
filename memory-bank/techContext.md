@@ -34,6 +34,38 @@
   and the collection binder use it; the binder also owns `role="dialog"`, `aria-modal` and a named
   title.
 
+## Lucky Meter resource preparation (Spec 288)
+
+- `app/lib/resource-readiness.js` is still the one preparation hub. The single-resource seam is
+  `prepareResource(id, resourceId, { priority })`, `getPreparedResourceResult(id, resourceId)`,
+  `whenPreparedResource(id, resourceId)` and `invalidatePreparedResource(id, resourceId)`. They use
+  the same records, retries and job slots as experience preparation; the stage leases a prepared
+  texture with `leasePreparedResource(id, resourceId)`, which returns only an idempotent release
+  function. The stage reads the payload from `prepareResource` itself and never owns the record.
+- `imageIdentity` treats derivatives as widths, not one identity. `imageVariantWidth` reads a URL's
+  declared source width, and the hub compares that with the candidate set's source widths; a
+  `naturalWidth` value is only a fallback because the HTML Standard defines it in density-corrected
+  CSS pixels. Reuse accepts a loaded derivative only when its URL matches exactly or its width is
+  at least the requested width; a narrower file is never reported ready for a wider request. Both
+  the resource shortcut and the cached experience snapshot revalidate the current selection, so a
+  viewport or density increase prepares the wider file instead of returning the old record.
+- The sky is `background: false`, registered as a 640/1024/1400 w candidate set with `sizes`
+  `'100vw'`, and prepared by the existing press-time intent. The homepage no longer warms the
+  640 w file at idle.
+- `app/lib/graphics/adapters.js` decodes the artwork blob once and asks for
+  `imageOrientation: 'flipY'`. Three.js ignores `flipY` for an `ImageBitmap`, so the adapter bakes
+  the flip and reports `orientation: 'flip-y'`; `meter-scene.js` consumes the bitmap for both the
+  texture and the environment map and sets `flipY = false` for it. The `Image`/`TextureLoader`
+  fallback reports `image-element` and keeps the default flip, so orientation and visual quality do
+  not change between the two paths.
+- `app/lib/lucky-meter/audio.js` builds every `Howl` with `preload: false`; the hub's audio resource
+  calls `prepareLuckyMeterAudio({ loadEventCues })`, which waits for real `load` events (Howler's
+  `loaded` state) with a 100 ms `state()` backstop and a 30 s per-cue bound. `releaseLuckyMeterAudio`
+  unloads the set and invalidates the `lucky-meter-audio` record, so a later preparation cannot
+  inherit stale readiness. `DailyResonance` reports readiness from the hub snapshot through
+  `data-audio-state`/`data-audio-ready`; Start only resumes the existing audio context on the
+  gesture.
+
 ## Graphics capability selection
 
 - `app/lib/graphics-capabilities.js` is the one capability layer. `resolveRenderQuality` keeps the

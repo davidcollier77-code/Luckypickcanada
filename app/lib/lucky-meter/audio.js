@@ -1,18 +1,22 @@
 /**
  * The Lucky Meter sound set.
  *
- * The set is created once and shared with the resource-readiness hub, which may
- * warm the opening cues before Start while the adaptive plan allows speculative
- * audio. The celebration cues are created without a preload so route-time
- * preparation does not spend their bytes before the visitor commits;
- * activation asks for them explicitly. Preparation never unlocks or plays
- * anything: the Start press still owns playback.
+ * The set is created once and shared with the resource-readiness hub, which
+ * prepares the opening cues before Start while the adaptive plan allows
+ * speculative audio. No cue is fetched when the set is constructed: preparation
+ * explicitly loads the requested cues and resolves only when the browser has
+ * decoded them. The celebration cues are requested at activation so route-time
+ * preparation does not spend their bytes before the visitor commits.
+ * Preparation never unlocks or plays anything: the Start press still owns
+ * playback.
  *
  * The arrival uses two genuine Mixkit woodland recordings, documented in
  * `public/sounds/lucky-meter-arrival-audio-sources.md`. Every other cue is an
  * existing same-origin recording the site already ships. The cinematic whoosh
  * is no longer part of this set; it remains in `app/lucky-card-reveal.js`.
  */
+import { invalidatePreparedResource } from '../resource-readiness.js';
+
 const SOUND_SOURCES = Object.freeze({
   // These two legacy recordings ship from the web root, not /sounds/; keep
   // their exact paths so the existing files continue to resolve.
@@ -50,50 +54,159 @@ const CORE_SOUND_KEYS = Object.freeze([
   'arrivalWind',
   'arrivalRustle',
 ]);
-const CORE_SOUND_KEY_SET = new Set(CORE_SOUND_KEYS);
-
 export const LUCKY_METER_SOUND_KEYS = Object.freeze(Object.keys(SOUND_SOURCES));
 export const LUCKY_METER_CORE_SOUND_KEYS = CORE_SOUND_KEYS;
 
+/**
+ * A cue that has not loaded inside this window is reported as failed instead of
+ * leaving the readiness hub waiting forever. The opening set is about 1.2 MB;
+ * even a slow connection reaches it well inside the bound.
+ */
+const CUE_LOAD_TIMEOUT_MS = 30_000;
+
 let soundSet = null;
 let loadPromise = null;
-// Howler's load() has no loaded-state guard, so a second activation must not
-// restart the eight celebration fetches on the same shared set.
-let eventCuesLoaded = false;
+// A release while a cue is still loading must not let the old load mark the new
+// set ready. The counter is the generation guard for that race.
+let generation = 0;
+// Per-cue real load state. A cue is loaded only after Howler reports `load`,
+// which happens after its audio data is decoded for the Web Audio path.
+const loadedCues = new Set();
+const failedCues = new Map();
+const cueLoads = new Map();
 
 function reset() {
+  generation += 1;
   soundSet = null;
   loadPromise = null;
-  eventCuesLoaded = false;
+  loadedCues.clear();
+  failedCues.clear();
+  cueLoads.clear();
 }
 
 /**
- * Loads the sound set once. A failure rejects and clears the shared promise so
- * the next activation can try again; the reveal never waits on it.
+ * Loads one cue and resolves only when the browser has decoded it. Concurrent
+ * calls for the same cue share one load. A failure rejects with the cue name so
+ * the hub can report a real failure instead of a false ready state.
+ *
+ * @param {string} key
+ * @param {any} sound
+ * @param {number} timeoutMs
+ * @returns {Promise<void>}
+ */
+function loadCue(key, sound, timeoutMs) {
+  if (loadedCues.has(key)) return Promise.resolve();
+  if (!sound) return Promise.reject(new Error(`Lucky Meter cue ${key} is unavailable`));
+  if (typeof sound.state === 'function' && sound.state() === 'loaded') {
+    loadedCues.add(key);
+    failedCues.delete(key);
+    return Promise.resolve();
+  }
+
+  const existing = cueLoads.get(key);
+  if (existing) return existing;
+
+  const version = generation;
+  const promise = new Promise((resolve, reject) => {
+    let settled = false;
+    let timer = 0;
+    let poll = 0;
+
+    const detach = () => {
+      try {
+        sound.off?.('load', onLoad);
+        sound.off?.('loaderror', onLoadError);
+      } catch {
+        // An old Howler build without `off` still holds no state we own.
+      }
+    };
+
+    const finish = (error) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (poll) clearInterval(poll);
+      detach();
+      if (cueLoads.get(key) === promise) cueLoads.delete(key);
+      // A set released while this cue was in flight owns no readiness record.
+      if (version === generation) {
+        if (error) {
+          failedCues.set(key, error instanceof Error ? error.message : String(error));
+        } else {
+          loadedCues.add(key);
+          failedCues.delete(key);
+        }
+      }
+      if (error) reject(error instanceof Error ? error : new Error(String(error)));
+      else resolve();
+    };
+
+    function onLoad() {
+      finish();
+    }
+
+    function onLoadError(id, error) {
+      finish(new Error(`Lucky Meter cue ${key} failed to load: ${error ?? 'unknown error'}`));
+    }
+
+    try {
+      sound.once?.('load', onLoad);
+      sound.once?.('loaderror', onLoadError);
+    } catch {
+      // Event binding is a convenience for the readiness promise; a cue with no
+      // event API still loads below and its state is checked on the next call.
+    }
+
+    timer = setTimeout(() => {
+      finish(new Error(`Lucky Meter cue ${key} did not load within ${timeoutMs} ms`));
+    }, timeoutMs);
+    // A backstop for a browser that reached the loaded state but did not emit
+    // the event. It never reports ready early: `state()` is Howler's real state.
+    poll = setInterval(() => {
+      try {
+        if (sound.state?.() === 'loaded') finish();
+      } catch {
+        // A state getter that throws simply waits for the timeout.
+      }
+    }, 100);
+
+    try {
+      sound.load?.();
+      // A queued or already-resolved load can report loaded synchronously.
+      if (typeof sound.state === 'function' && sound.state() === 'loaded') finish();
+    } catch (error) {
+      finish(error instanceof Error ? error : new Error(String(error)));
+    }
+  });
+
+  cueLoads.set(key, promise);
+  return promise;
+}
+
+/**
+ * Prepares the shared sound set.
+ *
+ * Constructing the set performs no request: every Howl is created with
+ * `preload: false`. The requested cues are then loaded explicitly, and this
+ * promise resolves only after each one reports `loaded`. That is what moves the
+ * opening files out of the destination document's load window and lets the
+ * readiness hub report a true state.
  *
  * `loadEventCues` is the activation switch: route-time preparation leaves the
  * celebration cues deferred, while the Start press loads them so each file is
- * already on its way before its scheduled moment. It uses the same Howl set
- * and never plays anything.
+ * already on its way before its scheduled moment. It uses the same Howl set and
+ * never plays anything.
  *
- * @param {{ loadEventCues?: boolean }} [options]
+ * @param {{ loadEventCues?: boolean, timeoutMs?: number }} [options]
  * @returns {Promise<Record<string, any> | null>}
  */
-export function prepareLuckyMeterAudio({ loadEventCues = false } = {}) {
+export function prepareLuckyMeterAudio({ loadEventCues = false, timeoutMs = CUE_LOAD_TIMEOUT_MS } = {}) {
   if (typeof window === 'undefined') return Promise.resolve(null);
 
   const finish = (set) => {
-    if (!loadEventCues || !set || eventCuesLoaded) return set;
-    eventCuesLoaded = true;
-    for (const [key, sound] of Object.entries(set)) {
-      if (CORE_SOUND_KEY_SET.has(key)) continue;
-      try {
-        sound?.load?.();
-      } catch {
-        // Optional audio only.
-      }
-    }
-    return set;
+    if (!set) return set;
+    const keys = loadEventCues ? LUCKY_METER_SOUND_KEYS : CORE_SOUND_KEYS;
+    return Promise.all(keys.map((key) => loadCue(key, set[key], timeoutMs))).then(() => set);
   };
 
   if (soundSet) return Promise.resolve(finish(soundSet));
@@ -111,7 +224,8 @@ export function prepareLuckyMeterAudio({ loadEventCues = false } = {}) {
         next[key] = new Howl({
           src: source.src,
           volume: source.volume,
-          preload: CORE_SOUND_KEY_SET.has(key),
+          // No request is made until a prepare explicitly loads the cue.
+          preload: false,
           onloaderror: onLoadError,
         });
       }
@@ -131,18 +245,48 @@ export function getLuckyMeterAudio() {
   return soundSet;
 }
 
-/** Unloads the shared set. Used on unmount and in tests. */
+/**
+ * Per-cue readiness for diagnostics and tests. `ready` means every requested
+ * cue has loaded and decoded, not that a Howl object exists.
+ *
+ * @param {{ loadEventCues?: boolean }} [options]
+ * @returns {{ keys: string[], loaded: string[], failed: string[], pending: string[], errors: Record<string, string>, ready: boolean }}
+ */
+export function getLuckyMeterAudioReadiness({ loadEventCues = false } = {}) {
+  const keys = loadEventCues ? LUCKY_METER_SOUND_KEYS : CORE_SOUND_KEYS;
+  const loaded = keys.filter((key) => loadedCues.has(key));
+  const failed = keys.filter((key) => failedCues.has(key));
+  const pending = keys.filter((key) => !loadedCues.has(key) && !failedCues.has(key));
+  return Object.freeze({
+    keys: [...keys],
+    loaded,
+    failed,
+    pending,
+    errors: Object.freeze(
+      Object.fromEntries(failed.map((key) => [key, failedCues.get(key) ?? 'unknown'])),
+    ),
+    ready: Boolean(soundSet) && failed.length === 0 && pending.length === 0,
+  });
+}
+
+/**
+ * Unloads the shared set and tells the readiness hub that its prepared audio is
+ * gone. Used on unmount and in tests. Without the invalidation the hub would keep
+ * a READY record for a set that no longer exists.
+ */
 export function releaseLuckyMeterAudio() {
   const set = soundSet;
   reset();
-  if (!set) return;
-  Object.values(set).forEach((sound) => {
-    try {
-      sound?.unload?.();
-    } catch {
-      // Optional audio only.
-    }
-  });
+  if (set) {
+    Object.values(set).forEach((sound) => {
+      try {
+        sound?.unload?.();
+      } catch {
+        // Optional audio only.
+      }
+    });
+  }
+  invalidatePreparedResource('lucky-meter', 'lucky-meter-audio', 'audio-released');
 }
 
 /** The exact files the hub may prepare, for manifest documentation and tests. */

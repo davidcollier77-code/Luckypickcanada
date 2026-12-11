@@ -1,79 +1,93 @@
-# Active Context — Consistent button experience (Spec 287)
+# Active Context — One Lucky Meter preparation (Spec 288)
 
-**Updated:** 2026-12-10
+**Updated:** 2026-12-11
 
-**Base:** main at e115220f5ebc24dc6f6bfb3177909ebf7bee90f2 (PR #2147 merged).
+**Base:** main at 46e6807.
 
-**Task branch:** freebuff/3a2c600fb37e329f84b17c23
+**Task branch:** freebuff/e98d6a2f5e27d7fc443546f5
 
-**Spec Kit feature:** specs/287-consistent-button-experience
+**Spec Kit feature:** specs/288-lucky-meter-resource-preparation
 
 ## Current task
 
-Deliver one consistent, accessible button experience across Lucky Pick Canada: a subtle 2 px press
-with reduced shadow and a 60 ms transition, one real mechanical click recording, compact Crystal
-Ball Share and Return Home controls, corrections to the verified broken navigation, and the
-checkout, map-form, collection-binder, filter and Lucky Meter scroll-lock accessibility fixes.
+Make the Lucky Meter's mobile start faster and truthful in one coordinated change: move the
+opening audio out of the initial document-load window, prepare the night-sky derivative the phone
+actually renders, decode the artwork once and reuse that bitmap in Three.js, and report audio
+readiness only after real load and decode. No visual or audio detail, volume, cue, sequence or
+timing changes.
 
 ## Implemented
 
-- **Press language:** `app/globals.css` owns the shared `translate: 0 2px` rule, the gold reference
-  (`transform: translateY(2px)`, flattened shadow, 60 ms), the 44 × 44 checkout close target, the
-  pointer cursor and the reduced-motion static state. `themes/default/map.css` and the Crystal Ball
-  module CSS keep each family's own anchor and add the same 2 px/60 ms response.
-- **Audio:** replaced `public/sounds/button-click.wav` with a 0.153 s derivative of Mixkit "Light
-  switch sound" (asset 2579). The Mixkit Sound Effects Free License permits commercial website use
-  without attribution and forbids standalone redistribution. Source, licence, processing and the
-  listening-review limitation are recorded in `public/sounds/button-click-audio-source.md`.
-  `app/lib/audio.js` uses one Howl pool, a 45 ms repeat guard, stop-before-play and a preload path.
-  `components/ResourceReadiness.jsx` preloads on first pointer/key intent and owns the one delegated
-  capture-phase click listener; hover never plays, disabled controls are ignored, and explicit
-  handler calls collapse into the same guard.
-- **Crystal Ball:** Share is the compact top-left action and Return Home the top-right action, both
-  using `gold-3d-btn lucky-home-btn` at the Lucky Meter reference scale. The old bottom navigation,
-  Luck Generator shortcut and Community Map shortcut are removed. Share uses the existing Web Share
-  → clipboard → prompt fallback and reports a status without navigating.
-- **Navigation:** removed the broken, unverified X (Twitter) footer anchor; kept Facebook,
-  Instagram and TikTok. Map story URLs now generate `/map` only; the two legacy aliases remain
-  permanent redirects and preserve query strings. The story API revalidation now targets `/map`.
-- **Accessibility:** `app/lib/focus-trap.js` provides opener capture, initial focus, Tab and focusin
-  containment, background `inert`, Escape handling and focus/inert restoration. It is applied to
-  the checkout modal, the map story form and the collection binder. The binder is now a named
-  `role="dialog"` with `aria-modal`, an accessible title and initial focus on its close control.
-  The map filters expose `aria-pressed`, and the Lucky Meter scroll lock now sets and restores
-  `inert` on the footer and closing note.
-- **QA infrastructure:** added `button-experience.spec.ts` and mapped it in
-  `tests/visual/impact-map.json`; updated the 22-spec discovered count, the committed shard weight
-  and the scheduling fixture so the new spec remains planned and reachable.
+- **One preparation at the press.** The existing Resource-Readiness Hub already starts the
+  `lucky-meter` intent at the homepage press. All six `Howl`s are now created with
+  `preload: false`, and the hub's audio resource explicitly loads the opening cues and resolves on
+  each real `load` event (Howler's `loaded` state means decoded). The mount-time eager audio call
+  was removed from `DailyResonance`, so the destination document no longer starts audio in its
+  load window. Start only activates the prepared set (`ensureRevealAudio` on the existing user
+  gesture) and never shows a second preparation surface.
+- **Responsive sky.** `LUCKY_METER_SKY` in `app/lib/resource-readiness-manifest.js` is now a real
+  candidate set with `srcset`/`sizes`, and the sky is route/intent work (`background: false`)
+  instead of a homepage idle warm-up. The screenshot evidence script measures the meter canvas
+  with the authored 330 × 434 CSS size (390 × 844 viewport), so a DPR-3 phone selects `1400w`.
+  `imageIdentity` is derivative-aware: a loaded file satisfies a request only when the URL matches
+  or its width is at least the requested width, so stale readiness for a narrower file cannot
+  return. The hub records the width a chosen URL actually has. `lucky-meter` is version 4.
+- **One artwork decode.** The texture adapter decodes the prepared blob once with
+  `createImageBitmap(blob, { imageOrientation: 'flipY' })` and reports `{ bitmap, orientation:
+  'flip-y' }`. Three.js does not apply `UNPACK_FLIP_Y_WEBGL` to an `ImageBitmap`, so the flip is
+  baked into the bitmap and the scene sets `flipY = false` for it; the `Image`/`TextureLoader`
+  fallback still reports `image-element` and keeps the default flip. `LuckyMeterStage` prepares and
+  leases the `lucky-meter-artwork` resource through the hub (`prepareResource`,
+  `whenPreparedResource`, `leasePreparedResource`) and passes the promise into the scene, which
+  uses it for both the texture and the environment map. The stage releases only that lease; audio
+  stays independently invalidatable.
+- **Truthful audio readiness.** `prepareLuckyMeterAudio` resolves only after every requested cue
+  reports loaded, with per-cue failures and a 30 s bound (plus a 100 ms `state()` backstop for a
+  browser that changes state without emitting the event). `releaseLuckyMeterAudio` unloads the set
+  and calls `invalidatePreparedResource('lucky-meter', 'lucky-meter-audio')`.
+  `getLuckyMeterAudioReadiness()` exposes `{ keys, loaded, failed, pending, ready }`.
+  `DailyResonance` derives `data-audio-state`/`data-audio-ready` from the hub snapshot instead of
+  keeping a second loading flag.
 
 ## Verified
 
 - `pnpm exec tsc --noEmit` — pass.
-- `./freebuff-verify.sh --full` — pass: frozen install, Spec Kit gate, all Python checker suites,
-  TypeScript, 149 Vitest files / 1,840 tests, production build and refresh-docs tests. Production
-  output measured 440,066,048 bytes (419.68 MiB), strictly below 495 MiB.
-- `tests/visual/button-experience.spec.ts` against the production build — 24 passed, 6 intentional
-  skips (the explicit 360/768/1440 matrix runs once on the desktop project; the two mobile projects
-  skip those five checks). Covered: gold/plain presses at 360, 768 and 1440 with mouse and keyboard;
-  reduced motion; the Crystal Ball pair at all three widths and against the Lucky Meter Home;
-  Share and Return Home; the footer X absence; legacy map redirects with query strings; checkout,
-  binder and map-form focus containment/restoration; filter `aria-pressed`; Lucky Meter footer
-  `inert`; and audio start-once/no-hover/rapid-press collapse.
-- Existing `map-marker-interaction.spec.ts` share checks — 3/3 passed for starter, creator-note and
-  visitor stories, confirming existing map sharing still uses the canonical story URL.
+- Full Vitest suite — 150 files / 1,859 tests passed.
+- Production build — success; `.next + public` measured 479,938,416 bytes (457.70 MiB), below 495 MiB.
+- `tests/visual/lucky-meter-arrival-entry.spec.ts` against the production build (CI mode, desktop
+  project) — 8/8 passed, including the two new checks.
+- Measurement probe (360 × 780, DPR 3, Chromium, production build, temporary script removed):
+  - Homepage press: all six opening cues plus the 1400 w sky requested at ~321 ms, artwork once at
+    ~411 ms, route navigation at ~504 ms. `renderer: three`, `data-audio-state: ready`,
+    `data-arrival-ready-ms: 946–967`.
+  - Baseline for the same path: 640 w sky and six cues at ~421 ms, artwork twice (hub at ~421 ms,
+    `TextureLoader` at ~846 ms), navigation at ~625 ms, `data-arrival-ready-ms: 1,084`, no audio
+    attribute.
+  - Direct visit: sky at ~49 ms, artwork once at ~807 ms, audio starts at ~1.4–1.7 s (after
+    `loadEventEnd`), `data-audio-state: ready`, `data-arrival-ready-ms: 921–1,010`.
+  - Baseline direct visit: audio at ~828 ms inside the load window, artwork twice (image at
+    ~990 ms, hub fetch at ~1,675 ms), arrival ~1,031 ms.
+
+## Contract changes reported
+
+- Spec 217's "opening six eager / celebration eight deferred" audio preload policy is replaced by
+  the awaited hub preparation at the press. Celebration cues keep their Start-time deferral.
+- Spec 187/189's image-reuse rule is narrowed: a loaded derivative is reused only when it is the
+  same URL or at least as wide as the request. This is the stale-readiness fix; it is recorded in
+  FR-008 and covered by tests.
+- The second artwork request in the baseline is now one request by design; texture orientation and
+  environment quality are unchanged.
 
 ## Verification still required / limitations
 
-- No physical iOS/Safari or Android device was available. All browser results are Chromium
-  emulation at the committed desktop, mobile-390 and mobile-412 projects plus explicit 360/768/1440
-  viewports.
-- A CDP `touchStart` probe showed this headless Chromium never sets `:active` for synthetic touch,
-  so the touch press itself remains a physical-device check. Touch target sizes were measured; the
-  same `:active` rule was exercised with mouse and keyboard.
-- No audio output device was available, so the recording was not audibly reviewed here. Playback
-  was verified by instrumenting `AudioBufferSourceNode.start`: one start from a real press, none on
-  hover, and no stacking from three rapid presses.
-- Existing share controls that require a completed Lucky Meter reading or Lucky Reveal were not
-  re-exercised; their handler code is unchanged. Map and Crystal Ball sharing were exercised.
-- The PR is prepared after this file; the current-head automated report remains the owner's
-  post-submission evidence.
+- No physical Galaxy A17 was available. Selection, request timing, single decode, audio readiness,
+  arrival readiness and Three.js renderer identity were measured on a 360 × 780 DPR-3 Chromium
+  context; frame time, thermals and first composite on Mali-G68 are not reproduced.
+- No audio output device was available. Readiness was verified from real `load`/decode promises and
+  observed network requests; the mix itself was not audibly reviewed. Volumes, rates, cue ids and
+  envelopes are unchanged in the diff.
+- PageSpeed 53 (December 10) is the historical reference. Lighthouse/PageSpeed was not rerun in
+  this environment, so no after score is claimed; the request-timeline and readiness measurements
+  above are reproduced lab results.
+- WebGL rendering in this environment is software (SwiftShader); no visual screenshot was treated
+  as proof of GPU quality. The arrival spec's existing composition checks still pass.

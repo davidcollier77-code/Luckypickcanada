@@ -128,10 +128,14 @@ const MAX_REJECTED_RECORDS = 32;
 // must never dispose them.
 const DELEGATED_KINDS = new Set(['audio', 'code', 'module']);
 
-// Identities of responsive images the hub has itself loaded. Once one derivative
-// of an artwork is in memory, fetching another width of the same artwork would
-// add bytes without adding any visible pixels.
-const loadedImageIdentities = new Set();
+// Exact image derivatives the hub has itself loaded, each with the width it
+// decodes to. A later request may reuse one only when it is at least as wide as
+// the derivative the experience needs; a narrower file must never be reported
+// as prepared for a wider one. Keys are path-only URLs, so a rendered absolute
+// URL and a manifest-relative URL compare as the same file.
+const loadedImageDerivatives = new Map();
+
+const IMAGE_WIDTH_PATTERN = /-(\d+)w(\.[a-z0-9]+)$/i;
 
 const definitions = new Map();
 const resourceEntries = new Map();
@@ -171,6 +175,7 @@ function isPlainObject(value) {
 
 function normalizeTarget(resource) {
   if (typeof resource.url === 'string' && resource.url.trim()) return resource.url.trim();
+  if (typeof resource.src === 'string' && resource.src.trim()) return resource.src.trim();
   if (typeof resource.route === 'string' && resource.route.trim()) return resource.route.trim();
   if (typeof resource.id === 'string' && resource.id.trim()) return resource.id.trim();
   return null;
@@ -246,22 +251,160 @@ export function imageIdentity(url) {
 }
 
 /**
- * Whether the page has already loaded any derivative of this image identity.
- * It checks rendered images, the browser's resource timing entries and the
- * hub's own successful loads, so a route that already painted the 1024w sky is
- * never asked to download its 640w variant as well.
+ * The width a derivative URL declares. A base file with no width token keeps
+ * `null`: its intrinsic width is only known once it has decoded.
+ *
+ * @param {string} url
+ * @returns {number|null}
+ */
+export function imageVariantWidth(url) {
+  if (typeof url !== 'string' || !url.trim()) return null;
+  let path;
+  try {
+    path = new URL(url.trim(), 'https://image.invalid').pathname;
+  } catch {
+    path = url.trim().split('?')[0].split('#')[0];
+  }
+  const match = path.match(IMAGE_WIDTH_PATTERN);
+  if (!match) return null;
+  const width = Number(match[1]);
+  return Number.isFinite(width) && width > 0 ? width : null;
+}
+
+/** A path-only URL, so absolute and root-relative spellings compare equally. */
+function imagePath(url) {
+  if (typeof url !== 'string' || !url.trim()) return null;
+  try {
+    return new URL(url.trim(), 'https://image.invalid').pathname;
+  } catch {
+    return url.trim().split('?')[0].split('#')[0];
+  }
+}
+
+/**
+ * The responsive candidates a resource declares. A plain single-file resource
+ * has no candidate list; its declared width comes from a width token when one
+ * exists.
+ *
+ * @param {object} resource
+ * @returns {Array<{ url: string, width: number }>}
+ */
+function imageCandidates(resource) {
+  const declared = resource?.srcset;
+  const candidates = [];
+
+  const add = (url, width) => {
+    if (typeof url !== 'string' || !url.trim()) return;
+    if (!Number.isFinite(width) || width <= 0) return;
+    candidates.push({ url: url.trim(), width: Math.round(width) });
+  };
+
+  if (Array.isArray(declared)) {
+    for (const entry of declared) {
+      if (typeof entry === 'string') {
+        const [url, descriptor] = entry.trim().split(/\s+/);
+        add(url, Number((descriptor ?? '').replace(/w$/i, '')));
+      } else if (entry && typeof entry === 'object') {
+        add(entry.url, Number(entry.width));
+      }
+    }
+  } else if (typeof declared === 'string') {
+    for (const part of declared.split(',')) {
+      const [url, descriptor] = part.trim().split(/\s+/);
+      add(url, Number((descriptor ?? '').replace(/w$/i, '')));
+    }
+  }
+
+  return candidates.sort((first, second) => first.width - second.width);
+}
+
+function viewportWidth() {
+  const windowObject = getWindow();
+  const width = Number(windowObject?.innerWidth);
+  if (Number.isFinite(width) && width > 0) return width;
+  const client = Number(windowObject?.document?.documentElement?.clientWidth);
+  return Number.isFinite(client) && client > 0 ? client : 1440;
+}
+
+function viewportDensity() {
+  const ratio = Number(getWindow()?.devicePixelRatio);
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+}
+
+/**
+ * The derivative the browser is expected to choose for this resource at this
+ * viewport and density. `sizes` is the meter's `100vw`, so the required width is
+ * the viewport width times the device pixel ratio. The browser's actual
+ * `currentSrc` after loading is still authoritative; this only drives the reuse
+ * decision and the early descriptor.
+ *
+ * @param {object} resource
+ * @returns {{ url: string, width: number|null }}
+ */
+function selectImageCandidate(resource) {
+  const candidates = imageCandidates(resource);
+  const fallback = normalizeTarget(resource);
+  if (candidates.length === 0) {
+    return { url: fallback, width: imageVariantWidth(fallback) };
+  }
+  const required = Math.ceil(viewportWidth() * viewportDensity());
+  const chosen =
+    candidates.find((candidate) => candidate.width >= required) ??
+    candidates[candidates.length - 1];
+  return chosen;
+}
+
+/**
+ * Every derivative of one identity that is already decoded somewhere: loaded by
+ * the hub, painted by the page, or delivered according to resource timing.
+ * Width comes from the decoded image when available, otherwise from the URL's
+ * own token or from the registered candidate that names that URL.
  *
  * @param {string|null} identity
- * @returns {boolean}
+ * @param {Array<{ url: string, width: number }>} candidates
+ * @returns {Array<{ url: string, width: number|null }>}
  */
-function imageIdentityIsLoaded(identity) {
-  if (!identity) return false;
-  if (loadedImageIdentities.has(identity)) return true;
+/**
+ * The source-pixel width of an image URL: the registered candidate's declared
+ * width first, then a width token in the URL. `naturalWidth` is density-
+ * corrected CSS pixels (the HTML Standard), so it must never be compared with
+ * source-pixel candidate widths; it is only a fallback when no declaration
+ * exists.
+ *
+ * @param {string} url
+ * @param {Array<{ url: string, width: number }>} candidates
+ * @returns {number|null}
+ */
+function declaredImageWidth(url, candidates) {
+  const path = imagePath(url);
+  if (!path) return null;
+  const candidate = candidates.find((entry) => imagePath(entry.url) === path);
+  return candidate?.width ?? imageVariantWidth(path);
+}
+
+function loadedDerivatives(identity, candidates) {
+  if (!identity) return [];
+  const found = [];
+  const seen = new Set();
+
+  const record = (url, width) => {
+    const path = imagePath(url);
+    if (!path || seen.has(path)) return;
+    if (imageIdentity(path) !== identity) return;
+    seen.add(path);
+    const declared = declaredImageWidth(path, candidates);
+    found.push({
+      url: path,
+      width: declared ?? (Number.isFinite(width) && width > 0 ? width : null),
+    });
+  };
+
+  for (const [url, width] of loadedImageDerivatives) record(url, width);
 
   if (typeof document !== 'undefined' && document.images) {
     for (const image of Array.from(document.images)) {
       if (!image || image.complete !== true || !(image.naturalWidth > 0)) continue;
-      if (imageIdentity(image.currentSrc || image.src) === identity) return true;
+      record(image.currentSrc || image.src, image.naturalWidth);
     }
   }
 
@@ -272,11 +415,85 @@ function imageIdentityIsLoaded(identity) {
       const delivered =
         (entry.transferSize || 0) + (entry.encodedBodySize || 0) + (entry.decodedBodySize || 0);
       if (delivered <= 0) continue;
-      if (imageIdentity(entry.name) === identity) return true;
+      record(entry.name, null);
     }
   }
 
-  return false;
+  return found;
+}
+
+/**
+ * The already-decoded derivative that satisfies this request, if any. An exact
+ * URL always satisfies it; a different derivative only satisfies it when it is
+ * at least as wide as the one the experience needs. This is what stops a 640w
+ * warm-up from being reported ready for a phone that displays the 1400w file.
+ *
+ * @param {string|null} identity
+ * @param {{ url: string, width: number|null }} selection
+ * @param {Array<{ url: string, width: number }>} candidates
+ * @returns {{ url: string, width: number|null }|null}
+ */
+function reusableImageDerivative(identity, selection, candidates) {
+  const selectedPath = imagePath(selection.url);
+  const derivatives = loadedDerivatives(identity, candidates);
+  const exact = derivatives.find((derivative) => derivative.url === selectedPath);
+  if (exact) return exact;
+  if (!Number.isFinite(selection.width)) return null;
+  let best = null;
+  for (const derivative of derivatives) {
+    if (!Number.isFinite(derivative.width) || derivative.width < selection.width) continue;
+    if (!best || derivative.width > best.width) best = derivative;
+  }
+  return best;
+}
+
+/**
+ * The source width a resource needs right now, or null when the resource has no
+ * declared width to enforce.
+ *
+ * @param {object} resource
+ * @returns {number|null}
+ */
+function imageRequirementWidth(resource) {
+  const candidates = imageCandidates(resource);
+  return candidates.length > 0
+    ? selectImageCandidate(resource).width
+    : imageVariantWidth(normalizeTarget(resource));
+}
+
+/**
+ * Whether a READY record still satisfies the current viewport and density. A
+ * cached record that is narrower than the newly selected derivative must not be
+ * returned from a shortcut; the resource has to be prepared again. A record
+ * with no measurable source width is never churned.
+ *
+ * @param {object} resource
+ * @param {object} entry
+ * @returns {boolean}
+ */
+function imageEntrySatisfiesSelection(resource, entry) {
+  const required = imageRequirementWidth(resource);
+  if (!Number.isFinite(required) || required <= 0) return true;
+  const width = Number(entry?.result?.width);
+  if (!Number.isFinite(width) || width <= 0) return true;
+  return width >= required;
+}
+
+/**
+ * Whether every prepared image of an experience still matches the derivative the
+ * browser would select now. This keeps a cached READY snapshot from outliving a
+ * viewport or density increase.
+ *
+ * @param {object} definition
+ * @returns {boolean}
+ */
+function experienceImagesSatisfySelection(definition) {
+  return definition.resources.every((resource) => {
+    if (resource.kind !== 'image') return true;
+    const entry = resourceEntries.get(resourceKey(definition, resource));
+    if (!entry || entry.state !== READINESS.READY) return true;
+    return imageEntrySatisfiesSelection(resource, entry);
+  });
 }
 
 /* ------------------------------------------------------------------------- *
@@ -498,12 +715,23 @@ function prepareImageResource(resource, context) {
     return Promise.resolve({ skipped: true, reason: 'images-unavailable' });
   }
 
-  // A responsive `<picture>` may already have painted a different width of this
-  // artwork. Reuse it: the browser chose that derivative for the rendered box,
-  // and downloading a second width cannot improve what is on screen.
-  const identity = imageIdentity(resource.url);
-  if (imageIdentityIsLoaded(identity)) {
-    return Promise.resolve({ reused: true, identity, reason: 'same-image-loaded' });
+  const candidates = imageCandidates(resource);
+  const selection = selectImageCandidate(resource);
+  const identity = imageIdentity(selection.url ?? normalizeTarget(resource));
+
+  // A responsive `<picture>` or another registration may already have decoded a
+  // derivative of this artwork. Reuse it only when it is the selected file or
+  // wide enough to cover it: a narrower file must never look ready for a wider
+  // requirement.
+  const reusable = reusableImageDerivative(identity, selection, candidates);
+  if (reusable) {
+    return Promise.resolve({
+      reused: true,
+      identity,
+      derivative: reusable.url,
+      width: reusable.width,
+      reason: 'same-image-loaded',
+    });
   }
 
   return new Promise((resolve, reject) => {
@@ -523,22 +751,32 @@ function prepareImageResource(resource, context) {
     image.onload = () => {
       if (settled) return;
       context.report(READINESS.FETCHED);
-      if (identity) loadedImageIdentities.add(identity);
+      // `currentSrc` is the browser's own choice among the candidates. Record
+      // that exact file, not an assumption about which width it would pick.
+      const derivative = imagePath(image.currentSrc || image.src || selection.url);
+      // The candidate's source width is authoritative. `naturalWidth` is in
+      // density-corrected CSS pixels, so using it here would understate a wide
+      // file and trigger an unnecessary second request.
+      const width =
+        declaredImageWidth(derivative, candidates) ??
+        (Number(image.naturalWidth) > 0 ? Number(image.naturalWidth) : selection.width);
+      if (derivative) loadedImageDerivatives.set(derivative, width);
       const decoded = typeof image.decode === 'function' ? image.decode() : Promise.resolve();
       decoded.then(
         () => {
           context.report(READINESS.INITIALIZED);
-          settle(() => resolve({ image, decoded: true }));
+          settle(() => resolve({ image, decoded: true, derivative, width }));
         },
         () => {
           // A decode failure after a successful fetch still leaves the bytes in
           // the HTTP cache; the browser can decode them when it displays the
           // image. This is not a failed request.
-          settle(() => resolve({ image, decoded: false }));
+          settle(() => resolve({ image, decoded: false, derivative, width }));
         },
       );
     };
-    image.onerror = () => settle(() => reject(new Error(`Image failed to load: ${resource.url}`)));
+    image.onerror = () =>
+      settle(() => reject(new Error(`Image failed to load: ${normalizeTarget(resource)}`)));
     if (context.signal) {
       abortListener = () => {
         image.src = '';
@@ -547,7 +785,16 @@ function prepareImageResource(resource, context) {
       context.signal.addEventListener('abort', abortListener, { once: true });
     }
     image.decoding = 'async';
-    image.src = resource.url;
+    // Let the browser choose from the real candidate set, exactly as it does for
+    // the rendered `<picture>`. Setting `srcset` before `src` keeps the fallback
+    // from becoming the only candidate.
+    if (candidates.length > 0) {
+      if (typeof resource.sizes === 'string' && resource.sizes.trim()) {
+        image.sizes = resource.sizes.trim();
+      }
+      image.srcset = candidates.map((candidate) => `${candidate.url} ${candidate.width}w`).join(', ');
+    }
+    image.src = normalizeTarget(resource);
     // A cached image can already be complete before the handlers are attached.
     if (image.complete && image.naturalWidth > 0) image.onload();
   });
@@ -1021,17 +1268,31 @@ function requestResource(definition, resource, priority) {
     );
   }
   if (cached && cached.state === READINESS.READY) {
-    if (cached.retired) {
-      // A release or pressure retirement only marks the record for later
-      // disposal. The payload is still valid, so a new consumer revives it
-      // instead of letting the old lease sweep dispose it underneath them.
-      cached.retired = false;
-      delete cached.retiredReason;
-      delete cached.retiredAt;
+    // A responsive image selected at a larger viewport or density needs a new
+    // wider derivative even though the old record is READY.
+    if (imageEntrySatisfiesSelection(resource, cached)) {
+      if (cached.retired) {
+        // A release or pressure retirement only marks the record for later
+        // disposal. The payload is still valid, so a new consumer revives it
+        // instead of letting the old lease sweep dispose it underneath them.
+        cached.retired = false;
+        delete cached.retiredReason;
+        delete cached.retiredAt;
+      }
+      cached.lastAccessAt = now();
+      if (PRIORITY_RANK[priority] < PRIORITY_RANK[cached.priority]) cached.priority = priority;
+      return Promise.resolve(cached);
     }
-    cached.lastAccessAt = now();
-    if (PRIORITY_RANK[priority] < PRIORITY_RANK[cached.priority]) cached.priority = priority;
-    return Promise.resolve(cached);
+    // READY, but too narrow for the current selection. Dispose the superseded
+    // payload before the new request replaces the key: the hub's Image must
+    // release its decoded bitmap and its weight must leave the pool. A leased
+    // record is only retired, so the request waits for the lease to end rather
+    // than overwriting a payload its owner still holds.
+    if (!deleteEntry(key, 'selection-changed')) {
+      return Promise.resolve(
+        skipResource(definition, resource, key, weight, priority, 'selection-change-in-progress'),
+      );
+    }
   }
   if (cached && cached.state === READINESS.FAILED && cached.retryAfter && cached.retryAfter > now()) {
     return Promise.resolve(cached);
@@ -1193,17 +1454,34 @@ async function runExperience(definition, priority, trigger) {
   const entries = await Promise.all(requests);
   const failed = entries.filter((entry) => entry.state === READINESS.FAILED);
   const skipped = entries.filter((entry) => entry.state === READINESS.SKIPPED);
+  // A release can invalidate a resource while this run is still settling. The
+  // settled entry would otherwise publish a reusable READY snapshot for a
+  // payload that no longer exists.
+  const invalidated = entries.some(
+    (entry) =>
+      entry?.state === READINESS.READY &&
+      resourceEntries.get(entry.key)?.state !== READINESS.READY,
+  );
   const partial = deferredForBackground.size > 0 || skipped.length > 0;
+  const state = failed.length > 0
+    ? READINESS.FAILED
+    : invalidated
+      ? READINESS.IDLE
+      : READINESS.READY;
 
   return publishSnapshot(definition.id, {
     id: definition.id,
     version: definition.version,
-    state: failed.length > 0 ? READINESS.FAILED : READINESS.READY,
-    reason: failed.length > 0 ? 'resource-failed' : trigger,
+    state,
+    reason: failed.length > 0
+      ? 'resource-failed'
+      : invalidated
+        ? 'invalidated-during-preparation'
+        : trigger,
     resources: snapshotResources(definition, keys),
     partial,
     startedAt: now(),
-    readyAt: failed.length > 0 ? null : now(),
+    readyAt: state === READINESS.READY ? now() : null,
     retryAfter: failed.length > 0 ? now() + FAILED_RETRY_COOLDOWN_MS : null,
   });
 }
@@ -1250,11 +1528,14 @@ export function prepareExperience(id, { priority = PREPARE_PRIORITY.CRITICAL, tr
   if (
     cached &&
     cached.state === READINESS.READY &&
-    (cached.partial !== true || priority === PREPARE_PRIORITY.BACKGROUND)
+    (cached.partial !== true || priority === PREPARE_PRIORITY.BACKGROUND) &&
+    experienceImagesSatisfySelection(definition)
   ) {
     // A background run deliberately leaves heavy assets for the route/intent
     // run; a later critical request must still prepare them. Ready resources
-    // inside that run are reused, so only the deferred work repeats.
+    // inside that run are reused, so only the deferred work repeats. A cached
+    // snapshot whose responsive image no longer matches the viewport also runs
+    // again instead of reporting the old derivative ready.
     return Promise.resolve(cached);
   }
 
@@ -1584,6 +1865,152 @@ export function leaseExperienceResources(id, label = 'experience') {
 }
 
 /**
+ * Leases one registered resource for as long as a renderer is using it. The
+ * meter's stage pins its artwork bitmap this way instead of pinning the whole
+ * experience, so audio can still be released and re-prepared honestly while the
+ * scene is on screen.
+ *
+ * @param {string} experienceId Registered experience id.
+ * @param {string} resourceId Registered resource id (or its url).
+ * @param {string} [label]
+ * @returns {() => void} Idempotent lease release.
+ */
+export function leasePreparedResource(experienceId, resourceId, label = 'resource') {
+  if (typeof window === 'undefined') return () => {};
+  const definition = definitions.get(experienceId);
+  const resource = definition ? findResource(definition, resourceId) : null;
+  if (!definition || !resource) return () => {};
+
+  const key = resourceKey(definition, resource);
+  const leaseId = ++leaseSequence;
+  leases.set(leaseId, { id: experienceId, label, keys: new Set([key]) });
+  pinnedKeys.set(key, (pinnedKeys.get(key) ?? 0) + 1);
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    leases.delete(leaseId);
+    const remaining = (pinnedKeys.get(key) ?? 1) - 1;
+    if (remaining > 0) pinnedKeys.set(key, remaining);
+    else pinnedKeys.delete(key);
+    sweepRetiredEntries('lease-released');
+  };
+}
+
+/* ------------------------------------------------------------------------- *
+ * Single-resource preparation
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Finds one resource of a definition by its id, URL or route.
+ *
+ * @param {object} definition
+ * @param {string} resourceId
+ * @returns {object|null}
+ */
+function findResource(definition, resourceId) {
+  if (!definition || typeof resourceId !== 'string' || !resourceId) return null;
+  for (const resource of definition.resources) {
+    if (resource.id === resourceId) return resource;
+    if (resource.url === resourceId) return resource;
+    if (resource.src === resourceId) return resource;
+    if (resource.route === resourceId) return resource;
+  }
+  return null;
+}
+
+/**
+ * Prepares one registered resource through the same queue, admission, adapters
+ * and records every experience run uses. The scene asks for its artwork this
+ * way, so it never starts a second fetch or drags unrelated audio into its own
+ * mount.
+ *
+ * @param {string} experienceId
+ * @param {string} resourceId Registered resource id (or its url).
+ * @param {{ priority?: string }} [options]
+ * @returns {Promise<object|null>} The settled resource record, or null when the
+ *   experience or resource is not registered.
+ */
+export function prepareResource(
+  experienceId,
+  resourceId,
+  { priority = PREPARE_PRIORITY.CRITICAL } = {},
+) {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  const definition = definitions.get(experienceId);
+  const resource = definition ? findResource(definition, resourceId) : null;
+  if (!definition || !resource) return Promise.resolve(null);
+  return requestResource(definition, resource, priority).then((entry) => entry ?? null);
+}
+
+/**
+ * The retained payload of one prepared resource, or null. A record is returned
+ * only when it is genuinely ready, so a caller cannot mistake a queued or failed
+ * resource for a prepared one.
+ *
+ * @param {string} experienceId
+ * @param {string} resourceId
+ * @returns {object|null}
+ */
+export function getPreparedResourceResult(experienceId, resourceId) {
+  const definition = definitions.get(experienceId);
+  const resource = definition ? findResource(definition, resourceId) : null;
+  if (!definition || !resource) return null;
+  const entry = resourceEntries.get(resourceKey(definition, resource));
+  return entry?.state === READINESS.READY ? entry.result ?? null : null;
+}
+
+/**
+ * Resolves with the prepared payload of one resource. A request that is already
+ * in flight is awaited; a resource that has not been requested resolves to null
+ * immediately so the caller can keep its existing fallback path.
+ *
+ * @param {string} experienceId
+ * @param {string} resourceId
+ * @returns {Promise<object|null>}
+ */
+export function whenPreparedResource(experienceId, resourceId) {
+  const definition = definitions.get(experienceId);
+  const resource = definition ? findResource(definition, resourceId) : null;
+  if (!definition || !resource) return Promise.resolve(null);
+  const key = resourceKey(definition, resource);
+  const entry = resourceEntries.get(key);
+  if (entry?.state === READINESS.READY) return Promise.resolve(entry.result ?? null);
+  const inflight = resourceInflight.get(key);
+  if (inflight) {
+    return inflight.promise.then(() => getPreparedResourceResult(experienceId, resourceId));
+  }
+  return Promise.resolve(null);
+}
+
+/**
+ * Forgets one prepared resource after its owner released it. The experience
+ * snapshot is dropped as well, so a later preparation cannot report readiness
+ * for a payload that is gone. This is what keeps audio honest when the route
+ * unloads the shared sound set.
+ *
+ * @param {string} experienceId
+ * @param {string} resourceId
+ * @param {string} [reason]
+ * @returns {boolean} Whether a record or snapshot was dropped.
+ */
+export function invalidatePreparedResource(experienceId, resourceId, reason = 'invalidated') {
+  const definition = definitions.get(experienceId);
+  const resource = definition ? findResource(definition, resourceId) : null;
+  if (!definition || !resource) return false;
+  const key = resourceKey(definition, resource);
+  rejectedEntries.delete(key);
+  // An in-flight record must also be retired: otherwise the job settles READY
+  // after the owner released the payload and the run publishes a reusable
+  // snapshot for something that no longer exists.
+  const removed = deleteEntry(key, reason, { retireInFlight: true });
+  const snapshot = experienceSnapshots.get(experienceId);
+  if (snapshot) experienceSnapshots.delete(experienceId);
+  return removed || Boolean(snapshot);
+}
+
+/**
  * Returns a payload-free view of retention against the current tier's limits.
  *
  * @returns {object}
@@ -1682,7 +2109,7 @@ export function resetResourceReadiness() {
   experienceRuns.clear();
   experienceSnapshots.clear();
   preparingExperiences.clear();
-  loadedImageIdentities.clear();
+  loadedImageDerivatives.clear();
   runningJobs = 0;
   activeExperiences = 0;
   jobSequence = 0;

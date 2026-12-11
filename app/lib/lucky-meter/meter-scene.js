@@ -1365,9 +1365,50 @@ function instancedCopies(THREE, geometry, material, count, place) {
 }
 
 /**
+ * Builds the reflection texture from the bitmap the readiness hub already
+ * fetched and decoded. Three.js does not apply UNPACK_FLIP_Y to an ImageBitmap,
+ * so the hub bakes the flip in and reports `orientation: 'flip-y'`; a decoded
+ * HTML image keeps its normal orientation and needs the texture's own flip.
+ *
+ * @param {any} THREE
+ * @param {{ bitmap?: ImageBitmap, image?: HTMLImageElement, orientation?: string }|null} prepared
+ * @returns {any|null}
+ */
+function preparedArtworkTexture(THREE, prepared) {
+  if (!prepared) return null;
+  const source = prepared.bitmap ?? prepared.image ?? null;
+  if (!source) return null;
+  const texture = new THREE.Texture(source);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 2;
+  texture.flipY = prepared.orientation !== 'flip-y';
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * Resolves the reflection source: the hub's prepared bitmap first, the existing
+ * TextureLoader path otherwise. A failed or unavailable preparation must never
+ * cost the scene its highlights.
+ *
+ * @param {any} THREE
+ * @param {Promise<any|null>|null} prepared
+ * @returns {Promise<any|null>}
+ */
+function resolveArtworkTexture(THREE, prepared) {
+  if (!prepared) return loadArtworkTexture(THREE);
+  return Promise.resolve(prepared)
+    .then((result) => preparedArtworkTexture(THREE, result) ?? loadArtworkTexture(THREE))
+    .catch(() => loadArtworkTexture(THREE));
+}
+
+/**
  * Loads the reference artwork once, AVIF first with the WebP derivative as the
  * fallback, matching the site's image delivery. It is only ever used as a
  * reflection source: nothing is drawn to the visitor as a flat image.
+ *
+ * This remains the fallback when the readiness hub has no prepared bitmap (for
+ * example the development Workbench, a constrained tier or a failed prepare).
  *
  * @param {any} THREE
  * @returns {Promise<any|null>}
@@ -1475,6 +1516,7 @@ function measureRenderSurface(canvas) {
  *   quality?: { tier?: string, maxPixelRatio?: number, particleScale?: number },
  *   reducedMotion?: boolean,
  *   audioTuning?: { level?: number, bass?: number, highs?: number, transient?: number } | null,
+ *   artwork?: Promise<{ bitmap?: ImageBitmap, image?: HTMLImageElement, orientation?: string }|null> | null,
  *   onReady?: () => void,
  *   onUnavailable?: () => void,
  *   onContextLost?: () => void,
@@ -1497,6 +1539,10 @@ export async function createLuckyMeterScene({
   // The writer's live probe: `{ current: { active, penX, progress } }`. The
   // scene reads the pen each frame instead of re-rendering React per glyph.
   writingProbe = null,
+  // The readiness hub's prepared reflection bitmap. The scene never fetches or
+  // decodes the artwork itself when this resolves; the TextureLoader path below
+  // is the fallback.
+  artwork = null,
   onReady,
   onUnavailable,
   onContextLost,
@@ -1660,7 +1706,7 @@ export async function createLuckyMeterScene({
     // instrument until it does, then the probe is rebuilt with it in place.
     // Reduced motion skips the request entirely: the procedural room is the
     // whole reflection source, so nothing moves in after the first frame.
-    loadArtworkTexture(THREE)
+    resolveArtworkTexture(THREE, artwork)
       .then((texture) => {
         if (disposed || !texture) {
           texture?.dispose();
