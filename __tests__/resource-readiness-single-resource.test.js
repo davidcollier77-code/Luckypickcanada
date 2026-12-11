@@ -142,6 +142,36 @@ describe('single-resource preparation', () => {
     expect(hub.isExperiencePrepared('meter')).toBe(false);
     expect(hub.getExperienceReadiness('meter')).toBeNull();
   });
+
+  it('does not publish ready when a resource is released during preparation', async () => {
+    let finishLoad;
+    hub.registerResourceAdapter(
+      'audio',
+      () =>
+        new Promise((resolve) => {
+          finishLoad = () => resolve({ prepared: true });
+        }),
+    );
+    hub.registerExperienceResources({
+      id: 'meter',
+      version: 1,
+      resources: [{ id: 'meter-audio', kind: 'audio', prepare: async () => true }],
+    });
+
+    const preparation = hub.prepareExperience('meter');
+    await flushMicrotasks();
+
+    // The owner releases the set while the adapter is still loading.
+    hub.invalidatePreparedResource('meter', 'meter-audio', 'audio-released');
+    finishLoad();
+    await flushMicrotasks();
+    const snapshot = await preparation;
+
+    // The late load must not resurrect a reusable READY snapshot.
+    expect(snapshot.state).not.toBe('ready');
+    expect(hub.isExperiencePrepared('meter')).toBe(false);
+    expect(hub.getPreparedResourceResult('meter', 'meter-audio')).toBeNull();
+  });
 });
 
 describe('texture adapter', () => {

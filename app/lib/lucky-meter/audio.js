@@ -271,8 +271,8 @@ export function getLuckyMeterAudioReadiness({ loadEventCues = false } = {}) {
 
 /**
  * Unloads the shared set and tells the readiness hub that its prepared audio is
- * gone. Used on unmount, at midnight and in tests. Without the invalidation the
- * hub would keep a READY record for a set that no longer exists.
+ * gone. Used on unmount and in tests. Without the invalidation the hub would keep
+ * a READY record for a set that no longer exists.
  */
 export function releaseLuckyMeterAudio() {
   const set = soundSet;

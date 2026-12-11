@@ -87,7 +87,7 @@ description: "Task list for Lucky Meter resource preparation"
 ## Phase 7: Polish and verification
 
 - [X] T019 [P] Update the Memory Bank (`memory-bank/activeContext.md`, `techContext.md`, `progress.md`) with the durable decisions and measurements
-- [X] T020 Run `pnpm exec tsc --noEmit`, the full Vitest suite and the production build; measure and record the build size below 495 MiB (1,859 tests passed; 457.70 MiB)
+- [X] T020 Run `pnpm exec tsc --noEmit`, the full Vitest suite and the production build; measure and record the build size below 495 MiB (1,862 tests passed; 457.70 MiB)
 - [X] T021 Run the focused Playwright arrival spec against the production build and record the result (8/8 passed)
 - [X] T022 Re-run the measurement probe and compare every baseline value
 - [ ] T023 Run `./freebuff-verify.sh --pre-submit`, check the full diff and open the PR per `PR_SUBMISSION.md`

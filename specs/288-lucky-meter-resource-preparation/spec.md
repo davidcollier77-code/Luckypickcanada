@@ -93,7 +93,7 @@ The readiness report for Lucky Meter audio is true: a cue is ready only after it
 - A browser that reports a different derivative from the computed one is believed: readiness is recorded for the file it actually loaded.
 - A `srcset` resource with no width descriptors, or a viewport-dependent `sizes` this feature does not model, falls back to the browser's own selection and records `currentSrc`.
 - Audio that fails to load or times out is reported as failed after the existing retry, never as ready.
-- The shared sound set is unloaded on route unmount, at local midnight and in tests; each release invalidates the hub record.
+- The shared sound set is unloaded on route unmount and in tests; each release invalidates the hub record.
 - Reduced motion still skips the artwork and the arrival cue exactly as it does today.
 
 ## Requirements *(mandatory)*

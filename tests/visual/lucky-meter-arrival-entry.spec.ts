@@ -482,19 +482,26 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       // started during the load would still be in this recorded list.
       const start = await waitForStart(page);
       await start.click();
+      // Wait for all six opening cues, not the first record: a celebration cue
+      // can finish while an opening cue is still pending, and that pending cue
+      // is exactly what this check must not miss.
       await expect
         .poll(
           () =>
-            page.evaluate(
-              () =>
-                (
-                  (window as Window & { __luckyMeterAudioRequests?: unknown[] })
-                    .__luckyMeterAudioRequests ?? []
-                ).length,
-            ),
+            page.evaluate(() => {
+              const opening =
+                /(starship-rail-gun-charge|crystal-ball-leaf|mixkit-magic-sparkles|chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle)/;
+              const names = (
+                (window as Window & { __luckyMeterAudioRequests?: Array<{ name: string }> })
+                  .__luckyMeterAudioRequests ?? []
+              )
+                .map((entry) => entry.name.split('/').pop() ?? '')
+                .filter((name) => opening.test(name));
+              return new Set(names).size;
+            }),
           { timeout: 20_000 },
         )
-        .toBeGreaterThan(0);
+        .toBe(6);
 
       const measured = await page.evaluate(() => {
         const navigation = performance.getEntriesByType(

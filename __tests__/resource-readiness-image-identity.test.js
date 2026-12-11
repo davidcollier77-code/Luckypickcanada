@@ -195,6 +195,49 @@ describe('responsive image selection', () => {
     expect(images).toHaveLength(1);
     expect(second.state).toBe('ready');
   });
+
+  it('compares declared source pixels, not density-corrected naturalWidth', async () => {
+    useViewport(400, 1);
+    const images = trackImages();
+    // A 716w source file painted in a 75vw slot reports naturalWidth 300. It
+    // still covers the 420w requirement of the requested derivative.
+    renderedImage('/assets/crystal-ball-pedestal-716w.avif', 300);
+    registerImageExperience('crystal-ball', {
+      url: '/assets/crystal-ball-pedestal-420w.avif',
+    });
+
+    const snapshot = await hub.prepareExperience('crystal-ball');
+
+    expect(images).toHaveLength(0);
+    expect(snapshot.state).toBe('ready');
+  });
+
+  it('re-prepares the sky after the viewport asks for a wider derivative', async () => {
+    useViewport(600, 1);
+    const images = trackImages();
+    registerImageExperience('lucky-meter', RESPONSIVE_SKY);
+
+    const first = hub.prepareExperience('lucky-meter');
+    await flushMicrotasks();
+    images[0].naturalWidth = 640;
+    images[0].currentSrc = 'https://luckypickcanada.ca/images/lucky-meter-night-sky-640w.avif';
+    images[0].onload();
+    await flushMicrotasks();
+    expect((await first).state).toBe('ready');
+    expect(images).toHaveLength(1);
+
+    // The cached READY snapshot and the cached 640w record are both too narrow
+    // for 1100 CSS px at DPR 1, so the hub must prepare the 1400w file again.
+    useViewport(1100, 1);
+    const second = hub.prepareExperience('lucky-meter');
+    await flushMicrotasks();
+    expect(images).toHaveLength(2);
+    images[1].naturalWidth = 1400;
+    images[1].currentSrc = 'https://luckypickcanada.ca/images/lucky-meter-night-sky.avif';
+    images[1].onload();
+    await flushMicrotasks();
+    expect((await second).state).toBe('ready');
+  });
 });
 
 describe('derivative reuse', () => {
