@@ -114,11 +114,20 @@ does not move, which is expected when the same renderer work already fits in the
   after the scene and the resting leaves are ready. Changing that gate would change the authored
   arrival, so it was not done.
 
+## Test compatibility
+
+The route split made the celebration and finale asynchronous. Three existing suites drive the
+storyboard with fake timers and assert on the same tick, so they now mock `next/dynamic` and
+resolve the two known loaders synchronously. The existing `CosmicEventStage` mock still wins
+because it is hoisted; no production code changed for the tests. The full suite passes:
+150 files and 1,862 tests.
+
 ## Functional checks
 
 - Focused Vitest: `lucky-meter-arrival-leaves.test.js` (14), `lucky-meter-arrival-canvas.test.jsx`,
   `daily-resonance-frame-gate.test.jsx` (2), `daily-resonance-lifecycle.test.jsx` (3) — 29 passed
-  in the combined run; the post-split focused run of the two lifecycle files also passed (5).
+  in the combined run; the three dynamic-import suites passed 35 tests after the test mock fix.
+- Full Vitest suite: 150 files, 1,862 tests passed.
 - `pnpm exec tsc --noEmit` — no errors.
 - `pnpm run build` — success. A clean build (`.next` removed first) measured 430,093,565 bytes =
   410.17 MiB for `.next` + `public`, below 495 MiB. The earlier 456.71 MiB figure included stale

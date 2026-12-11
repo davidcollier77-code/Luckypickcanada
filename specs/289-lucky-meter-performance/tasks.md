@@ -87,6 +87,9 @@ keeps its authored look.
 - [X] T019 [US4] Review the complete diff for scope, duplicate work, security and accidental visual
   or audio changes
 - [X] T020 [US4] Update the Memory Bank and write the Spec 289 evidence
+- [X] T021 [US4] Update the three storyboard suites that use fake timers to resolve the two
+  `next/dynamic` loaders synchronously, preserving the existing `CosmicEventStage` mock
+- [X] T022 [US4] Run the full Vitest suite after the test fix; 150 files and 1,862 tests pass
 
 ## Dependencies & Execution Order
 
