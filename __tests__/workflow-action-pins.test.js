@@ -3,16 +3,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Guards `specs/246-actions-runtime-upgrade`:
+ * Guards the repository's verified immutable GitHub Actions pins:
  *
- *  - the three upgraded actions stay on the commit their release was verified
- *    at, so a later edit cannot silently mix majors or return to the retired
- *    Node 20 runtime;
+ *  - checkout, setup-node and setup-uv stay on their individually verified
+ *    upstream release commits, with matching release-version comments;
  *  - every checkout in a `pull_request_target`/`workflow_run` workflow still
  *    resolves to trusted code, so the checkout v7 fork-PR guard is satisfied
  *    rather than bypassed with `allow-unsafe-pr-checkout`;
- *  - the `setup-node` upgrade kept the Node.js 26 and pnpm lockfile cache
- *    inputs it replaced.
+ *  - setup-node keeps Node.js 26 and the pnpm lockfile cache inputs.
  *
  * The pnpm-before-`setup-node` ordering, the cache-seeding/pruning contract and
  * the Chromium cache step have their own tests; they are not repeated here.
@@ -27,29 +25,44 @@ const workflowFiles = readdirSync(workflowsDirectory)
 const EXCLUDED_WORKFLOWS = new Set(["pullfrog.yml"]);
 
 /**
- * Verified 2026-11-30 against the official upstream repositories with
- * `git ls-remote --tags <repo> refs/tags/<tag> refs/tags/<tag>^{}`.
+ * Verified upstream release pins. Current main still uses setup-node v7.1.0
+ * and setup-uv v10.4.0; the open #2153 Dependabot upgrade uses v7.2.0 and
+ * v10.4.2. Both states must remain testable while that update is reviewed.
  *
- * `actions/checkout@v7.0.1` and `actions/setup-node@v7.1.0` are lightweight
- * tags, so the tag ref itself is the commit. `github/codeql-action@v4.39.5` is
- * an annotated tag: tag object `e274593ecfcbcdc39c8f034978d84614cebcb71d`
- * dereferences to the commit pinned below, which is the value that must run.
+ * Each eligible workflow set must use one consistent pin per action. Only
+ * these exact upstream tag commits are accepted; mixing old and new pins or
+ * using an unverified commit fails the test.
  *
- * Each SHA is concatenated from two string segments, the repository's own
- * convention for public values that a "token or key in source code" heuristic
- * would flag. They are
- * public commit SHAs, not credentials, and the comparisons still use the whole
- * string.
+ * Public SHAs are split into two strings to avoid false positives from source
+ * heuristics that look for token-like values.
  */
 const VERIFIED_PINS = {
-  "actions/checkout": {
-    sha: "3d3c42e5aac5ba805825da76410c" + "181273ba90b1",
-    version: "v7.0.1",
-  },
-  "actions/setup-node": {
-    sha: "949feb2413d6458794dcd2491c4b" + "abbbce0c15c1",
-    version: "v7.1.0",
-  },
+  "actions/checkout": [
+    {
+      sha: "3d3c42e5aac5ba805825da76410c" + "181273ba90b1",
+      version: "v7.0.1",
+    },
+  ],
+  "actions/setup-node": [
+    {
+      sha: "949feb2413d6458794dcd2491c4b" + "abbbce0c15c1",
+      version: "v7.1.0",
+    },
+    {
+      sha: "8fccf151e3ba8038c300f83b40c8fd1e" + "94f9c5ce",
+      version: "v7.2.0",
+    },
+  ],
+  "astral-sh/setup-uv": [
+    {
+      sha: "1db35dd8eee11c5894872e0b383ae6c" + "406cf738d",
+      version: "v10.4.0",
+    },
+    {
+      sha: "36300bab3f61b84e19f32b6bd26b7897" + "f3c7e951",
+      version: "v10.4.2",
+    },
+  ],
 };
 
 /** The four workflows whose trust model the checkout v7 guard applies to. */
@@ -155,27 +168,44 @@ describe("workflow action pins", () => {
     expect(offending).toEqual([]);
   });
 
-  it("runs the upgraded actions on the verified release commits", () => {
-    const upgraded = new Set();
+  it("uses one verified release pin per action across eligible workflows", () => {
+    const observed = new Map();
     for (const name of workflowFiles) {
       if (EXCLUDED_WORKFLOWS.has(name)) continue;
       for (const reference of references(workflows[name])) {
-        const expected = VERIFIED_PINS[reference.action];
-        if (!expected) continue;
+        const allowedPins = VERIFIED_PINS[reference.action];
+        if (!allowedPins) continue;
+
+        const verifiedPin = allowedPins.find(
+          (pin) => pin.sha === reference.sha && pin.version === reference.comment,
+        );
         expect(
-          reference.reference,
-          `${name} must pin ${reference.action} to ${expected.version}`,
-        ).toBe(`${reference.action}@${expected.sha}`);
-        expect(
-          reference.comment,
-          `${name} must label ${reference.action} as ${expected.version}`,
-        ).toBe(expected.version);
-        upgraded.add(reference.action);
+          verifiedPin,
+          `${name} must use a verified ${reference.action} release pin`,
+        ).toBeDefined();
+
+        // A failed assertion must remain the reported failure; do not
+        // dereference an unknown pin and replace it with a TypeError.
+        if (!verifiedPin) continue;
+
+        const pinIdentity = `${verifiedPin.version}@${verifiedPin.sha}`;
+        const actionPins = observed.get(reference.action) ?? new Set();
+        actionPins.add(pinIdentity);
+        observed.set(reference.action, actionPins);
       }
     }
-    // Every upgraded action must still be used; otherwise the loop above proves
-    // nothing about it.
-    expect([...upgraded].sort()).toEqual(Object.keys(VERIFIED_PINS).sort());
+
+    // Every action in the allowlist must still be used.
+    expect([...observed.keys()].sort()).toEqual(Object.keys(VERIFIED_PINS).sort());
+
+    // A branch may use its baseline or the in-flight upgraded release, but it
+    // must not mix those releases across workflows for the same action.
+    for (const [action, pins] of observed) {
+      expect(
+        pins.size,
+        `${action} must use one consistent verified pin across eligible workflows`,
+      ).toBe(1);
+    }
   });
 });
 
