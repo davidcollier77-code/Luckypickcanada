@@ -11,7 +11,7 @@
 | Profile | Before | After | Change |
 | --- | --- | --- | --- |
 | Local mobile Lighthouse, original base (median) | 54 (54, 54) | 66 (60, 63, 69, 70) | +12 |
-| Local mobile TBT, original base (median) | 1.99 s | 0.50 s | −1.49 s |
+| Local mobile TBT, original base (median) | 1.98 s | 0.65 s | −1.33 s |
 | Local mobile FCP, original base | 1.2 s | 1.2 s | unchanged |
 | Local mobile LCP, original base | 4.9–5.1 s | 4.9–5.0 s | unchanged |
 | Local mobile scripts, original base | 521 KB | 496 KB | −25 KB |
@@ -62,7 +62,8 @@ After (final build):
 | 3 | 70 | 1.2 s | 4.9 s | 500 ms | 1.7 s |
 | 4 | 60 | 1.2 s | 5.0 s | 1,010 ms | 1.8 s |
 
-Median score 66; median TBT 500 ms. Two further runs during the same period returned no report
+Median score 66; median TBT 650 ms (the four runs are 490, 800, 500 and 1,010 ms; two are at or
+below 1.0 s). Two further runs during the same period returned no report
 (Lighthouse produced no data while the shared VM was under load). They are failed measurement runs,
 not app failures: the server returned 200 and the flow check passed.
 
@@ -122,16 +123,34 @@ resolve the two known loaders synchronously. The existing `CosmicEventStage` moc
 because it is hoisted; no production code changed for the tests. The full suite passes:
 150 files and 1,862 tests.
 
+## Review follow-up
+
+Two review findings were checked against the code and measured data. Both were valid and repaired:
+
+- **Finale start anchor.** The route split could begin the saved Spark clock and the `spark-write`
+  cue before the `LuckyMeterSkyWriting` chunk mounted. The route now fetches the finale chunk once a
+  reading exists (after Start, never in the arrival bundle), and `startSparkWriting` waits for that
+  chunk before it saves the timestamp, starts the cue and sets the writing state. A slow chunk can
+  therefore not play audio over an empty slot or save progress the glyphs have not reached. There
+  is no loading screen and no new preparation period; the download overlaps the wheel and
+  celebration.
+- **Reported aggregates.** The four original-base TBT runs are 490, 800, 500 and 1,010 ms. Their
+  median is 650 ms, not 500 ms; the two baseline runs are 1,960 and 2,000 ms, whose median is
+  1,980 ms, not 1,990 ms. The headline, `spec.md`, the checklist and the Memory Bank now use the
+  calculated values (−1.33 s, not −1.49 s).
+
 ## Functional checks
 
 - Focused Vitest: `lucky-meter-arrival-leaves.test.js` (14), `lucky-meter-arrival-canvas.test.jsx`,
   `daily-resonance-frame-gate.test.jsx` (2), `daily-resonance-lifecycle.test.jsx` (3) — 29 passed
-  in the combined run; the three dynamic-import suites passed 35 tests after the test mock fix.
+  in the combined run; the three dynamic-import suites plus the sky-writing suite passed 55 tests
+  after the test mock fix and the asynchronous-start flush.
 - Full Vitest suite: 150 files, 1,862 tests passed.
 - `pnpm exec tsc --noEmit` — no errors.
-- `pnpm run build` — success. A clean build (`.next` removed first) measured 430,093,565 bytes =
-  410.17 MiB for `.next` + `public`, below 495 MiB. The earlier 456.71 MiB figure included stale
-  chunks from the preceding build; the clean figure is the one to use.
+- `pnpm run build` — success. The clean build after the review repairs (`.next` removed first)
+  measured 430,307,400 bytes = 410.37 MiB for `.next` + `public`, below 495 MiB. The earlier
+  456.71 MiB figure included stale chunks from the preceding build; the clean figure is the one to
+  use.
 - Playwright clean-context flow:
   - resting leaves present, Start present but opacity 0 before readiness;
   - before Start: `data-ready="true"`, `data-audio-state="ready"`, leaves gone;

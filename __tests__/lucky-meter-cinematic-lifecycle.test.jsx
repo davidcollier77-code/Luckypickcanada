@@ -107,6 +107,15 @@ function advance(ms) {
   });
 }
 
+// The finale chunk is preloaded after Start. When that preload has not settled
+// yet, the writer waits for it before recording its start, so this test step
+// must flush the preload microtask as well as the timer.
+async function advanceSparkStart() {
+  await act(async () => {
+    vi.advanceTimersByTime(STORYBOARD_TIMING.sparkStartDelayMs + 40);
+  });
+}
+
 function advanceToRevealed() {
   // The wheel, the independent percentage, the pour, the number pause and the
   // golden transfer have all completed; the sentence has been written and the
@@ -126,10 +135,10 @@ function advanceToCelebration(message) {
   );
 }
 
-function finishSpark(sparkMessage) {
-  // The writing mounts after the sky's pause, so let that render settle before
-  // advancing its character clock.
-  advance(STORYBOARD_TIMING.sparkStartDelayMs + 40);
+async function finishSpark(sparkMessage) {
+  // The writing mounts after the sky's pause and its preloaded chunk, so let
+  // that render settle before advancing its character clock.
+  await advanceSparkStart();
   advance(getSparkWritingMs(sparkMessage) + 100);
   advance(STORYBOARD_TIMING.dockDelayMs + 60);
 }
@@ -261,7 +270,7 @@ describe('Lucky Meter cinematic lifecycle', () => {
     );
   });
 
-  it('keeps Home and the countdown away until the Spark has finished, then docks both', () => {
+  it('keeps Home and the countdown away until the Spark has finished, then docks both', async () => {
     render(<DailyResonance />);
     fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
     const result = readStoredResult().result;
@@ -294,7 +303,7 @@ describe('Lucky Meter cinematic lifecycle', () => {
     expect(readStoredResult().eventCompleted).toBe(true);
     expect(readStoredResult().sparkCompleted).toBe(false);
 
-    advance(STORYBOARD_TIMING.sparkStartDelayMs + 40);
+    await advanceSparkStart();
     expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute('data-state', 'writing');
 
     advance(getSparkWritingMs(result.spark.message) + 100);
@@ -311,7 +320,7 @@ describe('Lucky Meter cinematic lifecycle', () => {
     expect(screen.queryByTestId('lucky-tier-message')).not.toBeInTheDocument();
   });
 
-  it('resumes the stored cinematic after a refresh mid-cinematic', () => {
+  it('resumes the stored cinematic after a refresh mid-cinematic', async () => {
     const first = render(<DailyResonance />);
     fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
     const result = readStoredResult().result;
@@ -339,7 +348,7 @@ describe('Lucky Meter cinematic lifecycle', () => {
     act(() => {
       stageControl.onComplete?.();
     });
-    finishSpark(result.spark.message);
+    await finishSpark(result.spark.message);
     expect(screen.getByTestId('lucky-meter-home')).toBeInTheDocument();
     expect(readStoredResult().eventCompleted).toBe(true);
     expect(readStoredResult().sparkCompleted).toBe(true);
@@ -538,7 +547,7 @@ describe('Lucky Meter cinematic lifecycle', () => {
     expect(screen.getByTestId('lucky-meter-home')).toBeInTheDocument();
   });
 
-  it('returns to the welcome state after local midnight', () => {
+  it('returns to the welcome state after local midnight', async () => {
     const view = render(<DailyResonance />);
     fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
     const result = readStoredResult().result;
@@ -546,7 +555,7 @@ describe('Lucky Meter cinematic lifecycle', () => {
     act(() => {
       stageControl.onComplete?.();
     });
-    finishSpark(result.spark.message);
+    await finishSpark(result.spark.message);
     expect(screen.getByTestId('lucky-meter-home')).toBeInTheDocument();
 
     countdown.state = {

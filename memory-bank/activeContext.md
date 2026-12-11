@@ -26,6 +26,8 @@ render path and the initial bundle.
   resolution; sharp layers keep their own ratio.
 - **Route split.** `components/DailyResonance.tsx` loads `CosmicEventStage` and
   `LuckyMeterSkyWriting` with `next/dynamic` and `ssr: false`. Both already mount only after Start.
+  The finale chunk is fetched once a reading exists, and the saved Spark start and cue wait for
+  that chunk, so they cannot run ahead of the glyphs when the download is slow.
 - **No quality change.** MSAA 4×, the 528 × 694 canvas, 136 draw calls, 128,612 triangles, 19
   programs, particles, lights, reflections, shaders, cadence, audio sources, volumes and timing are
   untouched. No new preloader, renderer, runtime or dependency.
@@ -34,16 +36,18 @@ render path and the initial bundle.
 
 - Local Lighthouse 13.8 mobile, production build, same machine and flags:
   - before: 54, 54; TBT 1.96–2.00 s; FCP 1.2 s; LCP 4.9–5.1 s; 521 KB scripts.
-  - after: 69, 63, 70, 60 (median 66); TBT 490–1,010 ms (median 500); FCP 1.2 s; LCP 4.9–5.0 s;
+  - after: 69, 63, 70, 60 (median 66); TBT 490–1,010 ms (median 650); FCP 1.2 s; LCP 4.9–5.0 s;
     496 KB scripts. Two further runs returned no data while the shared VM was loaded.
   - intermediate build with only the scene deferral and Aurora change: 63, 63, 63; TBT 720–750 ms.
 - Final base (current main plus this task): mobile 73, 74 and 83 (clean build) against 72–73
   without the changes; TBT 710–1,720 ms against 1,690–2,020 ms; scripts 487 KB against 500 KB;
   LCP 1.2 s on both. Current main's dependency updates changed LCP from ~5 s to 1.2 s on their own.
 - Local desktop: 97–100 before and after. The PageSpeed desktop 52 was not reproduced here.
-- Focused Vitest: 29 tests passed in the combined run; the post-split lifecycle run passed 5.
+- Focused Vitest: 55 tests passed across the four storyboard/sky-writing suites; the full suite
+  passed 150 files and 1,862 tests.
 - `pnpm exec tsc --noEmit` — pass. `pnpm run build` — success.
-- Build size: a clean build measured 430,093,565 bytes = 410.17 MiB, below 495 MiB.
+- Build size: the clean build after the review repairs measured 430,307,400 bytes = 410.37 MiB,
+  below 495 MiB.
 - Playwright clean-context flow: resting leaves, hidden Start, `data-ready`/`data-audio-state`
   ready, Start click with no loading screen, celebration and finished result, no console errors.
 - Screenshot review: the 3D wheel, materials, reflections, leaves and layout match the baseline.

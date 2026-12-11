@@ -12,7 +12,7 @@
 - [x] The Resource-Readiness Hub remains the only preparation system; no new preloader, renderer or
   runtime is added.
 - [x] Start shows no second loading screen or wait.
-- [x] Mobile Lighthouse median improved from 54 to 66; TBT from ~2.0 s to ~0.5 s.
+- [x] Mobile Lighthouse median improved from 54 to 66; median TBT from 1.98 s to 0.65 s.
 - [x] Initial scripts fell from 521 KB to 496 KB.
 - [x] Focused tests, TypeScript and the production build pass.
 - [x] The production build is 456.71 MiB, below the 495 MiB limit.

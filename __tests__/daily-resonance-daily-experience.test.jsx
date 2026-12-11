@@ -130,6 +130,15 @@ function advance(ms) {
   });
 }
 
+// The finale chunk is preloaded after Start. When that preload has not settled
+// yet, the writer waits for it before recording its start, so this test step
+// must flush the preload microtask as well as the timer.
+async function advanceSparkStart() {
+  await act(async () => {
+    vi.advanceTimersByTime(STORYBOARD_TIMING.sparkStartDelayMs + 40);
+  });
+}
+
 /** Advances from the first frame to the moment the celebration mounts. */
 function advanceToCelebration(message) {
   // The wheel, the independent percentage, the pour, the number pause and the
@@ -182,7 +191,7 @@ describe('Daily Resonance daily experience', () => {
     vi.restoreAllMocks();
   });
 
-  it('persists one seasonal result, then reveals it through every storyboard stage', () => {
+  it('persists one seasonal result, then reveals it through every storyboard stage', async () => {
     render(<DailyResonance />);
     expect(screen.getAllByText(/Daily Resonance Ritual/i).length).toBeGreaterThan(0);
 
@@ -320,7 +329,7 @@ describe('Daily Resonance daily experience', () => {
     // Nothing is written during the quiet beat.
     expect(screen.queryByTestId('lucky-spark-finale')).not.toBeInTheDocument();
 
-    advance(STORYBOARD_TIMING.sparkStartDelayMs + 40);
+    await advanceSparkStart();
     expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute('data-state', 'writing');
     expect(screen.getByTestId('lucky-spark-cursor')).toBeInTheDocument();
 
@@ -378,7 +387,7 @@ describe('Daily Resonance daily experience', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/could not be prepared/i);
   });
 
-  it('resumes an unfinished cinematic after refresh without rerolling the selections', () => {
+  it('resumes an unfinished cinematic after refresh without rerolling the selections', async () => {
     const first = render(<DailyResonance />);
     fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
     const result = readStored().result;
@@ -400,7 +409,7 @@ describe('Daily Resonance daily experience', () => {
       stageControl.onComplete?.();
     });
     expect(screen.queryByTestId('lucky-meter-home')).not.toBeInTheDocument();
-    advance(STORYBOARD_TIMING.sparkStartDelayMs + 40);
+    await advanceSparkStart();
     expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute('data-state', 'writing');
     advance(9000);
     expect(screen.getByTestId('lucky-meter-home')).toBeInTheDocument();
@@ -408,7 +417,7 @@ describe('Daily Resonance daily experience', () => {
     expect(readStored().result).toEqual(result);
   });
 
-  it('resumes the reveal after a refresh mid-pour instead of skipping to the reading', () => {
+  it('resumes the reveal after a refresh mid-pour instead of skipping to the reading', async () => {
     const first = render(<DailyResonance />);
     fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
     const before = readStored();
@@ -426,7 +435,7 @@ describe('Daily Resonance daily experience', () => {
     act(() => {
       stageControl.onComplete?.();
     });
-    advance(STORYBOARD_TIMING.sparkStartDelayMs + 40);
+    await advanceSparkStart();
     advance(9000);
     expect(readStored().result).toEqual(before.result);
     expect(screen.getByTestId('lucky-meter-home')).toBeInTheDocument();

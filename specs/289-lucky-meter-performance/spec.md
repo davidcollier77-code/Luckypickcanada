@@ -152,7 +152,8 @@ cadence and complete sound set as before.
   four valid runs (60, 63, 69, 70) on the original base. On the final base (current main plus this
   task) the observed range is 73–83 against 72–73 without the changes.
 - **SC-002**: Mobile total blocking time at most 1.0 s (baseline ~2.0 s); observed 490–1,010 ms,
-  median 500 ms on the original base, and 710–1,720 ms against 1,690–2,020 ms on the final base.
+  median 650 ms on the original base (two of four runs at or below 1.0 s), and 710–1,720 ms against
+  1,690–2,020 ms on the final base.
 - **SC-003**: Mobile first contentful paint stays at or below 1.2 s; observed 1.2 s.
 - **SC-004**: Initial script transfer at most 500 KB; observed 496 KB on the original base and
   487 KB on the final base (from 521 KB and 500 KB).

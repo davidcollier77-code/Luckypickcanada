@@ -90,13 +90,17 @@ keeps its authored look.
 - [X] T021 [US4] Update the three storyboard suites that use fake timers to resolve the two
   `next/dynamic` loaders synchronously, preserving the existing `CosmicEventStage` mock
 - [X] T022 [US4] Run the full Vitest suite after the test fix; 150 files and 1,862 tests pass
+- [X] T023 [US3] Preload the finale chunk after Start and wait for it before recording the saved
+  Spark start or playing its cue, so a late chunk cannot separate audio, saved progress and glyphs
+- [X] T024 [US4] Recalculate the reported TBT medians from every valid run and correct the spec,
+  evidence, checklist and Memory Bank aggregates
 
 ## Dependencies & Execution Order
 
 - T007–T009 (US1) are independent of T010–T012 (US2) and T013–T014 (US3) in source terms, but all
   belong to one deliverable and were measured as one build.
 - T015–T020 require all three production changes.
-- The owner review and merge are out of scope for this task; the PR stays open and unmerged.
+- Owner review owns the merge decision; the implementation never merges itself.
 
 ## Implementation Strategy
 

@@ -6,7 +6,7 @@ This file records durable project milestones and decisions, not a chronological 
 
 - The Three.js scene is created after two animation frames, so the server-rendered composition and
   the resting leaves can paint before the scene's one long task. Mobile Lighthouse TBT fell from
-  ~2.0 s to ~0.5 s and the median score rose from 54 to 66 in the local lab; the intermediate
+  ~2.0 s to ~0.65 s and the median score rose from 54 to 66 in the local lab; the intermediate
   render-path build measured 63/63/63.
 - The Aurora caches each wisp gradient as a 256 px sprite and renders its soft backing store at CSS
   resolution. The gradient endpoints, geometry, motion and reduced-motion frame are unchanged.

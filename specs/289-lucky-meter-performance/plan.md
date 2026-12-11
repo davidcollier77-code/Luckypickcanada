@@ -93,7 +93,10 @@ touched.
 
 Replace the static `CosmicEventStage` and `LuckyMeterSkyWriting` imports with `next/dynamic` and
 `ssr: false`. Both are already conditionally mounted after Start; no render condition changes.
-The celebration chunk and the finale chunk now load on mount.
+The celebration chunk loads when its stage mounts. The finale chunk is fetched as soon as a reading
+exists, so its download overlaps the wheel and celebration, and the saved Spark start and
+`spark-write` cue wait for that chunk before they begin. A slow download cannot play audio over an
+empty slot or save progress the glyphs have not reached.
 
 ## Phase 2 — Verification
 
