@@ -15,6 +15,7 @@ import { LUCKY_COLOUR_LABEL, LUCKY_NUMBER_MAX, LUCKY_NUMBER_MIN } from '../app/l
 import { MAPLE_CLIP_ASPECT, mapleClipPath } from '../app/lib/lucky-meter/maple-clip';
 import { ARRIVAL_TIMELINE } from '../app/lib/lucky-meter/arrival-leaves';
 import { beamStreakPose } from '../app/lib/lucky-meter/transfer-beam';
+import { leasePreparedResource, prepareResource } from '../app/lib/resource-readiness';
 import arrivalStyles from './LuckyMeterArrival.module.css';
 import plaqueStyles from './LuckyMeterColourBar.module.css';
 import numberPlaqueStyles from './LuckyMeterNumberPlaque.module.css';
@@ -250,8 +251,17 @@ export default function LuckyMeterStage({
     let scene = null;
     let canvas = null;
     let createTimer = 0;
+    let releaseLease = () => {};
     const host = hostRef.current;
     if (!host) return undefined;
+
+    // The hub already fetches and decodes the reflection artwork. Pin it while
+    // this stage is mounted and hand the staged bitmap to the scene, so the
+    // renderer never fetches or decodes a second copy of the same file.
+    releaseLease = leasePreparedResource('lucky-meter', 'lucky-meter-artwork', 'meter-stage');
+    const artwork = prepareResource('lucky-meter', 'lucky-meter-artwork')
+      .then((entry) => (entry?.state === 'ready' ? entry.result : null))
+      .catch(() => null);
 
     // A fresh canvas per mount: Three.js teardown releases the context, and a
     // canvas whose context was released cannot reliably serve another one under
@@ -267,6 +277,7 @@ export default function LuckyMeterStage({
 
       createLuckyMeterScene({
         canvas,
+        artwork,
         // Absent on every visitor route, so the scene resolves the device tier
         // itself; the Workbench passes the tier it forces.
         quality,
@@ -324,6 +335,8 @@ export default function LuckyMeterStage({
       sceneRef.current = null;
       canvas?.remove();
       canvas = null;
+      releaseLease();
+      releaseLease = () => {};
     };
   }, [forceFallback]);
 

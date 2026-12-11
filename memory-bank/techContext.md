@@ -34,6 +34,36 @@
   and the collection binder use it; the binder also owns `role="dialog"`, `aria-modal` and a named
   title.
 
+## Lucky Meter resource preparation (Spec 288)
+
+- `app/lib/resource-readiness.js` is still the one preparation hub. The single-resource seam is
+  `prepareResource(id, resourceId, priority, signal)`, `getPreparedResourceResult(id, resourceId)`,
+  `whenPreparedResource(id, resourceId)` and `invalidatePreparedResource(id, resourceId)`. They use
+  the same records, retries and job slots as experience preparation; the stage leases a prepared
+  texture with `leasePreparedResource`, which returns the payload and a release that only drops
+  that lease.
+- `imageIdentity` treats derivatives as widths, not one identity. `getImageVariantWidth` reads the
+  chosen URL's known width (candidate set, markup width or intrinsic width). Reuse accepts a loaded
+  derivative only when its URL matches exactly or its width is at least the requested width; a
+  narrower file is never reported ready for a wider request. This closes the stale-readiness path
+  that made a phone look prepared while its 1400 w file was missing.
+- The sky is `background: false`, registered as a 640/1024/1400 w candidate set with `sizes`
+  `(max-width: 640px) 100vw, (max-width: 1024px) 64vw, 48vw`, and prepared by the existing
+  press-time intent. The homepage no longer warms the 640 w file at idle.
+- `app/lib/graphics/adapters.js` decodes the artwork blob once and asks for
+  `imageOrientation: 'flipY'`. Three.js ignores `flipY` for an `ImageBitmap`, so the adapter bakes
+  the flip and reports `orientation: 'flip-y'`; `meter-scene.js` consumes the bitmap for both the
+  texture and the environment map and sets `flipY = false` for it. The `Image`/`TextureLoader`
+  fallback reports `image-element` and keeps the default flip, so orientation and visual quality do
+  not change between the two paths.
+- `app/lib/lucky-meter/audio.js` builds every `Howl` with `preload: false`; the hub's audio resource
+  calls `prepareLuckyMeterAudio({ loadEventCues })`, which waits for real `load` events (Howler's
+  `loaded` state) with a 100 ms `state()` backstop and a 30 s per-cue bound. `releaseLuckyMeterAudio`
+  unloads the set and invalidates the `lucky-meter-audio` record, so a later preparation cannot
+  inherit stale readiness. `DailyResonance` reports readiness from the hub snapshot through
+  `data-audio-state`/`data-audio-ready`; Start only resumes the existing audio context on the
+  gesture.
+
 ## Graphics capability selection
 
 - `app/lib/graphics-capabilities.js` is the one capability layer. `resolveRenderQuality` keeps the

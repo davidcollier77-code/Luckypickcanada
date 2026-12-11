@@ -87,8 +87,27 @@ describe('experience coverage', () => {
       for (const resource of definition.resources) {
         if (resource.kind !== 'image') continue;
         expect(existsSync(join(process.cwd(), 'public', resource.url)), resource.url).toBe(true);
+        for (const candidate of resource.srcset ?? []) {
+          expect(
+            existsSync(join(process.cwd(), 'public', candidate.url)),
+            `${resource.id} ${candidate.url}`,
+          ).toBe(true);
+        }
       }
     }
+  });
+
+  it('registers the night sky as the responsive set the phone actually displays', () => {
+    const definition = hub.getExperienceDefinition('lucky-meter');
+    const sky = definition.resources.find((resource) => resource.id === 'lucky-meter-sky');
+    expect(sky).toBeDefined();
+    expect(sky.url).toBe('/images/lucky-meter-night-sky.avif');
+    expect(sky.sizes).toBe('100vw');
+    expect(sky.srcset.map((candidate) => candidate.width)).toEqual([640, 1024, 1400]);
+    expect(sky.background).toBe(false);
+    // The 1400w file is the largest candidate and the declared fallback, so the
+    // existing byte-size assertion stays exact rather than optimistic.
+    expect(sky.bytes).toBe(statSync(join(process.cwd(), 'public', sky.url)).size);
   });
 
   it('declares the real byte size for every registered image', () => {

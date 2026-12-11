@@ -2,6 +2,28 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-11 — One Lucky Meter preparation (Spec 288)
+
+- The six opening cues moved out of the destination document's load window. The Resource-Readiness
+  Hub's existing press-time preparation now loads the cues explicitly; every `Howl` is built with
+  `preload: false`, and the audio resource resolves only after each cue reaches Howler's decoded
+  `loaded` state. Start still activates on the visitor's gesture; there is no second screen.
+- The night-sky preparation now names the derivative the phone actually renders: a 640/1024/1400 w
+  candidate set with the authored `sizes`, route/intent priority instead of a homepage idle
+  warm-up, and derivative-aware reuse, so a loaded narrower file no longer counts as ready for a
+  wider request. A DPR-3 phone requests and receives `1400w` once.
+- The artwork is fetched and decoded once. The hub decodes the blob to a flipped `ImageBitmap`; the
+  scene uses it for the texture and the environment map and keeps `TextureLoader` as the fallback.
+  The stage leases only the artwork, so releasing audio still invalidates its own hub record.
+- `data-audio-state`/`data-audio-ready` now come from the hub snapshot, and
+  `releaseLuckyMeterAudio` invalidates the prepared audio record instead of leaving stale readiness.
+- Measured on a production build in a 360 × 780 DPR-3 Chromium context: press-path heavy requests
+  moved from ~421 ms to ~321 ms, the second artwork decode disappeared, `data-arrival-ready-ms`
+  fell from 1,084 to ~950 ms and the direct visit's audio moved from ~828 ms to ~1.4–1.7 s after
+  `loadEventEnd`. Verified with 1,859 Vitest tests, TypeScript, a 457.70 MiB build and 8/8 arrival
+  Playwright checks. A physical A17, Mali frame times and audible review remain unavailable; the
+  historical PageSpeed 53 was not reproduced.
+
 ## 2026-12-10 — One press language, one real click and verified dialogs (Spec 287)
 
 - Buttons now share a subtle 2 px press with a flattened shadow and a 60 ms transition. The gold

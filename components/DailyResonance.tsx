@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion as motionComponent } from 'motion/react';
 import IntentPrefetchLink from './IntentPrefetchLink';
 import { createMotionSequence } from '../app/lib/motion-sequence';
-import { allowSpeculativeAudio, getAdaptivePlan } from '../app/lib/adaptive-performance';
+import { getAdaptivePlan } from '../app/lib/adaptive-performance';
 import {
   getDisplayRefreshRate,
   isFrameDue,
@@ -286,18 +286,17 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // The Lucky Meter declares its renderer and sound set once in the visual
   // registry; the readiness hub prepares those resources automatically. The
   // activation path below still owns playback and the toolkit does not draw.
-  useCreativeExperience('lucky-meter');
-
-  // The arrival breeze is due a few seconds after the route appears, so the
-  // opening cues must already be decoded when it reaches the pile. Preparing
-  // loads (never unlocks or plays) and shares the hub's set, so this is a
-  // deduplicated warm-up that still obeys the plan's speculative-audio policy.
-  useEffect(() => {
-    if (!allowSpeculativeAudio()) return;
-    prepareLuckyMeterAudio().catch(() => {
-      // Audio is optional; a missing cue must never disturb the arrival.
-    });
-  }, []);
+  //
+  // There is deliberately no mount-time audio load here. On the homepage path
+  // the hub starts preparing every resource from the press, during navigation;
+  // on a direct visit it prepares after the page settles. Loading at mount was
+  // the eager work that competed with the destination document's own load.
+  const { readiness: preparation } = useCreativeExperience('lucky-meter');
+  const preparedResources = (
+    preparation as { resources?: Array<{ kind?: string; state?: string }> } | null
+  )?.resources;
+  const audioPreparation = preparedResources?.find((resource) => resource.kind === 'audio');
+  const audioState = audioPreparation?.state ?? 'idle';
 
   const { ready, dateKey, formatted: resetCountdown } = useDailyResetCountdown();
 
@@ -1619,6 +1618,8 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       data-arrival-pending={arrivalPending ? 'true' : 'false'}
       data-arrival-ready={arrivalReady ? 'true' : 'false'}
       data-arrival-ready-ms={arrivalReadyMs ?? undefined}
+      data-audio-state={audioState}
+      data-audio-ready={audioState === 'ready' ? 'true' : 'false'}
       className={`lucky-meter-experience relative flex w-full flex-1 flex-col items-center overflow-x-clip z-0 ${
         isCompact ? 'is-compact' : ''
       }`}

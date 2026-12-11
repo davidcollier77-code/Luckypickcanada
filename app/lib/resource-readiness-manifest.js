@@ -60,16 +60,25 @@ const REVEAL_BACKDROP = {
   background: true,
 };
 
-// Responsive artwork registrations name one derivative. The hub compares image
-// identity (`imageIdentity` strips a `-640w`/`-1024w` token), so a route that has
-// already painted a larger or smaller width of the same artwork reuses it
-// instead of downloading this derivative as a second copy.
+// The night sky is a responsive artwork. The hub lets the browser choose from
+// this exact candidate set at the page's `sizes`, so a high-density phone gets
+// the 1400w file it will display instead of a wasted 640w derivative. A loaded
+// derivative is reused only when it is at least as wide as the chosen one.
+//
+// It is route/intent work rather than homepage-idle work: the derivative a phone
+// needs is up to 390 KB, which must not compete with the homepage's own paint.
 const LUCKY_METER_SKY = {
   id: 'lucky-meter-sky',
   kind: 'image',
-  url: '/images/lucky-meter-night-sky-640w.avif',
-  bytes: 61_326,
-  background: true,
+  url: '/images/lucky-meter-night-sky.avif',
+  sizes: '100vw',
+  srcset: [
+    { url: '/images/lucky-meter-night-sky-640w.avif', width: 640 },
+    { url: '/images/lucky-meter-night-sky-1024w.avif', width: 1024 },
+    { url: '/images/lucky-meter-night-sky.avif', width: 1400 },
+  ],
+  bytes: 390_334,
+  background: false,
 };
 
 const CRYSTAL_BALL_PEDESTAL = {
@@ -117,11 +126,11 @@ export const EXPERIENCE_DEFINITIONS = Object.freeze([
     ],
   },
   {
-    // Version 3 moves the sound set into the visual-experience descriptor, so the
-    // audio resource is derived rather than registered by hand. The audio adapter
-    // only prepares; the Start press still owns playback.
+    // Version 4 registers the responsive sky candidate set and moves audio to an
+    // awaited load. The audio adapter only prepares; the Start press still owns
+    // playback.
     id: 'lucky-meter',
-    version: 3,
+    version: 4,
     label: 'Lucky Meter / Daily Resonance',
     routes: ['/lucky-meter'],
     dependsOn: [],

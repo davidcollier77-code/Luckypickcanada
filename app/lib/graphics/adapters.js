@@ -68,24 +68,37 @@ export async function prepareTextureResource(resource, context) {
   if (!response.ok) throw new Error(`Texture failed to load: ${resource.url}`);
   context.report(READINESS.FETCHED);
 
+  const blob = await response.blob();
   if (typeof createImageBitmap === 'function') {
-    const blob = await response.blob();
-    const bitmap = await createImageBitmap(blob);
-    context.report(READINESS.INITIALIZED);
-    return {
-      bitmap,
-      dispose() {
-        try {
-          bitmap.close?.();
-        } catch {
-          // A closed bitmap is already released.
-        }
-      },
-    };
+    try {
+      // Three.js does not apply UNPACK_FLIP_Y to an ImageBitmap, so the flip is
+      // baked into the bitmap. That makes it upload exactly like the texture the
+      // old TextureLoader path produced: same orientation, same colours, no
+      // second decode.
+      const bitmap = await createImageBitmap(blob, {
+        imageOrientation: 'flipY',
+        premultiplyAlpha: 'none',
+      });
+      context.report(READINESS.INITIALIZED);
+      return {
+        bitmap,
+        orientation: 'flip-y',
+        dispose() {
+          try {
+            bitmap.close?.();
+          } catch {
+            // A closed bitmap is already released.
+          }
+        },
+      };
+    } catch {
+      // An engine that rejects the options object keeps the decoded image path
+      // below, which keeps its normal orientation and the texture's own flip.
+    }
   }
 
   // Fallback: keep the decoded HTMLImageElement; the renderer can upload it.
-  const objectUrl = URL.createObjectURL(await response.blob());
+  const objectUrl = URL.createObjectURL(blob);
   try {
     const image = await new Promise((resolveImage, rejectImage) => {
       const element = new Image();
@@ -96,6 +109,7 @@ export async function prepareTextureResource(resource, context) {
     context.report(READINESS.INITIALIZED);
     return {
       image,
+      orientation: 'image-element',
       dispose() {
         image.src = '';
         URL.revokeObjectURL(objectUrl);
