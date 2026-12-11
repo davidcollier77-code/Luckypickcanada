@@ -184,6 +184,10 @@ describe("workflow action pins", () => {
           `${name} must use a verified ${reference.action} release pin`,
         ).toBeDefined();
 
+        // A failed assertion must remain the reported failure; do not
+        // dereference an unknown pin and replace it with a TypeError.
+        if (!verifiedPin) continue;
+
         const pinIdentity = `${verifiedPin.version}@${verifiedPin.sha}`;
         const actionPins = observed.get(reference.action) ?? new Set();
         actionPins.add(pinIdentity);

@@ -64,6 +64,7 @@ __tests__/workflow-action-pins.test.js
 3. Require every eligible reference to match both an allowlisted SHA and its exact release-version comment.
 4. Require every managed action's references within one branch to use exactly one of its allowed pins. This permits main and #2153 to be checked independently while rejecting mixed rollouts.
 5. Preserve the full-SHA format, privileged workflow checkout trust, Node.js 26 and pnpm cache assertions unchanged.
+6. If a reference fails the verified SHA/version lookup, keep the explicit Vitest assertion failure and skip pin-identity construction for that reference so diagnostics do not cascade into a secondary `TypeError`.
 
 ## Verification Plan
 

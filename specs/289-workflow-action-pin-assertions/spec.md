@@ -46,6 +46,7 @@ As the repository owner, I need the workflow action pin regression test to valid
 - **FR-006**: All eligible workflows in a branch MUST use one consistent allowlisted pin per managed action; mixing old and upgraded pins MUST fail.
 - **FR-007**: The test MUST preserve full-SHA checks, privileged workflow checkout trust checks, the `pullfrog.yml` exclusion and setup-node's Node.js 26 / pnpm cache assertions.
 - **FR-008**: The change MUST update test expectations only; it MUST NOT alter workflow behavior, pins, permissions, triggers, deployment safeguards, dependencies or security scanning configuration.
+- **FR-009**: When an action reference does not match a verified SHA/version pair, the test MUST retain the explicit assertion failure and skip identity construction for that reference; it MUST NOT throw a secondary runtime error while reporting the invalid pin.
 
 ## Success Criteria
 
@@ -54,6 +55,7 @@ As the repository owner, I need the workflow action pin regression test to valid
 - **SC-003**: A deliberately mixed pin state or unknown SHA/version pair fails the regression test.
 - **SC-004**: The existing privileged-checkout, Node.js 26 and pnpm cache assertions remain present.
 - **SC-005**: The PR changes only the regression test and this feature's three Spec Kit artifacts.
+- **SC-006**: An unknown or mismatched action reference fails through the verified-pin assertion without a secondary `TypeError` from identity construction.
 
 ## Assumptions and Out of Scope
 

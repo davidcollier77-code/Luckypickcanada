@@ -24,12 +24,14 @@ description: "Tasks for synchronizing verified workflow action pin expectations"
 - [X] T003 Replace the single-value setup-node expectation with exact allowed SHA/version pairs for main's v7.1.0 and #2153's v7.2.0; retain checkout v7.0.1.
 - [X] T004 Add exact allowed SHA/version pairs for setup-uv v10.4.0 and #2153's v10.4.2.
 - [X] T005 Require each eligible action's workflow references to use one consistent allowed pin; preserve full-SHA, version-comment, privileged checkout, Node.js 26, pnpm cache and reviewer exclusion assertions.
+- [X] T009 Guard the failed allowlist lookup before constructing the pin identity, so an unknown or mismatched pin remains a clear assertion failure rather than causing a secondary `TypeError`.
 
 ## Phase 3: Verification and handoff
 
 - [ ] T006 Run `pnpm exec vitest run __tests__/workflow-action-pins.test.js` under Node.js 26.x and confirm both allowed branch states pass.
 - [ ] T007 Confirm Application Verification, Spec Kit Task Artifacts and PR Scope Verification pass on this PR's exact HEAD SHA.
-- [ ] T008 Record CodeQL accurately; a neutral default-setup result is not a pass and remains a separate settings-side issue.
+- [ ] T008 Record CodeQL accurately for the patched current head; a missing, neutral or unrun result is not a pass.
+- [ ] T010 Re-run the focused test and all required current-head PR checks after T009; record only results actually observed.
 
 ## Dependencies and Execution Order
 
