@@ -712,8 +712,10 @@ Create an Elements instance without an intent
 
 This method updates options on an existing instance of `Elements`. Note that not all options are updatable.
 
-**Starting in Stripe.js `dahlia`**, this method returns a `Promise` that resolves when the update has been applied to all rendered Elements.
+**Starting in Stripe.js `dahlia`**, this method returns a `Promise` that resolves with a result object when the update is complete.
 You can also listen for the `update-end` event as an alternative to awaiting the `Promise`.
+
+Returns an `error` property in the result object when an update fails. Existing Elements remain mounted, but some options might already have changed.
 
 - `options`
   A set of options to update this `Elements` instance with.
@@ -1126,13 +1128,16 @@ Update Elements
 `elements.on(event: 'update-end', handler: function)`
 
 Triggered when the call to `elements.update()` is complete.
+If the update succeeds, the event object is empty. If the update fails, the event object contains an `error` property with Stripe error properties, including `type`, `message`, and `code` when available.
+
+Existing Elements remain mounted when an update fails, but some options might already have changed.
 
 - `event`
   The name of the event.
 In this case, `update-end`.
 
 - `handler`
-  `handler() => void` is a **callback function** that you provide that will be called when the event is fired.
+  `handler(event) => void` is a **callback function** that you provide that will be called when the event is fired. The event object contains an `error` property if the update fails.
 
 ### Example
 
@@ -3325,7 +3330,7 @@ Handle an Element loaderstart event
 Triggered when there is a change to the available networks the provided card can run on.
 If the list of available networks is still loading, an event with `networks: null` and `loading: true` is triggered.
 When the list of available networks loads, Stripe triggers an additional event that contains the list of these networks and shows `loading: false`.
-Refer to our [card brand choice guide](https://docs.stripe.com/card-brand-choice.md#identifying-the-available-card-networks) for further details.
+Refer to our [card brand choice guide](https://docs.stripe.com/co-badged-cards-compliance?type=web-elements&ui=card-element.md#interaction-with-the-networkschange-event) for further details.
 
 ## Checkout
 
@@ -3342,13 +3347,17 @@ This method creates an embedded Checkout instance.
 - `options`
   Embedded Checkout create options.
     - `fetchClientSecret`
-      A callback function `fetchClientSecret() => Promise<string>` that resolves with the [client secret](https://docs.stripe.com/api/checkout/sessions/object.md#checkout_session_object-client_secret) for the [Checkout Session](docs/api/checkout/sessions/object).
+      A callback function `fetchClientSecret() => Promise<string>` that resolves with the [client secret](https://docs.stripe.com/api/checkout/sessions/object.md#checkout_session_object-client_secret) for the [Checkout Session](https://docs.stripe.com/api/checkout/sessions/object.md).
+
+Required unless you pass `clientSecret`. Pass only one of `fetchClientSecret` or `clientSecret`.
     - `clientSecret (deprecated)`
       _This param has been deprecated in favor of the `fetchClientSecret` param, which offers a faster loading experience._
 
-The [client secret](https://docs.stripe.com/api/checkout/sessions/object.md#checkout_session_object-client_secret) for the [Checkout Session](docs/api/checkout/sessions/object).
+The [client secret](https://docs.stripe.com/api/checkout/sessions/object.md#checkout_session_object-client_secret) for the [Checkout Session](https://docs.stripe.com/api/checkout/sessions/object.md).
+
+Pass this instead of `fetchClientSecret`, not in addition to it.
     - `onComplete`
-      An optional callback function `onComplete() => void` that is called on completion for Checkout Sessions with `redirect_on_completion: if_required`.
+      An optional callback function `onComplete() => void` that is called on completion for Checkout Sessions with `redirect_on_completion` set to `if_required` or `never`.
 
 ### Example
 
@@ -3393,7 +3402,7 @@ Unmount embedded Checkout
 Removes Checkout from the DOM and destroys it. Once destroyed, an embedded
 Checkout instance cannot be reattached to the DOM.
 
-Call `checkout.createEmbeddedCheckoutPage` to create a new embedded Checkout instance
+Call `stripe.createEmbeddedCheckoutPage` to create a new embedded Checkout instance
 after unmounting the previous instance from the DOM.
 
 ### Example
@@ -3996,7 +4005,7 @@ lowercase. Must be a [supported currency](https://docs.stripe.com/currencies.md)
 * `forever`: Applies to all charges from a subscription with this coupon applied.
 * `repeating`: Applies to charges in the first `durationInMonths` months from a subscription with this coupon applied.
       - `durationInMonths`
-        If `duration` is `repeating`, the number of months the coupon applies. Null otherwise.
+        If `type` is `repeating`, the number of months the coupon applies. Omitted otherwise.
     - `percentOff`
       An integer representing the discount amount as a percentage.
     - `amountOff`
@@ -4090,7 +4099,7 @@ when creating the Checkout Session or when creating the Product's
 * `forever`: Applies to all charges from a subscription with this coupon applied.
 * `repeating`: Applies to charges in the first `durationInMonths` months from a subscription with this coupon applied.
         - `durationInMonths`
-          If `duration` is `repeating`, the number of months the coupon applies. Null otherwise.
+          If `type` is `repeating`, the number of months the coupon applies. Omitted otherwise.
       - `percentOff`
         An integer representing the discount amount as a percentage.
       - `amountOff`
@@ -4102,7 +4111,7 @@ when creating the Checkout Session or when creating the Product's
       - `minorUnitsAmount`
         An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
       - `inclusive`
-        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
       - `displayName`
         A user-facing description of the tax.
       - `percentage`
@@ -4328,7 +4337,7 @@ or other and may contain more values in the future.
       - `minorUnitsAmount`
         An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
       - `inclusive`
-        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
       - `displayName`
         A user-facing description of the tax.
       - `percentage`
@@ -4430,7 +4439,7 @@ i.e. the Customer's address has not been collected yet.
     - `minorUnitsAmount`
       An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `inclusive`
-      Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+      Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
     - `displayName`
       A user-facing description of the tax.
     - `percentage`
@@ -4458,13 +4467,13 @@ order summary.
       - `minorUnitsAmount`
         An integer representing the subtotal amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `taxExclusive`
-      The sum of all [exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax) tax amounts
+      The sum of all [exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior) tax amounts
       - `amount`
         A formatted string representing the exclusive tax amount, including currency symbols.
       - `minorUnitsAmount`
         An integer representing the exclusive tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `taxInclusive`
-      The sum of all [inclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax) tax amounts
+      The sum of all [inclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior) tax amounts
       - `amount`
         A formatted string representing the inclusive tax amount, including currency symbols.
       - `minorUnitsAmount`
@@ -5098,7 +5107,7 @@ This method gets the previously created Express Checkout Element instance, if it
 ### Example
 
 ```title
-Get the Express Checkout Address Element
+Get the Express Checkout Element
 ```
 
 ## Get the Currency Selector Element
@@ -5110,7 +5119,7 @@ This method gets the previously created Currency Selector Element instance, if i
 ### Example
 
 ```title
-Get the Currency Selector Address Element
+Get the Currency Selector Element
 ```
 
 ## Get the Tax ID Element
@@ -5663,7 +5672,7 @@ lowercase. Must be a [supported currency](https://docs.stripe.com/currencies.md)
 * `forever`: Applies to all charges from a subscription with this coupon applied.
 * `repeating`: Applies to charges in the first `durationInMonths` months from a subscription with this coupon applied.
       - `durationInMonths`
-        If `duration` is `repeating`, the number of months the coupon applies. Null otherwise.
+        If `type` is `repeating`, the number of months the coupon applies. Omitted otherwise.
     - `percentOff`
       An integer representing the discount amount as a percentage.
     - `amountOff`
@@ -5757,7 +5766,7 @@ when creating the Checkout Session or when creating the Product's
 * `forever`: Applies to all charges from a subscription with this coupon applied.
 * `repeating`: Applies to charges in the first `durationInMonths` months from a subscription with this coupon applied.
         - `durationInMonths`
-          If `duration` is `repeating`, the number of months the coupon applies. Null otherwise.
+          If `type` is `repeating`, the number of months the coupon applies. Omitted otherwise.
       - `percentOff`
         An integer representing the discount amount as a percentage.
       - `amountOff`
@@ -5769,7 +5778,7 @@ when creating the Checkout Session or when creating the Product's
       - `minorUnitsAmount`
         An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
       - `inclusive`
-        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
       - `displayName`
         A user-facing description of the tax.
       - `percentage`
@@ -5995,7 +6004,7 @@ or other and may contain more values in the future.
       - `minorUnitsAmount`
         An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
       - `inclusive`
-        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
       - `displayName`
         A user-facing description of the tax.
       - `percentage`
@@ -6097,7 +6106,7 @@ i.e. the Customer's address has not been collected yet.
     - `minorUnitsAmount`
       An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `inclusive`
-      Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+      Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
     - `displayName`
       A user-facing description of the tax.
     - `percentage`
@@ -6125,13 +6134,13 @@ order summary.
       - `minorUnitsAmount`
         An integer representing the subtotal amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `taxExclusive`
-      The sum of all [exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax) tax amounts
+      The sum of all [exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior) tax amounts
       - `amount`
         A formatted string representing the exclusive tax amount, including currency symbols.
       - `minorUnitsAmount`
         An integer representing the exclusive tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `taxInclusive`
-      The sum of all [inclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax) tax amounts
+      The sum of all [inclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior) tax amounts
       - `amount`
         A formatted string representing the inclusive tax amount, including currency symbols.
       - `minorUnitsAmount`
@@ -6247,7 +6256,7 @@ lowercase. Must be a [supported currency](https://docs.stripe.com/currencies.md)
 * `forever`: Applies to all charges from a subscription with this coupon applied.
 * `repeating`: Applies to charges in the first `durationInMonths` months from a subscription with this coupon applied.
       - `durationInMonths`
-        If `duration` is `repeating`, the number of months the coupon applies. Null otherwise.
+        If `type` is `repeating`, the number of months the coupon applies. Omitted otherwise.
     - `percentOff`
       An integer representing the discount amount as a percentage.
     - `amountOff`
@@ -6341,7 +6350,7 @@ when creating the Checkout Session or when creating the Product's
 * `forever`: Applies to all charges from a subscription with this coupon applied.
 * `repeating`: Applies to charges in the first `durationInMonths` months from a subscription with this coupon applied.
         - `durationInMonths`
-          If `duration` is `repeating`, the number of months the coupon applies. Null otherwise.
+          If `type` is `repeating`, the number of months the coupon applies. Omitted otherwise.
       - `percentOff`
         An integer representing the discount amount as a percentage.
       - `amountOff`
@@ -6353,7 +6362,7 @@ when creating the Checkout Session or when creating the Product's
       - `minorUnitsAmount`
         An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
       - `inclusive`
-        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
       - `displayName`
         A user-facing description of the tax.
       - `percentage`
@@ -6579,7 +6588,7 @@ or other and may contain more values in the future.
       - `minorUnitsAmount`
         An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
       - `inclusive`
-        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
       - `displayName`
         A user-facing description of the tax.
       - `percentage`
@@ -6681,7 +6690,7 @@ i.e. the Customer's address has not been collected yet.
     - `minorUnitsAmount`
       An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `inclusive`
-      Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+      Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
     - `displayName`
       A user-facing description of the tax.
     - `percentage`
@@ -6709,13 +6718,13 @@ order summary.
       - `minorUnitsAmount`
         An integer representing the subtotal amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `taxExclusive`
-      The sum of all [exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax) tax amounts
+      The sum of all [exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior) tax amounts
       - `amount`
         A formatted string representing the exclusive tax amount, including currency symbols.
       - `minorUnitsAmount`
         An integer representing the exclusive tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `taxInclusive`
-      The sum of all [inclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax) tax amounts
+      The sum of all [inclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior) tax amounts
       - `amount`
         A formatted string representing the inclusive tax amount, including currency symbols.
       - `minorUnitsAmount`
@@ -7900,7 +7909,7 @@ lowercase. Must be a [supported currency](https://docs.stripe.com/currencies.md)
 * `forever`: Applies to all charges from a subscription with this coupon applied.
 * `repeating`: Applies to charges in the first `durationInMonths` months from a subscription with this coupon applied.
       - `durationInMonths`
-        If `duration` is `repeating`, the number of months the coupon applies. Null otherwise.
+        If `type` is `repeating`, the number of months the coupon applies. Omitted otherwise.
     - `percentOff`
       An integer representing the discount amount as a percentage.
     - `amountOff`
@@ -7994,7 +8003,7 @@ when creating the Checkout Session or when creating the Product's
 * `forever`: Applies to all charges from a subscription with this coupon applied.
 * `repeating`: Applies to charges in the first `durationInMonths` months from a subscription with this coupon applied.
         - `durationInMonths`
-          If `duration` is `repeating`, the number of months the coupon applies. Null otherwise.
+          If `type` is `repeating`, the number of months the coupon applies. Omitted otherwise.
       - `percentOff`
         An integer representing the discount amount as a percentage.
       - `amountOff`
@@ -8006,7 +8015,7 @@ when creating the Checkout Session or when creating the Product's
       - `minorUnitsAmount`
         An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
       - `inclusive`
-        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
       - `displayName`
         A user-facing description of the tax.
       - `percentage`
@@ -8232,7 +8241,7 @@ or other and may contain more values in the future.
       - `minorUnitsAmount`
         An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
       - `inclusive`
-        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
       - `displayName`
         A user-facing description of the tax.
       - `percentage`
@@ -8334,7 +8343,7 @@ i.e. the Customer's address has not been collected yet.
     - `minorUnitsAmount`
       An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `inclusive`
-      Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+      Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
     - `displayName`
       A user-facing description of the tax.
     - `percentage`
@@ -8362,13 +8371,13 @@ order summary.
       - `minorUnitsAmount`
         An integer representing the subtotal amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `taxExclusive`
-      The sum of all [exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax) tax amounts
+      The sum of all [exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior) tax amounts
       - `amount`
         A formatted string representing the exclusive tax amount, including currency symbols.
       - `minorUnitsAmount`
         An integer representing the exclusive tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `taxInclusive`
-      The sum of all [inclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax) tax amounts
+      The sum of all [inclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior) tax amounts
       - `amount`
         A formatted string representing the inclusive tax amount, including currency symbols.
       - `minorUnitsAmount`
@@ -8484,7 +8493,7 @@ lowercase. Must be a [supported currency](https://docs.stripe.com/currencies.md)
 * `forever`: Applies to all charges from a subscription with this coupon applied.
 * `repeating`: Applies to charges in the first `durationInMonths` months from a subscription with this coupon applied.
       - `durationInMonths`
-        If `duration` is `repeating`, the number of months the coupon applies. Null otherwise.
+        If `type` is `repeating`, the number of months the coupon applies. Omitted otherwise.
     - `percentOff`
       An integer representing the discount amount as a percentage.
     - `amountOff`
@@ -8578,7 +8587,7 @@ when creating the Checkout Session or when creating the Product's
 * `forever`: Applies to all charges from a subscription with this coupon applied.
 * `repeating`: Applies to charges in the first `durationInMonths` months from a subscription with this coupon applied.
         - `durationInMonths`
-          If `duration` is `repeating`, the number of months the coupon applies. Null otherwise.
+          If `type` is `repeating`, the number of months the coupon applies. Omitted otherwise.
       - `percentOff`
         An integer representing the discount amount as a percentage.
       - `amountOff`
@@ -8590,7 +8599,7 @@ when creating the Checkout Session or when creating the Product's
       - `minorUnitsAmount`
         An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
       - `inclusive`
-        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
       - `displayName`
         A user-facing description of the tax.
       - `percentage`
@@ -8816,7 +8825,7 @@ or other and may contain more values in the future.
       - `minorUnitsAmount`
         An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
       - `inclusive`
-        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+        Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
       - `displayName`
         A user-facing description of the tax.
       - `percentage`
@@ -8918,7 +8927,7 @@ i.e. the Customer's address has not been collected yet.
     - `minorUnitsAmount`
       An integer representing the tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `inclusive`
-      Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax).
+      Whether this tax amount is [inclusive or exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior).
     - `displayName`
       A user-facing description of the tax.
     - `percentage`
@@ -8946,13 +8955,13 @@ order summary.
       - `minorUnitsAmount`
         An integer representing the subtotal amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `taxExclusive`
-      The sum of all [exclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax) tax amounts
+      The sum of all [exclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior) tax amounts
       - `amount`
         A formatted string representing the exclusive tax amount, including currency symbols.
       - `minorUnitsAmount`
         An integer representing the exclusive tax amount in the [smallest currency unit](https://docs.stripe.com/currencies.md#zero-decimal) (e.g., 100 cents to charge $1.00 or 100 to charge ¥100, a zero-decimal currency).
     - `taxInclusive`
-      The sum of all [inclusive](https://docs.stripe.com/tax/faq.md#what-is-the-difference-between-inclusive-and-exclusive-tax) tax amounts
+      The sum of all [inclusive](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior.md#tax-behavior) tax amounts
       - `amount`
         A formatted string representing the inclusive tax amount, including currency symbols.
       - `minorUnitsAmount`
@@ -10808,7 +10817,7 @@ Render CardElement
 
 ## CardCvcElement
 
-Use the `CardCvcElement` from `@stripe/react-stripe-js` to collect the card's CVC
+Use the `CardCvcElement` from `@stripe/react-stripe-js` to collect the card's security code (CVC)
 independently from other card fields.
 
 ### Props
@@ -11219,7 +11228,7 @@ If you set any billing fields to `never` in the Payment Element's `fields` optio
 to the PaymentIntents [confirm endpoint](https://docs.stripe.com/api/payment_intents/confirm.md) as the [billing_details](https://docs.stripe.com/api/payment_methods/create.md#create_payment_method-billing_details)
 parameter. The values collected from the Address Element will take precedence.
         - `allow_redisplay`
-          Indicates whether the payment method can be displayed to the customer in subsequent checkout flows. The value passed here will override the [allow_redisplay](docs/api/payment_methods/object#payment_method_object-allow_redisplay) determined by the provided `elements` parameter.
+          Indicates whether the payment method can be displayed to the customer in subsequent checkout flows. The value passed here will override the [allow_redisplay](https://docs.stripe.com/api/payment_methods/object.md#payment_method_object-allow_redisplay) determined by the provided `elements` parameter.
       - `expand`
         An array of pass through [PaymentIntent](https://docs.stripe.com/api/payment_intents/object.md) expansion parameters ([learn more](https://docs.stripe.com/api/expanding_objects.md)).
     - `redirect`
@@ -11246,7 +11255,7 @@ Below are a number of methods used to confirm a PaymentIntent for a specific pay
 Use `stripe.confirmCardPayment` when the customer submits your payment form.
 When called, it will confirm the [PaymentIntent](https://docs.stripe.com/api/payment_intents.md) with `data` you provide and carry out 3DS or other next actions if they are required.
 
-If you are using [Dynamic 3D Secure](https://docs.stripe.com/payments/3d-secure.md#three-ds-radar), `stripe.confirmCardPayment` will trigger your Radar rules to execute and may open a dialog for your customer to authenticate their payment.
+If you are using [Dynamic 3D Secure](https://docs.stripe.com/payments/3d-secure/authentication-flow.md#three-ds-radar), `stripe.confirmCardPayment` will trigger your Radar rules to execute and may open a dialog for your customer to authenticate their payment.
 
 When you confirm a `PaymentIntent`, it needs to have an attached [PaymentMethod](https://docs.stripe.com/api/payment_methods.md).
 In addition to confirming the `PaymentIntent`, this method can automatically create and attach a new `PaymentMethod` for you.
@@ -11288,7 +11297,7 @@ See [saving card details during payment](https://docs.stripe.com/payments/advanc
 
 Stripe uses `setup_future_usage` to dynamically optimize your payment flow and comply with regional legislation and network rules.
 For example, if your customer is impacted by [SCA](https://docs.stripe.com/strong-customer-authentication.md), using `off_session` will ensure that they are authenticated while processing this PaymentIntent.
-You will then be able to collect [off-session payments](https://docs.stripe.com/payments/cards/charging-saved-cards.md#off-session-payments-with-saved-cards) for this customer.
+You will then be able to collect [off-session payments](https://docs.stripe.com/payments/advanced/save-during-payment.md#charge-saved-payment-method) for this customer.
     - `payment_method_options`
       An object containing payment-method-specific configuration to confirm the [PaymentIntent](https://docs.stripe.com/api/payment_intents.md) with.
       - `card`
@@ -11296,12 +11305,12 @@ You will then be able to collect [off-session payments](https://docs.stripe.com/
         - `cvc`
           Use the provided `cardCvc` [Element](https://docs.stripe.com/js/element.md) when confirming the PaymentIntent with an existing PaymentMethod.
         - `network`
-          Selected network to process this PaymentIntent on. Depends on the [available networks](https://docs.stripe.com/card-brand-choice.md#identifying-the-available-card-networks) of the card attached to the PaymentIntent. Can only be set at confirm-time.
+          Selected network to process this PaymentIntent on. Depends on the [available networks](https://docs.stripe.com/co-badged-cards-compliance.md) of the card attached to the PaymentIntent. Can only be set at confirm-time.
 
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Set this to `false` if you want to [handle next actions yourself](https://docs.stripe.com/payments/payment-intents/verifying-status.md#next-actions), or if you want to defer next action handling until later (e.g. for use in the [PaymentRequest API](https://docs.stripe.com/stripe-js/elements/payment-request-button.md#complete-payment-intents)).
+      Set this to `false` if you want to [handle next actions yourself](https://docs.stripe.com/payments/payment-intents/verifying-status.md#next-actions), or if you want to defer next action handling until later (e.g. for use in the [PaymentRequest API](https://docs.stripe.com/stripe-js/elements/payment-request-button.md#complete-payment)).
 Default is `true`.
 
 ### with payment data from an Element
@@ -11597,7 +11606,7 @@ Refer to the [Payment Intents API](https://docs.stripe.com/api/payment_intents/c
       Either the `id` of an existing [PaymentMethod](https://docs.stripe.com/api/payment_methods.md), or an object containing data to create a `PaymentMethod` with.
 See the use case sections below for details.
     - `shipping`
-      The [shipping details](https://docs.stripe.com/api/payment_intents/confirm.md#confirm_payment_intent-shipping) for the payment.
+      The [shipping details](https://docs.stripe.com/api/payment_intents/confirm.md#confirm_payment_intent-shipping) for the payment. Some accounts must provide shipping details. For those accounts, confirming without `shipping` fails with a `missing_required_parameter` error.
       - `name`
       - `address`
     - `return_url`
@@ -11622,7 +11631,7 @@ Default is `true`.
       - `address`
 
 - `shipping`
-  The [shipping details](https://docs.stripe.com/api/payment_intents/confirm.md#confirm_payment_intent-shipping) for the payment.
+  The [shipping details](https://docs.stripe.com/api/payment_intents/confirm.md#confirm_payment_intent-shipping) for the payment. Some accounts must provide shipping details. For those accounts, confirming without `shipping` fails with a `missing_required_parameter` error.
     - `name`
     - `address`
 
@@ -11643,7 +11652,7 @@ Confirm without existing payment method
   The `id` of an existing `PaymentMethod`.
 
 - `shipping`
-  The [shipping details](https://docs.stripe.com/api/payment_intents/confirm.md#confirm_payment_intent-shipping) for the payment.
+  The [shipping details](https://docs.stripe.com/api/payment_intents/confirm.md#confirm_payment_intent-shipping) for the payment. Some accounts must provide shipping details. For those accounts, confirming without `shipping` fails with a `missing_required_parameter` error.
     - `name`
     - `address`
 
@@ -11791,7 +11800,7 @@ See the use case sections below for details.
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/ideal.md#handle-redirect).
+      Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/alipay/accept-a-payment?payment-ui=direct-api.md#handle-redirect).
 Default is `true`.
 
 ### Without an existing payment method
@@ -12051,8 +12060,10 @@ When called, it will confirm the `PaymentIntent` with `data` you provide, and it
 Refer to the [Payment Intents API](https://docs.stripe.com/api/payment_intents/confirm.md) for a full list of parameters.
     - `payment_method_options`
       An object that contains transaction specific data.
-      - `code`
-        Your customer's 6-digit BLIK code.
+      - `blik`
+        Options specific to BLIK.
+        - `code`
+          Your customer's 6-digit BLIK code.
     - `payment_method`
       Use this parameter to supply additional data relevant to the transaction, such as billing details.
       - `billing_details`
@@ -12100,8 +12111,9 @@ See use cases below for details.
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Set to `false`.
-The Boleto private beta does not handle the next actions for you automatically (e.g. display Boleto details). Please refer to our [Stripe Boleto integration guide](https://docs.stripe.com/payments/boleto.md) for more info.
+      Set this to `false` if you want to handle next actions yourself, for example, to [display the Boleto voucher yourself](https://docs.stripe.com/payments/boleto/accept-a-payment?payment-ui=direct-api.md#web-build-voucher).
+For more information, see the [Boleto integration guide](https://docs.stripe.com/payments/boleto.md).
+Default is `true`, which displays the Boleto voucher for you.
 
 ### with collected data
 
@@ -12180,7 +12192,7 @@ To collect more funds from the customer when the cash balance is insufficient, u
 
 The confirmation attempt will finish in one of the following result states:
 1. If the customer balance is greater than or equal to the amount, the PaymentIntent response will have a `status` of `succeeded`. The `funding_type` will be ignored.
-2. If the customer balance is less than the amount, and you do not set the `funding_type`, the PaymentIntent response will have a `status` of `requires_payment_method`.
+2. If the customer balance is less than the amount, and you do not set the `funding_type`, the confirmation fails with an error whose `decline_code` is `payment_intent_customer_balance_insufficient_funds`. The PaymentIntent in `error.payment_intent` has a `status` of `requires_payment_method`.
 3. If the customer balance is less than the amount, and you set the `funding_type`, the PaymentIntent response will have a `status` of `requires_action`. The `paymentIntent.next_action.display_bank_transfer_instructions` hash will contain bank transfer details for funding the [Customer Balance](https://docs.stripe.com/payments/customer-balance.md).
 
 > Note that `stripe.confirmCustomerBalancePayment` may take several seconds to complete.
@@ -12217,24 +12229,26 @@ The [Customer Balance](https://docs.stripe.com/payments/customer-balance.md) doe
 
 - `payment_method_options`
   Additional payment-specific configuration options.
-    - `funding_type`
-      The funding method type to be used when there are not enough funds in the [Customer Balance](https://docs.stripe.com/payments/customer-balance.md). Permitted values include: `bank_transfer`.
-    - `bank_transfer`
-      The customer's chosen bank transfer method.
-      - `type`
-        The list of bank transfer types allowed to use for funding. Permitted values include: `us_bank_account`, `eu_bank_account`, `id_bank_account`, `gb_bank_account`, `jp_bank_account`, or `mx_bank_account`.
-      - `eu_bank_account`
-        Details for the customer's EU bank account transfer.
-Required if the type is `eu_bank_account`.
-        - `country`
-          The desired country code of the bank account information. Permitted values include: `DE`, `ES`, `FR`, `IE`, `NL`.
-      - `id_bank_account`
-        Details for the customer's Indonesian bank account transfer.
+    - `customer_balance`
+      Configuration for the [Customer Balance](https://docs.stripe.com/payments/customer-balance.md) payment method.
+      - `funding_type`
+        The funding method type to be used when there are not enough funds in the [Customer Balance](https://docs.stripe.com/payments/customer-balance.md). Permitted values include: `bank_transfer`.
+      - `bank_transfer`
+        The customer's chosen bank transfer method.
+        - `type`
+          The list of bank transfer types allowed to use for funding. Permitted values include: `us_bank_transfer`, `eu_bank_transfer`, `gb_bank_transfer`, `jp_bank_transfer`, or `mx_bank_transfer`.
+        - `eu_bank_transfer`
+          Details for the customer's EU bank account transfer.
+Required if the type is `eu_bank_transfer`.
+          - `country`
+            The desired country code of the bank account information. Permitted values include: `DE`, `ES`, `FR`, `IE`, `NL`.
+        - `id_bank_account`
+          Details for the customer's Indonesian bank account transfer.
 Required if the type is `id_bank_account`.
-        - `bank`
-          Bank where the account is held. One of `bca`, `bni`.
-      - `requested_address_types`
-        List of address types that should be returned in the financial_addresses response. If not specified, all valid types will be returned. Permitted values include: `aba`, `swift`, `sort_code`, `zengin`, `iban`, `spei`, `id_bban`, or `sepa`.
+          - `bank`
+            Bank where the account is held. One of `bca`, `bni`.
+        - `requested_address_types`
+          List of address types that should be returned in the financial_addresses response. If not specified, all valid types will be returned. Permitted values include: `aba`, `swift`, `sort_code`, `zengin`, `iban`, `spei`, `id_bban`, or `sepa`.
 
 ### Example
 
@@ -12483,7 +12497,7 @@ Confirm with existing payment method
 ### Data argument properties
 
 - `payment_method`
-  Pass an object to confirm using data collected by an `fpxBank` [Element](https://docs.stripe.com/js/element.md).
+  Pass an object to confirm with the customer's bank code.
     - `fpx`
       An object detailing the customer's FPX bank.
       - `bank`
@@ -12543,7 +12557,7 @@ See the use case sections below for details.
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/fpx/accept-a-payment.md#handle-redirect).
+      Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/giropay/accept-a-payment?web-or-mobile=web&payment-ui=direct-api.md#handle-redirect).
 Default is `true`.
 
 ### with an existing payment method
@@ -12628,7 +12642,7 @@ below for details.
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/grabpay.md#handle-redirect).
+      Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/grabpay/accept-a-payment?payment-ui=direct-api.md#handle-redirect).
 Default is `true`.
 
 ### with a new PaymentMethod
@@ -12719,37 +12733,6 @@ to be set on the [PaymentIntent](https://docs.stripe.com/api/payment_intents.md)
       Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/ideal/accept-a-payment?platform=web.md#web-handle-redirect).
 Default is `true`.
 
-### with payment data from an Element
-
-### Data argument properties
-
-- `payment_method`
-  Pass an object to confirm using data collected by an `idealBank` [Element](https://docs.stripe.com/js/element.md).
-    - `ideal`
-      An `idealBank` [Element](https://docs.stripe.com/js/element.md).
-    - `billing_details`
-      The customer's [billing_details](https://docs.stripe.com/api/payment_methods/create.md#create_payment_method-billing_details).
-Required when `setup_future_usage` is set to `off_session`.
-      - `name`
-        The customer's name.
-      - `email`
-        The customer's email.
-
-- `return_url`
-  The url your customer will be directed to after they complete authentication.
-
-- `setup_future_usage`
-  To set up a SEPA Direct Debit payment method using the bank details from this iDEAL payment,
-set this parameter to `off_session`. When using this parameter, a `customer` will need
-to be set on the [PaymentIntent](https://docs.stripe.com/api/payment_intents.md). The newly created SEPA Direct Debit
-[PaymentMethod](https://docs.stripe.com/api/payment_methods.md) will be attached to this customer.
-
-### Example
-
-```title
-Confirm with an Element
-```
-
 ### with an existing payment method
 
 ### Data argument properties
@@ -12777,7 +12760,7 @@ Confirm with existing payment method
 ### Data argument properties
 
 - `payment_method`
-  Pass an object to confirm using data collected by an `idealBank` [Element](https://docs.stripe.com/js/element.md).
+  Pass an object to confirm using data collected without an `Element`.
     - `ideal`
       An object detailing the customer's iDEAL bank.
       - `bank`
@@ -13116,7 +13099,7 @@ See the use case sections below for details.
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/ideal/accept-a-payment?platform=web.md#web-handle-redirect).
+      Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/mobilepay/accept-a-payment?payment-ui=direct-api.md#confirm-payment-intent).
 Default is `true`.
 
 ### with an existing payment method
@@ -13429,7 +13412,7 @@ See the use case sections below for details.
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/pay-by-bank/accept-a-payment?platform=web.md#handle-redirect).
+      Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/pay-by-bank/accept-a-payment.md?payment-ui=elements&api-integration=paymentintents).
 Default is `true`.
 
 ### with an existing PaymentMethod
@@ -13474,7 +13457,7 @@ See the use case sections below for details.
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Default is `true`. Set this to `false` if you would like to [handle displaying the PayNow QR code yourself](https://docs.stripe.com/payments/paynow.md#confirm-payment-intent).
+      Default is `true`. Set this to `false` if you would like to [handle displaying the PayNow QR code yourself](https://docs.stripe.com/payments/paynow/accept-a-payment?payment-ui=direct-api.md#confirm-payment-intent).
 
 ### Without an existing payment method
 
@@ -13700,14 +13683,14 @@ See the use case sections below for details.
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Default to be `true`. Set this to `false` if you would like to [handle displaying the Pix QR code yourself](https://docs.stripe.com/payments/pix/accept-a-payment.md#confirm-payment-intent).
+      Default to be `true`. Set this to `false` if you would like to [handle displaying the Pix QR code yourself](https://docs.stripe.com/payments/pix/accept-a-payment?payment-ui=direct-api.md#display-qr-code-yourself).
 
 ### without an existing payment method
 
 ### Data argument properties
 
 - `payment_method`
-  Pass payment method paramters or and empty payment method object.
+  Pass payment method parameters or an empty payment method object.
 
 ### Example
 
@@ -13843,8 +13826,8 @@ Refer to the [Payment Intents API](https://docs.stripe.com/api/payment_intents/c
 See use cases below for details.
     - `setup_future_usage`
       To set up the SEPA Direct Debit account for reuse, set
-this parameter to `off_session`. SEPA Direct Debit only
-accepts an `off_session` value for this parameter. If a
+this parameter to `off_session` to accept future
+payments without the customer present. If a
 `customer` is provided on this
 [PaymentIntent](https://docs.stripe.com/api/payment_intents.md), the
 [PaymentMethod](https://docs.stripe.com/api/payment_methods.md) will be attached to
@@ -13960,7 +13943,7 @@ to be set on the [PaymentIntent](https://docs.stripe.com/api/payment_intents.md)
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/sofort/accept-a-payment?platform=web.md#handle-redirect).
+      Set this to `false` if you want to manually handle the authorization redirect.
 Default is `true`.
 
 ### with an existing payment method
@@ -13990,7 +13973,7 @@ Confirm with existing payment method
 ### Data argument properties
 
 - `payment_method`
-  Pass an object to confirm with the customer's name.
+  Pass an object to confirm with the country of the customer's bank.
     - `sofort`
       An object detailing SOFORT specific parameters.
       - `country`
@@ -14205,7 +14188,7 @@ Confirm with an attached PaymentMethod
 ### Example
 
 ```title
-Confirm an TWINT payment
+Confirm a TWINT payment
 ```
 
 ## Confirm a UPI payment
@@ -14274,7 +14257,7 @@ Use `stripe.confirmWechatPayPayment` in the WeChat Pay payment method creation f
 When called, it will confirm the [PaymentIntent](https://docs.stripe.com/api/payment_intents.md) with `data` you provide and handle the [NextAction](https://docs.stripe.com/api/payment_intents/object.md#payment_intent_object-next_action) for the customer to authorize the payment.
 When you confirm a `PaymentIntent`, it needs to have an attached [PaymentMethod](https://docs.stripe.com/api/payment_methods.md).
 In addition to confirming the `PaymentIntent`, this method can automatically create and attach a new `PaymentMethod` for you.
-If you have already attached a `PaymentMethod` you can call this method without needing to provide any additional data.
+If you have already attached a `PaymentMethod`, pass its ID as `payment_method` along with `payment_method_options.wechat_pay.client`.
 These use cases are detailed in the sections that follow.
 
 > Note that `stripe.confirmWechatPayPayment` may take several seconds to complete and display the QR code.
@@ -14290,6 +14273,12 @@ Refer to the [Payment Intents API](https://docs.stripe.com/api/payment_intents/c
     - `payment_method`
       Either the `id` of an existing [PaymentMethod](https://docs.stripe.com/api/payment_methods.md), or an object containing data to create a `PaymentMethod` with.
 See the use case sections below for details.
+    - `payment_method_options`
+      Payment method-specific configuration for this confirmation.
+      - `wechat_pay`
+        Configuration for the WeChat Pay payment.
+        - `client`
+          The client type the customer pays from. Set this to `web`.
 
 - `options`
   An options object to control the behavior of this method.
@@ -14338,7 +14327,7 @@ Confirm with an attached PaymentMethod
 Confirm a WeChat Pay payment
 ```
 
-## Confirm an Zip payment
+## Confirm a Zip payment
 
 `stripe.confirmZipPayment(clientSecret: string, data?: object, options?: object)`
 
@@ -14425,7 +14414,7 @@ Confirm with an attached PaymentMethod
 ### Example
 
 ```title
-Confirm an Zip payment
+Confirm a Zip payment
 ```
 
 ## Retrieve a PaymentIntent
@@ -14647,7 +14636,7 @@ parameter. You can also include additional `payment_method_data` fields, which w
 Details collected by Elements will override values passed here.
 If you set any billing fields to `never` in the Payment Element's `fields` option, you must pass those values here.
         - `allow_redisplay`
-          Indicates whether the payment method can be displayed to the customer in subsequent checkout flows. The value passed here will override the [allow_redisplay](docs/api/payment_methods/object#payment_method_object-allow_redisplay) determined by the provided `elements` parameter.
+          Indicates whether the payment method can be displayed to the customer in subsequent checkout flows. The value passed here will override the [allow_redisplay](https://docs.stripe.com/api/payment_methods/object.md#payment_method_object-allow_redisplay) determined by the provided `elements` parameter.
       - `expand`
         An array of pass through [SetupIntent](https://docs.stripe.com/api/setup_intents/object.md) expansion parameters ([learn more](https://docs.stripe.com/api/expanding_objects.md)).
     - `redirect`
@@ -14703,7 +14692,7 @@ If the subsequent action is `redirect_to_url`, this URL will be used on the retu
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Set this to `false` if you want to [handle next actions yourself](https://docs.stripe.com/payments/payment-intents/verifying-status.md#next-actions), or if you want to defer next action handling until later (e.g. for use in the [PaymentRequest API](https://docs.stripe.com/stripe-js/elements/payment-request-button.md#complete-payment-intents)).
+      Set this to `false` if you want to [handle next actions yourself](https://docs.stripe.com/payments/payment-intents/verifying-status.md#next-actions), or if you want to defer next action handling until later (e.g. for use in the [PaymentRequest API](https://docs.stripe.com/stripe-js/elements/payment-request-button.md#complete-payment)).
 Default is `true`.
 
 ### with payment data from an Element
@@ -15193,7 +15182,7 @@ Refer to the [integration guide](https://docs.stripe.com/payments/blik/set-up-pa
 Confirm BLIK setup
 ```
 
-## Confirm an Cash App Pay setup
+## Confirm a Cash App Pay setup
 
 `stripe.confirmCashappSetup(clientSecret: string, data?: object, options?: object)`
 
@@ -15224,7 +15213,7 @@ See use cases below for details.
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Set this to `false` if you would like to [handle displaying the Cash App Pay QR code or handle the authorization redirect](docs/payments/cash-app-pay/set-up-payment?platform=web&ui=API#web-create-setup-intent) yourself.
+      Set this to `false` if you would like to [handle displaying the Cash App Pay QR code or handle the authorization redirect](https://docs.stripe.com/payments/cash-app-pay/set-up-payment?payment-ui=direct-api.md#web-create-setup-intent) yourself.
 
 ### Without an existing payment method
 
@@ -15306,32 +15295,6 @@ See use cases below for details.
       Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/ideal/accept-a-payment?platform=web.md#web-handle-redirect).
 Default is `true`.
 
-### with payment data from an Element
-
-### Data argument properties
-
-- `payment_method`
-  Pass an object to confirm using data collected by an `idealBank`
-Element.
-    - `ideal`
-      An `idealBank` [Element](https://docs.stripe.com/js/element.md).
-    - `billing_details`
-      The customer's [billing_details](https://docs.stripe.com/api/payment_methods/create.md#create_payment_method-billing_details).
-`name` and `email` are required.
-      - `name`
-        The customer's name.
-      - `email`
-        The customer's email.
-
-- `return_url`
-  The url your customer will be directed to after they complete authentication.
-
-### Example
-
-```title
-Confirm with an Element
-```
-
 ### with an existing payment method
 
 ### Data argument properties
@@ -15353,8 +15316,7 @@ Confirm with existing payment method
 ### Data argument properties
 
 - `payment_method`
-  Pass an object to confirm using data collected by an `idealBank`
-Element.
+  Pass an object to confirm using data collected without an `Element`.
     - `ideal`
       An object detailing the customer's iDEAL bank.
       - `bank`
@@ -15386,7 +15348,7 @@ Confirm iDEAL setup
 
 `stripe.confirmKlarnaSetup(clientSecret: string, data?: object)`
 
-Use `stripe.confirmKlarnaSetup` in the [Klarna Payments with Setup Intents](https://docs.stripe.com/payments/klarna/set-up-payment.md) flow when the customer submits your setup form.
+Use `stripe.confirmKlarnaSetup` in the [Klarna Payments with Setup Intents](https://docs.stripe.com/payments/klarna/set-up-future-payments.md) flow when the customer submits your setup form.
 When called, it will confirm the `SetupIntent` with `data` you provide, and it will automatically redirect the customer to authorize the setup.
 Once authorization is complete, the customer will be redirected back to your specified `return_url`.
 
@@ -15465,7 +15427,7 @@ Confirm a Klarna setup
 
 `stripe.confirmPayPalSetup(clientSecret: string, data?: object)`
 
-Use `stripe.confirmPayPalSetup` in the [PayPal Payments with Setup Intents](https://docs.stripe.com/payments/paypal/set-up-payment.md) flow when the customer submits your setup form.
+Use `stripe.confirmPayPalSetup` in the [PayPal Payments with Setup Intents](https://docs.stripe.com/payments/paypal/set-up-future-payments.md) flow when the customer submits your setup form.
 When called, it will confirm the `SetupIntent`, and it will automatically redirect the customer to authorize the setup.
 Once authorization is complete, the customer will be redirected back to your specified `return_url`.
 
@@ -15678,8 +15640,7 @@ Confirm with existing payment method
 ### Data argument properties
 
 - `payment_method`
-  Pass an `object` to confirm using data collected by an `iban`
-Element.
+  Pass an `object` to confirm using data collected without an `Element`.
     - `sepa_debit`
       An object of self-collected IBAN data.
       - `iban`
@@ -15738,7 +15699,7 @@ See use cases below for details.
 - `options`
   An options object to control the behavior of this method.
     - `handleActions`
-      Set this to `false` if you want to [manually handle the authorization redirect](https://docs.stripe.com/payments/sofort/accept-a-payment?platform=web.md#handle-redirect).
+      Set this to `false` if you want to manually handle the authorization redirect.
 Default is `true`.
 
 ### with an existing payment method
@@ -15763,8 +15724,10 @@ Confirm with existing payment method
 
 - `payment_method`
   Pass an object to confirm with the customer's name and email.
-    - `country`
-      The country code where customer's bank is located.
+    - `sofort`
+      An object detailing SOFORT specific parameters.
+      - `country`
+        The country code where customer's bank is located.
     - `billing_details`
       The customer's [billing_details](https://docs.stripe.com/api/payment_methods/create.md#create_payment_method-billing_details).
 `name` and `email` are required.
@@ -15895,8 +15858,8 @@ Use `stripe.verifyMicrodepositsForSetup` in the [Save details for future payment
 It should be only called when [SetupIntent](https://docs.stripe.com/api/setup_intents.md) is in the `requires_action` state, and contains a `next_action` field that has a `type` equal to `verify_with_microdeposits`.
 Refer to our [integration guide](https://docs.stripe.com/payments/acss-debit/set-up-payment.md) for more details.
 
-> Verification can fail for several reasons. The failure may happen synchronously as a direct error response, or asynchronously through a `payment_intent.payment_failed` webhook event.
-> Refer to our [integration guide](https://docs.stripe.com/payments/acss-debit/accept-a-payment.md) for more details.
+> Verification can fail for several reasons. The failure may happen synchronously as a direct error response, or asynchronously through a `setup_intent.setup_failed` webhook event.
+> Refer to our [integration guide](https://docs.stripe.com/payments/acss-debit/set-up-payment.md) for more details.
 
 - `clientSecret`
   The [client secret](https://docs.stripe.com/api/setup_intents/object.md#setup_intent_object-client_secret) of the `SetupIntent`.
@@ -16426,7 +16389,7 @@ Refer to the [PaymentMethod API](https://docs.stripe.com/api/payment_methods/cre
         - `billing_details`
           [Billing information](https://docs.stripe.com/api/payment_methods/create.md#create_payment_method-billing_details) associated with the PaymentMethod that may be used or required by particular types of payment methods.
         - `allow_redisplay`
-          Indicates whether the payment method can be displayed to the customer in subsequent checkout flows. The value passed here will override the [allow_redisplay](docs/api/payment_methods/object#payment_method_object-allow_redisplay) determined by the provided `elements` parameter.
+          Indicates whether the payment method can be displayed to the customer in subsequent checkout flows. The value passed here will override the [allow_redisplay](https://docs.stripe.com/api/payment_methods/object.md#payment_method_object-allow_redisplay) determined by the provided `elements` parameter.
       - `shipping`
         The [shipping details](https://docs.stripe.com/api/payment_intents/object.md#payment_intent_object-shipping) for the payment, if collected. You can't specify `shipping` if `mode: 'setup'` is specified on the `elements` object.
 
@@ -16469,14 +16432,10 @@ Refer to the [PaymentMethod API](https://docs.stripe.com/api/payment_methods/cre
       A `card` or `cardNumber` Element.
     - `au_becs_debit`
       An `auBankAccount` Element.
-    - `fpx`
-      An `fpx` Element.
     - `fpx[bank]`
       The customer's [bank](https://docs.stripe.com/payments/fpx/accept-a-payment.md#bank-reference).
     - `netbanking[bank]`
       The customer's bank.
-    - `ideal`
-      An `idealBank` Element.
     - `ideal[bank]`
       The customer's [bank](https://docs.stripe.com/sources/ideal.md#specifying-customer-bank).
     - `sepa_debit`
@@ -16564,7 +16523,7 @@ Create ephemeral key nonce
 
 Use `stripe.retrieveIssuingCard` in the [Issuing Elements](https://docs.stripe.com/issuing/elements.md) flow to retrieve an Issuing card.
 Note that once you retrieve the card, you still need to display the card details in Elements.
-You need to pass in the `issuing_elements_2` beta to the Stripe instance to access this method.
+You don't need a beta flag to use this method. If you initialize Stripe.js with any `betas` (for example, for Connect as described in the integration guide), include the `issuing_elements_2` beta flag in that list too.
 Refer to our [integration guide](https://docs.stripe.com/issuing/elements.md#web-api-integration) for more details.
 
 - `issuingCard`
@@ -17068,7 +17027,7 @@ You can find more information in the [Stripe Cookies Policy](https://stripe.com/
 
 In order to provide a great user experience for 3D Secure on all devices,
 you should set your page's viewport `width` to `device-width` with the
-[viewport meta tag](https://developer.mozilla.org/en-US/docs/Mozilla/Mobile/Viewport_meta_tag).
+[viewport meta tag](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport).
 
 There are several other viewport settings, and you can configure those
 based on your needs. Just make sure you include `width=device-width`
@@ -17081,13 +17040,13 @@ somewhere in your configuration.
 *`handleCardPayment` has been renamed to [confirmCardPayment](#stripe_confirm_card_payment).
 In addition to the rename, we have slightly modified the arguments.
 These changes do not affect the behavior of the method.
-While we have no plans to ever remove support for `handleCardPayment`, we think the new name and arguments are easier to understand and better convey what the method is doing.*
+**Starting in Stripe.js `dahlia`**, calling `handleCardPayment` throws an error.*
 
 Use `stripe.handleCardPayment(clientSecret, element, data?)` when the customer submits your payment form.
 It will gather payment information from the element, which can be a `card` or `cardNumber` element, along with any other data you provide.
 It will then confirm the `PaymentIntent` and carry out 3DS or other `next_action`s if they are required.
 
-If you are using [Dynamic 3D Secure](https://docs.stripe.com/payments/3d-secure.md#three-ds-radar), `handleCardPayment` will trigger your Radar rules to execute and may open a dialog for your customer to authenticate their payment.
+If you are using [Dynamic 3D Secure](https://docs.stripe.com/payments/3d-secure/authentication-flow.md#three-ds-radar), `handleCardPayment` will trigger your Radar rules to execute and may open a dialog for your customer to authenticate their payment.
 
 > Note that `stripe.handleCardPayment` may take several seconds to complete.
 > During that time, you should disable your form from being resubmitted and show a waiting indicator like a spinner.
@@ -17124,7 +17083,7 @@ See [saving card details during payment](https://docs.stripe.com/payments/cards/
 
 Stripe uses `setup_future_usage` to dynamically optimize your payment flow and comply with regional legislation and network rules.
 For example, if your customer is impacted by SCA, using `off_session` will ensure that they are authenticated while processing this PaymentIntent.
-You will then be able to collect [off-session payments](https://docs.stripe.com/payments/cards/charging-saved-cards.md#off-session-payments-with-saved-cards) for this customer.
+You will then be able to collect [off-session payments](https://docs.stripe.com/payments/advanced/save-during-payment.md#charge-saved-payment-method) for this customer.
 
 ### Example
 
@@ -17136,7 +17095,7 @@ Handle a card payment
 
 `stripe.handleCardPayment(clientSecret: string, data?: object)`
 
-*`handleCardPayment` has been renamed to [confirmCardPayment](#stripe_confirm_card_payment). In addition to the rename, we have slightly modified the arguments. These changes do not affect the behavior of the method. While we have no plans to ever remove support for `handleCardPayment`, we think the new name and arguments are easier to understand and better convey what the method is doing.*
+*`handleCardPayment` has been renamed to [confirmCardPayment](#stripe_confirm_card_payment). In addition to the rename, we have slightly modified the arguments. These changes do not affect the behavior of the method. **Starting in Stripe.js `dahlia`**, calling `handleCardPayment` throws an error.*
 
 Use `stripe.handleCardPayment(clientSecret, data?)` to advance the [PaymentIntent](https://docs.stripe.com/api/payment_intents.md) towards completion when you are not gathering payment method information from an [Element](https://docs.stripe.com/js/elements_object/create_element.md).
 
@@ -17180,7 +17139,7 @@ See [saving card details after a payment](https://docs.stripe.com/payments/cards
 
 Stripe uses `setup_future_usage` to dynamically optimize your payment flow and comply with regional legislation and network rules.
 For example, if your customer is impacted by SCA, using `off_session` will ensure that they are authenticated while processing this PaymentIntent.
-You will then be able to collect [off-session payments](https://docs.stripe.com/payments/cards/charging-saved-cards.md#off-session-payments-with-saved-cards) for this customer.
+You will then be able to collect [off-session payments](https://docs.stripe.com/payments/advanced/save-during-payment.md#charge-saved-payment-method) for this customer.
 
 ### Example
 
@@ -17192,7 +17151,7 @@ Handle a card payment
 
 `stripe.confirmPaymentIntent(clientSecret: string, element: Element, data?: object)`
 
-*`confirmPaymentIntent` has been deprecated. Going forward, if you wish to confirm on the client without handling next actions, simply pass `{handleActions: false}` as a third argument to [confirmCardPayment](#stripe_confirm_card_payment). While we have no plans to ever remove support for `confirmPaymentIntent`, we think that explicitly opting out of next action handling is easier to understand and will better convey what the method is doing.*
+*`confirmPaymentIntent` has been deprecated. Going forward, if you wish to confirm on the client without handling next actions, simply pass `{handleActions: false}` as a third argument to [confirmCardPayment](#stripe_confirm_card_payment). **Starting in Stripe.js `dahlia`**, calling `confirmPaymentIntent` throws an error.*
 
 Use `stripe.confirmPaymentIntent(clientSecret, element, data)` when the customer submits your payment form. It will gather payment information from element, along with any other data you provide, and confirm the `PaymentIntent`.
 
@@ -17232,7 +17191,7 @@ See [saving card details after a payment](https://docs.stripe.com/payments/cards
 
 Stripe uses `setup_future_usage` to dynamically optimize your payment flow and comply with regional legislation and network rules.
 For example, if your customer is impacted by SCA, using `off_session` will ensure that they are authenticated while processing this PaymentIntent.
-You will then be able to collect [off-session payments](https://docs.stripe.com/payments/cards/charging-saved-cards.md#off-session-payments-with-saved-cards) for this customer.
+You will then be able to collect [off-session payments](https://docs.stripe.com/payments/advanced/save-during-payment.md#charge-saved-payment-method) for this customer.
 
 ### Example
 
@@ -17246,7 +17205,7 @@ Confirm a PaymentIntent
 
 *`confirmPaymentIntent` has been deprecated.
 Going forward, if you wish to confirm on the client without handling next actions, simply pass `{handleActions: false}` as a third argument to [confirmCardPayment](#stripe_confirm_card_payment).
-While we have no plans to ever remove support for `confirmPaymentIntent`, we think that explicitly opting out of next action handling is easier to understand and will better convey what the method is doing.*
+**Starting in Stripe.js `dahlia`**, calling `confirmPaymentIntent` throws an error.*
 
 Use `stripe.confirmPaymentIntent(clientSecret, data)` to confirm the `PaymentIntent` when you are not gathering payment information from an `Element`.
 Call this variation when you have already attached a payment method to this `PaymentIntent`, or if you want to attach an existing card, token, or `PaymentMethod` to it.
@@ -17291,7 +17250,7 @@ See [saving card details after a payment](https://docs.stripe.com/payments/cards
 
 Stripe uses `setup_future_usage` to dynamically optimize your payment flow and comply with regional legislation and network rules.
 For example, if your customer is impacted by SCA, using `off_session` will ensure that they are authenticated while processing this PaymentIntent.
-You will then be able to collect [off-session payments](https://docs.stripe.com/payments/cards/charging-saved-cards.md#off-session-payments-with-saved-cards) for this customer.
+You will then be able to collect [off-session payments](https://docs.stripe.com/payments/advanced/save-during-payment.md#charge-saved-payment-method) for this customer.
 
 ### Example
 
@@ -17303,7 +17262,7 @@ Confirm a PaymentIntent
 
 `stripe.handleCardSetup(clientSecret: string, element: Element, data?: object)`
 
-*`handleCardSetup` has been renamed to [confirmCardSetup](#stripe_confirm_card_setup). In addition to the rename, we have slightly modified the arguments. These changes do not affect the behavior of the method. While we have no plans to ever remove support for `handleCardSetup`, we think the new name and arguments are easier to understand and better convey what the method is doing.*
+*`handleCardSetup` has been renamed to [confirmCardSetup](#stripe_confirm_card_setup). In addition to the rename, we have slightly modified the arguments. These changes do not affect the behavior of the method. **Starting in Stripe.js `dahlia`**, calling `handleCardSetup` throws an error.*
 
 Use `stripe.handleCardSetup(clientSecret, element, data?)` in the [Setup Intents API flow](https://docs.stripe.com/payments/save-and-reuse.md) when the customer submits your payment form.
 It will gather payment information from the `element`, which can be a `card` or `cardNumber` element, along with any other data you provide.
@@ -17340,7 +17299,7 @@ Handle card setup
 
 `stripe.handleCardSetup(clientSecret: string, data?: object)`
 
-*`handleCardSetup` has been renamed to [confirmCardSetup](#stripe_confirm_card_setup). In addition to the rename, we have slightly modified the arguments. These changes do not affect the behavior of the method. While we have no plans to ever remove support for `handleCardSetup`, we think the new name and arguments are easier to understand and better convey what the method is doing.*
+*`handleCardSetup` has been renamed to [confirmCardSetup](#stripe_confirm_card_setup). In addition to the rename, we have slightly modified the arguments. These changes do not affect the behavior of the method. **Starting in Stripe.js `dahlia`**, calling `handleCardSetup` throws an error.*
 
 Use `stripe.handleCardSetup(clientSecret, data)` to advance the `SetupIntent` towards completion when you are not gathering payment method information from an `Element`.
 
@@ -17380,11 +17339,11 @@ Handle card setup
 
 `stripe.confirmSetupIntent(clientSecret: string, element: Element, data?: object)`
 
-*`confirmSetupIntent` has been deprecated. Going forward, if you wish to confirm on the client without handling next actions, simply pass `{handleActions: false}` as a third argument to [confirmCardSetup](#stripe_confirm_card_setup). While we have no plans to ever remove support for `confirmSetupIntent`, we think that explicitly opting out of next action handling is easier to understand and will better convey what the method is doing.*
+*`confirmSetupIntent` has been deprecated. Going forward, if you wish to confirm on the client without handling next actions, simply pass `{handleActions: false}` as a third argument to [confirmCardSetup](#stripe_confirm_card_setup). **Starting in Stripe.js `dahlia`**, calling `confirmSetupIntent` throws an error.*
 
 Use `stripe.confirmSetupIntent(clientSecret, element, data)` when the customer submits your save payment method form. It will gather payment information from `element`, along with any other `data` you provide, and confirm the `SetupIntent`.
 
-Only use this method if you want to [handle next actions yourself](https://docs.stripe.com/payments/payment-intents/verifying-status.md#next-actions). Otherwise, use [stripe.handleCardSetup](#stripe_handle_card_payment).
+Only use this method if you want to [handle next actions yourself](https://docs.stripe.com/payments/payment-intents/verifying-status.md#next-actions). Otherwise, use [stripe.handleCardSetup](#stripe_handle_card_setup_element).
 
 > Note that `stripe.confirmSetupIntent` may take several seconds to complete.
 > During that time, you should disable your form from being resubmitted and show a waiting indicator like a spinner.
@@ -17415,7 +17374,7 @@ Confirm a SetupIntent
 
 *`confirmSetupIntent` has been deprecated.
 Going forward, if you wish to confirm on the client without handling next actions, simply pass `{handleActions: false}` as a third argument to [confirmCardSetup](#stripe_confirm_card_setup).
-While we have no plans to ever remove support for `confirmSetupIntent`, we think that explicitly opting out of next action handling is easier to understand and will better convey what the method is doing.*
+**Starting in Stripe.js `dahlia`**, calling `confirmSetupIntent` throws an error.*
 
 Use `stripe.confirmSetupIntent(clientSecret, data)` to confirm the `SetupIntent` when you are not gathering payment information from an `Element`.
 Call this variation when you have already attached a payment method to this `SetupIntent`, or if you want to attach an existing card, token, or `PaymentMethod` to it.
@@ -17456,7 +17415,7 @@ Confirm a SetupIntent
 
 `stripe.handleFpxPayment(clientSecret: string, element: Element, data?: object)`
 
-*`handleFpxPayment` has been renamed to [confirmFpxPayment](#stripe_confirm_fpx_payment). In addition to the rename, we have slightly modified the arguments. These changes do not affect the behavior of the method. While we will continue to support `handleFpxPayment` for the duration of the beta, we think the new name and arguments are easier to understand and better convey what the method is doing.*
+*`handleFpxPayment` has been renamed to [confirmFpxPayment](#stripe_confirm_fpx_payment). In addition to the rename, we have slightly modified the arguments. These changes do not affect the behavior of the method. **Starting in Stripe.js `dahlia`**, calling `handleFpxPayment` throws an error.*
 
 Use `stripe.handleFpxPayment` in the [FPX payment method creation](https://docs.stripe.com/stripe-js/elements/fpx-bank.md) flow when the customer selects a bank from the dropdown. It will gather the [bank code](https://docs.stripe.com/payments/fpx/accept-a-payment.md#bank-reference) from the element, along with any other `PaymentIntent` `data` you provide. It will then create an FPX payment method and confirm the `PaymentIntent`.
 
@@ -17473,12 +17432,12 @@ Use `stripe.handleFpxPayment` in the [FPX payment method creation](https://docs.
 - `data`
   A data object to be sent with the request.
     - `return_url`
-      The url your customer will be directed to after they complete authentication. Be sure to review the [payment confirmation page requirements](https://docs.stripe.com/payments/fpx/accept-a-payment.md#payment-confirmation-page).
+      The url your customer will be directed to after they complete authentication. Be sure to review the [payment confirmation page requirements](https://docs.stripe.com/payments/fpx/accept-a-payment?payment-ui=elements.md#fpx-requirements).
 
 ### Example
 
 ```title
-Handle a FPX payment
+Handle an FPX payment
 ```
 
 ## PaymentRequestButtonElement
