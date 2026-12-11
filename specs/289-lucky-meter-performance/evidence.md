@@ -62,7 +62,7 @@ After (final build):
 | 3 | 70 | 1.2 s | 4.9 s | 500 ms | 1.7 s |
 | 4 | 60 | 1.2 s | 5.0 s | 1,010 ms | 1.8 s |
 
-Median score 66; median TBT 650 ms (the four runs are 490, 800, 500 and 1,010 ms; two are at or
+Median score 66; median TBT 650 ms (the four runs are 490, 800, 500 and 1,010 ms; three are at or
 below 1.0 s). Two further runs during the same period returned no report
 (Lighthouse produced no data while the shared VM was under load). They are failed measurement runs,
 not app failures: the server returned 200 and the flow check passed.
