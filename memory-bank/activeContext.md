@@ -1,61 +1,56 @@
-# Active Context — Lucky Meter legacy polyfills (Spec 290)
+# Active Context — Lucky Meter desktop image delivery (Spec 291)
 
 **Updated:** 2026-12-12
 
-**Base:** main at 173067d.
+**Base:** main at 704da7e (Spec 290 merged as #2161).
 
-**Task branch:** freebuff/969f291aa95d1de46e7cbced
+**Task branch:** freebuff/lucky-meter-desktop-image-delivery
 
-**Spec Kit feature:** specs/290-lucky-meter-legacy-polyfills
+**Spec Kit feature:** specs/291-lucky-meter-desktop-image-delivery
 
 ## Current task
 
-Reduce the first-party part of the PageSpeed mobile “Legacy JavaScript” finding on
-`https://luckypickcanada.ca/lucky-meter` with one small, measured change, without touching the
-Lucky Meter skin, functionality, audio or timing.
+The owner supplied a desktop PageSpeed report for `https://luckypickcanada.ca/lucky-meter`
+(performance 62; accessibility, best practices and SEO 100) and asked for one or two small, safe
+improvements before deciding whether to continue. This task addresses the report's
+“Improve image delivery — Est savings of 157 KiB” finding only.
 
 ## Implemented
 
-- `next.config.mjs` replaces Next.js's `next/dist/build/polyfills/polyfill-module` with
-  `app/lib/polyfills/polyfill-module-replacement.js` through one
-  `NormalModuleReplacementPlugin`. Next.js's `next/dist/client/app-globals` requires that module on
-  every App Router route.
-- The pattern matches only Next.js's own module. Webpack tests the unresolved request, so it
-  accepts `../build/polyfills/polyfill-module` and a `next/dist/build/polyfills/` path. A
-  same-named file from another package cannot match.
-- The replacement keeps the one method that the target browsers lack, `URL.canParse` (Chrome/Edge
-  120, Firefox 120, Safari 17.4). The other methods are native in the modern target, so no browser
-  support target changed.
-- `__tests__/legacy-polyfills-config.test.js` pins the replacement's scope, proves that other
-  `polyfill-module.js` files do not match, and proves the kept `URL.canParse` polyfill installs
-  only when the method is absent.
-- Pullfrog review findings 1 and 2 were both valid: the module also installs `URL.canParse`, and
-  the first pattern was broader than its comment. Both are fixed.
+- The page's only content image is the Milky Way, `public/images/lucky-meter-night-sky.avif`,
+  1400 × 2559. In the 1350 × 940 PageSpeed desktop viewport the `object-fit: cover` element shows
+  the full width and a 975 px band at the `center 40%` anchor (y = 634). About 62 % of the file's
+  pixels were downloaded and never painted.
+- Four derivatives of that exact band: `lucky-meter-night-sky-wide.avif` (91,430 B),
+  `…-wide.webp` (121,296 B), `…-wide-1024w.avif` (40,794 B) and `…-wide-1024w.webp` (53,432 B).
+  AVIF quality 70 and WebP quality 82, encoded with a throwaway `sharp` install outside the repo;
+  PSNR against the decoded crop is 48.5 dB (AVIF) and 40.5 dB (WebP).
+- `components/DailyResonance.tsx` adds two `<source media="(min-width: 1024px) and
+  (min-aspect-ratio: 4/3)">` entries before the portrait sources. Phones, portrait tablets and the
+  `<img>` fallback keep the existing portrait set; the anchor, overlay and `fetchPriority` are
+  unchanged.
+- `app/lib/resource-readiness-manifest.js` gives the `lucky-meter-sky` resource the same
+  `artDirection` and the hub prepares that candidate set. Without it, the hub downloaded the unused
+  portrait 1400 w file (390 KB) alongside the crop. `effectiveImageResource` in
+  `app/lib/resource-readiness.js` applies the direction to preparation and cache-freshness checks.
+- `__tests__/lucky-meter-night-sky-delivery.test.js` guards the source order, media condition,
+  portrait fallback, image attributes, the asset byte bound and the manifest's art direction.
 
 ## Verified
 
-- Local production build reproduces the reported chunk and module 7519; the change removes its
-  1,380 bytes. Final build: chunk 2928 245,038 → 243,653 B raw, 68,611 → 68,208 B gzip; the kept
-  `URL.canParse` guard adds 127 B to the App Router entry, so the net saving is about 1.26 KB raw.
-  Next's polyfill markers are absent from every client chunk. `.next` = 425.56 MiB.
-- Lighthouse 13.0.1 mobile, same URL and server, three runs each: the legacy audit passes in all
-  three after-build runs (was “Est savings of 12 KiB”). Scores 64/76/78 before and 66/73/64 after;
-  the difference is run-to-run variance on this shared VM, so no score gain is claimed.
-- Focused Vitest 4/4 (both review follow-ups covered), `tsc --noEmit`, production build pass.
-- Playwright desktop finished-state composition, mobile-390 composition and 4 mobile arrival tests
-  passed in the first session. In this follow-up session Chromium crashed on every page, including
-  the homepage, so no new browser or Lighthouse run was possible; this is an environment failure,
-  not a page result.
+- Focused Vitest 30/30 across the new file plus `resource-readiness-manifest` and
+  `resource-readiness-image-identity`; `tsc --noEmit` passes.
+- Production build succeeds; `.next` = 376.87 MiB, below the 495 MiB limit.
+- Chromium (Playwright, headless, software rendering): at 1350 × 940 and 1180 × 820 the selected
+  `currentSrc` is `lucky-meter-night-sky-wide.avif`; at 820 × 1180 it is the portrait 1024 w file;
+  at 390 × 844 it is the portrait 640 w file. No page errors. Resource timing after the hub change
+  confirms the desktop page requests only the wide AVIF.
+- The live PageSpeed result can only be re-measured after deployment.
 
-## Contract and scope
+## Scope
 
-- No change under `components/`, `app/lucky-meter/`, `app/lib/lucky-meter/`, `public/`, the seasonal
-  palettes, headers, CSP, Turnstile or third-party scripts. Cloudflare Insights is untouched.
-- An `IgnorePlugin` attempt left a runtime `require` and broke hydration; it was replaced by the
-  module replacement, and its Lighthouse runs were discarded.
-
-## Verification still required / limitations
-
-- The live PageSpeed result cannot be re-measured until the change is deployed.
-- No physical phone, audible review or GPU measurement; the lab is software-rendered.
-- CI Application Verification and the visual shards run after the pull request is opened.
+- No change to the skin, renderer, audio, timing, seasonal palettes, headers, CSP, Turnstile,
+  Cloudflare Insights or any third-party script. No change to the portrait artwork.
+- Deferred, as the owner expected: legacy JavaScript (Cloudflare Insights), 126 KiB unused
+  JavaScript (Three.js and shared chunks), 5 long main-thread tasks, one non-composited animation,
+  120 ms render-blocking CSS, 4 KiB cache lifetimes and the network dependency tree.

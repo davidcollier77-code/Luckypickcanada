@@ -1665,9 +1665,25 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     >
       <div className="absolute inset-0 bg-indigo-500/5 rounded-full blur-[120px] pointer-events-none" />
       <Aurora ref={auroraRef} />
-      {/* The Milky Way artwork, responsive sources, position and overlay are
-          intentionally unchanged from the approved Lucky Meter design. */}
+      {/* The Milky Way artwork, position and overlay are unchanged. Desktop and
+          landscape tablets get a landscape crop of the same artwork: the
+          portrait derivative is sized to the viewport width, so `object-cover`
+          hides about 62% of its height. The crop is the exact band visible at
+          the 40% anchor (1400×975 from y=634 of 2559) and is about 300 KB
+          smaller. Portrait phones and tablets keep the portrait set. */}
       <picture className="absolute inset-0 w-full h-full -z-20 pointer-events-none">
+        <source
+          media="(min-width: 1024px) and (min-aspect-ratio: 4/3)"
+          srcSet="/images/lucky-meter-night-sky-wide-1024w.avif 1024w, /images/lucky-meter-night-sky-wide.avif 1400w"
+          sizes="100vw"
+          type="image/avif"
+        />
+        <source
+          media="(min-width: 1024px) and (min-aspect-ratio: 4/3)"
+          srcSet="/images/lucky-meter-night-sky-wide-1024w.webp 1024w, /images/lucky-meter-night-sky-wide.webp 1400w"
+          sizes="100vw"
+          type="image/webp"
+        />
         <source
           srcSet="/images/lucky-meter-night-sky-640w.avif 640w, /images/lucky-meter-night-sky-1024w.avif 1024w, /images/lucky-meter-night-sky.avif 1400w"
           sizes="100vw"
