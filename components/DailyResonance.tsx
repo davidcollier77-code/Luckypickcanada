@@ -1713,7 +1713,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
                 href="/"
                 data-testid="lucky-meter-home"
                 aria-label="Return to Home"
-                className="gold-3d-btn lucky-home-btn rounded-full font-bold transition-all duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+                className="gold-3d-btn gold-sheen lucky-home-btn rounded-full font-bold transition-all duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -1729,6 +1729,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
                   <path d="M5.6 9.6V21h12.8V9.6" />
                 </svg>
                 <span>Home</span>
+                <span className="gold-sheen__clip" aria-hidden="true" />
               </IntentPrefetchLink>
               </motionComponent.div>
             )}
@@ -1738,12 +1739,13 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
                 onClick={handleShare}
                 data-testid="lucky-meter-share"
                 aria-label="Share My Resonance"
-                className="gold-3d-btn lucky-share-btn lucky-share-btn--dock rounded-full px-4 py-2 text-[12px] font-bold transition-all duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+                className="gold-3d-btn gold-sheen lucky-share-btn lucky-share-btn--dock rounded-full px-4 py-2 text-[12px] font-bold transition-all duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
               >
                 <span className="gold-cta-emoji" aria-hidden="true">
                   ✦
                 </span>
                 {dockShareLabel}
+                <span className="gold-sheen__clip" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -1957,12 +1959,13 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
               <button
                 type="button"
                 onClick={handleShare}
-                className="gold-3d-btn lucky-share-btn w-full rounded-full px-6 py-2.5 font-bold transition-all duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 sm:w-auto"
+                className="gold-3d-btn gold-sheen lucky-share-btn w-full rounded-full px-6 py-2.5 font-bold transition-all duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 sm:w-auto"
               >
                 <span className="gold-cta-emoji" aria-hidden="true">
                   ✦
                 </span>
                 {shareLabel}
+                <span className="gold-sheen__clip" aria-hidden="true" />
               </button>
               {sparkComplete && <div className="mt-2">{countdownBlock}</div>}
             </div>
