@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
@@ -19,7 +21,32 @@ const nextConfig = {
   },
   productionBrowserSourceMaps: false,
   reactStrictMode: true,
-  webpack: (config) => config,
+  webpack: (config, { webpack }) => {
+    // Next.js's App Router client runtime (`next/dist/client/app-globals`) always
+    // imports `next/dist/build/polyfills/polyfill-module`, which installs
+    // Array.prototype.at/flat/flatMap, Object.fromEntries/hasOwn and
+    // String.prototype.trimStart/trimEnd only when a browser lacks them.
+    //
+    // This project has no Browserslist override, so Next.js compiles for its own
+    // modern target (Chrome 111, Edge 111, Firefox 111, Safari 16.4). Every one
+    // of those browsers already implements all of these methods, so the module
+    // ships nothing but a feature check to every visitor on every route.
+    // PageSpeed reports it as legacy JavaScript in the route's shared chunk.
+    //
+    // Replace exactly that module with an empty local file. The import still
+    // resolves and bundles, so hydration is unchanged; the separate legacy
+    // `polyfills` entry and the `fetch` polyfill are not affected, and no
+    // browser target changes. If a Browserslist configuration is ever added
+    // below this target, remove this block: the methods would then need the
+    // polyfills again.
+    config.plugins.push(
+      new webpack.NormalModuleReplacementPlugin(
+        /polyfill-module(?:[.]js)?$/, // matches only .../polyfills/polyfill-module.js
+        path.join(import.meta.dirname, 'app', 'lib', 'polyfills', 'native-browser-polyfills.js')
+      )
+    );
+    return config;
+  },
   generateBuildId: async () => {
     return process.env.GITHUB_SHA || `build-${Date.now()}`;
   },

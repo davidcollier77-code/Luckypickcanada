@@ -83,6 +83,20 @@
 - The scene's renderer facts are unchanged: 136 draw calls, 128,612 triangles, 19 programs,
   528 × 694 canvas, MSAA 4×. The arrival timing, leaves, Start gate and audio are unchanged.
 
+## Legacy client polyfills (Spec 290)
+
+- The repository has no Browserslist configuration, so Next.js 16.5.1 compiles for
+  `MODERN_BROWSERSLIST_TARGET` (`chrome 111`, `edge 111`, `firefox 111`, `safari 16.4`) from
+  `next/dist/shared/lib/modern-browserslist-target.js`.
+- `next/dist/client/app-globals` imports `next/dist/build/polyfills/polyfill-module` on every App
+  Router route. `next.config.mjs` replaces only that module with
+  `app/lib/polyfills/native-browser-polyfills.js`; the separate legacy `polyfills` entry and the
+  `fetch` polyfill remain. The methods the module installs are native in the target browsers.
+- Do not use `webpack.IgnorePlugin` for this module: it leaves a runtime
+  `require('../build/polyfills/polyfill-module')` that throws and stops hydration.
+- `__tests__/legacy-polyfills-config.test.js` guards the plugin scope. Adding a Browserslist
+  configuration below the modern target requires removing the replacement and its test.
+
 ## Graphics capability selection
 
 - `app/lib/graphics-capabilities.js` is the one capability layer. `resolveRenderQuality` keeps the

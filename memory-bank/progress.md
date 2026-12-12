@@ -2,6 +2,20 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-12 — Lucky Meter legacy polyfills (Spec 290)
+
+- PageSpeed's first-party “Legacy JavaScript” finding on `/lucky-meter` came from Next.js's
+  `polyfill-module`, imported unconditionally by the App Router client, not from Lucky Meter code.
+  The project compiles for Next.js's modern browser target, where every method it installs is
+  native, so `next.config.mjs` now replaces only that module with an empty local file.
+- The reported chunk (`2928`) shrank by 1,385 bytes raw and 402 bytes gzip (Lighthouse transfer
+  −453 bytes) and the legacy audit passes; the 12 KiB estimate was Lighthouse's generic core-js
+  estimate, not the achieved saving. Scores stayed within variance (64/76/78 before, 66/73/64
+  after), so no score gain is claimed.
+- The skin, seasonal palettes, renderer, audio, timing, headers, CSP, Turnstile and third-party
+  scripts are unchanged. Desktop and mobile composition and the arrival flow pass in Playwright;
+  the build is 426.07 MiB. An `IgnorePlugin` attempt broke hydration and was replaced.
+
 ## 2026-12-11 — Lucky Meter render path and arrival bundle (Spec 289)
 
 - The Three.js scene is created after two animation frames, so the server-rendered composition and

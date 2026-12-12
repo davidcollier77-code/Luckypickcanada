@@ -1,72 +1,52 @@
-# Active Context — Lucky Meter render path (Spec 289)
+# Active Context — Lucky Meter legacy polyfills (Spec 290)
 
-**Updated:** 2026-12-11
+**Updated:** 2026-12-12
 
-**Base:** main at a1539f0 (Spec 288 merged).
+**Base:** main at 173067d.
 
-**Task branch:** freebuff/e98d6a2f5e27d7fc443546f5
+**Task branch:** freebuff/969f291aa95d1de46e7cbced
 
-**Spec Kit feature:** specs/289-lucky-meter-performance
+**Spec Kit feature:** specs/290-lucky-meter-legacy-polyfills
 
 ## Current task
 
-Make the whole Lucky Meter page faster on mobile and desktop without changing the 3D scene, the
-Aurora's look, the arrival timing or the audio. The owner's PageSpeed baseline is desktop 52 /
-mobile 53; the local lab reproduced mobile 54/54. Spec 288 fixed preparation; this task fixes the
-render path and the initial bundle.
+Reduce the first-party part of the PageSpeed mobile “Legacy JavaScript” finding on
+`https://luckypickcanada.ca/lucky-meter` with one small, measured change, without touching the
+Lucky Meter skin, functionality, audio or timing.
 
 ## Implemented
 
-- **First composition before the scene task.** `components/LuckyMeterStage.jsx` now creates the
-  Three.js scene after two animation frames and a zero-delay timer, not in the first mount task.
-  Both frames are cancelled in cleanup, so Strict Mode's throw-away mount cannot create a context.
-- **Aurora sprite cache.** `components/Aurora.tsx` rasterises each wisp gradient once into a 256 px
-  offscreen sprite and blits it with the frame transform and `globalAlpha`. The gradient endpoints
-  (1 / 0.4 / 0), 128 px mapping and motion are unchanged. The Aurora backing store is CSS
-  resolution; sharp layers keep their own ratio.
-- **Route split.** `components/DailyResonance.tsx` loads `CosmicEventStage` and
-  `LuckyMeterSkyWriting` with `next/dynamic` and `ssr: false`. Both already mount only after Start.
-  The finale chunk is fetched once a reading exists, and the saved Spark start and cue wait for
-  that chunk, so they cannot run ahead of the glyphs when the download is slow.
-- **No quality change.** MSAA 4×, the 528 × 694 canvas, 136 draw calls, 128,612 triangles, 19
-  programs, particles, lights, reflections, shaders, cadence, audio sources, volumes and timing are
-  untouched. No new preloader, renderer, runtime or dependency.
+- `next.config.mjs` now replaces only `next/dist/build/polyfills/polyfill-module` with
+  `app/lib/polyfills/native-browser-polyfills.js` through one `NormalModuleReplacementPlugin`.
+  Next.js's `next/dist/client/app-globals` imports that module on every App Router route; it
+  installs `Array.prototype.at/flat/flatMap`, `Object.fromEntries/hasOwn` and
+  `String.prototype.trimStart/trimEnd` only when a browser lacks them.
+- The project has no Browserslist configuration, so Next.js compiles for its modern target
+  (Chrome 111, Edge 111, Firefox 111, Safari 16.4). Every method is native there, so no browser
+  support target changed.
+- `__tests__/legacy-polyfills-config.test.js` pins the replacement's scope: the module only, a real
+  file target, and no match for the `fetch` polyfill or `polyfill-nomodule`.
 
 ## Verified
 
-- Local Lighthouse 13.8 mobile, production build, same machine and flags:
-  - before: 54, 54; TBT 1.96–2.00 s; FCP 1.2 s; LCP 4.9–5.1 s; 521 KB scripts.
-  - after: 69, 63, 70, 60 (median 66); TBT 490–1,010 ms (median 650); FCP 1.2 s; LCP 4.9–5.0 s;
-    496 KB scripts. Two further runs returned no data while the shared VM was loaded.
-  - intermediate build with only the scene deferral and Aurora change: 63, 63, 63; TBT 720–750 ms.
-- Final base (current main plus this task): mobile 73, 74 and 83 (clean build) against 72–73
-  without the changes; TBT 710–1,720 ms against 1,690–2,020 ms; scripts 487 KB against 500 KB;
-  LCP 1.2 s on both. Current main's dependency updates changed LCP from ~5 s to 1.2 s on their own.
-- Local desktop: 97–100 before and after. The PageSpeed desktop 52 was not reproduced here.
-- Focused Vitest: 55 tests passed across the four storyboard/sky-writing suites; the full suite
-  passed 150 files and 1,862 tests.
-- `pnpm exec tsc --noEmit` — pass. `pnpm run build` — success.
-- Build size: the clean build after the review repairs measured 430,307,400 bytes = 410.37 MiB,
-  below 495 MiB.
-- Playwright clean-context flow: resting leaves, hidden Start, `data-ready`/`data-audio-state`
-  ready, Start click with no loading screen, celebration and finished result, no console errors.
-- Screenshot review: the 3D wheel, materials, reflections, leaves and layout match the baseline.
+- Local production build reproduces the reported chunk and module 7519; the change removes its
+  1,380 bytes. Chunk 2928: 245,038 → 243,653 B raw, 68,611 → 68,209 B gzip.
+- Lighthouse 13.0.1 mobile, same URL and server, three runs each: the legacy audit passes in all
+  three after-build runs (was “Est savings of 12 KiB”). Scores 64/76/78 before and 66/73/64 after;
+  the difference is run-to-run variance on this shared VM, so no score gain is claimed.
+- Focused Vitest 2/2, `tsc --noEmit`, production build (426.07 MiB `.next`), Playwright desktop
+  finished-state composition, mobile-390 composition and 4 mobile arrival tests pass.
+- Hydration probe: no page errors; only the expected WebGL and autoplay warnings.
 
 ## Contract and scope
 
-- The authored arrival, the leaves, the Start gate, the scene quality and the audio are unchanged.
-- LCP stays at ~5 s because the complete composed arrival is revealed after the scene and leaves are
-  ready. Changing that would change the authored arrival; it is out of scope.
-- The Resource-Readiness Hub remains the only preparation system; the graphics runtime remains the
-  only frame loop.
+- No change under `components/`, `app/lucky-meter/`, `app/lib/lucky-meter/`, `public/`, the seasonal
+  palettes, headers, CSP, Turnstile or third-party scripts. Cloudflare Insights is untouched.
+- An `IgnorePlugin` attempt left a runtime `require` and broke hydration; it was replaced by the
+  module replacement, and its Lighthouse runs were discarded.
 
 ## Verification still required / limitations
 
-- No physical Samsung A17 (Mali-G68): frame time, thermals, first composite and GPU behavior are
-  not measured. The lab uses SwiftShader and CPU emulation.
-- No audio output device: the mix was not audibly reviewed. The audio code and preparation contract
-  are unchanged.
-- No CrUX field data and no PageSpeed run from this environment; only local Lighthouse laboratory
-  runs. The desktop 52 is not reproducible locally.
-- The shared VM produced high variance and two no-data Lighthouse runs; medians and raw runs are in
-  `specs/289-lucky-meter-performance/evidence.md`.
+- The live PageSpeed result cannot be re-measured until the change is deployed.
+- No physical phone, audible review or GPU measurement; the lab is software-rendered.
+- CI Application Verification and the visual shards run after the pull request is opened.
