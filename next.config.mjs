@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
@@ -19,7 +21,38 @@ const nextConfig = {
   },
   productionBrowserSourceMaps: false,
   reactStrictMode: true,
-  webpack: (config) => config,
+  webpack: (config, { webpack }) => {
+    // Next.js's App Router client runtime (`next/dist/client/app-globals`) always
+    // requires `../build/polyfills/polyfill-module`. That module installs
+    // Array.prototype.at/flat/flatMap, Object.fromEntries/hasOwn,
+    // String.prototype.trimStart/trimEnd, Symbol.prototype.description and
+    // Promise.prototype.finally only when a browser lacks them.
+    //
+    // This project has no Browserslist override, so Next.js compiles for its own
+    // modern target (Chrome 111, Edge 111, Firefox 111, Safari 16.4). Every one
+    // of those methods is native there, so the module ships nothing but feature
+    // checks to every visitor on every route. PageSpeed reports it as legacy
+    // JavaScript in the route's shared chunk.
+    //
+    // Replace exactly that module with a local file that keeps the one polyfill
+    // the target still needs (see the file for `URL.canParse`). Webpack tests
+    // this plugin against the unresolved request, so the pattern accepts only
+    // the relative specifier emitted by `next/dist/client/*` and Next.js's own
+    // `next/dist/build/polyfills/` path; a same-named file from any other
+    // package cannot match. The import still resolves and bundles, so hydration
+    // is unchanged; the separate legacy `polyfills` entry and the `fetch`
+    // polyfill are not affected, and no browser target changes. If a Browserslist
+    // configuration is ever added below this target, remove this block.
+    const nextPolyfillModule =
+      /^(?:\.\.\/build[\\/]polyfills[\\/]polyfill-module|(?:.*[\\/])?next[\\/]dist[\\/]build[\\/]polyfills[\\/]polyfill-module)(?:[.]js)?$/;
+    config.plugins.push(
+      new webpack.NormalModuleReplacementPlugin(
+        nextPolyfillModule,
+        path.join(import.meta.dirname, 'app', 'lib', 'polyfills', 'polyfill-module-replacement.js')
+      )
+    );
+    return config;
+  },
   generateBuildId: async () => {
     return process.env.GITHUB_SHA || `build-${Date.now()}`;
   },
