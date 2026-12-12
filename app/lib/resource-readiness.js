@@ -455,10 +455,11 @@ function reusableImageDerivative(identity, selection, candidates) {
  * @returns {number|null}
  */
 function imageRequirementWidth(resource) {
-  const candidates = imageCandidates(resource);
+  const effective = effectiveImageResource(resource);
+  const candidates = imageCandidates(effective);
   return candidates.length > 0
-    ? selectImageCandidate(resource).width
-    : imageVariantWidth(normalizeTarget(resource));
+    ? selectImageCandidate(effective).width
+    : imageVariantWidth(normalizeTarget(effective));
 }
 
 /**
@@ -710,14 +711,40 @@ function recordRejection(key, entry) {
   }
 }
 
+/**
+ * The resource's candidate set for the current layout. A registered image may
+ * declare an art-directed variant for a wide viewport; it follows the same
+ * media query as the rendered `<picture>`, so the hub prepares and reuses the
+ * file the page displays instead of a second, differently framed derivative.
+ *
+ * @param {object} resource
+ * @returns {object}
+ */
+function effectiveImageResource(resource) {
+  const direction = resource?.artDirection;
+  if (!direction || typeof direction.media !== 'string') return resource;
+  const view = getWindow();
+  if (typeof view?.matchMedia !== 'function' || !view.matchMedia(direction.media).matches) {
+    return resource;
+  }
+  return {
+    ...resource,
+    url: direction.url ?? resource.url,
+    sizes: direction.sizes ?? resource.sizes,
+    srcset: direction.srcset ?? resource.srcset,
+    bytes: direction.bytes ?? resource.bytes,
+  };
+}
+
 function prepareImageResource(resource, context) {
   if (typeof Image === 'undefined') {
     return Promise.resolve({ skipped: true, reason: 'images-unavailable' });
   }
 
-  const candidates = imageCandidates(resource);
-  const selection = selectImageCandidate(resource);
-  const identity = imageIdentity(selection.url ?? normalizeTarget(resource));
+  const effective = effectiveImageResource(resource);
+  const candidates = imageCandidates(effective);
+  const selection = selectImageCandidate(effective);
+  const identity = imageIdentity(selection.url ?? normalizeTarget(effective));
 
   // A responsive `<picture>` or another registration may already have decoded a
   // derivative of this artwork. Reuse it only when it is the selected file or
@@ -789,12 +816,12 @@ function prepareImageResource(resource, context) {
     // the rendered `<picture>`. Setting `srcset` before `src` keeps the fallback
     // from becoming the only candidate.
     if (candidates.length > 0) {
-      if (typeof resource.sizes === 'string' && resource.sizes.trim()) {
-        image.sizes = resource.sizes.trim();
+      if (typeof effective.sizes === 'string' && effective.sizes.trim()) {
+        image.sizes = effective.sizes.trim();
       }
       image.srcset = candidates.map((candidate) => `${candidate.url} ${candidate.width}w`).join(', ');
     }
-    image.src = normalizeTarget(resource);
+    image.src = normalizeTarget(effective);
     // A cached image can already be complete before the handlers are attached.
     if (image.complete && image.naturalWidth > 0) image.onload();
   });
