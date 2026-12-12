@@ -6,7 +6,9 @@
 - [x] T004 Add the art-directed sources to `components/DailyResonance.tsx`; keep the portrait set.
 - [x] T005 Add `artDirection` to the `lucky-meter-sky` resource and select it in the hub.
 - [x] T006 Add `__tests__/lucky-meter-night-sky-delivery.test.js`.
-- [x] T007 Focused Vitest (30 tests), TypeScript and production build.
-- [x] T008 Chromium: selected `currentSrc`, `night-sky` request log and screenshots at four viewports.
+- [x] T007 Focused Vitest (33 tests), TypeScript and production build.
+- [x] T008 Chromium: selected `currentSrc`, `night-sky` request log and box geometry at six viewports.
 - [x] T009 Update Memory Bank context and progress.
-- [ ] T010 Owner review of the open pull request and CI results.
+- [x] T010 Review follow-up: use the crop's own aspect ratio (1400/975) as the media threshold.
+- [x] T011 Review follow-up: require the same crop identity before a ready record is reused.
+- [ ] T012 Owner review of the open pull request and CI results.

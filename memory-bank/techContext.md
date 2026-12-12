@@ -312,14 +312,18 @@
   the same crop resized. AVIF quality 70, WebP quality 82. The portrait files stay for phones,
   portrait tablets and the `<img>` fallback.
 - The rendered `<picture>` selects the crop with
-  `media="(min-width: 1024px) and (min-aspect-ratio: 1.4)"`. The threshold keeps 4:3 tablets on
-  the portrait set, where the crop would clip the sides, and still covers PageSpeed's 1350 × 940
-  viewport (1.44). Because the `<img>` keeps `object-position: center 40%`, the same anchor still
-  frames wider desktops.
+  `media="(min-width: 1024px) and (min-aspect-ratio: 1400/975)"`. The threshold is the crop's own
+  aspect ratio, so `object-fit: cover` fills the box without clipping the sides; 4:3 tablets and
+  tall windows keep the portrait set, and PageSpeed's 1350 × 940 viewport (1.4362) stays just above
+  it. Because the `<img>` keeps `object-position: center 40%`, the same anchor still frames wider
+  desktops.
 - A registered image resource may carry an optional `artDirection`
   (`{ media, url, sizes, srcset, bytes }`). `effectiveImageResource` in
-  `app/lib/resource-readiness.js` applies it to preparation and to the cache-freshness width check
-  when the media query matches, so the hub prepares and reuses the file the page paints. The
+  `app/lib/resource-readiness.js` applies it to preparation and to the cache-freshness check when
+  the media query matches, so the hub prepares and reuses the file the page paints. A ready record
+  only satisfies the selection when its derivative shares the selected crop's `imageIdentity` and
+  is at least as wide, so a rotation between the portrait set and the wide crop re-prepares the
+  newly selected file. The
   `lucky-meter-sky` resource declares the same media query and crop; without it the hub downloads
   the portrait 1400 w file on desktop as well.
 - Measured transfer: desktop AVIF 91,730 B including headers (was 390,634 B); 1024 w landscape

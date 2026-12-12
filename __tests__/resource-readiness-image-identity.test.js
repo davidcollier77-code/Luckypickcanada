@@ -79,6 +79,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   if (originalInnerWidth) Object.defineProperty(window, 'innerWidth', originalInnerWidth);
   if (originalDpr) Object.defineProperty(window, 'devicePixelRatio', originalDpr);
+  delete window.matchMedia;
 });
 
 describe('imageIdentity', () => {
@@ -239,6 +240,108 @@ describe('responsive image selection', () => {
     images[1].onload();
     await flushMicrotasks();
     expect((await second).state).toBe('ready');
+  });
+});
+
+describe('art-directed image selection', () => {
+  const WIDE_SKY = {
+    ...RESPONSIVE_SKY,
+    artDirection: {
+      media: '(min-width: 1024px) and (min-aspect-ratio: 1400/975)',
+      url: '/images/lucky-meter-night-sky-wide.avif',
+      sizes: '100vw',
+      srcset: [
+        { url: '/images/lucky-meter-night-sky-wide-1024w.avif', width: 1024 },
+        { url: '/images/lucky-meter-night-sky-wide.avif', width: 1400 },
+      ],
+      bytes: 91_430,
+    },
+  };
+
+  function useMedia(matches) {
+    window.matchMedia = vi.fn((query) => ({ media: query, matches }));
+  }
+
+  it('prepares the wide crop after a rotation away from the portrait set', async () => {
+    useMedia(false);
+    useViewport(820, 2);
+    const images = trackImages();
+    registerImageExperience('lucky-meter', WIDE_SKY);
+
+    const portrait = hub.prepareExperience('lucky-meter');
+    await flushMicrotasks();
+    expect(images).toHaveLength(1);
+    expect(images[0].src).toBe('/images/lucky-meter-night-sky.avif');
+    images[0].naturalWidth = 1400;
+    images[0].currentSrc = 'https://luckypickcanada.ca/images/lucky-meter-night-sky.avif';
+    images[0].onload();
+    await flushMicrotasks();
+    expect((await portrait).state).toBe('ready');
+
+    // Landscape now selects the wide crop at the same 1400w width, so the ready
+    // portrait record must not satisfy the selection.
+    useMedia(true);
+    useViewport(1180, 2);
+    const wide = hub.prepareExperience('lucky-meter');
+    await flushMicrotasks();
+
+    expect(images).toHaveLength(2);
+    expect(images[1].srcset).toContain('/images/lucky-meter-night-sky-wide.avif 1400w');
+    images[1].naturalWidth = 1400;
+    images[1].currentSrc = 'https://luckypickcanada.ca/images/lucky-meter-night-sky-wide.avif';
+    images[1].onload();
+    await flushMicrotasks();
+    expect((await wide).state).toBe('ready');
+  });
+
+  it('prepares the portrait set after a rotation back from the wide crop', async () => {
+    useMedia(true);
+    useViewport(1180, 2);
+    const images = trackImages();
+    registerImageExperience('lucky-meter', WIDE_SKY);
+
+    const wide = hub.prepareExperience('lucky-meter');
+    await flushMicrotasks();
+    expect(images).toHaveLength(1);
+    images[0].naturalWidth = 1400;
+    images[0].currentSrc = 'https://luckypickcanada.ca/images/lucky-meter-night-sky-wide.avif';
+    images[0].onload();
+    await flushMicrotasks();
+    expect((await wide).state).toBe('ready');
+
+    useMedia(false);
+    useViewport(820, 2);
+    const portrait = hub.prepareExperience('lucky-meter');
+    await flushMicrotasks();
+
+    expect(images).toHaveLength(2);
+    expect(images[1].srcset).toContain('/images/lucky-meter-night-sky.avif 1400w');
+    images[1].naturalWidth = 1400;
+    images[1].currentSrc = 'https://luckypickcanada.ca/images/lucky-meter-night-sky.avif';
+    images[1].onload();
+    await flushMicrotasks();
+    expect((await portrait).state).toBe('ready');
+  });
+
+  it('reuses a ready record within the same crop family', async () => {
+    useMedia(true);
+    useViewport(1180, 2);
+    const images = trackImages();
+    registerImageExperience('lucky-meter', WIDE_SKY);
+
+    const first = hub.prepareExperience('lucky-meter');
+    await flushMicrotasks();
+    images[0].naturalWidth = 1400;
+    images[0].currentSrc = 'https://luckypickcanada.ca/images/lucky-meter-night-sky-wide.avif';
+    images[0].onload();
+    await flushMicrotasks();
+    expect((await first).state).toBe('ready');
+
+    // A wider landscape window still selects 1400w, so the record is reused.
+    useViewport(1440, 2);
+    const second = await hub.prepareExperience('lucky-meter');
+    expect(images).toHaveLength(1);
+    expect(second.state).toBe('ready');
   });
 });
 

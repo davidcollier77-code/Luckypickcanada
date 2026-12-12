@@ -9,15 +9,18 @@
 3. Encode the crop with the repository's image tooling (`sharp` in a throwaway `/tmp` install, not
    a project dependency): AVIF quality 70 and WebP quality 82, at 1400 w and 1024 w. Measure the
    files and their PSNR against the decoded crop.
-4. Add the two `<source media="(min-width: 1024px) and (min-aspect-ratio: 1.4)">` entries before
-   the portrait sources. The 1.4 threshold keeps 4:3 tablets on the portrait set, where the crop
-   would clip the sides, and still covers the 1350 × 940 PageSpeed viewport. The `<img>` fallback
+4. Add the two `<source media="(min-width: 1024px) and (min-aspect-ratio: 1400/975)">` entries
+   before the portrait sources. The threshold is the crop's own aspect ratio, so the crop is used
+   only where `cover` fills the box without clipping the sides; 4:3 tablets and tall windows keep
+   the portrait set, and the 1350 × 940 PageSpeed viewport stays just above it. The `<img>` fallback
    and every portrait derivative stay.
 5. Follow the prepared-resource path: the Resource-Readiness Hub registers the same sky with the
    portrait candidate set, so on desktop it would prepare the portrait file the page no longer
    displays. Add an optional `artDirection` to the resource that follows the same media query, and
    let the hub prepare that candidate set. The hub's `document.images` scan then reuses the image
-   the page already painted instead of requesting a second one.
+   the page already painted instead of requesting a second one. A ready record also has to match
+   the selected crop's `imageIdentity`, so a rotation between portrait and wide re-prepares the
+   newly selected file instead of accepting the old crop at the same width.
 6. Guard the source order, media condition, portrait fallback, attributes, asset sizes and the
    manifest's art direction with one focused Vitest file.
 7. Rebuild and verify the selected `currentSrc`, the network requests and the composition in
@@ -40,6 +43,6 @@ the 91 KB crop.
 
 - Focused Vitest (`lucky-meter-night-sky-delivery`, `resource-readiness-manifest`,
   `resource-readiness-image-identity`), TypeScript, production build and build-size measurement.
-- Chromium: selected `currentSrc`, `PerformanceResourceTiming` for `night-sky`, console errors and
-  a screenshot at four viewports.
+- Chromium: selected `currentSrc`, `PerformanceResourceTiming` for `night-sky`, the rendered sky
+  box's aspect ratio, console errors and a screenshot at six viewports, plus a rotation.
 - CI owns the full suite, Application Verification and the visual shards.

@@ -70,8 +70,10 @@ const REVEAL_BACKDROP = {
 //
 // `artDirection` mirrors the rendered `<picture>`: wide landscape viewports show
 // a 1400×975 crop of the same artwork, so the hub must prepare that file instead
-// of the portrait one it would not display. The 1.4 threshold keeps 4:3 tablets
-// on the portrait set, where the crop would clip the sides.
+// of the portrait one it would not display. The threshold is the crop's own
+// aspect ratio, so the crop is selected only where `object-fit: cover` can fill
+// the box without clipping the sides; 4:3 tablets and tall windows keep the
+// portrait set.
 const LUCKY_METER_SKY = {
   id: 'lucky-meter-sky',
   kind: 'image',
@@ -83,7 +85,7 @@ const LUCKY_METER_SKY = {
     { url: '/images/lucky-meter-night-sky.avif', width: 1400 },
   ],
   artDirection: {
-    media: '(min-width: 1024px) and (min-aspect-ratio: 1.4)',
+    media: '(min-width: 1024px) and (min-aspect-ratio: 1400/975)',
     url: '/images/lucky-meter-night-sky-wide.avif',
     sizes: '100vw',
     srcset: [

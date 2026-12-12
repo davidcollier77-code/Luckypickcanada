@@ -8,12 +8,14 @@ This file records durable project milestones and decisions, not a chronological 
   only content image is a 1400 × 2559 portrait night sky; in the 1350 × 940 desktop viewport the
   `object-fit: cover` element hides about 62 % of it. A 1400 × 975 crop of the exact visible band
   keeps the composition and cuts the desktop AVIF from 390,334 B to 91,430 B.
-- The page now selects the crop with `(min-width: 1024px) and (min-aspect-ratio: 1.4)` sources;
-  phones, portrait tablets and 4:3 tablets keep the portrait set. The Resource-Readiness Hub learns
-  the same `artDirection`, so it prepares and reuses the displayed file instead of downloading the
-  portrait one a second time.
-- Verified with 30 focused tests, TypeScript, a 376.87 MiB production build and headless Chromium
-  selection/network checks at four viewports. The other desktop findings stay deferred.
+- The page now selects the crop with `(min-width: 1024px) and (min-aspect-ratio: 1400/975)`
+  sources, the crop's own aspect ratio, so no viewport gets side-clipped framing; phones, portrait
+  tablets, 4:3 tablets and tall windows keep the portrait set. The Resource-Readiness Hub learns the
+  same `artDirection` and only reuses a ready record from the same crop family, so it prepares and
+  reuses the displayed file instead of downloading the portrait one a second time.
+- Verified with 33 focused tests, TypeScript, a combined `.next` + `public` build of 410.78 MiB and
+  headless Chromium selection/network checks at six viewports and a rotation. The other desktop
+  findings stay deferred.
 
 ## 2026-12-12 — Lucky Meter legacy polyfills (Spec 290)
 

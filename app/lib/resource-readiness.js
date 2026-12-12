@@ -466,13 +466,24 @@ function imageRequirementWidth(resource) {
  * Whether a READY record still satisfies the current viewport and density. A
  * cached record that is narrower than the newly selected derivative must not be
  * returned from a shortcut; the resource has to be prepared again. A record
- * with no measurable source width is never churned.
+ * from a different art-directed crop family never satisfies the selection. A
+ * record with no measurable source width is never churned.
  *
  * @param {object} resource
  * @param {object} entry
  * @returns {boolean}
  */
 function imageEntrySatisfiesSelection(resource, entry) {
+  const effective = effectiveImageResource(resource);
+  const selection =
+    imageCandidates(effective).length > 0 ? selectImageCandidate(effective) : null;
+  // Art direction: a ready derivative from another crop family never satisfies
+  // this selection, even at the same width. A rotation that switches the picture
+  // from the portrait set to the wide crop must prepare that file instead of
+  // reusing the portrait record, and the reverse.
+  const cachedIdentity = imageIdentity(imagePath(entry?.result?.derivative));
+  const selectedIdentity = imageIdentity(imagePath(selection?.url ?? normalizeTarget(effective)));
+  if (cachedIdentity && selectedIdentity && cachedIdentity !== selectedIdentity) return false;
   const required = imageRequirementWidth(resource);
   if (!Number.isFinite(required) || required <= 0) return true;
   const width = Number(entry?.result?.width);

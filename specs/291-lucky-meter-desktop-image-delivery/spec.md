@@ -39,9 +39,10 @@ change at the edges.
 
 - Add landscape derivatives of the same artwork: 1400 w and 1024 w, AVIF and WebP, cropped to the
   975 px band at y = 634. Re-encode at high quality (AVIF q 70, WebP q 82); keep the source files.
-- Select them with two `<source media="(min-width: 1024px) and (min-aspect-ratio: 1.4)">` entries
-  placed before the existing portrait sources. The 1.4 threshold keeps 4:3 tablets on the portrait
-  set, where the crop would clip the sides, and still covers PageSpeed's 1350 × 940 viewport (1.44).
+- Select them with two `<source media="(min-width: 1024px) and (min-aspect-ratio: 1400/975)">`
+  entries placed before the existing portrait sources. The threshold is the crop's own aspect
+  ratio, so `object-fit: cover` fills the box without clipping the sides; 4:3 tablets and tall
+  windows keep the portrait set, and PageSpeed's 1350 × 940 viewport (1.4362) stays just above it.
   Phones and portrait tablets keep the current portrait set, and the `<img>` fallback stays portrait.
 - Keep `loading="eager"`, `fetchPriority="high"`, `decoding="async"`, `sizes="100vw"`,
   `object-position: center 40%` and the `bg-slate-950/40` overlay unchanged.
