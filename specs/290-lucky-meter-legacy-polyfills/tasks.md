@@ -10,3 +10,6 @@
 - [x] T008 Record three mobile Lighthouse runs before and after in `evidence.md`.
 - [x] T009 Update Memory Bank context and progress.
 - [ ] T010 Owner review of the open pull request and CI results.
+- [x] T011 Keep `URL.canParse` in the replacement module after the Pullfrog review (finding 1).
+- [x] T012 Limit the replacement pattern to Next.js's own module path (finding 2); update the guard.
+- [x] T013 Rebuild and re-check the chunk, the polyfill markers and the build size.

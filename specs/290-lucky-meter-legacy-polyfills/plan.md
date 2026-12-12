@@ -8,13 +8,22 @@
    `next/dist/build/polyfills/polyfill-module`, required by 83321 = `next/dist/client/app-globals`.
 3. Read Next.js's effective browser target and confirm each reported method is native there.
 4. Replace only that module during the Webpack build. `next.config.mjs` gains one
-   `NormalModuleReplacementPlugin` that maps `polyfill-module.js` to
-   `app/lib/polyfills/native-browser-polyfills.js`.
-5. Add a Vitest guard that pins the plugin's scope (module only; `fetch` and `polyfill-nomodule`
-   untouched) and points at an existing file.
-6. Rebuild, verify the chunk no longer contains the polyfill text, and confirm hydration and the
+   `NormalModuleReplacementPlugin` that maps Next's own module to
+   `app/lib/polyfills/polyfill-module-replacement.js`.
+5. Add a Vitest guard that pins the plugin's scope (Next's own path only; `fetch` and
+   `polyfill-nomodule` untouched) and points at an existing file.
+6. The follow-up review found that the module also installs `URL.canParse`, above the declared
+   target. Keep that single polyfill in the replacement and guard it with a test.
+7. Rebuild, verify the chunk no longer contains the polyfill text, and confirm hydration and the
    Lucky Meter flows in Chromium.
-7. Run the same mobile Lighthouse command, URL and build type before and after; record the raw runs.
+8. Run the same mobile Lighthouse command, URL and build type before and after; record the raw runs.
+
+## Matching scope follow-up
+
+`NormalModuleReplacementPlugin` tests the unresolved request, and Next's client requires
+`../build/polyfills/polyfill-module`. The first pattern, `/polyfill-module(?:[.]js)?$/`, matched any
+file with that name. The pattern now accepts only that relative specifier and Next.js's own
+`next/dist/build/polyfills/` path.
 
 ## Why a module replacement, not `IgnorePlugin`
 

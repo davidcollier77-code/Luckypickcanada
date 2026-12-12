@@ -16,27 +16,36 @@ Lucky Meter skin, functionality, audio or timing.
 
 ## Implemented
 
-- `next.config.mjs` now replaces only `next/dist/build/polyfills/polyfill-module` with
-  `app/lib/polyfills/native-browser-polyfills.js` through one `NormalModuleReplacementPlugin`.
-  Next.js's `next/dist/client/app-globals` imports that module on every App Router route; it
-  installs `Array.prototype.at/flat/flatMap`, `Object.fromEntries/hasOwn` and
-  `String.prototype.trimStart/trimEnd` only when a browser lacks them.
-- The project has no Browserslist configuration, so Next.js compiles for its modern target
-  (Chrome 111, Edge 111, Firefox 111, Safari 16.4). Every method is native there, so no browser
+- `next.config.mjs` replaces Next.js's `next/dist/build/polyfills/polyfill-module` with
+  `app/lib/polyfills/polyfill-module-replacement.js` through one
+  `NormalModuleReplacementPlugin`. Next.js's `next/dist/client/app-globals` requires that module on
+  every App Router route.
+- The pattern matches only Next.js's own module. Webpack tests the unresolved request, so it
+  accepts `../build/polyfills/polyfill-module` and a `next/dist/build/polyfills/` path. A
+  same-named file from another package cannot match.
+- The replacement keeps the one method that the target browsers lack, `URL.canParse` (Chrome/Edge
+  120, Firefox 120, Safari 17.4). The other methods are native in the modern target, so no browser
   support target changed.
-- `__tests__/legacy-polyfills-config.test.js` pins the replacement's scope: the module only, a real
-  file target, and no match for the `fetch` polyfill or `polyfill-nomodule`.
+- `__tests__/legacy-polyfills-config.test.js` pins the replacement's scope, proves that other
+  `polyfill-module.js` files do not match, and proves the kept `URL.canParse` polyfill installs
+  only when the method is absent.
+- Pullfrog review findings 1 and 2 were both valid: the module also installs `URL.canParse`, and
+  the first pattern was broader than its comment. Both are fixed.
 
 ## Verified
 
 - Local production build reproduces the reported chunk and module 7519; the change removes its
-  1,380 bytes. Chunk 2928: 245,038 → 243,653 B raw, 68,611 → 68,209 B gzip.
+  1,380 bytes. Final build: chunk 2928 245,038 → 243,653 B raw, 68,611 → 68,208 B gzip; the kept
+  `URL.canParse` guard adds 127 B to the App Router entry, so the net saving is about 1.26 KB raw.
+  Next's polyfill markers are absent from every client chunk. `.next` = 425.56 MiB.
 - Lighthouse 13.0.1 mobile, same URL and server, three runs each: the legacy audit passes in all
   three after-build runs (was “Est savings of 12 KiB”). Scores 64/76/78 before and 66/73/64 after;
   the difference is run-to-run variance on this shared VM, so no score gain is claimed.
-- Focused Vitest 2/2, `tsc --noEmit`, production build (426.07 MiB `.next`), Playwright desktop
-  finished-state composition, mobile-390 composition and 4 mobile arrival tests pass.
-- Hydration probe: no page errors; only the expected WebGL and autoplay warnings.
+- Focused Vitest 4/4 (both review follow-ups covered), `tsc --noEmit`, production build pass.
+- Playwright desktop finished-state composition, mobile-390 composition and 4 mobile arrival tests
+  passed in the first session. In this follow-up session Chromium crashed on every page, including
+  the homepage, so no new browser or Lighthouse run was possible; this is an environment failure,
+  not a page result.
 
 ## Contract and scope
 

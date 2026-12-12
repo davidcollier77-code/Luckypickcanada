@@ -88,14 +88,24 @@
 - The repository has no Browserslist configuration, so Next.js 16.5.1 compiles for
   `MODERN_BROWSERSLIST_TARGET` (`chrome 111`, `edge 111`, `firefox 111`, `safari 16.4`) from
   `next/dist/shared/lib/modern-browserslist-target.js`.
-- `next/dist/client/app-globals` imports `next/dist/build/polyfills/polyfill-module` on every App
-  Router route. `next.config.mjs` replaces only that module with
-  `app/lib/polyfills/native-browser-polyfills.js`; the separate legacy `polyfills` entry and the
-  `fetch` polyfill remain. The methods the module installs are native in the target browsers.
+- `next/dist/client/app-globals` requires `next/dist/build/polyfills/polyfill-module` on every App
+  Router route. `next.config.mjs` replaces only Next.js's own module with
+  `app/lib/polyfills/polyfill-module-replacement.js`; the separate legacy `polyfills` entry and the
+  `fetch` polyfill remain.
+- `NormalModuleReplacementPlugin` tests the unresolved request, which is
+  `../build/polyfills/polyfill-module`. The pattern accepts only that specifier and a
+  `next/dist/build/polyfills/` path, so another package's `polyfill-module.js` cannot match.
+- The module also installs `URL.canParse`, which needs Chrome/Edge 120, Firefox 120 or Safari 17.4
+  and is therefore above the target. The replacement keeps that one polyfill (127 B) and nothing
+  else; the other methods are native in the target browsers.
 - Do not use `webpack.IgnorePlugin` for this module: it leaves a runtime
   `require('../build/polyfills/polyfill-module')` that throws and stops hydration.
-- `__tests__/legacy-polyfills-config.test.js` guards the plugin scope. Adding a Browserslist
-  configuration below the modern target requires removing the replacement and its test.
+- `__tests__/legacy-polyfills-config.test.js` guards the plugin scope and the kept `URL.canParse`
+  polyfill. Adding a Browserslist configuration below the modern target requires removing the
+  replacement and its test.
+- Lighthouse 13's legacy detector has no `URL.canParse` signature in
+  `core/lib/legacy-javascript/polyfill-module-data.json`, so the kept guard does not restore the
+  legacy-JavaScript audit.
 
 ## Graphics capability selection
 
