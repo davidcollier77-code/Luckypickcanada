@@ -227,35 +227,33 @@ dependabot_maintenance_exemption() {
   return 0
 }
 
-# Trusted GitHub Actions automation exemption. The repository's own scheduled
-# workflows open pull requests that carry no feature-development Spec Kit
-# artifacts, so the task-artifact requirement must not reject them. Skipping the
-# job by actor would hand the gate to anything able to commit under that login,
-# so the exemption is granted here instead, from the committed diff and commit
-# metadata, and needs every one of these independent signals to agree:
+# Trusted updater exemption. The repository's two scheduled document
+# updaters do not create feature-development tasks, so their narrow maintenance
+# pull requests do not need spec.md, plan.md or tasks.md. The exemption is based
+# on the GitHub-reported PR author, the explicitly forwarded updater branch and
+# the committed path scope; it is not a job-level skip.
+#
+# Commit metadata is deliberately not used here. The documentation workflow
+# commits with the Actions bot as author and committer, while the Spec Kit
+# updater's create-pull-request action uses the repository owner as author and
+# the Actions bot as committer. Those legitimate updater identities differ.
+#
+# The exemption requires every one of these signals to agree:
 #   1. GitHub reports the pull request author as github-actions[bot] (forwarded
-#      as SPEC_KIT_PR_AUTHOR, never inferred from a title or a commit);
-#   2. a comparison base exists, so the committed change set is provable;
-#   3. the committed change set is non-empty, and every path is inside the scope
-#      of the automation branch that produced it - the three scopes below are
-#      the paths those workflows actually commit;
-#   4. the head branch forwarded as SPEC_KIT_PR_BRANCH is one of the established
-#      automation branches, and it selects which path scope applies. Branch
-#      identity is additional evidence and never sufficient on its own, and it
-#      is read only from that forwarded value: no ambient variable such as
-#      GITHUB_HEAD_REF can stand in for it;
-#   5. every commit in the change set is authored by the GitHub Actions bot
-#      address and committed by GitHub web-flow, which a hand-written commit
-#      cannot claim.
-# A mixed-content change, an unexpected path, missing evidence, incorrect
-# provenance, an empty change set or an ordinary feature pull request falls
-# through to the normal fail-closed checks.
+#      as SPEC_KIT_PR_AUTHOR, never inferred from a title or commit content);
+#   2. a comparison base exists and the committed change set is non-empty;
+#   3. SPEC_KIT_PR_BRANCH is explicitly forwarded by the workflow and identifies
+#      one of the two established updater branches;
+#   4. every committed path is inside that branch's exact updater allowlist.
+# A human-authored pull request, mixed content, unexpected path, missing
+# evidence, empty change set or unknown branch falls through to the normal
+# fail-closed task-artifact requirement. Dependabot's separate maintenance
+# exemption retains its existing commit-identity checks.
 AUTOMATION_PR_AUTHOR="github-actions[bot]"
-AUTOMATION_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
 AUTOMATION_EXEMPTION_BLOCKER=""
 AUTOMATION_EXEMPTION_SCOPE=""
 
-# The branch selects the scope: one workflow, one kind of change.
+# The branch selects the scope: one updater, one kind of document change.
 automation_branch_scope() {
   case "$1" in
     auto/docs-refresh|auto/docs-refresh/*) printf '%s' "docs-refresh" ;;
@@ -264,9 +262,8 @@ automation_branch_scope() {
   esac
 }
 
-# Paths each automation branch actually commits: .docs/ snapshots for the
-# documentation refresh and the integration manifests the Spec Kit updater
-# writes. Anything else stays subject to human review.
+# Paths each updater actually commits: .docs/ snapshots for documentation
+# refreshes and the integration manifests the Spec Kit updater writes.
 is_trusted_automation_path() {
   local scope="$1"
   local path="$2"
@@ -300,8 +297,7 @@ trusted_automation_exemption() {
   fi
   # Only the value the workflow forwards is trusted. A runner exports
   # GITHUB_HEAD_REF for every pull_request run, so falling back to it would let
-  # an ambient variable satisfy the branch requirement that FR-004 places on
-  # the forwarded value, and the regression fixtures would inherit it too.
+  # an ambient variable satisfy the branch requirement, bypassing this evidence.
   local branch="${SPEC_KIT_PR_BRANCH:-}"
   local scope
   if [[ -z "$branch" ]]; then
@@ -319,30 +315,9 @@ trusted_automation_exemption() {
       return 1
     fi
   done
-  local commit_identities
-  if ! commit_identities="$(git -C "$REPO_ROOT" log --format='%ae|%ce' "${BASE_REF}..HEAD")"; then
-    AUTOMATION_EXEMPTION_BLOCKER="the commit history could not be read"
-    return 1
-  fi
-  if [[ -z "$commit_identities" ]]; then
-    AUTOMATION_EXEMPTION_BLOCKER="no commits were found in the change set"
-    return 1
-  fi
-  local author_email committer_email
-  while IFS='|' read -r author_email committer_email; do
-    if [[ "$author_email" != "$AUTOMATION_AUTHOR_EMAIL" ]]; then
-      AUTOMATION_EXEMPTION_BLOCKER="commit author is not the GitHub Actions bot: ${author_email:-<empty>}"
-      return 1
-    fi
-    if [[ "$committer_email" != "$GITHUB_WEB_FLOW_EMAIL" ]]; then
-      AUTOMATION_EXEMPTION_BLOCKER="commit committer is not GitHub: ${committer_email:-<empty>}"
-      return 1
-    fi
-  done <<< "$commit_identities"
   AUTOMATION_EXEMPTION_SCOPE="$scope"
   return 0
 }
-
 if [[ ${#CANDIDATE_DIRS[@]} -eq 0 ]]; then
   if dependabot_maintenance_exemption; then
     echo "✅ Spec Kit governance check: approved Dependabot maintenance change; feature-development artifacts are not required."
