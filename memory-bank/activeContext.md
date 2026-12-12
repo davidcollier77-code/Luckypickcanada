@@ -1,61 +1,51 @@
-# Active Context — Lucky Meter legacy polyfills (Spec 290)
+# Active Context — Lucky Meter gold CTA sheen (Spec 292)
 
 **Updated:** 2026-12-12
 
-**Base:** main at 173067d.
+**Base:** main at 704da7e (Spec 290, PR #2161, merged).
 
-**Task branch:** freebuff/969f291aa95d1de46e7cbced
+**Task branch:** freebuff/gold-cta-sheen
 
-**Spec Kit feature:** specs/290-lucky-meter-legacy-polyfills
+**Spec Kit feature:** specs/292-gold-cta-sheen
 
 ## Current task
 
-Reduce the first-party part of the PageSpeed mobile “Legacy JavaScript” finding on
-`https://luckypickcanada.ca/lucky-meter` with one small, measured change, without touching the
-Lucky Meter skin, functionality, audio or timing.
+Remove the desktop PageSpeed “non-composited animation” finding on
+`https://luckypickcanada.ca/lucky-meter` without changing the gold skin, timing,
+hover, press, glow or reduced-motion behaviour.
 
 ## Implemented
 
-- `next.config.mjs` replaces Next.js's `next/dist/build/polyfills/polyfill-module` with
-  `app/lib/polyfills/polyfill-module-replacement.js` through one
-  `NormalModuleReplacementPlugin`. Next.js's `next/dist/client/app-globals` requires that module on
-  every App Router route.
-- The pattern matches only Next.js's own module. Webpack tests the unresolved request, so it
-  accepts `../build/polyfills/polyfill-module` and a `next/dist/build/polyfills/` path. A
-  same-named file from another package cannot match.
-- The replacement keeps the one method that the target browsers lack, `URL.canParse` (Chrome/Edge
-  120, Firefox 120, Safari 17.4). The other methods are native in the modern target, so no browser
-  support target changed.
-- `__tests__/legacy-polyfills-config.test.js` pins the replacement's scope, proves that other
-  `polyfill-module.js` files do not match, and proves the kept `URL.canParse` polyfill installs
-  only when the method is absent.
-- Pullfrog review findings 1 and 2 were both valid: the module also installs `URL.canParse`, and
-  the first pattern was broader than its comment. Both are fixed.
+- The shared `.gold-3d-btn::after` sheen still animates `background-position`
+  for every other gold CTA.
+- The four Lucky Meter gold controls (Start, Home and both Share buttons) add
+  `gold-sheen` and one `gold-sheen__clip` span. The span is button-sized,
+  inherits the button radius and clips with `overflow: hidden`; its `::before`
+  is a 260 % layer with the same 105 deg gradient.
+- The layer moves from `translateX(-98.4615%)` to `translateX(36.9231%)` over
+  the same 6 s ease-in-out cycle and the same 0–58 %, 58–88 %, 88–100 %
+  holds. That path equals the old `background-position: 160% → -60%` at
+  `background-size: 260%`.
+- `__tests__/gold-cta-sheen.test.js` guards the CSS, the four controls and the
+  retained shared rule.
 
 ## Verified
 
-- Local production build reproduces the reported chunk and module 7519; the change removes its
-  1,380 bytes. Final build: chunk 2928 245,038 → 243,653 B raw, 68,611 → 68,208 B gzip; the kept
-  `URL.canParse` guard adds 127 B to the App Router entry, so the net saving is about 1.26 KB raw.
-  Next's polyfill markers are absent from every client chunk. `.next` = 425.56 MiB.
-- Lighthouse 13.0.1 mobile, same URL and server, three runs each: the legacy audit passes in all
-  three after-build runs (was “Est savings of 12 KiB”). Scores 64/76/78 before and 66/73/64 after;
-  the difference is run-to-run variance on this shared VM, so no score gain is claimed.
-- Focused Vitest 4/4 (both review follow-ups covered), `tsc --noEmit`, production build pass.
-- Playwright desktop finished-state composition, mobile-390 composition and 4 mobile arrival tests
-  passed in the first session. In this follow-up session Chromium crashed on every page, including
-  the homepage, so no new browser or Lighthouse run was possible; this is an environment failure,
-  not a page result.
+- The CSS-only variant (wide `::after` plus `clip-path`) was rejected: at 4.2 s
+  it differed by 1,423 pixels, all at the pill ends, max 42/255.
+- Final A/B pixel diff at 0, 3.48, 4.2, 5.28 and 6.0 s on Start and Home:
+  0 pixels above 8/255, max 2/255. DPR 2 at 4.2 s: max 2/255. Hover and
+  pressed at 4.2 s: 0 pixels above 8/255, max 1/255 when cropped to the button.
+- Focused Vitest 4/4 and `tsc --noEmit` pass. The production build and the
+  combined size gate are recorded in `specs/292-gold-cta-sheen/evidence.md`.
 
-## Contract and scope
+## Scope
 
-- No change under `components/`, `app/lucky-meter/`, `app/lib/lucky-meter/`, `public/`, the seasonal
-  palettes, headers, CSP, Turnstile or third-party scripts. Cloudflare Insights is untouched.
-- An `IgnorePlugin` attempt left a runtime `require` and broke hydration; it was replaced by the
-  module replacement, and its Lighthouse runs were discarded.
+- No change to the label, layout, audio, arrival timing, renderer, seasonal
+  palettes, CSP, Turnstile or third-party scripts.
+- The shared sheen, Tip Jar and Suggestion effects stay as they are.
 
-## Verification still required / limitations
+## Related open work
 
-- The live PageSpeed result cannot be re-measured until the change is deployed.
-- No physical phone, audible review or GPU measurement; the lab is software-rendered.
-- CI Application Verification and the visual shards run after the pull request is opened.
+- PR #2162 (Spec 291 desktop sky crop) is open and unmerged. This branch is
+  based on main `704da7e`, so it does not include that PR's changes.

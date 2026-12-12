@@ -2,6 +2,12 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-12 — Lucky Meter gold CTA sheen (Spec 292)
+
+- PageSpeed desktop reported one non-composited animation on `/lucky-meter`. The shared gold CTA sheen animated `background-position`; the Start, Home and both Share controls now use a button-sized clipping span with a 2.6× gradient layer moved by `transform`.
+- The shared `.gold-3d-btn::after` sheen stays for every other gold CTA. The gradient, 6 s ease-in-out cycle, 58 %/88 % holds, hover, press, glow and reduced-motion behaviour are unchanged.
+- A CSS-only transform on the shared pseudo was rejected: its wide layer's own pill clip could not follow the button ends (1,423 pixels differed at 4.2 s, max 42/255). The clipped span keeps all five phases at 0 pixels above 8/255 (max 2/255), with hover and pressed clean.
+
 ## 2026-12-12 — Lucky Meter legacy polyfills (Spec 290)
 
 - PageSpeed's first-party “Legacy JavaScript” finding on `/lucky-meter` came from Next.js's
