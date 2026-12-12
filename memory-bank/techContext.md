@@ -303,6 +303,33 @@
   composite and Samsung Internet GPU behaviour remain unmeasured, so no runtime resolution governor
   or MSAA change exists.
 
+## Lucky Meter desktop night-sky delivery (Spec 291)
+
+- The Milky Way is the page's only content image. The portrait derivative is 1400 × 2559 and is
+  displayed with `object-fit: cover`; the authored `object-position` is `center 40%`. In a
+  1350 × 940 viewport the visible band is 1400 × 975 from y = 634 (0.40 × (2559 − 975) = 633.6).
+- `lucky-meter-night-sky-wide.avif` and `…-wide.webp` are that band at 1400 w; the `-1024w` pair is
+  the same crop resized. AVIF quality 70, WebP quality 82. The portrait files stay for phones,
+  portrait tablets and the `<img>` fallback.
+- The rendered `<picture>` selects the crop with
+  `media="(min-width: 1024px) and (min-aspect-ratio: 1400/975)"`. The threshold is the crop's own
+  aspect ratio, so `object-fit: cover` fills the box without clipping the sides; 4:3 tablets and
+  tall windows keep the portrait set, and PageSpeed's 1350 × 940 viewport (1.4362) stays just above
+  it. Because the `<img>` keeps `object-position: center 40%`, the same anchor still frames wider
+  desktops.
+- A registered image resource may carry an optional `artDirection`
+  (`{ media, url, sizes, srcset, bytes }`). `effectiveImageResource` in
+  `app/lib/resource-readiness.js` applies it to preparation and to the cache-freshness check when
+  the media query matches, so the hub prepares and reuses the file the page paints. A ready record
+  only satisfies the selection when its derivative shares the selected crop's `imageIdentity` and
+  is at least as wide, so a rotation between the portrait set and the wide crop re-prepares the
+  newly selected file. The
+  `lucky-meter-sky` resource declares the same media query and crop; without it the hub downloads
+  the portrait 1400 w file on desktop as well.
+- Measured transfer: desktop AVIF 91,730 B including headers (was 390,634 B); 1024 w landscape
+  40,794 B; WebP fallback 121,296 B. Headless Chromium selects `wide.avif` at 1350 × 940 and
+  1180 × 820, the portrait 1024 w at 820 × 1180 and the portrait 640 w at 390 × 844.
+
 ## Lucky Meter sky scene
 
 - `app/lib/lucky-meter/sky-audio-scene.js` is the only bridge from the existing shared
