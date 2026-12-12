@@ -39,9 +39,10 @@ change at the edges.
 
 - Add landscape derivatives of the same artwork: 1400 w and 1024 w, AVIF and WebP, cropped to the
   975 px band at y = 634. Re-encode at high quality (AVIF q 70, WebP q 82); keep the source files.
-- Select them with two `<source media="(min-width: 1024px) and (min-aspect-ratio: 4/3)">` entries
-  placed before the existing portrait sources. Phones and portrait tablets keep the current
-  portrait set, and the `<img>` fallback stays portrait.
+- Select them with two `<source media="(min-width: 1024px) and (min-aspect-ratio: 1.4)">` entries
+  placed before the existing portrait sources. The 1.4 threshold keeps 4:3 tablets on the portrait
+  set, where the crop would clip the sides, and still covers PageSpeed's 1350 × 940 viewport (1.44).
+  Phones and portrait tablets keep the current portrait set, and the `<img>` fallback stays portrait.
 - Keep `loading="eager"`, `fetchPriority="high"`, `decoding="async"`, `sizes="100vw"`,
   `object-position: center 40%` and the `bg-slate-950/40` overlay unchanged.
 - Add a focused Vitest guard for the source order, the media condition, the portrait fallback, the
@@ -49,8 +50,9 @@ change at the edges.
 
 ## Acceptance criteria
 
-1. Desktop and landscape tablets request the landscape crop; phones and portrait tablets request
-   the existing portrait derivatives. ✅ Chromium at 1350×940, 1180×820, 820×1180 and 390×844.
+1. Wide landscape viewports request the landscape crop; phones, portrait tablets and 4:3 tablets
+   request the existing portrait derivatives. ✅ Chromium at 1350×940, 1180×820, 1024×768,
+   820×1180 and 390×844.
 2. The 1400 w landscape AVIF is at least 50 % smaller than the portrait 1400 w AVIF. ✅ 91,430 B
    vs 390,334 B (−76.6 %).
 3. The visible desktop composition is the same band, at the same anchor, with the same overlay. ✅

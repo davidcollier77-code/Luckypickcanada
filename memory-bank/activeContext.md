@@ -26,9 +26,10 @@ improvements before deciding whether to continue. This task addresses the report
   AVIF quality 70 and WebP quality 82, encoded with a throwaway `sharp` install outside the repo;
   PSNR against the decoded crop is 48.5 dB (AVIF) and 40.5 dB (WebP).
 - `components/DailyResonance.tsx` adds two `<source media="(min-width: 1024px) and
-  (min-aspect-ratio: 4/3)">` entries before the portrait sources. Phones, portrait tablets and the
-  `<img>` fallback keep the existing portrait set; the anchor, overlay and `fetchPriority` are
-  unchanged.
+  (min-aspect-ratio: 1.4)">` entries before the portrait sources. The 1.4 threshold keeps 4:3
+  tablets on the portrait set, where the crop would clip the sides, and still covers PageSpeed's
+  1350 × 940 viewport. Phones, portrait tablets and the `<img>` fallback keep the existing portrait
+  set; the anchor, overlay and `fetchPriority` are unchanged.
 - `app/lib/resource-readiness-manifest.js` gives the `lucky-meter-sky` resource the same
   `artDirection` and the hub prepares that candidate set. Without it, the hub downloaded the unused
   portrait 1400 w file (390 KB) alongside the crop. `effectiveImageResource` in

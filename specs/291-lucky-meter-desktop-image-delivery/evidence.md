@@ -35,6 +35,7 @@ on both formats).
 | --- | --- | --- |
 | 1350 × 940 | `lucky-meter-night-sky-wide.avif` | 1 — 91,730 B transfer |
 | 1180 × 820 | `lucky-meter-night-sky-wide.avif` | 1 |
+| 1024 × 768 (4:3) | `lucky-meter-night-sky-1024w.avif` | 1 — 164,718 B transfer |
 | 820 × 1180 | `lucky-meter-night-sky-1024w.avif` | 1 |
 | 390 × 844 | `lucky-meter-night-sky-640w.avif` | 1 |
 
@@ -46,6 +47,19 @@ mountain ridge, treeline, lake and cabin lights in the same positions. The scree
 Desktop transfer for the sky changed from **390,634 B to 91,730 B** (298,904 B, 291.9 KiB less,
 −76.5 %). PageSpeed's 157 KiB was its own estimate; the measured saving is larger and is reported
 as measured, not as an audit result.
+
+## Review follow-ups
+
+- HeyDeer medium: at exactly 1024 × 768 the crop was scaled by height and clipped about 38 px from
+each side, while the portrait kept the full width. The media query is now
+`(min-width: 1024px) and (min-aspect-ratio: 1.4)`: 4:3 (1.333) keeps the portrait, and PageSpeed's
+1350 × 940 (1.436) still selects the crop. Re-checked in Chromium: 1024 × 768 selects the portrait
+1024 w file (164,718 B), and 1350 × 940 still selects the crop (91,730 B).
+- Amazon Q: the test now asserts `definition` and `sky` are defined before it reads `.resources`.
+- HeyDeer low: a cached ready record can keep the previous crop after a rotation because the
+width check does not compare the crop identity. The rendered `<picture>` still selects and loads
+the correct file, so the visitor sees the right image; the hub record may only be stale. Not
+changed in this task.
 
 ## Duplicate-preparation finding and fix
 
@@ -62,7 +76,7 @@ desktop page requests only the wide file.
 | --- | --- |
 | Focused Vitest: `lucky-meter-night-sky-delivery`, `resource-readiness-manifest`, `resource-readiness-image-identity` | 30/30 passed |
 | `tsc --noEmit` | passed |
-| Production build | success; `.next` = 445,056,904 B = 424.44 MiB (limit 495 MiB) |
+| Production build | success; `.next` = 445,665,480 B = 425.02 MiB (limit 495 MiB) |
 | Chromium selection and network at four viewports | passed as above |
 | Lighthouse | not run: no Lighthouse package was installed in this session; the live PageSpeed report can only be re-measured after deployment |
 

@@ -9,8 +9,10 @@
 3. Encode the crop with the repository's image tooling (`sharp` in a throwaway `/tmp` install, not
    a project dependency): AVIF quality 70 and WebP quality 82, at 1400 w and 1024 w. Measure the
    files and their PSNR against the decoded crop.
-4. Add the two `<source media="(min-width: 1024px) and (min-aspect-ratio: 4/3)">` entries before
-   the portrait sources. The `<img>` fallback and every portrait derivative stay.
+4. Add the two `<source media="(min-width: 1024px) and (min-aspect-ratio: 1.4)">` entries before
+   the portrait sources. The 1.4 threshold keeps 4:3 tablets on the portrait set, where the crop
+   would clip the sides, and still covers the 1350 × 940 PageSpeed viewport. The `<img>` fallback
+   and every portrait derivative stay.
 5. Follow the prepared-resource path: the Resource-Readiness Hub registers the same sky with the
    portrait candidate set, so on desktop it would prepare the portrait file the page no longer
    displays. Add an optional `artDirection` to the resource that follows the same media query, and

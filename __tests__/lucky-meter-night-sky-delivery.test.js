@@ -46,7 +46,7 @@ describe('Lucky Meter night-sky delivery', () => {
 
     expect(wide).toHaveLength(2);
     for (const source of wide) {
-      expect(source).toContain('media="(min-width: 1024px) and (min-aspect-ratio: 4/3)"');
+      expect(source).toContain('media="(min-width: 1024px) and (min-aspect-ratio: 1.4)"');
       expect(source).toContain('sizes="100vw"');
       expect(source).toMatch(/lucky-meter-night-sky-wide-1024w\.(?:avif|webp) 1024w/);
       expect(source).toMatch(/lucky-meter-night-sky-wide\.(?:avif|webp) 1400w/);
@@ -71,8 +71,10 @@ describe('Lucky Meter night-sky delivery', () => {
     const definition = EXPERIENCE_DEFINITIONS.find((entry) =>
       (entry.resources ?? []).some((resource) => resource.id === 'lucky-meter-sky'),
     );
+    expect(definition).toBeDefined();
     const sky = definition.resources.find((resource) => resource.id === 'lucky-meter-sky');
-    const media = '(min-width: 1024px) and (min-aspect-ratio: 4/3)';
+    expect(sky).toBeDefined();
+    const media = '(min-width: 1024px) and (min-aspect-ratio: 1.4)';
 
     expect(sky.artDirection.media).toBe(media);
     expect(pictureBlock()).toContain(`media="${media}"`);

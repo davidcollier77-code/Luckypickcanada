@@ -312,8 +312,10 @@
   the same crop resized. AVIF quality 70, WebP quality 82. The portrait files stay for phones,
   portrait tablets and the `<img>` fallback.
 - The rendered `<picture>` selects the crop with
-  `media="(min-width: 1024px) and (min-aspect-ratio: 4/3)"`. Because the `<img>` keeps
-  `object-position: center 40%`, the same anchor still frames wider desktops.
+  `media="(min-width: 1024px) and (min-aspect-ratio: 1.4)"`. The threshold keeps 4:3 tablets on
+  the portrait set, where the crop would clip the sides, and still covers PageSpeed's 1350 × 940
+  viewport (1.44). Because the `<img>` keeps `object-position: center 40%`, the same anchor still
+  frames wider desktops.
 - A registered image resource may carry an optional `artDirection`
   (`{ media, url, sizes, srcset, bytes }`). `effectiveImageResource` in
   `app/lib/resource-readiness.js` applies it to preparation and to the cache-freshness width check

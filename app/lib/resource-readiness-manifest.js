@@ -68,9 +68,10 @@ const REVEAL_BACKDROP = {
 // It is route/intent work rather than homepage-idle work: the derivative a phone
 // needs is up to 390 KB, which must not compete with the homepage's own paint.
 //
-// `artDirection` mirrors the rendered `<picture>`: desktop and landscape tablets
-// show a 1400×975 crop of the same artwork, so the hub must prepare that file
-// instead of the portrait one it would not display.
+// `artDirection` mirrors the rendered `<picture>`: wide landscape viewports show
+// a 1400×975 crop of the same artwork, so the hub must prepare that file instead
+// of the portrait one it would not display. The 1.4 threshold keeps 4:3 tablets
+// on the portrait set, where the crop would clip the sides.
 const LUCKY_METER_SKY = {
   id: 'lucky-meter-sky',
   kind: 'image',
@@ -82,7 +83,7 @@ const LUCKY_METER_SKY = {
     { url: '/images/lucky-meter-night-sky.avif', width: 1400 },
   ],
   artDirection: {
-    media: '(min-width: 1024px) and (min-aspect-ratio: 4/3)',
+    media: '(min-width: 1024px) and (min-aspect-ratio: 1.4)',
     url: '/images/lucky-meter-night-sky-wide.avif',
     sizes: '100vw',
     srcset: [
