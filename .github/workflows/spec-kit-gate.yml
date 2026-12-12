@@ -12,11 +12,12 @@ name: Spec Kit Gate
 # The script needs no dependency install, no TypeScript, no test suite and no
 # build, so the gate can apply to every pull request that targets `main`.
 #
-# The repository's own automation pull requests - the scheduled documentation
-# refresh and the Spec Kit updater - carry no
-# feature-development artifacts. They are exempted inside the gate from the
-# forwarded author and branch plus the committed diff and commit provenance, so
-# this check always runs and reports a verified result instead of being skipped.
+# The repository's two scheduled document-updater pull requests do not carry
+# feature-development artifacts. The gate grants their narrow exemption from
+# the GitHub-reported PR author, forwarded updater branch and exact changed-path
+# allowlist; it does not rely on commit author/committer metadata because the two
+# updater workflows legitimately produce different commit identity pairs. The
+# gate still runs and reports a verified result instead of being skipped.
 # Dependabot pull requests keep the gate's existing proven maintenance exemption.
 on:
   pull_request:
@@ -38,11 +39,10 @@ jobs:
       - name: Checkout the pull request head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The gate compares the committed change set with the base branch and
-          # verifies the provenance of every commit in it, so the checkout keeps
-          # the full history instead of a shallow merge commit. File contents are
-          # not part of that evidence, so their blobs are filtered out of the
-          # clone instead of being downloaded for every commit.
+          # The gate compares the committed change set with the base branch, so
+          # the checkout keeps full history instead of a shallow merge commit.
+          # This path-only check does not need file contents; their blobs are
+          # filtered out instead of being downloaded for every commit.
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false

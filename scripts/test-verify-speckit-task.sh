@@ -50,8 +50,7 @@ human_commit() {
   git -C "$root" add -A
   git -C "$root" commit -m "$message" >/dev/null
 }
-# A commit shaped exactly like the commits the repository's scheduled workflows
-# push: authored by the GitHub Actions bot and committed by GitHub web-flow.
+# The documentation refresher commits directly with the Actions bot identity.
 AUTOMATION_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
 automation_commit() {
   local root="$1"
@@ -59,8 +58,22 @@ automation_commit() {
   git -C "$root" add -A
   GIT_AUTHOR_NAME="github-actions[bot]" \
   GIT_AUTHOR_EMAIL="$AUTOMATION_AUTHOR_EMAIL" \
-  GIT_COMMITTER_NAME="GitHub" \
-  GIT_COMMITTER_EMAIL="noreply@github.com" \
+  GIT_COMMITTER_NAME="github-actions[bot]" \
+  GIT_COMMITTER_EMAIL="$AUTOMATION_AUTHOR_EMAIL" \
+  git -C "$root" commit -m "$message" >/dev/null
+}
+
+# The Spec Kit updater uses create-pull-request: repository owner as commit
+# author and GitHub Actions bot as committer, matching the observed PR metadata.
+SPEC_KIT_AUTHOR_EMAIL="305640378+davidcollier77-code@users.noreply.github.com"
+spec_kit_update_commit() {
+  local root="$1"
+  local message="$2"
+  git -C "$root" add -A
+  GIT_AUTHOR_NAME="davidcollier77-code" \
+  GIT_AUTHOR_EMAIL="$SPEC_KIT_AUTHOR_EMAIL" \
+  GIT_COMMITTER_NAME="github-actions[bot]" \
+  GIT_COMMITTER_EMAIL="$AUTOMATION_AUTHOR_EMAIL" \
   git -C "$root" commit -m "$message" >/dev/null
 }
 expect_failure() {
@@ -365,7 +378,7 @@ printf '{"version":"1"}\n' > "$root/.specify/init-options.json"
 printf '{"version":"1"}\n' > "$root/.specify/integration.json"
 printf '{"manifest":"generic"}\n' > "$root/.specify/integrations/generic.manifest.json"
 printf '{"manifest":"speckit"}\n' > "$root/.specify/integrations/speckit.manifest.json"
-automation_commit "$root" "chore: update GitHub Spec Kit"
+spec_kit_update_commit "$root" "chore: update GitHub Spec Kit"
 expect_automation_success "Spec Kit updater manifests on its own branch are exempt" "spec-kit-update" "$root" \
   "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
 
@@ -460,51 +473,9 @@ write_docs_refresh_change "$root"
 automation_commit "$root" "docs: update upstream documentation snapshots"
 expect_failure "automation change on an unestablished branch" "$root" "$AUTOMATION_AUTHOR" "SPEC_KIT_PR_BRANCH=feature/docs-tweak"
 
-# Provenance: the author email must be the bot address on every commit.
-root="$TEST_ROOT/automation-human-authored"
-setup_repo "$root"
-git -C "$root" checkout -b auto/docs-refresh >/dev/null
-write_docs_refresh_change "$root"
-human_commit "$root" "docs: update upstream documentation snapshots"
-expect_failure "automation branch with a hand-authored commit" "$root" "$AUTOMATION_AUTHOR" "$DOCS_REFRESH_BRANCH"
-if ! grep -Fq "commit author is not the GitHub Actions bot" "$TEST_ROOT/output.log"; then
-  cat "$TEST_ROOT/output.log" >&2
-  fail "a hand-authored commit should be reported as the exemption blocker"
-fi
-echo "PASS: a hand-authored commit is reported as the exemption blocker"
-
-# Provenance: the committer must be GitHub web-flow, not a local identity.
-root="$TEST_ROOT/automation-wrong-committer"
-setup_repo "$root"
-git -C "$root" checkout -b auto/docs-refresh >/dev/null
-write_docs_refresh_change "$root"
-git -C "$root" add -A
-GIT_AUTHOR_NAME="github-actions[bot]" \
-GIT_AUTHOR_EMAIL="$AUTOMATION_AUTHOR_EMAIL" \
-GIT_COMMITTER_NAME="Spec Kit Test" \
-GIT_COMMITTER_EMAIL="spec-kit-test@example.invalid" \
-  git -C "$root" commit -m "docs: update upstream documentation snapshots" >/dev/null
-expect_failure "automation change with a non-GitHub committer" "$root" "$AUTOMATION_AUTHOR" "$DOCS_REFRESH_BRANCH"
-if ! grep -Fq "commit committer is not GitHub" "$TEST_ROOT/output.log"; then
-  cat "$TEST_ROOT/output.log" >&2
-  fail "a non-GitHub committer should be reported as the exemption blocker"
-fi
-echo "PASS: a non-GitHub committer is reported as the exemption blocker"
-
-# An incomplete provenance chain disqualifies the whole change set.
-root="$TEST_ROOT/automation-partial-provenance"
-setup_repo "$root"
-git -C "$root" checkout -b auto/docs-refresh >/dev/null
-write_docs_refresh_change "$root"
-automation_commit "$root" "docs: update upstream documentation snapshots"
-printf '# Another snapshot\n' > "$root/.docs/audio/_gsap_llms_txt.md"
-git -C "$root" add -A
-GIT_AUTHOR_NAME="github-actions[bot]" \
-GIT_AUTHOR_EMAIL="$AUTOMATION_AUTHOR_EMAIL" \
-GIT_COMMITTER_NAME="Spec Kit Test" \
-GIT_COMMITTER_EMAIL="spec-kit-test@example.invalid" \
-  git -C "$root" commit -m "docs: update snapshots locally" >/dev/null
-expect_failure "automation change with one locally committed commit" "$root" "$AUTOMATION_AUTHOR" "$DOCS_REFRESH_BRANCH"
+# The two positive fixtures above reproduce the different real commit identities
+# used by the updaters. Their exemption relies on GitHub's PR author, forwarded
+# updater branch and exact changed-path allowlist, not commit metadata.
 
 # An empty committed change set proves nothing and stays fail-closed.
 root="$TEST_ROOT/automation-empty-change-set"
@@ -599,14 +570,14 @@ fi
 if ! grep -Fq 'bash scripts/test-verify-speckit-task.sh' "$REPOSITORY_ROOT/$gate_workflow"; then
   fail "$gate_workflow does not run the gate's own regression suite"
 fi
-# Automation is exempted inside the gate, which needs the committed diff and
-# commit provenance. A job-level actor condition would skip the check instead of
-# reporting a verified exemption, so it must not reappear.
+# Automation exemptions are evaluated inside the gate using the GitHub-reported
+# PR author, forwarded updater branch and exact committed path scope. A job-level
+# actor condition would skip the check instead of reporting a verified result.
 if grep -Eq '^[[:space:]]*if:.*github-actions\[bot\]' "$REPOSITORY_ROOT/$gate_workflow"; then
   fail "$gate_workflow skips the check by actor instead of verifying the automation exemption"
 fi
-# Complete ancestry and commit provenance come from full history; blobs are not
-# evidence for either check, so the checkout filters them out.
+# Full history is needed for the base-to-head path comparison. File blobs are
+# not used by this path-only gate, so the checkout filters them out.
 if ! grep -Fq 'fetch-depth: 0' "$REPOSITORY_ROOT/$gate_workflow"; then
   fail "$gate_workflow must keep the full history for base-to-head commit verification"
 fi
