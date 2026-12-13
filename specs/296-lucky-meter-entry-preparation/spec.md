@@ -255,12 +255,14 @@ Measured on the production build at 390 × 844, from the Start press to the fini
 
 An earlier revision compiled the celebration's point, haze and sky-light programs during entry on a temporary 1x1 WebGL surface and then released it. The claim was that a driver or browser program cache would make the stage's own compile a cache hit. It was measured, and it is false.
 
-Measurement method: Chromium 156 in the repository's Playwright setup, production build, desktop chromium project, a capable profile. Every `compileShader`, `linkProgram` and `getProgramParameter(LINK_STATUS)` call was wrapped at context creation, attributed to its canvas (warm-up canvas, celebration stage, foreground stage or meter), and timed. Two runs used the same flow: entry → Start → celebration mount. Run A allowed the warm-up; run B made the 1x1 canvas return no WebGL context, so the warm-up reported skipped.
+Measurement method: the warm-up record says Chromium 156, production build, desktop chromium project and a capable profile. That version matches the older Playwright-pinned Chromium `156.0.8078.4` noted in `playwright.swiftshader.config.ts`, but the note is stale: the repository's current Playwright 1.65.2 launches Chrome for Testing 159.0.8154.6. The warm-up run did not record its Playwright release, browser path or date. Every `compileShader`, `linkProgram` and `getProgramParameter(LINK_STATUS)` call was wrapped at context creation, attributed to its canvas (warm-up canvas, celebration stage, foreground stage or meter), and timed. Two runs used the same flow: entry → Start → celebration mount. Run A allowed the warm-up; run B made the 1x1 canvas return no WebGL context, so the warm-up reported skipped.
 
 | Run | Warm-up shader calls (before Start) | Celebration shader calls at Start | Celebration compile time |
 | --- | --- | --- | --- |
 | A, warm-up enabled | 12 calls / 3 programs, 9 ms | **12 calls / 3 programs** (plus 4 foreground calls) | 1 ms |
 | B, warm-up skipped | 0 | **12 calls / 3 programs** (plus 4 foreground calls) | 2 ms |
+
+**Environment qualification.** The warm-up and the later first-draw probe are not a controlled comparison. The warm-up record says Chromium 156, and the current repository browser is Chrome for Testing 159.0.8154.6 (Playwright 1.65.2, browser revision 1255); the later probe used 159.0.8154.6. The warm-up also used the desktop project, while the later probe used `mobile-390` at 390 × 844 DPR 1. The 1 ms and 2 ms compile values are single-run figures from the older, uncertified environment and are not evidence of a speed difference. The removal decision rests on the program counts: the stage compiled the same 12 calls / 3 programs at Start with and without the warm-up, and the later 159 probe independently recorded the same far-surface count (6 compiles, 3 links and 3 statuses) at Start with no warm-up.
 
 The stage's own compile is unchanged: the same three programs are compiled and linked in its own context either way. A WebGL program is owned by the context that created it, and the released warm-up context cannot hand its programs to the stage. The warm-up therefore added a second surface, an extra context creation and a deliberate context loss during the entry, without removing the work it was meant to remove.
 
@@ -302,7 +304,7 @@ Four consecutive readings were measured, each in a fresh browser context: runs 1
 
 Program calls were constant: the far surface compiled 6 shaders, linked 3 programs and read 3 link statuses (12 calls); the near surface compiled 2 shaders, linked 1 program and read 1 status (4 calls). This corrects the earlier description of the near surface: `createCosmicEventEngine` creates it with `haze: false` and `skyLight: false`, so it compiles the point program only.
 
-The earlier single-run table recorded 5.6 ms far context, 9.3 ms far programs, 10.4 ms near context, 3.2 ms near programs and 28.5 ms total, but stated no viewport, DPR, browser build or renderer string. It is superseded by the table above. Its 1,489 ms and 3,503 ms first-draw values are **withdrawn**: they are not reproducible, and the probe that produced them cannot be reconstructed from the repository.
+The earlier single-run table recorded 5.6 ms far context, 9.3 ms far programs, 10.4 ms near context, 3.2 ms near programs and 28.5 ms total. Its heading said Chromium 156, but it stated no viewport, DPR, Playwright release, browser path or renderer string, and that version label is not verified. It is superseded by the table above. Its 1,489 ms and 3,503 ms first-draw values are **withdrawn**: they are not reproducible, and the probe that produced them cannot be reconstructed from the repository.
 
 ### Context-to-first-draw timeline (measured and corrected)
 

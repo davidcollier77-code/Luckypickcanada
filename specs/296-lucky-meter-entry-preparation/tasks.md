@@ -147,6 +147,7 @@ description: "Task list for the prepared Lucky Meter entry"
 - [x] T055 [US2] Report the labels the settled entry skipped, and make the complete-flow test require the Spark face not to be skipped instead of counting a skip as a real warm-up
 - [x] T056 [US2] Investigate sharing the meter's WebGL context so the celebration's programs compile once; four production-build runs measured 10.6–27.9 ms of celebration setup, of which a far-only share removes 4.9–11.8 ms, and the option is recorded as not implemented
 - [x] T057 [US2] Re-measure the context-to-first-draw interval with timestamped instrumentation and a CDP trace at documented conditions; remove the unsupported animation-timing explanation, record the 403–800 ms main-thread `Commit` blocks behind the long far draw, the authored first near particle behind the near draw, and the unverified visible-presentation item
+- [x] T058 [US2] Qualify the warm-up measurement's Chromium 156 record against the 159.0.8154.6 first-draw probe; compare only the identical program counts, not the old millisecond values, and state the desktop-versus-`mobile-390` environment difference
 
 ## Dependencies and execution order
 
