@@ -45,11 +45,31 @@ longer reports `goldCtaSheen`.
 
 | Check | Result |
 | --- | --- |
-| Focused Vitest `__tests__/gold-cta-sheen.test.js` | 4/4 passed |
+| Focused Vitest `__tests__/gold-cta-sheen.test.js` | 5/5 passed |
 | `tsc --noEmit` | passed |
 | Production build | passed |
-| Combined `.next` + `public` | 479,565,088 B = 457.35 MiB (limit 495 MiB) |
+| Combined `.next` + `public` | 430,769,837 B = 410.82 MiB (limit 495 MiB) |
 | Built stylesheet contains `gold-sheen__clip` | passed |
+| Reduced-motion browser check | `animation-name: none`, `opacity: 0`; 0 pixels > 8/255 (max 0) between 0 s and 4.2 s |
+| Normal-motion browser check | `animation-name: goldCtaSheenTransform`; the sheen moves (1,532 pixels > 8/255, max 23) |
+
+## Review repair (2026-12-13)
+
+Pullfrog and Amazon Q found two issues.
+
+1. **Reduced-motion gap — valid.** The new `.gold-sheen__clip::before` was
+   outside the existing reduced-motion selector list, so the 6 s sweep still
+   ran for visitors who ask for less motion. The block now sets
+   `animation: none !important; opacity: 0` on that layer, matching the shared
+   `::after`. A focused guard covers it.
+2. **Keyframe extractor — fragile, not failing.** With the current single-line
+   keyframe stops, the old `indexOf('\n}')` search did find the outer brace and
+   the tests passed. The extractor would truncate a multi-line block, so it now
+   counts nested braces. No production code changed for this item.
+
+The clean production build was required: the first incremental build kept the
+old CSS asset. After clearing `.next`, the built stylesheet contains the
+reduced-motion rule and the browser check above passes.
 
 ## Limits
 

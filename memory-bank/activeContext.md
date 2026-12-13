@@ -27,9 +27,9 @@ hover, press, glow or reduced-motion behaviour.
   the same 6 s ease-in-out cycle and the same 0–58 %, 58–88 %, 88–100 %
   holds. That path equals the old `background-position: 160% → -60%` at
   `background-size: 260%`.
-- Review repair in progress: the reduced-motion block also stops and hides
-  `.gold-sheen__clip::before`, and the focused test uses a depth-counting CSS
-  block helper instead of a flat closing-brace search.
+- The reduced-motion block also stops and hides `.gold-sheen__clip::before`,
+  and the focused test uses a depth-counting CSS block helper instead of a flat
+  closing-brace search.
 
 ## Verified
 
@@ -38,9 +38,11 @@ hover, press, glow or reduced-motion behaviour.
 - Final A/B pixel diff at 0, 3.48, 4.2, 5.28 and 6.0 s on Start and Home:
   0 pixels above 8/255, max 2/255. DPR 2 at 4.2 s: max 2/255. Hover and
   pressed at 4.2 s: 0 pixels above 8/255, max 1/255 when cropped to the button.
-- Focused Vitest and `tsc --noEmit` passed before the review repair. The
-  production build and combined size gate are recorded in
-  `specs/292-gold-cta-sheen/evidence.md`.
+- Focused Vitest 5/5 and `tsc --noEmit` pass after the review repair. The
+  clean production build is 430,769,837 B = 410.82 MiB (limit 495 MiB).
+- Reduced-motion browser check: `animation-name: none`, `opacity: 0`, and
+  0 pixels > 8/255 (max 0) between 0 s and 4.2 s. Normal motion still reports
+  `goldCtaSheenTransform` and moves (1,532 pixels > 8/255, max 23).
 
 ## Scope
 

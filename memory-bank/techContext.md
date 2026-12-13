@@ -24,6 +24,9 @@
 - Do not put the transform on the shared pseudo directly. Its 260 % layer needs a button-shaped
   clip; a `clip-path` on the wide layer follows its own pill ends, not the button's, and differs at
   the ends. The clipped span is the exact form.
+- The `prefers-reduced-motion: reduce` block sets `.gold-sheen__clip::before` to
+  `animation: none !important; opacity: 0`, matching the shared `::after`. The focused guard uses a
+  depth-counting CSS block helper so nested keyframe braces cannot truncate the check.
 
 ## Shared press feedback and button audio (Spec 287)
 

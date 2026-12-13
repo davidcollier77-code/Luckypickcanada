@@ -17,6 +17,10 @@
    percentages.
 7. Add `__tests__/gold-cta-sheen.test.js` to guard the CSS, the four controls
    and the retained shared rule.
+8. Under `prefers-reduced-motion: reduce`, stop and hide
+   `.gold-sheen__clip::before`, matching the shared `::after`.
+9. Use a depth-counting CSS block extractor in the guard so nested keyframe
+   braces cannot truncate the inspected block.
 
 ## Files
 

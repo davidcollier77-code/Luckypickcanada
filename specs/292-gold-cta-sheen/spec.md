@@ -41,4 +41,6 @@ palettes, CSP or Turnstile. No change to Tip Jar / Suggestion
    8/255, maximum delta ≤ 2, checked on the Start and Home controls.
 3. Hover and pressed states match the old sheen.
 4. The shared `::after` sheen remains for every other gold CTA.
-5. A focused test, TypeScript, the production build and the 495 MiB gate pass.
+5. Under `prefers-reduced-motion: reduce`, the clipped sheen is hidden and
+   does not animate; a focused test guards it.
+6. A focused test, TypeScript, the production build and the 495 MiB gate pass.

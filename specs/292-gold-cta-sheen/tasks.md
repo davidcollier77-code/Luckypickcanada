@@ -9,4 +9,8 @@
 - [x] T007 Run the focused Vitest, TypeScript and production build.
 - [x] T008 Pixel-diff old versus new at five phases, plus hover and pressed.
 - [x] T009 Record evidence and update the Memory Bank.
-- [ ] T010 Open the PR for owner review.
+- [x] T010 Open the PR for owner review.
+- [x] T011 Add the reduced-motion override and its focused guard.
+- [x] T012 Replace the flat keyframe extractor with a depth-counting helper.
+- [x] T013 Re-run focused Vitest, TypeScript and the production build.
+- [x] T014 Push the review repair and update the PR body.

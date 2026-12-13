@@ -567,6 +567,11 @@ body {
     opacity: 0;
   }
 
+  .gold-sheen__clip::before {
+    animation: none !important;
+    opacity: 0;
+  }
+
   .gold-3d-btn .gold-shimmer {
     animation: none !important;
     opacity: 0;
