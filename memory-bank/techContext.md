@@ -28,25 +28,19 @@
   `animation: none !important; opacity: 0`, matching the shared `::after`. The focused guard uses a
   depth-counting CSS block helper so nested keyframe braces cannot truncate the check.
 
-## Lucky Meter shader diagnostics (Spec 293)
+## Lucky Meter shader diagnostics (Spec 293, reverted)
 
+- Spec 293 implemented a production-only gate that wrapped `getShaderInfoLog` and
+  `getProgramInfoLog` on the shared stage's WebGL context. It was measured and **reverted on
+  2026-12-13**; it is not in the current tree, and PR #2164 was closed unmerged. The evidence is in
+  `specs/293-lucky-meter-shader-diagnostics/evidence.md`. Do not describe the gate as current
+  architecture.
 - Three.js 0.187 `WebGLProgram.onFirstUse` reads `getProgramInfoLog`, both `getShaderInfoLog`
   values and only then `getProgramParameter(LINK_STATUS)`. `getShaderErrors` reads
   `COMPILE_STATUS` and then `getShaderInfoLog`. A successful build therefore pays for information
   logs that are empty.
-- `app/lib/graphics/stage.js` exports `gateSuccessfulShaderDiagnostics(context)`. It wraps
-  `getShaderInfoLog` and `getProgramInfoLog` so the matching status is read first: a strict `true`
-  returns `''`, every other value calls the native log method. The production stage installs it
-  once after renderer creation when `process.env.NODE_ENV === 'production'`; development keeps the
-  native, unconditional reads.
-- `renderer.debug.checkShaderErrors` is deliberately not changed. Link and compile status checks,
-  the diagnostics object, the console error and `debug.onShaderError` all still run, so a real
-  failure keeps its driver log. Installation fails open if the context cannot be wrapped.
-- Production probe after the change: 0 native shader-log and 0 program-log calls, with 48
-  shader-status and 96 program-status calls on the Lucky Meter scene. The gate is installed on the
-  stage's WebGL context and does not affect other canvases.
-- The program-log call blocks until the driver has a result. The gate moves that wait to a
-  `LINK_STATUS` query; it does not remove it. A same-build paired probe measured a desktop median
+- The program-log call blocks until the driver has a result. The reverted gate moved that wait to a
+  `LINK_STATUS` query; it did not remove it. A same-build paired probe measured a desktop median
   diagnostic total of 523 ms before and 511 ms after (~12 ms, within noise), and a mobile total of
   7,021 ms before and 7,067 ms after. Never describe the 0.44–0.56 s log-call duration as saved
   time.

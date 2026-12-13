@@ -9,11 +9,7 @@ import {
 } from '../app/lib/graphics/effects.js';
 import { loadGLTF } from '../app/lib/graphics/assets.js';
 import { disposeSceneResources } from '../app/lib/graphics/resources.js';
-import {
-  createThreeStage,
-  gateSuccessfulShaderDiagnostics,
-  resolveStageBudget,
-} from '../app/lib/graphics/stage.js';
+import { createThreeStage, resolveStageBudget } from '../app/lib/graphics/stage.js';
 
 // A loader that accepts the request and never calls back, so the stall handling
 // can be exercised without a network.
@@ -125,68 +121,6 @@ describe('stalled model requests', () => {
   });
 });
 
-describe('gateSuccessfulShaderDiagnostics', () => {
-  function createContext({ compile = true, link = true, shaderLog = '', programLog = '' } = {}) {
-    const state = { shaderLogCalls: 0, programLogCalls: 0 };
-    const context = {
-      COMPILE_STATUS: 0x8b81,
-      LINK_STATUS: 0x8b82,
-      getShaderParameter: vi.fn(() => compile),
-      getProgramParameter: vi.fn(() => link),
-      getShaderInfoLog: vi.fn(() => {
-        state.shaderLogCalls += 1;
-        return shaderLog;
-      }),
-      getProgramInfoLog: vi.fn(() => {
-        state.programLogCalls += 1;
-        return programLog;
-      }),
-    };
-    return { context, state, shader: { kind: 'shader' }, program: { kind: 'program' } };
-  }
-
-  it('skips the driver log read after a successful compile and link', () => {
-    const { context, state, shader, program } = createContext();
-
-    expect(gateSuccessfulShaderDiagnostics(context)).toBe(true);
-    expect(context.getShaderInfoLog(shader)).toBe('');
-    expect(context.getProgramInfoLog(program)).toBe('');
-    expect(state.shaderLogCalls).toBe(0);
-    expect(state.programLogCalls).toBe(0);
-  });
-
-  it('returns the real log when compilation or linking fails', () => {
-    const compile = createContext({ compile: false, shaderLog: 'ERROR: 0:12: bad token' });
-    expect(gateSuccessfulShaderDiagnostics(compile.context)).toBe(true);
-    expect(compile.context.getShaderInfoLog(compile.shader)).toBe('ERROR: 0:12: bad token');
-    expect(compile.state.shaderLogCalls).toBe(1);
-
-    const link = createContext({ link: false, programLog: 'ERROR: link failed' });
-    expect(gateSuccessfulShaderDiagnostics(link.context)).toBe(true);
-    expect(link.context.getProgramInfoLog(link.program)).toBe('ERROR: link failed');
-    expect(link.state.programLogCalls).toBe(1);
-  });
-
-  it('reads the log for any status that is not a strict success', () => {
-    const { context, state, shader } = createContext({ compile: 'unknown', shaderLog: 'warning' });
-
-    expect(gateSuccessfulShaderDiagnostics(context)).toBe(true);
-    expect(context.getShaderInfoLog(shader)).toBe('warning');
-    expect(state.shaderLogCalls).toBe(1);
-  });
-
-  it('fails open when the context cannot be wrapped', () => {
-    expect(gateSuccessfulShaderDiagnostics()).toBe(false);
-    expect(gateSuccessfulShaderDiagnostics({})).toBe(false);
-    expect(
-      gateSuccessfulShaderDiagnostics({ ...createContext().context, getShaderInfoLog: undefined }),
-    ).toBe(false);
-    expect(
-      gateSuccessfulShaderDiagnostics({ ...createContext().context, getProgramInfoLog: undefined }),
-    ).toBe(false);
-  });
-});
-
 describe('disposeSceneResources', () => {
   it('disposes geometry, shared materials and their textures exactly once', () => {
     const texture = { isTexture: true, dispose: vi.fn() };
@@ -276,13 +210,6 @@ describe('architecture guards', () => {
     expect(smaa).toBeGreaterThan(-1);
     expect(output).toBeGreaterThan(-1);
     expect(smaa).toBeLessThan(output);
-  });
-
-  it('skips only successful shader log reads in production and keeps error checks on', () => {
-    expect(stageSource).toContain("process.env.NODE_ENV === 'production'");
-    expect(stageSource).toContain('gateSuccessfulShaderDiagnostics(renderer.getContext())');
-    // Three.js must keep its own compile/link status checks and error path.
-    expect(stageSource).not.toMatch(/checkShaderErrors\s*=/);
   });
 
   it('exposes the bloom pass and the clock reset that a restored context needs', () => {

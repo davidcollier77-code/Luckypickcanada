@@ -8,7 +8,10 @@
 
 **Build**: production Next.js build (`corepack pnpm build`), served with `PORT=3010 corepack pnpm start`.
 
-## What changed
+**Status**: **REVERTED**. The gate and its tests were removed on 2026-12-13 and PR #2164 was
+closed unmerged. The measurements below are retained unchanged as the evidence for that decision.
+
+## What was tested (reverted)
 
 - `app/lib/graphics/stage.js`:
   - new `gateSuccessfulShaderDiagnostics(context)`, installed once after the shared renderer is
@@ -263,5 +266,10 @@ about 12 ms, the mobile median is slightly worse, and both are within noise.
 
 SC-001 is failed because tablet TBT rose. SC-002 is not verified because the mobile scene never
 reached `meter-ready`; the watchdog fallback kept Start reachable. SC-003, SC-004, SC-005 and SC-006
-pass. SC-007 is not verified because timing moved. The PR stays open for owner review; no further
-performance change is included.
+pass. SC-007 is not verified because timing moved.
+
+**Decision:** the gate was reverted and PR #2164 was closed unmerged. The paired probe found no net
+saving: the desktop median diagnostic total moved from 523 ms to 511 ms (~12 ms, within noise), the
+mobile median moved from 7,021 ms to 7,067 ms, and the tablet Lighthouse TBT median rose by 69 ms.
+The implementation and its tests are no longer in the tree. This evidence is retained for the
+record and for the separate parallel-compilation experiment (Spec 294).

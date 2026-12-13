@@ -4,10 +4,11 @@ This file records durable project milestones and decisions, not a chronological 
 
 ## 2026-12-13 — Lucky Meter shader diagnostics (Spec 293)
 
-- The shared Three.js stage now skips successful shader and program information-log reads in
-  production. It asks `COMPILE_STATUS` and `LINK_STATUS` first and reads the driver log only when
-  the status is not a strict `true`. Development keeps every read, and Three.js's own error path,
-  diagnostics object and `onShaderError` hook stay enabled.
+- The shared Three.js stage was changed to skip successful shader and program information-log
+  reads in production. It asked `COMPILE_STATUS` and `LINK_STATUS` first and read the driver log
+  only when the status was not a strict `true`. The change was **reverted on 2026-12-13** after the
+  paired probe found no net saving; PR #2164 was closed unmerged. The bullets below are the
+  measurement record.
 - A production probe counted 0 native shader-log and 0 program-log calls, with the status checks
   still running. A deliberately broken shader returned its real driver message. Focused Vitest is
   27/27, TypeScript passes and a clean build is 411.42 MiB.
@@ -30,6 +31,10 @@ This file records durable project milestones and decisions, not a chronological 
   mobile diagnostic calls across startup and the first render; not split by phase), splitting the
   synchronous scene build, per-frame render cost, then startup JS. `createLuckyMeterScene` remains
   the highest-value area.
+- Decision: the gate was reverted and PR #2164 was closed unmerged. The tablet TBT median rose by
+  69 ms and the net saving was within noise. Spec 293's evidence is retained; no production code
+  from the task remains. The parallel shader-compilation experiment is planned separately as
+  Spec 294.
 
 ## 2026-12-12 — Lucky Meter gold CTA sheen (Spec 292)
 

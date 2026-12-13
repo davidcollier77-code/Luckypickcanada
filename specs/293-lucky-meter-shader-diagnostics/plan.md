@@ -5,6 +5,10 @@
 
 **Input**: Feature specification from `/specs/293-lucky-meter-shader-diagnostics/spec.md`
 
+**Outcome**: Reverted on 2026-12-13. The paired probe found no net saving (desktop 523 → 511 ms,
+mobile 7,021 → 7,067 ms) and the tablet Lighthouse TBT median rose by 69 ms. The gate and its tests
+are no longer in the tree; PR #2164 was closed unmerged. This plan is retained as the record.
+
 ## Summary
 
 Three.js r187 reads the program log, both shader logs and then the link status in
@@ -146,9 +150,9 @@ specs/293-lucky-meter-shader-diagnostics/
 ### Source
 
 ```text
-app/lib/graphics/stage.js                          # production-only diagnostic gate
-__tests__/graphics-three-toolkit.test.js           # success, failure and fallback guards
-__tests__/graphics-stage-diagnostics-mode.test.js  # stage creation in development and production
+app/lib/graphics/stage.js                          # reverted to the base; no gate remains
+__tests__/graphics-three-toolkit.test.js           # reverted to the base
+__tests__/graphics-stage-diagnostics-mode.test.js  # removed with the gate
 ```
 
 ## Complexity Tracking

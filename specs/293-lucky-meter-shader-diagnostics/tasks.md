@@ -9,6 +9,8 @@ description: "Task list for Lucky Meter shader diagnostic cost"
 **Prerequisites**: plan.md (required), spec.md (required)
 
 **Organization**: One isolated optimization. The phases record traceability, not separate delivery.
+**Status**: Reverted on 2026-12-13. The checked implementation tasks record work that was performed;
+the gate and its tests are no longer in the tree. The measurements remain in `evidence.md`.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -102,6 +104,10 @@ was measured later and did not improve; see the acceptance outcomes in `spec.md`
 - [x] T027 Update the PR reporting, the file list and the Memory Bank with the corrected facts
 - [x] T028 Rank the next performance opportunities from the current trace evidence; do not
   implement any of them
+- [x] T029 Revert the gate and its tests after the paired probe found no net saving and the tablet
+  TBT median did not improve
+- [x] T030 Close PR #2164 unmerged, retain the evidence and hand off the parallel shader
+  compilation experiment as a separate task (Spec 294)
 
 ## Dependencies & Execution Order
 

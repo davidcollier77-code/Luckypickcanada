@@ -171,56 +171,6 @@ function measureCanvas(canvas, cap) {
 }
 
 /**
- * Production-only gate for shader diagnostics.
- *
- * Three.js reads the program log and both shader logs before it checks the
- * link status. On a successful build those logs are empty, but a software or
- * low-power driver can block for a long time to produce them. This gate asks
- * the status first: a successful compile or link returns an empty log without
- * a driver read, and a failed one still returns the real message. Three.js's
- * own shader-error checks, console report and `onShaderError` hook stay
- * enabled; only the empty successful-path reads are skipped. Development does
- * not install the gate, so it keeps every read.
- *
- * @param {WebGLRenderingContext|WebGL2RenderingContext} context
- * @returns {boolean} true when the gate was installed
- */
-export function gateSuccessfulShaderDiagnostics(context) {
-  if (
-    !context ||
-    typeof context.getShaderInfoLog !== 'function' ||
-    typeof context.getProgramInfoLog !== 'function' ||
-    typeof context.getShaderParameter !== 'function' ||
-    typeof context.getProgramParameter !== 'function'
-  ) {
-    return false;
-  }
-
-  const compileStatus = context.COMPILE_STATUS;
-  const linkStatus = context.LINK_STATUS;
-  if (typeof compileStatus !== 'number' || typeof linkStatus !== 'number') return false;
-
-  const getShaderParameter = context.getShaderParameter.bind(context);
-  const getProgramParameter = context.getProgramParameter.bind(context);
-  const getShaderInfoLog = context.getShaderInfoLog.bind(context);
-  const getProgramInfoLog = context.getProgramInfoLog.bind(context);
-
-  try {
-    context.getShaderInfoLog = function gatedShaderInfoLog(shader) {
-      return getShaderParameter(shader, compileStatus) === true ? '' : getShaderInfoLog(shader);
-    };
-    context.getProgramInfoLog = function gatedProgramInfoLog(program) {
-      return getProgramParameter(program, linkStatus) === true ? '' : getProgramInfoLog(program);
-    };
-  } catch {
-    // A restricted context keeps Three.js's own diagnostics.
-    return false;
-  }
-
-  return true;
-}
-
-/**
  * Creates a renderer, scene and perspective camera on a caller-owned canvas.
  *
  * The result is intentionally small: the caller owns the scene content, and a
@@ -330,18 +280,6 @@ export async function createThreeStage({
       // Nothing further to release.
     }
     return null;
-  }
-
-  // Production skips the empty diagnostic reads that a successful shader and
-  // program do not need. A failed compile or link still returns its real log,
-  // and development keeps every read. Failure diagnostics are unchanged;
-  // success-path driver warnings are no longer read in production.
-  if (process.env.NODE_ENV === 'production') {
-    try {
-      gateSuccessfulShaderDiagnostics(renderer.getContext());
-    } catch {
-      // Diagnostics are an optimisation; creating the stage never depends on them.
-    }
   }
 
   const size = measureCanvas(canvas, pixelRatioCap);

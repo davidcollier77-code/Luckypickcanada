@@ -37,3 +37,6 @@
 - The later paired probe showed the log-call duration is driver wait, not net saving. The
   replacement status call takes about the same time; the net desktop difference is ~12 ms.
 - No physical phone, tablet or hardware GPU is available in this environment.
+- The feature was reverted on 2026-12-13. The unchecked success-criteria item remains accurate:
+  SC-001 failed on tablet, and SC-002 and SC-007 were not verified. PR #2164 was closed unmerged;
+  the evidence is retained.

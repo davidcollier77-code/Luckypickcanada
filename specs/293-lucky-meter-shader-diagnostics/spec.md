@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-13
 
-**Status**: Implemented — acceptance criteria not met on all profiles; pending owner review
+**Status**: Reverted — acceptance criteria not met on all profiles; PR #2164 closed unmerged
 
 **Input**: Owner direction: reduce the main-thread blocking caused by synchronous shader
 information-log retrieval on the Lucky Meter, without changing shader compilation, error detection,
@@ -170,6 +170,11 @@ review the diff for any renderer, scene or asset change.
 
 ## Acceptance Outcomes (2026-12-13)
 
+**Decision (2026-12-13):** the gate was reverted and PR #2164 was closed unmerged. The paired probe
+found no net saving, and the tablet Lighthouse TBT median rose by 69 ms. The gate and its tests are
+no longer in the tree; this specification and its evidence are retained as the record. The next
+experiment, parallel shader compilation, is planned separately as Spec 294.
+
 The measured outcome, after the paired probes and the executable development test, is:
 
 | Criterion | Status | Evidence |
@@ -181,6 +186,7 @@ The measured outcome, after the paired probes and the executable development tes
 | SC-005 | **PASSED, with limitation** | Layout and composition match at three viewports. Comparison is not pixel-exact because the 3D scene animates and places dust randomly. |
 | SC-006 | **PASSED** | Production output is 431,408,735 B = 411.42 MiB, below 495 MiB. |
 | SC-007 | **NOT VERIFIED** | No console, visual, fallback or audio change was observed. A timing change was observed (mobile `meter-started` +299.5 ms in the Lighthouse median), so unchanged timing is not established. |
+| Decision | **REVERTED** | No net saving in the paired probe; tablet TBT median rose 69 ms. PR #2164 closed unmerged; evidence retained. |
 
 ## Out of Scope
 
