@@ -91,10 +91,24 @@ and the renderer string on each test device.
 
 ## Phase 1 — Experiment design
 
-### Switch
+### Switch and measurement entry point
 
-Add one development-only opt-in, for example `?parallelCompile=1` or a Workbench control. The switch
-must be removed before any production adoption. It must not be read in a normal visitor path.
+Add one build-time flag, for example `PARALLEL_COMPILE_EXPERIMENT=1`, that is unset in every normal
+production build. A normal build therefore never reads the switch. The comparison build sets the
+flag once and serves the existing visitor route; the flag selects the code path at build time, not
+at request time.
+
+In the comparison build, one query parameter selects the path for the whole run:
+`?parallelCompile=off` (baseline), `?parallelCompile=await` (variant A) or
+`?parallelCompile=defer` (variant B). `off` is the default when the flag is set and the parameter is
+absent. A normal production build ignores the parameter.
+
+Record the path that ran in `data-parallel-compile="off|await|defer"` beside the existing
+`data-meter-renderer` attribute, and log the same value once with the marker
+`parallel-compile:path`. The switch, the parameter, the attribute and the log line must be removed
+before any production adoption.
+
+Compare baseline, A and B from the same build, so the build content is identical between runs.
 
 ### Two variants
 
@@ -105,22 +119,33 @@ The scene currently builds its objects, calls `surface.start()`, marks `meter-st
 `renderer.compileAsync(scene, camera)` and await it with a bound before `surface.start()`. The CSS
 meter stays visible. This is the simplest code, but it delays `meter-started` and `meter-ready`.
 
-**B — defer the first 3D frame.** Start the shared loop, but make the stage skip its 3D render until
-the compile promise settles or the bound expires. The CSS composition and leaves can animate while
-the driver compiles; `meter-started` is still marked at the current point. This is the preferred
-variant if it keeps the arrival experience.
+**B — defer the first 3D frame.** Start the shared loop, but gate the stage's `draw()` so no 3D
+frame is rendered until the compile promise settles or the bound expires. The gate must skip the
+draw itself, not only the render call: the meter calls `noteProducedFrame()` from `onFrame`, and the
+surface calls `onFrame` before it renders. A skipped draw must not reach that notification, or
+`meter-ready` fires with an empty canvas. When the gate opens, schedule one draw; in reduced motion
+that draw is the only one, so the gate must request it explicitly. The CSS composition and leaves
+can animate while the driver compiles; `meter-started` is still marked at the current point. This
+is the preferred variant if it keeps the arrival experience.
 
 Implement both behind the switch in the spike, or implement B first and keep A as a comparison if
 the trace shows a meaningful difference. Do not ship either.
 
 ### Bound and fallback
 
-- Use a fixed bound in the same order as the existing 3 s readiness watchdog. Choose the exact value
-  from the trace, not from a guess.
-- On timeout, rejection, missing extension, context loss or disposal: stop waiting and run the
-  current first-render path.
+- Use a fixed bound shorter than the existing 3 s `READY_WATCHDOG_MS`, with time left for the
+  two-frame readiness handoff. Choose the exact value from the trace, not from a guess.
+- Start `armReadyWatchdog()` only when the first eligible draw is requested, not while the compile
+  gate is still closed. Then a compile bound near 3 s cannot stop the surface before the first frame
+  and record a fallback as an experiment failure. Verify that a timeout on a usable surface still
+  allows the first frame and its readiness handoff.
+- On timeout, rejection, or a missing extension on a live surface: open the gate and run the current
+  first-render path.
+- On context loss: cancel the wait and open no draw. Leave resumption to the stage's existing
+  restoration handler and the meter's `onContextRestored` path.
+- On disposal: cancel the wait, clear every timer and promise continuation, and release resources.
+  A pending promise must not draw, mark ready or touch a disposed renderer.
 - Keep the CSS fallback and the Start gate available during the wait.
-- Cancel pending timers and promises on dispose; never draw into a lost context.
 
 ### Diagnostics
 
@@ -131,10 +156,14 @@ the trace shows a meaningful difference. Do not ship either.
 
 ## Phase 2 — Verification
 
-1. **Static probe**: record `getExtension('KHR_parallel_shader_compile')` on desktop Chrome, Android
-   Chrome and any available tablet or iOS browser. Mark unsupported targets.
-2. **Controlled browser probe**: on a supporting device, run the production build with the switch
-   off and on. Use a fresh profile per run and at least three runs per variant.
+1. **Static probe**: record the fields in the target matrix in [evidence.md](./evidence.md) for the
+   two required targets first: desktop Chrome on hardware, and one real Android Chrome or iOS
+   Safari browser on a phone or tablet. Add supplemental samples only after that. Mark every target
+   as eligible, unsupported or WebGL 2 unavailable.
+2. **Controlled browser probe**: on an eligible target, run the flagged comparison build with
+   `?parallelCompile=off`, `?parallelCompile=await` and `?parallelCompile=defer`. Use a fresh
+   profile per run, at least three runs per variant, and record the `data-parallel-compile` value
+   and the `parallel-compile:path` line for each run.
 3. **Measure**: longest main-thread task, TBT, `meter-surface`, `meter-started`, `meter-ready`,
    Start visibility, console output, `data-meter-renderer`, and the time inside `compileAsync`.
 4. **Diagnostics**: a deliberately broken shader on each variant; confirm the real log.
@@ -147,9 +176,11 @@ the trace shows a meaningful difference. Do not ship either.
 
 ## Phase 3 — Decision
 
-Adopt only if SC-001 to SC-007 pass on a supporting device. If the extension is unavailable on every
-target, close the experiment as not applicable. If blocking falls but readiness is later than the
-bound, report the trade-off and ask the owner; do not adopt it silently.
+Adopt only if SC-001 to SC-007 pass on an eligible target. Close the experiment as not applicable
+only after both required targets in the matrix are recorded and neither is eligible. If blocking
+falls but readiness is later than the bound, report the trade-off and ask the owner; do not adopt it
+silently. A pass is technical eligibility; owner direction is still required before the experiment
+starts.
 
 Adoption is a new task: remove the experiment switch, add the production path, run the full
 verification and open a new PR. This plan does not include that work.

@@ -77,17 +77,37 @@ extension list were still available. The extension was absent in both launch mod
 - Therefore SC-001 is not met, T003 and T004 are not complete, and the device-support gate stays
   open. This probe cannot close the experiment as not applicable.
 
+## Target matrix
+
+One matrix governs the probe, the checklist and both gate decisions.
+
+| Target | Status | Evidence to record |
+| --- | --- | --- |
+| Desktop Chrome on real hardware | Required | Browser version, OS, GPU and renderer, the WebGL 2 extension list and the extension result |
+| One real mobile or tablet browser (Android Chrome or iOS Safari) | Required | The same fields |
+| Other desktop browsers, extra tablets or phones, other mobile browsers, emulators | Supplemental | The same fields when available; never decides the gate alone |
+
+No specific device model is required. Emulation profiles are supplemental, because every emulation
+run in this VM used the software renderer.
+
 ## Gate status
 
-**OPEN.** The experiment must not start until a real desktop browser and at least one real mobile
-or tablet browser are recorded, and at least one of them reports the extension. See
-[checklists/requirements.md](./checklists/requirements.md).
+**OPEN.** A target is eligible only when its WebGL 2 context reports
+`KHR_parallel_shader_compile`. Three.js 0.187 creates only a WebGL 2 context, so a WebGL 1 result
+is supplemental and cannot make a device eligible.
+
+- The gate passes when both required targets are recorded and at least one of them is eligible.
+- The owner may close the experiment as not applicable only after both required targets are
+  recorded and neither is eligible.
+- A pass is technical eligibility only. The owner's separate direction is required before the
+  experiment or its measurement starts.
+
+See [checklists/requirements.md](./checklists/requirements.md) for the gate checks.
 
 ## Device-neutral hardware check
 
-Run this on any available desktop browser and on any available phone or tablet browser. No specific
-model is required. The check is read-only: it creates a throwaway canvas and does not change the
-application or the experiment.
+Run this on every required target in the matrix above. No specific model is required. The check is
+read-only: it creates a throwaway canvas and does not change the application or the experiment.
 
 1. Open any page in the target browser and open the developer console.
 2. Paste the script below and run it.
@@ -99,14 +119,20 @@ application or the experiment.
     const gl = document.createElement('canvas').getContext(kind);
     if (!gl) return { available: false };
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
+    const supportedExtensions = gl.getSupportedExtensions() || [];
     return {
       available: true,
       khr: Boolean(gl.getExtension('KHR_parallel_shader_compile')),
-      extensionCount: (gl.getSupportedExtensions() || []).length,
+      supportedExtensions,
+      extensionCount: supportedExtensions.length,
       renderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
     };
   };
-  const result = { browser: navigator.userAgent, webgl1: read('webgl'), webgl2: read('webgl2') };
+  const result = {
+    browser: navigator.userAgent,
+    webgl2: read('webgl2'),
+    webgl1: read('webgl'),
+  };
   console.log(JSON.stringify(result, null, 2));
   return result;
 })();
@@ -114,9 +140,11 @@ application or the experiment.
 
 | Result | Meaning |
 | --- | --- |
-| `khr: true` in either context | That device supports the extension. Record it and continue to the experiment gate. |
-| `khr: false` in both contexts | That device does not support the extension. Record it as unsupported. |
+| `webgl2.khr: true` | The target is eligible. Record it with the extension list and renderer. |
+| `webgl2.available: true`, `webgl2.khr: false` | The target is unsupported, even when `webgl1.khr` is true. |
+| `webgl2.available: false` | The meter cannot create its renderer. Record the target as unavailable. |
+| `webgl1.*` | Supplemental evidence only; it never makes a target eligible. |
 
-The gate passes only when the record contains at least one supporting target after the desktop and
-mobile or tablet checks. A pass is permission to run the experiment, not a production decision.
-Extension presence alone does not measure the compile wait.
+Record one JSON block per target, with the browser name and version and the operating system. The
+gate rules are above. Extension presence alone does not measure the compile wait, and a pass does
+not authorize the experiment.

@@ -29,24 +29,30 @@
 - [x] The failure-diagnostics requirement is explicit
 - [x] The decision and kill criteria are stated
 - [x] Adoption is separate from the experiment
-- [ ] Device support is confirmed on at least one target browser or device — **OPEN**; only
+- [ ] Device support is confirmed on at least one required target — **OPEN**; only
   software-rendered results exist (see [evidence.md](../evidence.md))
 - [ ] The compile bound is chosen from a trace
 
 ## Device-support gate
 
-**Status: OPEN (2026-12-13).** No target browser or device is confirmed to expose
-`KHR_parallel_shader_compile`.
+**Status: OPEN (2026-12-13).** No required target is confirmed to expose
+`KHR_parallel_shader_compile` on WebGL 2.
 
-- [ ] Desktop Chrome on hardware is recorded.
-- [ ] A real mobile or tablet browser is recorded.
-- [ ] At least one target reports the extension.
+The required and supplemental targets are defined once in
+[evidence.md](../evidence.md#target-matrix). Eligibility needs `webgl2.khr: true`: Three.js 0.187
+creates only a WebGL 2 context, so a WebGL 1 result is supplemental.
+
+- [ ] Desktop Chrome on hardware is recorded, with the WebGL 2 extension list and renderer.
+- [ ] One real Android Chrome or iOS Safari browser on a phone or tablet is recorded, with the same
+  fields.
+- [ ] At least one required target reports the extension on WebGL 2.
 - [ ] Every result is recorded in [evidence.md](../evidence.md).
 
-The 2026-12-13 probe covered five configurations in this VM. All used SwiftShader and found no
-support. That is not a hardware result. See [evidence.md](../evidence.md) for the runs, limits and
-the device-neutral hardware check. Do not start Phase 2 before this gate passes. The owner may
-close the experiment as not applicable only after every target is recorded as unsupported.
+The 2026-12-13 probe covered five software-rendered configurations in this VM and found no support.
+That is not a hardware result. See [evidence.md](../evidence.md) for the runs, limits and the
+device-neutral hardware check. Do not start Phase 2 before this gate passes. The owner may close the
+experiment as not applicable only after both required targets are recorded and neither is eligible.
+A pass is technical eligibility; owner direction is still required before the experiment starts.
 
 ## Notes
 

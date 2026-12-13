@@ -20,8 +20,10 @@ the log moved the wait to the status query and saved nothing measurable:
 - mobile median diagnostic total: 7,021 ms before, 7,067 ms after;
 - tablet Lighthouse TBT median: 23,022 ms before, 23,091 ms after.
 
-The gate was reverted and PR #2164 was closed unmerged. The evidence remains in
-`specs/293-lucky-meter-shader-diagnostics/evidence.md` on the closed PR branch.
+The gate was reverted and PR #2164 was closed unmerged. The evidence remains at
+`specs/293-lucky-meter-shader-diagnostics/evidence.md` in commit
+`067d11002839a363e16302c7083ea0134ebb697e` on the closed PR branch; that path is not on `main`, so
+the measured values are repeated here.
 
 Three.js 0.187 already has `renderer.compileAsync(scene, camera)`. It calls `compile()`, then polls
 each program's `isReady()` every 10 ms. `isReady()` uses `KHR_parallel_shader_compile` and
@@ -135,8 +137,8 @@ off at the same readiness point; review the diff for renderer and scene changes.
 
 ### Functional Requirements
 
-- **FR-001**: The stage MUST detect `KHR_parallel_shader_compile` and expose that result to the
-  scene without creating a second renderer or capability layer.
+- **FR-001**: The stage MUST detect `KHR_parallel_shader_compile` on the WebGL 2 context and
+  expose that result to the scene without creating a second renderer or capability layer.
 - **FR-002**: The experiment MUST be off by default and opt-in through a development-only switch.
   It MUST NOT change production behaviour before owner approval.
 - **FR-003**: On a supporting context with the experiment enabled, the scene MUST use the existing
@@ -167,8 +169,11 @@ off at the same readiness point; review the diff for renderer and scene changes.
 
 ## Success Criteria *(mandatory)*
 
-- **SC-001**: Extension support is recorded for desktop Chrome and at least one target mobile or
-  tablet browser. If no target supports it, the experiment is closed as not applicable.
+- **SC-001**: Extension support is recorded for both required targets in the matrix in
+  [evidence.md](./evidence.md): desktop Chrome on hardware, and one real Android Chrome or iOS
+  Safari browser on a phone or tablet. A target is eligible only when its WebGL 2 context reports
+  the extension. If both required targets are recorded and neither is eligible, the experiment is
+  closed as not applicable.
 - **SC-002**: On a supporting device, the median longest main-thread task and Total Blocking Time
   are lower than the baseline in at least three runs per variant with the same machine, flags and
   profiles.
@@ -185,6 +190,10 @@ off at the same readiness point; review the diff for renderer and scene changes.
 
 ## Assumptions
 
+- The required and supplemental targets are defined once in [evidence.md](./evidence.md); a
+  supplemental sample never satisfies or closes the gate.
+- A passing hardware probe is technical eligibility. Owner direction is still required before the
+  experiment starts.
 - The scene's materials are all present before `surface.start()`; the experiment can compile the
   complete scene once.
 - The existing CSS meter is a complete, usable arrival while the 3D scene waits.
