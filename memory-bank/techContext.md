@@ -410,15 +410,16 @@
 
 ## Complete Lucky Meter entry (Spec 296 extension)
 
-- The entry prepares the whole reading. The `lucky-meter` descriptor declares five chunks:
-  `three`, `celebrationStage`, `celebrationWarm`, `skyWriting` and `sparkFont`. The stage wrapper is
-  a separate 1.9 KB chunk from the shared engine, so warming the engine alone did not warm it.
+- The entry prepares the whole reading. The `lucky-meter` descriptor declares four chunks:
+  `three`, `celebrationStage`, `skyWriting` and `sparkFont`. The stage wrapper is a separate 1.9 KB
+  chunk from the shared engine, so warming the engine alone did not warm it.
 - A chunk module may export `prepareForExperience()`. `prepareModuleResource` awaits it and treats a
   `{skipped:true, reason}` result as skipped, so the hub never reports ready before the extra work.
-- `warmCosmicEventPrograms()` in `components/cosmic-event-engine.js` creates the engine's own point,
-  haze and sky-light programs on a temporary 1x1 canvas, then disposes the surface and calls
-  `WEBGL_lose_context`. All three event paths share those programs. It is skipped on a constrained
-  tier, Save-Data, a no-prefetch plan, reduced motion and without WebGL.
+- The celebration's shader programs are **not** warmed. A temporary 1x1 surface was measured to leave
+  the stage's own compile unchanged: 12 shader calls and three program links at Start with and
+  without it, because a program belongs to the context that created it. The warm-up and its resource
+  were removed; the compile is a documented Start cost. The entry transition reports the labels it
+  skipped, so a test can tell a real warm-up from a skipped one, since both count as settled.
 - `warmSparkFont()` resolves the generated family from `--font-playfair` (the literal "Playfair
   Display" is only a fallback) and loads `italic 600`. It is bounded at 1.2 s and never rejects. The
   existing `canStartSparkNow`/`waitForSparkFont` gate is unchanged.

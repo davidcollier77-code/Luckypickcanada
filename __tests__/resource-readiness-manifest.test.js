@@ -124,16 +124,18 @@ describe('experience coverage', () => {
     const definition = hub.getExperienceDefinition('lucky-meter');
     const ids = definition.resources.map((resource) => resource.id);
 
-    expect(definition.version).toBe(6);
+    expect(definition.version).toBe(7);
     for (const id of [
       'lucky-meter-celebrationStage-chunk',
-      'lucky-meter-celebrationWarm-chunk',
       'lucky-meter-skyWriting-chunk',
       'lucky-meter-sparkFont-chunk',
     ]) {
       expect(ids).toContain(id);
     }
     expect(ids).not.toContain('lucky-meter-cosmic-chunk');
+    // The celebration compiles its programs in its own context, so a temporary
+    // warm-up surface is not registered: it could not remove that compile.
+    expect(ids).not.toContain('lucky-meter-celebrationWarm-chunk');
     expect(ids).toContain('lucky-meter-audio');
   });
 

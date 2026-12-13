@@ -99,17 +99,21 @@ plan; that is an environment fact, not a failure. Build was 410.802 MiB.
 - The constrained entry scope is the opening six cues plus **both** finale
   layers (`finaleBoom` and `fireworkBurst`). The six event-family cues keep their
   existing Start activation.
-- The descriptor warms five chunks: `three`, `celebrationStage` (the 1.9 KB
-  wrapper chunk that the old engine warm-up missed), `celebrationWarm`,
-  `skyWriting` and `sparkFont`.
-- `warmCosmicEventPrograms()` compiles the engine's point, haze and sky-light
-  programs on a temporary 1x1 surface, then disposes it and loses the context.
-  It skips a constrained tier, Save-Data, a no-prefetch plan and reduced motion.
+- The descriptor warms four chunks: `three`, `celebrationStage` (the 1.9 KB
+  wrapper chunk), `skyWriting` and `sparkFont`.
+- The celebration shader warm-up was measured and removed. With and without it
+  the stage compiles the same three programs at Start: 12 shader calls and 3
+  links, about 1–2 ms each run on this host. A WebGL program belongs to the
+  context that created it, so a released 1x1 surface cannot hand its programs
+  to the stage. Entry creates no extra WebGL surface or context.
 - `warmSparkFont()` resolves the real generated Playfair family from
   `--font-playfair` and loads `italic 600`. It is bounded and never rejects.
 - A chunk module may export `prepareForExperience()`; the module adapter awaits
   it, so the hub reports ready only after the extra work.
-- Manifest version 6. The entry transition now counts nine resources.
+- The transition reports the labels a settled entry skipped, so the full-flow
+  test can require the Spark face to be ready instead of counting a skip as a
+  real warm-up.
+- Manifest version 7. The entry transition now counts eight resources.
 
 ## Complete-experience measurement
 

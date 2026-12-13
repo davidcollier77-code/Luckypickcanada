@@ -90,11 +90,12 @@ export const VISUAL_EXPERIENCES = Object.freeze([
     // so the rendered frames are unchanged.
     reactiveAudio: true,
     // Everything the reading needs after Start is warmed during entry. The
-    // celebration's wrapper chunk, its compiled programs and the Spark's italic
-    // face are separate resources so the indicator counts real work. They stay
-    // async chunks; no effect runs and no canvas is created until the
-    // experience mounts them.
-    chunks: ['three', 'celebrationStage', 'celebrationWarm', 'skyWriting', 'sparkFont'],
+    // celebration's wrapper chunk and the Spark's italic face are separate
+    // resources so the indicator counts real work. They stay async chunks; no
+    // effect runs and no canvas is created until the experience mounts them.
+    // The celebration's shader programs are not warmed here: the engine owns
+    // its own context, so a temporary surface cannot spare it the compile.
+    chunks: ['three', 'celebrationStage', 'skyWriting', 'sparkFont'],
     // The reference artwork is the instrument's reflection source: the scene
     // loads this exact AVIF (WebP is its fallback) and feeds it to the metal and
     // crystal environment probe.

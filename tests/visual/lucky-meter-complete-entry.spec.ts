@@ -4,14 +4,20 @@ import { expect, test } from '@playwright/test';
  * The complete prepared entry.
  *
  * The homepage press must prepare the whole reading, not only the arrival:
- * the celebration's wrapper chunk and compiled programs, the Spark's italic
- * face and the sound cues the reading can reach. These tests press Start and
- * run the full reveal and finale, then check what still had to load.
+ * the celebration's wrapper chunk, the Spark's italic face and the sound cues
+ * the reading can reach. These tests press Start and run the full reveal and
+ * finale, then check what still had to load.
  *
  * A capable profile must start the reading with no new asset request at all.
  * A constrained profile may defer the six event-family cues to Start — the
  * existing fallback — but must still prepare both finale layers and finish.
+ *
+ * A skipped resource counts as settled, so `settled` alone cannot prove the
+ * font warm-up ran. The transition reports the labels it skipped, and every
+ * full-flow test requires the Spark face to be absent from that list.
  */
+
+const SPARK_FONT_LABEL = 'lucky-meter sparkFont engine';
 
 const CAPABLE_PROFILE = () => {
   Object.defineProperty(navigator, 'deviceMemory', { get: () => 8, configurable: true });
@@ -57,7 +63,7 @@ const EVENT_CUE_FILES = [
 
 function recordEntryPreparation(page) {
   return page.addInitScript(() => {
-    const trace = { total: 0, settled: 0 };
+    const trace = { total: 0, settled: 0, skipped: 0, skippedLabels: [] as string[] };
     (window as Window & { __entryPrep?: typeof trace }).__entryPrep = trace;
     const scan = () => {
       const element = document.querySelector(
@@ -69,6 +75,15 @@ function recordEntryPreparation(page) {
         trace.settled,
         Number(element.getAttribute('data-entry-settled')) || 0,
       );
+      // Only the final, fully settled frame describes what the entry really
+      // prepared. Earlier frames still contain resources that are pending.
+      if (trace.total > 0 && trace.settled >= trace.total) {
+        trace.skipped = Number(element.getAttribute('data-entry-skipped')) || 0;
+        trace.skippedLabels = (element.getAttribute('data-entry-skipped-labels') ?? '')
+          .split(',')
+          .map((label) => label.trim())
+          .filter(Boolean);
+      }
     };
     new MutationObserver(scan).observe(document, {
       subtree: true,
@@ -147,9 +162,14 @@ test.describe('Lucky Meter complete entry', () => {
     const { afterStart, entryAudio, preparation } = await runReading(page);
 
     // The ring counted the complete resource set: route, sky, artwork, audio and
-    // the five engine chunks, including the two warm-ups.
-    expect(preparation?.total).toBe(9);
-    expect(preparation?.settled).toBe(9);
+    // the four engine chunks, including the Spark-face warm-up.
+    expect(preparation?.total).toBe(8);
+    expect(preparation?.settled).toBe(8);
+
+    // A skip also counts as settled. Nothing may settle that way here: the Spark
+    // face really loaded, so this run did not pass on a skipped warm-up.
+    expect(preparation?.skipped).toBe(0);
+    expect(preparation?.skippedLabels).toEqual([]);
 
     // The complete sound set is decoded before Start on a capable connection.
     expect(entryAudio.size).toBeGreaterThanOrEqual(14);
@@ -168,8 +188,9 @@ test.describe('Lucky Meter complete entry', () => {
 
       const { afterStart, preparation } = await runReading(page);
 
-      expect(preparation?.total).toBe(9);
+      expect(preparation?.total).toBe(8);
       expect(afterStart).toEqual([]);
+      expect(preparation?.skippedLabels).not.toContain(SPARK_FONT_LABEL);
     });
   });
 
@@ -181,7 +202,10 @@ test.describe('Lucky Meter complete entry', () => {
 
       const { afterStart, entryAudio, preparation } = await runReading(page);
 
-      expect(preparation?.total).toBe(9);
+      expect(preparation?.total).toBe(8);
+      // The Spark face is warmed on every tier, so a constrained run must not
+      // settle it as skipped.
+      expect(preparation?.skippedLabels).not.toContain(SPARK_FONT_LABEL);
       // Both finale layers are prepared even here.
       expect([...entryAudio].some((url) => url.includes('lucky-meter-finale-boom'))).toBe(true);
       expect([...entryAudio].some((url) => url.includes('fireworks-1-94483'))).toBe(true);

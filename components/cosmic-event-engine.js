@@ -315,61 +315,6 @@ function createSurface(canvas, { haze = false, skyLight = false } = {}) {
   return surface;
 }
 
-/**
- * Compiles the celebration's shader programs once, ahead of the first Start.
- *
- * `createSurface` builds the point program, the haze program (when the quality
- * enables it) and the sky-light program. Those compiles are the engine's only
- * first-use GPU work, and all three event paths share them. This creates the
- * same surface on a 1x1 canvas, lets the driver compile and link, then releases
- * it. The real stage still creates its own canvases, context and frame loop.
- *
- * A shader cache that survives the released context makes the stage's own
- * compile a cache hit; a driver without one still pays only one compile, and it
- * pays it here instead of on the first frames after Start.
- *
- * @returns {{ skipped: true, reason: string } | { surfaces: number }}
- */
-export function warmCosmicEventPrograms() {
-  if (typeof document === 'undefined') {
-    return { skipped: true, reason: 'no-dom' };
-  }
-
-  const quality = getRenderQuality();
-  const surfaces = [];
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1;
-    canvas.height = 1;
-    const surface = createSurface(canvas, {
-      haze: quality.haze,
-      skyLight: true,
-    });
-    if (!surface) {
-      return { skipped: true, reason: 'webgl-unavailable' };
-    }
-    surfaces.push(surface);
-    return { surfaces: surfaces.length };
-  } catch {
-    return { skipped: true, reason: 'warm-up-failed' };
-  } finally {
-    // Release every program, buffer and context this warm-up created. A failure
-    // here is cleanup only and must not turn a completed compile into a failure.
-    for (const surface of surfaces) {
-      try {
-        surface.dispose();
-      } catch {
-        // The programs are already deleted.
-      }
-      try {
-        surface.gl?.getExtension('WEBGL_lose_context')?.loseContext();
-      } catch {
-        // A browser without the loss extension frees it with the canvas.
-      }
-    }
-  }
-}
-
 // Reused between frames; never resized.
 const SKY_PACK = new Float32Array(16);
 const SKY_COLOR_PACK = new Float32Array(12);

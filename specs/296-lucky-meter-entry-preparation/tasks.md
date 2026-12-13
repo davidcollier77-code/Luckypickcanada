@@ -135,15 +135,16 @@ description: "Task list for the prepared Lucky Meter entry"
 - [x] T043 [US2] Let a critical hub run prepare its scoped audio even when the plan defers speculative audio; keep background and hover deferral
 - [x] T044 [US2] Include both finale layers (`finaleBoom` and `fireworkBurst`) in the constrained entry scope
 - [x] T045 [US2] Add the `CosmicEventStage` wrapper chunk to the descriptor; it is a separate 1.9 KB chunk from the shared engine
-- [x] T046 [US2] Add `warmCosmicEventPrograms()` to the existing engine: compile the point, haze and sky-light programs on a temporary 1x1 surface, then release it
+- [x] T046 [US2] Measure whether a temporary 1x1 surface removes the celebration's compile; it does not (same three programs at Start), so the warm-up and its resource were removed
 - [x] T047 [US2] Add a bounded Spark-face warm-up that resolves the real generated family from `--font-playfair`
 - [x] T048 [US2] Let a chunk module export `prepareForExperience()` and make the module adapter await it, so readiness includes the extra work
-- [x] T049 [US2] Register the wrapper, program warm-up and font warm-up in the descriptor; bump the manifest to version 6
-- [x] T050 [P] Add unit coverage for the adapter hook, the warm-up policy, the font warm-up and the constrained audio scope
+- [x] T049 [US2] Register the wrapper and font warm-up in the descriptor; bump the manifest to version 7
+- [x] T050 [P] Add unit coverage for the adapter hook, the font warm-up and the constrained audio scope
 - [x] T051 [P] Add `tests/visual/lucky-meter-complete-entry.spec.ts`: full flow, tablet viewport, constrained profile and reduced motion
 - [x] T052 Measure every request that starts after Start on the unchanged build and after the extension
 - [x] T053 Update `spec.md`, `plan.md` and the Memory Bank with the complete-experience scope and the measured result
 - [x] T054 Run `pnpm exec tsc --noEmit`, the focused tests, the complete-flow browser spec and `pnpm run build`; commit to PR #2167
+- [x] T055 [US2] Report the labels the settled entry skipped, and make the complete-flow test require the Spark face not to be skipped instead of counting a skip as a real warm-up
 
 ## Dependencies and execution order
 

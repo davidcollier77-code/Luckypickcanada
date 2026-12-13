@@ -9,7 +9,7 @@
  *     through `engine-chunks.js`, so the chunk is already in the browser cache
  *     when the effect starts. A chunk that needs more than evaluation exports
  *     `prepareForExperience()`; the adapter awaits it, so the hub reports ready
- *     only after that work is really done.
+ *     only after that work — a display-face load, for example — is really done.
  *   - `texture` fetches and decodes an image into an `ImageBitmap` a renderer can
  *     upload, with an explicit `dispose()`. It falls back to an `Image` where
  *     `createImageBitmap` is unavailable.

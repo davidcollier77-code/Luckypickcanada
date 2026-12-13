@@ -141,7 +141,7 @@ The transition fits phones, tablets and desktops, keeps the Milky Way atmosphere
 - **FR-002**: The press MUST be a committed-intent preparation. The existing speculative hover policy MUST NOT suppress preparation for an explicit press.
 - **FR-003**: One full-screen entry transition MUST cover the whole entry from the homepage press to the complete Lucky Meter reveal. It MUST be mounted once, outside the pages, so it survives the client navigation.
 - **FR-004**: The transition MUST start no second preloader, resource registry, renderer, frame loop, audio system or cache. It MUST read the existing hub's readiness.
-- **FR-005**: The gate MUST include every Lucky Meter resource that the existing registry can prepare: route, night sky, Three.js engine chunk, reflection artwork, celebration wrapper chunk, celebration shader programs, finale writer chunk, the Spark's display face and the prepared sound set.
+- **FR-005**: The gate MUST include every Lucky Meter resource that the existing registry can prepare: route, night sky, Three.js engine chunk, reflection artwork, celebration wrapper chunk, finale writer chunk, the Spark's display face and the prepared sound set.
 - **FR-006**: The gate MUST also include the destination's own renderer signals: the complete meter is visible and the resting leaf composition has been drawn.
 - **FR-007**: The transition MUST NOT end before the destination reveals the complete composition, so no partially initialised element is ever shown.
 - **FR-008**: The transition MUST end as soon as the gate is satisfied. No minimum display duration may be added.
@@ -160,8 +160,7 @@ The transition fits phones, tablets and desktops, keeps the Milky Way atmosphere
 - **FR-021**: The transition MUST expose its status politely to assistive technology and MUST NOT move focus, trap focus or become a modal dialog.
 - **FR-022**: Preparing the sound set MUST NOT change any cue source, volume, rate, layer, delay, fade, order, schedule or playback owner. Preparation still never plays or unlocks audio.
 - **FR-023**: The sound set scope MAY depend on the adaptive plan, but only on the existing plan signals, and the prepared scope MUST be reported honestly. A committed press MUST be able to prepare its scoped set even when the plan defers speculative audio; background and hover runs MUST keep that deferral.
-- **FR-027**: The celebration's shader programs MUST be compiled before Start on a capable device, using the existing engine's own program creation. The warm-up MUST create no visible canvas, no frame loop and no cue, and MUST release every program, buffer and context it creates.
-- **FR-028**: The celebration warm-up MUST report skipped, never ready, on a constrained tier, under Save-Data, when the plan disables prefetch, under reduced motion, or when WebGL is unavailable. The existing static glow fallback remains unchanged.
+- **FR-027**: The entry MUST NOT create an extra WebGL surface or context to pre-compile the celebration's programs. The engine compiles them in its own context when the stage mounts, and a temporary surface was measured not to remove that work, so the earlier warm-up was removed. No additional context is created during entry.
 - **FR-029**: The Spark's italic display face MUST be loaded before the finale on every tier. The warm-up MUST resolve the real generated family from the existing font variable, MUST never reject and MUST report skipped when it cannot load.
 - **FR-030**: On a constrained device the six event-family cues MAY keep their existing Start activation. Both finale layers MUST be prepared during entry, because every reading ends with them.
 - **FR-031**: After the entry transition ends, pressing Start MUST NOT start a new asset request on a capable device. On a constrained device the only Start-time requests MAY be the deferred event-family cues.
@@ -243,14 +242,29 @@ The first implementation prepared the arrival. The owner then required the whole
 | 14 sound cues requested | The plan reported `audioPreload: 'intent'`, so the hub skipped audio and `ensureRevealAudio()` loaded every cue at Start. | A committed press may prepare its scoped set. On a capable connection that is all 14; on a constrained one it is the opening six plus both finale layers. |
 | 1 script chunk requested | `CosmicEventStage` is its own 1.9 KB chunk even though the engine is shared. The old warm-up loaded only the engine. | The descriptor now warms the wrapper chunk as well. |
 | 1 font file requested | The Spark's Playfair italic face is not preloaded and is first used at the finale. | A bounded font warm-up resolves the real generated family from `--font-playfair` and loads the italic cut. |
-| Shader compile at the first celebration frame | The engine creates its point, haze and sky-light programs when its surface is created. | A capable device compiles the same programs on a temporary 1x1 surface during entry and releases it. Constrained devices and reduced motion skip this. |
+| Shader compile at the first celebration frame | The engine creates its point, haze and sky-light programs when its surface is created. | **Deliberately not prepared.** Measurement showed a temporary 1x1 surface does not remove the compile: the stage's own context still compiles all three programs. The warm-up was removed; see the measured section below. |
 
 Measured on the production build at 390 × 844, from the Start press to the finished dock:
 
 - Before: 14 audio files, 1 script chunk and 1 font file started after Start; the finale took 42.4 s.
 - After, capable profile: **0** asset requests after Start; the finale took 44.0 s.
 - After, constrained profile (Save-Data, 2 GB, 2 cores): only the six event-family cues started after Start; both finale layers and the font were already prepared; the finale took 41.7 s.
-- The entry transition now counts nine resources: route, sky, artwork, audio, `three`, celebration wrapper, celebration programs, finale writer and Spark face.
+- The entry transition now counts eight resources: route, sky, artwork, audio, `three`, celebration wrapper, finale writer and Spark face.
+
+### Celebration shader warm-up: measured and removed
+
+An earlier revision compiled the celebration's point, haze and sky-light programs during entry on a temporary 1x1 WebGL surface and then released it. The claim was that a driver or browser program cache would make the stage's own compile a cache hit. It was measured, and it is false.
+
+Measurement method: Chromium 156 in the repository's Playwright setup, production build, desktop chromium project, a capable profile. Every `compileShader`, `linkProgram` and `getProgramParameter(LINK_STATUS)` call was wrapped at context creation, attributed to its canvas (warm-up canvas, celebration stage, foreground stage or meter), and timed. Two runs used the same flow: entry → Start → celebration mount. Run A allowed the warm-up; run B made the 1x1 canvas return no WebGL context, so the warm-up reported skipped.
+
+| Run | Warm-up shader calls (before Start) | Celebration shader calls at Start | Celebration compile time |
+| --- | --- | --- | --- |
+| A, warm-up enabled | 12 calls / 3 programs, 9 ms | **12 calls / 3 programs** (plus 4 foreground calls) | 1 ms |
+| B, warm-up skipped | 0 | **12 calls / 3 programs** (plus 4 foreground calls) | 2 ms |
+
+The stage's own compile is unchanged: the same three programs are compiled and linked in its own context either way. A WebGL program is owned by the context that created it, and the released warm-up context cannot hand its programs to the stage. The warm-up therefore added a second surface, an extra context creation and a deliberate context loss during the entry, without removing the work it was meant to remove.
+
+Outcome: `warmCosmicEventPrograms()` and the `celebrationWarm` resource were removed, and the remaining shader compile is recorded as a deliberate Start cost. The font warm-up, the wrapper chunk and the critical audio scope keep their measured benefit.
 
 What stays browser-managed: the night-sky derivatives the page already displays, the CSS meter, the aurora's own canvas, the arrival leaves, the tier message's Cinzel face and the event-family cues on a constrained device. None of them is a first-use cost on a capable device.
 

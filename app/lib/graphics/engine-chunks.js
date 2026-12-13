@@ -9,7 +9,7 @@
  *
  * A chunk module may export `prepareForExperience()` when evaluating the module
  * is not enough. The adapter awaits it, so the hub reports readiness only after
- * that extra work — a shader program compile or a display-face load — is done.
+ * that extra work — a display-face load — is done.
  */
 
 const CHUNKS = Object.freeze({
@@ -18,11 +18,10 @@ const CHUNKS = Object.freeze({
   confetti: () => import('canvas-confetti'),
   howler: () => import('howler'),
   // The Lucky Meter's post-Start work. The stage wrapper is its own small chunk
-  // even though the engine is shared, so it is warmed separately. The two
-  // warm-up chunks do the work that would otherwise happen on the first Start:
-  // compile the celebration's programs and load the Spark's italic face.
+  // even though the engine is shared, so it is warmed separately. The Spark
+  // chunk loads the finale's display face, which would otherwise be fetched
+  // when the Spark first mounts.
   celebrationStage: () => import('../../../components/CosmicEventStage'),
-  celebrationWarm: () => import('../lucky-meter/celebration-warmup.js'),
   skyWriting: () => import('../../../components/LuckyMeterSkyWriting'),
   sparkFont: () => import('../lucky-meter/spark-font-warmup.js'),
 });

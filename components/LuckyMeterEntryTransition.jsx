@@ -124,6 +124,13 @@ export default function LuckyMeterEntryTransition() {
     revealed: entry.routeRevealed,
   });
 
+  // Diagnostics only. The ring counts a skipped resource as settled, so the
+  // entry test reads these labels to tell a real preparation (the Spark face
+  // loaded) from one that policy skipped. No label carries sensitive data.
+  const skippedLabels = (Array.isArray(snapshot?.resources) ? snapshot.resources : [])
+    .filter((resource) => resource.state === 'skipped')
+    .map((resource) => resource.label ?? resource.key);
+
   // Report the measured wait once, for diagnostics only. It never times the
   // arrival, the reveal or the exit.
   useEffect(() => {
@@ -176,6 +183,8 @@ export default function LuckyMeterEntryTransition() {
       data-entry-trigger={entry.trigger ?? undefined}
       data-entry-settled={classification.settled}
       data-entry-total={classification.total}
+      data-entry-skipped={classification.skipped}
+      data-entry-skipped-labels={skippedLabels.join(',') || undefined}
       data-entry-determinate={determinate ? 'true' : 'false'}
       data-entry-experience-state={classification.experienceState ?? 'unknown'}
       data-entry-ready-ms={readyMs ?? undefined}

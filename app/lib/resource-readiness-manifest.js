@@ -148,7 +148,7 @@ export const EXPERIENCE_DEFINITIONS = Object.freeze([
     // italic face are registered, and the entry sound scope includes both
     // finale layers. The audio adapter only prepares; Start still owns playback.
     id: 'lucky-meter',
-    version: 6,
+    version: 7,
     label: 'Lucky Meter / Daily Resonance',
     routes: ['/lucky-meter'],
     dependsOn: [],

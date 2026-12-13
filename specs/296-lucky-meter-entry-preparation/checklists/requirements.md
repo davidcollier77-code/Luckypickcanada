@@ -75,10 +75,10 @@
 ## Complete-experience extension
 
 - [x] CHK048 The celebration wrapper chunk is warmed separately from the shared engine chunk.
-- [x] CHK049 The celebration's programs are compiled on a temporary 1x1 surface and released; no canvas is shown, no frame runs and no cue plays.
+- [x] CHK049 The celebration shader warm-up was measured, did not remove the stage's compile, and was removed; entry creates no extra WebGL surface or context.
 - [x] CHK050 The Spark's face is warmed through the real generated family and never blocks or rejects.
 - [x] CHK051 A committed press may prepare its scoped audio; background and hover runs keep the speculative deferral.
 - [x] CHK052 Both finale layers are prepared on every tier, because every reading ends with them.
 - [x] CHK053 The post-Start request audit is zero on a capable profile and only the six event cues on a constrained one.
-- [x] CHK054 The indicator counts the complete resource set, including the two warm-ups.
+- [x] CHK054 The indicator counts the complete resource set, including the Spark-face warm-up, and the full-flow test requires that warm-up not to be skipped.
 - [x] CHK055 The full flow is tested at phone, tablet and desktop sizes, plus constrained and reduced-motion profiles.
