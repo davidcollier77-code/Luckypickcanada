@@ -5,8 +5,23 @@ This file records durable project milestones and decisions, not a chronological 
 ## 2026-12-12 — Lucky Meter gold CTA sheen (Spec 292)
 
 - PageSpeed desktop reported one non-composited animation on `/lucky-meter`. The shared gold CTA sheen animated `background-position`; the Start, Home and both Share controls now use a button-sized clipping span with a 2.6× gradient layer moved by `transform`.
-- The shared `.gold-3d-btn::after` sheen stays for every other gold CTA. The gradient, 6 s ease-in-out cycle, 58 %/88 % holds, hover, press, glow and reduced-motion behaviour are unchanged.
+- The shared `.gold-3d-btn::after` sheen stays for every other gold CTA. The gradient, 6 s ease-in-out cycle, 58 %/88 % holds, hover, press, glow and reduced-motion behaviour are unchanged. The reduced-motion block now also stops and hides the clipped layer, and a focused guard covers it.
 - A CSS-only transform on the shared pseudo was rejected: its wide layer's own pill clip could not follow the button ends (1,423 pixels differed at 4.2 s, max 42/255). The clipped span keeps all five phases at 0 pixels above 8/255 (max 2/255), with hover and pressed clean.
+
+## 2026-12-12 — Lucky Meter desktop image delivery (Spec 291)
+
+- PageSpeed desktop reported 157 KiB under “Improve image delivery” for `/lucky-meter`. The page's
+  only content image is a 1400 × 2559 portrait night sky; in the 1350 × 940 desktop viewport the
+  `object-fit: cover` element hides about 62 % of it. A 1400 × 975 crop of the exact visible band
+  keeps the composition and cuts the desktop AVIF from 390,334 B to 91,430 B.
+- The page now selects the crop with `(min-width: 1024px) and (min-aspect-ratio: 1400/975)`
+  sources, the crop's own aspect ratio, so no viewport gets side-clipped framing; phones, portrait
+  tablets, 4:3 tablets and tall windows keep the portrait set. The Resource-Readiness Hub learns the
+  same `artDirection` and only reuses a ready record from the same crop family, so it prepares and
+  reuses the displayed file instead of downloading the portrait one a second time.
+- Verified with 33 focused tests, TypeScript, a combined `.next` + `public` build of 410.78 MiB and
+  headless Chromium selection/network checks at six viewports and a rotation. The other desktop
+  findings stay deferred.
 
 ## 2026-12-12 — Lucky Meter legacy polyfills (Spec 290)
 

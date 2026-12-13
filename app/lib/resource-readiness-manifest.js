@@ -67,6 +67,13 @@ const REVEAL_BACKDROP = {
 //
 // It is route/intent work rather than homepage-idle work: the derivative a phone
 // needs is up to 390 KB, which must not compete with the homepage's own paint.
+//
+// `artDirection` mirrors the rendered `<picture>`: wide landscape viewports show
+// a 1400×975 crop of the same artwork, so the hub must prepare that file instead
+// of the portrait one it would not display. The threshold is the crop's own
+// aspect ratio, so the crop is selected only where `object-fit: cover` can fill
+// the box without clipping the sides; 4:3 tablets and tall windows keep the
+// portrait set.
 const LUCKY_METER_SKY = {
   id: 'lucky-meter-sky',
   kind: 'image',
@@ -77,6 +84,16 @@ const LUCKY_METER_SKY = {
     { url: '/images/lucky-meter-night-sky-1024w.avif', width: 1024 },
     { url: '/images/lucky-meter-night-sky.avif', width: 1400 },
   ],
+  artDirection: {
+    media: '(min-width: 1024px) and (min-aspect-ratio: 1400/975)',
+    url: '/images/lucky-meter-night-sky-wide.avif',
+    sizes: '100vw',
+    srcset: [
+      { url: '/images/lucky-meter-night-sky-wide-1024w.avif', width: 1024 },
+      { url: '/images/lucky-meter-night-sky-wide.avif', width: 1400 },
+    ],
+    bytes: 91_430,
+  },
   bytes: 390_334,
   background: false,
 };

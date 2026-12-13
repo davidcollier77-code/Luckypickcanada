@@ -1,8 +1,9 @@
 # Active Context — Lucky Meter gold CTA sheen (Spec 292)
 
-**Updated:** 2026-12-12
+**Updated:** 2026-12-13
 
-**Base:** main at 704da7e (Spec 290, PR #2161, merged).
+**Base:** main at 449963c (Spec 291, PR #2162, merged). This branch merged
+main after PR #2162.
 
 **Task branch:** freebuff/gold-cta-sheen
 
@@ -26,8 +27,9 @@ hover, press, glow or reduced-motion behaviour.
   the same 6 s ease-in-out cycle and the same 0–58 %, 58–88 %, 88–100 %
   holds. That path equals the old `background-position: 160% → -60%` at
   `background-size: 260%`.
-- `__tests__/gold-cta-sheen.test.js` guards the CSS, the four controls and the
-  retained shared rule.
+- Review repair in progress: the reduced-motion block also stops and hides
+  `.gold-sheen__clip::before`, and the focused test uses a depth-counting CSS
+  block helper instead of a flat closing-brace search.
 
 ## Verified
 
@@ -36,16 +38,19 @@ hover, press, glow or reduced-motion behaviour.
 - Final A/B pixel diff at 0, 3.48, 4.2, 5.28 and 6.0 s on Start and Home:
   0 pixels above 8/255, max 2/255. DPR 2 at 4.2 s: max 2/255. Hover and
   pressed at 4.2 s: 0 pixels above 8/255, max 1/255 when cropped to the button.
-- Focused Vitest 4/4 and `tsc --noEmit` pass. The production build and the
-  combined size gate are recorded in `specs/292-gold-cta-sheen/evidence.md`.
+- Focused Vitest and `tsc --noEmit` passed before the review repair. The
+  production build and combined size gate are recorded in
+  `specs/292-gold-cta-sheen/evidence.md`.
 
 ## Scope
 
 - No change to the label, layout, audio, arrival timing, renderer, seasonal
   palettes, CSP, Turnstile or third-party scripts.
 - The shared sheen, Tip Jar and Suggestion effects stay as they are.
+- Spec 291's desktop night-sky crop is now present from main; this change does
+  not alter it.
 
-## Related open work
+## Related work
 
-- PR #2162 (Spec 291 desktop sky crop) is open and unmerged. This branch is
-  based on main `704da7e`, so it does not include that PR's changes.
+- PR #2162 (Spec 291) merged as main `449963c`.
+- PR #2163 is the current PR for this task.
