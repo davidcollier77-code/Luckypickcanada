@@ -82,4 +82,5 @@
 - [x] CHK053 The post-Start request audit is zero on a capable profile and only the six event cues on a constrained one.
 - [x] CHK054 The indicator counts the complete resource set, including the Spark-face warm-up, and the full-flow test requires that warm-up not to be skipped.
 - [x] CHK055 The full flow is tested at phone, tablet and desktop sizes, plus constrained and reduced-motion profiles.
-- [x] CHK056 Sharing the meter's WebGL context was investigated and measured; the option is recorded in `spec.md` and is not implemented.
+- [x] CHK056 Sharing the meter's WebGL context was investigated and measured; four runs measured 10.6–27.9 ms of celebration setup, the option is recorded in `spec.md`, and it is not implemented.
+- [x] CHK057 The context-to-first-draw explanation is limited to the recorded evidence: the probe states viewport, DPR, browser, renderer and software rendering; long far draws are attributed to measured main-thread `Commit` tasks where present; the near draw is attributed to the authored first near particle; visible presentation remains unverified.

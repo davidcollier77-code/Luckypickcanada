@@ -268,7 +268,7 @@ Outcome: `warmCosmicEventPrograms()` and the `celebrationWarm` resource were rem
 
 ### Option: one shared WebGL context with the meter (investigated, not implemented)
 
-The celebration still compiles its three programs at Start. One way to remove that compile is to draw the celebration in the meter's WebGL context, which already exists when the visitor presses Start, so the programs are compiled once and reused.
+The celebration still compiles its programs at Start: three on the far surface and one on the near. One way to remove that compile is to draw the celebration in the meter's WebGL context, which already exists when the visitor presses Start, so the programs are compiled once and reused.
 
 **What exists today**
 
@@ -282,24 +282,50 @@ The celebration still compiles its three programs at Start. One way to remove th
 - The engine would have to request WebGL2 and save and restore the state that Three.js caches (viewport, scissor, blend, depth, program and buffers) around each celebration pass, and it would depend on the meter's renderer staying alive. The celebration has its own context-loss fallback today; a shared context couples the two.
 - Keeping the two layers means at least one celebration context is still created at Start. Sharing can remove only the far context's setup, and the programs still have to be compiled once, during entry rather than at Start.
 
-**Measured at Start** (production build, Chromium 156, software-rendered host, capable profile)
+**Measured at Start**
 
-| Work | Measured |
-| --- | --- |
-| Meter context, created during entry, for reference | 11.1 ms creation, 140 program calls / 10.0 ms |
-| Celebration far context creation | 5.6 ms |
-| Celebration far programs (point, haze, sky-light) | 9.3 ms, 12 calls (6 compiles, 3 links, 3 status) |
-| Celebration near context creation | 10.4 ms |
-| Celebration near programs (point, haze) | 3.2 ms, 4 calls |
-| Celebration setup at Start, total | **28.5 ms** |
-| Far first draw after its creation | 1,489 ms |
-| Near first draw after its creation | 3,503 ms |
+Probe conditions: production build served by `pnpm start`; Chromium 159.0.8154.6 through the repository Playwright setup, `mobile-390` project; viewport **390 × 844 CSS px at device pixel ratio 1**; headless; capable profile (8 GB `deviceMemory`, 8 cores, 4g, Save-Data off, set by the probe's existing capability stub); no GPU. The WebGL renderer string is `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)` and the context reports `WebGL 1.0 (OpenGL ES 2.0 Chromium)`. Every duration is an upper bound for this software-rendered host, not a phone or desktop GPU result.
 
-The first-draw delays are animation timing and cadence, not setup: the compile is not what makes the effect appear late.
+Four consecutive readings were measured, each in a fresh browser context: runs 1–3 with timestamped instrumentation only; run 4 with the same instrumentation plus a CDP performance trace. The reading selects its event; three runs were `fireworks` and one was `lightning` (duration 12,000 ms). No `meteor` reading was sampled.
+
+| Work | Run 1 | Run 2 | Run 3 | Run 4 (traced) |
+| --- | --- | --- | --- | --- |
+| Event | fireworks | fireworks | lightning | fireworks |
+| Far context creation | 6.5 ms | 4.5 ms | 6.2 ms | 6.9 ms |
+| Far programs (point, haze, sky-light) | 5.3 ms | 0.4 ms | 0.4 ms | 0.8 ms |
+| Near context creation | 9.9 ms | 3.5 ms | 3.4 ms | 10.3 ms |
+| Near program (point only) | 0.2 ms | 0.1 ms | 0.2 ms | 0.5 ms |
+| Celebration setup, far call to near programs done | **27.9 ms** | **10.6 ms** | **12.3 ms** | **23.2 ms** |
+| First celebration clear after far context end | 30.3 ms | 18.7 ms | 9.6 ms | 33.8 ms |
+| Far first draw after context end | 579.7 ms | 498.1 ms | 22.2 ms | 1,332.7 ms |
+| Near first draw after context end | 1,757.5 ms | 1,334.3 ms | 1,418.6 ms | 2,298.3 ms |
+
+Program calls were constant: the far surface compiled 6 shaders, linked 3 programs and read 3 link statuses (12 calls); the near surface compiled 2 shaders, linked 1 program and read 1 status (4 calls). This corrects the earlier description of the near surface: `createCosmicEventEngine` creates it with `haze: false` and `skyLight: false`, so it compiles the point program only.
+
+The earlier single-run table recorded 5.6 ms far context, 9.3 ms far programs, 10.4 ms near context, 3.2 ms near programs and 28.5 ms total, but stated no viewport, DPR, browser build or renderer string. It is superseded by the table above. Its 1,489 ms and 3,503 ms first-draw values are **withdrawn**: they are not reproducible, and the probe that produced them cannot be reconstructed from the repository.
+
+### Context-to-first-draw timeline (measured and corrected)
+
+The probe recorded each `getContext('webgl')` call, each `compileShader`, `linkProgram` and `LINK_STATUS` call, every `clear` and `drawArrays` per celebration canvas, every `requestAnimationFrame` schedule and callback, and `PerformanceObserver` long tasks. Run 4 added a CDP trace (`devtools.timeline`, `blink.animations`, `viz`) with `console.timeStamp` markers at the context, first clear and first draw, so the trace and the page timestamps align.
+
+What the evidence establishes:
+
+- **Setup is small and bounded.** Context creation and both program sets finish 10.6–27.9 ms after the far context call starts. Shader compilation cannot account for a delay of one second or more.
+- **The animation-frame stream is healthy.** The engine's first callback ran in the same frame as the first celebration paint in all four runs; first clear came 9.6–33.8 ms after context end. Callbacks continued to be delivered between the context and the first draw in every run.
+- **The far delay is mostly main-thread commit work when it is long.** In the three fireworks runs, one (runs 1–2) or two (run 4) long tasks started 14–27 ms after the far context ended, and the first far draw followed the last block. The traced run attributes the 800.6 ms and 495.2 ms `RunTask` entries to a browser `Commit` child of 790.2 ms and 491.7 ms; the longest JavaScript call in that interval was 4.0 ms. The untraced runs measured 468 ms and 403 ms in the same position.
+- **The far first draw is not always a particle.** In the lightning run no long task overlapped the far interval, and its first far draw was a six-vertex `TRIANGLES` quad (the haze pass: haze strength becomes non-zero on the first frames, and no active light exists yet for the sky-light pass) 22.2 ms after context creation. In the fireworks runs it was a one-point `POINTS` batch (the first firework rocket).
+- **The engine's authored clock is clamped.** `wallDeltaMs` is `Math.min(120, …)`, so after a commit block the authored 180 ms firework beat still needs the following frames. This interacts with the block; it is not an independent cadence delay.
+- **The near delay is the first near particle, not scheduling.** The near canvas was cleared and painted many times before its first draw (141 callbacks and 67 paints in run 1; 50 paints in run 4). Its point batch stayed empty until the choreography first created a particle with `near: true`: the first rocket's burst 0.8–1.2 s after the far draw in the fireworks runs, and a near-classified strike at 1,418.6 ms in the lightning run. After the blocks, frames continued at 13–43 ms intervals with a browser `Commit` on each frame; no missing callback or long task accounts for the remaining near delay.
+
+What remains interpretation, not measurement:
+
+- The long commits start at the React commit that inserts the two full-screen canvases, so compositing those layers on this software renderer is a plausible share of the work. The trace does not isolate which layer or which DOM change the commit spends its time on.
+- It is not established why the long commit appears in the fireworks runs and not in the lightning run, or whether a hardware GPU shows it at all.
+- The first frame **visibly presented** on the display was not measured. A draw call on a transparent additive canvas does not prove a visible change, and a main-thread `Commit` is not a presentation timestamp. That item stays unverified.
 
 **Conclusion**
 
-Not implemented. A shared context cannot preserve the far/near layering, and the measured Start-time saving is at most about 15 ms if the near layer keeps its own context, or 28.5 ms if both layers collapse into the meter's canvas and the effect changes. The programs would be compiled during entry, not removed. Revisit only with a rendering design that keeps both layers and reuses a live context without a per-frame copy.
+Not implemented. A shared context cannot preserve the far/near layering. In these four runs the whole celebration setup is 10.6–27.9 ms; a layering-preserving far-only share would remove 4.9–11.8 ms (far context plus far programs) and would still compile the programs during entry. Collapsing both layers into the meter's canvas would remove the whole 10.6–27.9 ms from Start but change the far/near effect. The earlier “at most about 15 ms” and “28.5 ms” figures are superseded. Revisit only with a rendering design that keeps both layers and reuses a live context without a per-frame copy.
 
 What stays browser-managed: the night-sky derivatives the page already displays, the CSS meter, the aurora's own canvas, the arrival leaves, the tier message's Cinzel face and the event-family cues on a constrained device. None of them is a first-use cost on a capable device.
 
