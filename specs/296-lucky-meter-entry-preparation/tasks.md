@@ -143,7 +143,7 @@ description: "Task list for the prepared Lucky Meter entry"
 - [x] T051 [P] Add `tests/visual/lucky-meter-complete-entry.spec.ts`: full flow, tablet viewport, constrained profile and reduced motion
 - [x] T052 Measure every request that starts after Start on the unchanged build and after the extension
 - [x] T053 Update `spec.md`, `plan.md` and the Memory Bank with the complete-experience scope and the measured result
-- [ ] T054 Run `pnpm exec tsc --noEmit`, the focused tests, the complete-flow browser spec and `pnpm run build`; commit to PR #2167
+- [x] T054 Run `pnpm exec tsc --noEmit`, the focused tests, the complete-flow browser spec and `pnpm run build`; commit to PR #2167
 
 ## Dependencies and execution order
 
