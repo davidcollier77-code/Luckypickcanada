@@ -418,9 +418,10 @@
 - The celebration's shader programs are **not** warmed. A temporary 1x1 surface was measured to leave
   the stage's own compile unchanged: 12 shader calls and three program links at Start with and
   without it, because a program belongs to the context that created it. The warm-up record says
-  Chromium 156; the later first-draw probe used Chrome for Testing 159.0.8154.6, so the small compile
-  timings are not a controlled comparison. The warm-up and its resource were removed; the compile
-  is a documented Start cost. The entry transition reports the labels it
+  Chromium 156; no original log was found, so that browser version is unconfirmed. The later
+  first-draw probe used Chrome for Testing 159.0.8154.6, so the small compile timings are not a
+  controlled comparison. The warm-up and its resource were removed; the compile is a documented
+  Start cost. The entry transition reports the labels it
   skipped, so a test can tell a real warm-up from a skipped one, since both count as settled.
 - `warmSparkFont()` resolves the generated family from `--font-playfair` (the literal "Playfair
   Display" is only a fallback) and loads `italic 600`. It is bounded at 1.2 s and never rejects. The

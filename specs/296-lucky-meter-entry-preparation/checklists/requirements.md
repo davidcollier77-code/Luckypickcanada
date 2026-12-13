@@ -84,3 +84,4 @@
 - [x] CHK055 The full flow is tested at phone, tablet and desktop sizes, plus constrained and reduced-motion profiles.
 - [x] CHK056 Sharing the meter's WebGL context was investigated and measured; four runs measured 10.6–27.9 ms of celebration setup, the option is recorded in `spec.md`, and it is not implemented.
 - [x] CHK057 The context-to-first-draw explanation is limited to the recorded evidence: the probe states viewport, DPR, browser, renderer and software rendering; long far draws are attributed to measured main-thread `Commit` tasks where present; the near draw is attributed to the authored first near particle; visible presentation remains unverified.
+- [x] CHK058 The historical warm-up browser version is explicitly unconfirmed: no original log or reliable evidence was found, the old Chromium 156 record is not replaced with 159, and the config note names 159.0.8154.6 only as the current pin.

@@ -11,9 +11,11 @@ import standardConfig from './playwright.config';
  * performance investigations exercise a software renderer even on a machine that
  * has a hardware GPU.
  *
- * Measured on the Playwright-pinned Chromium 156.0.8078.4: WebGL 1/2, shader
- * linking and pixel readback succeed with these three arguments, and the renderer
- * reports ANGLE/SwiftShader. WebGPU does not: Chromium reports
+ * The current Playwright pin is Chromium 159.0.8154.6. The original flag
+ * record named the earlier 156.0.8078.4 pin; that historical measurement is
+ * not re-verified here. On that record, WebGL 1/2, shader linking and pixel
+ * readback succeed with these three arguments, and the renderer reports
+ * ANGLE/SwiftShader. WebGPU does not: Chromium reports
  * `webgpu: unavailable_software` and `navigator.gpu` stays undefined with every
  * combination of `--enable-unsafe-webgpu`, `--enable-features=Vulkan`,
  * `--use-vulkan=swiftshader` and `--use-webgpu-adapter=swiftshader`.

@@ -148,6 +148,7 @@ description: "Task list for the prepared Lucky Meter entry"
 - [x] T056 [US2] Investigate sharing the meter's WebGL context so the celebration's programs compile once; four production-build runs measured 10.6–27.9 ms of celebration setup, of which a far-only share removes 4.9–11.8 ms, and the option is recorded as not implemented
 - [x] T057 [US2] Re-measure the context-to-first-draw interval with timestamped instrumentation and a CDP trace at documented conditions; remove the unsupported animation-timing explanation, record the 403–800 ms main-thread `Commit` blocks behind the long far draw, the authored first near particle behind the near draw, and the unverified visible-presentation item
 - [x] T058 [US2] Qualify the warm-up measurement's Chromium 156 record against the 159.0.8154.6 first-draw probe; compare only the identical program counts, not the old millisecond values, and state the desktop-versus-`mobile-390` environment difference
+- [x] T059 [US2] Correct the stale SwiftShader browser note to name the current 159.0.8154.6 pin, keep the historical 156.0.8078.4 measurement separate, and record that no original warm-up log was found so the warm-up browser version stays unconfirmed
 
 ## Dependencies and execution order
 
