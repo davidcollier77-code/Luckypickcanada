@@ -897,9 +897,14 @@ function prepareCodeResource(resource, context) {
 
 function prepareAudioResource(resource, context) {
   // Preparing audio never authorises playback. It only warms the existing
-  // Howler/Web Audio loader while the plan allows speculative loading; the
-  // activation path still owns unlock and play.
-  if (!allowSpeculativeAudio()) {
+  // Howler/Web Audio loader; the activation path still owns unlock and play.
+  //
+  // A committed press is not speculative work. On a plan that otherwise
+  // defers audio, a critical run may prepare the scoped set the audio module
+  // itself chooses for the device, so Start does not fetch its cues. Background
+  // and hover runs keep the existing deferral.
+  const committed = context?.priority === PREPARE_PRIORITY.CRITICAL;
+  if (!committed && !allowSpeculativeAudio()) {
     return Promise.resolve({ skipped: true, reason: 'speculative-audio-deferred' });
   }
   if (typeof resource.prepare !== 'function') {

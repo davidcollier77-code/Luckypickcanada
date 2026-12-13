@@ -120,6 +120,23 @@ describe('experience coverage', () => {
     }
   });
 
+  it('prepares the whole reading, not only the arrival', () => {
+    const definition = hub.getExperienceDefinition('lucky-meter');
+    const ids = definition.resources.map((resource) => resource.id);
+
+    expect(definition.version).toBe(6);
+    for (const id of [
+      'lucky-meter-celebrationStage-chunk',
+      'lucky-meter-celebrationWarm-chunk',
+      'lucky-meter-skyWriting-chunk',
+      'lucky-meter-sparkFont-chunk',
+    ]) {
+      expect(ids).toContain(id);
+    }
+    expect(ids).not.toContain('lucky-meter-cosmic-chunk');
+    expect(ids).toContain('lucky-meter-audio');
+  });
+
   it('never warms an API or data endpoint', () => {
     for (const definition of hub.getRegisteredExperiences()) {
       for (const resource of definition.resources) {

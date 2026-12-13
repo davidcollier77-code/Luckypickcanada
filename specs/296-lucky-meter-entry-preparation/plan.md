@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `/specs/296-lucky-meter-entry-preparation/spec.md`
 
-**Status**: Approved and implemented. The measured baseline in `spec.md` was recorded on the unchanged production build first.
+**Status**: Approved and implemented. The measured baseline in `spec.md` was recorded on the unchanged production build first. The owner extended the scope to the complete reading; the extension is recorded below and in `spec.md`.
 
 ## Summary
 
@@ -110,9 +110,11 @@ The two existing page-level bounds stay authoritative: the 5 s stage hand-off lo
 | Night sky | `lucky-meter-sky` | image | yes, art-direction aware | none |
 | Three.js engine | `lucky-meter-three-chunk` | module | yes, at intent | none |
 | Reflection artwork | `lucky-meter-artwork` | texture | yes, at intent | none |
-| Celebration engine | `lucky-meter-cosmic-chunk` | module | **no** — dynamic import after Start | new loader in `engine-chunks.js`, added to the descriptor |
+| Celebration wrapper | `lucky-meter-celebrationStage-chunk` | module | **no** — dynamic import after Start | new loader for the 1.9 KB `CosmicEventStage` chunk |
+| Celebration programs | `lucky-meter-celebrationWarm-chunk` | module | **no** — compiled at the first celebration frame | warm-up chunk compiles the shared programs on a temporary surface, then releases it |
 | Finale writer | `lucky-meter-skyWriting-chunk` | module | **no** — dynamic import after Start | new loader, added to the descriptor |
-| Sound set | `lucky-meter-audio` | audio | six opening cues | tier-scoped full or core set; real declared weight |
+| Spark face | `lucky-meter-sparkFont-chunk` | module | **no** — first used at the finale | bounded warm-up of the generated Playfair italic family |
+| Sound set | `lucky-meter-audio` | audio | six opening cues | full set on capable; opening six plus both finale layers on constrained; real declared weight |
 | Complete meter | destination signal | — | stage `onReady` | reported to the entry module |
 | Resting leaves | destination signal | — | leaves `onReady` | already covered by the reveal signal |
 | Aurora | none | — | mounted and painting from first render | not gated; see decision D3 |
@@ -137,7 +139,11 @@ The two existing page-level bounds stay authoritative: the 5 s stage hand-off lo
 ### 4. Preparation depth and memory safeguards
 
 - **Chunks**: `engine-chunks.js` gains two literal dynamic imports, `cosmic` and `skyWriting`. `experiences.js` adds them to the `lucky-meter` descriptor, so `creativeResourcesFor` derives `lucky-meter-cosmic-chunk` and `lucky-meter-skyWriting-chunk` automatically. They stay `background: false`, so homepage idle preparation still defers them and only a route or a committed press prepares them.
-- **Audio scope**: `app/lib/lucky-meter/audio.js` gains one entry-preparation function. On a capable connection it requests all fourteen cues. On a constrained tier, Save-Data or a slow connection it requests the six opening cues plus the finale cue, and the event-family cues keep their existing Start activation. The rule reads only `getAdaptivePlan()` signals. Cue sources, volumes, rates, layers, delays, fades, sequence and playback owner are unchanged. Preparation still never plays or unlocks anything.
+- **Audio scope**: `app/lib/lucky-meter/audio.js` gains one entry-preparation function. On a capable connection it requests all fourteen cues. On a constrained tier, Save-Data or a slow connection it requests the six opening cues plus both finale layers (`finaleBoom` and `fireworkBurst`), and the six event-family cues keep their existing Start activation. The rule reads only `getAdaptivePlan()` signals. Cue sources, volumes, rates, layers, delays, fades, sequence and playback owner are unchanged. Preparation still never plays or unlocks anything.
+- **Committed audio**: the hub's audio adapter previously skipped whenever `allowSpeculativeAudio()` was false, even for a critical press. A critical run now prepares the scoped set; background and hover runs keep the deferral. The scope function still applies the device budget, so this is not a licence to load everything.
+- **Celebration programs**: `warmCosmicEventPrograms()` in `components/cosmic-event-engine.js` creates the engine's own point, haze and sky-light programs on a 1x1 canvas, then disposes the surface and loses the context. All three event paths share those programs. It runs only on a capable tier without Save-Data or a no-prefetch plan, and never under reduced motion. A failure reports skipped.
+- **Spark face**: `warmSparkFont()` resolves the real generated family from `--font-playfair` (the literal "Playfair Display" is only a fallback in the stack) and loads `italic 600`. It is bounded and never rejects. The existing start gate is unchanged; this only makes its face present earlier.
+- **Chunk warm-up hook**: a chunk module may export `prepareForExperience()`. The module adapter awaits it, so the hub reports ready only after the extra work. Plain engine chunks are unaffected.
 - **Decode cost**: the full set is 3,589,613 B compressed; the opening six are 1,238,507 B. Howler decodes to PCM, so the full set is the largest main-thread preparation cost. Requesting it last, and only on a capable connection, keeps it off the press's critical work and out of a constrained device's budget.
 - **Hub budget**: the audio resource declares its real widest-scope bytes instead of the 96 KB default, so the hub's existing weight budget accounts for it honestly. The two module resources keep the hub's module estimate. No budget constant is changed.
 - **No new long task**: the overlay is layout, paint and one CSS animation on `transform` and `opacity`. It creates no canvas, no WebGL context, no image decode and no frame loop. The scene's one long creation task stays where it is and stays behind the overlay.
@@ -182,6 +188,9 @@ At the moment the transition exits, the following are true by construction, and 
 - **D5 — Tier-scoped audio.** The full set is prepared on a capable connection; a constrained device prepares the cues it can actually reach before Start and keeps the rest on the existing activation path. This is the explicit memory safeguard the spec asks for.
 - **D6 — No confetti chunk.** The meter does not use `canvas-confetti`; adding it would prepare a resource the experience never loads.
 - **D7 — Section 295 stays out.** No density, DPR, MSAA or render-surface change.
+- **D8 — Warm the programs, not a second renderer.** The celebration's shader compile is paid on a temporary 1x1 surface using the engine's own `createSurface`, then released. No canvas is shown, no frame runs and no cue plays. Constrained devices skip it: a short-lived extra WebGL context is not worth the memory there.
+- **D9 — A press is committed intent for audio too.** The audio adapter's speculative gate now exempts a critical run. The audio module's own scope still limits a constrained device to the opening cues and both finale layers.
+- **D10 — Warm the real font family.** `next/font` emits a generated family; the warm-up reads it from the CSS variable instead of asking for the literal display name, which would not load the emitted face.
 
 ## Risks and Mitigations
 
@@ -197,6 +206,9 @@ At the moment the transition exits, the following are true by construction, and 
 | Repeat entry feels slower than the first | Repeat reuses chunks and hub records; only released audio is re-decoded. Measure it, report it, and treat retention as a separate approved change. |
 | Two entry paths (CTA and hero nav link) behave differently | Both start the same entry: the CTA calls it directly, and the delegated homepage press handler starts it for any `/lucky-meter` link while the path is `/`. |
 | Reduced motion still animates | All motion is inside one reduced-motion block; the gate and progress logic are motion-independent. |
+| The temporary WebGL context costs memory or a context slot | It is 1x1, created only on a capable tier without Save-Data, and released with `WEBGL_lose_context` immediately. Constrained devices and reduced motion skip it. |
+| The font warm-up delays the entry | It is bounded at 1.2 s and reports skipped on timeout; the entry's own bound still applies. |
+| A warm-up failure blocks the reading | A skipped or failed warm-up is settled for the gate; the existing fallbacks (static glow, swap face, Start activation) remain. |
 
 ## Measurement Plan
 
@@ -212,7 +224,9 @@ Record per run:
 6. What is ready at reveal, from the gate's settled set, as a list rather than a claim.
 7. Homepage responsiveness: interaction latency for the press and the next-frame delay; compare with the same probe on the unchanged build.
 
-The recorded baseline is in `spec.md` under "Measured entry baseline": press-to-reveal 954–1,305 ms at 390 × 844, `data-arrival-ready-ms` 760–1,557 ms across the three viewports, a 7,121–8,177 ms long task starting about 10 ms after the reveal, and press-to-Start 7,786–11,460 ms. Those durations are upper bounds on a software-rendered host. The plan holds after measuring, with the painted-frame exit above as its one adjustment. Audio reports `skipped` in this environment because `allowSpeculativeAudio()` is false under the recorded plan; that is an environment fact, not a failure.
+The recorded baseline is in `spec.md` under "Measured entry baseline": press-to-reveal 954–1,305 ms at 390 × 844, `data-arrival-ready-ms` 760–1,557 ms across the three viewports, a 7,121–8,177 ms long task starting about 10 ms after the reveal, and press-to-Start 7,786–11,460 ms. Those durations are upper bounds on a software-rendered host. The plan holds after measuring, with the painted-frame exit above as its one adjustment.
+
+The complete-experience extension adds one measurement: every request that starts after the Start press, from Start to the finished dock. On the unchanged implementation that was 14 audio files, one script chunk and one font file. After the extension a capable profile starts the reading with zero new requests, and a constrained profile starts only the six deferred event-family cues. The entry transition reports nine resources, and the finale still completes in about 42–44 s on this host.
 
 ## Verification Approach
 

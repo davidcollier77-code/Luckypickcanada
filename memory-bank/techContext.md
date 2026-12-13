@@ -408,6 +408,28 @@
   imports use, so nothing is bundled twice. Both stay `background: false` and are never executed by
   preparation.
 
+## Complete Lucky Meter entry (Spec 296 extension)
+
+- The entry prepares the whole reading. The `lucky-meter` descriptor declares five chunks:
+  `three`, `celebrationStage`, `celebrationWarm`, `skyWriting` and `sparkFont`. The stage wrapper is
+  a separate 1.9 KB chunk from the shared engine, so warming the engine alone did not warm it.
+- A chunk module may export `prepareForExperience()`. `prepareModuleResource` awaits it and treats a
+  `{skipped:true, reason}` result as skipped, so the hub never reports ready before the extra work.
+- `warmCosmicEventPrograms()` in `components/cosmic-event-engine.js` creates the engine's own point,
+  haze and sky-light programs on a temporary 1x1 canvas, then disposes the surface and calls
+  `WEBGL_lose_context`. All three event paths share those programs. It is skipped on a constrained
+  tier, Save-Data, a no-prefetch plan, reduced motion and without WebGL.
+- `warmSparkFont()` resolves the generated family from `--font-playfair` (the literal "Playfair
+  Display" is only a fallback) and loads `italic 600`. It is bounded at 1.2 s and never rejects. The
+  existing `canStartSparkNow`/`waitForSparkFont` gate is unchanged.
+- The hub's audio adapter exempts a **critical** run from `allowSpeculativeAudio()`. The audio
+  module's scope still limits a constrained device to the opening six cues plus both finale layers
+  (`finaleBoom`, `fireworkBurst`); the six event-family cues keep their Start activation.
+- Measured at 390 × 844 from Start to the finished dock: before, 14 audio files, one script chunk and
+  one font file started after Start; after, a capable profile starts zero asset requests and a
+  constrained profile starts only the six deferred event cues. Finale stays about 42–44 s on the
+  software-rendered host.
+
 ## Testing and visual verification
 
 - **Unit/component:** Vitest and Testing Library.

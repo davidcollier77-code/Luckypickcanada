@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-13
 
-**Status**: Approved and implemented on this branch. The baseline below was measured before any production file changed.
+**Status**: Approved and implemented on this branch. The baseline below was measured before any production file changed. The owner extended the scope to the complete reading: Start, reveal, celebration and finale.
 
 **Input**: Owner direction: make the Lucky Meter entry seamless and premium. Preparation starts on the homepage Lucky Meter press and continues through navigation. A full-screen transition covers the entry while the complete experience is prepared, then the meter is revealed. Use the existing Resource-Readiness Hub, graphics registry, engine chunks and audio module. Prepare the 3D meter, arrival leaves, aurora, celebration effects and sound. Report real readiness only. Respect memory, network, decoding and main-thread limits. Do not change the meter, its artwork, timing, lighting, particles, audio or selection behaviour, and do not include the separate Spec 295 canvas-density work.
 
@@ -141,7 +141,7 @@ The transition fits phones, tablets and desktops, keeps the Milky Way atmosphere
 - **FR-002**: The press MUST be a committed-intent preparation. The existing speculative hover policy MUST NOT suppress preparation for an explicit press.
 - **FR-003**: One full-screen entry transition MUST cover the whole entry from the homepage press to the complete Lucky Meter reveal. It MUST be mounted once, outside the pages, so it survives the client navigation.
 - **FR-004**: The transition MUST start no second preloader, resource registry, renderer, frame loop, audio system or cache. It MUST read the existing hub's readiness.
-- **FR-005**: The gate MUST include every Lucky Meter resource that the existing registry can prepare: route, night sky, Three.js engine chunk, reflection artwork, celebration engine chunk, finale writer chunk and the prepared sound set.
+- **FR-005**: The gate MUST include every Lucky Meter resource that the existing registry can prepare: route, night sky, Three.js engine chunk, reflection artwork, celebration wrapper chunk, celebration shader programs, finale writer chunk, the Spark's display face and the prepared sound set.
 - **FR-006**: The gate MUST also include the destination's own renderer signals: the complete meter is visible and the resting leaf composition has been drawn.
 - **FR-007**: The transition MUST NOT end before the destination reveals the complete composition, so no partially initialised element is ever shown.
 - **FR-008**: The transition MUST end as soon as the gate is satisfied. No minimum display duration may be added.
@@ -159,7 +159,12 @@ The transition fits phones, tablets and desktops, keeps the Milky Way atmosphere
 - **FR-020**: The transition MUST respect `prefers-reduced-motion: reduce`: no rotation, pulse, fade or transform animation.
 - **FR-021**: The transition MUST expose its status politely to assistive technology and MUST NOT move focus, trap focus or become a modal dialog.
 - **FR-022**: Preparing the sound set MUST NOT change any cue source, volume, rate, layer, delay, fade, order, schedule or playback owner. Preparation still never plays or unlocks audio.
-- **FR-023**: The sound set scope MAY depend on the adaptive plan, but only on the existing plan signals, and the prepared scope MUST be reported honestly.
+- **FR-023**: The sound set scope MAY depend on the adaptive plan, but only on the existing plan signals, and the prepared scope MUST be reported honestly. A committed press MUST be able to prepare its scoped set even when the plan defers speculative audio; background and hover runs MUST keep that deferral.
+- **FR-027**: The celebration's shader programs MUST be compiled before Start on a capable device, using the existing engine's own program creation. The warm-up MUST create no visible canvas, no frame loop and no cue, and MUST release every program, buffer and context it creates.
+- **FR-028**: The celebration warm-up MUST report skipped, never ready, on a constrained tier, under Save-Data, when the plan disables prefetch, under reduced motion, or when WebGL is unavailable. The existing static glow fallback remains unchanged.
+- **FR-029**: The Spark's italic display face MUST be loaded before the finale on every tier. The warm-up MUST resolve the real generated family from the existing font variable, MUST never reject and MUST report skipped when it cannot load.
+- **FR-030**: On a constrained device the six event-family cues MAY keep their existing Start activation. Both finale layers MUST be prepared during entry, because every reading ends with them.
+- **FR-031**: After the entry transition ends, pressing Start MUST NOT start a new asset request on a capable device. On a constrained device the only Start-time requests MAY be the deferred event-family cues.
 - **FR-024**: The complete meter, arrival leaves, aurora, celebration effects, reveal and selection behaviour MUST remain visually and behaviourally unchanged.
 - **FR-025**: No renderer quality, resolution, density, device pixel ratio, MSAA, material, light, particle, reflection, shader or animation cadence may change. Spec 295 canvas density is not part of this task.
 - **FR-026**: New diagnostic state for the entry MUST be non-visual and MUST NOT expose sensitive data.
@@ -228,6 +233,26 @@ Requests at the press, 390 × 844 cold entry:
 - No Lucky Meter audio request in this environment. `data-audio-state` was `skipped` on every run because `allowSpeculativeAudio()` returns false while the plan reports `audioPreload: 'intent'`. This is a measurement-environment fact, not a failure; the feature must still handle a real `skipped` honestly.
 
 Effect on the plan: it holds, with one change. The reveal signal arrives at about 1 s, but the main thread is then blocked for 7–8 s, so a transition that exits on the readiness flag alone would freeze mid-fade. The exit must wait for a painted frame after the reveal (two `requestAnimationFrame` calls), with a wall-clock bound for a hidden tab. The 12 s bounded entry wait is above the measured worst case and still shorter than a visitor would tolerate; a slow or Save-Data connection uses 20 s. No measured number justifies a minimum display duration.
+
+## Complete-experience preparation (owner extension)
+
+The first implementation prepared the arrival. The owner then required the whole reading: Start, the reveal, the celebration and the finale. Inspection of the runtime found three remaining first-use costs, all measured on the unchanged implementation:
+
+| Cost at Start | Evidence | Resolution |
+| --- | --- | --- |
+| 14 sound cues requested | The plan reported `audioPreload: 'intent'`, so the hub skipped audio and `ensureRevealAudio()` loaded every cue at Start. | A committed press may prepare its scoped set. On a capable connection that is all 14; on a constrained one it is the opening six plus both finale layers. |
+| 1 script chunk requested | `CosmicEventStage` is its own 1.9 KB chunk even though the engine is shared. The old warm-up loaded only the engine. | The descriptor now warms the wrapper chunk as well. |
+| 1 font file requested | The Spark's Playfair italic face is not preloaded and is first used at the finale. | A bounded font warm-up resolves the real generated family from `--font-playfair` and loads the italic cut. |
+| Shader compile at the first celebration frame | The engine creates its point, haze and sky-light programs when its surface is created. | A capable device compiles the same programs on a temporary 1x1 surface during entry and releases it. Constrained devices and reduced motion skip this. |
+
+Measured on the production build at 390 × 844, from the Start press to the finished dock:
+
+- Before: 14 audio files, 1 script chunk and 1 font file started after Start; the finale took 42.4 s.
+- After, capable profile: **0** asset requests after Start; the finale took 44.0 s.
+- After, constrained profile (Save-Data, 2 GB, 2 cores): only the six event-family cues started after Start; both finale layers and the font were already prepared; the finale took 41.7 s.
+- The entry transition now counts nine resources: route, sky, artwork, audio, `three`, celebration wrapper, celebration programs, finale writer and Spark face.
+
+What stays browser-managed: the night-sky derivatives the page already displays, the CSS meter, the aurora's own canvas, the arrival leaves, the tier message's Cinzel face and the event-family cues on a constrained device. None of them is a first-use cost on a capable device.
 
 ## Measured inputs for this specification
 

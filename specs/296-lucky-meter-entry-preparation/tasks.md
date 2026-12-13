@@ -9,7 +9,7 @@ description: "Task list for the prepared Lucky Meter entry"
 
 **Prerequisites**: `plan.md` (required), `spec.md` (required)
 
-**Status**: Implemented. The measured baseline was recorded before any production file changed. Open items are listed at the end and are verification work, not missing implementation.
+**Status**: Implemented. The measured baseline was recorded before any production file changed. The owner then extended the scope to the complete reading; Phase 9 records that extension. Open items are listed at the end and are verification work, not missing implementation.
 
 **Organization**: Tasks are grouped by user story. US1 = the seamless press entry, US2 = complete preparation, US3 = honest progress, US4 = failure handling, US5 = every visitor. They ship as one change; the phases exist for traceability.
 
@@ -127,6 +127,23 @@ description: "Task list for the prepared Lucky Meter entry"
 - [ ] T042 Run `./freebuff-verify.sh --pre-submit`, review the full diff, and open the PR per `PR_SUBMISSION.md` after owner approval
 
 ---
+
+## Phase 9: Complete-experience extension (owner follow-up)
+
+**Goal**: pressing Start must not trigger avoidable first-use loading, decoding, compilation or initialization for the reveal, celebration or finale.
+
+- [x] T043 [US2] Let a critical hub run prepare its scoped audio even when the plan defers speculative audio; keep background and hover deferral
+- [x] T044 [US2] Include both finale layers (`finaleBoom` and `fireworkBurst`) in the constrained entry scope
+- [x] T045 [US2] Add the `CosmicEventStage` wrapper chunk to the descriptor; it is a separate 1.9 KB chunk from the shared engine
+- [x] T046 [US2] Add `warmCosmicEventPrograms()` to the existing engine: compile the point, haze and sky-light programs on a temporary 1x1 surface, then release it
+- [x] T047 [US2] Add a bounded Spark-face warm-up that resolves the real generated family from `--font-playfair`
+- [x] T048 [US2] Let a chunk module export `prepareForExperience()` and make the module adapter await it, so readiness includes the extra work
+- [x] T049 [US2] Register the wrapper, program warm-up and font warm-up in the descriptor; bump the manifest to version 6
+- [x] T050 [P] Add unit coverage for the adapter hook, the warm-up policy, the font warm-up and the constrained audio scope
+- [x] T051 [P] Add `tests/visual/lucky-meter-complete-entry.spec.ts`: full flow, tablet viewport, constrained profile and reduced motion
+- [x] T052 Measure every request that starts after Start on the unchanged build and after the extension
+- [x] T053 Update `spec.md`, `plan.md` and the Memory Bank with the complete-experience scope and the measured result
+- [ ] T054 Run `pnpm exec tsc --noEmit`, the focused tests, the complete-flow browser spec and `pnpm run build`; commit to PR #2167
 
 ## Dependencies and execution order
 

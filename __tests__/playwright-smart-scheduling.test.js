@@ -33,7 +33,7 @@ function assertExactCoverage(files, buckets) {
 
 describe('Playwright shard planning', () => {
   it('discovers every committed spec file and only specs', () => {
-    expect(discovered).toHaveLength(22);
+    expect(discovered).toHaveLength(23);
     expect(discovered.every((file) => file.endsWith('.spec.ts'))).toBe(true);
     expect(discovered).toContain('button-experience.spec.ts');
     expect(discovered).toContain('crystal-ball.spec.ts');

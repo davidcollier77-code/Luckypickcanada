@@ -259,10 +259,11 @@ export function prepareLuckyMeterAudio({
  *
  * A capable connection prepares the complete set, so every cue is decoded before
  * Start. A constrained device, Save-Data or a slow connection prepares the six
- * opening cues plus the finale cue: the cues the visitor can reach before Start,
- * plus the one that closes every reading. The event-family cues keep their
- * existing Start activation. This is the memory and decode safeguard; it changes
- * no source, volume, rate, layer, delay, fade, order or playback owner.
+ * opening cues plus both finale layers: the cues the visitor can reach before
+ * Start, and the exact pair the finale plays. The event-family cues (meteor,
+ * lightning and firework impacts) keep their existing Start activation. This is
+ * the memory and decode safeguard; it changes no source, volume, rate, layer,
+ * delay, fade, order or playback owner.
  *
  * @param {object} [plan]
  * @returns {ReadonlyArray<string>}
@@ -275,7 +276,9 @@ export function getLuckyMeterEntrySoundKeys(plan = getAdaptivePlan()) {
     plan.prefetch === 'none' ||
     plan.audioPreload === 'intent';
   return constrained
-    ? Object.freeze([...CORE_SOUND_KEYS, 'finaleBoom'])
+    ? // `finale-boom` layers `finaleBoom` with `fireworkBurst`; both must be
+      // decoded for the finale to sound as authored on any device.
+      Object.freeze([...CORE_SOUND_KEYS, 'finaleBoom', 'fireworkBurst'])
     : LUCKY_METER_SOUND_KEYS;
 }
 

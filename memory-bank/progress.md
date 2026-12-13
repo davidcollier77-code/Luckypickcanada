@@ -2,6 +2,13 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-13 — Complete Lucky Meter entry (Spec 296 extension)
+
+- The owner extended Spec 296 from the arrival to the whole reading. The entry now prepares the celebration's wrapper chunk, its compiled shader programs and the Spark's italic face, and a committed press may prepare its scoped audio even when the plan defers speculative audio.
+- The constrained scope now includes both finale layers. The six event-family cues keep their existing Start activation, which is the documented fallback for a constrained device.
+- Measured from Start to the finished dock at 390 × 844: before, 14 audio files, one script chunk and one font file started after Start; after, a capable profile starts zero asset requests and a constrained profile starts only the six deferred event cues. The finale stays about 42–44 s on the software-rendered host.
+- The celebration warm-up compiles the engine's own programs on a temporary 1x1 surface and releases it. It is skipped on a constrained tier, Save-Data, a no-prefetch plan and reduced motion. No renderer, effect, timing, mix or quality changed.
+
 ## 2026-12-13 — Prepared Lucky Meter entry (Spec 296)
 
 - The homepage Lucky Meter press now starts a critical hub run inside the gesture and opens one full-screen transition, mounted once in the root layout so it survives the client navigation. It ends only when every registered Lucky Meter resource is settled (ready, skipped or failed) and `DailyResonance` has reported its own reveal.

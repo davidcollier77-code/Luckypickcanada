@@ -15,6 +15,11 @@ prepared. The existing Resource-Readiness Hub stays the only preparation
 system; the meter, its artwork, timing, lighting, particles, audio and
 selection behaviour stay unchanged.
 
+**Owner extension:** the entry must prepare the whole reading, not only the
+arrival. Start, the reveal, the celebration and the finale must not trigger
+avoidable first-use loading, decoding, compilation or initialization. The
+complete-experience work is recorded below and in `spec.md`.
+
 ## Implemented
 
 - `components/LuckyMeterEntryTransition.jsx` + CSS module: one fixed, opaque
@@ -85,6 +90,37 @@ plan; that is an environment fact, not a failure. Build was 410.802 MiB.
   on `/`, hub states 0/7 → 2/7 → 5/7 → 6/7 → 7/7, `data-entry-ready-ms` 2,035,
   `revealing` after the post-reveal long task, and the element removed after
   the fade. No console errors.
+
+## Complete-experience extension
+
+- The hub's audio adapter now lets a **critical** run prepare its scoped set even
+  when `allowSpeculativeAudio()` is false. Background and hover runs keep the
+  deferral. The audio module's own scope still applies the device budget.
+- The constrained entry scope is the opening six cues plus **both** finale
+  layers (`finaleBoom` and `fireworkBurst`). The six event-family cues keep their
+  existing Start activation.
+- The descriptor warms five chunks: `three`, `celebrationStage` (the 1.9 KB
+  wrapper chunk that the old engine warm-up missed), `celebrationWarm`,
+  `skyWriting` and `sparkFont`.
+- `warmCosmicEventPrograms()` compiles the engine's point, haze and sky-light
+  programs on a temporary 1x1 surface, then disposes it and loses the context.
+  It skips a constrained tier, Save-Data, a no-prefetch plan and reduced motion.
+- `warmSparkFont()` resolves the real generated Playfair family from
+  `--font-playfair` and loads `italic 600`. It is bounded and never rejects.
+- A chunk module may export `prepareForExperience()`; the module adapter awaits
+  it, so the hub reports ready only after the extra work.
+- Manifest version 6. The entry transition now counts nine resources.
+
+## Complete-experience measurement
+
+At 390 × 844, Start to the finished dock, production build:
+
+- Before: 14 audio files, 1 script chunk and 1 font file started after Start;
+  finale 42.4 s.
+- After, capable profile: **0** asset requests after Start; finale 44.0 s.
+- After, constrained profile (Save-Data, 2 GB, 2 cores): only the six
+  event-family cues started after Start; both finale layers and the font were
+  already prepared; finale 41.7 s.
 
 ## Limitations
 

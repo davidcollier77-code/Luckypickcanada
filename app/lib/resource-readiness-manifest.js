@@ -143,11 +143,12 @@ export const EXPERIENCE_DEFINITIONS = Object.freeze([
     ],
   },
   {
-    // Version 5 adds the celebration and finale engine chunks and the entry
-    // sound scope, so the complete experience is prepared before entry ends.
-    // The audio adapter only prepares; the Start press still owns playback.
+    // Version 6 prepares the whole reading, not only the page arrival: the
+    // celebration's wrapper chunk, its compiled shader programs and the Spark's
+    // italic face are registered, and the entry sound scope includes both
+    // finale layers. The audio adapter only prepares; Start still owns playback.
     id: 'lucky-meter',
-    version: 5,
+    version: 6,
     label: 'Lucky Meter / Daily Resonance',
     routes: ['/lucky-meter'],
     dependsOn: [],

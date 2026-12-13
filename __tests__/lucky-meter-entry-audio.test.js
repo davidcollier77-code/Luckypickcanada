@@ -62,9 +62,12 @@ describe('Lucky Meter entry audio scope', () => {
     const audio = await loadAudio();
     expect(audio.getLuckyMeterEntrySoundKeys()).toEqual(audio.LUCKY_METER_SOUND_KEYS);
     expect(audio.getLuckyMeterEntrySoundKeys()).toHaveLength(14);
+    expect(audio.getLuckyMeterEntrySoundKeys()).toEqual(
+      expect.arrayContaining(['impactMeteor', 'impactLightning', 'fireworkBurst', 'thunderRumble']),
+    );
   });
 
-  it('prepares the opening cues and the finale cue when the plan is constrained', async () => {
+  it('prepares the opening cues and both finale layers when the plan is constrained', async () => {
     const audio = await loadAudio();
     for (const constrained of [
       { tier: 'constrained', prefetch: 'full', audioPreload: 'speculative' },
@@ -73,7 +76,11 @@ describe('Lucky Meter entry audio scope', () => {
       { tier: 'high', prefetch: 'full', audioPreload: 'speculative', saveData: true },
     ]) {
       plan.current = constrained;
-      expect(audio.getLuckyMeterEntrySoundKeys()).toEqual([...CORE, 'finaleBoom']);
+      expect(audio.getLuckyMeterEntrySoundKeys()).toEqual([
+        ...CORE,
+        'finaleBoom',
+        'fireworkBurst',
+      ]);
     }
   });
 
@@ -83,7 +90,7 @@ describe('Lucky Meter entry audio scope', () => {
     await audio.prepareLuckyMeterEntryAudio();
 
     const loaded = howls.filter((howl) => howl.load.mock.calls.length > 0);
-    expect(loaded).toHaveLength(7);
+    expect(loaded).toHaveLength(8);
     const sources = loaded.map((howl) => howl.options.src[0]);
     expect(sources).toEqual([
       '/freesound_community-starship-rail-gun-charge-35904.mp3',
@@ -92,16 +99,24 @@ describe('Lucky Meter entry audio scope', () => {
       '/sounds/chime-sound.mp3',
       '/sounds/lucky-meter-arrival-wind.wav',
       '/sounds/lucky-meter-arrival-rustle.wav',
+      '/freesound_community-fireworks-1-94483.mp3',
       '/sounds/lucky-meter-finale-boom.wav',
     ]);
     expect(loaded.every((howl) => howl.options.preload === false)).toBe(true);
   });
 
-  it('does not change the activation path', async () => {
+  it('keeps the Start activation for the event cues', async () => {
     const audio = await loadAudio();
     plan.current = { tier: 'constrained', prefetch: 'full', audioPreload: 'speculative' };
     await audio.prepareLuckyMeterAudio({ loadEventCues: true });
     expect(howls).toHaveLength(14);
     expect(howls.every((howl) => howl.load.mock.calls.length > 0)).toBe(true);
+
+    // The entry scope is a real subset: the six event-family cues are left for
+    // activation on a constrained device.
+    const entryKeys = audio.getLuckyMeterEntrySoundKeys();
+    expect(entryKeys.length).toBe(8);
+    expect(entryKeys).not.toContain('impactMeteor');
+    expect(entryKeys).not.toContain('thunderRumble');
   });
 });
