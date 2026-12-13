@@ -29,7 +29,8 @@ the planning task.
 - [ ] T005 Decide whether the experiment can proceed. If no target supports the extension, stop and
   record the experiment as not applicable
 
-**Checkpoint**: Device support is known. Do not write code before this checkpoint passes.
+**Checkpoint**: Device support is known. Do not write code before this checkpoint passes. The
+2026-12-13 SwiftShader probe does not pass it; see `evidence.md`.
 
 ---
 
@@ -73,7 +74,8 @@ off or unsupported.
 
 ## Phase 4: Decision and handoff
 
-- [ ] T019 Write `evidence.md` with every run, median, device, extension result and limitation
+- [ ] T019 Extend `evidence.md` with every experiment run, median, device, extension result and
+  limitation
 - [ ] T020 Apply the decision rule: adopt only if SC-001 to SC-007 pass; otherwise close the
   experiment or report the trade-off to the owner
 - [ ] T021 If adopted, remove the experiment switch and open a new implementation PR; this planning

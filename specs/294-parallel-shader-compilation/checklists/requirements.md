@@ -29,12 +29,28 @@
 - [x] The failure-diagnostics requirement is explicit
 - [x] The decision and kill criteria are stated
 - [x] Adoption is separate from the experiment
-- [ ] Device support is confirmed on at least one target browser or device
+- [ ] Device support is confirmed on at least one target browser or device — **OPEN**; only
+  software-rendered results exist (see [evidence.md](../evidence.md))
 - [ ] The compile bound is chosen from a trace
+
+## Device-support gate
+
+**Status: OPEN (2026-12-13).** No target browser or device is confirmed to expose
+`KHR_parallel_shader_compile`.
+
+- [ ] Desktop Chrome on hardware is recorded.
+- [ ] A real mobile or tablet browser is recorded.
+- [ ] At least one target reports the extension.
+- [ ] Every result is recorded in [evidence.md](../evidence.md).
+
+The 2026-12-13 probe covered five configurations in this VM. All used SwiftShader and found no
+support. That is not a hardware result. See [evidence.md](../evidence.md) for the runs, limits and
+the device-neutral hardware check. Do not start Phase 2 before this gate passes. The owner may
+close the experiment as not applicable only after every target is recorded as unsupported.
 
 ## Notes
 
-- SwiftShader did not expose `KHR_parallel_shader_compile`; this environment cannot measure the
+- The extension is absent in this VM's SwiftShader renderer; this environment cannot measure the
   benefit. The device-support task is the first gate.
 - Variant B (defer the first 3D frame) is preferred if it keeps the arrival experience; variant A
   (await before start) is the simpler comparison.

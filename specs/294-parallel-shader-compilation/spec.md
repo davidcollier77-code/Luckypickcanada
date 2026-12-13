@@ -27,7 +27,9 @@ Three.js 0.187 already has `renderer.compileAsync(scene, camera)`. It calls `com
 each program's `isReady()` every 10 ms. `isReady()` uses `KHR_parallel_shader_compile` and
 `COMPLETION_STATUS_KHR` when the extension is present. Without the extension, the program reports
 ready immediately and the first use can still stall. The extension was unavailable in the local
-SwiftShader renderer, so this environment cannot measure the benefit.
+SwiftShader renderer, so this environment cannot measure the benefit. The 2026-12-13 support probe
+recorded that on five desktop, mobile and tablet configurations; see [evidence.md](./evidence.md).
+The device-support gate stays open.
 
 The experiment must answer two questions before any production change:
 
