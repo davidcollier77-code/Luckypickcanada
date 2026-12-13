@@ -191,6 +191,7 @@ At the moment the transition exits, the following are true by construction, and 
 - **D8 — Do not warm the programs with a second surface.** Measured: the celebration still compiles its three programs at Start with the warm-up enabled. The programs are owned by the stage's context, so a temporary surface only adds a context creation and a context loss. `warmCosmicEventPrograms()` and its resource were removed and the remaining compile is documented as a real Start cost.
 - **D9 — A press is committed intent for audio too.** The audio adapter's speculative gate now exempts a critical run. The audio module's own scope still limits a constrained device to the opening cues and both finale layers.
 - **D10 — Warm the real font family.** `next/font` emits a generated family; the warm-up reads it from the CSS variable instead of asking for the literal display name, which would not load the emitted face.
+- **D11 — Do not share the meter's WebGL context.** Investigated, not implemented. The meter's canvas owns a WebGL2 context, and one context can serve only one canvas and one stacking position. The celebration needs a far layer at `z-10` and a near layer at `z-40`; sharing the meter's `z-20` canvas would move the far effects in front of the meter and remove the near layer. Measured Start-time setup is 28.5 ms in total, and a layering-preserving far-only share saves at most about 15 ms while moving the compile into entry. See `spec.md` for the numbers.
 
 ## Risks and Mitigations
 

@@ -82,3 +82,4 @@
 - [x] CHK053 The post-Start request audit is zero on a capable profile and only the six event cues on a constrained one.
 - [x] CHK054 The indicator counts the complete resource set, including the Spark-face warm-up, and the full-flow test requires that warm-up not to be skipped.
 - [x] CHK055 The full flow is tested at phone, tablet and desktop sizes, plus constrained and reduced-motion profiles.
+- [x] CHK056 Sharing the meter's WebGL context was investigated and measured; the option is recorded in `spec.md` and is not implemented.

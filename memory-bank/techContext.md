@@ -423,6 +423,7 @@
 - `warmSparkFont()` resolves the generated family from `--font-playfair` (the literal "Playfair
   Display" is only a fallback) and loads `italic 600`. It is bounded at 1.2 s and never rejects. The
   existing `canStartSparkNow`/`waitForSparkFont` gate is unchanged.
+- Sharing the meter's WebGL context was investigated and rejected. The meter canvas owns a WebGL2 context and sits in the z-20 stage; the celebration needs a far layer at z-10 and a near layer at z-40, and one context serves one canvas and one stacking position. Measured Start setup: far context 5.6 ms plus 9.3 ms of programs, near 10.4 ms plus 3.2 ms. A far-only share saves at most about 15 ms and moves the compile into entry. Recorded in Spec 296; not implemented.
 - The hub's audio adapter exempts a **critical** run from `allowSpeculativeAudio()`. The audio
   module's scope still limits a constrained device to the opening six cues plus both finale layers
   (`finaleBoom`, `fireworkBurst`); the six event-family cues keep their Start activation.

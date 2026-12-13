@@ -145,6 +145,7 @@ description: "Task list for the prepared Lucky Meter entry"
 - [x] T053 Update `spec.md`, `plan.md` and the Memory Bank with the complete-experience scope and the measured result
 - [x] T054 Run `pnpm exec tsc --noEmit`, the focused tests, the complete-flow browser spec and `pnpm run build`; commit to PR #2167
 - [x] T055 [US2] Report the labels the settled entry skipped, and make the complete-flow test require the Spark face not to be skipped instead of counting a skip as a real warm-up
+- [x] T056 [US2] Investigate sharing the meter's WebGL context so the celebration's programs compile once; measure the real Start-time benefit (at most 15 ms with the near layer kept, 28.5 ms with the layering collapsed) and record the option as not implemented
 
 ## Dependencies and execution order
 

@@ -266,6 +266,41 @@ The stage's own compile is unchanged: the same three programs are compiled and l
 
 Outcome: `warmCosmicEventPrograms()` and the `celebrationWarm` resource were removed, and the remaining shader compile is recorded as a deliberate Start cost. The font warm-up, the wrapper chunk and the critical audio scope keep their measured benefit.
 
+### Option: one shared WebGL context with the meter (investigated, not implemented)
+
+The celebration still compiles its three programs at Start. One way to remove that compile is to draw the celebration in the meter's WebGL context, which already exists when the visitor presses Start, so the programs are compiled once and reused.
+
+**What exists today**
+
+- The meter builds a Three.js `WebGLRenderer` on its own canvas (`data-testid="lucky-meter-canvas"`) inside the `z-20` stage. The canvas owns a **WebGL2** context. A probe confirmed that `getContext('webgl2')` on that canvas returns the same live context object on every call, and that `getContext('webgl')` returns `null` there.
+- The celebration builds two raw **WebGL1** surfaces: a far canvas at `z-10` behind the meter and a near canvas at `z-40` above the meter and its panels. Each owns a context and compiles its own programs.
+- A WebGL context belongs to one canvas. Sharing a context therefore means sharing one canvas and one stacking position.
+
+**Feasibility**
+
+- A shared meter canvas can hold only one of the two celebration layers. The far layer would draw on top of the 3D meter instead of behind it, and the near layer could not exist at `z-40` at all. The far/near sandwich is what lets near meteors and foreground lightning pass in front of the meter and panels, so collapsing it changes the authored effect this spec must preserve.
+- The engine would have to request WebGL2 and save and restore the state that Three.js caches (viewport, scissor, blend, depth, program and buffers) around each celebration pass, and it would depend on the meter's renderer staying alive. The celebration has its own context-loss fallback today; a shared context couples the two.
+- Keeping the two layers means at least one celebration context is still created at Start. Sharing can remove only the far context's setup, and the programs still have to be compiled once, during entry rather than at Start.
+
+**Measured at Start** (production build, Chromium 156, software-rendered host, capable profile)
+
+| Work | Measured |
+| --- | --- |
+| Meter context, created during entry, for reference | 11.1 ms creation, 140 program calls / 10.0 ms |
+| Celebration far context creation | 5.6 ms |
+| Celebration far programs (point, haze, sky-light) | 9.3 ms, 12 calls (6 compiles, 3 links, 3 status) |
+| Celebration near context creation | 10.4 ms |
+| Celebration near programs (point, haze) | 3.2 ms, 4 calls |
+| Celebration setup at Start, total | **28.5 ms** |
+| Far first draw after its creation | 1,489 ms |
+| Near first draw after its creation | 3,503 ms |
+
+The first-draw delays are animation timing and cadence, not setup: the compile is not what makes the effect appear late.
+
+**Conclusion**
+
+Not implemented. A shared context cannot preserve the far/near layering, and the measured Start-time saving is at most about 15 ms if the near layer keeps its own context, or 28.5 ms if both layers collapse into the meter's canvas and the effect changes. The programs would be compiled during entry, not removed. Revisit only with a rendering design that keeps both layers and reuses a live context without a per-frame copy.
+
 What stays browser-managed: the night-sky derivatives the page already displays, the CSS meter, the aurora's own canvas, the arrival leaves, the tier message's Cinzel face and the event-family cues on a constrained device. None of them is a first-use cost on a capable device.
 
 ## Measured inputs for this specification
