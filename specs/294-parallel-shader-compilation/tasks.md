@@ -27,11 +27,12 @@ the planning task.
 - [ ] T003 [P] Probe `KHR_parallel_shader_compile` on desktop Chrome on hardware and record the
   WebGL 2 extension list and renderer
 - [ ] T004 [P] Probe the extension on one real Android Chrome or iOS Safari browser on a phone or
-  tablet; record every target as eligible, unsupported or WebGL 2 unavailable. The target matrix is
+  tablet; record every target as eligible, unsupported or inconclusive. A failed WebGL 2 context is
+  inconclusive: retry it or replace it with another sample of the same class. The target matrix is
   in `evidence.md`; supplemental samples do not satisfy it.
 - [ ] T005 Decide whether the experiment can proceed. Eligibility needs `webgl2.khr: true` on a
-  required target. If both required targets are recorded and neither is eligible, stop and record
-  the experiment as not applicable
+  required target. If both required targets have conclusive results and neither is eligible, stop
+  and record the experiment as not applicable
 
 **Checkpoint**: Device support is known. Do not write code before this checkpoint passes. The
 2026-12-13 SwiftShader probe does not pass it; see `evidence.md`. A pass is technical eligibility;
@@ -66,7 +67,8 @@ the scene starts on the current path when the experiment is off or unsupported.
 ## Phase 3: Verification
 
 - [ ] T012 [P] [US1] Add focused Vitest coverage with a fake renderer: extension present, absent,
-  rejecting and timing out; assert start, cancellation and no unhandled rejection
+  rejecting and timing out; a lost context that restores while the gate is closed; an unmount
+  before the factory resolves; assert start, cancellation and no unhandled rejection
 - [ ] T013 [US1] Run the flagged comparison build with `?parallelCompile=off`, `await` and `defer`,
   with at least three fresh-profile runs per variant on an eligible target
 - [ ] T014 [US1] Record longest main-thread task, TBT, `meter-surface`, `meter-started`, `meter-ready`,

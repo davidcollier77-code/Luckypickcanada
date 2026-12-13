@@ -172,8 +172,9 @@ off at the same readiness point; review the diff for renderer and scene changes.
 - **SC-001**: Extension support is recorded for both required targets in the matrix in
   [evidence.md](./evidence.md): desktop Chrome on hardware, and one real Android Chrome or iOS
   Safari browser on a phone or tablet. A target is eligible only when its WebGL 2 context reports
-  the extension. If both required targets are recorded and neither is eligible, the experiment is
-  closed as not applicable.
+  the extension. A target with no WebGL 2 context is inconclusive: retry it or replace it with
+  another sample of the same class. If both required targets have conclusive results and neither is
+  eligible, the experiment is closed as not applicable.
 - **SC-002**: On a supporting device, the median longest main-thread task and Total Blocking Time
   are lower than the baseline in at least three runs per variant with the same machine, flags and
   profiles.

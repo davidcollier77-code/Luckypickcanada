@@ -96,9 +96,13 @@ run in this VM used the software renderer.
 `KHR_parallel_shader_compile`. Three.js 0.187 creates only a WebGL 2 context, so a WebGL 1 result
 is supplemental and cannot make a device eligible.
 
-- The gate passes when both required targets are recorded and at least one of them is eligible.
-- The owner may close the experiment as not applicable only after both required targets are
-  recorded and neither is eligible.
+- The gate passes when both required targets are recorded with conclusive evidence and at least one
+  of them is eligible.
+- A `webgl2.available: false` result is inconclusive, not proof of missing support: a page can block
+  WebGL. Retry on a page that can create WebGL 2, or use another sample of the same required target
+  class. The gate stays open.
+- The owner may close the experiment as not applicable only after both required targets have
+  conclusive results and neither is eligible.
 - A pass is technical eligibility only. The owner's separate direction is required before the
   experiment or its measurement starts.
 
@@ -142,7 +146,7 @@ read-only: it creates a throwaway canvas and does not change the application or 
 | --- | --- |
 | `webgl2.khr: true` | The target is eligible. Record it with the extension list and renderer. |
 | `webgl2.available: true`, `webgl2.khr: false` | The target is unsupported, even when `webgl1.khr` is true. |
-| `webgl2.available: false` | The meter cannot create its renderer. Record the target as unavailable. |
+| `webgl2.available: false` | Inconclusive. Retry or use another sample of the same required target class; this cannot close the gate. |
 | `webgl1.*` | Supplemental evidence only; it never makes a target eligible. |
 
 Record one JSON block per target, with the browser name and version and the operating system. The

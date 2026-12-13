@@ -46,12 +46,15 @@ creates only a WebGL 2 context, so a WebGL 1 result is supplemental.
 - [ ] One real Android Chrome or iOS Safari browser on a phone or tablet is recorded, with the same
   fields.
 - [ ] At least one required target reports the extension on WebGL 2.
+- [ ] Every required target has a conclusive result; a failed WebGL 2 context is retried or
+  replaced, not counted as unsupported.
 - [ ] Every result is recorded in [evidence.md](../evidence.md).
 
 The 2026-12-13 probe covered five software-rendered configurations in this VM and found no support.
 That is not a hardware result. See [evidence.md](../evidence.md) for the runs, limits and the
 device-neutral hardware check. Do not start Phase 2 before this gate passes. The owner may close the
-experiment as not applicable only after both required targets are recorded and neither is eligible.
+experiment as not applicable only after both required targets have conclusive results and neither
+is eligible.
 A pass is technical eligibility; owner direction is still required before the experiment starts.
 
 ## Notes

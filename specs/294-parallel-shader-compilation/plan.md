@@ -135,14 +135,25 @@ the trace shows a meaningful difference. Do not ship either.
 
 - Use a fixed bound shorter than the existing 3 s `READY_WATCHDOG_MS`, with time left for the
   two-frame readiness handoff. Choose the exact value from the trace, not from a guess.
+- Close the gate on every draw entry point, not only the frame loop: `start()`, `handleResize()`
+  when no frame is scheduled, a reduced-motion change and a context restore. Resize bookkeeping
+  (size, pixel ratio, projection) still runs while the gate is closed, and the baseline path is
+  unchanged.
 - Start `armReadyWatchdog()` only when the first eligible draw is requested, not while the compile
   gate is still closed. Then a compile bound near 3 s cannot stop the surface before the first frame
   and record a fallback as an experiment failure. Verify that a timeout on a usable surface still
   allows the first frame and its readiness handoff.
 - On timeout, rejection, or a missing extension on a live surface: open the gate and run the current
   first-render path.
-- On context loss: cancel the wait and open no draw. Leave resumption to the stage's existing
-  restoration handler and the meter's `onContextRestored` path.
+- On context loss: cancel the wait and keep the gate closed. Do not draw. On restoration, discard
+  the lost context's compile result, reopen the gate only after the restored context compiles again
+  or the bound expires, and request one eligible draw. Keep the CSS meter visible until a restored
+  frame is produced. Leave the rest to the stage's restoration handler and the meter's
+  `onContextRestored` path.
+- On unmount before the scene factory resolves: pass a cancellation signal from the mount into the
+  factory. The factory checks it after every await and before `surface.start()`. A cancelled factory
+  releases its surface and returns no scene handle, because cleanup cannot dispose a handle it does
+  not have yet.
 - On disposal: cancel the wait, clear every timer and promise continuation, and release resources.
   A pending promise must not draw, mark ready or touch a disposed renderer.
 - Keep the CSS fallback and the Start gate available during the wait.
@@ -159,7 +170,8 @@ the trace shows a meaningful difference. Do not ship either.
 1. **Static probe**: record the fields in the target matrix in [evidence.md](./evidence.md) for the
    two required targets first: desktop Chrome on hardware, and one real Android Chrome or iOS
    Safari browser on a phone or tablet. Add supplemental samples only after that. Mark every target
-   as eligible, unsupported or WebGL 2 unavailable.
+   as eligible, unsupported or inconclusive; a failed WebGL 2 context is inconclusive, not a
+   negative result.
 2. **Controlled browser probe**: on an eligible target, run the flagged comparison build with
    `?parallelCompile=off`, `?parallelCompile=await` and `?parallelCompile=defer`. Use a fresh
    profile per run, at least three runs per variant, and record the `data-parallel-compile` value
