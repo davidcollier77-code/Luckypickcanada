@@ -1,58 +1,59 @@
-# Active Context — Lucky Meter gold CTA sheen (Spec 292)
+# Active Context — Lucky Meter shader diagnostics (Spec 293)
 
 **Updated:** 2026-12-13
 
-**Base:** main at 449963c (Spec 291, PR #2162, merged). This branch merged
-main after PR #2162.
+**Base:** main at `8119978` (Spec 292, PR #2163, merged).
 
-**Task branch:** freebuff/gold-cta-sheen
+**Task branch:** `freebuff/f4f5636895d5c8c7c419aa32`
 
-**Spec Kit feature:** specs/292-gold-cta-sheen
+**Spec Kit feature:** `specs/293-lucky-meter-shader-diagnostics`
 
 ## Current task
 
-Remove the desktop PageSpeed “non-composited animation” finding on
-`https://luckypickcanada.ca/lucky-meter` without changing the gold skin, timing,
-hover, press, glow or reduced-motion behaviour.
+Remove the main-thread cost of successful shader and program information-log reads on the Lucky
+Meter without changing shader compilation, error detection, rendering or visual quality.
 
 ## Implemented
 
-- The shared `.gold-3d-btn::after` sheen still animates `background-position`
-  for every other gold CTA.
-- The four Lucky Meter gold controls (Start, Home and both Share buttons) add
-  `gold-sheen` and one `gold-sheen__clip` span. The span is button-sized,
-  inherits the button radius and clips with `overflow: hidden`; its `::before`
-  is a 260 % layer with the same 105 deg gradient.
-- The layer moves from `translateX(-98.4615%)` to `translateX(36.9231%)` over
-  the same 6 s ease-in-out cycle and the same 0–58 %, 58–88 %, 88–100 %
-  holds. That path equals the old `background-position: 160% → -60%` at
-  `background-size: 260%`.
-- The reduced-motion block also stops and hides `.gold-sheen__clip::before`,
-  and the focused test uses a depth-counting CSS block helper instead of a flat
-  closing-brace search.
+- `app/lib/graphics/stage.js` exports `gateSuccessfulShaderDiagnostics(context)`. It asks
+  `COMPILE_STATUS` before `getShaderInfoLog` and `LINK_STATUS` before `getProgramInfoLog`; a strict
+  `true` returns an empty log, every other value reads the real driver log.
+- The gate is installed once after `new THREE.WebGLRenderer`, only when
+  `process.env.NODE_ENV === 'production'`, and fails open when the context cannot be wrapped.
+- `renderer.debug.checkShaderErrors` is unchanged, so Three.js still checks link and compile
+  status, builds diagnostics, logs errors and calls `debug.onShaderError`.
+- `__tests__/graphics-three-toolkit.test.js` adds five focused tests and a source guard.
 
 ## Verified
 
-- The CSS-only variant (wide `::after` plus `clip-path`) was rejected: at 4.2 s
-  it differed by 1,423 pixels, all at the pill ends, max 42/255.
-- Final A/B pixel diff at 0, 3.48, 4.2, 5.28 and 6.0 s on Start and Home:
-  0 pixels above 8/255, max 2/255. DPR 2 at 4.2 s: max 2/255. Hover and
-  pressed at 4.2 s: 0 pixels above 8/255, max 1/255 when cropped to the button.
-- Focused Vitest 5/5 and `tsc --noEmit` pass after the review repair. The
-  clean production build is 430,769,837 B = 410.82 MiB (limit 495 MiB).
-- Reduced-motion browser check: `animation-name: none`, `opacity: 0`, and
-  0 pixels > 8/255 (max 0) between 0 s and 4.2 s. Normal motion still reports
-  `goldCtaSheenTransform` and moves (1,532 pixels > 8/255, max 23).
+- Production browser probe: 0 native shader-log calls and 0 program-log calls; 48 shader-status and
+  96 program-status calls still run.
+- A deliberately broken shader still returned
+  `ERROR: 0:1: 'missingSymbol' : undeclared identifier`; a successful shader returned an empty log.
+- Lighthouse, two runs per profile, unchanged baseline build versus final build:
+  desktop TBT 8,900/8,537 → 5,614/7,442 ms; mobile 21,928/21,160 → 21,135/21,271 ms; tablet
+  22,724/23,321 → 23,236/22,947 ms. Scores 0.61–0.63 in both builds.
+- Isolated cold desktop A/B: pre-change log reads cost 0.44–0.56 s; the gate removes them and the
+  scene was ready 0.42–0.50 s earlier in the paired runs.
+- Focused Vitest 24/24, `tsc --noEmit` pass, clean build 431,408,735 B = 411.42 MiB.
+- Arrival Playwright 2/2 passed. Before/after screenshots at three viewports match in layout and
+  composition; pixel differences stay inside the animated 3D canvas.
+
+## Limits
+
+- Software renderer (SwiftShader), no hardware GPU, no physical phone or tablet.
+- Lighthouse mobile/tablet TBT stays flat because their long tasks are dominated by other work;
+  no mobile or tablet TBT improvement is claimed.
+- The earlier 6.4 s shader-log figure was a cold, loaded first compile and did not reproduce today;
+  the measured cold desktop cost is about 0.5 s. The saving is device-, driver- and cache-dependent.
+- PageSpeed Insights remained unavailable (HTTP 429 quota).
 
 ## Scope
 
-- No change to the label, layout, audio, arrival timing, renderer, seasonal
-  palettes, CSP, Turnstile or third-party scripts.
-- The shared sheen, Tip Jar and Suggestion effects stay as they are.
-- Spec 291's desktop night-sky crop is now present from main; this change does
-  not alter it.
+- One source file, one test file and this feature directory. No shader, scene, material, light,
+  texture, renderer option, quality tier, animation, audio, layout, copy, dependency, configuration
+  or protected file changed.
 
 ## Related work
 
-- PR #2162 (Spec 291) merged as main `449963c`.
-- PR #2163 is the current PR for this task.
+- PR #2163 (Spec 292) merged as main `8119978`.

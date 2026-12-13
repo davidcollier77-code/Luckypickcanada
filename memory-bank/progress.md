@@ -2,6 +2,23 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-13 — Lucky Meter shader diagnostics (Spec 293)
+
+- The shared Three.js stage now skips successful shader and program information-log reads in
+  production. It asks `COMPILE_STATUS` and `LINK_STATUS` first and reads the driver log only when
+  the status is not a strict `true`. Development keeps every read, and Three.js's own error path,
+  diagnostics object and `onShaderError` hook stay enabled.
+- A production probe counted 0 native shader-log and 0 program-log calls, with the status checks
+  still running. A deliberately broken shader returned its real driver message. Focused Vitest is
+  24/24, TypeScript passes and a clean build is 411.42 MiB.
+- Lighthouse TBT over two runs per profile: desktop 8.9/8.5 s → 5.6/7.4 s; mobile 21.9/21.2 s →
+  21.1/21.3 s; tablet 22.7/23.3 s → 23.2/22.9 s. The desktop gain is consistent with removing
+  0.44–0.56 s of cold log reads but its variance is wide; mobile and tablet stayed flat because
+  their long tasks are dominated by other work. No mobile or tablet TBT gain is claimed.
+- Before/after screenshots at three viewports keep the same layout and composition; pixel
+  differences stay inside the animated 3D canvas. No shader, scene, material, light, texture,
+  renderer option, quality tier, animation, audio or layout changed.
+
 ## 2026-12-12 — Lucky Meter gold CTA sheen (Spec 292)
 
 - PageSpeed desktop reported one non-composited animation on `/lucky-meter`. The shared gold CTA sheen animated `background-position`; the Start, Home and both Share controls now use a button-sized clipping span with a 2.6× gradient layer moved by `transform`.

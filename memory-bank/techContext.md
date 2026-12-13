@@ -28,6 +28,28 @@
   `animation: none !important; opacity: 0`, matching the shared `::after`. The focused guard uses a
   depth-counting CSS block helper so nested keyframe braces cannot truncate the check.
 
+## Lucky Meter shader diagnostics (Spec 293)
+
+- Three.js 0.187 `WebGLProgram.onFirstUse` reads `getProgramInfoLog`, both `getShaderInfoLog`
+  values and only then `getProgramParameter(LINK_STATUS)`. `getShaderErrors` reads
+  `COMPILE_STATUS` and then `getShaderInfoLog`. A successful build therefore pays for information
+  logs that are empty.
+- `app/lib/graphics/stage.js` exports `gateSuccessfulShaderDiagnostics(context)`. It wraps
+  `getShaderInfoLog` and `getProgramInfoLog` so the matching status is read first: a strict `true`
+  returns `''`, every other value calls the native log method. The production stage installs it
+  once after renderer creation when `process.env.NODE_ENV === 'production'`; development keeps the
+  native, unconditional reads.
+- `renderer.debug.checkShaderErrors` is deliberately not changed. Link and compile status checks,
+  the diagnostics object, the console error and `debug.onShaderError` all still run, so a real
+  failure keeps its driver log. Installation fails open if the context cannot be wrapped.
+- Production probe after the change: 0 native shader-log and 0 program-log calls, with 48
+  shader-status and 96 program-status calls on the Lucky Meter scene. The gate is installed on the
+  stage's WebGL context and does not affect other canvases.
+- The measured log cost depends on the driver and shader cache. A cold SwiftShader desktop visit
+  spent 0.44–0.56 s in the program log; a warm cache spends much less, and the earlier 6.4 s
+  shader-log measurement was a cold, loaded first compile. Lighthouse mobile and tablet TBT is
+  dominated by other long tasks, so this change does not reliably move those profiles.
+
 ## Shared press feedback and button audio (Spec 287)
 
 - The gold `.gold-3d-btn:active` is the visual reference: 2 px down, flattened shadow and a 60 ms
