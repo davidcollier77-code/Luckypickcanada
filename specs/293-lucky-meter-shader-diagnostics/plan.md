@@ -40,13 +40,15 @@ Workers through the existing OpenNext adapter.
 **Project Type**: Next.js App Router web application.
 
 **Performance Goals**: lower Total Blocking Time on all three profiles against the same baseline
-build, with the same scene readiness.
+build, with the same scene readiness. Outcome (2026-12-13): desktop and mobile medians fell, tablet
+rose by 69 ms; the paired net saving is within noise. The goal was not met on all three profiles.
 
 **Constraints**: production build strictly below 495 MiB; one isolated optimization; no protected
 file, dependency, asset, configuration or scene change.
 
-**Scale/Scope**: one production file (`app/lib/graphics/stage.js`) and one existing test file
-(`__tests__/graphics-three-toolkit.test.js`).
+**Scale/Scope**: one production file (`app/lib/graphics/stage.js`), one existing test file
+(`__tests__/graphics-three-toolkit.test.js`) and one focused stage-mode test
+(`__tests__/graphics-stage-diagnostics-mode.test.js`).
 
 ## Constitution Check
 
@@ -111,6 +113,12 @@ status checks, its diagnostics object, its console error and its `onShaderError`
   failure returns the native logs, a development-style ungated context still reads them, an
   unusable context is rejected without throwing, and the stage source keeps `checkShaderErrors`
   enabled and uses the production condition.
+- `__tests__/graphics-stage-diagnostics-mode.test.js` runs `createThreeStage` itself with a fake
+  Three.js renderer: development keeps both successful log reads, production skips them and still
+  reads a failed compile log.
+- One same-build paired probe times the native information-log calls and the replacement
+  compile/link status calls, including per-call maxima, so the net difference is measured rather
+  than inferred.
 - `pnpm exec tsc --noEmit`.
 - Clean production build; record the output size.
 - Baseline and final Lighthouse desktop, mobile and tablet runs, at least two valid runs per
@@ -138,8 +146,9 @@ specs/293-lucky-meter-shader-diagnostics/
 ### Source
 
 ```text
-app/lib/graphics/stage.js                    # production-only diagnostic gate
-__tests__/graphics-three-toolkit.test.js     # success, failure and fallback guards
+app/lib/graphics/stage.js                          # production-only diagnostic gate
+__tests__/graphics-three-toolkit.test.js           # success, failure and fallback guards
+__tests__/graphics-stage-diagnostics-mode.test.js  # stage creation in development and production
 ```
 
 ## Complexity Tracking

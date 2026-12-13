@@ -19,9 +19,11 @@
   - `renderer.debug.checkShaderErrors` is not touched, so Three.js still checks status, still
     builds its diagnostics object, still logs errors and still calls `debug.onShaderError`;
   - installation fails open on a context that cannot be wrapped.
-- `__tests__/graphics-three-toolkit.test.js`: 5 new focused tests (success, failed compile, failed
-  link, non-strict status, fail-open) and a source guard that the gate is production-only and the
-  error checks stay enabled.
+- `__tests__/graphics-three-toolkit.test.js`: 5 focused helper tests (success, failed compile,
+  failed link, non-strict status, fail-open) and a source guard.
+- `__tests__/graphics-stage-diagnostics-mode.test.js`: 3 executable stage-creation tests. Development
+  keeps both successful log reads; production skips them; production still reads the real log when
+  a compile fails.
 
 No shader source, material, light, geometry, texture, renderer option, quality tier, animation,
 audio, layout or copy changed.
@@ -41,20 +43,69 @@ The status checks still run; only the successful information-log reads are skipp
 blocked at runtime (so Three.js reads every log, as it did before this change), the same page made
 48 shader-log and 24 program-log native calls.
 
-## Failure diagnostics
+## Net timing: original logs versus replacement status queries
 
-On the running production build, a deliberately broken fragment shader was compiled through the
-gated stage context:
+This is the measurement that was missing from the first report. One production build was served,
+and six fresh browser profiles were used at 1440 × 900 with reduced motion. In three runs the gate
+was blocked (the pre-change path); in three it was active. Native calls were wrapped before page
+scripts ran, so both paths are timed by the same code.
 
-```text
-gatedContexts: 1, nativeContexts: 0
-goodStatus: true,  goodLog: ""
-badStatus: false,  badLog: "ERROR: 0:1: 'missingSymbol' : undeclared identifier"
-```
+| Run | Variant | Shader log | Program log | Compile status | Link status | Total |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | gate blocked | 19 ms (48 calls) | 565 ms (24) | 0 | 14 ms (24) | 597 ms |
+| 2 | gate blocked | 36 ms (48) | 451 ms (24) | 0 | 10 ms (24) | 497 ms |
+| 3 | gate blocked | 16 ms (48) | 503 ms (24) | 0 | 4 ms (24) | 523 ms |
+| 1 | gate active | 0 | 0 | 15 ms (48) | 497 ms (48) | 511 ms |
+| 2 | gate active | 0 | 0 | 17 ms (48) | 458 ms (48) | 475 ms |
+| 3 | gate active | 0 | 0 | 24 ms (48) | 539 ms (48) | 563 ms |
 
-A successful shader returns an empty log. A failed shader still returns the real driver message, so
-Three.js's existing error report remains useful in production. Unit tests cover the failed link
-path as well.
+- Median total: **523 ms before, 511 ms after** — a net difference of about **12 ms**, not 0.45–0.56 s.
+- The per-pair difference was +86, +22 and −40 ms (a saving in two pairs, a cost in one). That is
+  within run noise.
+- Individual timings explain why. The slow call is the one that waits for the driver: before, the
+  median program log took 10.3 ms per call, with a maximum of 93–124 ms; the total was 451–565 ms.
+  After, the replacement link-status call took 0.7–1.35 ms per call, with one long call of
+  85–155 ms per program; the total was 458–539 ms. The wait moved from the log call to the status
+  call.
+- Shader logs were cheap on desktop (16–36 ms across 48 calls); compile-status calls cost 15–24 ms
+  across 48 calls.
+- Scene window (`meter-started` − `meter-surface`): 671 ms median before, 703 ms after. Scene ready
+  (`meter-ready`): 3,570 ms before, 3,874 ms after. The surface time varied by up to 500 ms between
+  cold runs, so no readiness gain is claimed.
+
+The same probe at 390 × 844, DPR 3, 4× CPU and normal motion produced:
+
+| Variant | Shader / compile status | Program / link status | Total, three runs | Median |
+| --- | --- | --- | --- | --- |
+| Gate blocked | 3,344–5,519 ms (60) | 1,258–3,384 ms (30) | 6,931 / 7,021 / 7,182 ms | 7,021 ms |
+| Gate active | 4,785–6,108 ms (60) | 1,223–2,246 ms (60) | 7,002 / 7,067 / 7,331 ms | 7,067 ms |
+
+On mobile the gate was 46 ms slower at the median, with a pairwise range from +19 to −149 ms. No
+mobile saving is claimed.
+
+**Wording correction:** 0.45–0.56 s is the time spent inside the original program-log calls. It is
+not net time saved. The replacement status query takes approximately the same time.
+
+## Mobile SC-002: readiness marker and actual outcome
+
+SC-002 refers to the scene's existing ready marks. The exact marker is **`meter-ready`**, emitted by
+`announceReady()` after two animation frames following the first produced frame. `meter-started` is
+emitted immediately after `surface.start()`, before the first frame, so it is a start marker, not a
+readiness marker. `meter-surface` is emitted when the scene object is created.
+
+- The four Lighthouse mobile runs recorded only `meter-surface` and `meter-started`. `meter-ready`
+  was absent from all four JSON files.
+- The dedicated mobile probe (normal motion, 4× CPU, fresh profile) also never emitted
+  `meter-ready`: **0/3 baseline runs and 0/3 gate runs**. The 3-second `READY_WATCHDOG_MS` fired
+  first and switched the page to the complete CSS meter.
+- The Start gate was visible in all three mobile runs where visibility was captured, and in all six
+  desktop runs.
+- `meter-started` medians were 5,132 ms baseline and 5,641 ms gate in the probe; the Lighthouse
+  medians were 3,069 ms and 3,368.5 ms. That is a start time, not readiness, and the gate did not
+  make it earlier.
+- Therefore a baseline-versus-final readiness comparison does not exist in this environment.
+  **SC-002 is not verified**, not passed. The scene never reached its ready mark in either variant;
+  the fallback kept the arrival usable.
 
 ## Lighthouse, production build, two runs per profile
 
@@ -68,6 +119,10 @@ at `8119978`; the final build contains only the gate and its tests. Each row is 
 | Desktop (`--preset=desktop`) | 8,900 ms / 8,537 ms | 5,614 ms / 7,442 ms | 8,718 → 6,528 ms |
 | Mobile (default Lighthouse mobile, 4× CPU) | 21,928 ms / 21,160 ms | 21,135 ms / 21,271 ms | 21,544 → 21,203 ms |
 | Tablet (820 × 1180, DPR 2, 4× CPU) | 22,724 ms / 23,321 ms | 23,236 ms / 22,947 ms | 23,022 → 23,091 ms |
+
+Desktop and mobile medians fell. The tablet median rose by 69 ms. Lighthouse variance on this
+shared VM is larger than the isolated 12 ms net difference, so the desktop reduction is not
+attributed to this change.
 
 ### Performance score
 
@@ -88,32 +143,29 @@ at `8119978`; the final build contains only the gate and its tests. Each row is 
 FCP and LCP stayed at the same values in every profile (desktop FCP 0.3 s, mobile FCP 1.2 s,
 tablet FCP 1.2 s). No score or loading gate changed.
 
-## Isolated cost of the log reads
+## What the long tasks contain
 
-The Lighthouse profiles run several seconds of animation and software rendering, which hides a
-one-time compile cost. A controlled same-build A/B at 1440 × 900, reduced motion, a fresh browser
-process per run, and no CPU throttle shows the cold-visit cost directly:
+The `long-tasks` audit attribute each task to a bundle chunk. On desktop the largest task is still
+the Lucky Meter scene chunk (`1297`): 4,456 ms at 1.84 s before, 4,488 ms at 1.57 s in the second
+run; after the change, 2,976 ms and 3,839 ms in different runs. The next largest is the Three.js
+core chunk (`c23c07e0`): 3,570 ms before and 2,935–3,391 ms after.
 
-| Variant | Shader log time | Program log time | Scene ready | Long-task blocking |
-| --- | --- | --- | --- | --- |
-| Gate blocked (pre-change behaviour) | 14.5 ms | 428 ms | 3.61 s | 2,658 ms |
-| Gate active | 0 | 0 | 3.19 s | 2,711 ms |
-| Gate active | 0 | 0 | 3.55 s | 3,027 ms |
-| Gate blocked (pre-change behaviour) | 18.2 ms | 546 ms | 4.05 s | 2,782 ms |
+On mobile, both variants contain two 10,000 ms tasks: one in the scene chunk at about 5 s and one in
+a Three.js chunk at about 15 s. On tablet, both variants contain 10,000 ms tasks in the Three.js and
+scene chunks at about 6 s and 16 s. The shader diagnostic wait is inside the scene chunk: the mobile
+probe measured about 7.0 s of blocking in the diagnostic calls alone, all during scene creation.
 
-The gate removes about 0.45–0.56 s of driver work on a cold desktop visit in this environment and
-the scene is ready 0.42–0.50 s earlier in the paired runs. The remaining blocking is other scene
-construction, so the Total Blocking Time difference is smaller than the removed work suggests.
+## Success criteria outcome
 
-A second A/B at the Lighthouse viewports with 4× CPU throttle and a warm shader cache measured
-0.46–0.62 s of log time on mobile and 0.50–0.56 s on tablet; the gate made that zero. Long-task
-blocking in those runs is dominated by other work and varied by more than the saving, so no
-mobile or tablet TBT improvement is claimed.
-
-The earlier investigation's 6.4 s shader-log and 1.1 s program-log figures came from a cold,
-heavily loaded first compile. They are not reproduced on the current machine today; the measured
-cost of the same calls is now about 0.5 s per cold desktop visit. The change removes the calls in
-every case, but the saved time depends on the device, driver and shader cache.
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| SC-001 | **FAILED** | Desktop and mobile medians fell, tablet rose 23,022 → 23,091 ms. The criterion requires all three profiles to improve. |
+| SC-002 | **NOT VERIFIED** | `meter-ready` was emitted in 0/3 baseline and 0/3 gate mobile runs; the 3 s watchdog won. No readiness comparison exists. Start stayed reachable. |
+| SC-003 | **PASSED** | Failed compile and failed link return the real log; successful compile and link skip the native log; the production broken-shader probe returned `ERROR: 0:1: 'missingSymbol' : undeclared identifier`. |
+| SC-004 | **PASSED** | The new stage-mode test runs `createThreeStage` in development and observes both successful log reads (`shaderLogCalls: 1`, `programLogCalls: 1`). |
+| SC-005 | **PASSED, with limitation** | Layout and composition match at three viewports; differences stay inside the animated 3D canvas. Not pixel-exact. |
+| SC-006 | **PASSED** | 431,408,735 B = 411.42 MiB, below 495 MiB. |
+| SC-007 | **NOT VERIFIED** | No console error, fallback change, visual change or audio change was observed. Mobile `meter-started` moved 299.5 ms later in the Lighthouse median, so unchanged timing is not established. |
 
 ## Visual regression
 
@@ -132,20 +184,26 @@ every case, but the saved time depends on the device, driver and shader cache.
 
 | Check | Result |
 | --- | --- |
-| `corepack pnpm exec vitest run __tests__/graphics-three-toolkit.test.js` | 24/24 passed |
+| `corepack pnpm exec vitest run __tests__/graphics-three-toolkit.test.js __tests__/graphics-stage-diagnostics-mode.test.js` | 27/27 passed |
 | `corepack pnpm exec tsc --noEmit` | pass |
-| `corepack pnpm build` (clean `.next`) | pass |
+| `corepack pnpm build` (clean `.next`, before the follow-up test and docs) | pass |
 | Production output (`.next` + `public`) | 431,408,735 B = 411.42 MiB (limit 495 MiB) |
 | Playwright arrival: complete scene at 360 × 780, Start at 390 × 568 | 2/2 passed |
 | Broken-shader diagnostic probe on the production build | real log returned |
 | Native log calls in production | 0 shader, 0 program |
+| Development stage test | gate not installed; both successful logs read |
+
+The follow-up adds only a test file and documentation; no production source changed after the clean
+build, so the recorded build size is still valid.
 
 ## Limitations
 
 - No hardware GPU and no physical phone or tablet. All measurements use SwiftShader and CPU
-  throttling; shader-log blocking on a real GPU is likely smaller than the numbers above.
-- The Lighthouse server was warm and its shader cache persisted across runs. A truly cold visit
-  pays more, and the isolated cold test is the better estimate of that saving.
+  throttling; the absolute waits are much larger than a hardware GPU would show.
+- The mobile probe never produced a frame before the 3 s watchdog under 4× CPU and SwiftShader. A
+  real device may reach `meter-ready`; this environment cannot confirm or compare it.
+- The Lighthouse server was warm and its shader cache persisted across runs. Each controlled probe
+  used a fresh browser profile.
 - Lighthouse variance on this shared VM is high, especially on the 4× CPU profiles; two runs per
   profile are reported, not a larger sample.
 - PageSpeed Insights returned HTTP 429 quota exceeded earlier in this task, so only local
@@ -153,11 +211,49 @@ every case, but the saved time depends on the device, driver and shader cache.
 - The visual review is a pixel comparison plus inspection of the captures; no physical-device
   colour or motion review was possible.
 
+## Next performance opportunities (ranked, not implemented)
+
+Evidence comes from the Lighthouse long-task audit, the scene marks and the instrumented probe.
+
+1. **Make shader compilation non-blocking during scene creation.** The mobile probe spent about
+   7.0 s inside the compile/link calls and the diagnostic gate only moved that wait. The desktop
+   equivalent was about 0.5 s. `KHR_parallel_shader_compile` or a reduced program count could cut
+   the blocking window. Expected benefit: high (the largest single component of the scene task).
+   Confidence: medium, because the extension is unavailable in the current test renderer.
+   Risk: high, because renderer and shader setup would change.
+   Success measure: blocking time between `meter-surface` and `meter-started`, longest-task
+   duration, `meter-ready` median and mobile TBT.
+2. **Split the synchronous `createLuckyMeterScene` build.** Chunk `1297` still holds a 4.4 s desktop
+   task and one of the two 10 s mobile tasks. Breaking material, geometry and texture setup into
+   smaller tasks would shorten the longest task even if the driver wait remains. Expected benefit:
+   high. Confidence: high, because the long task is directly measured. Risk: medium, because scene
+   assembly and reveal timing must stay identical.
+   Success measure: longest task, TBT and `meter-started`.
+3. **Reduce per-frame software-render cost after ready.** The second 10 s mobile task is in a
+   Three.js chunk at about 15 s, and mobile TBT stays near 21 s. The adaptive loop already lowers
+   cadence; inspect resolution, particle counts and idle stop before changing quality. Expected
+   benefit: medium. Confidence: medium. Risk: medium-high because visuals and motion are involved.
+   Success measure: frame-interval p95 during arrival, mobile and tablet TBT.
+4. **Trim the remaining startup JavaScript.** The scene and Three.js chunks are the top two long
+   tasks on desktop. Most of that is the scene work above, so a bundle split alone has limited
+   value. Expected benefit: low-medium. Confidence: medium. Risk: low.
+   Success measure: bootup scripting time and route script bytes.
+5. **Texture delivery (KTX2/Basis).** Already rejected: the artwork is small and decode was about
+   9 ms. Expected benefit: low. Do not revisit without new evidence.
+
+`createLuckyMeterScene` remains the highest-value area. Its body is still the largest desktop task
+and one of the two capped 10 s mobile tasks. The first experiment inside it should target the
+compile/link wait, because that wait is the single largest measured component (about 7 s on mobile).
+
 ## Result
 
-Implementation complete. The production build no longer reads empty shader or program information
-logs, every compile and link status check still runs, failures still return their real driver
-message, development keeps full diagnostics, and the scene is visually unchanged. The measured
-benefit is clear in driver work removed (0 calls versus 48/24) and in the isolated cold desktop
-saving (~0.5 s), but the Lighthouse TBT gain is not reliable on mobile or tablet in this
-software-rendered environment.
+The change removes every successful shader and program information-log read, and failures still
+return their real driver message. Development keeps the original reads, now proved by an executable
+stage test. The net saving is not 0.45–0.56 s: that is time inside the original log calls, and the
+replacement status calls take approximately the same time. The desktop median net difference is
+about 12 ms, the mobile median is slightly worse, and both are within noise.
+
+SC-001 is failed because tablet TBT rose. SC-002 is not verified because the mobile scene never
+reached `meter-ready`; the watchdog fallback kept Start reachable. SC-003, SC-004, SC-005 and SC-006
+pass. SC-007 is not verified because timing moved. The PR stays open for owner review; no further
+performance change is included.

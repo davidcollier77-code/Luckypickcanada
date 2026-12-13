@@ -45,10 +45,15 @@
 - Production probe after the change: 0 native shader-log and 0 program-log calls, with 48
   shader-status and 96 program-status calls on the Lucky Meter scene. The gate is installed on the
   stage's WebGL context and does not affect other canvases.
-- The measured log cost depends on the driver and shader cache. A cold SwiftShader desktop visit
-  spent 0.44–0.56 s in the program log; a warm cache spends much less, and the earlier 6.4 s
-  shader-log measurement was a cold, loaded first compile. Lighthouse mobile and tablet TBT is
-  dominated by other long tasks, so this change does not reliably move those profiles.
+- The program-log call blocks until the driver has a result. The gate moves that wait to a
+  `LINK_STATUS` query; it does not remove it. A same-build paired probe measured a desktop median
+  diagnostic total of 523 ms before and 511 ms after (~12 ms, within noise), and a mobile total of
+  7,021 ms before and 7,067 ms after. Never describe the 0.44–0.56 s log-call duration as saved
+  time.
+- In the 4× CPU SwiftShader mobile profile, the first frame misses the 3 s `READY_WATCHDOG_MS`, so
+  `meter-ready` is never emitted and the CSS fallback keeps the Start gate. `meter-started` is
+  before the first frame and is not a readiness marker. A hardware device may differ; this
+  environment cannot verify SC-002.
 
 ## Shared press feedback and button audio (Spec 287)
 

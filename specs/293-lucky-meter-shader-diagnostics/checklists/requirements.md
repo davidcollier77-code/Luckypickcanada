@@ -26,11 +26,14 @@
 
 - [x] All functional requirements have clear acceptance criteria
 - [x] User scenarios cover the successful, failing and development paths
-- [x] Feature meets measurable outcomes defined in Success Criteria
+- [ ] Feature meets measurable outcomes defined in Success Criteria — SC-001 failed (tablet TBT
+  rose); SC-002 and SC-007 are not verified. See `spec.md` acceptance outcomes.
 - [x] No unapproved implementation change is required
 
 ## Notes
 
-- The measured cost comes from a software renderer; the report will state that hardware gains are
+- The measured cost comes from a software renderer; the report states that hardware gains are
   smaller and not directly measured here.
+- The later paired probe showed the log-call duration is driver wait, not net saving. The
+  replacement status call takes about the same time; the net desktop difference is ~12 ms.
 - No physical phone, tablet or hardware GPU is available in this environment.

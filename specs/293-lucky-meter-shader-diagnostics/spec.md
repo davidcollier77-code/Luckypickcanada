@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-13
 
-**Status**: Implemented — pending owner review
+**Status**: Implemented — acceptance criteria not met on all profiles; pending owner review
 
 **Input**: Owner direction: reduce the main-thread blocking caused by synchronous shader
 information-log retrieval on the Lucky Meter, without changing shader compilation, error detection,
@@ -15,33 +15,36 @@ message.
 ## Context
 
 The investigation that preceded this feature measured the Three.js scene build on a production
-build under a CPU-limited software renderer. Almost all of the shader time came from reading the
-driver's information logs, not from compiling the shaders:
+build under a CPU-limited software renderer. The first measurements recorded time inside the
+driver's information-log calls:
 
 - `getShaderInfoLog` took 6,442 ms across 60 calls (one per vertex shader and one per fragment
   shader, maximum 1,256 ms per call).
 - `getProgramInfoLog` took 1,137 ms across 30 calls.
 - `getProgramParameter` took 478 ms across 30 calls.
 
-The logs were read on success and were empty. An A/B probe that skipped the log reads shortened the
-scene build window from 3.13 s to 1.20 s and reduced long-task blocking from 13.6 s to 9.5 s in the
-same throttled profile.
+The logs were read on success and were empty. Those durations are time inside each log call, and
+the call blocks until the driver has a result. They do not show that compiling is cheap, or that the
+whole duration can be removed. A later paired probe that timed both paths found that the replacement
+status query takes the same wait: the desktop median diagnostic total moved from 523 ms to 511 ms,
+and the mobile total from 7,021 ms to 7,067 ms. The earlier 3.13 s → 1.20 s A/B changed more than
+the log reads and is not a clean measure of this change.
 
-Three.js reads the logs before it checks the compile or link status, so the successful path pays for
-a driver call that has nothing to return. A production visitor needs the status check; a successful
-visitor does not need an empty log. The cost is much smaller on a hardware GPU, so the measured gain
-in this environment is an upper bound, not a promise for every device.
+Three.js reads the logs before it checks the link status, so the successful path pays for a driver
+call that has nothing to return. The change removes the empty string retrieval, but it does not
+remove the driver wait: the status query that replaces it blocks for about the same time. The
+measured net saving is within run noise.
 
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 — The arrival keeps more of the main thread (Priority: P1)
 
-A visitor opens `/lucky-meter`. While the scene compiles its shaders, the browser does not make a
-slow driver call for shader and program logs that are empty. The same scene, shaders, materials,
-lighting and animation start, with less blocking on the visitor's device.
+A visitor opens `/lucky-meter`. While the scene compiles its shaders, the browser does not retrieve
+shader and program logs that are empty. The same scene, shaders, materials, lighting and animation
+start.
 
-**Why this priority**: This is the measured bottleneck in the scene build and the only change in
-this task.
+**Why this priority**: This is the only change in this task. The expected blocking reduction was
+not confirmed by the later paired measurement.
 
 **Independent Test**: Run the same production Lighthouse profile on desktop, mobile and tablet
 against a build without the change, then against a build with it. Compare Total Blocking Time and
@@ -164,6 +167,20 @@ review the diff for any renderer, scene or asset change.
 - **SC-006**: The production build stays strictly below 495 MiB.
 - **SC-007**: No console error, fallback change, visual change, timing change or audio change is
   observed.
+
+## Acceptance Outcomes (2026-12-13)
+
+The measured outcome, after the paired probes and the executable development test, is:
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| SC-001 | **FAILED** | Desktop median TBT fell 8,718 → 6,528 ms and mobile 21,544 → 21,203 ms, but tablet rose 23,022 → 23,091 ms. The criterion requires all three. |
+| SC-002 | **NOT VERIFIED** | The mobile runs never emitted `meter-ready` (the scene-ready mark). In 0/3 baseline and 0/3 gate runs the 3 s ready watchdog fired first; the Start gate stayed visible. `meter-started` fires before the first frame, so it is not the SC-002 marker. |
+| SC-003 | **PASSED** | Helper tests and the production stage test cover failed compile, failed link and successful skip; the broken-shader probe returned the real driver log. |
+| SC-004 | **PASSED** | `__tests__/graphics-stage-diagnostics-mode.test.js` runs the real stage creation path in development and reads both successful logs. |
+| SC-005 | **PASSED, with limitation** | Layout and composition match at three viewports. Comparison is not pixel-exact because the 3D scene animates and places dust randomly. |
+| SC-006 | **PASSED** | Production output is 431,408,735 B = 411.42 MiB, below 495 MiB. |
+| SC-007 | **NOT VERIFIED** | No console, visual, fallback or audio change was observed. A timing change was observed (mobile `meter-started` +299.5 ms in the Lighthouse median), so unchanged timing is not established. |
 
 ## Out of Scope
 

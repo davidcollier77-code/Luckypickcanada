@@ -12,12 +12,23 @@ This file records durable project milestones and decisions, not a chronological 
   still running. A deliberately broken shader returned its real driver message. Focused Vitest is
   24/24, TypeScript passes and a clean build is 411.42 MiB.
 - Lighthouse TBT over two runs per profile: desktop 8.9/8.5 s → 5.6/7.4 s; mobile 21.9/21.2 s →
-  21.1/21.3 s; tablet 22.7/23.3 s → 23.2/22.9 s. The desktop gain is consistent with removing
-  0.44–0.56 s of cold log reads but its variance is wide; mobile and tablet stayed flat because
-  their long tasks are dominated by other work. No mobile or tablet TBT gain is claimed.
+  21.1/21.3 s; tablet 22.7/23.3 s → 23.2/22.9 s. Desktop and mobile medians fell, tablet rose by
+  69 ms; the variance is wider than the measured effect.
+- A same-build paired probe corrected the attribution. The earlier 0.44–0.56 s was time inside the
+  original program-log calls, not net saving. The replacement link-status call takes about the same
+  wait: the desktop median diagnostic total was 523 ms before and 511 ms after (~12 ms), and the
+  mobile total was 7,021 ms before and 7,067 ms after. Do not describe the log-call duration as
+  saved time.
+- SC-001 failed because tablet TBT rose. SC-002 is not verified: the required `meter-ready` marker
+  was emitted in 0/3 baseline and 0/3 gate mobile probe runs, and the 3 s watchdog fallback kept
+  the Start gate reachable. An executable stage test now proves development still reads successful
+  logs and production does not.
 - Before/after screenshots at three viewports keep the same layout and composition; pixel
   differences stay inside the animated 3D canvas. No shader, scene, material, light, texture,
   renderer option, quality tier, animation, audio or layout changed.
+- Next performance work, ranked but not implemented: non-blocking shader compilation (about 7 s of
+  mobile wait), splitting the synchronous scene build, per-frame render cost, then startup JS.
+  `createLuckyMeterScene` remains the highest-value area.
 
 ## 2026-12-12 — Lucky Meter gold CTA sheen (Spec 292)
 
