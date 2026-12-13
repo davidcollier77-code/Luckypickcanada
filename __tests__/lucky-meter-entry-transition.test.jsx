@@ -92,6 +92,10 @@ describe('Lucky Meter entry transition', () => {
     const root = document.querySelector('[data-testid="lucky-meter-entry-transition"]');
     expect(root?.getAttribute('data-entry-settled')).toBe('3');
     expect(root?.getAttribute('data-entry-total')).toBe('6');
+    // A skip settles the ring, so the skipped resource is named separately:
+    // a test can tell real preparation from a policy skip.
+    expect(root?.getAttribute('data-entry-skipped')).toBe('1');
+    expect(root?.getAttribute('data-entry-skipped-labels')).toBe('resource-2');
     expect(root?.getAttribute('data-entry-determinate')).toBe('true');
     expect(screen.getByText('Preparing your Lucky Meter…').textContent).not.toMatch(/%|\d/);
     const arc = document.querySelector('circle[class*="arc"]');
