@@ -27,8 +27,9 @@ This file records durable project milestones and decisions, not a chronological 
   differences stay inside the animated 3D canvas. No shader, scene, material, light, texture,
   renderer option, quality tier, animation, audio or layout changed.
 - Next performance work, ranked but not implemented: non-blocking shader compilation (about 7 s of
-  mobile wait), splitting the synchronous scene build, per-frame render cost, then startup JS.
-  `createLuckyMeterScene` remains the highest-value area.
+  mobile diagnostic calls across startup and the first render; not split by phase), splitting the
+  synchronous scene build, per-frame render cost, then startup JS. `createLuckyMeterScene` remains
+  the highest-value area.
 
 ## 2026-12-12 — Lucky Meter gold CTA sheen (Spec 292)
 

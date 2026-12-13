@@ -23,7 +23,7 @@
   link share one; non-strict status; fail-open) and a source guard, five focused tests in total.
 - `__tests__/graphics-stage-diagnostics-mode.test.js`: 3 executable stage-creation tests. Development
   keeps both successful log reads; production skips them; production still reads the real log when
-  a compile fails.
+  a compile fails. Each created stage is disposed in teardown.
 
 No shader source, material, light, geometry, texture, renderer option, quality tier, animation,
 audio, layout or copy changed.
@@ -154,8 +154,10 @@ core chunk (`c23c07e0`): 3,570 ms before and 2,935–3,391 ms after.
 
 On mobile, both variants contain two 10,000 ms tasks: one in the scene chunk at about 5 s and one in
 a Three.js chunk at about 15 s. On tablet, both variants contain 10,000 ms tasks in the Three.js and
-scene chunks at about 6 s and 16 s. The shader diagnostic wait is inside the scene chunk: the mobile
-probe measured about 7.0 s of blocking in the diagnostic calls alone, all during scene creation.
+scene chunks at about 6 s and 16 s. The mobile probe measured about 7.0 s of blocking in the
+diagnostic calls. The captures do not separate scene construction from the first render: the
+shortest baseline total (6,931 ms) is longer than the median `meter-started` (5,132 ms), so some
+calls finish after the start marker. Do not assign the whole total to construction alone.
 
 ## Success criteria outcome
 
@@ -195,8 +197,8 @@ probe measured about 7.0 s of blocking in the diagnostic calls alone, all during
 | Native log calls in production | 0 shader, 0 program |
 | Development stage test | gate not installed; both successful logs read |
 
-The follow-up adds only a test file and documentation; no production source changed after the clean
-build, so the recorded build size is still valid.
+The follow-up adds test coverage and documentation and rewrites one source comment. It does not
+change executable production behaviour; the CI build validates the size on the final head.
 
 ## Limitations
 
@@ -219,14 +221,15 @@ build, so the recorded build size is still valid.
 
 Evidence comes from the Lighthouse long-task audit, the scene marks and the instrumented probe.
 
-1. **Make shader compilation non-blocking during scene creation.** The mobile probe spent about
-   7.0 s inside the compile/link calls and the diagnostic gate only moved that wait. The desktop
-   equivalent was about 0.5 s. `KHR_parallel_shader_compile` or a reduced program count could cut
-   the blocking window. Expected benefit: high (the largest single component of the scene task).
-   Confidence: medium, because the extension is unavailable in the current test renderer.
-   Risk: high, because renderer and shader setup would change.
-   Success measure: blocking time between `meter-surface` and `meter-started`, longest-task
-   duration, `meter-ready` median and mobile TBT.
+1. **Make shader compilation non-blocking during startup and the first render.** The mobile probe
+   spent about 7.0 s inside the compile/link calls and the diagnostic gate only moved that wait; the
+   desktop equivalent was about 0.5 s. The capture does not split that total between scene
+   construction and the first render, so measure both phases before choosing the intervention.
+   `KHR_parallel_shader_compile` or a reduced program count could cut the blocking window. Expected
+   benefit: high (the largest measured diagnostic component). Confidence: medium, because the
+   extension is unavailable in the current test renderer. Risk: high, because renderer and shader
+   setup would change. Success measure: blocking time between `meter-surface` and `meter-started`
+   plus the first-render window, longest-task duration, `meter-ready` median and mobile TBT.
 2. **Split the synchronous `createLuckyMeterScene` build.** Chunk `1297` still holds a 4.4 s desktop
    task and one of the two 10 s mobile tasks. Breaking material, geometry and texture setup into
    smaller tasks would shorten the longest task even if the driver wait remains. Expected benefit:
@@ -247,7 +250,8 @@ Evidence comes from the Lighthouse long-task audit, the scene marks and the inst
 
 `createLuckyMeterScene` remains the highest-value area. Its body is still the largest desktop task
 and one of the two capped 10 s mobile tasks. The first experiment inside it should target the
-compile/link wait, because that wait is the single largest measured component (about 7 s on mobile).
+compile/link wait, because the diagnostic calls account for about 7 s on mobile; the capture does
+not separate construction from the first render.
 
 ## Result
 

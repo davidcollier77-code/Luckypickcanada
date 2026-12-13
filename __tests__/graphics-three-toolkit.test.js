@@ -181,6 +181,9 @@ describe('gateSuccessfulShaderDiagnostics', () => {
     expect(
       gateSuccessfulShaderDiagnostics({ ...createContext().context, getShaderInfoLog: undefined }),
     ).toBe(false);
+    expect(
+      gateSuccessfulShaderDiagnostics({ ...createContext().context, getProgramInfoLog: undefined }),
+    ).toBe(false);
   });
 });
 

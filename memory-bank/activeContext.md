@@ -73,14 +73,15 @@ owner review. No second performance change is included.
   96 program-status calls still run.
 - A deliberately broken shader still returned
   `ERROR: 0:1: 'missingSymbol' : undeclared identifier`.
-- Focused Vitest 27/27, `tsc --noEmit` pass. The clean build is 431,408,735 B = 411.42 MiB; no
-  production source changed after that build.
+- Focused Vitest 27/27, `tsc --noEmit` pass. The clean build is 431,408,735 B = 411.42 MiB. The
+  final change rewrites one source comment only; CI validates the size on the final head.
 - Arrival Playwright 2/2 passed. Before/after screenshots at three viewports match in layout and
   composition; pixel differences stay inside the animated 3D canvas.
 
 ## Next opportunities (ranked, not implemented)
 
-1. Make shader compilation non-blocking during scene creation (about 7 s of mobile diagnostic wait).
+1. Make shader compilation non-blocking across startup and the first render (about 7 s of mobile
+   diagnostic calls; the capture does not separate the two phases).
 2. Split the synchronous `createLuckyMeterScene` build (4.4 s desktop task; 10 s mobile task).
 3. Reduce per-frame software-render cost after ready (second 10 s mobile task; TBT near 21 s).
 4. Trim remaining startup JavaScript (lower value; most cost is the scene above).

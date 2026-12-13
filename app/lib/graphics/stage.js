@@ -334,7 +334,8 @@ export async function createThreeStage({
 
   // Production skips the empty diagnostic reads that a successful shader and
   // program do not need. A failed compile or link still returns its real log,
-  // and development keeps every read, so diagnostics never become weaker.
+  // and development keeps every read. Failure diagnostics are unchanged;
+  // success-path driver warnings are no longer read in production.
   if (process.env.NODE_ENV === 'production') {
     try {
       gateSuccessfulShaderDiagnostics(renderer.getContext());

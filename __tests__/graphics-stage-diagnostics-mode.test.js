@@ -137,6 +137,9 @@ afterEach(() => {
       // The fake context may already be gone; teardown never masks a failure.
     }
   }
+  // The Three.js module mock is scoped to this test file by Vitest; restore
+  // the per-test spies as well so no state carries into the next case.
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
 
