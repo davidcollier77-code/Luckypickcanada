@@ -146,6 +146,10 @@ const preparingExperiences = new Set();
 const rejectedEntries = new Map();
 const leases = new Map();
 const pinnedKeys = new Map();
+// Notification-only subscribers for one experience's readiness. They receive a
+// snapshot derived from the same records the hub already keeps, so a consumer
+// (the Lucky Meter entry transition) never polls and never needs its own store.
+const readinessListeners = new Map();
 let leaseSequence = 0;
 
 let queue = [];
@@ -628,6 +632,21 @@ export function getExperienceDefinition(id) {
 function reportState(entry, state) {
   entry.state = state;
   entry.updatedAt = now();
+  // A state change is real progress. Tell the experience's subscribers at once
+  // so an entry transition can show the settled share without polling.
+  if (entry.definitionId) notifyReadiness(entry.definitionId);
+}
+
+function notifyReadiness(id) {
+  const listeners = readinessListeners.get(id);
+  if (!listeners || listeners.size === 0) return;
+  for (const listener of [...listeners]) {
+    try {
+      listener(getExperienceReadiness(id));
+    } catch {
+      // A subscriber cannot break preparation.
+    }
+  }
 }
 
 /**
@@ -1417,6 +1436,7 @@ function snapshotResources(definition, keys) {
 
 function publishSnapshot(id, snapshot) {
   experienceSnapshots.set(id, snapshot);
+  notifyReadiness(id);
   return snapshot;
 }
 
@@ -1798,6 +1818,30 @@ export function getExperienceReadiness(id) {
       definition,
       definition.resources.map((resource) => resourceKey(definition, resource)),
     ),
+  };
+}
+
+/**
+ * Subscribes to one experience's readiness. The listener receives the same
+ * snapshot `getExperienceReadiness` returns, on every snapshot publication and
+ * every resource state change. It never triggers preparation or keeps a record
+ * alive by itself.
+ *
+ * @param {string} id
+ * @param {(snapshot: object|null) => void} listener
+ * @returns {() => void} Unsubscribe.
+ */
+export function subscribeToExperienceReadiness(id, listener) {
+  if (typeof id !== 'string' || typeof listener !== 'function') return () => {};
+  let listeners = readinessListeners.get(id);
+  if (!listeners) {
+    listeners = new Set();
+    readinessListeners.set(id, listeners);
+  }
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) readinessListeners.delete(id);
   };
 }
 

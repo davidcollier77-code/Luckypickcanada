@@ -4,6 +4,7 @@ import "../../themes/default/homepage.css";
 
 import { flushSync } from 'react-dom';
 import { playButtonClick, unlockAudioContext } from '../lib/audio';
+import { beginLuckyMeterEntry } from '../lib/lucky-meter/entry-transition';
 import {
   getCanvas2DContext,
   getGraphicsProfile,
@@ -487,7 +488,14 @@ export default function HomePage({ slots }) {
     // pressed state is committed synchronously inside the gesture. The
     // navigation itself is untouched: nothing is delayed, intercepted or
     // resolved early.
-    flushSync(() => setOpeningMeter(true));
+    //
+    // The Lucky Meter entry starts in the same gesture. It records one entry,
+    // opens the full-screen transition and starts the hub's critical
+    // preparation, so no Lucky Meter work waits for the destination document.
+    flushSync(() => {
+      setOpeningMeter(true);
+      beginLuckyMeterEntry({ trigger: 'homepage-cta' });
+    });
     void unlockAudioContext();
   }
 

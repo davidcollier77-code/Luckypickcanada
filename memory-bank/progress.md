@@ -2,6 +2,14 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-13 — Prepared Lucky Meter entry (Spec 296)
+
+- The homepage Lucky Meter press now starts a critical hub run inside the gesture and opens one full-screen transition, mounted once in the root layout so it survives the client navigation. It ends only when every registered Lucky Meter resource is settled (ready, skipped or failed) and `DailyResonance` has reported its own reveal.
+- The gate adds the celebration engine and finale writer chunks to the `lucky-meter` descriptor and prepares the full fourteen-cue sound set on a capable connection, or the opening six plus `finaleBoom` on a constrained tier, Save-Data or a slow connection. Cue sources, mix and the Start activation are unchanged; audio preparation still never plays.
+- The measured baseline on the unchanged build put press→reveal at 954–1,305 ms and press→Start at 7,786–11,460 ms, with a 7–8 s software-render long task right after the reveal. The exit therefore waits for two animation frames after the reveal before it fades, so the fade cannot freeze half-way. A 12 s outer bound (20 s under Save-Data) keeps a failed entry from trapping the visitor.
+- The layer is pointer-transparent on the page being left: it is inserted at pointerdown, and an input-capturing layer there would swallow the pointerup and cancel the link. It captures input only on `/lucky-meter`.
+- `subscribeToExperienceReadiness` is a notification-only hub surface; there is no second loader, registry, renderer or cache. Build stays well below 495 MiB, and the existing meter, artwork, timing, lighting, particles and selection are untouched.
+
 ## 2026-12-12 — Lucky Meter gold CTA sheen (Spec 292)
 
 - PageSpeed desktop reported one non-composited animation on `/lucky-meter`. The shared gold CTA sheen animated `background-position`; the Start, Home and both Share controls now use a button-sized clipping span with a 2.6× gradient layer moved by `transform`.

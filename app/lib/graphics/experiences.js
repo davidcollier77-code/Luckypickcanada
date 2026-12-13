@@ -89,7 +89,10 @@ export const VISUAL_EXPERIENCES = Object.freeze([
     // instead of reporting a silent scene. No visitor route reads this plan,
     // so the rendered frames are unchanged.
     reactiveAudio: true,
-    chunks: ['three'],
+    // The engine that renders the celebration and the finale's Spark writer are
+    // warmed during entry. They stay async chunks; nothing is executed until
+    // the experience mounts them.
+    chunks: ['three', 'cosmic', 'skyWriting'],
     // The reference artwork is the instrument's reflection source: the scene
     // loads this exact AVIF (WebP is its fallback) and feeds it to the metal and
     // crystal environment probe.
@@ -97,7 +100,17 @@ export const VISUAL_EXPERIENCES = Object.freeze([
       { id: 'lucky-meter-artwork', url: '/assets/lucky-meter-artwork.avif', background: false },
     ]),
     audio: Object.freeze([
-      { id: 'lucky-meter-audio', prepare: lazyAudioPrepare(meterAudio, 'prepareLuckyMeterAudio'), background: false },
+      {
+        id: 'lucky-meter-audio',
+        // The entry scope prepares the cues the visitor can reach before Start,
+        // and the full set on a capable connection. Cue identity, mix and
+        // playback stay exactly as they are.
+        prepare: lazyAudioPrepare(meterAudio, 'prepareLuckyMeterEntryAudio'),
+        // The widest scope's real compressed size, so the hub's weight budget
+        // accounts for audio honestly instead of the blind kind estimate.
+        bytes: 3_589_613,
+        background: false,
+      },
     ]),
   }),
   Object.freeze({
@@ -194,6 +207,7 @@ export function creativeResourcesFor(experience) {
       id: audio.id,
       kind: 'audio',
       prepare: audio.prepare,
+      bytes: audio.bytes,
       label: audio.id,
       background: audio.background ?? false,
     });

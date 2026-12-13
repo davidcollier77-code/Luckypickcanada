@@ -13,6 +13,11 @@ const CHUNKS = Object.freeze({
   gsap: () => import('gsap'),
   confetti: () => import('canvas-confetti'),
   howler: () => import('howler'),
+  // The Lucky Meter's post-Start work: the tier celebration engine and the
+  // finale's Spark writer. They stay lazy; warming them during entry means the
+  // module is evaluated when they are due, not fetched at Start.
+  cosmic: () => import('../../../components/cosmic-event-engine'),
+  skyWriting: () => import('../../../components/LuckyMeterSkyWriting'),
 });
 
 /** Names a visual-experience descriptor may request. */

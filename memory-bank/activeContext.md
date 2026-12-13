@@ -1,58 +1,97 @@
-# Active Context — Lucky Meter gold CTA sheen (Spec 292)
+# Active Context — Prepared Lucky Meter entry (Spec 296)
 
 **Updated:** 2026-12-13
 
-**Base:** main at 449963c (Spec 291, PR #2162, merged). This branch merged
-main after PR #2162.
+**Base:** main at 51e2e6f. Task branch `freebuff/505f0a2135003a2dc2c35586`.
 
-**Task branch:** freebuff/gold-cta-sheen
-
-**Spec Kit feature:** specs/292-gold-cta-sheen
+**Spec Kit feature:** `specs/296-lucky-meter-entry-preparation/`
 
 ## Current task
 
-Remove the desktop PageSpeed “non-composited animation” finding on
-`https://luckypickcanada.ca/lucky-meter` without changing the gold skin, timing,
-hover, press, glow or reduced-motion behaviour.
+Make the Lucky Meter entry seamless and premium. Preparation starts on the
+homepage Lucky Meter press, continues through the client navigation, and one
+full-screen transition covers the entry until the complete experience is
+prepared. The existing Resource-Readiness Hub stays the only preparation
+system; the meter, its artwork, timing, lighting, particles, audio and
+selection behaviour stay unchanged.
 
 ## Implemented
 
-- The shared `.gold-3d-btn::after` sheen still animates `background-position`
-  for every other gold CTA.
-- The four Lucky Meter gold controls (Start, Home and both Share buttons) add
-  `gold-sheen` and one `gold-sheen__clip` span. The span is button-sized,
-  inherits the button radius and clips with `overflow: hidden`; its `::before`
-  is a 260 % layer with the same 105 deg gradient.
-- The layer moves from `translateX(-98.4615%)` to `translateX(36.9231%)` over
-  the same 6 s ease-in-out cycle and the same 0–58 %, 58–88 %, 88–100 %
-  holds. That path equals the old `background-position: 160% → -60%` at
-  `background-size: 260%`.
-- The reduced-motion block also stops and hides `.gold-sheen__clip::before`,
-  and the focused test uses a depth-counting CSS block helper instead of a flat
-  closing-brace search.
+- `components/LuckyMeterEntryTransition.jsx` + CSS module: one fixed, opaque
+  indigo/star-field layer with a restrained gold ring and one maple leaf from
+  `mapleClipPath()`, mounted once in `app/layout.js`. Wording is exactly
+  “Preparing your Lucky Meter…”. Progress is the settled share of the hub's
+  Lucky Meter resources; with no snapshot it is indeterminate. No percentage,
+  no minimum duration. The exit waits for two animation frames after the reveal,
+  then fades over 340 ms, with a 1.5 s wall-clock bound.
+- The ring is `aria-hidden`; a polite `role="status"` carries the wording. The
+  layer has no focusable element. On the page being left it is
+  `pointer-events: none`, because a layer inserted under the cursor at
+  pointerdown would swallow the pointerup and cancel the link. On
+  `/lucky-meter` it captures input.
+- `app/lib/lucky-meter/entry-transition.js` owns presentation state only:
+  `beginLuckyMeterEntry` starts `prepareExperience('lucky-meter', { priority:
+  'critical', trigger: 'entry:<trigger>' })` inside the press;
+  `reportLuckyMeterEntryRoute({ revealed: true })` records the destination's
+  reveal; `endLuckyMeterEntry` clears everything.
+- `app/lib/lucky-meter/entry-readiness.js` is pure. `ready` requires the hub
+  run to have ended (`ready` or `failed`) with no pending resource, plus the
+  route's reveal. `ready`, `skipped` and `failed` are settled.
+- `app/lib/resource-readiness.js` gains `subscribeToExperienceReadiness(id,
+  listener)`, fired on snapshot publication and on each resource state change.
+  It notifies only; it never prepares.
+- `app/lib/graphics/engine-chunks.js` gains `cosmic` and `skyWriting` loaders;
+  the `lucky-meter` descriptor lists `['three', 'cosmic', 'skyWriting']`, so
+  the hub derives the two chunk resources. Both are `background: false`.
+- `app/lib/lucky-meter/audio.js` gains `getLuckyMeterEntrySoundKeys` and
+  `prepareLuckyMeterEntryAudio`: the full fourteen cues on a capable
+  connection, the opening six plus `finaleBoom` on a constrained tier,
+  Save-Data, `prefetch: 'none'` or `audioPreload: 'intent'`. Cue sources,
+  volumes, rates, layers, fades, sequence and the Start activation are
+  unchanged.
+- The derived `lucky-meter-audio` resource declares its real widest-scope
+  weight (3,589,613 B). The manifest version moves 4 → 5.
+- `HomePage.beginLuckMeterArrival` starts the entry inside the existing
+  `flushSync`. `ResourceReadiness` starts the same entry for homepage links to
+  `/lucky-meter` from a delegated press and click. `DailyResonance` reports the
+  reveal once, for the full route only.
+- The transition's outer bound is 12 s, or 20 s under Save-Data. The route's
+  existing 5 s stage and 1.2 s leaf bounds remain authoritative.
+
+## Measured baseline (unchanged build)
+
+Recorded before any production edit, on a production build in software-rendered
+Chromium: press→reveal 954–1,305 ms at 390 × 844; `data-arrival-ready-ms`
+760–1,557 ms at 390 × 844, 360 × 780 DPR 3 and 1440 × 900; press→Start
+7,786–11,460 ms. A 7,121–8,177 ms long task starts about 10 ms after the reveal,
+which is why the exit waits for a painted frame. Audio reported `skipped` in
+that environment because `allowSpeculativeAudio()` is false under the recorded
+plan; that is an environment fact, not a failure. Build was 410.802 MiB.
 
 ## Verified
 
-- The CSS-only variant (wide `::after` plus `clip-path`) was rejected: at 4.2 s
-  it differed by 1,423 pixels, all at the pill ends, max 42/255.
-- Final A/B pixel diff at 0, 3.48, 4.2, 5.28 and 6.0 s on Start and Home:
-  0 pixels above 8/255, max 2/255. DPR 2 at 4.2 s: max 2/255. Hover and
-  pressed at 4.2 s: 0 pixels above 8/255, max 1/255 when cropped to the button.
-- Focused Vitest 5/5 and `tsc --noEmit` pass after the review repair. The
-  clean production build is 430,769,837 B = 410.82 MiB (limit 495 MiB).
-- Reduced-motion browser check: `animation-name: none`, `opacity: 0`, and
-  0 pixels > 8/255 (max 0) between 0 s and 4.2 s. Normal motion still reports
-  `goldCtaSheenTransform` and moves (1,532 pixels > 8/255, max 23).
+- `pnpm exec tsc --noEmit` passes.
+- New focused tests pass: entry-readiness 5/5, entry-transition 6/6,
+  entry-audio 4/4, plus the manifest suite 10/10.
+- Full Vitest: 1,890 passed, 4 failed. All four failures reproduce on HEAD with
+  the production changes stashed (jsdom graphics profile reports `constrained`
+  and DPR 1.5 in this container, the frame-gate test expects 2 calls, and the
+  audio readiness test expects a prepared audio record). They are
+  environment-dependent and not caused by this change.
+- Focused Playwright on the production build: the press entry shows the
+  transition with the exact wording, covers the viewport, reaches the Start
+  gate, and the direct visit shows none. Both tests pass on desktop.
+- A diagnostic probe recorded the full sequence: overlay first seen while still
+  on `/`, hub states 0/7 → 2/7 → 5/7 → 6/7 → 7/7, `data-entry-ready-ms` 2,035,
+  `revealing` after the post-reveal long task, and the element removed after
+  the fade. No console errors.
 
-## Scope
+## Limitations
 
-- No change to the label, layout, audio, arrival timing, renderer, seasonal
-  palettes, CSP, Turnstile or third-party scripts.
-- The shared sheen, Tip Jar and Suggestion effects stay as they are.
-- Spec 291's desktop night-sky crop is now present from main; this change does
-  not alter it.
-
-## Related work
-
-- PR #2162 (Spec 291) merged as main `449963c`.
-- PR #2163 is the current PR for this task.
+- The six-viewport and reduced-motion visual checks were not run; only desktop
+  was exercised. T029 and T030 stay open in `tasks.md`.
+- No physical phone, hardware GPU, thermal state or audible review is available.
+- The first-load JS/CSS delta for the shared overlay was not measured (T039).
+- CI remains authoritative for the full visual suite, the OpenNext build and the
+  495 MiB limit; the local build measured 410.802 MiB before the change and
+  the shipped output after it is measured in the PR record.

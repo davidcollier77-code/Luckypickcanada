@@ -143,11 +143,11 @@ export const EXPERIENCE_DEFINITIONS = Object.freeze([
     ],
   },
   {
-    // Version 4 registers the responsive sky candidate set and moves audio to an
-    // awaited load. The audio adapter only prepares; the Start press still owns
-    // playback.
+    // Version 5 adds the celebration and finale engine chunks and the entry
+    // sound scope, so the complete experience is prepared before entry ends.
+    // The audio adapter only prepares; the Start press still owns playback.
     id: 'lucky-meter',
-    version: 4,
+    version: 5,
     label: 'Lucky Meter / Daily Resonance',
     routes: ['/lucky-meter'],
     dependsOn: [],

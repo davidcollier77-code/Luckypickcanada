@@ -380,6 +380,34 @@
   use only opacity and transform and add no layout. The existing shared audio graph and sound cues
   remain the single audio source.
 
+## Prepared Lucky Meter entry (Spec 296)
+
+- One transition component lives in the root layout, outside the route subtree, because a page-level
+  layer is destroyed by the client navigation it must cover. It reads the existing hub snapshot and
+  the destination's reveal; it owns no fetch, queue, adapter, renderer, cache or second loader.
+- Readiness is `classifyEntryReadiness({ snapshot, revealed })`. The hub snapshot lists resources by
+  `key`, not by manifest id, so the gate is the experience's whole registered resource set. `ready`,
+  `skipped` and `failed` are settled; `queued`, `preparing`, `fetched` and `initialized` are pending.
+  `ready` also requires the hub run to have ended (`ready` or `failed`) and the route to have
+  reported its reveal.
+- `subscribeToExperienceReadiness(id, listener)` is the hub's notification surface. It fires when a
+  snapshot is published and when one of that experience's resource states changes. Listeners are
+  wrapped so a subscriber cannot break preparation.
+- The exit waits two `requestAnimationFrame` calls after the reveal. The measured scene task blocks
+  the main thread for 7–8 s immediately after the reveal on a software-rendered host; starting the
+  CSS fade on the state flag alone would freeze it at partial opacity. A 1.5 s wall-clock bound
+  covers a hidden or throttled page. The outer entry bound is 12 s, or 20 s under Save-Data.
+- The layer is `pointer-events: none` while the path is not `/lucky-meter`. It is inserted during
+  the press's pointerdown, so an input-capturing layer would eat the pointerup and the anchor would
+  never navigate. On the destination it captures input normally.
+- Audio entry scope: `getLuckyMeterEntrySoundKeys()` returns all fourteen cues on a capable
+  connection, or the opening six plus `finaleBoom` on a constrained tier, Save-Data,
+  `prefetch: 'none'` or `audioPreload: 'intent'`. `prepareLuckyMeterAudio` accepts an explicit
+  `keys` list, so one loader serves both scopes. The derived audio resource declares 3,589,613 B.
+- The celebration and finale chunk loaders point at the same modules the route's `next/dynamic`
+  imports use, so nothing is bundled twice. Both stay `background: false` and are never executed by
+  preparation.
+
 ## Testing and visual verification
 
 - **Unit/component:** Vitest and Testing Library.

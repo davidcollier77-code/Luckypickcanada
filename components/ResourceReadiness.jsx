@@ -12,6 +12,7 @@ import {
   whenPageSettled,
 } from '../app/lib/resource-readiness';
 import { HOMEPAGE_LIKELY_NEXT, experiencesForPath } from '../app/lib/resource-readiness-manifest';
+import { beginLuckyMeterEntry } from '../app/lib/lucky-meter/entry-transition';
 import { playButtonClick, preloadButtonClick } from '../app/lib/audio';
 
 // One delegated press path for every action control. Plain navigation links are
@@ -63,10 +64,15 @@ export default function ResourceReadiness() {
   const plan = useAdaptivePlan();
   const planRef = useRef(plan);
   const routerRef = useRef(router);
+  const pathnameRef = useRef(pathname);
 
   useEffect(() => {
     planRef.current = plan;
   }, [plan]);
+
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     routerRef.current = router;
@@ -137,14 +143,28 @@ export default function ResourceReadiness() {
       }
     };
 
+    // The Lucky Meter entry belongs to the homepage press. It starts the same
+    // entry as the gold control, so a pointer press, a keyboard focus and an
+    // Enter activation all reach one transition. Off the homepage a press is an
+    // ordinary route change and starts nothing extra.
+    const handleEntryPress = (event) => {
+      if (pathnameRef.current !== '/') return;
+      if (!experiencesForLinkEvent(event).includes('lucky-meter')) return;
+      beginLuckyMeterEntry({ trigger: 'homepage-link' });
+    };
+
     document.addEventListener('pointerover', handleHover, { passive: true });
     document.addEventListener('focusin', handleStrongIntent);
     document.addEventListener('pointerdown', handleStrongIntent, { passive: true });
+    document.addEventListener('pointerdown', handleEntryPress, { passive: true });
+    document.addEventListener('click', handleEntryPress, true);
 
     return () => {
       document.removeEventListener('pointerover', handleHover);
       document.removeEventListener('focusin', handleStrongIntent);
       document.removeEventListener('pointerdown', handleStrongIntent);
+      document.removeEventListener('pointerdown', handleEntryPress);
+      document.removeEventListener('click', handleEntryPress, true);
     };
   }, []);
 

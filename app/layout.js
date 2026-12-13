@@ -3,6 +3,7 @@ import IntentPrefetchLink from '../components/IntentPrefetchLink';
 import { inter, manrope, playfair, cinzel } from './fonts';
 import JsonLd from './components/JsonLd';
 import ResourceReadiness from '../components/ResourceReadiness';
+import LuckyMeterEntryTransition from '../components/LuckyMeterEntryTransition';
 
 import '../themes/default/index.css';
 import './globals.css';
@@ -80,6 +81,10 @@ export default function RootLayout({ children }) {
         {/* Coordinates resource preparation only; renders nothing and owns no
             artwork, copy, layout, audio playback or animation. */}
         <ResourceReadiness />
+        {/* The one Lucky Meter entry transition. It renders nothing unless the
+            homepage press started an entry, and it survives the client
+            navigation because it sits above the route subtree. */}
+        <LuckyMeterEntryTransition />
         <main
           id="main-content"
           tabIndex={-1}

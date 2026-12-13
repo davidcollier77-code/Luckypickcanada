@@ -15,6 +15,7 @@
  * existing same-origin recording the site already ships. The cinematic whoosh
  * is no longer part of this set; it remains in `app/lucky-card-reveal.js`.
  */
+import { getAdaptivePlan } from '../adaptive-performance.js';
 import { invalidatePreparedResource } from '../resource-readiness.js';
 
 const SOUND_SOURCES = Object.freeze({
@@ -200,12 +201,25 @@ function loadCue(key, sound, timeoutMs) {
  * @param {{ loadEventCues?: boolean, timeoutMs?: number }} [options]
  * @returns {Promise<Record<string, any> | null>}
  */
-export function prepareLuckyMeterAudio({ loadEventCues = false, timeoutMs = CUE_LOAD_TIMEOUT_MS } = {}) {
+export function prepareLuckyMeterAudio({
+  loadEventCues = false,
+  timeoutMs = CUE_LOAD_TIMEOUT_MS,
+  keys: requestedKeys = null,
+} = {}) {
   if (typeof window === 'undefined') return Promise.resolve(null);
+
+  // An explicit key list lets the entry preparation choose its depth without a
+  // second loader. An unknown key is ignored rather than allowed to reject.
+  const resolveKeys = () => {
+    if (Array.isArray(requestedKeys) && requestedKeys.length > 0) {
+      return requestedKeys.filter((key) => Object.hasOwn(SOUND_SOURCES, key));
+    }
+    return loadEventCues ? LUCKY_METER_SOUND_KEYS : CORE_SOUND_KEYS;
+  };
 
   const finish = (set) => {
     if (!set) return set;
-    const keys = loadEventCues ? LUCKY_METER_SOUND_KEYS : CORE_SOUND_KEYS;
+    const keys = resolveKeys();
     return Promise.all(keys.map((key) => loadCue(key, set[key], timeoutMs))).then(() => set);
   };
 
@@ -238,6 +252,45 @@ export function prepareLuckyMeterAudio({ loadEventCues = false, timeoutMs = CUE_
     });
 
   return loadPromise.then(finish);
+}
+
+/**
+ * The cues the entry preparation requests for the current plan.
+ *
+ * A capable connection prepares the complete set, so every cue is decoded before
+ * Start. A constrained device, Save-Data or a slow connection prepares the six
+ * opening cues plus the finale cue: the cues the visitor can reach before Start,
+ * plus the one that closes every reading. The event-family cues keep their
+ * existing Start activation. This is the memory and decode safeguard; it changes
+ * no source, volume, rate, layer, delay, fade, order or playback owner.
+ *
+ * @param {object} [plan]
+ * @returns {ReadonlyArray<string>}
+ */
+export function getLuckyMeterEntrySoundKeys(plan = getAdaptivePlan()) {
+  const constrained =
+    !plan ||
+    plan.tier === 'constrained' ||
+    plan.saveData === true ||
+    plan.prefetch === 'none' ||
+    plan.audioPreload === 'intent';
+  return constrained
+    ? Object.freeze([...CORE_SOUND_KEYS, 'finaleBoom'])
+    : LUCKY_METER_SOUND_KEYS;
+}
+
+/**
+ * The hub's entry preparation. It resolves only when every requested cue is
+ * loaded and decoded, and it never plays or unlocks anything.
+ *
+ * @param {{ timeoutMs?: number }} [options]
+ * @returns {Promise<Record<string, any> | null>}
+ */
+export function prepareLuckyMeterEntryAudio(options = {}) {
+  return prepareLuckyMeterAudio({
+    ...options,
+    keys: getLuckyMeterEntrySoundKeys(),
+  });
 }
 
 /** The already-prepared set, or null. Never starts a load. */

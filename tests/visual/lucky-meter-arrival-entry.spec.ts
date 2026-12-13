@@ -555,3 +555,128 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     await expect(page.locator('footer')).toBeInViewport();
   });
 });
+
+/**
+ * The prepared entry.
+ *
+ * The transition is recorded from the document, because the 7 s scene task on
+ * a software-rendered host can hide the whole entry from a polling assertion.
+ * These checks are about presence, wording, coverage and exit, not about
+ * invented timings.
+ */
+test.describe('Lucky Meter prepared entry', () => {
+  test('covers the press entry and leaves on the complete reveal', async ({ page }) => {
+    test.slow();
+
+    await page.addInitScript(() => {
+      const trace = {
+        seen: 0,
+        state: '',
+        total: '0',
+        settled: '0',
+        text: '',
+        width: 0,
+        height: 0,
+      };
+      (window as Window & { __entryTrace?: typeof trace }).__entryTrace = trace;
+
+      const scan = () => {
+        const element = document.querySelector(
+          '[data-testid="lucky-meter-entry-transition"]',
+        );
+        if (!element) return;
+        trace.seen += 1;
+        trace.state = element.getAttribute('data-entry-state') ?? '';
+        trace.total = element.getAttribute('data-entry-total') ?? '0';
+        trace.settled = element.getAttribute('data-entry-settled') ?? '0';
+        trace.text = element.textContent ?? '';
+        const rect = element.getBoundingClientRect();
+        trace.width = Math.round(rect.width);
+        trace.height = Math.round(rect.height);
+      };
+
+      new MutationObserver(scan).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['data-entry-state', 'data-entry-settled'],
+      });
+      setInterval(scan, 100);
+    });
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+    const cta = page
+      .locator('#lucky-meter')
+      .getByRole('link', { name: /Check Luck Generator/i })
+      .first();
+    await expect(cta).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          cta.evaluate((element) =>
+            Object.keys(element).some((key) => key.startsWith('__reactProps')),
+          ),
+        { timeout: 30_000 },
+      )
+      .toBe(true);
+
+    await cta.click();
+
+    // The transition must end without any interaction; the meter's own Start
+    // gate is the proof that the complete route is interactive afterwards.
+    const overlay = page.getByTestId('lucky-meter-entry-transition');
+    await expect(overlay).toHaveCount(0, { timeout: 90_000 });
+    await waitForStart(page);
+
+    const trace = await page.evaluate(
+      () =>
+        (window as Window & {
+          __entryTrace?: {
+            seen: number;
+            state: string;
+            total: string;
+            settled: string;
+            text: string;
+            width: number;
+            height: number;
+          };
+        }).__entryTrace,
+    );
+    const viewport = page.viewportSize();
+
+    expect(trace?.seen).toBeGreaterThan(0);
+    expect(trace?.text).toContain('Preparing your Lucky Meter…');
+    expect(trace?.state === 'preparing' || trace?.state === 'revealing').toBe(true);
+    expect(Number(trace?.total)).toBeGreaterThan(0);
+    expect(Number(trace?.settled)).toBeLessThanOrEqual(Number(trace?.total));
+    // It covers the entry, including the dock and the stage underneath.
+    expect(trace?.width).toBeGreaterThanOrEqual((viewport?.width ?? 0) - 1);
+    expect(trace?.height).toBeGreaterThanOrEqual((viewport?.height ?? 0) - 1);
+  });
+
+  test('shows no transition on a direct visit', async ({ page }) => {
+    test.slow();
+
+    await page.addInitScript(() => {
+      const trace = { seen: 0 };
+      (window as Window & { __directEntry?: typeof trace }).__directEntry = trace;
+      const scan = () => {
+        if (document.querySelector('[data-testid="lucky-meter-entry-transition"]')) {
+          trace.seen += 1;
+        }
+      };
+      new MutationObserver(scan).observe(document, { subtree: true, childList: true });
+      setInterval(scan, 100);
+    });
+
+    await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
+    await waitForStart(page);
+
+    const trace = await page.evaluate(
+      () =>
+        (window as Window & { __directEntry?: { seen: number } }).__directEntry,
+    );
+    expect(trace?.seen ?? 0).toBe(0);
+  });
+});
