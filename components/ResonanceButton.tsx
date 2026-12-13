@@ -17,10 +17,11 @@ export default function ResonanceButton({
     <button
       onClick={onClick}
       tabIndex={tabIndex}
-      className="gold-3d-btn px-6 py-3 rounded-full font-bold transition-all duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+      className="gold-3d-btn gold-sheen px-6 py-3 rounded-full font-bold transition-all duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
     >
       <span className="gold-cta-emoji" aria-hidden="true">✨</span>
       {label}
+      <span className="gold-sheen__clip" aria-hidden="true" />
     </button>
   );
 }

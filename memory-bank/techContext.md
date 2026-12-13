@@ -11,6 +11,23 @@
 - **Payments and email:** Stripe Checkout and Resend.
 - **Public-form protection:** Cloudflare Turnstile plus application validation, sanitization and rate limits.
 
+## Lucky Meter gold CTA sheen (Spec 292)
+
+- The shared `.gold-3d-btn:not(.gold-btn-glow)::after` sheen still animates `background-position`
+  for every gold CTA outside the Lucky Meter. The four Lucky Meter controls add `gold-sheen` and
+  one `gold-sheen__clip` span.
+- The span is `position: absolute; inset: 0; border-radius: inherit; overflow: hidden` and holds a
+  260 % `::before` layer with the same 105 deg gradient. The layer moves from
+  `translateX(-98.4615%)` to `translateX(36.9231%)` over 6 s ease-in-out, with holds at 0–58 %,
+  58–88 % and 88–100 %. That is the same path as `background-position: 160% → -60%` at
+  `background-size: 260%`.
+- Do not put the transform on the shared pseudo directly. Its 260 % layer needs a button-shaped
+  clip; a `clip-path` on the wide layer follows its own pill ends, not the button's, and differs at
+  the ends. The clipped span is the exact form.
+- The `prefers-reduced-motion: reduce` block sets `.gold-sheen__clip::before` to
+  `animation: none !important; opacity: 0`, matching the shared `::after`. The focused guard uses a
+  depth-counting CSS block helper so nested keyframe braces cannot truncate the check.
+
 ## Shared press feedback and button audio (Spec 287)
 
 - The gold `.gold-3d-btn:active` is the visual reference: 2 px down, flattened shadow and a 60 ms

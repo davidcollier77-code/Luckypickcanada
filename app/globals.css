@@ -463,6 +463,41 @@ body {
   88%, 100% { background-position: -60% 0; }
 }
 
+/* Lucky Meter controls: the shared sheen above repaints every frame because
+   it animates background-position. These controls use a clipped layer and a
+   transform instead, so the same 6 s sweep is composited. The shared rule
+   stays for every other gold CTA. */
+.gold-3d-btn.gold-sheen::after {
+  background-image: none;
+  animation: none;
+}
+
+.gold-sheen__clip {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gold-sheen__clip::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 260%;
+  background-image: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.42) 44%, rgba(255, 255, 255, 0.14) 50%, transparent 64%);
+  background-repeat: no-repeat;
+  transform: translateX(-98.4615%);
+  animation: goldCtaSheenTransform 6s ease-in-out infinite;
+}
+
+@keyframes goldCtaSheenTransform {
+  0%, 58% { transform: translateX(-98.4615%); }
+  88%, 100% { transform: translateX(36.9231%); }
+}
+
 /* Decorative shimmer overlay already used by the Tip Jar and Suggestion buttons. */
 .gold-3d-btn .gold-shimmer {
   position: absolute;
@@ -529,6 +564,11 @@ body {
   }
 
   .gold-3d-btn::after {
+    opacity: 0;
+  }
+
+  .gold-sheen__clip::before {
+    animation: none !important;
     opacity: 0;
   }
 

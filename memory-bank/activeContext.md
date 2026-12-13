@@ -1,63 +1,58 @@
-# Active Context — Lucky Meter desktop image delivery (Spec 291)
+# Active Context — Lucky Meter gold CTA sheen (Spec 292)
 
-**Updated:** 2026-12-12
+**Updated:** 2026-12-13
 
-**Base:** main at 704da7e (Spec 290 merged as #2161).
+**Base:** main at 449963c (Spec 291, PR #2162, merged). This branch merged
+main after PR #2162.
 
-**Task branch:** freebuff/lucky-meter-desktop-image-delivery
+**Task branch:** freebuff/gold-cta-sheen
 
-**Spec Kit feature:** specs/291-lucky-meter-desktop-image-delivery
+**Spec Kit feature:** specs/292-gold-cta-sheen
 
 ## Current task
 
-The owner supplied a desktop PageSpeed report for `https://luckypickcanada.ca/lucky-meter`
-(performance 62; accessibility, best practices and SEO 100) and asked for one or two small, safe
-improvements before deciding whether to continue. This task addresses the report's
-“Improve image delivery — Est savings of 157 KiB” finding only.
+Remove the desktop PageSpeed “non-composited animation” finding on
+`https://luckypickcanada.ca/lucky-meter` without changing the gold skin, timing,
+hover, press, glow or reduced-motion behaviour.
 
 ## Implemented
 
-- The page's only content image is the Milky Way, `public/images/lucky-meter-night-sky.avif`,
-  1400 × 2559. In the 1350 × 940 PageSpeed desktop viewport the `object-fit: cover` element shows
-  the full width and a 975 px band at the `center 40%` anchor (y = 634). About 62 % of the file's
-  pixels were downloaded and never painted.
-- Four derivatives of that exact band: `lucky-meter-night-sky-wide.avif` (91,430 B),
-  `…-wide.webp` (121,296 B), `…-wide-1024w.avif` (40,794 B) and `…-wide-1024w.webp` (53,432 B).
-  AVIF quality 70 and WebP quality 82, encoded with a throwaway `sharp` install outside the repo;
-  PSNR against the decoded crop is 48.5 dB (AVIF) and 40.5 dB (WebP).
-- `components/DailyResonance.tsx` adds two `<source media="(min-width: 1024px) and
-  (min-aspect-ratio: 1400/975)">` entries before the portrait sources. The threshold is the crop's
-  own aspect ratio, so the crop is used only where `cover` fills the box without clipping the sides;
-  4:3 tablets and tall windows keep the portrait set. PageSpeed's 1350 × 940 viewport (1.4362) is
-  just above it. Phones, portrait tablets and the `<img>` fallback keep the existing portrait set;
-  the anchor, overlay and `fetchPriority` are unchanged.
-- `app/lib/resource-readiness-manifest.js` gives the `lucky-meter-sky` resource the same
-  `artDirection` and the hub prepares that candidate set. Without it, the hub downloaded the unused
-  portrait 1400 w file (390 KB) alongside the crop. `effectiveImageResource` in
-  `app/lib/resource-readiness.js` applies the direction to preparation and cache-freshness checks.
-- `__tests__/lucky-meter-night-sky-delivery.test.js` guards the source order, media condition,
-  portrait fallback, image attributes, the asset byte bound and the manifest's art direction.
+- The shared `.gold-3d-btn::after` sheen still animates `background-position`
+  for every other gold CTA.
+- The four Lucky Meter gold controls (Start, Home and both Share buttons) add
+  `gold-sheen` and one `gold-sheen__clip` span. The span is button-sized,
+  inherits the button radius and clips with `overflow: hidden`; its `::before`
+  is a 260 % layer with the same 105 deg gradient.
+- The layer moves from `translateX(-98.4615%)` to `translateX(36.9231%)` over
+  the same 6 s ease-in-out cycle and the same 0–58 %, 58–88 %, 88–100 %
+  holds. That path equals the old `background-position: 160% → -60%` at
+  `background-size: 260%`.
+- The reduced-motion block also stops and hides `.gold-sheen__clip::before`,
+  and the focused test uses a depth-counting CSS block helper instead of a flat
+  closing-brace search.
 
 ## Verified
 
-- Focused Vitest 30/30 across the new file plus `resource-readiness-manifest` and
-  `resource-readiness-image-identity`; `tsc --noEmit` passes.
-- Production build succeeds; combined `.next` + `public` = 430,730,704 B = 410.78 MiB (the CI
-  gate's `du -sb .next public` scope), below the 495 MiB limit.
-- Chromium (Playwright, headless, software rendering), six viewports: at 1350 × 940 and
-  1180 × 820 the selected `currentSrc` is `lucky-meter-night-sky-wide.avif`; at 1024 × 768 (4:3),
-  820 × 1180 and 1400 × 1000 (the exact-ratio boundary) it is the portrait set; at 390 × 844 it is
-  the portrait 640 w file. No page errors, and each viewport requests exactly one sky file. A
-  rotation from 820 × 1180 to 1180 × 820 switches to the wide crop and requests only that file.
-- Limit: the media query sees the viewport ratio, so where page content makes the sky box taller
-  than the viewport (1180 × 820 gives an 841 px box) `cover` trims 14.1 px from each side. That is
-  narrower than the old `1.4` band and needs a layout change to remove.
-- The live PageSpeed result can only be re-measured after deployment.
+- The CSS-only variant (wide `::after` plus `clip-path`) was rejected: at 4.2 s
+  it differed by 1,423 pixels, all at the pill ends, max 42/255.
+- Final A/B pixel diff at 0, 3.48, 4.2, 5.28 and 6.0 s on Start and Home:
+  0 pixels above 8/255, max 2/255. DPR 2 at 4.2 s: max 2/255. Hover and
+  pressed at 4.2 s: 0 pixels above 8/255, max 1/255 when cropped to the button.
+- Focused Vitest 5/5 and `tsc --noEmit` pass after the review repair. The
+  clean production build is 430,769,837 B = 410.82 MiB (limit 495 MiB).
+- Reduced-motion browser check: `animation-name: none`, `opacity: 0`, and
+  0 pixels > 8/255 (max 0) between 0 s and 4.2 s. Normal motion still reports
+  `goldCtaSheenTransform` and moves (1,532 pixels > 8/255, max 23).
 
 ## Scope
 
-- No change to the skin, renderer, audio, timing, seasonal palettes, headers, CSP, Turnstile,
-  Cloudflare Insights or any third-party script. No change to the portrait artwork.
-- Deferred, as the owner expected: legacy JavaScript (Cloudflare Insights), 126 KiB unused
-  JavaScript (Three.js and shared chunks), 5 long main-thread tasks, one non-composited animation,
-  120 ms render-blocking CSS, 4 KiB cache lifetimes and the network dependency tree.
+- No change to the label, layout, audio, arrival timing, renderer, seasonal
+  palettes, CSP, Turnstile or third-party scripts.
+- The shared sheen, Tip Jar and Suggestion effects stay as they are.
+- Spec 291's desktop night-sky crop is now present from main; this change does
+  not alter it.
+
+## Related work
+
+- PR #2162 (Spec 291) merged as main `449963c`.
+- PR #2163 is the current PR for this task.
