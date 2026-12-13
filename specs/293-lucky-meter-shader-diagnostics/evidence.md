@@ -19,8 +19,8 @@
   - `renderer.debug.checkShaderErrors` is not touched, so Three.js still checks status, still
     builds its diagnostics object, still logs errors and still calls `debug.onShaderError`;
   - installation fails open on a context that cannot be wrapped.
-- `__tests__/graphics-three-toolkit.test.js`: 5 focused helper tests (success, failed compile,
-  failed link, non-strict status, fail-open) and a source guard.
+- `__tests__/graphics-three-toolkit.test.js`: 4 helper tests (success; failed compile and failed
+  link share one; non-strict status; fail-open) and a source guard, five focused tests in total.
 - `__tests__/graphics-stage-diagnostics-mode.test.js`: 3 executable stage-creation tests. Development
   keeps both successful log reads; production skips them; production still reads the real log when
   a compile fails.
@@ -90,8 +90,10 @@ not net time saved. The replacement status query takes approximately the same ti
 
 SC-002 refers to the scene's existing ready marks. The exact marker is **`meter-ready`**, emitted by
 `announceReady()` after two animation frames following the first produced frame. `meter-started` is
-emitted immediately after `surface.start()`, before the first frame, so it is a start marker, not a
-readiness marker. `meter-surface` is emitted when the scene object is created.
+emitted immediately after `surface.start()` returns. In normal motion, `start()` queues the draw,
+so the mark precedes the first frame; with reduced motion, `start()` draws synchronously, so the
+first frame can render before the mark. In both modes it is a start marker, not the later readiness
+marker. `meter-surface` is emitted when the scene object is created.
 
 - The four Lighthouse mobile runs recorded only `meter-surface` and `meter-started`. `meter-ready`
   was absent from all four JSON files.
@@ -200,7 +202,9 @@ build, so the recorded build size is still valid.
 
 - No hardware GPU and no physical phone or tablet. All measurements use SwiftShader and CPU
   throttling; the absolute waits are much larger than a hardware GPU would show.
-- The mobile probe never produced a frame before the 3 s watchdog under 4× CPU and SwiftShader. A
+- The 3 s watchdog fired before `meter-ready` in every mobile probe run under 4× CPU and
+  SwiftShader. The probe cannot distinguish a slow first frame from a produced frame whose
+  two-frame readiness handoff did not finish, so this does not prove that no frame was produced. A
   real device may reach `meter-ready`; this environment cannot confirm or compare it.
 - The Lighthouse server was warm and its shader cache persisted across runs. Each controlled probe
   used a fresh browser profile.

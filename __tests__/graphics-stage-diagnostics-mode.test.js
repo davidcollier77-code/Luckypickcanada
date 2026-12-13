@@ -120,6 +120,7 @@ function createRenderer(context) {
 }
 
 let canvas;
+const createdStages = [];
 
 beforeEach(() => {
   state.context = createContext();
@@ -129,6 +130,13 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  for (const stage of createdStages.splice(0)) {
+    try {
+      stage.dispose();
+    } catch {
+      // The fake context may already be gone; teardown never masks a failure.
+    }
+  }
   vi.unstubAllEnvs();
 });
 
@@ -137,6 +145,7 @@ describe('stage shader diagnostics by environment', () => {
     vi.stubEnv('NODE_ENV', 'development');
 
     const stage = await createThreeStage({ canvas, quality: { tier: 'balanced' } });
+    if (stage) createdStages.push(stage);
     expect(stage).not.toBeNull();
 
     const gl = stage.renderer.getContext();
@@ -150,6 +159,7 @@ describe('stage shader diagnostics by environment', () => {
     vi.stubEnv('NODE_ENV', 'production');
 
     const stage = await createThreeStage({ canvas, quality: { tier: 'balanced' } });
+    if (stage) createdStages.push(stage);
     expect(stage).not.toBeNull();
 
     const gl = stage.renderer.getContext();
@@ -164,6 +174,7 @@ describe('stage shader diagnostics by environment', () => {
     state.context.shaderCompiles = false;
 
     const stage = await createThreeStage({ canvas, quality: { tier: 'balanced' } });
+    if (stage) createdStages.push(stage);
     const gl = stage.renderer.getContext();
 
     expect(gl.getShaderInfoLog({})).toBe('shader-log-from-driver');

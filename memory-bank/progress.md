@@ -10,7 +10,7 @@ This file records durable project milestones and decisions, not a chronological 
   diagnostics object and `onShaderError` hook stay enabled.
 - A production probe counted 0 native shader-log and 0 program-log calls, with the status checks
   still running. A deliberately broken shader returned its real driver message. Focused Vitest is
-  24/24, TypeScript passes and a clean build is 411.42 MiB.
+  27/27, TypeScript passes and a clean build is 411.42 MiB.
 - Lighthouse TBT over two runs per profile: desktop 8.9/8.5 s → 5.6/7.4 s; mobile 21.9/21.2 s →
   21.1/21.3 s; tablet 22.7/23.3 s → 23.2/22.9 s. Desktop and mobile medians fell, tablet rose by
   69 ms; the variance is wider than the measured effect.

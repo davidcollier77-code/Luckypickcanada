@@ -50,10 +50,12 @@
   diagnostic total of 523 ms before and 511 ms after (~12 ms, within noise), and a mobile total of
   7,021 ms before and 7,067 ms after. Never describe the 0.44–0.56 s log-call duration as saved
   time.
-- In the 4× CPU SwiftShader mobile profile, the first frame misses the 3 s `READY_WATCHDOG_MS`, so
-  `meter-ready` is never emitted and the CSS fallback keeps the Start gate. `meter-started` is
-  before the first frame and is not a readiness marker. A hardware device may differ; this
-  environment cannot verify SC-002.
+- In the 4× CPU SwiftShader mobile profile, the 3 s `READY_WATCHDOG_MS` fires before `meter-ready`
+  and the CSS fallback keeps the Start gate. This does not prove that no frame was produced: the
+  watchdog can win while the two-frame readiness handoff is pending. `meter-started` follows
+  `surface.start()`; normal motion queues the draw, reduced motion draws synchronously, and it is
+  never the readiness marker. A hardware device may differ; this environment cannot verify
+  SC-002.
 
 ## Shared press feedback and button audio (Spec 287)
 

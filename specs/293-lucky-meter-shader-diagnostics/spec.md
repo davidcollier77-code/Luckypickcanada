@@ -175,7 +175,7 @@ The measured outcome, after the paired probes and the executable development tes
 | Criterion | Status | Evidence |
 | --- | --- | --- |
 | SC-001 | **FAILED** | Desktop median TBT fell 8,718 → 6,528 ms and mobile 21,544 → 21,203 ms, but tablet rose 23,022 → 23,091 ms. The criterion requires all three. |
-| SC-002 | **NOT VERIFIED** | The mobile runs never emitted `meter-ready` (the scene-ready mark). In 0/3 baseline and 0/3 gate runs the 3 s ready watchdog fired first; the Start gate stayed visible. `meter-started` fires before the first frame, so it is not the SC-002 marker. |
+| SC-002 | **NOT VERIFIED** | The mobile runs never emitted `meter-ready` (the scene-ready mark). In 0/3 baseline and 0/3 gate runs the 3 s ready watchdog fired first; the Start gate stayed visible. `meter-started` is not the readiness marker; its position relative to the first frame depends on reduced motion. |
 | SC-003 | **PASSED** | Helper tests and the production stage test cover failed compile, failed link and successful skip; the broken-shader probe returned the real driver log. |
 | SC-004 | **PASSED** | `__tests__/graphics-stage-diagnostics-mode.test.js` runs the real stage creation path in development and reads both successful logs. |
 | SC-005 | **PASSED, with limitation** | Layout and composition match at three viewports. Comparison is not pixel-exact because the 3D scene animates and places dust randomly. |

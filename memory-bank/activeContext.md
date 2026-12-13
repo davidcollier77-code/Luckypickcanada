@@ -24,7 +24,8 @@ owner review. No second performance change is included.
   `process.env.NODE_ENV === 'production'`, and fails open when the context cannot be wrapped.
 - `renderer.debug.checkShaderErrors` is unchanged, so Three.js still checks link and compile
   status, builds diagnostics, logs errors and calls `debug.onShaderError`.
-- `__tests__/graphics-three-toolkit.test.js` has five helper tests and a source guard.
+- `__tests__/graphics-three-toolkit.test.js` has four helper tests and a source guard, five
+  focused tests in total.
 - `__tests__/graphics-stage-diagnostics-mode.test.js` runs the real stage creation path in
   development and production. Development reads both successful logs; production does not; a
   production compile failure still reads the real log.
@@ -46,7 +47,9 @@ owner review. No second performance change is included.
 ## SC-002 outcome
 
 - The required marker is `meter-ready`, emitted after two animation frames following the first
-  produced frame. `meter-started` fires before the first frame and is not the readiness marker.
+  produced frame. `meter-started` follows `surface.start()`; in normal motion the draw is queued,
+  while reduced motion draws synchronously, so its position relative to the first frame depends on
+  motion mode. It is not the readiness marker.
 - Lighthouse mobile and the dedicated probe never recorded `meter-ready`. In 0/3 baseline and 0/3
   gate mobile probe runs, the 3 s `READY_WATCHDOG_MS` fired first and the CSS fallback took over.
 - The Start gate stayed visible in every run where visibility was captured.
