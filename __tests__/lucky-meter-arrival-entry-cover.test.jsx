@@ -20,8 +20,7 @@ import React from 'react';
 
 const entryControl = vi.hoisted(() => ({
   phase: 'idle',
-  phaseAfterFirstRead: null,
-  reads: 0,
+  endOnSubscribe: false,
   listeners: new Set(),
   setPhase(phase) {
     this.phase = phase;
@@ -48,22 +47,22 @@ vi.mock('../app/lib/lucky-meter/entry-transition', () => ({
   endLuckyMeterEntry: vi.fn(),
   markLuckyMeterEntryRevealing: vi.fn(),
   reportLuckyMeterEntryRoute: vi.fn(),
-  getLuckyMeterEntryState: () => {
-    entryControl.reads += 1;
-    const phase =
-      entryControl.reads > 1 && entryControl.phaseAfterFirstRead
-        ? entryControl.phaseAfterFirstRead
-        : entryControl.phase;
-    return {
-      phase,
-      trigger: null,
-      startedAt: null,
-      routeRevealed: false,
-      exitReason: null,
-      generation: 0,
-    };
-  },
+  getLuckyMeterEntryState: () => ({
+    phase: entryControl.phase,
+    trigger: null,
+    startedAt: null,
+    routeRevealed: false,
+    exitReason: null,
+    generation: 0,
+  }),
   subscribeLuckyMeterEntry: (listener) => {
+    // Model an entry that ends after the state seed but before the listener is
+    // registered. The switch is not emitted, so only a read after subscribing
+    // can see it. Reading before subscribing leaves the arrival covered.
+    if (entryControl.endOnSubscribe) {
+      entryControl.endOnSubscribe = false;
+      entryControl.phase = 'idle';
+    }
     entryControl.listeners.add(listener);
     return () => entryControl.listeners.delete(listener);
   },
@@ -147,8 +146,7 @@ function advance(ms) {
 beforeEach(() => {
   vi.useFakeTimers();
   entryControl.phase = 'idle';
-  entryControl.phaseAfterFirstRead = null;
-  entryControl.reads = 0;
+  entryControl.endOnSubscribe = false;
   entryControl.listeners.clear();
   stageControl.arrival = null;
   stageControl.readyCalls = 0;
@@ -263,12 +261,13 @@ describe('arrival presentation under the entry transition', () => {
 
   it('starts the introduction when the entry ends before the subscription attaches', () => {
     entryControl.phase = 'preparing';
-    entryControl.phaseAfterFirstRead = 'idle';
+    entryControl.endOnSubscribe = true;
     renderRoute();
 
-    // The first render read `preparing`, then the entry ended before the effect
-    // subscribed. The post-subscribe re-read must see the end, or the arrival
-    // stays covered after the layer has already gone.
+    // The first render read `preparing`, then the entry ended inside the
+    // subscribe call, before the listener was registered. The post-subscribe
+    // re-read must see the end, or the arrival stays covered after the layer
+    // has already gone.
     expect(leavesControl.active).toBe(true);
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
       'data-arrival',
