@@ -61,6 +61,7 @@ function experiencesForLinkEvent(event) {
 export default function ResourceReadiness() {
   const pathname = usePathname();
   const router = useRouter();
+  const entryPressTargetRef = useRef(null);
   const plan = useAdaptivePlan();
   const planRef = useRef(plan);
   const routerRef = useRef(router);
@@ -158,12 +159,31 @@ export default function ResourceReadiness() {
       ) {
         return;
       }
+      if (event.type === 'pointerdown') {
+        entryPressTargetRef.current = event.target instanceof Element
+          ? event.target.closest('a[href="/lucky-meter"]')
+          : null;
+      } else {
+        entryPressTargetRef.current = null;
+      }
       beginLuckyMeterEntry({ trigger: 'homepage-link' });
+    };
+
+    // A mouse press that leaves the link still fires pointerup, but not click
+    // or pointercancel. End the entry instead of holding the page until the
+    // bound; a pointerup inside the link lets its click navigate normally.
+    const handleEntryPointerUp = (event) => {
+      const link = entryPressTargetRef.current;
+      if (!link) return;
+      entryPressTargetRef.current = null;
+      if (event.target instanceof Node && link.contains(event.target)) return;
+      endLuckyMeterEntry('cancelled');
     };
 
     // A press that becomes a scroll or a context menu does not navigate, so the
     // entry must end instead of waiting for its bound.
     const handleEntryCancel = (event) => {
+      entryPressTargetRef.current = null;
       if (pathnameRef.current !== '/') return;
       if (!experiencesForLinkEvent(event).includes('lucky-meter')) return;
       endLuckyMeterEntry('cancelled');
@@ -174,6 +194,7 @@ export default function ResourceReadiness() {
     document.addEventListener('pointerdown', handleStrongIntent, { passive: true });
     document.addEventListener('pointerdown', handleEntryPress, { passive: true });
     document.addEventListener('pointercancel', handleEntryCancel, { passive: true });
+    document.addEventListener('pointerup', handleEntryPointerUp, true);
     document.addEventListener('contextmenu', handleEntryCancel, true);
     document.addEventListener('click', handleEntryPress, true);
 
@@ -183,6 +204,7 @@ export default function ResourceReadiness() {
       document.removeEventListener('pointerdown', handleStrongIntent);
       document.removeEventListener('pointerdown', handleEntryPress);
       document.removeEventListener('pointercancel', handleEntryCancel);
+      document.removeEventListener('pointerup', handleEntryPointerUp, true);
       document.removeEventListener('contextmenu', handleEntryCancel, true);
       document.removeEventListener('click', handleEntryPress, true);
     };

@@ -507,6 +507,13 @@ export default function HomePage({ slots }) {
     endLuckyMeterEntry('cancelled');
   }
 
+  function leaveLuckMeterArrival(event) {
+    // Moving off the control while the button is still down cancels the press;
+    // moving off after release must not cancel the click's navigation.
+    if (event.buttons === 0) return;
+    cancelLuckMeterArrival();
+  }
+
   function closeLuckyReveal() {
     setLuckyReveal(null);
     const url = new URL(window.location.href);
@@ -541,6 +548,7 @@ export default function HomePage({ slots }) {
               onPointerDown={beginLuckMeterArrival}
               onClick={beginLuckMeterArrival}
               onPointerCancel={cancelLuckMeterArrival}
+              onPointerLeave={leaveLuckMeterArrival}
               data-opening={openingMeter ? 'true' : undefined}
               aria-busy={openingMeter ? true : undefined}
               className="gold-3d-btn relative group inline-flex items-center justify-center px-6 py-3 rounded-full bg-linear-to-b from-yellow-400 to-amber-600 text-slate-900 font-bold transition-all duration-300 shadow-[0_4px_10px_rgba(0,0,0,0.3),inset_0_2px_2px_rgba(255,255,255,0.5)] hover:shadow-[0_6px_20px_rgba(251,191,36,0.6),inset_0_2px_2px_rgba(255,255,255,0.6)] hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"

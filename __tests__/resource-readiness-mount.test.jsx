@@ -189,6 +189,25 @@ describe('ResourceReadiness mount', () => {
     link.remove();
   });
 
+  it('ends an entry when the press is released outside the link', () => {
+    render(<ResourceReadiness />);
+
+    const link = document.createElement('a');
+    link.setAttribute('href', '/lucky-meter');
+    document.body.appendChild(link);
+
+    fireEvent.pointerDown(link, { button: 0 });
+    fireEvent.pointerUp(link);
+    expect(mocks.beginLuckyMeterEntry).toHaveBeenCalledTimes(1);
+    expect(mocks.endLuckyMeterEntry).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(link, { button: 0 });
+    fireEvent.pointerUp(document.body);
+    expect(mocks.endLuckyMeterEntry).toHaveBeenCalledWith('cancelled');
+
+    link.remove();
+  });
+
   it('honours the prefetch policy for hover intent', () => {
     mocks.plan = { prefetch: 'none' };
 
