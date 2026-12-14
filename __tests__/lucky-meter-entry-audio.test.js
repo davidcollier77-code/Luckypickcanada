@@ -87,7 +87,7 @@ describe('Lucky Meter entry audio scope', () => {
   it('requests only the scoped cues and keeps every source and volume', async () => {
     plan.current = { tier: 'constrained', prefetch: 'full', audioPreload: 'speculative' };
     const audio = await loadAudio();
-    await audio.prepareLuckyMeterEntryAudio();
+    await audio.prepareLuckyMeterEntryAudio({ trigger: 'entry:homepage-cta' });
 
     const loaded = howls.filter((howl) => howl.load.mock.calls.length > 0);
     expect(loaded).toHaveLength(8);
@@ -103,6 +103,24 @@ describe('Lucky Meter entry audio scope', () => {
       '/sounds/lucky-meter-finale-boom.wav',
     ]);
     expect(loaded.every((howl) => howl.options.preload === false)).toBe(true);
+  });
+
+  it('keeps route preparation on the opening set', async () => {
+    plan.current = { tier: 'high', prefetch: 'full', audioPreload: 'speculative' };
+    const audio = await loadAudio();
+    await audio.prepareLuckyMeterEntryAudio({ trigger: 'route' });
+
+    const loaded = howls.filter((howl) => howl.load.mock.calls.length > 0);
+    expect(loaded).toHaveLength(6);
+    const sources = loaded.map((howl) => howl.options.src[0]);
+    expect(sources).toEqual([
+      '/freesound_community-starship-rail-gun-charge-35904.mp3',
+      '/sounds/crystal-ball-leaf.mp3',
+      '/sounds/mixkit-magic-sparkles.mp3',
+      '/sounds/chime-sound.mp3',
+      '/sounds/lucky-meter-arrival-wind.wav',
+      '/sounds/lucky-meter-arrival-rustle.wav',
+    ]);
   });
 
   it('keeps the Start activation for the event cues', async () => {

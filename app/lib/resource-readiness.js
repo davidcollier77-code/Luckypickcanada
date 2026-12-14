@@ -915,7 +915,9 @@ function prepareAudioResource(resource, context) {
     return Promise.reject(new Error(`Audio resource ${resourceLabel(resource)} has no prepare function`));
   }
   context.report(READINESS.FETCHED);
-  return Promise.resolve(resource.prepare()).then((value) => ({ prepared: value ?? true }));
+  // The adapter receives the run context so an experience can keep a narrower
+  // route scope while still preparing its committed entry scope.
+  return Promise.resolve(resource.prepare(context)).then((value) => ({ prepared: value ?? true }));
 }
 
 adapters.set('image', prepareImageResource);

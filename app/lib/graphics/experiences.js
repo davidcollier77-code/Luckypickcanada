@@ -105,9 +105,11 @@ export const VISUAL_EXPERIENCES = Object.freeze([
     audio: Object.freeze([
       {
         id: 'lucky-meter-audio',
-        // The entry scope prepares the cues the visitor can reach before Start,
-        // and the full set on a capable connection. Cue identity, mix and
-        // playback stay exactly as they are.
+        // A committed entry prepares the cues the visitor can reach before
+        // Start, and the full set on a capable connection. Route and manual
+        // preparation keep the opening set, so a direct visit leaves the
+        // celebration cues for Start. Cue identity, mix and playback stay
+        // exactly as they are.
         prepare: lazyAudioPrepare(meterAudio, 'prepareLuckyMeterEntryAudio'),
         // The widest scope's real compressed size, so the hub's weight budget
         // accounts for audio honestly instead of the blind kind estimate.

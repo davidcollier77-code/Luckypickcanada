@@ -283,13 +283,19 @@ export function getLuckyMeterEntrySoundKeys(plan = getAdaptivePlan()) {
 }
 
 /**
- * The hub's entry preparation. It resolves only when every requested cue is
- * loaded and decoded, and it never plays or unlocks anything.
+ * The hub's scope-aware preparation. It resolves only when every requested cue
+ * is loaded and decoded, and it never plays or unlocks anything.
  *
- * @param {{ timeoutMs?: number }} [options]
+ * A committed entry trigger prepares the entry scope. Route, hover and manual
+ * preparation keep the existing opening set, so a direct visit still leaves the
+ * celebration cues for Start. The adapter receives the run context from the hub.
+ *
+ * @param {{ trigger?: string, timeoutMs?: number }} [options]
  * @returns {Promise<Record<string, any> | null>}
  */
-export function prepareLuckyMeterEntryAudio(options = {}) {
+export function prepareLuckyMeterEntryAudio({ trigger, ...options } = {}) {
+  const committedPress = typeof trigger === 'string' && trigger.startsWith('entry:');
+  if (!committedPress) return prepareLuckyMeterAudio(options);
   return prepareLuckyMeterAudio({
     ...options,
     keys: getLuckyMeterEntrySoundKeys(),

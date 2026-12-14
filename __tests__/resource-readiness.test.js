@@ -678,6 +678,10 @@ describe('release and server safety', () => {
     });
     expect(entry.resources[0].state).toBe('ready');
     expect(prepare).toHaveBeenCalledTimes(1);
+    // The audio adapter can choose a wider scope only for the committed press.
+    expect(prepare).toHaveBeenCalledWith(
+      expect.objectContaining({ trigger: 'entry:homepage-cta', priority: 'critical' }),
+    );
   });
 
   it('skips a route prefetch for the page already on screen', async () => {
