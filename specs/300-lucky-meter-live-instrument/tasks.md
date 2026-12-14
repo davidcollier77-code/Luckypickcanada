@@ -38,8 +38,8 @@ description: "Task list for the complete live Lucky Meter on every screen"
 ## Phase 5: Verification
 
 - [x] T014 `pnpm exec tsc --noEmit` passes.
-- [x] T015 Focused Vitest: `graphics-capabilities`, `lucky-meter-stage`, `lucky-meter-dimensional-renderers` and `lucky-meter-arrival-entry-cover` — 4 files, 114 tests pass.
-- [x] T016 Clean production build completes; `.next` + `public` measured for the size gate in the PR.
+- [x] T015 Focused Vitest: `graphics-capabilities`, `graphics-stage-context-restore`, `lucky-meter-stage`, `lucky-meter-dimensional-renderers` and `lucky-meter-cinematic-lifecycle` — 5 files, 128 tests pass.
+- [x] T016 Clean production build completes; `.next` + `public` measured 484,760,720 bytes = 462.30 MiB, strictly below the 495 MiB limit.
 - [x] T017 Finished reading at 390 × 844 DPR 3: `data-meter-renderer="three"`, no fallback, canvas 1077 × 1416 for 359 × 472 CSS (3.0×), colour "Pine Green" and number 44 on their own plaques, no overflow.
 - [x] T018 Finished reading at 820 × 1180 DPR 2: renderer three, canvas 960 × 1264 for 480 × 632 CSS (2.0×), same plaques and reading, no overflow.
 - [x] T019 Finished reading at 1440 × 900 DPR 2: renderer three, canvas 960 × 1264 for 480 × 632 CSS (2.0×), same plaques and reading, no overflow.
@@ -47,4 +47,12 @@ description: "Task list for the complete live Lucky Meter on every screen"
 - [x] T021 Hue sweep at 390 × 844: Evergreen, Ruby Red and Sapphire seed the vessel's liquid, rim and spout glow to their own hue.
 - [x] T022 First ready time on the software host: 13,051 ms at 390 × 844 DPR 3 and 9,663 ms at DPR 1; both are beyond the removed 5 s and 3 s limits and now hand over to the live canvas.
 - [ ] T023 Physical-device frame time, GPU thermals, audible review and Samsung Internet behaviour: BLOCKED — no device is attached.
-- [ ] T024 The pour stream's mid-reveal frame: attempted at DPR 1; the stalled software host did not expose a committed intermediate fill value in the capture window. The stream path is unit-covered and unchanged; visual confirmation of that one frame remains open.
+- [x] T024 The pour stream's mid-reveal frame: captured on the production build at 390 × 844 DPR 3, 820 × 1180 DPR 2 and 1440 × 900 DPR 2. A fake clock advanced one real frame per beat, so the live scene reached `data-phase="pouring"` with fill 0.300, pour 0.300 and the colour stream visibly falling from the spout into the part-filled bowl at every size. The wheel angle, percentage, colour name and chip matched the stored reading, and the number plaque stayed empty until the transfer.
+
+## Phase 6: Review repairs
+
+- [x] T025 Remove the stage test's call to the deleted `onContextRestored` option; assert that the stage supplies no restore callback and that a second scene `onReady` is what returns the canvas.
+- [x] T026 Draw one static frame in the shared stage when a reduced-motion context is restored; cover it with `__tests__/graphics-stage-context-restore.test.js`.
+- [x] T027 Refit a measured surface's drawing-buffer density to the 2.2 MP budget on resize while keeping a fixed tier cap for viewport callers; cover both paths in the same test.
+- [x] T028 Keep the sound response on its previous device-based `reactiveTier` so the complete-visual promotion does not amplify chamber, mote or light reactions on a formerly balanced or constrained device.
+- [x] T029 Correct the graphics contract's frame-monitor and resize wording to match the implemented behaviour.

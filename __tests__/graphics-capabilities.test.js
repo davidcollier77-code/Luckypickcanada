@@ -685,6 +685,9 @@ describe('surface-aware render quality', () => {
       maxPixelRatio: 3,
       particleScale: 1.2,
       sparkBudget: 900,
+      surfaceBudgetPixels: 2_200_000,
+      // Eight threads and a 1.30 MP native buffer keep the full sound response.
+      reactiveTier: 'high',
     });
   });
 
@@ -720,6 +723,9 @@ describe('surface-aware render quality', () => {
       foreground: true,
       haze: true,
       sparkBudget: 900,
+      // 3.51 MP at native density is over the surface budget, so the sound
+      // response keeps its former balanced scale without losing any detail.
+      reactiveTier: 'balanced',
     });
   });
 
@@ -741,6 +747,9 @@ describe('surface-aware render quality', () => {
       foreground: true,
       haze: true,
       sparkBudget: 900,
+      // Four threads never qualified for the full audio response before the
+      // complete scene was granted, and the visual promotion must not change it.
+      reactiveTier: 'balanced',
     });
   });
 
@@ -762,6 +771,9 @@ describe('surface-aware render quality', () => {
         foreground: true,
         haze: true,
         sparkBudget: 900,
+        // Visual detail stays complete; only the sound response keeps the
+        // device's former constrained tier.
+        reactiveTier: 'constrained',
       });
     }
   });

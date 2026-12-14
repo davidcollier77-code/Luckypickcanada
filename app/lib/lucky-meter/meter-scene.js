@@ -1561,7 +1561,12 @@ export async function createLuckyMeterScene({
   // a forced tier from the Workbench bypasses this path.
   const resolvedQuality =
     quality ?? getRenderQuality({ renderSurface: measureRenderSurface(canvas) });
-  const reactiveScale = REACTIVE_TIER_SCALE[resolvedQuality?.tier] ?? 0;
+  // The complete composition is granted on every surface, so the visual tier
+  // no longer describes the audio budget. The capability layer reports the
+  // separate device-based tier that keeps the sound response at its previous
+  // strength instead of amplifying it with the visual promotion.
+  const reactiveScale =
+    REACTIVE_TIER_SCALE[resolvedQuality?.reactiveTier ?? resolvedQuality?.tier] ?? 0;
   // Reduced motion selects no sound response either: the resolved plan turns
   // reactivity off with the rest of the motion, so a still frame installs no
   // binding behind it.

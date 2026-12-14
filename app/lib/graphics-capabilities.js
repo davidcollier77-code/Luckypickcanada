@@ -494,7 +494,16 @@ export function resolveSurfacePixelRatio({
  * }} [options] `renderSurface` is the measured CSS size of the canvas a caller
  *   is about to render. Supplying it switches the density decision from the
  *   page viewport to that canvas; omitting it keeps every existing rule.
- * @returns {{ tier: 'high'|'balanced'|'constrained', maxPixelRatio: number, particleScale: number, foreground: boolean, haze: boolean, sparkBudget: number }}
+ * @returns {{
+ *   tier: 'high'|'balanced'|'constrained',
+ *   maxPixelRatio: number,
+ *   particleScale: number,
+ *   foreground: boolean,
+ *   haze: boolean,
+ *   sparkBudget: number,
+ *   surfaceBudgetPixels?: number,
+ *   reactiveTier?: 'high'|'balanced'|'constrained',
+ * }}
  */
 export function resolveRenderQuality({
   profileTier = STANDARD_TIER,
@@ -526,9 +535,32 @@ export function resolveRenderQuality({
       height: surface.height,
       devicePixelRatio: ratio,
     });
+    // The sound response keeps the tier it had before the complete-visual
+    // promotion. A visual-only change must not make a formerly balanced or
+    // constrained device answer the same cue more strongly; `reactiveTier` is
+    // the separate, device-based gate the scene reads for its response scale.
+    const nativeSurfacePixels =
+      surface.width * surface.height * Math.min(ratio, SURFACE_GATES.maxPixelRatio) ** 2;
+    const constrainedResponse =
+      profileTier === CONSTRAINED_TIER ||
+      saveData ||
+      (typeof deviceMemory === 'number' && deviceMemory > 0 && deviceMemory <= 2) ||
+      (typeof hardwareConcurrency === 'number' &&
+        hardwareConcurrency > 0 &&
+        hardwareConcurrency <= 2);
+    const plentifulCores =
+      typeof hardwareConcurrency !== 'number' || hardwareConcurrency >= 6;
+    const reactiveTier = constrainedResponse
+      ? 'constrained'
+      : plentifulCores && nativeSurfacePixels <= SURFACE_GATES.cinematic3dPixels
+        ? 'high'
+        : 'balanced';
     return Object.freeze({
       ...RENDER_QUALITY_PROFILES.high,
       maxPixelRatio: fittedPixelRatio,
+      // The shared stage refits density to this budget when the canvas resizes.
+      surfaceBudgetPixels: SURFACE_GATES.cinematic3dPixels,
+      reactiveTier,
     });
   }
 

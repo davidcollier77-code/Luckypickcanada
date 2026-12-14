@@ -81,11 +81,15 @@ On the surface path:
   pointer type, memory hints, core count and canvas size never remove an element of the composition;
 - `maxPixelRatio` is the highest step of `PIXEL_RATIO_STEPS` (`1, 1.25, 1.6, 2, 2.5, 3`) that fits
   the 2.2 MP surface budget, never above the device ratio or 3. That fitted buffer is the only
-  adaptation, and the runtime frame monitor may lower density further when real frame cost demands
-  it;
+  adaptation. The runtime frame monitor records frame timing without changing the drawing-buffer
+  density;
+- the sound response keeps its separate device-based tier (`reactiveTier`). Visual detail is complete
+  everywhere, so the promotion must not amplify the same cue on a formerly balanced or constrained
+  device; reduced motion still disables the response entirely;
 - Save-Data, the Device Memory hint, `hardwareConcurrency` and the legacy viewport gates are **not**
-  consulted, because none of them can change what the instrument is. The constrained profile remains
-  the viewport-path fallback for callers that do not measure a canvas.
+  consulted for visual detail, because none of them can change what the instrument is. They select
+  only the sound-response scale. The constrained profile remains the viewport-path fallback for
+  callers that do not measure a canvas.
 
 The reviewed Galaxy A17 canvas is 331 × 436 CSS px: 1.30 MP at 3×, about half the 2.53 MP screen.
 Judged by the viewport it was capped at 1.6× (a 1.875× upscale) and dropped to the balanced tier,
@@ -94,8 +98,8 @@ complete high tier at 3×, exactly like a tablet or a desktop at their own fitte
 
 The runtime resolution governor and the MSAA change remain deferred until on-device frame-time
 measurements exist; this phase changes selection and density only. A zero-sized canvas returns the
-caller to the viewport path, and the cap is fixed when the scene is created: a later resize
-re-measures the drawing buffer without re-resolving the tier.
+caller to the viewport path. The tier is fixed when the scene is created; a later resize refits only
+the drawing-buffer density to the same 2.2 MP budget.
 
 ### Seasonal liquid hue contract (specs 279–280)
 

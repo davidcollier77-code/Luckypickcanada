@@ -18,6 +18,13 @@ This file records durable project milestones and decisions, not a chronological 
 - One live reveal matched the stored reading end to end: wheel 255° for chamber 11, 19 %, Silver
   Frost `#AAB7C4`, chip `rgb(170, 183, 196)` and Lucky Number 50 in its own plaque. A hue sweep
   confirmed the vessel liquid, rim and spout glow take Evergreen, Ruby Red and Sapphire.
+- Review repairs on PR #2171 fixed a failed stage test, drew a static frame after a reduced-motion
+  context restore, refitted measured-surface density on resize, kept the sound response on its
+  former device-based tier, and corrected the contract's monitor wording.
+- The live pour is now captured at three viewports with a fake clock: 390 × 844 DPR 3, 820 × 1180
+  DPR 2 and 1440 × 900 DPR 2 each reached `pouring` with fill 0.300, a visible stream, the landed
+  wheel and the stored colour, then revealed the stored number in its own plaque. The phone canvas
+  is 3.0×, the tablet and desktop 2.0×, with no overflow.
 
 ## 2026-12-14 — Arrival waits for the entry layer (Spec 297)
 

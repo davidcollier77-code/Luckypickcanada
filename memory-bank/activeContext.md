@@ -41,6 +41,25 @@ this branch; their reviewer findings informed the diagnosis only.
   measured canvas selects only `maxPixelRatio` from the 2.2 MP ladder.
 - Focused tests and the graphics contract documents record the new contract.
 
+## Review repairs (2026-12-14)
+
+PR #2171's review found one failed test and four valid findings. All are fixed:
+
+1. `lucky-meter-stage.test.jsx` called the deleted `onContextRestored` option.
+   The test now asserts the stage supplies no restore callback and that the
+   scene's second `onReady` returns the canvas.
+2. A reduced-motion context restore scheduled through the paused loop and drew
+   nothing. `stage.js` now draws its one static frame directly; a focused stage
+   test covers it.
+3. A mounted meter kept its creation-time density when its canvas grew.
+   `resolveRenderQuality` reports the surface budget, and `stage.js` refits
+   density to the new canvas within 2.2 MP. Viewport callers keep their fixed
+   tier cap; both paths are tested.
+4. The complete-visual promotion had amplified the sound response on formerly
+   balanced or constrained devices. The capability layer now reports the former
+   device-based `reactiveTier`, and the scene scales its audio response from it.
+5. The contract's frame-monitor and resize wording now matches the code.
+
 ## Measured (production build, SwiftShader, 2026-12-14)
 
 | Size | Renderer | Canvas CSS | Buffer | Ratio |
@@ -59,17 +78,28 @@ this branch; their reviewer findings informed the diagnosis only.
   Silver Frost `#AAB7C4`, 50).
 - Hue sweep: Evergreen, Ruby Red and Sapphire tint the vessel liquid, rim and
   spout glow to their own hue.
+- Live pour captured on the production build with a fake clock at all three sizes.
+  At fill 0.300 and pour 0.300 the stream was visible from the spout into the
+  part-filled bowl; wheel, percentage, colour name and chip matched the stored
+  reading and the number plaque was still empty. The final frame showed the
+  stored number in its own plaque.
+
+| Size | Stored reading | Mid-pour angle / percentage / colour | Final number |
+| --- | --- | --- | --- |
+| 390 × 844 DPR 3 | 49 %, 7, Forest Green `#405B42` | 345° / 49 / Forest Green | 7 |
+| 820 × 1180 DPR 2 | 68 %, 47, Burnt Orange `#C45A24` | 195° / 68 / Burnt Orange | 47 |
+| 1440 × 900 DPR 2 | 11 %, 26, Burnt Orange `#C45A24` | 195° / 11 / Burnt Orange | 26 |
 
 ## Verification
 
 - `pnpm exec tsc --noEmit` passes.
-- Focused Vitest: 4 files, 114 tests pass.
-- Production build completes; the size is reported in the PR.
+- Focused Vitest: 5 files, 128 tests pass. Full suite: 159 files, 1,922 tests pass.
+- Production build completes; `.next` + `public` measure 462.30 MiB, below 495 MiB.
+- Live capture: 3/3 profiles pass; canvas 3.0× on the phone and 2.0× on tablet and
+  desktop; no overflow at any size.
 
 ## Limitations
 
 - Software rendering only; no physical phone, GPU thermals or audible review.
-- The pour stream's mid-reveal frame was not captured on the stalled host; its
-  scene path is unchanged and unit-covered.
 - CI remains authoritative for the full visual suite, the OpenNext build and the
   495 MiB limit.

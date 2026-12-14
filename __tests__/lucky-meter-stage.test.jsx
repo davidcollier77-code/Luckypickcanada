@@ -284,10 +284,11 @@ describe('Lucky Meter stage surface', () => {
     );
     expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass('is-ready');
 
-    // A restore event alone does not retire the fallback: the scene reports
-    // ready again only after the restored context presented a frame, and that
-    // second ready is what returns the canvas.
-    act(() => callbacks.onContextRestored());
+    // A restore event alone does not retire the fallback: the stage deliberately
+    // has no restore callback, and the scene reports ready again only after the
+    // restored context presented a frame. That second ready is what returns the
+    // canvas, so the fallback must survive until then.
+    expect(callbacks.onContextRestored).toBeUndefined();
     expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
       'data-meter-renderer',

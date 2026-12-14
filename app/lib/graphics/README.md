@@ -359,9 +359,12 @@ empty without `preserveDrawingBuffer`, which the stage deliberately does not set
   light count, particle count and post-processing resolution are capped per tier.
   A scene with a bounded canvas may pass its measured CSS size as
   `renderSurface`: it then receives the complete high-tier composition on every
-  screen, and only its drawing-buffer density follows the measured canvas. Screen
-  category, pointer type, memory hints and core count never remove visual detail
-  from that path; every other caller keeps the viewport gates and their tiers.
+  screen, and only its drawing-buffer density follows the measured canvas. A
+  resize refits that density to the same budget; a viewport caller keeps its
+  fixed tier cap. Screen category, pointer type, memory hints and core count
+  never remove visual detail from the measured path; every other caller keeps
+  the viewport gates and their tiers. The sound response keeps its separate
+  device-based tier, so a visual promotion cannot amplify the same cue.
 - **The browser owns the backend.** No user-agent or vendor branching, no
   `powerPreference`, no `failIfMajorPerformanceCaveat`, no renderer strings.
 - **Lazy by default.** `three`, `gsap`, `canvas-confetti` and `howler` are loaded

@@ -27,6 +27,7 @@ import {
   getRenderQuality,
   onReducedMotionChange,
   prefersReducedMotion,
+  resolveSurfacePixelRatio,
   supportsWebGL,
   watchContextLoss,
 } from '../graphics-capabilities.js';
@@ -152,9 +153,10 @@ export function resolveStageBudget(quality) {
  *
  * @param {HTMLCanvasElement} canvas
  * @param {number} cap
+ * @param {number|null} [budgetPixels] Refit density to this measured-surface budget.
  * @returns {{ width: number, height: number, pixelRatio: number }}
  */
-function measureCanvas(canvas, cap) {
+function measureCanvas(canvas, cap, budgetPixels = null) {
   const rect = typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : null;
   const width = Math.max(1, Math.round(rect?.width || canvas.clientWidth || 1));
   const height = Math.max(1, Math.round(rect?.height || canvas.clientHeight || 1));
@@ -163,10 +165,17 @@ function measureCanvas(canvas, cap) {
       ? window.devicePixelRatio
       : 1;
 
+  // A measured surface passes its pixel budget so a resize refits density to
+  // the new canvas instead of keeping the ratio chosen at creation. Every
+  // other caller keeps the fixed tier cap unchanged.
+  const fitted =
+    Number.isFinite(budgetPixels) && budgetPixels > 0
+      ? resolveSurfacePixelRatio({ width, height, devicePixelRatio, budgetPixels })
+      : null;
   return {
     width,
     height,
-    pixelRatio: Math.max(1, Math.min(devicePixelRatio, cap > 0 ? cap : 1)),
+    pixelRatio: Math.max(1, Math.min(devicePixelRatio, fitted ?? (cap > 0 ? cap : 1))),
   };
 }
 
@@ -180,7 +189,7 @@ function measureCanvas(canvas, cap) {
  *
  * @param {{
  *   canvas?: HTMLCanvasElement,
- *   quality?: { tier?: string, maxPixelRatio?: number },
+ *   quality?: { tier?: string, maxPixelRatio?: number, surfaceBudgetPixels?: number },
  *   fov?: number,
  *   near?: number,
  *   far?: number,
@@ -282,7 +291,10 @@ export async function createThreeStage({
     return null;
   }
 
-  const size = measureCanvas(canvas, pixelRatioCap);
+  const surfaceBudgetPixels = Number.isFinite(resolvedQuality?.surfaceBudgetPixels)
+    ? resolvedQuality.surfaceBudgetPixels
+    : null;
+  const size = measureCanvas(canvas, pixelRatioCap, surfaceBudgetPixels);
 
   function applySize() {
     renderer.setPixelRatio(size.pixelRatio);
@@ -342,7 +354,7 @@ export async function createThreeStage({
 
   function handleResize() {
     if (disposed) return;
-    const next = measureCanvas(canvas, pixelRatioCap);
+    const next = measureCanvas(canvas, pixelRatioCap, surfaceBudgetPixels);
     if (
       next.width === size.width &&
       next.height === size.height &&
@@ -393,6 +405,13 @@ export async function createThreeStage({
       // The clock must not report a multi-second frame delta after the gap.
       timeSource.reset();
       if (typeof onContextRestored === 'function') onContextRestored();
+      // Reduced motion never schedules the adaptive loop, so its single static
+      // frame is drawn here directly; otherwise a restored canvas would stay
+      // blank and the caller could not announce it again.
+      if (reducedMotion === true || prefersReducedMotion()) {
+        draw();
+        return;
+      }
       if (wantsAnimation) loop.request(draw);
       else draw();
     },
