@@ -251,17 +251,22 @@ describe('Lucky Meter stage surface', () => {
     expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
   });
 
-  it('locks the complete fallback when the bounded wait expires', async () => {
-    mountScene();
+  it('keeps the complete CSS meter while the scene is still initialising', async () => {
+    const { callbacks } = mountScene();
     const onReady = vi.fn();
-    const view = render(
-      <LuckyMeterStage {...stageProps({ onReady, forceFallback: true })} />,
-    );
+    render(<LuckyMeterStage {...stageProps({ onReady })} />);
+    await waitFor(() => expect(callbacks.onUnavailable).toBeTypeOf('function'));
 
-    await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
+    // No scene signal has arrived, so the complete CSS composition is the art
+    // and nothing claims readiness. An elapsed-time limit must never change
+    // that: the scene owns the hand-off.
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-meter-renderer',
+      'pending',
+    );
     expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
     expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass('is-ready');
-    view.unmount();
+    expect(onReady).not.toHaveBeenCalled();
   });
 
   it('returns to the fallback while the context is lost and recovers after restore', async () => {
@@ -279,7 +284,17 @@ describe('Lucky Meter stage surface', () => {
     );
     expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass('is-ready');
 
+    // A restore event alone does not retire the fallback: the scene reports
+    // ready again only after the restored context presented a frame, and that
+    // second ready is what returns the canvas.
     act(() => callbacks.onContextRestored());
+    expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-meter-renderer',
+      'fallback',
+    );
+
+    act(() => callbacks.onReady());
     expect(screen.queryByTestId('lucky-meter-fallback')).not.toBeInTheDocument();
     expect(screen.getByTestId('lucky-vessel-canvas-host')).toHaveClass('is-ready');
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(

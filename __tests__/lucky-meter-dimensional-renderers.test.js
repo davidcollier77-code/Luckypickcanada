@@ -25,7 +25,6 @@ import {
 } from '../app/lib/gpu-scene-light';
 import { resolveRenderQuality } from '../app/lib/graphics-capabilities';
 import {
-  READY_WATCHDOG_MS,
   VESSEL_COLOUR_TUNING,
   blendVesselColour,
   blendVesselIntensity,
@@ -528,44 +527,50 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     expect(scene.ready).toBe(true);
   });
 
-  it('stopped the surface and kept the fallback when no frame arrives within the watchdog', async () => {
+  it('never replaces a still-initializing scene because elapsed time passed', async () => {
     const scene = await createScene();
 
-    vi.advanceTimersByTime(READY_WATCHDOG_MS - 1);
+    // A long WebGL programme compile or a slow first render is progress, not a
+    // failure. The old fixed watchdog stopped the surface here and made the CSS
+    // fallback permanent; no elapsed time may do that now.
+    vi.advanceTimersByTime(60_000);
+    expect(surface.stop).not.toHaveBeenCalled();
     expect(onUnavailable).not.toHaveBeenCalled();
-
-    vi.advanceTimersByTime(1);
-    expect(surface.stop).toHaveBeenCalledTimes(1);
-    expect(onUnavailable).toHaveBeenCalledTimes(1);
     expect(onReady).not.toHaveBeenCalled();
     expect(scene.ready).toBe(false);
 
-    // A late frame must never turn the failed wait into a hand-off.
+    // The frame that arrives later is still the one that reveals the scene.
     callbacks.onFrame({ elapsed: 0.1 });
     flushFrames();
     flushFrames();
-    expect(onReady).not.toHaveBeenCalled();
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(scene.ready).toBe(true);
   });
 
-  it('restarts a watchdog-stopped surface after the context is restored', async () => {
+  it('re-announces only after the restored context produces a frame', async () => {
     const scene = await createScene();
-
-    vi.advanceTimersByTime(READY_WATCHDOG_MS);
-    expect(surface.stop).toHaveBeenCalledTimes(1);
-    expect(onUnavailable).toHaveBeenCalledTimes(1);
-    expect(onReady).not.toHaveBeenCalled();
-
-    // The restore used to redraw once without restarting the animation loop.
-    // That single frame could then announce ready and retire the CSS fallback.
-    surface.start.mockClear();
-    callbacks.onContextRestored();
-    expect(onContextRestored).toHaveBeenCalledTimes(1);
-    expect(surface.start).toHaveBeenCalledTimes(1);
-
     callbacks.onFrame({ elapsed: 0.016 });
     flushFrames();
     flushFrames();
     expect(onReady).toHaveBeenCalledTimes(1);
+    expect(scene.ready).toBe(true);
+
+    // A lost context is a genuine failure: the complete CSS meter returns.
+    callbacks.onContextLost();
+    expect(onContextLost).toHaveBeenCalledTimes(1);
+    expect(scene.ready).toBe(false);
+
+    // Restoring the context alone must not retire that fallback: a restored
+    // surface has not drawn anything yet.
+    callbacks.onContextRestored();
+    expect(onContextRestored).toHaveBeenCalledTimes(1);
+    expect(onReady).toHaveBeenCalledTimes(1);
+
+    // Only the first presented frame after the restore hands back.
+    callbacks.onFrame({ elapsed: 0.02 });
+    flushFrames();
+    flushFrames();
+    expect(onReady).toHaveBeenCalledTimes(2);
     expect(scene.ready).toBe(true);
   });
 
@@ -588,7 +593,6 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     callbacks.onContextLost();
     flushFrames();
     flushFrames();
-    vi.advanceTimersByTime(READY_WATCHDOG_MS);
 
     expect(onContextLost).toHaveBeenCalledTimes(1);
     expect(onReady).not.toHaveBeenCalled();
@@ -603,7 +607,6 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     scene.dispose();
     flushFrames();
     flushFrames();
-    vi.advanceTimersByTime(READY_WATCHDOG_MS);
 
     expect(onReady).not.toHaveBeenCalled();
     expect(surface.stop).not.toHaveBeenCalled();

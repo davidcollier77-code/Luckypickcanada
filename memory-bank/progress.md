@@ -2,6 +2,23 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-14 — The Lucky Meter is live on every screen (Spec 300)
+
+- Two elapsed-time paths had been forcing the complete CSS meter in production: a 5 s
+  `stageFallbackLocked` timer in `DailyResonance` and a 3 s first-frame watchdog in `meter-scene.js`.
+  With the production build's first ready time at 13,051 ms on the software host, either one
+  replaced the live canvas before it could present.
+- Readiness is now a produced and presented frame only (two animation frames after the first draw).
+  The CSS composition remains the genuine-failure fallback (no WebGL, scene rejection, frame error,
+  context loss), and a restored context hands back only through a new presented frame.
+- `resolveRenderQuality({ renderSurface })` now grants the complete high-tier composition at every
+  capability and uses the measured canvas for drawing-buffer density only. The phone (390 × 844
+  DPR 3), tablet (820 × 1180 DPR 2) and desktop (1440 × 900 DPR 2) all render `three` with the same
+  twelve chambers, plaques and effects at 3.0×, 2.0× and 2.0× respectively.
+- One live reveal matched the stored reading end to end: wheel 255° for chamber 11, 19 %, Silver
+  Frost `#AAB7C4`, chip `rgb(170, 183, 196)` and Lucky Number 50 in its own plaque. A hue sweep
+  confirmed the vessel liquid, rim and spout glow take Evergreen, Ruby Red and Sapphire.
+
 ## 2026-12-14 — Arrival waits for the entry layer (Spec 297)
 
 - PR #2167's honest reveal made the destination ready long before its opaque entry layer left. On the slow phone profile the introduction finished 3.9 s before the layer even started to fade: reveal 9.8 s, breeze 10.6 s, leaves gone 13.1 s, Start 13.8 s, exit 17.0 s (`exit=timeout`).

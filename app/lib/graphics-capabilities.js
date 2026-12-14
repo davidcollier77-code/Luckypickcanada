@@ -473,11 +473,13 @@ export function resolveSurfacePixelRatio({
 /**
  * Resolves the cinematic render quality from real device and viewport facts.
  *
- * The result is deliberately conservative about the expensive near/far layered
- * pass, but it never assumes a class of device is weak: a high-DPI phone with
- * many cores can still resolve to `high`, while a large 4K surface on modest
- * hardware resolves lower because its backing store, not its form factor, is
- * the cost.
+ * A caller that measures its own canvas (`renderSurface`) receives the complete
+ * visual composition at every device: form factor, pointer type, memory and
+ * core hints never remove geometry, materials, lights, shadows, shaders,
+ * particles or effects. Only the drawing-buffer density follows the measured
+ * surface, because that is what the device actually pays to rasterize.
+ *
+ * Every caller without a surface keeps the previous viewport decision.
  *
  * @param {{
  *   profileTier?: 'standard'|'constrained',
@@ -511,6 +513,25 @@ export function resolveRenderQuality({
   // Physical pixels actually rasterized, not the CSS footprint alone.
   const backingPixels = width * height * ratio * ratio;
 
+  const surface = normalizeRenderSurface(renderSurface);
+  if (surface) {
+    // The measured canvas decides how many pixels the scene draws, never how
+    // much of the scene exists. The budget below bounds the drawing buffer, so
+    // the complete composition is granted on every screen category; a phone, a
+    // tablet and a desktop differ only in density. Narrowing the buffer is a
+    // lower-quality *rendition* of the same scene, not a different scene, and
+    // it is the only adaptation a device hint may make here.
+    const fittedPixelRatio = resolveSurfacePixelRatio({
+      width: surface.width,
+      height: surface.height,
+      devicePixelRatio: ratio,
+    });
+    return Object.freeze({
+      ...RENDER_QUALITY_PROFILES.high,
+      maxPixelRatio: fittedPixelRatio,
+    });
+  }
+
   const constrained =
     profileTier === CONSTRAINED_TIER ||
     saveData ||
@@ -520,52 +541,6 @@ export function resolveRenderQuality({
       hardwareConcurrency <= 2);
 
   if (constrained) return RENDER_QUALITY_PROFILES.constrained;
-
-  const surface = normalizeRenderSurface(renderSurface);
-  if (surface) {
-    // The surface path measures the drawing buffer the renderer will allocate.
-    // A 331 x 436 CSS canvas at 3x is 1.30 MP: smaller than the phone's own
-    // screen and far below the viewport gate it used to be judged by.
-    const fittedPixelRatio = resolveSurfacePixelRatio({
-      width: surface.width,
-      height: surface.height,
-      devicePixelRatio: ratio,
-    });
-    const nativeSurfacePixels =
-      surface.width *
-      surface.height *
-      Math.min(ratio, SURFACE_GATES.maxPixelRatio) ** 2;
-    const plentifulCores =
-      typeof hardwareConcurrency !== 'number' || hardwareConcurrency >= 6;
-    // The memory hint is deliberately not consulted here. The Device Memory API
-    // reports a power of two, so a 4 GB and a 6 GB phone both report 4 and the
-    // old `>= 6` rule silently meant "8 GB only". The constrained floor above
-    // still protects genuinely low-memory devices, and this path can only ask
-    // for a drawing buffer that fits the surface budget.
-    if (
-      plentifulCores &&
-      nativeSurfacePixels <= SURFACE_GATES.cinematic3dPixels
-    ) {
-      // The high tier may spend the fitted native density up to the surface
-      // ceiling: the 2.2 MP budget already bounds the buffer, which is the
-      // point of measuring the canvas instead of the viewport.
-      return Object.freeze({
-        ...RENDER_QUALITY_PROFILES.high,
-        maxPixelRatio: fittedPixelRatio,
-      });
-    }
-    // A scene that does not earn the high tier keeps the balanced profile's
-    // existing 1.6x density cap even when its bounded canvas could fit more.
-    // Without it a four-thread DPR-3 phone would receive roughly 3.5x the
-    // balanced profile's pixels with no governor to shed them.
-    return Object.freeze({
-      ...RENDER_QUALITY_PROFILES.balanced,
-      maxPixelRatio: Math.min(
-        fittedPixelRatio,
-        RENDER_QUALITY_PROFILES.balanced.maxPixelRatio,
-      ),
-    });
-  }
 
   const plentifulCores =
     typeof hardwareConcurrency !== 'number' || hardwareConcurrency >= 6;
@@ -687,7 +662,13 @@ export function describeRenderBudget({
         });
 
   const limitedBy = [];
-  if (resolvedQuality.tier === RENDER_QUALITY.CONSTRAINED) {
+  if (canvasSurface) {
+    // The surface path grants the complete composition at every capability;
+    // only the drawing-buffer density can be limited, and only by the measured
+    // canvas. The viewport gates are not consulted, so naming one here would be
+    // a false explanation.
+    if (canvasSurface.active) limitedBy.push('canvas-surface');
+  } else if (resolvedQuality.tier === RENDER_QUALITY.CONSTRAINED) {
     if (resolvedSaveData) limitedBy.push('policy');
     if (resolvedAssessment.capabilityTier === CAPABILITY_TIER.CONSTRAINED) {
       limitedBy.push('capability');
@@ -697,19 +678,6 @@ export function describeRenderBudget({
     // render would otherwise have no stated cause; report the capability path
     // rather than an empty explanation.
     if (limitedBy.length === 0) limitedBy.push('capability');
-  } else if (canvasSurface) {
-    // The viewport gates are not consulted on the surface path, so an active
-    // viewport gate would be a false explanation here.
-    if (canvasSurface.active) limitedBy.push('canvas-surface');
-    // A balanced surface can be limited by its budget, by sub-six-core
-    // hardware, or by both; name the capability cause whenever it applies.
-    if (
-      resolvedQuality.tier === RENDER_QUALITY.BALANCED &&
-      typeof resolvedAssessment.cores === 'number' &&
-      resolvedAssessment.cores < 6
-    ) {
-      limitedBy.push('capability');
-    }
   } else {
     if (backingStore.active) limitedBy.push('surface');
     if (coarsePointerDensity.active) limitedBy.push('legacy-pointer-density');

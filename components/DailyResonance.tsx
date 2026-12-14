@@ -226,7 +226,6 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // The compact widget keeps its original, immediate arrival. Only the full
   // route waits for both renderers before it reveals the complete scene.
   const [arrivalReady, setArrivalReady] = useState(isCompact);
-  const [stageFallbackLocked, setStageFallbackLocked] = useState(false);
   const [arrivalReadyMs, setArrivalReadyMs] = useState<number | null>(null);
   // The entry transition is opaque until the Resource-Readiness Hub settles.
   // The destination can reveal its stage and leaves long before that, so the
@@ -437,22 +436,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     if (isCompact) setArrivalReady(true);
   }, [isCompact]);
 
-  // A stalled WebGL scene must not hold the introduction forever. After five
-  // seconds the complete CSS fallback is locked in and revealed; a late canvas
-  // cannot replace it mid-arrival.
-  useEffect(() => {
-    if (isCompact || result || stageReady) return undefined;
-    const timer = window.setTimeout(() => {
-      if (!isMountedRef.current) return;
-      setStageFallbackLocked(true);
-      setStageReady(true);
-    }, 5000);
-    return () => window.clearTimeout(timer);
-  }, [isCompact, result, stageReady]);
-
   // The leaf canvas is Canvas 2D and normally paints on mount. This bound is a
   // safety for a browser that refuses a 2D context: the complete meter still
-  // appears, and the Start fallback below still owns the gate.
+  // appears, and the Start fallback below still owns the gate. It is unrelated
+  // to the 3D scene's own readiness, which is reported only by a presented
+  // canvas or by a genuine rendering failure.
   useEffect(() => {
     if (result || leavesReady) return undefined;
     const timer = window.setTimeout(() => {
@@ -1926,7 +1914,6 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             // complete scene, not while the stage is still hidden.
             arrival={!result && !leavesCleared && arrivalVisible}
             onReady={handleStageReady}
-            forceFallback={!isCompact && stageFallbackLocked}
             sparkWriting={sparkWriting}
             sparkWritingProbe={sparkWritingProbeRef}
             className={isCompact ? 'mt-2' : 'mt-3 sm:mt-4'}

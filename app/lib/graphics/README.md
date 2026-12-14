@@ -358,9 +358,10 @@ empty without `preserveDrawingBuffer`, which the stage deliberately does not set
 - **Bounded work.** Quality comes from `resolveRenderQuality`; DPR, shadows,
   light count, particle count and post-processing resolution are capped per tier.
   A scene with a bounded canvas may pass its measured CSS size as
-  `renderSurface`, so its density is judged on the buffer it allocates rather
-  than the page viewport, within the resolved tier's own ratio cap; every other
-  caller keeps the viewport gates.
+  `renderSurface`: it then receives the complete high-tier composition on every
+  screen, and only its drawing-buffer density follows the measured canvas. Screen
+  category, pointer type, memory hints and core count never remove visual detail
+  from that path; every other caller keeps the viewport gates and their tiers.
 - **The browser owns the backend.** No user-agent or vendor branching, no
   `powerPreference`, no `failIfMajorPerformanceCaveat`, no renderer strings.
 - **Lazy by default.** `three`, `gsap`, `canvas-confetti` and `howler` are loaded
@@ -369,7 +370,10 @@ empty without `preserveDrawingBuffer`, which the stage deliberately does not set
 - **Fails soft.** Every entry point returns `null` or a no-op instead of throwing;
   callers keep their static or Canvas 2D fallback. A model request that stops
   making progress resolves to `null` after a stall window instead of leaving the
-  caller waiting.
+  caller waiting. A real-time scene is different: it reports readiness only after
+  a produced and presented frame, and only a genuine failure (no WebGL, a frame
+  error or a lost context) hands it to that fallback. Elapsed time alone never
+  replaces a working or still-initializing scene.
 - **No WebGPU requirement.** WebGPU remains probe-only; the toolkit renders
   through WebGL.
 - **One preparation system.** The Resource-Readiness Hub is the only preloader.

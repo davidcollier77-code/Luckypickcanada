@@ -99,6 +99,20 @@
   `data-audio-state`/`data-audio-ready`; Start only resumes the existing audio context on the
   gesture.
 
+## Lucky Meter readiness lifecycle (Spec 300)
+
+- Nothing time-based may replace a working scene. `components/DailyResonance.tsx` has no stage
+  fallback timer; `LuckyMeterStage.jsx` has no `forceFallback`; `meter-scene.js` has no first-frame
+  watchdog. A scene is created once per mount.
+- The one readiness signal is a produced frame plus its presentation: the shared surface's `onFrame`
+  starts a two-`requestAnimationFrame` hand-off, then `onReady`. The stage retires the complete CSS
+  fallback only when the canvas host reaches full opacity; that poll has no elapsed bound.
+- Genuine failures keep the complete CSS meter: WebGL unavailable, `createLuckyMeterScene` resolving
+  `null` or rejecting, a frame exception, and context loss. A restored context re-announces only
+  through a newly produced frame; a surface that was explicitly stopped stays stopped.
+- Measured first ready on the software host: 13,051 ms at 390 × 844 DPR 3, 9,663 ms at DPR 1. Both
+  exceed the removed 5 s and 3 s limits.
+
 ## Lucky Meter render path (Spec 289)
 
 - `components/LuckyMeterStage.jsx` creates the scene after two `requestAnimationFrame` callbacks
@@ -143,17 +157,18 @@
 ## Graphics capability selection
 
 - `app/lib/graphics-capabilities.js` is the one capability layer. `resolveRenderQuality` keeps the
-  viewport path (3 MP backing-store gate, coarse-pointer DPR-3 gate, `deviceMemory >= 6`) for every
-  caller that does not measure a canvas. A bounded 3D scene may pass `renderSurface` (its CSS
-  width/height): the constrained floor still wins, high needs six threads and a 2.2 MP
-  native-density budget, and the high tier's `maxPixelRatio` is the highest fitting step of
-  `1, 1.25, 1.6, 2, 2.5, 3`, capped at the device ratio and 3. A scene that fails the high-tier gate
-  keeps the balanced profile's 1.6× cap, so a four-thread phone does not gain native density through
-  its bounded canvas. Only the Lucky Meter passes a surface today.
-- `describeRenderBudget` names `surface` or `legacy-pointer-density` on the viewport path and
-  `canvas-surface` on the surface path, and reports `gates.canvasSurface`. A zero-size canvas
-  returns the caller to the viewport path. The tier is resolved when a scene is created; a resize
-  re-measures the buffer but does not re-resolve the tier.
+  viewport path (3 MP backing-store gate, coarse-pointer DPR-3 gate, `deviceMemory >= 6`, the
+  constrained floor) for every caller that does not measure a canvas.
+- A bounded 3D scene may pass `renderSurface` (its CSS width/height). That path is measured first
+  and **always receives the complete `high` profile**: geometry, materials, the four-light rig,
+  shadows, shaders, particles and effects never depend on screen category, pointer type, memory or
+  core hints, or canvas size. The measured canvas selects only `maxPixelRatio`, the highest step of
+  `1, 1.25, 1.6, 2, 2.5, 3` that fits the 2.2 MP budget, capped at the device ratio and 3. Only the
+  Lucky Meter passes a surface today.
+- `describeRenderBudget` names `surface`, `legacy-pointer-density` and `capability` on the viewport
+  path and only `canvas-surface` on the surface path, and reports `gates.canvasSurface`. A zero-size
+  canvas returns the caller to the viewport path. Density is resolved when a scene is created; a
+  resize re-measures the buffer but does not re-resolve it.
 
 ## Frame cadence and shared animation
 
@@ -208,11 +223,11 @@
 
 ## Lucky Meter arrival readiness, natural audio and route scroll lock (Spec 284)
 
-- `LuckyMeterStage` exposes `onReady` and `forceFallback`. `onReady` fires only after the complete
-  3D canvas is fully opaque (the CSS fallback is retired at opacity ≥ 0.99), when the CSS fallback is
-  the final renderer, or when the parent's bounded fallback is locked. The parent bounds a stalled
-  WebGL hand-off at 5 s and passes `forceFallback`; `data-meter-renderer` reports `fallback` in that
-  state. The complete CSS composition is never removed before the canvas is visible.
+- `LuckyMeterStage` exposes `onReady`. It fires only when the complete 3D canvas is fully opaque
+  (the CSS fallback is retired at opacity ≥ 0.99) or when the CSS fallback is the final renderer
+  because of a genuine failure. There is no parent bound and no `forceFallback`; the complete CSS
+  composition is never removed before the canvas is visible, and no elapsed time replaces a live
+  scene. `data-meter-renderer` reports `pending`, `three` or `fallback`.
 - `LuckyMeterArrivalLeaves` paints the 34-leaf resting composition while hidden and calls `onReady`
   after that first draw. Its clock starts only when `active` becomes true; under reduced motion it
   holds the still pile for the authored 2.8 s resting pause and then reports cleared. The parent
