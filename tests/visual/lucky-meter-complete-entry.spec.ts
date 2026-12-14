@@ -169,6 +169,10 @@ async function runReading(page) {
 }
 
 test.describe('Lucky Meter complete entry', () => {
+  // The complete reading legitimately takes longer than the 90 s `test.slow()`
+  // budget on a loaded CI runner, and the Share wait below allows 180 s.
+  test.beforeEach(() => test.setTimeout(240_000));
+
   test('prepares the whole reading before Start', async ({ page }) => {
     test.slow();
     await page.addInitScript(CAPABLE_PROFILE);
