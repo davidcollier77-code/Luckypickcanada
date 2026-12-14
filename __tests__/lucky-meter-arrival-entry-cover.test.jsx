@@ -20,6 +20,8 @@ import React from 'react';
 
 const entryControl = vi.hoisted(() => ({
   phase: 'idle',
+  phaseAfterFirstRead: null,
+  reads: 0,
   listeners: new Set(),
   setPhase(phase) {
     this.phase = phase;
@@ -46,14 +48,21 @@ vi.mock('../app/lib/lucky-meter/entry-transition', () => ({
   endLuckyMeterEntry: vi.fn(),
   markLuckyMeterEntryRevealing: vi.fn(),
   reportLuckyMeterEntryRoute: vi.fn(),
-  getLuckyMeterEntryState: () => ({
-    phase: entryControl.phase,
-    trigger: null,
-    startedAt: null,
-    routeRevealed: false,
-    exitReason: null,
-    generation: 0,
-  }),
+  getLuckyMeterEntryState: () => {
+    entryControl.reads += 1;
+    const phase =
+      entryControl.reads > 1 && entryControl.phaseAfterFirstRead
+        ? entryControl.phaseAfterFirstRead
+        : entryControl.phase;
+    return {
+      phase,
+      trigger: null,
+      startedAt: null,
+      routeRevealed: false,
+      exitReason: null,
+      generation: 0,
+    };
+  },
   subscribeLuckyMeterEntry: (listener) => {
     entryControl.listeners.add(listener);
     return () => entryControl.listeners.delete(listener);
@@ -138,6 +147,8 @@ function advance(ms) {
 beforeEach(() => {
   vi.useFakeTimers();
   entryControl.phase = 'idle';
+  entryControl.phaseAfterFirstRead = null;
+  entryControl.reads = 0;
   entryControl.listeners.clear();
   stageControl.arrival = null;
   stageControl.readyCalls = 0;
@@ -231,14 +242,37 @@ describe('arrival presentation under the entry transition', () => {
     entryControl.phase = 'preparing';
     renderRoute();
     act(() => entryControl.setPhase('revealing'));
+    const elapsed = Math.floor(ARRIVAL_TOTAL_MS / 2);
+    advance(elapsed);
     act(() => entryControl.setPhase('idle'));
 
     // Ending the entry leaves the already-started clock in charge. The gate
     // stays open, and nothing restarts or rewinds the authored timeline.
     expect(leavesControl.active).toBe(true);
+    advance(ARRIVAL_TOTAL_MS - elapsed - 1);
     expect(screen.getByTestId('lucky-meter-start')).toHaveAttribute(
       'data-ready',
       'false',
+    );
+    advance(1);
+    expect(screen.getByTestId('lucky-meter-start')).toHaveAttribute(
+      'data-ready',
+      'true',
+    );
+  });
+
+  it('starts the introduction when the entry ends before the subscription attaches', () => {
+    entryControl.phase = 'preparing';
+    entryControl.phaseAfterFirstRead = 'idle';
+    renderRoute();
+
+    // The first render read `preparing`, then the entry ended before the effect
+    // subscribed. The post-subscribe re-read must see the end, or the arrival
+    // stays covered after the layer has already gone.
+    expect(leavesControl.active).toBe(true);
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-arrival',
+      'true',
     );
   });
 });

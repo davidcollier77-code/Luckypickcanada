@@ -8,11 +8,11 @@
 
 ## Summary
 
-Gate only the arrival presentation on the entry transition's published phase. `components/DailyResonance.tsx` subscribes to `subscribeLuckyMeterEntry` and derives `entryCovering = !isCompact && entryPhase === 'preparing'`. One derived value, `arrivalVisible = isCompact || (arrivalReady && !entryCovering)`, replaces `isCompact || arrivalReady` for three consumers: the leaves' `active` prop, the stage's `arrival` prop and the static Start fallback. The layer, the readiness module, the exit condition, the fade, the wording, the artwork, the CSS reveal rule and the reported readiness are untouched.
+Gate only the arrival presentation on the entry transition's published phase. `components/DailyResonance.tsx` subscribes to `subscribeLuckyMeterEntry` and derives `entryCovering = !isCompact && entryPhase === 'preparing'`. After subscribing, it re-reads the current phase, so a phase change between the state seed and the effect cannot leave the arrival covered. One derived value, `arrivalVisible = isCompact || (arrivalReady && !entryCovering)`, replaces `isCompact || arrivalReady` for three consumers: the leaves' `active` prop, the stage's `arrival` prop and the static Start fallback. The layer, the readiness module, the exit condition, the fade, the wording, the artwork, the CSS reveal rule and the reported readiness are untouched.
 
 ## Technical Context
 
-**Language/Version**: TypeScript / JavaScript, React 19.3.1, Next.js 16.4.6.
+**Language/Version**: TypeScript / JavaScript, React 19.3.1, Next.js 16.5.1.
 
 **Primary Dependencies**: The existing entry-transition module and arrival storyboard. No new dependency.
 

@@ -255,13 +255,20 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // The entry transition publishes one phase and owns the fade. The route only
   // subscribes, so it can start the arrival when the layer begins to leave. It
   // never prepares, waits or renders a second loader.
-  useEffect(
-    () =>
-      subscribeLuckyMeterEntry((next) => {
-        setEntryPhase((current) => (current === next.phase ? current : next.phase));
-      }),
-    [],
-  );
+  useEffect(() => {
+    const unsubscribe = subscribeLuckyMeterEntry((next) => {
+      setEntryPhase((current) => (current === next.phase ? current : next.phase));
+    });
+    // The effect runs after the first render. If the entry advanced between the
+    // state seed and this subscription, the listener missed that change, so
+    // re-read after subscribing: the snapshot holds any earlier change and the
+    // listener covers every later one.
+    setEntryPhase((current) => {
+      const phase = getLuckyMeterEntryState().phase;
+      return current === phase ? current : phase;
+    });
+    return unsubscribe;
+  }, []);
 
   // One interface progression for the whole meter. The phase is derived from the
   // storyboard-driven stage state below; the sequence adds no clock and drives
