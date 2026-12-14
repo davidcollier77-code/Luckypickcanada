@@ -159,6 +159,10 @@ describe('Lucky Meter entry transition', () => {
     act(() => {
       entry.beginLuckyMeterEntry();
       publish(snapshot(['ready'], 'ready'));
+      // A ready entry with a reveal schedules the two-frame exit. Cancel before
+      // those frames run, then restart, so the stale callbacks have a new entry
+      // they could wrongly reveal or end.
+      entry.reportLuckyMeterEntryRoute({ revealed: true });
     });
 
     act(() => {
@@ -166,7 +170,7 @@ describe('Lucky Meter entry transition', () => {
       entry.beginLuckyMeterEntry();
     });
     act(() => {
-      vi.advanceTimersByTime(100);
+      vi.advanceTimersByTime(2000);
     });
 
     expect(entry.getLuckyMeterEntryState().phase).toBe('preparing');
