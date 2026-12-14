@@ -1,12 +1,40 @@
-# Active Context — Prepared Lucky Meter entry (Spec 296)
+# Active Context — Arrival after the entry layer (Spec 297)
 
-**Updated:** 2026-12-13
+**Updated:** 2026-12-14
 
-**Base:** main at 51e2e6f. Task branch `freebuff/505f0a2135003a2dc2c35586`.
+**Base:** main at 6beebf4. Task branch `fix/lucky-meter-arrival-under-entry`.
 
-**Spec Kit feature:** `specs/296-lucky-meter-entry-preparation/`
+**Spec Kit feature:** `specs/297-lucky-meter-arrival-under-entry/`
 
 ## Current task
+
+Make the Lucky Meter arrival presentation wait until the entry transition starts
+to leave. The destination reported its reveal from the stage and the leaves
+alone, so on a slow phone the whole introduction ran behind #2167's opaque
+layer. The visitor's first visible frame was the settled pile, an empty breeze
+and the Start gate.
+
+**Measured baseline** (production build, 390 × 844, DPR 2, Save-Data 2G,
+120 KB/s, 250 ms): reveal 9.8 s, breeze 10.6 s, leaves gone 13.1 s, Start
+13.8 s, layer exit 17.0 s (`exit=timeout`, 6 of 8 settled).
+
+## Implemented
+
+- `components/DailyResonance.tsx` subscribes to `subscribeLuckyMeterEntry` and
+  seeds the phase from `getLuckyMeterEntryState`. `entryCovering` is
+  `!isCompact && phase === 'preparing'`; `arrivalVisible` is
+  `isCompact || (arrivalReady && !entryCovering)`.
+- `arrivalVisible` drives the leaves' `active`, the stage's `arrival` and the
+  `ARRIVAL_TOTAL_MS` Start fallback. The introduction starts from its first
+  frame when the layer begins its 340 ms fade.
+- Untouched: the layer, its appearance and fade, `entry-readiness.js`,
+  `entry-transition.js`, `reportLuckyMeterEntryRoute`, `setArrivalReady`,
+  `data-arrival-pending`, the CSS reveal rule and every authored beat.
+- Focused test `__tests__/lucky-meter-arrival-entry-cover.test.jsx` (4 tests):
+  hold while `preparing`, start at `revealing`, direct visit at `idle`, and no
+  revive when the entry ends.
+
+## Previous task — Prepared Lucky Meter entry (Spec 296)
 
 Make the Lucky Meter entry seamless and premium. Preparation starts on the
 homepage Lucky Meter press, continues through the client navigation, and one

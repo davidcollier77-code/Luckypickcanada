@@ -2,6 +2,12 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-14 — Arrival waits for the entry layer (Spec 297)
+
+- PR #2167's honest reveal made the destination ready long before its opaque entry layer left. On the slow phone profile the introduction finished 3.9 s before the layer even started to fade: reveal 9.8 s, breeze 10.6 s, leaves gone 13.1 s, Start 13.8 s, exit 17.0 s (`exit=timeout`).
+- `DailyResonance` now derives `arrivalVisible` from the entry phase. While the phase is `preparing`, the leaf clock, the warm bloom and the bounded Start fallback stay stopped; the first `revealing` phase starts the authored introduction from frame one. The layer, readiness, fade, appearance and every beat are unchanged, and a direct visit or the compact widget behaves as before.
+- Four focused tests cover the hold, the start, the direct visit and the no-revive sequence.
+
 ## 2026-12-13 — Complete Lucky Meter entry (Spec 296 extension)
 
 - The owner extended Spec 296 from the arrival to the whole reading. The entry now prepares the celebration's wrapper chunk and the Spark's italic face, and a committed press may prepare its scoped audio even when the plan defers speculative audio.
