@@ -137,6 +137,18 @@ describe('Lucky Meter entry audio scope', () => {
     expect(howls.filter((howl) => howl.load.mock.calls.length > 0)).toHaveLength(0);
   });
 
+  it('keeps the opening set for an on-screen creative experience', async () => {
+    plan.current = { tier: 'high', prefetch: 'full', audioPreload: 'speculative' };
+    const audio = await loadAudio();
+
+    await audio.prepareLuckyMeterEntryAudio({ trigger: 'creative-experience' });
+    expect(howls.filter((howl) => howl.load.mock.calls.length > 0)).toHaveLength(6);
+
+    // A manual request shares the already-loaded opening set and adds nothing.
+    await audio.prepareLuckyMeterEntryAudio({ trigger: 'manual' });
+    expect(howls.filter((howl) => howl.load.mock.calls.length > 0)).toHaveLength(6);
+  });
+
   it('keeps the Start activation for the event cues', async () => {
     const audio = await loadAudio();
     plan.current = { tier: 'constrained', prefetch: 'full', audioPreload: 'speculative' };
