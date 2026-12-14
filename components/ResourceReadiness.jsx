@@ -12,6 +12,7 @@ import {
   whenPageSettled,
 } from '../app/lib/resource-readiness';
 import { HOMEPAGE_LIKELY_NEXT, experiencesForPath } from '../app/lib/resource-readiness-manifest';
+import { beginLuckyMeterEntry, endLuckyMeterEntry } from '../app/lib/lucky-meter/entry-transition';
 import { playButtonClick, preloadButtonClick } from '../app/lib/audio';
 
 // One delegated press path for every action control. Plain navigation links are
@@ -60,13 +61,19 @@ function experiencesForLinkEvent(event) {
 export default function ResourceReadiness() {
   const pathname = usePathname();
   const router = useRouter();
+  const entryPressTargetRef = useRef(null);
   const plan = useAdaptivePlan();
   const planRef = useRef(plan);
   const routerRef = useRef(router);
+  const pathnameRef = useRef(pathname);
 
   useEffect(() => {
     planRef.current = plan;
   }, [plan]);
+
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     routerRef.current = router;
@@ -137,14 +144,69 @@ export default function ResourceReadiness() {
       }
     };
 
+    // The Lucky Meter entry belongs to the homepage press. It starts the same
+    // entry as the gold control, so a pointer press, a keyboard focus and an
+    // Enter activation all reach one transition. Off the homepage a press is an
+    // ordinary route change and starts nothing extra.
+    const handleEntryPress = (event) => {
+      if (pathnameRef.current !== '/') return;
+      if (!experiencesForLinkEvent(event).includes('lucky-meter')) return;
+      // A modified or secondary press opens the destination elsewhere, so it
+      // must not start a covering entry in this tab.
+      if (
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+        || (event.type === 'pointerdown' && event.button !== 0)
+      ) {
+        return;
+      }
+      if (event.type === 'pointerdown') {
+        entryPressTargetRef.current = event.target instanceof Element
+          ? event.target.closest('a[href="/lucky-meter"]')
+          : null;
+      } else {
+        entryPressTargetRef.current = null;
+      }
+      beginLuckyMeterEntry({ trigger: 'homepage-link' });
+    };
+
+    // A mouse press that leaves the link still fires pointerup, but not click
+    // or pointercancel. End the entry instead of holding the page until the
+    // bound; a pointerup inside the link lets its click navigate normally.
+    const handleEntryPointerUp = (event) => {
+      const link = entryPressTargetRef.current;
+      if (!link) return;
+      entryPressTargetRef.current = null;
+      if (event.target instanceof Node && link.contains(event.target)) return;
+      endLuckyMeterEntry('cancelled');
+    };
+
+    // A press that becomes a scroll or a context menu does not navigate, so the
+    // entry must end instead of waiting for its bound.
+    const handleEntryCancel = (event) => {
+      entryPressTargetRef.current = null;
+      if (pathnameRef.current !== '/') return;
+      if (!experiencesForLinkEvent(event).includes('lucky-meter')) return;
+      endLuckyMeterEntry('cancelled');
+    };
+
     document.addEventListener('pointerover', handleHover, { passive: true });
     document.addEventListener('focusin', handleStrongIntent);
     document.addEventListener('pointerdown', handleStrongIntent, { passive: true });
+    document.addEventListener('pointerdown', handleEntryPress, { passive: true });
+    document.addEventListener('pointercancel', handleEntryCancel, { passive: true });
+    document.addEventListener('pointerup', handleEntryPointerUp, true);
+    document.addEventListener('contextmenu', handleEntryCancel, true);
+    document.addEventListener('click', handleEntryPress, true);
 
     return () => {
       document.removeEventListener('pointerover', handleHover);
       document.removeEventListener('focusin', handleStrongIntent);
       document.removeEventListener('pointerdown', handleStrongIntent);
+      document.removeEventListener('pointerdown', handleEntryPress);
+      document.removeEventListener('pointercancel', handleEntryCancel);
+      document.removeEventListener('pointerup', handleEntryPointerUp, true);
+      document.removeEventListener('contextmenu', handleEntryCancel, true);
+      document.removeEventListener('click', handleEntryPress, true);
     };
   }, []);
 

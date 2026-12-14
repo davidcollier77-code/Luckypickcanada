@@ -13,6 +13,8 @@ Two kinds of statement appear below and they are not interchangeable:
 
 The documentation task that produced this guide had no installed dependencies and no browser runtime, so no probe was executed. Run the probe programs before asserting any runtime fact, and never record a capability as tested until its probe has actually run. Where this guide gives an expected result, it is the documented expectation, not a measurement.
 
+One runtime check is dated and explicit: on 2026-12-14 the SwiftShader launch arguments were re-checked on Chrome for Testing **159.0.8154.6** through this wrapper. That result is recorded in the SwiftShader CLI configuration section. Every other runtime value still names the browser it came from, and the Chromium **156.0.8078.4** values are the historical record, not measurements on the current pin.
+
 ## Local CLI and first-time setup
 
 The repository declares `playwright`, `@playwright/test` and `playwright-chromium` with one shared range in `package.json`, and `pnpm-lock.yaml` pins the exact version that all three resolve to. Read the installed version with `pnpm exec playwright --version`; do not assume a number, and do not pin one in your own commands. The Chromium revision follows the installed `playwright-core` automatically. It uses pnpm 10.30.3 and Node.js 26.x. Use this local CLI; do not install a global CLI or a separate `@playwright/cli` dependency.
@@ -100,11 +102,15 @@ cat > /tmp/lpc-swiftshader.json <<'JSON'
 JSON
 ```
 
-| Flag | Purpose | Measured on Chromium 156.0.8078.4 |
+**Current browser pin: Chrome for Testing 159.0.8154.6** (Playwright 1.65.2, browser build 1255). The last column below is the **historical flag record measured on Chromium 156.0.8078.4**. It is kept for provenance, it is not a measurement on the current browser, and it does not show that the flags were tested on 159. The dated re-check follows the table.
+
+| Flag | Purpose | Historical record (Chromium 156.0.8078.4) |
 | --- | --- | --- |
 | `--use-gl=angle --use-angle=swiftshader --enable-gpu` | Selects ANGLE's SwiftShader backend with the GPU process enabled | Renderer reports `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) …), SwiftShader driver)`; WebGL 1/2, shader link and pixel readback pass |
 | `--disable-dev-shm-usage` | Container-safe shared memory; unrelated to graphics | Prevents `/dev/shm` exhaustion in constrained containers |
 | `isolated: true` | In-memory profile; no cookies or storage written to disk | Session-only |
+
+Re-check on Chrome for Testing 159.0.8154.6 (2026-12-14): the wrapper launched the configuration above, and `chrome://version` listed `--use-gl=angle --use-angle=swiftshader --enable-gpu --disable-dev-shm-usage` in the browser command line. WebGL 1 and WebGL 2 contexts were created; the unmasked renderer was `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) …), SwiftShader driver)`; shader compile, program link and pixel readback all succeeded; `navigator.gpu` was `undefined`. This confirms that these flags still work on the current pin. It does not repeat the full capability sweep that was made on 156.0.8078.4.
 
 Rejected after measurement — do not add these back without reproducing a capability gain:
 
@@ -126,7 +132,7 @@ Keep this file in `/tmp`. It is a throwaway investigation configuration, never a
 
 It inherits the standard projects and web server, requests `--use-gl=angle --use-angle=swiftshader --enable-gpu`, uses one worker and no retries, and must never regenerate or update visual baselines. Screenshot differences from committed baselines are expected.
 
-Measured on Chromium 156.0.8078.4: that configuration produces the SwiftShader renderer, and WebGL 1/2, shader linking and pixel readback all succeed. It passes no WebGPU opt-in, but none would help here — WebGPU reports `unavailable_software` and `navigator.gpu` stays `undefined` even with `--enable-unsafe-webgpu` and the software Vulkan flags. The guard test `__tests__/playwright-config-modes.test.js` pins the three arguments, rejects unjustified unsafe additions and verifies the documented package script; changing them is a configuration-plus-test change.
+The historical record from Chromium 156.0.8078.4: that configuration produces the SwiftShader renderer, and WebGL 1/2, shader linking and pixel readback all succeed. It passes no WebGPU opt-in, but none would help here — WebGPU reports `unavailable_software` and `navigator.gpu` stays `undefined` even with `--enable-unsafe-webgpu` and the software Vulkan flags. The current pin and its dated WebGL re-check are stated above; the WebGPU flag combinations were not repeated on 159. The guard test `__tests__/playwright-config-modes.test.js` pins the three arguments, rejects unjustified unsafe additions and verifies the documented package script; changing them is a configuration-plus-test change.
 
 ## Mode selection and switching
 
@@ -357,7 +363,9 @@ The probe walks `navigator.gpu` → `requestAdapter()` (retrying with `forceFall
 | `requestDevice()` rejects | Adapter present, device acquisition failed — include the exact message |
 | Device acquired | Features, selected limits, and the `device.lost` reason/message |
 
-Runtime result on Chromium 156.0.8078.4 (this repository's pinned browser, no hardware GPU): `navigator.gpu` is `undefined` and Chromium's own feature status reports `webgpu: unavailable_software` in Standard and in every tested SwiftShader variant, including combinations with `--enable-unsafe-webgpu`, `--enable-features=Vulkan`, `--use-vulkan=swiftshader`, `--use-webgpu-adapter=swiftshader` and `--disable-vulkan-surface`. The Vulkan flags do take effect (`vulkan: enabled_on`) but produce no adapter. `--enable-webgpu-developer-features` is worse than useless here: it dropped `gpu_compositing` to `disabled_software` and WebGL to `enabled_readback` without exposing WebGPU.
+Historical runtime result on Chromium 156.0.8078.4 (the repository pin at that time, no hardware GPU): `navigator.gpu` is `undefined` and Chromium's own feature status reports `webgpu: unavailable_software` in Standard and in every tested SwiftShader variant, including combinations with `--enable-unsafe-webgpu`, `--enable-features=Vulkan`, `--use-vulkan=swiftshader`, `--use-webgpu-adapter=swiftshader` and `--disable-vulkan-surface`. The Vulkan flags do take effect (`vulkan: enabled_on`) but produce no adapter. `--enable-webgpu-developer-features` is worse than useless here: it dropped `gpu_compositing` to `disabled_software` and WebGL to `enabled_readback` without exposing WebGPU.
+
+Re-checked on the current pin, Chrome for Testing 159.0.8154.6 (Playwright 1.65.2), on 2026-12-14: `navigator.gpu` is still `undefined` under the committed SwiftShader configuration. The `unavailable_software` feature-status detail and the WebGPU flag combinations above were measured on 156.0.8078.4 only; they were not repeated on 159.
 
 Source-verified: those flags are the documented way to request software WebGPU on a build that supports it. They are not a guarantee, and this build does not. Never claim WebGPU from a flag; claim only what the probe observed. Report `unavailable_software` as a real result and leave it out of the committed configuration.
 

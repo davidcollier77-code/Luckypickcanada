@@ -99,6 +99,7 @@ import {
   releaseLuckyMeterAudio,
 } from '../app/lib/lucky-meter/audio';
 import { useExperienceScrollLock } from '../app/lib/lucky-meter/use-experience-scroll-lock';
+import { reportLuckyMeterEntryRoute } from '../app/lib/lucky-meter/entry-transition';
 
 interface ColourRecord {
   id: string;
@@ -432,7 +433,19 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     if (result || arrivalReady || !stageReady || !leavesReady) return;
     setArrivalReady(true);
     setArrivalReadyMs(Math.max(0, Math.round(performance.now() - arrivalMountAtRef.current)));
-  }, [arrivalReady, leavesReady, result, stageReady]);
+    // The full route owns its reveal. The entry transition waits for this exact
+    // moment, so it can never expose the stage or the leaves separately. The
+    // compact widget never starts an entry; the call is a no-op there.
+    if (!isCompact) reportLuckyMeterEntryRoute({ revealed: true });
+  }, [arrivalReady, isCompact, leavesReady, result, stageReady]);
+
+  // A restored result skips the live storyboard above, so it must report its
+  // own reveal. A live run keeps waiting for the staged arrival; otherwise the
+  // entry could leave before the reading has settled into the scene.
+  useEffect(() => {
+    if (isCompact || !result || runStarted) return;
+    reportLuckyMeterEntryRoute({ revealed: true });
+  }, [isCompact, result, runStarted]);
 
   // Sampling waits for the generating stage to commit, so the percentage never
   // appears part-way up its curve. Effects run after the commit that paints it.

@@ -146,6 +146,10 @@ const preparingExperiences = new Set();
 const rejectedEntries = new Map();
 const leases = new Map();
 const pinnedKeys = new Map();
+// Notification-only subscribers for one experience's readiness. They receive a
+// snapshot derived from the same records the hub already keeps, so a consumer
+// (the Lucky Meter entry transition) never polls and never needs its own store.
+const readinessListeners = new Map();
 let leaseSequence = 0;
 
 let queue = [];
@@ -628,6 +632,21 @@ export function getExperienceDefinition(id) {
 function reportState(entry, state) {
   entry.state = state;
   entry.updatedAt = now();
+  // A state change is real progress. Tell the experience's subscribers at once
+  // so an entry transition can show the settled share without polling.
+  if (entry.definitionId) notifyReadiness(entry.definitionId);
+}
+
+function notifyReadiness(id) {
+  const listeners = readinessListeners.get(id);
+  if (!listeners || listeners.size === 0) return;
+  for (const listener of [...listeners]) {
+    try {
+      listener(getExperienceReadiness(id));
+    } catch {
+      // A subscriber cannot break preparation.
+    }
+  }
 }
 
 /**
@@ -878,16 +897,35 @@ function prepareCodeResource(resource, context) {
 
 function prepareAudioResource(resource, context) {
   // Preparing audio never authorises playback. It only warms the existing
-  // Howler/Web Audio loader while the plan allows speculative loading; the
-  // activation path still owns unlock and play.
-  if (!allowSpeculativeAudio()) {
+  // Howler/Web Audio loader; the activation path still owns unlock and play.
+  //
+  // A committed press is not speculative work. On a plan that otherwise
+  // defers audio, the Lucky Meter entry may prepare the scoped set the audio
+  // module itself chooses for the device, so Start does not fetch its cues.
+  // Automatic route preparation, background work and hover runs keep the
+  // existing deferral; only the entry trigger carries committed intent.
+  const committedPress =
+    context?.priority === PREPARE_PRIORITY.CRITICAL
+    && typeof context?.trigger === 'string'
+    && context.trigger.startsWith('entry:');
+  if (!committedPress && !allowSpeculativeAudio()) {
     return Promise.resolve({ skipped: true, reason: 'speculative-audio-deferred' });
   }
   if (typeof resource.prepare !== 'function') {
     return Promise.reject(new Error(`Audio resource ${resourceLabel(resource)} has no prepare function`));
   }
   context.report(READINESS.FETCHED);
-  return Promise.resolve(resource.prepare()).then((value) => ({ prepared: value ?? true }));
+  // The adapter receives the run context so an experience can keep a narrower
+  // route scope while still preparing its committed entry scope. A prepare
+  // function may also report a policy skip (for example, a pre-press intent run
+  // that leaves the wider scope for the committed press); the hub must record
+  // that as skipped, not as ready.
+  return Promise.resolve(resource.prepare(context)).then((value) => {
+    if (value && value.skipped) {
+      return { skipped: true, reason: value.reason ?? 'audio-skipped' };
+    }
+    return { prepared: value ?? true };
+  });
 }
 
 adapters.set('image', prepareImageResource);
@@ -1228,6 +1266,7 @@ async function executeJob(job) {
     report: (state) => reportState(entry, state),
     signal: job.controller.signal,
     priority: job.priority,
+    trigger: job.trigger,
   };
 
   try {
@@ -1292,7 +1331,7 @@ function skipResource(definition, resource, key, weight, priority, reason) {
   return rejected;
 }
 
-function requestResource(definition, resource, priority) {
+function requestResource(definition, resource, priority, trigger = null) {
   const key = resourceKey(definition, resource);
   const weight = resourceWeight(resource);
   const cached = resourceEntries.get(key);
@@ -1373,6 +1412,7 @@ function requestResource(definition, resource, priority) {
     definition,
     entry,
     priority,
+    trigger,
     sequence: jobSequence++,
     controller: typeof AbortController === 'function' ? new AbortController() : { signal: undefined },
   };
@@ -1417,6 +1457,7 @@ function snapshotResources(definition, keys) {
 
 function publishSnapshot(id, snapshot) {
   experienceSnapshots.set(id, snapshot);
+  notifyReadiness(id);
   return snapshot;
 }
 
@@ -1472,7 +1513,7 @@ async function runExperience(definition, priority, trigger) {
       deferredForBackground.add(resourceKey(definition, resource));
       continue;
     }
-    requests.push(requestResource(definition, resource, priority));
+    requests.push(requestResource(definition, resource, priority, trigger));
   }
 
   // Republish once the resource entries exist so a consumer polling readiness
@@ -1798,6 +1839,30 @@ export function getExperienceReadiness(id) {
       definition,
       definition.resources.map((resource) => resourceKey(definition, resource)),
     ),
+  };
+}
+
+/**
+ * Subscribes to one experience's readiness. The listener receives the same
+ * snapshot `getExperienceReadiness` returns, on every snapshot publication and
+ * every resource state change. It never triggers preparation or keeps a record
+ * alive by itself.
+ *
+ * @param {string} id
+ * @param {(snapshot: object|null) => void} listener
+ * @returns {() => void} Unsubscribe.
+ */
+export function subscribeToExperienceReadiness(id, listener) {
+  if (typeof id !== 'string' || typeof listener !== 'function') return () => {};
+  let listeners = readinessListeners.get(id);
+  if (!listeners) {
+    listeners = new Set();
+    readinessListeners.set(id, listeners);
+  }
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) readinessListeners.delete(id);
   };
 }
 

@@ -1,0 +1,225 @@
+/*
+ * The Lucky Meter entry transition.
+ *
+ * One full-screen layer above the dock and the stage. It is painted from CSS
+ * only: a near-opaque indigo veil, one soft Milky Way band, a still star field
+ * and one restrained gold glow. No image is requested and no canvas is created.
+ *
+ * Motion is limited to opacity and one rotating stroke. The reduced-motion
+ * block removes all of it.
+ */
+
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding:
+    max(24px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+  background: #04050d;
+  overscroll-behavior: contain;
+  touch-action: manipulation;
+  opacity: 1;
+  animation: entryFadeIn 160ms ease both;
+}
+
+/*
+ * On the page being left, the layer must not take the pointer. The press that
+ * started the entry is a pointerdown, and an opaque layer inserted under the
+ * cursor would swallow the pointerup, so the link would never activate. The
+ * destination still blocks input, because there the layer covers a route that
+ * is not ready yet.
+ */
+.root[data-entry-route='leaving'] {
+  pointer-events: none;
+}
+
+.root[data-entry-state='revealing'] {
+  /* The entrance animation's forwards fill would otherwise keep opacity at 1
+   * and defeat the exit transition. */
+  animation: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 340ms ease;
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 85% at 50% 12%, rgba(30, 26, 66, 0.96) 0%, rgba(11, 12, 30, 0.985) 52%, #04050d 100%),
+    radial-gradient(90% 60% at 50% 100%, rgba(14, 22, 44, 0.9) 0%, rgba(4, 5, 13, 0) 70%);
+}
+
+/* The Milky Way reads as one soft, dusty band behind the ring. */
+.band {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 150vmax;
+  height: 46vmax;
+  transform: translate(-50%, -50%) rotate(-17deg);
+  background:
+    radial-gradient(50% 42% at 34% 50%, rgba(190, 198, 236, 0.16) 0%, rgba(120, 130, 190, 0.07) 45%, rgba(4, 5, 13, 0) 78%),
+    radial-gradient(48% 38% at 68% 46%, rgba(164, 176, 224, 0.13) 0%, rgba(92, 104, 168, 0.05) 48%, rgba(4, 5, 13, 0) 80%);
+  filter: blur(6px);
+  opacity: 0.85;
+}
+
+/* A still field of small stars, repeated; no animation and no image. */
+.stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0.55;
+  background-image:
+    radial-gradient(1.4px 1.4px at 18% 24%, rgba(255, 250, 236, 0.9) 0%, rgba(255, 250, 236, 0) 100%),
+    radial-gradient(1.2px 1.2px at 72% 16%, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(1px 1px at 41% 63%, rgba(226, 236, 255, 0.7) 0%, rgba(226, 236, 255, 0) 100%),
+    radial-gradient(1.3px 1.3px at 86% 71%, rgba(255, 244, 214, 0.72) 0%, rgba(255, 244, 214, 0) 100%),
+    radial-gradient(1px 1px at 8% 79%, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 100%);
+  background-size:
+    46vmax 46vmax,
+    62vmax 62vmax,
+    38vmax 38vmax,
+    54vmax 54vmax,
+    29vmax 29vmax;
+  background-position:
+    0 0,
+    30% 12%,
+    68% 40%,
+    22% 74%,
+    50% 30%;
+}
+
+.glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(78vw, 460px);
+  height: min(78vw, 460px);
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(240, 200, 106, 0.16) 0%, rgba(240, 200, 106, 0.05) 38%, rgba(240, 200, 106, 0) 70%);
+  pointer-events: none;
+}
+
+.centre {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(18px, 4.5vw, 26px);
+  max-width: 22rem;
+  text-align: center;
+}
+
+.ring {
+  position: relative;
+  width: clamp(92px, 26vw, 112px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+
+.ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.ring[data-determinate='false'] svg {
+  animation: entrySpin 1.5s linear infinite;
+}
+
+.track {
+  fill: none;
+  stroke: rgba(246, 231, 190, 0.18);
+  stroke-width: 2;
+}
+
+.arc {
+  fill: none;
+  stroke: #f0c86a;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 220ms ease;
+  filter: drop-shadow(0 0 4px rgba(240, 200, 106, 0.45));
+}
+
+/* One small maple leaf inside the ring, from the shared flag silhouette. */
+.leaf {
+  position: relative;
+  width: 30%;
+  aspect-ratio: 1;
+  background: linear-gradient(180deg, rgba(247, 222, 150, 0.9), rgba(201, 158, 62, 0.85));
+  opacity: 0.5;
+}
+
+.label {
+  margin: 0;
+  color: #f7e7bd;
+  font-family: var(--font-cinzel, inherit);
+  font-size: clamp(1rem, 4.2vw, 1.2rem);
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  line-height: 1.35;
+  text-wrap: balance;
+  text-shadow: 0 1px 12px rgba(240, 200, 106, 0.22);
+}
+
+@keyframes entryFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes entrySpin {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+@media (max-height: 420px) {
+  .centre {
+    gap: 12px;
+  }
+
+  .ring {
+    width: 78px;
+  }
+
+  .label {
+    font-size: 0.95rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root {
+    animation: none;
+  }
+
+  .root[data-entry-state='revealing'] {
+    transition: none;
+  }
+
+  .ring[data-determinate='false'] svg {
+    animation: none;
+  }
+
+  .arc {
+    transition: none;
+  }
+}

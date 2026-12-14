@@ -143,11 +143,13 @@ export const EXPERIENCE_DEFINITIONS = Object.freeze([
     ],
   },
   {
-    // Version 4 registers the responsive sky candidate set and moves audio to an
-    // awaited load. The audio adapter only prepares; the Start press still owns
-    // playback.
+    // Version 7 prepares the whole reading, not only the page arrival: the
+    // celebration's wrapper chunk and the Spark's italic face are registered,
+    // and the entry sound scope includes both finale layers. The celebration's
+    // shader programs still compile in its own context at Start; entry creates
+    // no extra surface. The audio adapter only prepares; Start owns playback.
     id: 'lucky-meter',
-    version: 4,
+    version: 7,
     label: 'Lucky Meter / Daily Resonance',
     routes: ['/lucky-meter'],
     dependsOn: [],

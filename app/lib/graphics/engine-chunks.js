@@ -6,6 +6,10 @@
  * "critical dependency" warning from a computed specifier. A chunk is only
  * loaded when a registered experience actually asks for it, so a page that
  * needs no 3D, no timeline and no confetti downloads none of them.
+ *
+ * A chunk module may export `prepareForExperience()` when evaluating the module
+ * is not enough. The adapter awaits it, so the hub reports readiness only after
+ * that extra work — a display-face load — is done.
  */
 
 const CHUNKS = Object.freeze({
@@ -13,6 +17,13 @@ const CHUNKS = Object.freeze({
   gsap: () => import('gsap'),
   confetti: () => import('canvas-confetti'),
   howler: () => import('howler'),
+  // The Lucky Meter's post-Start work. The stage wrapper is its own small chunk
+  // even though the engine is shared, so it is warmed separately. The Spark
+  // chunk loads the finale's display face, which would otherwise be fetched
+  // when the Spark first mounts.
+  celebrationStage: () => import('../../../components/CosmicEventStage'),
+  skyWriting: () => import('../../../components/LuckyMeterSkyWriting'),
+  sparkFont: () => import('../lucky-meter/spark-font-warmup.js'),
 });
 
 /** Names a visual-experience descriptor may request. */

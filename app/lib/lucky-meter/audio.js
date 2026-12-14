@@ -15,6 +15,7 @@
  * existing same-origin recording the site already ships. The cinematic whoosh
  * is no longer part of this set; it remains in `app/lucky-card-reveal.js`.
  */
+import { getAdaptivePlan } from '../adaptive-performance.js';
 import { invalidatePreparedResource } from '../resource-readiness.js';
 
 const SOUND_SOURCES = Object.freeze({
@@ -200,12 +201,25 @@ function loadCue(key, sound, timeoutMs) {
  * @param {{ loadEventCues?: boolean, timeoutMs?: number }} [options]
  * @returns {Promise<Record<string, any> | null>}
  */
-export function prepareLuckyMeterAudio({ loadEventCues = false, timeoutMs = CUE_LOAD_TIMEOUT_MS } = {}) {
+export function prepareLuckyMeterAudio({
+  loadEventCues = false,
+  timeoutMs = CUE_LOAD_TIMEOUT_MS,
+  keys: requestedKeys = null,
+} = {}) {
   if (typeof window === 'undefined') return Promise.resolve(null);
+
+  // An explicit key list lets the entry preparation choose its depth without a
+  // second loader. An unknown key is ignored rather than allowed to reject.
+  const resolveKeys = () => {
+    if (Array.isArray(requestedKeys) && requestedKeys.length > 0) {
+      return requestedKeys.filter((key) => Object.hasOwn(SOUND_SOURCES, key));
+    }
+    return loadEventCues ? LUCKY_METER_SOUND_KEYS : CORE_SOUND_KEYS;
+  };
 
   const finish = (set) => {
     if (!set) return set;
-    const keys = loadEventCues ? LUCKY_METER_SOUND_KEYS : CORE_SOUND_KEYS;
+    const keys = resolveKeys();
     return Promise.all(keys.map((key) => loadCue(key, set[key], timeoutMs))).then(() => set);
   };
 
@@ -238,6 +252,66 @@ export function prepareLuckyMeterAudio({ loadEventCues = false, timeoutMs = CUE_
     });
 
   return loadPromise.then(finish);
+}
+
+/**
+ * The cues the entry preparation requests for the current plan.
+ *
+ * A capable connection prepares the complete set, so every cue is decoded before
+ * Start. A constrained device, Save-Data or a slow connection prepares the six
+ * opening cues plus both finale layers: the cues the visitor can reach before
+ * Start, and the exact pair the finale plays. The event-family cues (meteor,
+ * lightning and firework impacts) keep their existing Start activation. This is
+ * the memory and decode safeguard; it changes no source, volume, rate, layer,
+ * delay, fade, order or playback owner.
+ *
+ * @param {object} [plan]
+ * @returns {ReadonlyArray<string>}
+ */
+export function getLuckyMeterEntrySoundKeys(plan = getAdaptivePlan()) {
+  const constrained =
+    !plan ||
+    plan.tier === 'constrained' ||
+    plan.saveData === true ||
+    plan.prefetch === 'none' ||
+    plan.audioPreload === 'intent';
+  return constrained
+    ? // `finale-boom` layers `finaleBoom` with `fireworkBurst`; both must be
+      // decoded for the finale to sound as authored on any device.
+      Object.freeze([...CORE_SOUND_KEYS, 'finaleBoom', 'fireworkBurst'])
+    : LUCKY_METER_SOUND_KEYS;
+}
+
+/**
+ * The hub's scope-aware preparation. It resolves only when every requested cue
+ * is loaded and decoded, and it never plays or unlocks anything.
+ *
+ * A committed entry trigger prepares the entry scope. A direct route and an
+ * on-screen creative experience keep the opening set, so their celebration cues
+ * stay deferred to Start. Hover, focus and homepage-idle runs report skipped
+ * instead of warming the opening set: those runs precede the press, and a READY
+ * opening-set record would stop the committed run from widening the load (the
+ * hub reuses READY resources). Returning skipped keeps the experience snapshot
+ * partial, so the press prepares the real entry scope. The adapter receives the
+ * run context from the hub.
+ *
+ * @param {{ trigger?: string, timeoutMs?: number }} [options]
+ * @returns {Promise<Record<string, any> | { skipped: true, reason: string } | null>}
+ */
+export function prepareLuckyMeterEntryAudio({ trigger, ...options } = {}) {
+  const committedPress = typeof trigger === 'string' && trigger.startsWith('entry:');
+  if (committedPress) {
+    return prepareLuckyMeterAudio({
+      ...options,
+      keys: getLuckyMeterEntrySoundKeys(),
+    });
+  }
+  const prePressIntent =
+    trigger === 'hover' || trigger === 'focus-or-press' || trigger === 'homepage-idle';
+  if (prePressIntent) {
+    return Promise.resolve({ skipped: true, reason: 'entry-audio-awaiting-commit' });
+  }
+  return prepareLuckyMeterAudio(options);
 }
 
 /** The already-prepared set, or null. Never starts a load. */

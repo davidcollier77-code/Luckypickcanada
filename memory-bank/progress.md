@@ -2,6 +2,22 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-13 — Complete Lucky Meter entry (Spec 296 extension)
+
+- The owner extended Spec 296 from the arrival to the whole reading. The entry now prepares the celebration's wrapper chunk and the Spark's italic face, and a committed press may prepare its scoped audio even when the plan defers speculative audio.
+- The constrained scope now includes both finale layers. The six event-family cues keep their existing Start activation, which is the documented fallback for a constrained device.
+- Measured from Start to the finished dock at 390 × 844: before, 14 audio files, one script chunk and one font file started after Start; after, a capable profile starts zero asset requests and a constrained profile starts only the six deferred event cues. The finale stays about 42–44 s on the software-rendered host.
+- The celebration shader warm-up was measured and removed. With and without it the stage compiles the same three programs at Start (12 shader calls, 3 links), because a program belongs to the context that created it. Entry now creates no extra WebGL surface. No renderer, effect, timing, mix or quality changed.
+- The entry transition reports the resource labels it skipped. The full-flow browser test requires the Spark face not to be skipped, because a skip also counts as settled and could otherwise hide a warm-up that never ran.
+
+## 2026-12-13 — Prepared Lucky Meter entry (Spec 296)
+
+- The homepage Lucky Meter press now starts a critical hub run inside the gesture and opens one full-screen transition, mounted once in the root layout so it survives the client navigation. It ends only when every registered Lucky Meter resource is settled (ready, skipped or failed) and `DailyResonance` has reported its own reveal.
+- The gate adds the celebration engine and finale writer chunks to the `lucky-meter` descriptor and prepares the full fourteen-cue sound set on a capable connection, or the opening six plus both finale layers on a constrained tier, Save-Data or a slow connection. Cue sources, mix and the Start activation are unchanged; audio preparation still never plays.
+- The measured baseline on the unchanged build put press→reveal at 954–1,305 ms and press→Start at 7,786–11,460 ms, with a 7–8 s software-render long task right after the reveal. The exit therefore waits for two animation frames after the reveal before it fades, so the fade cannot freeze half-way. A 12 s outer bound (20 s under Save-Data) keeps a failed entry from trapping the visitor.
+- The layer is pointer-transparent on the page being left: it is inserted at pointerdown, and an input-capturing layer there would swallow the pointerup and cancel the link. It captures input only on `/lucky-meter`.
+- `subscribeToExperienceReadiness` is a notification-only hub surface; there is no second loader, registry, renderer or cache. Build stays well below 495 MiB, and the existing meter, artwork, timing, lighting, particles and selection are untouched.
+
 ## 2026-12-12 — Lucky Meter gold CTA sheen (Spec 292)
 
 - PageSpeed desktop reported one non-composited animation on `/lucky-meter`. The shared gold CTA sheen animated `background-position`; the Start, Home and both Share controls now use a button-sized clipping span with a 2.6× gradient layer moved by `transform`.

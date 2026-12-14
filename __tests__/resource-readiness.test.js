@@ -653,6 +653,72 @@ describe('release and server safety', () => {
     expect(imageAdapter).toHaveBeenCalledTimes(1);
   });
 
+  it('prepares critical audio only for the committed entry trigger', async () => {
+    useConstrainedProfile();
+    const prepare = vi.fn().mockResolvedValue(true);
+    for (const id of ['route-audio', 'entry-audio']) {
+      hub.registerExperienceResources({
+        id,
+        version: 1,
+        resources: [{ id: 'sound', kind: 'audio', prepare }],
+      });
+    }
+
+    const route = await hub.prepareExperience('route-audio', {
+      priority: 'critical',
+      trigger: 'route',
+    });
+    expect(route.resources[0].state).toBe('skipped');
+    expect(route.resources[0].reason).toBe('speculative-audio-deferred');
+    expect(prepare).not.toHaveBeenCalled();
+
+    const entry = await hub.prepareExperience('entry-audio', {
+      priority: 'critical',
+      trigger: 'entry:homepage-cta',
+    });
+    expect(entry.resources[0].state).toBe('ready');
+    expect(prepare).toHaveBeenCalledTimes(1);
+    // The audio adapter can choose a wider scope only for the committed press.
+    expect(prepare).toHaveBeenCalledWith(
+      expect.objectContaining({ trigger: 'entry:homepage-cta', priority: 'critical' }),
+    );
+  });
+
+  it('re-runs a commit-scoped audio resource after a pre-press intent run', async () => {
+    useCapableProfile();
+    const prepare = vi.fn((context) =>
+      Promise.resolve(
+        context.trigger?.startsWith('entry:')
+          ? true
+          : { skipped: true, reason: 'entry-audio-awaiting-commit' },
+      ),
+    );
+    hub.registerExperienceResources({
+      id: 'entry-audio-upgrade',
+      version: 1,
+      resources: [{ id: 'sound', kind: 'audio', prepare }],
+    });
+
+    const intent = await hub.prepareExperience('entry-audio-upgrade', {
+      priority: 'intent',
+      trigger: 'hover',
+    });
+    expect(intent.resources[0].state).toBe('skipped');
+    expect(intent.resources[0].reason).toBe('entry-audio-awaiting-commit');
+    expect(intent.partial).toBe(true);
+
+    const entry = await hub.prepareExperience('entry-audio-upgrade', {
+      priority: 'critical',
+      trigger: 'entry:homepage-cta',
+    });
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(prepare.mock.calls[1][0]).toEqual(
+      expect.objectContaining({ trigger: 'entry:homepage-cta', priority: 'critical' }),
+    );
+    expect(entry.resources[0].state).toBe('ready');
+    expect(entry.partial).toBe(false);
+  });
+
   it('skips a route prefetch for the page already on screen', async () => {
     useCapableProfile();
     const prefetch = vi.fn();

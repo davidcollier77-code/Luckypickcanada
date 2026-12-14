@@ -7,7 +7,9 @@
  *
  *   - `module` warms a heavy engine chunk (Three.js, GSAP, confetti, Howler)
  *     through `engine-chunks.js`, so the chunk is already in the browser cache
- *     when the effect starts. Nothing is executed.
+ *     when the effect starts. A chunk that needs more than evaluation exports
+ *     `prepareForExperience()`; the adapter awaits it, so the hub reports ready
+ *     only after that work — a display-face load, for example — is really done.
  *   - `texture` fetches and decodes an image into an `ImageBitmap` a renderer can
  *     upload, with an explicit `dispose()`. It falls back to an `Image` where
  *     `createImageBitmap` is unavailable.
@@ -44,6 +46,16 @@ export async function prepareModuleResource(resource, context) {
   context.report(READINESS.FETCHED);
   const module = await loadEngineChunk(resource.chunk);
   context.report(READINESS.INITIALIZED);
+  // Evaluating a chunk is enough for a plain engine. A warm-up chunk declares
+  // the extra work that must finish before the experience is genuinely ready.
+  // An unavailable warm-up reports skipped, never ready.
+  if (typeof module?.prepareForExperience === 'function') {
+    const prepared = await module.prepareForExperience({ signal: context?.signal });
+    if (prepared && prepared.skipped) {
+      return { skipped: true, reason: prepared.reason ?? 'warm-up-skipped' };
+    }
+    return { chunk: resource.chunk, module, warm: prepared ?? true };
+  }
   return { chunk: resource.chunk, module };
 }
 

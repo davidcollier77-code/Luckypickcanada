@@ -380,6 +380,62 @@
   use only opacity and transform and add no layout. The existing shared audio graph and sound cues
   remain the single audio source.
 
+## Prepared Lucky Meter entry (Spec 296)
+
+- One transition component lives in the root layout, outside the route subtree, because a page-level
+  layer is destroyed by the client navigation it must cover. It reads the existing hub snapshot and
+  the destination's reveal; it owns no fetch, queue, adapter, renderer, cache or second loader.
+- Readiness is `classifyEntryReadiness({ snapshot, revealed })`. The hub snapshot lists resources by
+  `key`, not by manifest id, so the gate is the experience's whole registered resource set. `ready`,
+  `skipped` and `failed` are settled; `queued`, `preparing`, `fetched` and `initialized` are pending.
+  `ready` also requires the hub run to have ended (`ready` or `failed`) and the route to have
+  reported its reveal.
+- `subscribeToExperienceReadiness(id, listener)` is the hub's notification surface. It fires when a
+  snapshot is published and when one of that experience's resource states changes. Listeners are
+  wrapped so a subscriber cannot break preparation.
+- The exit waits two `requestAnimationFrame` calls after the reveal. The measured scene task blocks
+  the main thread for 7–8 s immediately after the reveal on a software-rendered host; starting the
+  CSS fade on the state flag alone would freeze it at partial opacity. A 1.5 s wall-clock bound
+  covers a hidden or throttled page. The outer entry bound is 12 s, or 20 s under Save-Data.
+- The layer is `pointer-events: none` while the path is not `/lucky-meter`. It is inserted during
+  the press's pointerdown, so an input-capturing layer would eat the pointerup and the anchor would
+  never navigate. On the destination it captures input normally.
+- Audio entry scope: `getLuckyMeterEntrySoundKeys()` returns all fourteen cues on a capable
+  connection, or the opening six plus `finaleBoom` on a constrained tier, Save-Data,
+  `prefetch: 'none'` or `audioPreload: 'intent'`. `prepareLuckyMeterAudio` accepts an explicit
+  `keys` list, so one loader serves both scopes. The derived audio resource declares 3,589,613 B.
+- The celebration and finale chunk loaders point at the same modules the route's `next/dynamic`
+  imports use, so nothing is bundled twice. Both stay `background: false` and are never executed by
+  preparation.
+
+## Complete Lucky Meter entry (Spec 296 extension)
+
+- The entry prepares the whole reading. The `lucky-meter` descriptor declares four chunks:
+  `three`, `celebrationStage`, `skyWriting` and `sparkFont`. The stage wrapper is a separate 1.9 KB
+  chunk from the shared engine, so warming the engine alone did not warm it.
+- A chunk module may export `prepareForExperience()`. `prepareModuleResource` awaits it and treats a
+  `{skipped:true, reason}` result as skipped, so the hub never reports ready before the extra work.
+- The celebration's shader programs are **not** warmed. A temporary 1x1 surface was measured to leave
+  the stage's own compile unchanged: 12 shader calls and three program links at Start with and
+  without it, because a program belongs to the context that created it. The warm-up record says
+  Chromium 156; no original log was found, so that browser version is unconfirmed. The later
+  first-draw probe used Chrome for Testing 159.0.8154.6, so the small compile timings are not a
+  controlled comparison. The warm-up and its resource were removed; the compile is a documented
+  Start cost. The entry transition reports the labels it
+  skipped, so a test can tell a real warm-up from a skipped one, since both count as settled.
+- `warmSparkFont()` resolves the generated family from `--font-playfair` (the literal "Playfair
+  Display" is only a fallback) and loads `italic 600`. It is bounded at 1.2 s and never rejects. The
+  existing `canStartSparkNow`/`waitForSparkFont` gate is unchanged.
+- Sharing the meter's WebGL context was investigated and rejected. The meter canvas owns a WebGL2 context and sits in the z-20 stage; the celebration needs a far layer at z-10 and a near layer at z-40, and one context serves one canvas and one stacking position. Four production-build runs at 390 × 844 DPR 1 (Chromium 159, SwiftShader, software rendering) measured 10.6–27.9 ms of celebration setup; a far-only share removes 4.9–11.8 ms and moves the compile into entry. The earlier 28.5 ms and “at most about 15 ms” single-run figures are superseded.
+- The celebration's first draw after context creation was 22.2–1,332.7 ms on the far layer and 1,334.3–2,298.3 ms on the near layer. In the fireworks runs the far draw followed one or two main-thread `RunTask` blocks of 403–800 ms, whose dominant child was a browser `Commit`; in the lightning run no block overlapped and the far first draw was a six-vertex haze quad at 22.2 ms, not a particle batch. The near layer painted many empty frames before the choreography created its first `near: true` particle. These are draw-call times, not a verified visible presentation. Recorded in Spec 296.
+- The hub's audio adapter exempts a **critical** run from `allowSpeculativeAudio()`. The audio
+  module's scope still limits a constrained device to the opening six cues plus both finale layers
+  (`finaleBoom`, `fireworkBurst`); the six event-family cues keep their Start activation.
+- Measured at 390 × 844 from Start to the finished dock: before, 14 audio files, one script chunk and
+  one font file started after Start; after, a capable profile starts zero asset requests and a
+  constrained profile starts only the six deferred event cues. Finale stays about 42–44 s on the
+  software-rendered host.
+
 ## Testing and visual verification
 
 - **Unit/component:** Vitest and Testing Library.

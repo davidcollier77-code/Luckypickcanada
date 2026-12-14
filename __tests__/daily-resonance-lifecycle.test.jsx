@@ -3,6 +3,14 @@ import { render, screen, act, fireEvent, waitFor } from '@testing-library/react'
 import React from 'react';
 import DailyResonance from '../components/DailyResonance';
 import * as audioLib from '../app/lib/audio';
+import { getLocalDateKey } from '../app/lib/daily-reset';
+import { createDailyResult } from '../app/lib/lucky-meter/selection';
+import { saveMeterState } from '../app/lib/lucky-meter/storage';
+import {
+  beginLuckyMeterEntry,
+  getLuckyMeterEntryState,
+  resetLuckyMeterEntry,
+} from '../app/lib/lucky-meter/entry-transition';
 
 vi.mock('../app/lib/audio', () => ({
   playButtonClick: vi.fn(() => Promise.resolve()),
@@ -60,6 +68,7 @@ describe('DailyResonance Lifecycle & Audio', () => {
   });
 
   afterEach(() => {
+    resetLuckyMeterEntry();
     vi.restoreAllMocks();
   });
 
@@ -82,6 +91,29 @@ describe('DailyResonance Lifecycle & Audio', () => {
     unmount();
 
     expect(globalUnloadCalled).toBe(false);
+  });
+
+  it('reports the route reveal for a restored finished reading', async () => {
+    const result = createDailyResult({ dateKey: getLocalDateKey() });
+    saveMeterState({
+      result,
+      history: {},
+      revealCompleted: true,
+      messageCompleted: true,
+      eventCompleted: true,
+      sparkCompleted: true,
+    });
+    beginLuckyMeterEntry({ trigger: 'homepage-cta' });
+
+    const { unmount } = render(<DailyResonance isCompact={false} />);
+
+    // A restored result skips the staged arrival. Without its own report the
+    // entry would hold the visitor until the timeout.
+    await waitFor(() => {
+      expect(getLuckyMeterEntryState().routeRevealed).toBe(true);
+    });
+
+    unmount();
   });
 
   it('continues the reveal when the audio library cannot load', async () => {

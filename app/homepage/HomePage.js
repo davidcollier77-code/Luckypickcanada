@@ -4,6 +4,7 @@ import "../../themes/default/homepage.css";
 
 import { flushSync } from 'react-dom';
 import { playButtonClick, unlockAudioContext } from '../lib/audio';
+import { beginLuckyMeterEntry, endLuckyMeterEntry } from '../lib/lucky-meter/entry-transition';
 import {
   getCanvas2DContext,
   getGraphicsProfile,
@@ -86,6 +87,8 @@ export default function HomePage({ slots }) {
   // One press acknowledges once: pointerdown and click both fire for the same
   // mouse press, and a canceled press must release the pressed state.
   const arrivalPressRef = useRef(false);
+  const arrivalPointerIdRef = useRef(null);
+  const arrivalTargetRef = useRef(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingTimeoutRef = useRef(null);
   const [suggestionError, setSuggestionError] = useState('');
@@ -482,20 +485,52 @@ export default function HomePage({ slots }) {
     // acknowledges it and the second must not flush a second time.
     if (arrivalPressRef.current) return;
     arrivalPressRef.current = true;
+    if (event?.type === 'pointerdown') {
+      arrivalPointerIdRef.current = event.pointerId;
+      arrivalTargetRef.current = event.currentTarget;
+    }
 
     // A client navigation can replace this page before the next frame, so the
     // pressed state is committed synchronously inside the gesture. The
     // navigation itself is untouched: nothing is delayed, intercepted or
     // resolved early.
-    flushSync(() => setOpeningMeter(true));
+    //
+    // The Lucky Meter entry starts in the same gesture. It records one entry,
+    // opens the full-screen transition and starts the hub's critical
+    // preparation, so no Lucky Meter work waits for the destination document.
+    flushSync(() => {
+      setOpeningMeter(true);
+      beginLuckyMeterEntry({ trigger: 'homepage-cta' });
+    });
     void unlockAudioContext();
   }
 
   function cancelLuckMeterArrival() {
     if (!arrivalPressRef.current) return;
     arrivalPressRef.current = false;
+    arrivalPointerIdRef.current = null;
+    arrivalTargetRef.current = null;
     setOpeningMeter(false);
+    // A cancelled press must not leave the shared entry over the homepage.
+    endLuckyMeterEntry('cancelled');
   }
+
+  useEffect(() => {
+    // A mouse press released off the link fires no click and no pointercancel.
+    // End the press and the shared entry; a release on the link keeps them for
+    // its normal click.
+    const handlePointerUp = (event) => {
+      if (!arrivalPressRef.current) return;
+      if (event.pointerId !== arrivalPointerIdRef.current) return;
+      const target = arrivalTargetRef.current;
+      arrivalPointerIdRef.current = null;
+      arrivalTargetRef.current = null;
+      if (target instanceof Element && target.contains(event.target)) return;
+      cancelLuckMeterArrival();
+    };
+    document.addEventListener('pointerup', handlePointerUp, true);
+    return () => document.removeEventListener('pointerup', handlePointerUp, true);
+  }, []);
 
   function closeLuckyReveal() {
     setLuckyReveal(null);

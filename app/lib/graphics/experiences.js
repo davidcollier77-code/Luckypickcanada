@@ -89,7 +89,13 @@ export const VISUAL_EXPERIENCES = Object.freeze([
     // instead of reporting a silent scene. No visitor route reads this plan,
     // so the rendered frames are unchanged.
     reactiveAudio: true,
-    chunks: ['three'],
+    // Everything the reading needs after Start is warmed during entry. The
+    // celebration's wrapper chunk and the Spark's italic face are separate
+    // resources so the indicator counts real work. They stay async chunks; no
+    // effect runs and no canvas is created until the experience mounts them.
+    // The celebration's shader programs are not warmed here: the engine owns
+    // its own context, so a temporary surface cannot spare it the compile.
+    chunks: ['three', 'celebrationStage', 'skyWriting', 'sparkFont'],
     // The reference artwork is the instrument's reflection source: the scene
     // loads this exact AVIF (WebP is its fallback) and feeds it to the metal and
     // crystal environment probe.
@@ -97,7 +103,19 @@ export const VISUAL_EXPERIENCES = Object.freeze([
       { id: 'lucky-meter-artwork', url: '/assets/lucky-meter-artwork.avif', background: false },
     ]),
     audio: Object.freeze([
-      { id: 'lucky-meter-audio', prepare: lazyAudioPrepare(meterAudio, 'prepareLuckyMeterAudio'), background: false },
+      {
+        id: 'lucky-meter-audio',
+        // A committed entry prepares the cues the visitor can reach before
+        // Start, and the full set on a capable connection. Route and manual
+        // preparation keep the opening set, so a direct visit leaves the
+        // celebration cues for Start. Cue identity, mix and playback stay
+        // exactly as they are.
+        prepare: lazyAudioPrepare(meterAudio, 'prepareLuckyMeterEntryAudio'),
+        // The widest scope's real compressed size, so the hub's weight budget
+        // accounts for audio honestly instead of the blind kind estimate.
+        bytes: 3_589_613,
+        background: false,
+      },
     ]),
   }),
   Object.freeze({
@@ -194,6 +212,7 @@ export function creativeResourcesFor(experience) {
       id: audio.id,
       kind: 'audio',
       prepare: audio.prepare,
+      bytes: audio.bytes,
       label: audio.id,
       background: audio.background ?? false,
     });
