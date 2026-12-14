@@ -87,6 +87,8 @@ export default function HomePage({ slots }) {
   // One press acknowledges once: pointerdown and click both fire for the same
   // mouse press, and a canceled press must release the pressed state.
   const arrivalPressRef = useRef(false);
+  const arrivalPointerIdRef = useRef(null);
+  const arrivalTargetRef = useRef(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingTimeoutRef = useRef(null);
   const [suggestionError, setSuggestionError] = useState('');
@@ -483,6 +485,10 @@ export default function HomePage({ slots }) {
     // acknowledges it and the second must not flush a second time.
     if (arrivalPressRef.current) return;
     arrivalPressRef.current = true;
+    if (event?.type === 'pointerdown') {
+      arrivalPointerIdRef.current = event.pointerId;
+      arrivalTargetRef.current = event.currentTarget;
+    }
 
     // A client navigation can replace this page before the next frame, so the
     // pressed state is committed synchronously inside the gesture. The
@@ -502,17 +508,29 @@ export default function HomePage({ slots }) {
   function cancelLuckMeterArrival() {
     if (!arrivalPressRef.current) return;
     arrivalPressRef.current = false;
+    arrivalPointerIdRef.current = null;
+    arrivalTargetRef.current = null;
     setOpeningMeter(false);
     // A cancelled press must not leave the shared entry over the homepage.
     endLuckyMeterEntry('cancelled');
   }
 
-  function leaveLuckMeterArrival(event) {
-    // Moving off the control while the button is still down cancels the press;
-    // moving off after release must not cancel the click's navigation.
-    if (event.buttons === 0) return;
-    cancelLuckMeterArrival();
-  }
+  useEffect(() => {
+    // A mouse press released off the link fires no click and no pointercancel.
+    // End the press and the shared entry; a release on the link keeps them for
+    // its normal click.
+    const handlePointerUp = (event) => {
+      if (!arrivalPressRef.current) return;
+      if (event.pointerId !== arrivalPointerIdRef.current) return;
+      const target = arrivalTargetRef.current;
+      arrivalPointerIdRef.current = null;
+      arrivalTargetRef.current = null;
+      if (target instanceof Element && target.contains(event.target)) return;
+      cancelLuckMeterArrival();
+    };
+    document.addEventListener('pointerup', handlePointerUp, true);
+    return () => document.removeEventListener('pointerup', handlePointerUp, true);
+  }, []);
 
   function closeLuckyReveal() {
     setLuckyReveal(null);
@@ -548,7 +566,6 @@ export default function HomePage({ slots }) {
               onPointerDown={beginLuckMeterArrival}
               onClick={beginLuckMeterArrival}
               onPointerCancel={cancelLuckMeterArrival}
-              onPointerLeave={leaveLuckMeterArrival}
               data-opening={openingMeter ? 'true' : undefined}
               aria-busy={openingMeter ? true : undefined}
               className="gold-3d-btn relative group inline-flex items-center justify-center px-6 py-3 rounded-full bg-linear-to-b from-yellow-400 to-amber-600 text-slate-900 font-bold transition-all duration-300 shadow-[0_4px_10px_rgba(0,0,0,0.3),inset_0_2px_2px_rgba(255,255,255,0.5)] hover:shadow-[0_6px_20px_rgba(251,191,36,0.6),inset_0_2px_2px_rgba(255,255,255,0.6)] hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
