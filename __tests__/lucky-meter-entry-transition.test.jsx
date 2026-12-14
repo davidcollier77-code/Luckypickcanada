@@ -153,6 +153,26 @@ describe('Lucky Meter entry transition', () => {
     expect(entry.getLuckyMeterEntryState().exitReason).toBe('cancelled');
   });
 
+  it('does not let a cancelled entry close a later entry', async () => {
+    const { entry, Transition } = await load();
+    render(<Transition />);
+    act(() => {
+      entry.beginLuckyMeterEntry();
+      publish(snapshot(['ready'], 'ready'));
+    });
+
+    act(() => {
+      entry.endLuckyMeterEntry('cancelled');
+      entry.beginLuckyMeterEntry();
+    });
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+
+    expect(entry.getLuckyMeterEntryState().phase).toBe('preparing');
+    expect(entry.getLuckyMeterEntryState().exitReason).toBeNull();
+  });
+
   it('ends a failed entry instead of holding the visitor', async () => {
     const { entry, Transition } = await load();
     render(<Transition />);

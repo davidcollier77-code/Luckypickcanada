@@ -80,6 +80,21 @@ export default function LuckyMeterEntryTransition() {
       return undefined;
     }
     startedAtRef.current = entry.startedAt;
+    // A new entry must not inherit a cancelled entry's pending exit frames or
+    // fade timer.
+    exitingRef.current = false;
+    if (exitTimerRef.current) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = 0;
+    }
+    if (frameRef.current) {
+      window.cancelAnimationFrame(frameRef.current);
+      frameRef.current = 0;
+    }
+    if (frameBoundRef.current) {
+      window.clearTimeout(frameBoundRef.current);
+      frameBoundRef.current = 0;
+    }
     setSnapshot(getExperienceReadiness('lucky-meter'));
     return subscribeToExperienceReadiness('lucky-meter', setSnapshot);
   }, [active, entry.startedAt]);
@@ -102,6 +117,7 @@ export default function LuckyMeterEntryTransition() {
   const beginExit = useCallback((reason) => {
     if (exitingRef.current) return;
     exitingRef.current = true;
+    const generation = getLuckyMeterEntryState().generation;
 
     const reveal = () => {
       if (frameRef.current) {
@@ -112,12 +128,14 @@ export default function LuckyMeterEntryTransition() {
         window.clearTimeout(frameBoundRef.current);
         frameBoundRef.current = 0;
       }
+      // A cancelled entry's pending frame must not reveal or close a later one.
+      if (getLuckyMeterEntryState().generation !== generation) return;
       markLuckyMeterEntryRevealing(reason);
       const reduced = prefersReducedMotion();
-      exitTimerRef.current = window.setTimeout(
-        () => endLuckyMeterEntry(reason),
-        reduced ? 0 : EXIT_MS,
-      );
+      exitTimerRef.current = window.setTimeout(() => {
+        if (getLuckyMeterEntryState().generation !== generation) return;
+        endLuckyMeterEntry(reason);
+      }, reduced ? 0 : EXIT_MS);
     };
 
     // Two frames after the reveal signal: the first lets the route commit its
