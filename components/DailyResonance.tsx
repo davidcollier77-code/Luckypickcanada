@@ -434,6 +434,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // this component mounted still counts; the phase subscription and the
   // post-subscribe re-read cover both orders.
   const entryWasActiveRef = useRef(false);
+  // The last local date this route saw, so a real midnight crossing can be
+  // distinguished from the first mount and from ordinary countdown ticks.
+  const lastCountdownDateKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     arrivalMountAtRef.current = performance.now();
@@ -1405,6 +1408,22 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     }
   }, []);
 
+  // The renderer decision belongs to one day's arrival. This runs even when no
+  // reading was started, so a meter left on the CSS fallback can retry after
+  // midnight; the reading rollover below only clears a stored result. Keep
+  // `stageReady` and `stageSurfaceReady`: they describe the scene that is still
+  // mounted, and resetting them would arm a start bound the already-complete
+  // scene cannot cancel.
+  useEffect(() => {
+    if (!ready || !dateKey) return;
+    const previous = lastCountdownDateKeyRef.current;
+    lastCountdownDateKeyRef.current = dateKey;
+    if (previous === null || previous === dateKey) return;
+    setStageFallbackLocked(false);
+    setStageFallbackReason(null);
+    entryWasActiveRef.current = false;
+  }, [dateKey, ready]);
+
   // Roll over after local midnight, including in an already-open tab.
   useEffect(() => {
     if (!ready || !dateKey) return;
@@ -1436,14 +1455,6 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       sparkWritingStartedRef.current = false;
       setDockReady(false);
       setLeavesCleared(true);
-      // The renderer decision belongs to one day's arrival. Clear the old
-      // day's final fallback and entry coverage so the new day can choose
-      // again. Keep `stageReady` and `stageSurfaceReady`: they describe the
-      // scene that is still mounted, and resetting them would arm a start
-      // bound that the already-complete scene cannot cancel.
-      setStageFallbackLocked(false);
-      setStageFallbackReason(null);
-      entryWasActiveRef.current = false;
       setShareStatus('idle');
       setAnnouncement('');
       auroraRef.current?.setPhase('idle');

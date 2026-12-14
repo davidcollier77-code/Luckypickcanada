@@ -57,12 +57,15 @@ bound.
 
 - Reviewed the seven inline findings from Amazon Q, HeyDeer and Pullfrog on
   PR #2169 and repaired the valid ones.
-- A local-midnight rollover now clears `stageFallbackLocked`,
-  `stageFallbackReason` and `entryWasActiveRef` with the previous day’s result.
-  It keeps `stageReady` and `stageSurfaceReady`, which describe the still-mounted
-  scene; resetting them would arm a start bound the complete scene cannot
-  cancel. A component test covers the unlock and checks that no new bound is
-  armed.
+- A local-midnight date change clears `stageFallbackLocked`,
+  `stageFallbackReason` and `entryWasActiveRef` even when no reading was
+  started. It keeps `stageReady` and `stageSurfaceReady`, which describe the
+  still-mounted scene; resetting them would arm a start bound the complete scene
+  cannot cancel. Component tests cover the unlock with and without a reading.
+- Releasing a forced fallback now keeps the complete CSS composition visible
+  until the replacement scene reports ready. The stage no longer trusts the
+  disposed scene’s stale `three` state and exposes an empty `is-ready` host.
+  A stage test covers the hold.
 - The arrival-entry Playwright check now enforces the authored beats (lift at
   2,700 ms or later, Start at 6,300 ms ± 250 ms), fails if the first arrival is
   sampled while the entry layer is present, and counts painted pixels on the
@@ -75,8 +78,8 @@ bound.
   trade-off that keeps the complete CSS fallback ready when the cover leaves.
 - Local build evidence is Node 24.22.1; CI’s Node 26
   `Validate OpenNext build artifacts` check is the size authority.
-- Local repair check: `tsc --noEmit` passes and the two changed component
-  suites pass 26/26.
+- Local repair check: `tsc --noEmit` passes and the seven focused suites pass
+  133/133.
 
 ## Limitations
 

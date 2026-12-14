@@ -191,6 +191,19 @@ export default function LuckyMeterStage({
   const [wheelTop, setWheelTop] = useState(34.2);
   const readyNotifiedRef = useRef(false);
 
+  // The parent releases a forced fallback at a day boundary. The old
+  // `renderMode` and `fallbackRetired` describe a canvas that the cleanup
+  // disposed, so hold the complete CSS composition until the replacement
+  // scene reports ready instead of exposing an empty, `is-ready` host.
+  const [previousForceFallback, setPreviousForceFallback] = useState(forceFallback);
+  if (previousForceFallback !== forceFallback) {
+    setPreviousForceFallback(forceFallback);
+    if (!forceFallback) {
+      setRenderMode('pending');
+      setFallbackRetired(false);
+    }
+  }
+
   const palette = Array.isArray(colours) ? colours : [];
   const selectedIndex = selectedChamberIndex(palette, colourId);
   const drain = clamp01(chamberDrain);

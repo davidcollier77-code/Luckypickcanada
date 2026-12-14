@@ -342,6 +342,31 @@ describe('arrival presentation under the entry transition', () => {
     expect(stageControl.forceFallback).toBe(false);
   });
 
+  it('clears the renderer lock at midnight when no reading was started', () => {
+    entryControl.phase = 'preparing';
+    stageControl.autoReady = false;
+    const view = renderRoute();
+    advance(5000);
+
+    act(() => entryControl.setPhase('revealing'));
+    expect(stageControl.forceFallback).toBe(true);
+    expect(stageControl.fallbackReason).toBe('entry-exit');
+
+    // No Start press: the day still changes, and yesterday's forced CSS must
+    // not carry into the new day's first reading.
+    countdown.state = {
+      ...countdown.state,
+      dateKey: '2026-12-15',
+      formatted: '23:59:59',
+    };
+    act(() => view.rerender(<DailyResonance />));
+
+    expect(stageControl.forceFallback).toBe(false);
+    expect(stageControl.fallbackReason).toBeNull();
+    advance(25_000);
+    expect(stageControl.forceFallback).toBe(false);
+  });
+
   it('cancels the direct-visit start bound when the surface exists', () => {
     entryControl.phase = 'idle';
     stageControl.autoReady = false;

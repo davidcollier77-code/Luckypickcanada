@@ -325,7 +325,8 @@ No change to `app/lib/resource-readiness.js`, `app/lib/graphics/**`, `app/lib/gr
 
 ### Post-review repair (PR #2169)
 
-- **Midnight rollover:** clear `stageFallbackLocked`, `stageFallbackReason` and `entryWasActiveRef` with the previous day’s result. Keep `stageReady` and `stageSurfaceReady`, which describe the still-mounted scene; resetting them would arm a bound the complete scene cannot cancel. A component test covers the unlock and the absence of a new start bound.
+- **Midnight rollover:** a date-change effect clears `stageFallbackLocked`, `stageFallbackReason` and `entryWasActiveRef` even when no reading was started. Keep `stageReady` and `stageSurfaceReady`, which describe the still-mounted scene; resetting them would arm a bound the complete scene cannot cancel. Component tests cover the unlock with and without a reading.
+- **Fallback release:** `LuckyMeterStage` holds the complete CSS composition when a forced fallback is released, until the replacement scene reports ready. The old `three`/retired state describes the disposed canvas and must not expose an empty, `is-ready` host. A stage test covers the hold.
 - **Arrival assertions:** the entry-cover Playwright check now fails if the first arrival is observed while the entry layer is present, requires the lift at 2,700 ms or later, and bounds Start at 6,300 ms ± 250 ms, with the 100 ms sampling allowance stated in the test.
 - **First-arrival evidence:** the tablet/desktop capture counts painted pixels on the leaf canvas, so a blank canvas with `resting` and `34` cannot pass.
 - **A17 diagnostics:** the renderer and `data-meter-renderer-reason` are polled together, so a failed hand-off reports its fallback path.

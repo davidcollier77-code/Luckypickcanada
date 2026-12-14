@@ -270,6 +270,30 @@ describe('Lucky Meter stage surface', () => {
     view.unmount();
   });
 
+  it('keeps the complete CSS fallback visible when a forced fallback is released', async () => {
+    const { callbacks } = mountScene();
+    const view = render(<LuckyMeterStage {...stageProps()} />);
+    await waitFor(() => expect(callbacks.onReady).toBeTypeOf('function'));
+    act(() => callbacks.onReady());
+    await waitFor(() =>
+      expect(screen.queryByTestId('lucky-meter-fallback')).not.toBeInTheDocument(),
+    );
+
+    // A forced fallback disposes the scene but leaves the old complete-scene
+    // state behind. Releasing it must not expose the empty canvas host.
+    view.rerender(
+      <LuckyMeterStage
+        {...stageProps({ forceFallback: true, fallbackReason: 'entry-exit' })}
+      />,
+    );
+    expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
+
+    view.rerender(<LuckyMeterStage {...stageProps()} />);
+    expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
+    expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass('is-ready');
+    view.unmount();
+  });
+
   it('forwards the drawing-surface signal without announcing readiness', async () => {
     const { callbacks } = mountScene();
     const onSurfaceReady = vi.fn();
