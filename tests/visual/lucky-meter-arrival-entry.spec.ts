@@ -565,6 +565,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         entrySeen: false,
         removedAt: null as number | null,
         arrivalAt: null as number | null,
+        arrivalWhileCovered: false,
         firstLiftAt: null as number | null,
         startAt: null as number | null,
         liftWhileCovered: false,
@@ -586,6 +587,9 @@ test.describe('Lucky Meter arrival from the homepage', () => {
           trace.arrivalAt === null
         ) {
           trace.arrivalAt = now;
+          // The entry layer is removed before the arrival may start. Reading
+          // the layer in the same sample makes that ordering testable.
+          trace.arrivalWhileCovered = Boolean(entry);
         }
 
         const leaves = document.querySelector(
@@ -643,6 +647,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
             entrySeen: boolean;
             removedAt: number | null;
             arrivalAt: number | null;
+            arrivalWhileCovered: boolean;
             firstLiftAt: number | null;
             startAt: number | null;
             liftWhileCovered: boolean;
@@ -657,17 +662,22 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     // The destination may commit its arrival in the same mutation batch as the
     // layer removal; allow the sampling interval, not a different timeline.
     expect(trace?.arrivalAt).toBeGreaterThanOrEqual((trace?.removedAt ?? 0) - 150);
+    // The arrival itself must not be observed while the opaque entry is still
+    // in the page, whatever the sampling interval.
+    expect(trace?.arrivalWhileCovered).toBe(false);
     // `arrivalAt` is the first DOM sample that sees the arriving stage, and the
-    // entry removal can delay that sample. The authored beats are 2.8 s and
-    // 6.3 s; this 100 ms allowance is for that observation, not for a shorter
-    // hold. The lift-while-covered and phase assertions below still guard the
-    // actual ordering.
+    // entry removal can delay that sample. SC-004 and SC-005 author a lift at
+    // 2,700 ms or later and Start at 6,300 ms ± 250 ms. The 100 ms allowance is
+    // for that observation, not for a shorter or late timeline.
     const SAMPLE_TOLERANCE_MS = 100;
     expect(trace?.firstLiftAt).toBeGreaterThanOrEqual(
-      (trace?.arrivalAt ?? 0) + 2500 - SAMPLE_TOLERANCE_MS,
+      (trace?.arrivalAt ?? 0) + 2700 - SAMPLE_TOLERANCE_MS,
     );
     expect(trace?.startAt).toBeGreaterThanOrEqual(
-      (trace?.arrivalAt ?? 0) + 6000 - SAMPLE_TOLERANCE_MS,
+      (trace?.arrivalAt ?? 0) + 6050 - SAMPLE_TOLERANCE_MS,
+    );
+    expect(trace?.startAt).toBeLessThanOrEqual(
+      (trace?.arrivalAt ?? 0) + 6550 + SAMPLE_TOLERANCE_MS,
     );
     expect(trace?.liftWhileCovered).toBe(false);
     // No recorded lift may belong to a frame where the entry layer was present.
@@ -701,12 +711,35 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         const fallback = document.querySelector('[data-testid="lucky-meter-fallback"]');
         const host = document.querySelector('[data-testid="lucky-vessel-canvas-host"]');
         const box = stage.getBoundingClientRect();
+        // A visible canvas with the correct phase and count can still be blank
+        // when the 2D context is refused. Sample the first arrival frame once.
+        let paintedPixels: number | null = null;
+        if (leaves instanceof HTMLCanvasElement) {
+          try {
+            const context = leaves.getContext('2d');
+            if (context) {
+              const pixels = context.getImageData(
+                0,
+                0,
+                leaves.width,
+                leaves.height,
+              ).data;
+              paintedPixels = 0;
+              for (let index = 3; index < pixels.length; index += 4) {
+                if (pixels[index] > 0) paintedPixels += 1;
+              }
+            }
+          } catch {
+            paintedPixels = null;
+          }
+        }
         trace.frame = {
           renderer: stage.getAttribute('data-meter-renderer') ?? '',
           reason: stage.getAttribute('data-meter-renderer-reason') ?? null,
           phase: leaves?.getAttribute('data-phase') ?? null,
           leafCount: leaves?.getAttribute('data-leaf-count') ?? null,
           leavesVisible: leaves ? getComputedStyle(leaves).visibility : null,
+          paintedPixels,
           complete:
             stage.getAttribute('data-meter-renderer') === 'three'
               ? Boolean(host?.classList.contains('is-ready'))
@@ -748,6 +781,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
                 phase: string | null;
                 leafCount: string | null;
                 leavesVisible: string | null;
+                paintedPixels: number | null;
                 complete: boolean;
                 box: { left: number; top: number; right: number; bottom: number };
                 scrollWidth: number;
@@ -764,6 +798,8 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       expect(frame.phase).toBe('resting');
       expect(frame.leafCount).toBe('34');
       expect(frame.leavesVisible).toBe('visible');
+      // The pile must contain painted pixels, not only the right attributes.
+      expect(frame.paintedPixels ?? -1).toBeGreaterThan(0);
       expect(frame.complete).toBe(true);
       expect(frame.box).not.toBeNull();
       expect(frame.box!.left).toBeGreaterThanOrEqual(0);

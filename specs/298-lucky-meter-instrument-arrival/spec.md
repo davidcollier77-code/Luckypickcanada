@@ -134,6 +134,7 @@ A visitor with reduced motion, no WebGL or a slow device still gets a complete, 
 - **FR-018**: The fix MUST add no dependency, renderer, preloader, animation clock or quality downgrade.
 - **FR-019**: The experience MUST be verified mobile first, then tablet and desktop, through the existing Playwright projects and the A17-class profile.
 - **FR-020**: The production build MUST remain strictly below 495 MiB. TypeScript, the focused unit suite and the applicable visual specs MUST pass.
+- **FR-021**: A local-midnight rollover MUST clear the previous day’s final fallback lock, its reason and the entry-coverage record, so the new day can choose its renderer again. Readiness that describes the still-mounted scene MUST be preserved, so an already-complete scene is not given a start bound it cannot cancel.
 
 ### Key Entities
 

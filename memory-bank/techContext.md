@@ -34,6 +34,15 @@
   uniformly filled base, two low flanks overlapping the base, and a 1.0–1.35×
   tablet/desktop size lift. The gust uses one positive drift direction and an
   x-based lift front. `STORYBOARD_TIMING` remains the only timing source.
+- A local-midnight rollover clears `stageFallbackLocked`, `stageFallbackReason`
+  and `entryWasActiveRef` with the previous result, but keeps `stageReady` and
+  `stageSurfaceReady`, which describe the still-mounted scene. Do not reset
+  those two on rollover: that would arm a start bound the complete scene cannot
+  cancel.
+- The `.agents/checks/lucky-meter-tier-contract.md` high-only sound rule is
+  stale. Spec 273 (#2129) intentionally enables sound reactivity on every 3D
+  tier, scaled by `REACTIVE_TIER_SCALE`, and
+  `__tests__/lucky-meter-dimensional-renderers.test.js` pins that behaviour.
 
 ## Lucky Meter arrival gate (Spec 297)
 

@@ -53,6 +53,31 @@ bound.
   blocks for ~8–9 s while the 2.8 s hold expires; the DOM and canvas pixels
   confirm both layers at `data-arrival="true"`.
 
+## Post-review repair (PR #2169)
+
+- Reviewed the seven inline findings from Amazon Q, HeyDeer and Pullfrog on
+  PR #2169 and repaired the valid ones.
+- A local-midnight rollover now clears `stageFallbackLocked`,
+  `stageFallbackReason` and `entryWasActiveRef` with the previous day’s result.
+  It keeps `stageReady` and `stageSurfaceReady`, which describe the still-mounted
+  scene; resetting them would arm a start bound the complete scene cannot
+  cancel. A component test covers the unlock and checks that no new bound is
+  armed.
+- The arrival-entry Playwright check now enforces the authored beats (lift at
+  2,700 ms or later, Start at 6,300 ms ± 250 ms), fails if the first arrival is
+  sampled while the entry layer is present, and counts painted pixels on the
+  leaf canvas. The A17 check polls the renderer and its reason together.
+- The audio gate was not changed. Spec 273 (#2129) intentionally made every 3D
+  tier answer the sound, and `lucky-meter-dimensional-renderers.test.js` pins
+  it; the `lucky-meter-tier-contract.md` high-only note is stale and needs a
+  separate correction.
+- The `entry-exit` lock at `revealing` was not moved. It is the documented
+  trade-off that keeps the complete CSS fallback ready when the cover leaves.
+- Local build evidence is Node 24.22.1; CI’s Node 26
+  `Validate OpenNext build artifacts` check is the size authority.
+- Local repair check: `tsc --noEmit` passes and the two changed component
+  suites pass 26/26.
+
 ## Limitations
 
 - No physical Galaxy A17 5G / SM-A176W, Samsung Internet, thermal, frame-time or

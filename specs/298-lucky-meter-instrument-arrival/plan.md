@@ -321,7 +321,15 @@ No change to `app/lib/resource-readiness.js`, `app/lib/graphics/**`, `app/lib/gr
 - The existing Lucky Meter suites: `lucky-meter-stage`, `lucky-meter-dimensional-renderers`, `lucky-meter-cinematic-lifecycle`, `lucky-meter-arrival-entry-cover`, `lucky-meter-arrival-leaves`, `lucky-meter-entry-transition`.
 - Playwright: `lucky-meter-arrival-entry.spec.ts`, `lucky-meter-complete-entry.spec.ts`, `lucky-meter-a17-render-quality.spec.ts`, `lucky-meter-daily-resonance.spec.ts`, `lucky-meter-daily-resonance-resume.spec.ts`, `lucky-meter-responsive-composition.spec.ts`. The impact map already routes these for the changed files.
 - `./freebuff-verify.sh --pre-submit` before the PR.
-- Production build and the 495 MiB gate: **PASS locally** on Node 24.22.1 with the repository’s pinned pnpm. Clean `.next + public` = 434,974,754 bytes = 414.82 MiB, strictly below 495 MiB. CI remains authoritative for the OpenNext artifact.
+- Production build and the 495 MiB gate: **PASS locally** on Node 24.22.1 with the repository’s pinned pnpm. Clean `.next + public` = 434,974,754 bytes = 414.82 MiB, strictly below 495 MiB. Node 24.22.1 is a local-runtime deviation from `engines.node: 26.x`, so this size is corroborating evidence only; CI’s `Validate OpenNext build artifacts` job runs Node 26 and is authoritative for the OpenNext artifact.
+
+### Post-review repair (PR #2169)
+
+- **Midnight rollover:** clear `stageFallbackLocked`, `stageFallbackReason` and `entryWasActiveRef` with the previous day’s result. Keep `stageReady` and `stageSurfaceReady`, which describe the still-mounted scene; resetting them would arm a bound the complete scene cannot cancel. A component test covers the unlock and the absence of a new start bound.
+- **Arrival assertions:** the entry-cover Playwright check now fails if the first arrival is observed while the entry layer is present, requires the lift at 2,700 ms or later, and bounds Start at 6,300 ms ± 250 ms, with the 100 ms sampling allowance stated in the test.
+- **First-arrival evidence:** the tablet/desktop capture counts painted pixels on the leaf canvas, so a blank canvas with `resting` and `34` cannot pass.
+- **A17 diagnostics:** the renderer and `data-meter-renderer-reason` are polled together, so a failed hand-off reports its fallback path.
+- **Not changed:** the audio-tier note. `lucky-meter-tier-contract.md` says sound is high-only, but Spec 273 (#2129) intentionally made every 3D tier answer the sound and the dimensional-renderer test pins it; the contract needs a separate correction. The `entry-exit` lock at `revealing` remains the documented trade-off that keeps the complete fallback ready when the cover leaves.
 
 ### Visual review
 

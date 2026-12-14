@@ -1436,6 +1436,14 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       sparkWritingStartedRef.current = false;
       setDockReady(false);
       setLeavesCleared(true);
+      // The renderer decision belongs to one day's arrival. Clear the old
+      // day's final fallback and entry coverage so the new day can choose
+      // again. Keep `stageReady` and `stageSurfaceReady`: they describe the
+      // scene that is still mounted, and resetting them would arm a start
+      // bound that the already-complete scene cannot cancel.
+      setStageFallbackLocked(false);
+      setStageFallbackReason(null);
+      entryWasActiveRef.current = false;
       setShareStatus('idle');
       setAnnouncement('');
       auroraRef.current?.setPhase('idle');

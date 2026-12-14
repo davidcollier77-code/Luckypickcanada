@@ -64,16 +64,22 @@ test.describe('Galaxy A17 5G render quality', () => {
       });
 
       const ring = page.getByTestId('lucky-meter-ring');
-      await expect(ring).toHaveAttribute('data-meter-renderer', 'three', {
-        timeout: 30_000,
-      });
+      // Read the renderer and its diagnosis together. If a timing bound fires,
+      // the failure names the fallback path instead of reporting only that the
+      // renderer was not `three`.
+      await expect
+        .poll(
+          () =>
+            ring.evaluate((element) => ({
+              renderer: element.getAttribute('data-meter-renderer'),
+              reason: element.getAttribute('data-meter-renderer-reason'),
+            })),
+          { timeout: 30_000 },
+        )
+        .toEqual({ renderer: 'three', reason: null });
       await expect(page.getByTestId('lucky-meter-fallback')).toHaveCount(0, {
         timeout: 30_000,
       });
-      // A successful 3D hand-off must not carry a fallback diagnosis. If a
-      // timing bound ever fires here, the reason will name the path instead of
-      // leaving the simplified instrument unexplained.
-      await expect(ring).not.toHaveAttribute('data-meter-renderer-reason');
 
       // The arrival finishes here, so the stage is no longer mid-transform and
       // the width comparison below is a settled measurement rather than a frame

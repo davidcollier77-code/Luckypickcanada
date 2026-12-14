@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 
@@ -168,6 +168,16 @@ function advance(ms) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // A started reading is saved; the next mount would restore it.
+  window.localStorage.clear();
+  countdown.state = {
+    ready: true,
+    dateKey: '2026-12-14',
+    formatted: '23:59:59',
+    now: 0,
+    deadlineMs: 0,
+    remainingMs: 0,
+  };
   entryControl.phase = 'idle';
   entryControl.endOnSubscribe = false;
   entryControl.listeners.clear();
@@ -192,6 +202,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -295,6 +306,40 @@ describe('arrival presentation under the entry transition', () => {
 
     act(() => entryControl.setPhase('idle'));
     expect(leavesControl.active).toBe(true);
+  });
+
+  it('clears the renderer lock at midnight without re-arming a start bound', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ visits: 7 }) })),
+    );
+    entryControl.phase = 'preparing';
+    stageControl.autoReady = false;
+    const view = renderRoute();
+    advance(5000);
+
+    act(() => entryControl.setPhase('revealing'));
+    expect(stageControl.forceFallback).toBe(true);
+    expect(stageControl.fallbackReason).toBe('entry-exit');
+
+    // Open the arrival and start a reading, so midnight has a result to clear.
+    act(() => entryControl.setPhase('idle'));
+    advance(ARRIVAL_TOTAL_MS + 500);
+    fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
+
+    countdown.state = {
+      ...countdown.state,
+      dateKey: '2026-12-15',
+      formatted: '23:59:59',
+    };
+    act(() => view.rerender(<DailyResonance />));
+
+    // The old day's final fallback must not survive the rollover. The mounted
+    // stage is still the current scene, so no new bounded wait is armed.
+    expect(stageControl.forceFallback).toBe(false);
+    expect(stageControl.fallbackReason).toBeNull();
+    advance(25_000);
+    expect(stageControl.forceFallback).toBe(false);
   });
 
   it('cancels the direct-visit start bound when the surface exists', () => {

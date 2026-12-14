@@ -70,10 +70,10 @@
 - [x] T035 Run the focused unit suites: stage, dimensional renderers, arrival leaves, arrival entry cover, cinematic lifecycle, entry transition.
 - [x] T036 Run the selected Playwright specs from the impact map.
 - [x] T037 Run `./freebuff-verify.sh --pre-submit`: pass (Spec Kit task gate, 435 Python QA-checker tests, staged/unstaged whitespace).
-- [x] T038 Clean production build passed on Node 24.22.1 with the repository’s pinned pnpm: 434,974,754 bytes = 414.82 MiB for `.next + public`, strictly below 495 MiB. (An earlier 707 MiB reading included the `.next/dev` cache from a local dev-server run; the clean build is the gate.)
+- [x] T038 Clean production build passed locally on Node 24.22.1 with the repository’s pinned pnpm: 434,974,754 bytes = 414.82 MiB for `.next + public`, strictly below 495 MiB. (An earlier 707 MiB reading included the `.next/dev` cache from a local dev-server run; the clean build is the gate.) Node 24.22.1 is a deviation from the repository’s Node 26.x requirement, so the local size is corroborating evidence only. CI’s `Validate OpenNext build artifacts` job runs Node 26 and passed the 495 MiB gate for head `4f633b7`.
 - [ ] T039 Physical Galaxy A17 5G / SM-A176W, Samsung Internet: cold cache, Save-Data 2G, check `data-meter-renderer` and `data-meter-renderer-reason`, the first visible frame, frame time, p95 and thermals. **Outstanding**: no device in this environment.
 - [x] T040 Update `memory-bank/activeContext.md`, `memory-bank/techContext.md`, `memory-bank/progress.md` and this feature’s status after verification.
-- [ ] T041 Open one regular, non-draft PR targeting `main` with the spec, plan, tasks, code, tests and Memory Bank changes. Do not merge or deploy.
+- [x] T041 Open one regular, non-draft PR targeting `main` with the spec, plan, tasks, code, tests and Memory Bank changes. Do not merge or deploy. PR #2169 is open and unmerged.
 
 ## Verification record (2026-12-14)
 
@@ -92,6 +92,15 @@
 - Visual captures (not committed): 390 × 844, 768 × 1024 and 1440 × 900 resting pile; 390 × 844 and 1440 × 900 first lift and cleared Start; 3D instrument at all three viewports. The combined 3D+leaf first frame could not be captured on this software host because the screenshot blocks for ~8–9 s while the 2.8 s hold expires. The DOM and canvas pixels confirm both layers are present at `data-arrival="true"`.
 - `./freebuff-verify.sh --pre-submit`: pass (Spec Kit task gate, 435 Python QA-checker tests, staged/unstaged whitespace).
 - Physical Galaxy A17 / SM-A176W, Samsung Internet, thermals, frame time and audible review: outstanding; no device in this environment.
+
+## Post-review repairs (2026-12-14)
+
+- Reviewed the seven inline findings from Amazon Q, HeyDeer and Pullfrog on PR #2169. Fixed the valid ones and recorded the dispositions.
+- **Fixed:** a local-midnight rollover now clears the day-bound fallback lock, reason and entry coverage. The mounted scene’s readiness is kept, because resetting it would arm a start bound that the complete scene cannot cancel. A component test covers the unlock and checks that no new bound is armed.
+- **Fixed:** the entry-hold Playwright check now fails when the first arrival is observed while the entry layer is present, requires the lift at 2,700 ms or later, and bounds Start at 6,300 ms ± 250 ms with the 100 ms sampling allowance stated. The first-arrival capture also counts painted leaf pixels, and the A17 check polls the renderer and reason together.
+- **No change — audio tier:** `.agents/checks/lucky-meter-tier-contract.md` says sound is high-only, but Spec 273 (#2129) intentionally made every 3D tier answer the sound, and `lucky-meter-dimensional-renderers.test.js` pins that behaviour. The contract document predates that decision and needs a separate correction; changing the gate here would reverse a shipped feature.
+- **No change — entry-exit lock timing:** locking at `revealing` is the documented trade-off that keeps the complete CSS fallback ready when the cover leaves. Moving the lock to `idle` would let a late scene race the removal and risk an incomplete frame.
+- **Records corrected:** the local build evidence now states the Node 24.22.1 deviation and relies on CI’s Node 26 build check for the size gate.
 
 ## Dependencies and parallel work
 
