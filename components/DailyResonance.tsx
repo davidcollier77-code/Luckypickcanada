@@ -503,6 +503,17 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     if (!isCompact) reportLuckyMeterEntryRoute({ revealed: true });
   }, [arrivalReady, isCompact, leavesReady, result, stageReady]);
 
+  // QA clock for the one arrival timeline. The stage's `data-arrival` attribute
+  // can be observed only after a long render task on a slow host; this mark is
+  // written before that task, so the Playwright check can measure the authored
+  // 6,300 ms Start gate instead of the observer's delay. It is diagnostic only.
+  useEffect(() => {
+    if (!arrivalVisible) return;
+    if (typeof performance !== 'undefined' && typeof performance.mark === 'function') {
+      performance.mark('lucky-meter-arrival-start');
+    }
+  }, [arrivalVisible]);
+
   // A restored result skips the live storyboard above, so it must report its
   // own reveal. A live run keeps waiting for the staged arrival; otherwise the
   // entry could leave before the reading has settled into the scene.

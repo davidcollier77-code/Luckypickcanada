@@ -480,7 +480,11 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       // defers the whole set to Start; the Start press always asks for them.
       // Either path must stay outside the document load window, and a cue that
       // started during the load would still be in this recorded list.
-      const start = await waitForStart(page);
+      // This check owns a 180 s budget. The shared 60 s gate can still be
+      // starved by the 3D scene on a loaded shard, so allow 90 s here.
+      const startSlot = page.getByTestId('lucky-meter-start');
+      await expect(startSlot).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
+      const start = startSlot.getByRole('button', { name: /Start My Lucky Meter/i });
       await start.click();
       // Wait for all six opening cues, not the first record: a celebration cue
       // can finish while an opening cue is still pending, and that pending cue
@@ -565,6 +569,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         entrySeen: false,
         removedAt: null as number | null,
         arrivalAt: null as number | null,
+        arrivalMarkAt: null as number | null,
         arrivalWhileCovered: false,
         firstLiftAt: null as number | null,
         startAt: null as number | null,
@@ -572,6 +577,20 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         phases: [] as Array<{ phase: string; at: number; entry: boolean }>,
       };
       (window as Window & { __arrivalGate?: typeof trace }).__arrivalGate = trace;
+      try {
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (
+              entry.name === 'lucky-meter-arrival-start' &&
+              trace.arrivalMarkAt === null
+            ) {
+              trace.arrivalMarkAt = entry.startTime;
+            }
+          }
+        }).observe({ type: 'mark', buffered: true });
+      } catch {
+        // The attribute sample below remains the fallback.
+      }
       let lastPhase: string | null = null;
       const scan = () => {
         const now = performance.now();
@@ -619,7 +638,10 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         attributes: true,
         attributeFilter: ['data-entry-state', 'data-arrival', 'data-phase', 'data-ready'],
       });
-      setInterval(scan, 50);
+      const scanId = window.setInterval(scan, 50);
+      window.addEventListener('pagehide', () => window.clearInterval(scanId), {
+        once: true,
+      });
     });
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
@@ -647,6 +669,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
             entrySeen: boolean;
             removedAt: number | null;
             arrivalAt: number | null;
+            arrivalMarkAt: number | null;
             arrivalWhileCovered: boolean;
             firstLiftAt: number | null;
             startAt: number | null;
@@ -659,6 +682,9 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     expect(trace?.entrySeen).toBe(true);
     expect(trace?.removedAt).toBeGreaterThan(0);
     expect(trace?.arrivalAt).toBeGreaterThan(0);
+    // The arrival mark is written before the long render task that can delay
+    // the attribute sample. Measure the authored timeline from it.
+    expect(trace?.arrivalMarkAt).toBeGreaterThan(0);
     // The destination may commit its arrival in the same mutation batch as the
     // layer removal; allow the sampling interval, not a different timeline.
     expect(trace?.arrivalAt).toBeGreaterThanOrEqual((trace?.removedAt ?? 0) - 150);
@@ -667,17 +693,19 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     expect(trace?.arrivalWhileCovered).toBe(false);
     // `arrivalAt` is the first DOM sample that sees the arriving stage, and the
     // entry removal can delay that sample. SC-004 and SC-005 author a lift at
-    // 2,700 ms or later and Start at 6,300 ms ± 250 ms. The 100 ms allowance is
-    // for that observation, not for a shorter or late timeline.
+    // 2,700 ms or later and Start at 6,300 ms ± 250 ms. The arrival mark is
+    // written at the render that starts the leaf clock; the 100 ms allowance is
+    // for the DOM observation, not for a shorter or late timeline.
     const SAMPLE_TOLERANCE_MS = 100;
+    const arrivalStart = trace?.arrivalMarkAt ?? 0;
     expect(trace?.firstLiftAt).toBeGreaterThanOrEqual(
-      (trace?.arrivalAt ?? 0) + 2700 - SAMPLE_TOLERANCE_MS,
+      arrivalStart + 2700 - SAMPLE_TOLERANCE_MS,
     );
     expect(trace?.startAt).toBeGreaterThanOrEqual(
-      (trace?.arrivalAt ?? 0) + 6050 - SAMPLE_TOLERANCE_MS,
+      arrivalStart + 6050 - SAMPLE_TOLERANCE_MS,
     );
     expect(trace?.startAt).toBeLessThanOrEqual(
-      (trace?.arrivalAt ?? 0) + 6550 + SAMPLE_TOLERANCE_MS,
+      arrivalStart + 6550 + SAMPLE_TOLERANCE_MS,
     );
     expect(trace?.liftWhileCovered).toBe(false);
     // No recorded lift may belong to a frame where the entry layer was present.

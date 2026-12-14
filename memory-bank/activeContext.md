@@ -70,6 +70,11 @@ bound.
   2,700 ms or later, Start at 6,300 ms ± 250 ms), fails if the first arrival is
   sampled while the entry layer is present, and counts painted pixels on the
   leaf canvas. The A17 check polls the renderer and its reason together.
+- CI Visual QA shard 2/2 exposed two retry-only flakes: a 60 s start-gate
+  starvation in the audio check and a 30 ms Start lower-bound shortfall. The
+  arrival now writes `performance.mark('lucky-meter-arrival-start')` before the
+  long render task; the spec measures from that mark, the audio check waits 90 s
+  within its 180 s budget, and the trace interval clears on `pagehide`.
 - The audio gate was not changed. Spec 273 (#2129) intentionally made every 3D
   tier answer the sound, and `lucky-meter-dimensional-renderers.test.js` pins
   it; the `lucky-meter-tier-contract.md` high-only note is stale and needs a
@@ -78,8 +83,9 @@ bound.
   trade-off that keeps the complete CSS fallback ready when the cover leaves.
 - Local build evidence is Node 24.22.1; CI’s Node 26
   `Validate OpenNext build artifacts` check is the size authority.
-- Local repair check: `tsc --noEmit` passes and the seven focused suites pass
-  133/133.
+- Local repair check: `tsc --noEmit` passes, the seven focused suites pass
+  133/133, and the fresh production build plus the two previously failing
+  arrival checks pass on the first attempt (desktop 32.9 s, mobile-390 29.5 s).
 
 ## Limitations
 
