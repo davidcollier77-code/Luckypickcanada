@@ -9,6 +9,7 @@ import {
 import { classifyEntryReadiness } from '../app/lib/lucky-meter/entry-readiness';
 import {
   endLuckyMeterEntry,
+  getLuckyMeterEntryCapMs,
   getLuckyMeterEntryState,
   markLuckyMeterEntryRevealing,
   subscribeLuckyMeterEntry,
@@ -42,17 +43,8 @@ const EXIT_MS = 340;
 // then waits for a frame the browser can actually paint, with a wall-clock
 // bound for a hidden or throttled page.
 const EXIT_FRAME_BOUND_MS = 1500;
-// A new surface must never outlive the page's own fallbacks: the meter stage
-// bounds itself at 5 s and the leaves at 1.2 s.
-const ENTRY_CAP_MS = 12_000;
-const ENTRY_CAP_SLOW_MS = 20_000;
 
 const LEAF_CLIP = mapleClipPath();
-
-function entryCapMs(plan) {
-  if (plan?.saveData || plan?.networkClass === 'slow') return ENTRY_CAP_SLOW_MS;
-  return ENTRY_CAP_MS;
-}
 
 export default function LuckyMeterEntryTransition() {
   const pathname = usePathname();
@@ -176,7 +168,7 @@ export default function LuckyMeterEntryTransition() {
   // leaves the page's existing fallbacks in charge.
   useEffect(() => {
     if (!active) return undefined;
-    const timer = window.setTimeout(() => beginExit('timeout'), entryCapMs(plan));
+    const timer = window.setTimeout(() => beginExit('timeout'), getLuckyMeterEntryCapMs(plan));
     return () => window.clearTimeout(timer);
   }, [active, beginExit, entry.generation, plan?.networkClass, plan?.saveData]);
 

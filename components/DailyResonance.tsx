@@ -100,6 +100,7 @@ import {
 } from '../app/lib/lucky-meter/audio';
 import { useExperienceScrollLock } from '../app/lib/lucky-meter/use-experience-scroll-lock';
 import {
+  getLuckyMeterEntryCapMs,
   getLuckyMeterEntryState,
   reportLuckyMeterEntryRoute,
   subscribeLuckyMeterEntry,
@@ -131,6 +132,7 @@ interface DailyResonanceProps {
 type ShareStatus = 'idle' | 'copied' | 'failed';
 type Stage = 'idle' | 'anticipating' | 'generating' | 'landed' | 'pouring' | 'revealed';
 type VesselPhase = 'idle' | 'filling' | 'holding' | 'transferring' | 'settled';
+type StageFallbackReason = 'start-bound' | 'entry-exit';
 
 /** The result lands as its own readable beat before the pour phase begins. */
 const LANDED_BEAT_MS = 450;
@@ -227,18 +229,21 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // route waits for both renderers before it reveals the complete scene.
   const [arrivalReady, setArrivalReady] = useState(isCompact);
   const [stageFallbackLocked, setStageFallbackLocked] = useState(false);
+  const [stageFallbackReason, setStageFallbackReason] =
+    useState<StageFallbackReason | null>(null);
+  const [stageSurfaceReady, setStageSurfaceReady] = useState(false);
   const [arrivalReadyMs, setArrivalReadyMs] = useState<number | null>(null);
   // The entry transition is opaque until the Resource-Readiness Hub settles.
-  // The destination can reveal its stage and leaves long before that, so the
-  // arrival presentation must wait for the layer to start leaving. Otherwise a
-  // slow phone plays the settled pile, the breeze and the Start gate behind an
-  // opaque screen, and the visitor only sees their aftermath.
+  // The destination can reveal its stage and leaves long before that. The
+  // arrival presentation must wait until the layer is removed, not merely until
+  // its fade starts: a long task can hold the opaque layer for many seconds
+  // while the leaf clock runs. Otherwise the visitor only sees the aftermath.
   const [entryPhase, setEntryPhase] = useState(() => getLuckyMeterEntryState().phase);
-  const entryCovering = !isCompact && entryPhase === 'preparing';
-  // The introduction is visible only when its gate is open and no entry layer
-  // still covers the page. A direct visit has no entry, so this is true as soon
-  // as the stage and leaves are ready, exactly as before.
-  const arrivalVisible = isCompact || (arrivalReady && !entryCovering);
+  const entryVeiled = !isCompact && entryPhase !== 'idle';
+  // The introduction is visible only when its gate is open and the entry layer
+  // is actually gone. A direct visit has no entry, so this is true as soon as
+  // the stage and leaves are ready, exactly as before.
+  const arrivalVisible = isCompact || (arrivalReady && !entryVeiled);
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
   const [announcement, setAnnouncement] = useState('');
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -253,7 +258,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   useExperienceScrollLock(!isCompact && !dockReady);
 
   // The entry transition publishes one phase and owns the fade. The route only
-  // subscribes, so it can start the arrival when the layer begins to leave. It
+  // subscribes, so it can start the arrival after the layer is removed. It
   // never prepares, waits or renders a second loader.
   useEffect(() => {
     const unsubscribe = subscribeLuckyMeterEntry((next) => {
@@ -425,30 +430,52 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // When the route mounted, for the readiness-wait measurement. It is a
   // diagnostic attribute, never a timing input.
   const arrivalMountAtRef = useRef(0);
+  // True once an entry has covered this route. An entry that started before
+  // this component mounted still counts; the phase subscription and the
+  // post-subscribe re-read cover both orders.
+  const entryWasActiveRef = useRef(false);
 
   useEffect(() => {
     arrivalMountAtRef.current = performance.now();
   }, []);
 
   const handleStageReady = useCallback(() => setStageReady(true), []);
+  const handleStageSurfaceReady = useCallback(() => setStageSurfaceReady(true), []);
   const handleLeavesReady = useCallback(() => setLeavesReady(true), []);
 
   useEffect(() => {
     if (isCompact) setArrivalReady(true);
   }, [isCompact]);
 
-  // A stalled WebGL scene must not hold the introduction forever. After five
-  // seconds the complete CSS fallback is locked in and revealed; a late canvas
-  // cannot replace it mid-arrival.
+  // The renderer decision follows the real lifecycle. While the entry covers
+  // the route, the entry's own bounded preparation owns the wait; the scene
+  // gets the whole covered window. When the cover starts to leave, the stage
+  // must be ready or the complete CSS fallback becomes final. A direct visit
+  // gets one bounded wait for the drawing surface, cancelled as soon as the
+  // scene reports that surface; after that, the scene's own first-frame
+  // watchdog owns the hand-off.
   useEffect(() => {
     if (isCompact || result || stageReady) return undefined;
-    const timer = window.setTimeout(() => {
-      if (!isMountedRef.current) return;
+    if (entryPhase !== 'idle') entryWasActiveRef.current = true;
+    if (!isCompact && entryPhase === 'preparing') return undefined;
+
+    if (!isCompact && entryWasActiveRef.current) {
+      if (!isMountedRef.current) return undefined;
+      setStageFallbackReason('entry-exit');
       setStageFallbackLocked(true);
       setStageReady(true);
-    }, 5000);
+      return undefined;
+    }
+
+    if (stageSurfaceReady || stageFallbackLocked) return undefined;
+    const timer = window.setTimeout(() => {
+      if (!isMountedRef.current) return;
+      setStageFallbackReason('start-bound');
+      setStageFallbackLocked(true);
+      setStageReady(true);
+    }, getLuckyMeterEntryCapMs(getAdaptivePlan()));
     return () => window.clearTimeout(timer);
-  }, [isCompact, result, stageReady]);
+  }, [entryPhase, isCompact, result, stageFallbackLocked, stageReady, stageSurfaceReady]);
 
   // The leaf canvas is Canvas 2D and normally paints on mount. This bound is a
   // safety for a browser that refuses a 2D context: the complete meter still
@@ -1925,8 +1952,10 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             // The bloom starts only once the readiness gate has revealed the
             // complete scene, not while the stage is still hidden.
             arrival={!result && !leavesCleared && arrivalVisible}
+            onSurfaceReady={handleStageSurfaceReady}
             onReady={handleStageReady}
             forceFallback={!isCompact && stageFallbackLocked}
+            fallbackReason={stageFallbackReason}
             sparkWriting={sparkWriting}
             sparkWritingProbe={sparkWritingProbeRef}
             className={isCompact ? 'mt-2' : 'mt-3 sm:mt-4'}

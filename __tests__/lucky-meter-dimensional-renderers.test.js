@@ -404,6 +404,7 @@ describe('Lucky Meter produced-frame reveal gate', () => {
   let callbacks;
   let surface;
   let onReady;
+  let onSurfaceReady;
   let onUnavailable;
   let onContextLost;
   let onContextRestored;
@@ -425,6 +426,7 @@ describe('Lucky Meter produced-frame reveal gate', () => {
       frames.delete(handle);
     });
     onReady = vi.fn();
+    onSurfaceReady = vi.fn();
     onUnavailable = vi.fn();
     onContextLost = vi.fn();
     onContextRestored = vi.fn();
@@ -458,6 +460,7 @@ describe('Lucky Meter produced-frame reveal gate', () => {
   async function createScene(options = {}) {
     const scene = await createLuckyMeterScene({
       canvas: document.createElement('canvas'),
+      onSurfaceReady,
       onReady,
       onUnavailable,
       onContextLost,
@@ -528,6 +531,28 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     expect(scene.ready).toBe(true);
   });
 
+  it('reports the drawing surface before construction without announcing readiness', async () => {
+    await createScene();
+
+    expect(onSurfaceReady).toHaveBeenCalledTimes(1);
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it('disarms the startup watchdog once a first frame is produced', async () => {
+    await createScene();
+
+    callbacks.onFrame({ elapsed: 0.016 });
+    flushFrames();
+    vi.advanceTimersByTime(READY_WATCHDOG_MS);
+
+    // The frame proved the surface can draw. The two-frame presentation gate
+    // still decides the hand-off; the startup watchdog must not overtake it.
+    expect(onUnavailable).not.toHaveBeenCalled();
+    expect(onReady).not.toHaveBeenCalled();
+    flushFrames();
+    expect(onReady).toHaveBeenCalledTimes(1);
+  });
+
   it('stopped the surface and kept the fallback when no frame arrives within the watchdog', async () => {
     const scene = await createScene();
 
@@ -537,6 +562,7 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     vi.advanceTimersByTime(1);
     expect(surface.stop).toHaveBeenCalledTimes(1);
     expect(onUnavailable).toHaveBeenCalledTimes(1);
+    expect(onUnavailable).toHaveBeenCalledWith('frame-watchdog');
     expect(onReady).not.toHaveBeenCalled();
     expect(scene.ready).toBe(false);
 
@@ -545,6 +571,41 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     flushFrames();
     flushFrames();
     expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it('reports a frame error with the documented reason', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await createScene();
+
+    callbacks.onError(new Error('frame failed'));
+
+    expect(onUnavailable).toHaveBeenCalledWith('frame-error');
+    expect(onReady).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('reports an unavailable creative surface with the documented reason', async () => {
+    surfaceFactory.create.mockResolvedValueOnce(null);
+    const unavailable = vi.fn();
+    const scene = await createLuckyMeterScene({
+      canvas: document.createElement('canvas'),
+      onUnavailable: unavailable,
+    });
+
+    expect(scene).toBeNull();
+    expect(unavailable).toHaveBeenCalledWith('surface-unavailable');
+  });
+
+  it('reports missing WebGL with the documented reason', async () => {
+    vi.stubGlobal('WebGLRenderingContext', undefined);
+    const unavailable = vi.fn();
+    const scene = await createLuckyMeterScene({
+      canvas: document.createElement('canvas'),
+      onUnavailable: unavailable,
+    });
+
+    expect(scene).toBeNull();
+    expect(unavailable).toHaveBeenCalledWith('webgl-unavailable');
   });
 
   it('restarts a watchdog-stopped surface after the context is restored', async () => {

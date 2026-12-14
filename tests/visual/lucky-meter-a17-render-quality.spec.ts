@@ -70,6 +70,10 @@ test.describe('Galaxy A17 5G render quality', () => {
       await expect(page.getByTestId('lucky-meter-fallback')).toHaveCount(0, {
         timeout: 30_000,
       });
+      // A successful 3D hand-off must not carry a fallback diagnosis. If a
+      // timing bound ever fires here, the reason will name the path instead of
+      // leaving the simplified instrument unexplained.
+      await expect(ring).not.toHaveAttribute('data-meter-renderer-reason');
 
       // The arrival finishes here, so the stage is no longer mid-transform and
       // the width comparison below is a settled measurement rather than a frame

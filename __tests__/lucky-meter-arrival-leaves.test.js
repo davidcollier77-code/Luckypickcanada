@@ -14,6 +14,31 @@ import {
 
 const still = () => 0.5;
 
+/** A deterministic, well-spread source for composition metrics. */
+function seeded(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+function overlapCount(leaves, width, height) {
+  let count = 0;
+  for (let index = 0; index < leaves.length; index += 1) {
+    const left = leaves[index];
+    const hit = leaves.some((right, other) => {
+      if (other === index) return false;
+      return (
+        Math.abs(left.x - right.x) < (left.size + right.size) / (2 * width) &&
+        Math.abs(left.y - right.y) < (left.size + right.size) / (2 * height)
+      );
+    });
+    if (hit) count += 1;
+  }
+  return count;
+}
+
 /** A leaf with every authored field, so the sampler is exercised in full. */
 const leaf = {
   x: 0.5,
@@ -35,7 +60,7 @@ const leaf = {
 
 describe('arrival leaves composition', () => {
   it('piles substantial leaves in the foreground around the base of the meter', () => {
-    const leaves = createArrivalLeaves(still, 34, { width: 1440, height: 900 });
+    const leaves = createArrivalLeaves(seeded(42), 34, { width: 1440, height: 900 });
 
     expect(leaves).toHaveLength(34);
     for (const item of leaves) {
@@ -45,7 +70,9 @@ describe('arrival leaves composition', () => {
       expect(item.x).toBeGreaterThanOrEqual(0.03);
       expect(item.x).toBeLessThanOrEqual(0.97);
       expect(item.size).toBeGreaterThanOrEqual(24);
-      expect(item.size).toBeLessThanOrEqual(56);
+      // The base sizes are 24–56 px, with a viewport-aware lift up to 1.35×
+      // on a wide desktop so the same leaf count still overlaps.
+      expect(item.size).toBeLessThanOrEqual(56 * 1.35 + 1e-9);
       expect(item.colour.albedo).toHaveLength(3);
       expect(item.id).toMatch(/^arrival-leaf-/);
     }
@@ -56,10 +83,27 @@ describe('arrival leaves composition', () => {
     expect(Math.max(...depths)).toBeGreaterThan(0.9);
     // Back to front, so the near leaves always paint over the far ones.
     expect(depths).toEqual([...depths].sort((left, right) => left - right));
-    // Most of the composition is the central mound around the meter.
-    expect(leaves.filter((item) => item.x > 0.2 && item.x < 0.8).length).toBeGreaterThan(
-      leaves.length / 2,
+    // The composition is one central mound: the crown is narrow, the base is
+    // wider, almost everything is inside the central band, and the leaves
+    // overlap instead of reading as isolated stickers.
+    expect(leaves.filter((item) => item.x > 0.2 && item.x < 0.8)).toHaveLength(
+      leaves.length,
     );
+    expect(leaves.filter((item) => item.x > 0.3 && item.x < 0.7).length).toBeGreaterThanOrEqual(
+      Math.ceil(leaves.length * 0.6),
+    );
+    const spread = (subset) => {
+      const xs = subset.map((item) => item.x);
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    // Compare the crown layer with the front layer. A broader depth filter
+    // would mix the middle layers into the crown and hide the actual taper.
+    const back = leaves.filter((item) => item.depth < 0.62);
+    const front = leaves.filter((item) => item.depth > 0.9);
+    expect(back.length).toBeGreaterThan(0);
+    expect(front.length).toBeGreaterThan(0);
+    expect(spread(front)).toBeGreaterThan(spread(back));
+    expect(overlapCount(leaves, 1440, 900) / leaves.length).toBeGreaterThanOrEqual(0.6);
   });
 
   it('places every leaf in its settled pose: nothing falls into place', () => {
@@ -96,10 +140,10 @@ describe('arrival leaves composition', () => {
     );
     for (const item of mobile) {
       // The phone headline and Start span the width, so the leaves stay below.
-      expect(item.y).toBeGreaterThanOrEqual(0.72);
-      expect(item.y).toBeLessThanOrEqual(0.975);
-      expect(item.x).toBeGreaterThanOrEqual(0.03);
-      expect(item.x).toBeLessThanOrEqual(0.97);
+      expect(item.y).toBeGreaterThanOrEqual(0.7);
+      expect(item.y).toBeLessThanOrEqual(0.9);
+      expect(item.x).toBeGreaterThanOrEqual(0.24);
+      expect(item.x).toBeLessThanOrEqual(0.76);
     }
   });
 
@@ -182,13 +226,31 @@ describe('arrival leaves motion', () => {
     expect(early.alpha).toBe(1);
   });
 
-  it('carries the left half of the pile the other way so the gust opens out', () => {
+  it('carries the whole pile in one primary direction', () => {
+    const leaves = createArrivalLeaves(seeded(7), 34, { width: 1440, height: 900 });
     const start = ARRIVAL_TIMING.restMs + 1000;
-    const right = sampleArrivalLeaf({ ...leaf, driftSign: 1 }, start, { gust: 0, cross: 0 });
-    const left = sampleArrivalLeaf({ ...leaf, driftSign: -1 }, start, { gust: 0, cross: 0 });
 
-    expect(right.x).toBeGreaterThan(left.x);
-    expect(left.x).toBeLessThan(leaf.x);
+    for (const item of leaves) {
+      const moved = sampleArrivalLeaf(item, start, { gust: 0, cross: 0 });
+      // One gust crosses left to right. No leaf is sent back against it.
+      expect(moved.x).toBeGreaterThan(item.x);
+    }
+  });
+
+  it('sends a visible lift front across the mound', () => {
+    const leaves = createArrivalLeaves(seeded(11), 34, { width: 1440, height: 900 });
+    const average = (subset) =>
+      subset.reduce((sum, item) => sum + item.liftDelay, 0) / Math.max(1, subset.length);
+    const left = leaves.filter((item) => item.x < 0.4);
+    const right = leaves.filter((item) => item.x > 0.6);
+
+    expect(left.length).toBeGreaterThan(0);
+    expect(right.length).toBeGreaterThan(0);
+    expect(average(left)).toBeLessThan(average(right));
+    for (const item of leaves) {
+      expect(item.liftDelay).toBeGreaterThanOrEqual(0);
+      expect(item.liftDelay).toBeLessThanOrEqual(ARRIVAL_TIMING.liftSpreadMs);
+    }
   });
 
   it('fades out gradually instead of disappearing', () => {

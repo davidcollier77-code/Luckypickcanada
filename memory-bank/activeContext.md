@@ -1,4 +1,66 @@
-# Active Context — Arrival after the entry layer (Spec 297)
+# Active Context — Lucky Meter instrument and arrival restoration (Spec 298)
+
+**Updated:** 2026-12-14
+
+**Branch:** `freebuff/53fef8a6b80af1a57e01d1d3`
+
+**Spec Kit feature:** `specs/298-lucky-meter-instrument-arrival/`
+
+## Current task
+
+Restore the complete 3D Lucky Meter and the calm maple-leaf arrival on phones,
+tablets and desktop. The five-second destination lock and the scene’s
+first-frame watchdog could force the CSS fallback before the 3D scene presented;
+the arrival also started while the entry layer still covered it. The leaf pile
+was too scattered.
+
+## Implemented
+
+- `getLuckyMeterEntryCapMs(plan)` is the one 12 s / 20 s outer bound. The entry
+transition imports it, and `DailyResonance` uses it for the direct-visit start
+bound.
+- `DailyResonance` no longer locks a fallback during `preparing`. An active
+  entry that leaves `preparing` without a ready stage locks the complete CSS
+  fallback as `entry-exit`; a direct visit’s start bound is cancelled by
+  `onSurfaceReady` and locks as `start-bound` only if no surface appears.
+- `createLuckyMeterScene` reports `onSurfaceReady` after a usable Three surface,
+  disarms the startup watchdog in `noteProducedFrame`, and passes one reason to
+  `onUnavailable`. The two-rAF presentation confirmation, frame-error handling
+  and context-loss recovery remain.
+- `LuckyMeterStage` exposes `data-meter-renderer-reason` only on a final
+  fallback, with the seven documented values. A successful `three` render has
+  no reason.
+- The arrival starts only at entry phase `idle`. The 34 leaves form a compact
+  mound with a uniformly filled base and low flanks; the gust has one primary
+  direction and an x-based lift front. The leaf canvas, palette, artwork,
+  reduced-motion path, audio and `STORYBOARD_TIMING` are unchanged.
+
+## Verified
+
+- `tsc --noEmit` passes. Focused Vitest: 7 files / 130 tests pass; the final
+  leaf and canvas suites pass 25/25.
+- Production-build Playwright: A17-class 360 × 780 DPR 3 pass; tablet
+  768 × 1024 and desktop 1440 × 900 first arrival pass; mobile 390 and 412
+  entry-hold pass; homepage press, prepared entry and direct visit pass;
+  360 × 780 complete scene pass; Daily Resonance 2/2 + 4/4 pass; resume
+  fallback/reduced-motion 3/3 and stored-state 7/7 pass; responsive
+  composition 4/4 pass; complete entry 2 pass / 2 project-gated skips.
+- Clean production build: 434,974,754 bytes = 414.82 MiB for `.next + public`,
+  strictly below 495 MiB.
+- Visual captures at 390 × 844, 768 × 1024 and 1440 × 900 show the complete 3D
+  instrument and the resting 34-leaf layer. The combined live 3D+leaf first
+  frame could not be screenshotted on this software host because the screenshot
+  blocks for ~8–9 s while the 2.8 s hold expires; the DOM and canvas pixels
+  confirm both layers at `data-arrival="true"`.
+
+## Limitations
+
+- No physical Galaxy A17 5G / SM-A176W, Samsung Internet, thermal, frame-time or
+  audible review. Browser emulation is not physical-device proof.
+- CI remains authoritative for the full visual suite and OpenNext/Wrangler.
+- `./freebuff-verify.sh --pre-submit` passes (Spec Kit task gate, 435 Python QA-checker tests, staged/unstaged whitespace).
+
+## Previous task — Arrival after the entry layer (Spec 297)
 
 **Updated:** 2026-12-14
 

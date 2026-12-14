@@ -11,6 +11,30 @@
 - **Payments and email:** Stripe Checkout and Resend.
 - **Public-form protection:** Cloudflare Turnstile plus application validation, sanitization and rate limits.
 
+## Lucky Meter readiness lifecycle and fallback reasons (Spec 298)
+
+- `app/lib/lucky-meter/entry-transition.js` exports `getLuckyMeterEntryCapMs(plan)`
+  as the one 12 s / 20 s outer bound. The entry transition and the direct-visit
+  start bound both use it; no second duration exists.
+- `DailyResonance` tracks `stageSurfaceReady` and `entryWasActiveRef`. It never
+  locks a fallback while the entry phase is `preparing`. Once an active entry
+  leaves `preparing` and the stage is not ready, it locks the complete CSS
+  fallback as `entry-exit`. A direct visit gets one start bound, cancelled by
+  `onSurfaceReady`; after that the scene’s watchdog owns the first frame.
+- `createLuckyMeterScene` calls `onSurfaceReady` after a usable Three surface
+  exists, before construction. `noteProducedFrame` disarms the startup
+  watchdog; the two-rAF presentation confirmation still gates `onReady`.
+  Frame errors, context loss and the zero-frame watchdog keep their handlers.
+- `data-meter-renderer-reason` is present only on a final fallback and uses one
+  of `webgl-unavailable`, `surface-unavailable`, `frame-watchdog`,
+  `frame-error`, `context-lost`, `start-bound`, `entry-exit`. A successful
+  `three` render has no reason attribute.
+- The arrival clock starts only when the entry phase is `idle`. The 34-leaf
+  composition is a compact mound: triangular crown/back/middle bands, a
+  uniformly filled base, two low flanks overlapping the base, and a 1.0–1.35×
+  tablet/desktop size lift. The gust uses one positive drift direction and an
+  x-based lift front. `STORYBOARD_TIMING` remains the only timing source.
+
 ## Lucky Meter arrival gate (Spec 297)
 
 - `components/DailyResonance.tsx` reads the entry phase from

@@ -60,20 +60,27 @@ export const ARRIVAL_TIMELINE = Object.freeze({
 
 /**
  * The mound, back to front. Bands are viewport fractions; sizes are CSS pixels
- * before the viewport scale is applied. Every band sits below the copy column,
- * so a leaf never covers a headline or the Start control.
+ * before the viewport scale is applied. The crown is narrow, each layer in
+ * front is wider and larger, and the two flanks sit close enough to the pile to
+ * read as part of it. Every band sits below the copy column, so a leaf never
+ * covers a headline or the Start control.
  */
 const PILE_LAYERS = Object.freeze([
-  { x: [0.34, 0.66], y: [0.682, 0.73], size: [24, 32], depth: [0.5, 0.66], weight: 7 },
-  { x: [0.27, 0.73], y: [0.716, 0.784], size: [30, 40], depth: [0.62, 0.8], weight: 9 },
-  { x: [0.2, 0.8], y: [0.764, 0.85], size: [36, 48], depth: [0.76, 0.92], weight: 9 },
-  { x: [0.14, 0.86], y: [0.822, 0.93], size: [42, 56], depth: [0.88, 1], weight: 7 },
+  { x: [0.45, 0.55], y: [0.675, 0.705], size: [24, 32], depth: [0.5, 0.66], weight: 6 },
+  { x: [0.42, 0.58], y: [0.705, 0.74], size: [30, 40], depth: [0.62, 0.8], weight: 9 },
+  { x: [0.39, 0.61], y: [0.74, 0.785], size: [36, 48], depth: [0.76, 0.92], weight: 9 },
+  // The base fills its full width instead of clustering at the centre; that
+  // is what joins the side leaves into one mound.
+  { x: [0.34, 0.66], y: [0.785, 0.845], size: [42, 56], depth: [0.88, 1], weight: 8, centred: false },
 ]);
 
-/** Loose leaves either side of the mound, still clear of the copy column. */
+/**
+ * One leaf at each side of the mound. These sit low and overlap the base band;
+ * a high, detached leaf reads as edge confetti rather than part of the pile.
+ */
 const FLANK_BANDS = Object.freeze([
-  { x: [0.035, 0.12], y: [0.555, 0.78], size: [24, 40], depth: [0.55, 0.9], weight: 2 },
-  { x: [0.88, 0.965], y: [0.555, 0.78], size: [24, 40], depth: [0.55, 0.9], weight: 2 },
+  { x: [0.33, 0.39], y: [0.76, 0.82], size: [30, 40], depth: [0.55, 0.9], weight: 1 },
+  { x: [0.61, 0.67], y: [0.76, 0.82], size: [30, 40], depth: [0.55, 0.9], weight: 1 },
 ]);
 
 /** Narrow viewports keep a tighter, lower mound and smaller leaves. */
@@ -90,6 +97,16 @@ function clamp(value, min, max) {
 
 function randomBetween(random, min, max) {
   return min + clamp(random(), 0, 0.999999) * (max - min);
+}
+
+/**
+ * A triangular sample: the middle of a band is more likely than its edges, so
+ * the crown reads as a dense mound instead of a uniform rectangle of leaves.
+ */
+function centredBetween(random, min, max) {
+  const first = clamp(random(), 0, 0.999999);
+  const second = clamp(random(), 0, 0.999999);
+  return min + ((first + second) / 2) * (max - min);
 }
 
 /**
@@ -137,34 +154,53 @@ export function createArrivalLeaves(
 
   for (let index = 0; index < total; index += 1) {
     const band = ALL_BANDS[bandForIndex(index, total)];
-    const sizeScale = mobile ? MOBILE_SCALE : 1;
+    // Phones keep the compact pile. A tablet/desktop viewport gets a small
+    // size lift so the same 34 leaves still overlap into a mound instead of
+    // thinning into separate marks across the wider scene.
+    const sizeScale = mobile
+      ? MOBILE_SCALE
+      : Math.min(1.35, Math.max(1, width / 1000));
     // Clamped to the safe frame, so a flank band never drifts off-screen.
     const xRange = [Math.max(0.03, band.x[0]), Math.min(0.97, band.x[1])];
-    // A phone keeps the mound below the Start control.
+    // A phone keeps the mound below the copy but still lets the crown sit
+    // against the meter base; the old 0.72 floor flattened the back layer.
     const yRange = mobile
-      ? [Math.max(0.72, band.y[0]), Math.min(0.975, band.y[1])]
+      ? [Math.max(0.7, band.y[0]), Math.min(0.9, band.y[1])]
       : band.y;
+    const x =
+      band.centred === false
+        ? randomBetween(random, xRange[0], xRange[1])
+        : centredBetween(random, xRange[0], xRange[1]);
+    const y = randomBetween(random, yRange[0], yRange[1]);
+    // The gust crosses from the left edge of the mound to the right. The
+    // delay follows the leaf's x position, with only a small per-leaf jitter,
+    // so a visible front sweeps the pile instead of every leaf leaving at once.
+    const front = clamp((x - 0.24) / 0.52, 0, 1);
+    const liftDelay = clamp(
+      front * ARRIVAL_TIMING.liftSpreadMs * 0.72 +
+        randomBetween(random, 0, ARRIVAL_TIMING.liftSpreadMs * 0.28),
+      0,
+      ARRIVAL_TIMING.liftSpreadMs,
+    );
 
     leaves.push({
       id: `arrival-leaf-${index}`,
-      x: randomBetween(random, xRange[0], xRange[1]),
-      y: randomBetween(random, yRange[0], yRange[1]),
+      x,
+      y,
       // Small enough to read as a real leaf at rest, never as a banner.
       size: randomBetween(random, band.size[0], band.size[1]) * sizeScale,
       rotation: randomBetween(random, -0.85, 0.85),
       tilt: randomBetween(random, 0.58, 0.94),
       colour: pickLeafColour(random),
       depth: randomBetween(random, band.depth[0], band.depth[1]),
-      // The breeze reaches each leaf inside the storyboard's spread, so the
-      // gust crosses the pile instead of taking it all at once.
-      liftDelay: randomBetween(random, 0, ARRIVAL_TIMING.liftSpreadMs),
+      liftDelay,
       // Bounded by the authored crossing: a leaf may leave early or late inside
       // the gust, but never after it. Storyboard timing stays the authority.
       flightMs: ARRIVAL_TIMING.flightMs * randomBetween(random, 0.88, 1),
       driftX: randomBetween(random, 0.16, 0.34),
-      // Half the pile is carried right and half left, so the gust opens out
-      // from the centre instead of sliding everything one way.
-      driftSign: index % 2 === 0 ? 1 : -1,
+      // One primary direction. A small per-leaf spread gives depth; it never
+      // splits the pile into two outward-moving halves.
+      driftBias: randomBetween(random, 0.85, 1.15),
       rise: randomBetween(random, 0.16, 0.32) * (mobile ? 1.15 : 1),
       spin: (random() > 0.5 ? 1 : -1) * randomBetween(random, 1.1, 2.6),
       flutterSpeed: randomBetween(random, 4.4, 8.2),
@@ -268,12 +304,19 @@ export function sampleArrivalLeaf(leaf, elapsedMs, wind = null) {
   const lift = Math.sin((progress * Math.PI) / 2);
   const gust = clamp(Number.isFinite(wind?.gust) ? wind.gust : 0, -1, 1);
   const cross = clamp(Number.isFinite(wind?.cross) ? wind.cross : 0, -1, 1);
-  const driftSign = Number.isFinite(leaf?.driftSign) && leaf.driftSign < 0 ? -1 : 1;
+  // `driftBias` is the current composition field. Keep reading the old
+  // `driftSign` so a stored or preview leaf from before this change still has a
+  // finite, primary direction instead of becoming NaN.
+  const driftBias = Number.isFinite(leaf?.driftBias)
+    ? leaf.driftBias
+    : Number.isFinite(leaf?.driftSign)
+      ? leaf.driftSign
+      : 1;
   const flutter = Math.sin((age / 1000) * (leaf?.flutterSpeed ?? 6) + (leaf?.flutterPhase ?? 0));
 
   const x =
     baseX +
-    (leaf?.driftX ?? 0.2) * driftSign * travel +
+    (leaf?.driftX ?? 0.2) * driftBias * travel +
     cross * 0.012 * travel +
     sway * 0.003;
   const y =

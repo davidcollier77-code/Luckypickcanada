@@ -28,7 +28,15 @@ const entryControl = vi.hoisted(() => ({
   },
 }));
 
-const stageControl = vi.hoisted(() => ({ arrival: null, readyCalls: 0 }));
+const stageControl = vi.hoisted(() => ({
+  arrival: null,
+  readyCalls: 0,
+  autoReady: true,
+  forceFallback: null,
+  fallbackReason: null,
+  reportReady: null,
+  reportSurface: null,
+}));
 const leavesControl = vi.hoisted(() => ({ active: null, readyCalls: 0 }));
 
 const countdown = vi.hoisted(() => ({
@@ -45,6 +53,7 @@ const countdown = vi.hoisted(() => ({
 vi.mock('../app/lib/lucky-meter/entry-transition', () => ({
   beginLuckyMeterEntry: vi.fn(),
   endLuckyMeterEntry: vi.fn(),
+  getLuckyMeterEntryCapMs: () => 12_000,
   markLuckyMeterEntryRevealing: vi.fn(),
   reportLuckyMeterEntryRoute: vi.fn(),
   getLuckyMeterEntryState: () => ({
@@ -71,17 +80,31 @@ vi.mock('../app/lib/lucky-meter/entry-transition', () => ({
 vi.mock('../components/LuckyMeterStage', async () => {
   const ReactModule = await import('react');
   return {
-    default: ({ arrival, onReady, children }) => {
+    default: ({
+      arrival,
+      onReady,
+      onSurfaceReady,
+      forceFallback,
+      fallbackReason,
+      children,
+    }) => {
       stageControl.arrival = arrival;
+      stageControl.forceFallback = forceFallback;
+      stageControl.fallbackReason = fallbackReason;
+      stageControl.reportReady = onReady;
+      stageControl.reportSurface = onSurfaceReady;
       ReactModule.useEffect(() => {
         stageControl.readyCalls += 1;
-        onReady?.();
+        if (stageControl.autoReady) onReady?.();
       }, []);
       return ReactModule.createElement(
         'div',
         {
           'data-testid': 'lucky-meter-ring',
           'data-arrival': String(arrival),
+          'data-force-fallback': String(forceFallback),
+          'data-fallback-reason': fallbackReason ?? undefined,
+          'data-meter-renderer-reason': forceFallback ? fallbackReason ?? undefined : undefined,
         },
         children,
       );
@@ -150,6 +173,11 @@ beforeEach(() => {
   entryControl.listeners.clear();
   stageControl.arrival = null;
   stageControl.readyCalls = 0;
+  stageControl.autoReady = true;
+  stageControl.forceFallback = null;
+  stageControl.fallbackReason = null;
+  stageControl.reportReady = null;
+  stageControl.reportSurface = null;
   leavesControl.active = null;
   leavesControl.readyCalls = 0;
   window.matchMedia = vi.fn((query) => ({
@@ -199,27 +227,102 @@ describe('arrival presentation under the entry transition', () => {
     );
   });
 
-  it('starts the introduction when the entry transition begins to leave', () => {
+  it('starts the introduction only when the entry layer is removed', () => {
     entryControl.phase = 'preparing';
     renderRoute();
     expect(leavesControl.active).toBe(false);
 
+    // The fade has started, but the layer is still in the page. A long task can
+    // hold it opaque, so the leaf clock must not run yet.
     act(() => entryControl.setPhase('revealing'));
+    expect(entryControl.phase).toBe('revealing');
+    expect(leavesControl.active).toBe(false);
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-arrival',
+      'false',
+    );
 
+    act(() => entryControl.setPhase('idle'));
     expect(leavesControl.active).toBe(true);
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
       'data-arrival',
       'true',
     );
-    // The layer has not ended yet: only its fade has started. The introduction
-    // is now visible under the 340 ms fade instead of having already finished.
-    expect(entryControl.phase).toBe('revealing');
 
     // The existing bounded fallback still owns the Start gate.
     advance(ARRIVAL_TOTAL_MS + 500);
     expect(screen.getByTestId('lucky-meter-start')).toHaveAttribute(
       'data-ready',
       'true',
+    );
+  });
+
+  it('does not lock the fallback at five seconds while the entry is preparing', () => {
+    entryControl.phase = 'preparing';
+    stageControl.autoReady = false;
+    renderRoute();
+
+    advance(5000);
+
+    // The old fixed five-second lock produced the simplified CSS meter here.
+    // Covered preparation now belongs to the entry's own bound.
+    expect(stageControl.forceFallback).toBe(false);
+    expect(leavesControl.active).toBe(false);
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-arrival',
+      'false',
+    );
+  });
+
+  it('locks the complete CSS meter as entry-exit when the cover leaves first', () => {
+    entryControl.phase = 'preparing';
+    stageControl.autoReady = false;
+    renderRoute();
+    advance(5000);
+    expect(stageControl.forceFallback).toBe(false);
+
+    act(() => entryControl.setPhase('revealing'));
+
+    // The cover is leaving and the 3D stage never became ready. The complete
+    // CSS composition is final; the layer removal still gates the arrival.
+    expect(stageControl.forceFallback).toBe(true);
+    expect(stageControl.fallbackReason).toBe('entry-exit');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-meter-renderer-reason',
+      'entry-exit',
+    );
+    expect(leavesControl.active).toBe(false);
+
+    act(() => entryControl.setPhase('idle'));
+    expect(leavesControl.active).toBe(true);
+  });
+
+  it('cancels the direct-visit start bound when the surface exists', () => {
+    entryControl.phase = 'idle';
+    stageControl.autoReady = false;
+    renderRoute();
+    expect(stageControl.forceFallback).toBe(false);
+
+    act(() => stageControl.reportSurface());
+    advance(25_000);
+
+    // The drawing surface exists. The scene's own watchdog owns the remaining
+    // wait, so the destination must not force the CSS meter.
+    expect(stageControl.forceFallback).toBe(false);
+  });
+
+  it('locks a direct visit as start-bound when no surface appears', () => {
+    entryControl.phase = 'idle';
+    stageControl.autoReady = false;
+    renderRoute();
+
+    advance(25_000);
+
+    expect(stageControl.forceFallback).toBe(true);
+    expect(stageControl.fallbackReason).toBe('start-bound');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-meter-renderer-reason',
+      'start-bound',
     );
   });
 
@@ -236,16 +339,19 @@ describe('arrival presentation under the entry transition', () => {
     );
   });
 
-  it('does not revive the introduction after the entry has ended', () => {
+  it('starts the clock once and does not restart it on a later phase read', () => {
     entryControl.phase = 'preparing';
     renderRoute();
     act(() => entryControl.setPhase('revealing'));
+    expect(leavesControl.active).toBe(false);
+
+    act(() => entryControl.setPhase('idle'));
     const elapsed = Math.floor(ARRIVAL_TOTAL_MS / 2);
     advance(elapsed);
     act(() => entryControl.setPhase('idle'));
 
-    // Ending the entry leaves the already-started clock in charge. The gate
-    // stays open, and nothing restarts or rewinds the authored timeline.
+    // The entry is already gone. A repeated read must leave the running clock
+    // in charge and must not rewind the authored timeline.
     expect(leavesControl.active).toBe(true);
     advance(ARRIVAL_TOTAL_MS - elapsed - 1);
     expect(screen.getByTestId('lucky-meter-start')).toHaveAttribute(

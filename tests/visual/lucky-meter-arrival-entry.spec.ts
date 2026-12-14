@@ -554,6 +554,225 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     await expect(page.locator('footer')).toBeVisible();
     await expect(page.locator('footer')).toBeInViewport();
   });
+
+  test('does not consume the leaf hold while the entry layer is still present', async ({
+    page,
+  }) => {
+    test.slow();
+
+    await page.addInitScript(() => {
+      const trace = {
+        entrySeen: false,
+        removedAt: null as number | null,
+        arrivalAt: null as number | null,
+        firstLiftAt: null as number | null,
+        startAt: null as number | null,
+        liftWhileCovered: false,
+        phases: [] as Array<{ phase: string; at: number; entry: boolean }>,
+      };
+      (window as Window & { __arrivalGate?: typeof trace }).__arrivalGate = trace;
+      let lastPhase: string | null = null;
+      const scan = () => {
+        const now = performance.now();
+        const entry = document.querySelector(
+          '[data-testid="lucky-meter-entry-transition"]',
+        );
+        if (entry) trace.entrySeen = true;
+        else if (trace.entrySeen && trace.removedAt === null) trace.removedAt = now;
+
+        const stage = document.querySelector('[data-testid="lucky-meter-ring"]');
+        if (
+          stage?.getAttribute('data-arrival') === 'true' &&
+          trace.arrivalAt === null
+        ) {
+          trace.arrivalAt = now;
+        }
+
+        const leaves = document.querySelector(
+          '[data-testid="lucky-meter-arrival-leaves"]',
+        );
+        const phase = leaves?.getAttribute('data-phase') ?? null;
+        if (phase && phase !== lastPhase) {
+          lastPhase = phase;
+          trace.phases.push({ phase, at: now, entry: Boolean(entry) });
+          if (phase === 'lifting') {
+            if (trace.firstLiftAt === null) trace.firstLiftAt = now;
+            if (entry) trace.liftWhileCovered = true;
+          }
+        }
+
+        const start = document.querySelector('[data-testid="lucky-meter-start"]');
+        if (
+          start?.getAttribute('data-ready') === 'true' &&
+          trace.startAt === null
+        ) {
+          trace.startAt = now;
+        }
+      };
+      new MutationObserver(scan).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['data-entry-state', 'data-arrival', 'data-phase', 'data-ready'],
+      });
+      setInterval(scan, 50);
+    });
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const cta = page
+      .locator('#lucky-meter')
+      .getByRole('link', { name: /Check Luck Generator/i })
+      .first();
+    await expect(cta).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          cta.evaluate((element) =>
+            Object.keys(element).some((key) => key.startsWith('__reactProps')),
+          ),
+        { timeout: 30_000 },
+      )
+      .toBe(true);
+    await cta.click();
+    await waitForStart(page);
+
+    const trace = await page.evaluate(
+      () =>
+        (window as Window & {
+          __arrivalGate?: {
+            entrySeen: boolean;
+            removedAt: number | null;
+            arrivalAt: number | null;
+            firstLiftAt: number | null;
+            startAt: number | null;
+            liftWhileCovered: boolean;
+            phases: Array<{ phase: string; at: number; entry: boolean }>;
+          };
+        }).__arrivalGate,
+    );
+
+    expect(trace?.entrySeen).toBe(true);
+    expect(trace?.removedAt).toBeGreaterThan(0);
+    expect(trace?.arrivalAt).toBeGreaterThan(0);
+    // The destination may commit its arrival in the same mutation batch as the
+    // layer removal; allow the sampling interval, not a different timeline.
+    expect(trace?.arrivalAt).toBeGreaterThanOrEqual((trace?.removedAt ?? 0) - 150);
+    // `arrivalAt` is the first DOM sample that sees the arriving stage, and the
+    // entry removal can delay that sample. The authored beats are 2.8 s and
+    // 6.3 s; this 100 ms allowance is for that observation, not for a shorter
+    // hold. The lift-while-covered and phase assertions below still guard the
+    // actual ordering.
+    const SAMPLE_TOLERANCE_MS = 100;
+    expect(trace?.firstLiftAt).toBeGreaterThanOrEqual(
+      (trace?.arrivalAt ?? 0) + 2500 - SAMPLE_TOLERANCE_MS,
+    );
+    expect(trace?.startAt).toBeGreaterThanOrEqual(
+      (trace?.arrivalAt ?? 0) + 6000 - SAMPLE_TOLERANCE_MS,
+    );
+    expect(trace?.liftWhileCovered).toBe(false);
+    // No recorded lift may belong to a frame where the entry layer was present.
+    expect(trace?.phases.find((entry) => entry.phase === 'lifting' && entry.entry)).toBeUndefined();
+  });
+
+  test('opens the complete instrument and resting pile at tablet and desktop', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop',
+      'This check sets its own tablet and desktop viewports.',
+    );
+    test.setTimeout(180_000);
+
+    // A software-rendered host can hold the main thread through the whole hold.
+    // Record the first arrival frame when it is committed, not when the test
+    // finally gets a turn; otherwise the query can find the cleared canvas and
+    // mistake a real arrival for a missing one.
+    await page.addInitScript(() => {
+      const trace = { frame: null as null | Record<string, unknown> };
+      (window as Window & { __firstArrivalFrame?: typeof trace }).__firstArrivalFrame =
+        trace;
+      const capture = () => {
+        if (trace.frame) return;
+        const stage = document.querySelector('[data-testid="lucky-meter-ring"]');
+        if (stage?.getAttribute('data-arrival') !== 'true') return;
+        const leaves = document.querySelector(
+          '[data-testid="lucky-meter-arrival-leaves"]',
+        );
+        const fallback = document.querySelector('[data-testid="lucky-meter-fallback"]');
+        const host = document.querySelector('[data-testid="lucky-vessel-canvas-host"]');
+        const box = stage.getBoundingClientRect();
+        trace.frame = {
+          renderer: stage.getAttribute('data-meter-renderer') ?? '',
+          reason: stage.getAttribute('data-meter-renderer-reason') ?? null,
+          phase: leaves?.getAttribute('data-phase') ?? null,
+          leafCount: leaves?.getAttribute('data-leaf-count') ?? null,
+          leavesVisible: leaves ? getComputedStyle(leaves).visibility : null,
+          complete:
+            stage.getAttribute('data-meter-renderer') === 'three'
+              ? Boolean(host?.classList.contains('is-ready'))
+              : Boolean(fallback),
+          box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+        };
+      };
+      new MutationObserver(capture).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['data-arrival', 'data-meter-renderer', 'data-phase'],
+      });
+      setInterval(capture, 50);
+    });
+
+    for (const viewport of [
+      { width: 768, height: 1024 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('.lucky-meter-experience')).toHaveAttribute(
+        'data-arrival-ready',
+        'true',
+        { timeout: 90_000 },
+      );
+
+      const frame = await page.evaluate(
+        () =>
+          (window as Window & {
+            __firstArrivalFrame?: {
+              frame: null | {
+                renderer: string;
+                reason: string | null;
+                phase: string | null;
+                leafCount: string | null;
+                leavesVisible: string | null;
+                complete: boolean;
+                box: { left: number; top: number; right: number; bottom: number };
+                scrollWidth: number;
+                innerWidth: number;
+                innerHeight: number;
+              };
+            };
+          }).__firstArrivalFrame?.frame ?? null,
+      );
+      if (!frame) throw new Error('The first arrival frame was not captured.');
+
+      expect(frame.renderer).toBe('three');
+      expect(frame.reason).toBeNull();
+      expect(frame.phase).toBe('resting');
+      expect(frame.leafCount).toBe('34');
+      expect(frame.leavesVisible).toBe('visible');
+      expect(frame.complete).toBe(true);
+      expect(frame.box).not.toBeNull();
+      expect(frame.box!.left).toBeGreaterThanOrEqual(0);
+      expect(frame.box!.top).toBeGreaterThanOrEqual(0);
+      expect(frame.box!.right).toBeLessThanOrEqual(frame.innerWidth);
+      expect(frame.box!.bottom).toBeLessThanOrEqual(frame.innerHeight);
+      expect(frame.scrollWidth).toBe(viewport.width);
+    }
+  });
 });
 
 /**

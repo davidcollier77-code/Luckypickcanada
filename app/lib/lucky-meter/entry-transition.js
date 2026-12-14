@@ -13,6 +13,26 @@
 
 import { prepareExperience } from '../resource-readiness.js';
 
+/**
+ * The one bounded preparation window. The entry transition uses it while the
+ * cover is opaque, and the destination uses the same value for a direct visit
+ * that has not produced a renderer surface yet. It is not a first-frame bound:
+ * the scene's own watchdog owns that hand-off once its surface exists.
+ */
+export const LUCKY_METER_ENTRY_CAP_MS = 12_000;
+export const LUCKY_METER_ENTRY_CAP_SLOW_MS = 20_000;
+
+/**
+ * @param {{ saveData?: boolean, networkClass?: string }|null} [plan]
+ * @returns {number} Milliseconds.
+ */
+export function getLuckyMeterEntryCapMs(plan) {
+  if (plan?.saveData || plan?.networkClass === 'slow') {
+    return LUCKY_METER_ENTRY_CAP_SLOW_MS;
+  }
+  return LUCKY_METER_ENTRY_CAP_MS;
+}
+
 const listeners = new Set();
 
 let state = {

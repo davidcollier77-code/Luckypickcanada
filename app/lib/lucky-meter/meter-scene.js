@@ -1517,8 +1517,9 @@ function measureRenderSurface(canvas) {
  *   reducedMotion?: boolean,
  *   audioTuning?: { level?: number, bass?: number, highs?: number, transient?: number } | null,
  *   artwork?: Promise<{ bitmap?: ImageBitmap, image?: HTMLImageElement, orientation?: string }|null> | null,
+ *   onSurfaceReady?: () => void,
  *   onReady?: () => void,
- *   onUnavailable?: () => void,
+ *   onUnavailable?: (reason?: string) => void,
  *   onContextLost?: () => void,
  *   onContextRestored?: () => void,
  * }} options
@@ -1543,6 +1544,7 @@ export async function createLuckyMeterScene({
   // decodes the artwork itself when this resolves; the TextureLoader path below
   // is the fallback.
   artwork = null,
+  onSurfaceReady,
   onReady,
   onUnavailable,
   onContextLost,
@@ -1552,7 +1554,7 @@ export async function createLuckyMeterScene({
   // A test environment without a WebGL constructor never reaches the runtime;
   // the CSS fallback is the correct result there and no context is requested.
   if (typeof WebGLRenderingContext === 'undefined') {
-    onUnavailable?.();
+    onUnavailable?.('webgl-unavailable');
     return null;
   }
 
@@ -1636,18 +1638,23 @@ export async function createLuckyMeterScene({
       failed = true;
       watchdogStopped = false;
       console.warn('Lucky Meter scene frame failed; using the CSS meter.', error);
-      onUnavailable?.();
+      onUnavailable?.('frame-error');
     },
   });
 
   if (!surface || surface.kind !== 'three' || !surface.stage) {
     surface?.dispose?.();
-    onUnavailable?.();
+    onUnavailable?.('surface-unavailable');
     return null;
   }
 
   startSurface = () => surface.start();
   stopSurface = () => surface.stop();
+
+  // The drawing surface exists. This is progress, not readiness: the scene
+  // still has to build and paint its first frame, and the scene's watchdog owns
+  // that wait. The destination uses this signal to cancel its start bound.
+  onSurfaceReady?.();
 
   const { stage } = surface;
   const THREE = stage.three;
@@ -4432,7 +4439,16 @@ export async function createLuckyMeterScene({
    * been presented; only then may the stage hand over.
    */
   function noteProducedFrame() {
-    if (announced || failed || readyFrame || readyHandoffFrame) return;
+    if (announced || failed) return;
+    // A produced frame is the progress the watchdog waits for. Disarm it now;
+    // the watchdog must not fire while the two-frame presentation hand-off is
+    // waiting. This is the startup watchdog only; frame errors and context
+    // loss keep their own handlers.
+    if (readyWatchdog) {
+      window.clearTimeout(readyWatchdog);
+      readyWatchdog = 0;
+    }
+    if (readyFrame || readyHandoffFrame) return;
     readyFrame = window.requestAnimationFrame(() => {
       readyFrame = 0;
       if (announced || failed) return;
@@ -4444,7 +4460,9 @@ export async function createLuckyMeterScene({
   }
 
   function armReadyWatchdog() {
-    if (announced || failed || readyWatchdog) return;
+    // A frame that arrived before the watchdog was armed has already proved the
+    // surface can draw. Do not arm a timer that would undo that progress.
+    if (announced || failed || readyWatchdog || readyFrame || readyHandoffFrame) return;
     readyWatchdog = window.setTimeout(() => {
       readyWatchdog = 0;
       if (announced || failed) return;
@@ -4453,7 +4471,7 @@ export async function createLuckyMeterScene({
       failed = true;
       watchdogStopped = true;
       stopSurface();
-      onUnavailable?.();
+      onUnavailable?.('frame-watchdog');
     }, READY_WATCHDOG_MS);
   }
 

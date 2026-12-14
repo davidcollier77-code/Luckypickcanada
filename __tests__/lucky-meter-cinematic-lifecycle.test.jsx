@@ -258,10 +258,10 @@ describe('Lucky Meter cinematic lifecycle', () => {
     );
 
     // The complete scene must be ready before the introduction clock starts.
-    // jsdom has no WebGL, so the bounded fallback locks the complete CSS meter
-    // at 5 s; the authored 2.8 s hold + 2.8 s breeze + 0.7 s quiet beat then
-    // runs from that reveal.
-    advance(5000);
+    // jsdom has no WebGL/creative surface, so the destination's bounded wait
+    // locks the complete CSS meter (12 s, or 20 s on a slow plan); the authored
+    // 2.8 s hold + 2.8 s breeze + 0.7 s quiet beat then runs from that reveal.
+    advance(20_100);
     advance(6600);
     expect(start).toHaveAttribute('data-ready', 'true');
     expect(screen.getByRole('button', { name: /Start My Lucky Meter/i })).toHaveAttribute(

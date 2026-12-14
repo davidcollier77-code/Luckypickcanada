@@ -255,13 +255,65 @@ describe('Lucky Meter stage surface', () => {
     mountScene();
     const onReady = vi.fn();
     const view = render(
-      <LuckyMeterStage {...stageProps({ onReady, forceFallback: true })} />,
+      <LuckyMeterStage
+        {...stageProps({ onReady, forceFallback: true, fallbackReason: 'start-bound' })}
+      />,
     );
 
     await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
     expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass('is-ready');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-meter-renderer-reason',
+      'start-bound',
+    );
     view.unmount();
+  });
+
+  it('forwards the drawing-surface signal without announcing readiness', async () => {
+    const { callbacks } = mountScene();
+    const onSurfaceReady = vi.fn();
+    render(<LuckyMeterStage {...stageProps({ onSurfaceReady })} />);
+    await waitFor(() => expect(callbacks.onSurfaceReady).toBeTypeOf('function'));
+
+    act(() => callbacks.onSurfaceReady());
+
+    expect(onSurfaceReady).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-meter-renderer',
+      'pending',
+    );
+  });
+
+  it('reports the scene fallback reason and clears it after a restore', async () => {
+    const { callbacks } = mountScene();
+    render(<LuckyMeterStage {...stageProps()} />);
+    await waitFor(() => expect(callbacks.onReady).toBeTypeOf('function'));
+    act(() => callbacks.onReady());
+
+    act(() => callbacks.onContextLost());
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-meter-renderer-reason',
+      'context-lost',
+    );
+
+    act(() => callbacks.onContextRestored());
+    expect(screen.getByTestId('lucky-meter-ring')).not.toHaveAttribute(
+      'data-meter-renderer-reason',
+    );
+  });
+
+  it('reports the scene’s unavailable reason', async () => {
+    const { callbacks } = mountScene();
+    render(<LuckyMeterStage {...stageProps()} />);
+    await waitFor(() => expect(callbacks.onUnavailable).toBeTypeOf('function'));
+
+    act(() => callbacks.onUnavailable('webgl-unavailable'));
+
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-meter-renderer-reason',
+      'webgl-unavailable',
+    );
   });
 
   it('returns to the fallback while the context is lost and recovers after restore', async () => {

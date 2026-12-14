@@ -2,6 +2,13 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-14 — Complete Lucky Meter instrument and arrival (Spec 298)
+
+- The destination’s fixed five-second fallback lock is gone. `DailyResonance` waits through `preparing`, locks the complete CSS fallback as `entry-exit` only when an active cover leaves without a ready stage, and gives a direct visit one shared 12 s / 20 s start bound that `onSurfaceReady` cancels. The scene’s first produced frame now disarms its three-second startup watchdog; the two-rAF presentation confirmation, frame-error handling and context-loss recovery remain.
+- The arrival starts only when the entry phase is `idle`, so the first visible frame is the complete instrument plus the resting leaves. The 34 leaves form a compact mound with a uniformly filled base and low overlapping flanks; the breeze has one primary direction and an x-based lift front. The leaf artwork, palette, Canvas 2D layer, reduced motion, audio and `STORYBOARD_TIMING` are unchanged.
+- `data-meter-renderer-reason` identifies a final fallback with one of `webgl-unavailable`, `surface-unavailable`, `frame-watchdog`, `frame-error`, `context-lost`, `start-bound` or `entry-exit`; a successful `three` render carries no reason.
+- Verified locally: TypeScript, 130 focused Vitest tests, the A17-class 360 × 780 DPR 3 profile, 390/412 mobile entry holds, tablet 768 × 1024 and desktop 1440 × 900 first arrivals, the homepage/direct entry paths, Daily Resonance and resume suites, responsive composition and the complete-entry flow. Clean production build: 414.82 MiB, strictly below 495 MiB. No physical A17, thermal, frame-time or audible review is available; CI still owns the full visual suite and OpenNext.
+
 ## 2026-12-14 — Arrival waits for the entry layer (Spec 297)
 
 - PR #2167's honest reveal made the destination ready long before its opaque entry layer left. On the slow phone profile the introduction finished 3.9 s before the layer even started to fade: reveal 9.8 s, breeze 10.6 s, leaves gone 13.1 s, Start 13.8 s, exit 17.0 s (`exit=timeout`).

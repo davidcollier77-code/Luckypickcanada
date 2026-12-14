@@ -128,11 +128,16 @@ function formatNumber(value) {
  *   (the development-only Workbench passes this; a visitor page passes nothing).
  * @param {boolean} [props.arrival] Play the introduction's light bloom (a visitor
  *   page passes this only while the arrival is running).
+ * @param {() => void} [props.onSurfaceReady] Report that the drawing surface
+ *   exists, before construction and the first frame. This is progress, not
+ *   readiness.
  * @param {() => void} [props.onReady] Report that the complete meter is visible:
  *   the 3D canvas is fully opaque, the CSS fallback is the final renderer, or
  *   the parent has locked the bounded fallback.
  * @param {boolean} [props.forceFallback] Keep the complete CSS fallback even if
  *   the 3D scene becomes ready later (the parent's bounded wait expired).
+ * @param {string|null} [props.fallbackReason] The documented reason for the
+ *   parent's forced fallback. It is exposed only while that fallback is final.
  * @param {boolean} [props.sparkWriting] Wake the settled meter for the Spark's writing
  *   window (a visitor page passes the Spark's writing state).
  * @param {{ current: { active: boolean, penX: number, progress: number } }|null}
@@ -168,8 +173,10 @@ export default function LuckyMeterStage({
   audioTuning = null,
   auditioning = false,
   arrival = false,
+  onSurfaceReady = null,
   onReady = null,
   forceFallback = false,
+  fallbackReason = null,
   sparkWriting = false,
   sparkWritingProbe = null,
   children,
@@ -179,6 +186,7 @@ export default function LuckyMeterStage({
   const stageRef = useRef(null);
   const sceneRef = useRef(null);
   const [renderMode, setRenderMode] = useState('pending');
+  const [failureReason, setFailureReason] = useState(null);
   const [fallbackRetired, setFallbackRetired] = useState(false);
   const [wheelTop, setWheelTop] = useState(34.2);
   const readyNotifiedRef = useRef(false);
@@ -201,6 +209,14 @@ export default function LuckyMeterStage({
       ? number
       : null;
   const showFallback = forceFallback || renderMode !== 'three' || !fallbackRetired;
+  // Only the final fallback carries a reason. A pending canvas or a visible
+  // three surface has nothing to explain.
+  const rendererReason =
+    forceFallback || renderMode === 'fallback'
+      ? forceFallback
+        ? fallbackReason
+        : failureReason ?? 'surface-unavailable'
+      : null;
 
   const latestStateRef = useRef({});
   latestStateRef.current = {
@@ -287,6 +303,9 @@ export default function LuckyMeterStage({
         // A stable ref the scene reads once per frame; it never re-creates the
         // surface when the pen moves.
         writingProbe: sparkWritingProbe,
+        onSurfaceReady: () => {
+          if (!cancelled) onSurfaceReady?.();
+        },
         // Resolve the preference at creation time: the scene loads the artwork
         // once, before the parent's media-query state has necessarily landed.
         reducedMotion:
@@ -297,14 +316,20 @@ export default function LuckyMeterStage({
         onReady: () => {
           if (!cancelled) setRenderMode('three');
         },
-        onUnavailable: () => {
-          if (!cancelled) setRenderMode('fallback');
+        onUnavailable: (reason) => {
+          if (cancelled) return;
+          setFailureReason(reason ?? 'surface-unavailable');
+          setRenderMode('fallback');
         },
         onContextLost: () => {
-          if (!cancelled) setRenderMode('fallback');
+          if (cancelled) return;
+          setFailureReason('context-lost');
+          setRenderMode('fallback');
         },
         onContextRestored: () => {
-          if (!cancelled && scene) setRenderMode('three');
+          if (cancelled || !scene) return;
+          setFailureReason(null);
+          setRenderMode('three');
         },
       })
         .then((created) => {
@@ -315,6 +340,7 @@ export default function LuckyMeterStage({
           scene = created;
           sceneRef.current = created;
           if (!created) {
+            setFailureReason((current) => current ?? 'surface-unavailable');
             setRenderMode('fallback');
             return;
           }
@@ -323,7 +349,9 @@ export default function LuckyMeterStage({
           created.setState({ ...latestStateRef.current, instant: true });
         })
         .catch(() => {
-          if (!cancelled) setRenderMode('fallback');
+          if (cancelled) return;
+          setFailureReason((current) => current ?? 'surface-unavailable');
+          setRenderMode('fallback');
         });
     };
 
@@ -540,6 +568,7 @@ export default function LuckyMeterStage({
       data-phase={phase}
       data-medallion={forceFallback ? 'fallback' : renderMode}
       data-meter-renderer={forceFallback ? 'fallback' : renderMode}
+      data-meter-renderer-reason={rendererReason ?? undefined}
       data-wheel-angle={hasWheelAngle ? rotation.toFixed(2) : undefined}
       data-colour-id={selected?.id ?? undefined}
       data-colour-settled={colourSettled ? 'true' : 'false'}

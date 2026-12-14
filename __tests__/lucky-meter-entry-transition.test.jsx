@@ -207,4 +207,15 @@ describe('Lucky Meter entry transition', () => {
     expect(entry.getLuckyMeterEntryState().phase).toBe('idle');
     expect(entry.getLuckyMeterEntryState().exitReason).toBe('timeout');
   });
+
+  it('shares one bounded preparation window with the destination', async () => {
+    const { entry } = await load();
+
+    expect(entry.LUCKY_METER_ENTRY_CAP_MS).toBe(12_000);
+    expect(entry.LUCKY_METER_ENTRY_CAP_SLOW_MS).toBe(20_000);
+    expect(entry.getLuckyMeterEntryCapMs({})).toBe(12_000);
+    expect(entry.getLuckyMeterEntryCapMs({ networkClass: 'fast' })).toBe(12_000);
+    expect(entry.getLuckyMeterEntryCapMs({ saveData: true })).toBe(20_000);
+    expect(entry.getLuckyMeterEntryCapMs({ networkClass: 'slow' })).toBe(20_000);
+  });
 });
