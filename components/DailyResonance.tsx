@@ -99,7 +99,11 @@ import {
   releaseLuckyMeterAudio,
 } from '../app/lib/lucky-meter/audio';
 import { useExperienceScrollLock } from '../app/lib/lucky-meter/use-experience-scroll-lock';
-import { reportLuckyMeterEntryRoute } from '../app/lib/lucky-meter/entry-transition';
+import {
+  getLuckyMeterEntryState,
+  reportLuckyMeterEntryRoute,
+  subscribeLuckyMeterEntry,
+} from '../app/lib/lucky-meter/entry-transition';
 
 interface ColourRecord {
   id: string;
@@ -224,6 +228,17 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   const [arrivalReady, setArrivalReady] = useState(isCompact);
   const [stageFallbackLocked, setStageFallbackLocked] = useState(false);
   const [arrivalReadyMs, setArrivalReadyMs] = useState<number | null>(null);
+  // The entry transition is opaque until the Resource-Readiness Hub settles.
+  // The destination can reveal its stage and leaves long before that, so the
+  // arrival presentation must wait for the layer to start leaving. Otherwise a
+  // slow phone plays the settled pile, the breeze and the Start gate behind an
+  // opaque screen, and the visitor only sees their aftermath.
+  const [entryPhase, setEntryPhase] = useState(() => getLuckyMeterEntryState().phase);
+  const entryCovering = !isCompact && entryPhase === 'preparing';
+  // The introduction is visible only when its gate is open and no entry layer
+  // still covers the page. A direct visit has no entry, so this is true as soon
+  // as the stage and leaves are ready, exactly as before.
+  const arrivalVisible = isCompact || (arrivalReady && !entryCovering);
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
   const [announcement, setAnnouncement] = useState('');
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -236,6 +251,24 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // celebration is active. The compact widget never locks, and the finished
   // dock unlocks the closing note and footer.
   useExperienceScrollLock(!isCompact && !dockReady);
+
+  // The entry transition publishes one phase and owns the fade. The route only
+  // subscribes, so it can start the arrival when the layer begins to leave. It
+  // never prepares, waits or renders a second loader.
+  useEffect(() => {
+    const unsubscribe = subscribeLuckyMeterEntry((next) => {
+      setEntryPhase((current) => (current === next.phase ? current : next.phase));
+    });
+    // The effect runs after the first render. If the entry advanced between the
+    // state seed and this subscription, the listener missed that change, so
+    // re-read after subscribing: the snapshot holds any earlier change and the
+    // listener covers every later one.
+    setEntryPhase((current) => {
+      const phase = getLuckyMeterEntryState().phase;
+      return current === phase ? current : phase;
+    });
+    return unsubscribe;
+  }, []);
 
   // One interface progression for the whole meter. The phase is derived from the
   // storyboard-driven stage state below; the sequence adds no clock and drives
@@ -322,15 +355,16 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
 
   // A static fallback: if the arrival canvas cannot run at all, Start still
   // appears after the same total beat instead of being hidden forever. The
-  // clock starts only after the complete scene is revealed, so a slow readiness
-  // wait can never shorten the authored introduction.
+  // clock starts only after the complete scene is visible, so neither a slow
+  // readiness wait nor a covering entry transition can shorten the authored
+  // introduction.
   useEffect(() => {
-    if (result || leavesCleared || !arrivalReady) return undefined;
+    if (result || leavesCleared || !arrivalVisible) return undefined;
     const timer = window.setTimeout(() => {
       if (isMountedRef.current) setLeavesCleared(true);
     }, ARRIVAL_TOTAL_MS);
     return () => window.clearTimeout(timer);
-  }, [arrivalReady, result, leavesCleared]);
+  }, [arrivalVisible, result, leavesCleared]);
 
   useEffect(
     () => () => {
@@ -1789,7 +1823,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
           one breeze carries it away and Start appears after a quiet beat. */}
       {!result && !leavesCleared && (
         <LuckyMeterArrivalLeaves
-          active={isCompact || arrivalReady}
+          active={arrivalVisible}
           onReady={handleLeavesReady}
           onCleared={handleArrivalCleared}
           // Reduced motion draws a still scene, so there is no breeze to hear.
@@ -1890,7 +1924,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             // not re-add the arrival class and fade the already-visible meter.
             // The bloom starts only once the readiness gate has revealed the
             // complete scene, not while the stage is still hidden.
-            arrival={!result && !leavesCleared && (isCompact || arrivalReady)}
+            arrival={!result && !leavesCleared && arrivalVisible}
             onReady={handleStageReady}
             forceFallback={!isCompact && stageFallbackLocked}
             sparkWriting={sparkWriting}

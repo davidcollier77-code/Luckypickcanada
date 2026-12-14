@@ -11,6 +11,22 @@
 - **Payments and email:** Stripe Checkout and Resend.
 - **Public-form protection:** Cloudflare Turnstile plus application validation, sanitization and rate limits.
 
+## Lucky Meter arrival gate (Spec 297)
+
+- `components/DailyResonance.tsx` reads the entry phase from
+  `app/lib/lucky-meter/entry-transition.js` (initial `getLuckyMeterEntryState`,
+  then `subscribeLuckyMeterEntry`) and derives
+  `entryCovering = !isCompact && phase === 'preparing'`.
+- `arrivalVisible = isCompact || (arrivalReady && !entryCovering)` is the only
+  switch for the leaves' `active`, the ring's `arrival` prop and the
+  `ARRIVAL_TOTAL_MS` Start fallback. The entry layer, the readiness
+  classification and the 340 ms fade stay authoritative for when the page is
+  complete; the destination only avoids playing the introduction underneath
+  them.
+- Keep the route's `reportLuckyMeterEntryRoute` / `setArrivalReady` /
+  `data-arrival-pending` path intact. Do not use the route reveal to end the
+  entry: that would weaken the readiness gate.
+
 ## Lucky Meter gold CTA sheen (Spec 292)
 
 - The shared `.gold-3d-btn:not(.gold-btn-glow)::after` sheen still animates `background-position`
