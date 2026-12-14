@@ -73,7 +73,9 @@ export const RENDER_GATES = Object.freeze({
 
 // A 3D scene pays for its own drawing buffer, not the whole page viewport. These
 // gates apply only to a caller that supplies a measured `renderSurface`; every
-// other caller keeps the viewport gates above unchanged.
+// other caller keeps the viewport gates above unchanged. The pixel budget is a
+// DENSITY control: it decides how many pixels one canvas may allocate, never
+// which visual profile the device receives. Capability owns the profile.
 export const SURFACE_GATES = Object.freeze({
   /** Native-density pixels one bounded 3D canvas may ask for. */
   cinematic3dPixels: 2_200_000,
@@ -473,11 +475,12 @@ export function resolveSurfacePixelRatio({
 /**
  * Resolves the cinematic render quality from real device and viewport facts.
  *
- * The result is deliberately conservative about the expensive near/far layered
- * pass, but it never assumes a class of device is weak: a high-DPI phone with
- * many cores can still resolve to `high`, while a large 4K surface on modest
- * hardware resolves lower because its backing store, not its form factor, is
- * the cost.
+ * The result separates two questions that must not be conflated. Hardware
+ * capability chooses the visual profile; a measured render surface chooses the
+ * pixel ratio. A large, capable device therefore keeps the complete lighting,
+ * material and effect treatment at a fitted density instead of losing visual
+ * detail because its canvas is bigger. Only genuine hardware limits (the
+ * constrained floor) remove detail, and only a smaller buffer removes pixels.
  *
  * @param {{
  *   profileTier?: 'standard'|'constrained',
@@ -523,41 +526,40 @@ export function resolveRenderQuality({
 
   const surface = normalizeRenderSurface(renderSurface);
   if (surface) {
-    // The surface path measures the drawing buffer the renderer will allocate.
-    // A 331 x 436 CSS canvas at 3x is 1.30 MP: smaller than the phone's own
-    // screen and far below the viewport gate it used to be judged by.
+    // Two separate decisions live on this path. Hardware capability owns the
+    // visual profile; the measured canvas owns the pixel ratio. Keeping them
+    // apart is what stops a large canvas from silently removing lights,
+    // materials or effects: the buffer is bounded by the density ladder, and
+    // the same intended design survives on every device class. A 331 x 436 CSS
+    // canvas at 3x is 1.30 MP, smaller than the phone's own screen and far
+    // below the viewport gate it used to be judged by.
     const fittedPixelRatio = resolveSurfacePixelRatio({
       width: surface.width,
       height: surface.height,
       devicePixelRatio: ratio,
     });
-    const nativeSurfacePixels =
-      surface.width *
-      surface.height *
-      Math.min(ratio, SURFACE_GATES.maxPixelRatio) ** 2;
     const plentifulCores =
       typeof hardwareConcurrency !== 'number' || hardwareConcurrency >= 6;
     // The memory hint is deliberately not consulted here. The Device Memory API
     // reports a power of two, so a 4 GB and a 6 GB phone both report 4 and the
-    // old `>= 6` rule silently meant "8 GB only". The constrained floor above
-    // still protects genuinely low-memory devices, and this path can only ask
-    // for a drawing buffer that fits the surface budget.
-    if (
-      plentifulCores &&
-      nativeSurfacePixels <= SURFACE_GATES.cinematic3dPixels
-    ) {
-      // The high tier may spend the fitted native density up to the surface
-      // ceiling: the 2.2 MP budget already bounds the buffer, which is the
-      // point of measuring the canvas instead of the viewport.
+    // old `>= 6` rule silently meant "8 GB only". Only the constrained floor
+    // above can remove visual detail for memory, and it means 2 GB or less.
+    // Neither the coarse pointer nor the viewport gates apply to a measured
+    // canvas.
+    if (plentifulCores) {
+      // A capable device keeps the complete profile. A canvas too large for its
+      // native density spends a lower fitted step instead of losing two lights,
+      // the coated well, shadows or shader detail. The 2.2 MP budget bounds the
+      // buffer, so density is the only thing that steps down.
       return Object.freeze({
         ...RENDER_QUALITY_PROFILES.high,
         maxPixelRatio: fittedPixelRatio,
       });
     }
-    // A scene that does not earn the high tier keeps the balanced profile's
-    // existing 1.6x density cap even when its bounded canvas could fit more.
-    // Without it a four-thread DPR-3 phone would receive roughly 3.5x the
-    // balanced profile's pixels with no governor to shed them.
+    // A four- or five-thread device keeps the balanced profile's existing 1.6x
+    // density cap even when its bounded canvas could fit more. Without it a
+    // four-thread DPR-3 phone would receive roughly 3.5x the balanced profile's
+    // pixels with no governor to shed them.
     return Object.freeze({
       ...RENDER_QUALITY_PROFILES.balanced,
       maxPixelRatio: Math.min(

@@ -700,12 +700,12 @@ describe('surface-aware render quality', () => {
     });
   });
 
-  it('steps a large surface down instead of allocating its native buffer', async () => {
+  it('keeps the full profile and steps only density down on a large surface', async () => {
     const graphics = await loadModule();
 
-    // 544 x 716 at 3x is 3.51 MP: over the surface budget, so the tier and the
-    // density step down together rather than asking a tablet for a 4K buffer.
-    // The balanced profile's own 1.6x cap still applies.
+    // 544 x 716 at 3x is 3.51 MP: over the surface budget. The eight-thread
+    // device keeps the complete high profile and the ladder fits 2x (1.56 MP).
+    // Only the drawing buffer steps down; no light, material or effect is lost.
     expect(
       graphics.resolveRenderQuality({
         ...a17,
@@ -713,7 +713,51 @@ describe('surface-aware render quality', () => {
         deviceMemory: 8,
         renderSurface: { width: 544, height: 716 },
       }),
-    ).toMatchObject({ tier: 'balanced', maxPixelRatio: 1.6 });
+    ).toMatchObject({
+      tier: 'high',
+      maxPixelRatio: 2,
+      particleScale: 1.2,
+      foreground: true,
+      haze: true,
+      sparkBudget: 900,
+    });
+  });
+
+  it('applies the policy by surface and capability, not by device class', async () => {
+    const graphics = await loadModule();
+    const cases = [
+      // A 4 GB phone and a 4 GB tablet differ only in their drawing buffer.
+      { label: 'phone', surface: { width: 331, height: 436 }, expected: { tier: 'high', maxPixelRatio: 3 } },
+      { label: 'phone leaf layer', surface: { width: 360, height: 780 }, expected: { tier: 'high', maxPixelRatio: 2.5 } },
+      { label: 'tablet at 3x', surface: { width: 544, height: 716 }, expected: { tier: 'high', maxPixelRatio: 2 } },
+      { label: 'tablet at 2x', surface: { width: 600, height: 700 }, expected: { tier: 'high', maxPixelRatio: 2 } },
+      { label: 'desktop at 2x', surface: { width: 700, height: 800 }, expected: { tier: 'high', maxPixelRatio: 1.6 } },
+      { label: 'large desktop at 2x', surface: { width: 1000, height: 1000 }, expected: { tier: 'high', maxPixelRatio: 1.25 } },
+    ];
+
+    for (const profile of cases) {
+      expect(
+        graphics.resolveRenderQuality({
+          deviceMemory: 4,
+          hardwareConcurrency: 8,
+          viewportWidth: 360,
+          viewportHeight: 780,
+          pixelRatio: 3,
+          coarsePointer: true,
+          renderSurface: profile.surface,
+        }),
+        profile.label,
+      ).toMatchObject(profile.expected);
+    }
+
+    // A privacy-hardened browser reports no threads; that absence never
+    // restricts a measured surface.
+    expect(
+      graphics.resolveRenderQuality({
+        pixelRatio: 2,
+        renderSurface: { width: 600, height: 700 },
+      }),
+    ).toMatchObject({ tier: 'high', maxPixelRatio: 2 });
   });
 
   it('keeps the balanced density safeguard when the core gate fails', async () => {
@@ -801,8 +845,8 @@ describe('surface-aware render quality', () => {
       renderSurface,
     });
 
-    expect(budget.render.tier).toBe('balanced');
-    expect(budget.render.maxPixelRatio).toBe(1.6);
+    expect(budget.render.tier).toBe('high');
+    expect(budget.render.maxPixelRatio).toBe(2);
     expect(budget.limitedBy).toEqual(['canvas-surface']);
     expect(budget.gates.canvasSurface).toEqual({
       limit: 2_200_000,
@@ -877,6 +921,7 @@ describe('renderer source guards', () => {
   const revealSource = readSource('app/lucky-card-reveal.js');
   const cardShareSource = readSource('app/lucky-card-share.js');
   const confettiSource = readSource('app/lib/mapleLeafConfetti.mjs');
+  const arrivalLeavesSource = readSource('components/LuckyMeterArrivalLeaves.jsx');
 
   it('never identifies a browser or forces a renderer', () => {
     for (const source of [sharedSource, engineSource, meterSource, meterStageSource, ornamentSource]) {
@@ -934,6 +979,19 @@ describe('renderer source guards', () => {
     expect(ornamentSource).not.toContain('attribute vec3 a_position');
     expect(ornamentSource).not.toContain('precision highp float');
     expect(ornamentSource).toContain('buildMapleLeafGeometry');
+  });
+
+  it('lets every asset layer resolve from its own measured canvas', () => {
+    // The instrument already measures its canvas. The full-screen arrival layer
+    // must do the same instead of inheriting the viewport gates, which painted
+    // the pile at 1.6x on the same phone whose instrument resolves 3x.
+    expect(meterSource).toContain(
+      'getRenderQuality({ renderSurface: measureRenderSurface(canvas) })',
+    );
+    expect(arrivalLeavesSource).toContain('getRenderQuality(');
+    expect(arrivalLeavesSource).toContain(
+      'renderSurface: { width: measuredWidth, height: measuredHeight }',
+    );
   });
 
   it('shares one light bus so effects illuminate the gold they sit beside', () => {

@@ -71,32 +71,36 @@ about to draw. Without it, every rule and result above is unchanged. Only the Lu
 passes one, because it owns a bounded instrument on a phone-sized screen; the cosmic stage, the
 Canvas 2D surfaces and the registry keep the viewport path.
 
-On the surface path:
+On the surface path, two decisions are kept separate (spec 299):
 
-- the constrained floor is evaluated exactly as before and wins (Save-Data, ≤2 GB, ≤2 cores, the
-  constrained profile);
-- high requires at least six hardware threads and a canvas that fits 2.2 MP at native density;
-- `maxPixelRatio` is the highest step of `PIXEL_RATIO_STEPS` (`1, 1.25, 1.6, 2, 2.5, 3`) that fits
-  that budget, never above the device ratio or 3. A scene that earns the high tier may spend that
-  fitted native density because the 2.2 MP budget already bounds the buffer; a scene that does not
-  keep the balanced profile's existing 1.6× cap even when its bounded canvas could fit more. Without
-  that cap a four-thread DPR-3 phone would receive roughly 3.5 times the balanced profile's pixels
-  with no governor to shed them;
+- **Capability selects the detail tier.** The constrained floor is evaluated first and wins
+  (Save-Data, ≤2 GB, ≤2 cores, the constrained profile). Otherwise `high` requires unknown or at
+  least six hardware threads; four or five threads keep `balanced`. A larger canvas never changes
+  the tier, so it never removes lights, materials or effects.
+- **The measured canvas selects density.** `maxPixelRatio` is the highest step of
+  `PIXEL_RATIO_STEPS` (`1, 1.25, 1.6, 2, 2.5, 3`) whose backing store fits the 2.2 MP budget,
+  never above the device ratio or 3. A `balanced` result keeps that profile's existing 1.6× cap
+  even when its bounded canvas could fit more, so a four-thread DPR-3 phone does not receive
+  roughly 3.5 times the balanced profile's pixels.
 - the `deviceMemory >= 6` rule is not used. The Device Memory API reports a power of two, so a 4 GB
-  and a 6 GB phone both report 4 and the rule silently meant “8 GB only”. The constrained floor and
-  the pixel budget are the safeguards on this path.
+  and a 6 GB phone both report 4 and the rule silently meant “8 GB only”. Only the ≤2 GB
+  constrained floor can reduce detail for memory, and neither the coarse pointer nor the viewport
+  gates apply to a measured canvas.
 
 The reviewed Galaxy A17 canvas is 331 × 436 CSS px: 1.30 MP at 3×, about half the 2.53 MP screen.
 Judged by the viewport it was capped at 1.6× (a 1.875× upscale) and dropped to the balanced tier,
-losing two of four lights, the well's clear coat and much of the geometry. It now resolves high at
-3×.
+losing two of four lights, the well's clear coat and much of the geometry. It resolves high at 3×.
+Spec 278 first made the instrument measure its canvas but still required the canvas to fit 2.2 MP
+at native density for the high tier. That made a large canvas on a capable tablet or desktop drop
+the whole visual profile for a buffer-size reason. Spec 299 removed that requirement: a 544 × 716
+canvas at 3× with eight threads now keeps `high` at 2×, and a 700 × 800 canvas at 2× keeps `high`
+at 1.6×, instead of `balanced` at 1.6×. The arrival leaf layer now passes its own measured canvas
+too, so the A17 pile is painted at 2.5× (1.755 MP, the budget fit) instead of the viewport's 1.6×.
 
 The runtime resolution governor and the MSAA change remain deferred until on-device frame-time
-measurements exist; this phase changes selection and density only, and a device that does not earn
-the high tier keeps that tier's existing density cap rather than trading its safeguard for a sharper
-buffer. A zero-sized canvas returns the
-caller to the viewport path, and the cap is fixed when the scene is created: a later resize
-re-measures the drawing buffer without re-resolving the tier.
+measurements exist; density is the lever this policy spends before any detail. A zero-sized canvas
+returns the caller to the viewport path, and the cap is fixed when the scene is created: a later
+resize re-measures the drawing buffer without re-resolving the tier.
 
 ### Seasonal liquid hue contract (specs 279–280)
 

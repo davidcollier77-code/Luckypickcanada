@@ -270,9 +270,20 @@ export default function LuckyMeterArrivalLeaves({
     }
 
     const reducedMotion = prefersReducedMotion();
+    // This layer's own canvas is the drawing surface. Judging it by the page
+    // viewport applied the legacy memory and coarse-pointer gates to a bounded
+    // full-screen buffer, so the pile was painted at 1.6x on the same phone
+    // whose instrument resolves 3x. A zero layout size (a hidden canvas, a
+    // server render or jsdom) keeps the unchanged viewport path.
+    const measuredWidth = Number(canvas.clientWidth);
+    const measuredHeight = Number(canvas.clientHeight);
     let quality = null;
     try {
-      quality = getRenderQuality();
+      quality = getRenderQuality(
+        measuredWidth > 0 && measuredHeight > 0
+          ? { renderSurface: { width: measuredWidth, height: measuredHeight } }
+          : {},
+      );
     } catch {
       quality = null;
     }

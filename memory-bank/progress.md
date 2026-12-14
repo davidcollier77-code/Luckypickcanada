@@ -262,6 +262,22 @@ This file records durable project milestones and decisions, not a chronological 
   thermal, first-composite or Samsung Internet evidence exists. No governor or MSAA change was made,
   and SwiftShader results were not treated as Mali-G68 performance.
 
+## 2026-12-14 — Detail follows capability, density follows the canvas (Spec 299)
+
+- The surface path had still used the 2.2 MP native-density fit as a requirement for the `high`
+  tier. A capable tablet or desktop with a larger canvas therefore lost the whole high profile —
+  two of four lights, shadows, the coated well and shader detail — for a buffer-size reason.
+  Capability now selects the tier (unknown or ≥6 threads → high, 4–5 → balanced, constrained floor
+  first) and the measured canvas selects only the fitted pixel ratio. A 544 × 716 canvas at 3× with
+  eight threads now keeps high at 2×; a 700 × 800 canvas at 2× keeps high at 1.6×.
+- The arrival leaf layer now passes its own measured canvas. On the A17 profile the pile is painted
+  at 2.5× (1.755 MP) instead of the legacy viewport path's 1.6×, matching the higher-density
+  instrument during the first visible frame.
+- The A17 instrument result is unchanged (high at 3×), the viewport path and its gates are
+  byte-identical, the four-thread 1.6× safeguard and the constrained floor remain, and no renderer,
+  preloader, clock, dependency or asset was added. The runtime governor and MSAA change stay
+  deferred pending physical-device measurements.
+
 ## 2026-12-07 — The Lucky Meter is judged by its own canvas (Spec 278)
 
 - A bounded 3D scene may now resolve its tier from its own measured canvas instead of the page

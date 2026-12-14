@@ -1,165 +1,83 @@
-# Active Context — Arrival after the entry layer (Spec 297)
+# Active Context — Capability-based render quality (Spec 299)
 
 **Updated:** 2026-12-14
 
-**Base:** main at 6beebf4. Task branch `fix/lucky-meter-arrival-under-entry`.
+**Base:** main at 1c12733. Task branch `spec-299-capability-based-render-quality`.
 
-**Spec Kit feature:** `specs/297-lucky-meter-arrival-under-entry/`
+**Spec Kit feature:** `specs/299-capability-based-render-quality/`
 
 ## Current task
 
-Make the Lucky Meter arrival presentation wait until the entry transition starts
-to leave. The destination reported its reveal from the stage and the leaves
-alone, so on a slow phone the whole introduction ran behind #2167's opaque
-layer. The visitor's first visible frame was the settled pile, an empty breeze
-and the Start gate.
+Deliver the complete premium Lucky Meter on phones, tablets and desktops without lowering the
+visual tier because of a device class. The Samsung Galaxy A17 is one compatibility target, not the
+quality policy. Use the existing readiness hub and preload sequence; do not reduce the instrument to
+fit a classification.
 
-**Measured baseline** (production build, 390 × 844, DPR 2, Save-Data 2G,
-120 KB/s, 250 ms): reveal 9.8 s, breeze 10.6 s, leaves gone 13.1 s, Start
-13.8 s, layer exit 17.0 s (`exit=timeout`, 6 of 8 settled).
+## Cause found
 
-## Implemented
+Spec 278 already made the meter measure its own canvas, so the A17 instrument resolves `high` at 3×.
+Two problems remained in the same class:
 
-- `components/DailyResonance.tsx` subscribes to `subscribeLuckyMeterEntry` and
-  seeds the phase from `getLuckyMeterEntryState`. `entryCovering` is
-  `!isCompact && phase === 'preparing'`; `arrivalVisible` is
-  `isCompact || (arrivalReady && !entryCovering)`.
-- `arrivalVisible` drives the leaves' `active`, the stage's `arrival` and the
-  `ARRIVAL_TOTAL_MS` Start fallback. The introduction starts from its first
-  frame when the layer begins its 340 ms fade.
-- Untouched: the layer, its appearance and fade, `entry-readiness.js`,
-  `entry-transition.js`, `reportLuckyMeterEntryRoute`, `setArrivalReady`,
-  `data-arrival-pending`, the CSS reveal rule and every authored beat.
-- Focused test `__tests__/lucky-meter-arrival-entry-cover.test.jsx` (4 tests):
-  hold while `preparing`, start at `revealing`, direct visit at `idle`, and no
-  revive when the entry ends.
+1. The surface path used the 2.2 MP native-density fit as a requirement for `high`. A capable
+   tablet or desktop with a larger canvas received the whole `balanced` profile, losing two of four
+   lights, shadows, the coated well and shader detail, for a buffer-size reason. Measured with eight
+   threads: 544 × 716 at 3× → `balanced` at 1.6×; 700 × 800 at 2× → `balanced` at 1.6×.
+2. `LuckyMeterArrivalLeaves` resolved from the page viewport with no measured surface. On the A17
+   profile the 4 GB memory hint and the coarse-pointer 3× gate selected `balanced`, so the leaf pile
+   was painted at 1.6× beside a 3× instrument during the first visible frame.
 
-## Previous task — Prepared Lucky Meter entry (Spec 296)
+No code branches on a device model, vendor or user-agent string, and the 4 GB memory report is not
+consulted on the surface path.
 
-Make the Lucky Meter entry seamless and premium. Preparation starts on the
-homepage Lucky Meter press, continues through the client navigation, and one
-full-screen transition covers the entry until the complete experience is
-prepared. The existing Resource-Readiness Hub stays the only preparation
-system; the meter, its artwork, timing, lighting, particles, audio and
-selection behaviour stay unchanged.
+## Policy
 
-**Owner extension:** the entry must prepare the whole reading, not only the
-arrival. Start, the reveal, the celebration and the finale must not trigger
-avoidable first-use loading, decoding, compilation or initialization. The
-complete-experience work is recorded below and in `spec.md`.
+- Capability selects the detail tier: the unchanged constrained floor first, then `high` for
+  unknown or ≥6 hardware threads, otherwise `balanced` (4–5 threads).
+- The measured canvas selects density: the highest `PIXEL_RATIO_STEPS` step that fits the 2.2 MP
+  budget, capped by the device ratio and 3×. A `balanced` result keeps its 1.6× cap.
+- Density steps down before any detail. Only the constrained floor (Save-Data, ≤2 GB, ≤2 cores)
+  removes visual detail.
+- The viewport path, including the 3 MP backing-store gate, the coarse-pointer gate and the
+  `deviceMemory ≥ 6` rule, is unchanged for callers that do not measure a canvas.
 
 ## Implemented
 
-- `components/LuckyMeterEntryTransition.jsx` + CSS module: one fixed, opaque
-  indigo/star-field layer with a restrained gold ring and one maple leaf from
-  `mapleClipPath()`, mounted once in `app/layout.js`. Wording is exactly
-  “Preparing your Lucky Meter…”. Progress is the settled share of the hub's
-  Lucky Meter resources; with no snapshot it is indeterminate. No percentage,
-  no minimum duration. The exit waits for two animation frames after the reveal,
-  then fades over 340 ms, with a 1.5 s wall-clock bound.
-- The ring is `aria-hidden`; a polite `role="status"` carries the wording. The
-  layer has no focusable element. On the page being left it is
-  `pointer-events: none`, because a layer inserted under the cursor at
-  pointerdown would swallow the pointerup and cancel the link. On
-  `/lucky-meter` it captures input.
-- `app/lib/lucky-meter/entry-transition.js` owns presentation state only:
-  `beginLuckyMeterEntry` starts `prepareExperience('lucky-meter', { priority:
-  'critical', trigger: 'entry:<trigger>' })` inside the press;
-  `reportLuckyMeterEntryRoute({ revealed: true })` records the destination's
-  reveal; `endLuckyMeterEntry` clears everything.
-- `app/lib/lucky-meter/entry-readiness.js` is pure. `ready` requires the hub
-  run to have ended (`ready` or `failed`) with no pending resource, plus the
-  route's reveal. `ready`, `skipped` and `failed` are settled.
-- `app/lib/resource-readiness.js` gains `subscribeToExperienceReadiness(id,
-  listener)`, fired on snapshot publication and on each resource state change.
-  It notifies only; it never prepares.
-- `app/lib/graphics/engine-chunks.js` gains `cosmic` and `skyWriting` loaders;
-  the `lucky-meter` descriptor lists `['three', 'cosmic', 'skyWriting']`, so
-  the hub derives the two chunk resources. Both are `background: false`.
-- `app/lib/lucky-meter/audio.js` gains `getLuckyMeterEntrySoundKeys` and
-  `prepareLuckyMeterEntryAudio`: the full fourteen cues on a capable
-  connection, the opening six plus `finaleBoom` on a constrained tier,
-  Save-Data, `prefetch: 'none'` or `audioPreload: 'intent'`. Cue sources,
-  volumes, rates, layers, fades, sequence and the Start activation are
-  unchanged.
-- The derived `lucky-meter-audio` resource declares its real widest-scope
-  weight (3,589,613 B). The manifest version moves 4 → 5.
-- `HomePage.beginLuckMeterArrival` starts the entry inside the existing
-  `flushSync`. `ResourceReadiness` starts the same entry for homepage links to
-  `/lucky-meter` from a delegated press and click. `DailyResonance` reports the
-  reveal once, for the full route only.
-- The transition's outer bound is 12 s, or 20 s under Save-Data. The route's
-  existing 5 s stage and 1.2 s leaf bounds remain authoritative.
+- `app/lib/graphics-capabilities.js`: the surface path selects the high profile from
+  `plentifulCores` alone and then sets `maxPixelRatio` to the fitted ladder step; the native-budget
+  requirement is removed from the tier gate. Comments and JSDoc state the split.
+- `components/LuckyMeterArrivalLeaves.jsx`: measures `canvas.clientWidth` / `clientHeight` and passes
+  them as `renderSurface`; a zero size keeps `getRenderQuality()` unchanged.
+- `__tests__/graphics-capabilities.test.js`: a policy matrix (phone, leaf layer, tablet at 3× and
+  2×, desktop, large desktop, unknown hints, four threads), the updated large-surface and
+  diagnostics expectations, and a source guard for both measured surfaces.
+- `docs/graphics-rendering-architecture.md`, `app/lib/graphics/README.md`, Memory Bank.
 
-## Measured baseline (unchanged build)
+## Preserved
 
-Recorded before any production edit, on a production build in software-rendered
-Chromium: press→reveal 954–1,305 ms at 390 × 844; `data-arrival-ready-ms`
-760–1,557 ms at 390 × 844, 360 × 780 DPR 3 and 1440 × 900; press→Start
-7,786–11,460 ms. A 7,121–8,177 ms long task starts about 10 ms after the reveal,
-which is why the exit waits for a painted frame. Audio reported `skipped` in
-that environment because `allowSpeculativeAudio()` is false under the recorded
-plan; that is an environment fact, not a failure. Build was 410.802 MiB.
+The Three.js instrument (gold housing, glass chambers, reflections, lighting, banner, spout, crystal
+bowl, colour display, number plaque, leaves, particles, cinematic effects), all four seasonal
+palettes and their twelve colours each, number selection and tier logic, animations, audio,
+persistence, accessibility, the CSS fallback, the readiness hub, the storyboard and the existing
+preload architecture. No renderer, preloader, animation clock, dependency or asset was added.
+PR #2169 and its declarations were not modified.
 
-## Verified
+## Verification
 
-- `pnpm exec tsc --noEmit` passes.
-- New focused tests pass: entry-readiness 5/5, entry-transition 6/6,
-  entry-audio 4/4, plus the manifest suite 10/10.
-- Full Vitest: 1,890 passed, 4 failed. All four failures reproduce on HEAD with
-  the production changes stashed (jsdom graphics profile reports `constrained`
-  and DPR 1.5 in this container, the frame-gate test expects 2 calls, and the
-  audio readiness test expects a prepared audio record). They are
-  environment-dependent and not caused by this change.
-- Focused Playwright on the production build: the press entry shows the
-  transition with the exact wording, covers the viewport, reaches the Start
-  gate, and the direct visit shows none. Both tests pass on desktop.
-- A diagnostic probe recorded the full sequence: overlay first seen while still
-  on `/`, hub states 0/7 → 2/7 → 5/7 → 6/7 → 7/7, `data-entry-ready-ms` 2,035,
-  `revealing` after the post-reveal long task, and the element removed after
-  the fade. No console errors.
-
-## Complete-experience extension
-
-- The hub's audio adapter now lets a **critical** run prepare its scoped set even
-  when `allowSpeculativeAudio()` is false. Background and hover runs keep the
-  deferral. The audio module's own scope still applies the device budget.
-- The constrained entry scope is the opening six cues plus **both** finale
-  layers (`finaleBoom` and `fireworkBurst`). The six event-family cues keep their
-  existing Start activation.
-- The descriptor warms four chunks: `three`, `celebrationStage` (the 1.9 KB
-  wrapper chunk), `skyWriting` and `sparkFont`.
-- The celebration shader warm-up was measured and removed. With and without it
-  the stage compiles the same three programs at Start: 12 shader calls and 3
-  links, about 1–2 ms each run on this host. A WebGL program belongs to the
-  context that created it, so a released 1x1 surface cannot hand its programs
-  to the stage. Entry creates no extra WebGL surface or context.
-- `warmSparkFont()` resolves the real generated Playfair family from
-  `--font-playfair` and loads `italic 600`. It is bounded and never rejects.
-- A chunk module may export `prepareForExperience()`; the module adapter awaits
-  it, so the hub reports ready only after the extra work.
-- The transition reports the labels a settled entry skipped, so the full-flow
-  test can require the Spark face to be ready instead of counting a skip as a
-  real warm-up.
-- Manifest version 7. The entry transition now counts eight resources.
-
-## Complete-experience measurement
-
-At 390 × 844, Start to the finished dock, production build:
-
-- Before: 14 audio files, 1 script chunk and 1 font file started after Start;
-  finale 42.4 s.
-- After, capable profile: **0** asset requests after Start; finale 44.0 s.
-- After, constrained profile (Save-Data, 2 GB, 2 cores): only the six
-  event-family cues started after Start; both finale layers and the font were
-  already prepared; finale 41.7 s.
+- Focused Vitest: `graphics-capabilities`, `lucky-meter-arrival-canvas`, `lucky-meter-arrival-leaves`
+  — 72/72 passed. Full Vitest: 158 files, 1,921/1,921 passed.
+- `pnpm exec tsc --noEmit` exit 0; `./freebuff-verify.sh --pre-submit` passed.
+- Production build 414.69 MiB (< 495 MiB).
+- Production browser path, retries 0: A17 phone meter 3.000× and leaf layer 2.500×; tablet meter
+  2.000× and leaves 1.600×; desktop meter 2.000× and leaves 1.250×; no fallback and no overflow.
+  The committed A17 visual spec passed in 50.5 s.
+- Exact commands and results are in `specs/299-capability-based-render-quality/evidence.md`.
 
 ## Limitations
 
-- The six-viewport and reduced-motion visual checks were not run; only desktop
-  was exercised. T029 and T030 stay open in `tasks.md`.
-- No physical phone, hardware GPU, thermal state or audible review is available.
-- The first-load JS/CSS delta for the shared overlay was not measured (T039).
-- CI remains authoritative for the full visual suite, the OpenNext build and the
-  495 MiB limit; the local build measured 410.802 MiB before the change and
-  the shipped output after it is measured in the PR record.
+- No physical SM-A176W, Samsung Internet, thermal, frame-time or audible review is available.
+  Browser emulation proves selection, density, layout and fallback behaviour, not device
+  performance.
+- The runtime resolution governor and the MSAA change remain deferred until physical measurements
+  exist; this policy changes selection and density only.
+- The 2.2 MP budget is one bounded-canvas ceiling, not a device class. A larger capable canvas keeps
+  its full profile at a lower fitted density.
