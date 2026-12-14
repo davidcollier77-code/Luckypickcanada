@@ -15,6 +15,7 @@ import {
 } from '../app/lib/lucky-meter/entry-transition';
 import { mapleClipPath } from '../app/lib/lucky-meter/maple-clip';
 import { prefersReducedMotion } from '../app/lib/graphics-capabilities';
+import { useAdaptivePlan } from '../app/lib/use-adaptive-plan';
 import styles from './LuckyMeterEntryTransition.module.css';
 
 /**
@@ -48,13 +49,14 @@ const ENTRY_CAP_SLOW_MS = 20_000;
 
 const LEAF_CLIP = mapleClipPath();
 
-function entryCapMs() {
-  if (typeof navigator !== 'undefined' && navigator.connection?.saveData) return ENTRY_CAP_SLOW_MS;
+function entryCapMs(plan) {
+  if (plan?.saveData || plan?.networkClass === 'slow') return ENTRY_CAP_SLOW_MS;
   return ENTRY_CAP_MS;
 }
 
 export default function LuckyMeterEntryTransition() {
   const pathname = usePathname();
+  const plan = useAdaptivePlan();
   const [entry, setEntry] = useState(getLuckyMeterEntryState);
   const [snapshot, setSnapshot] = useState(null);
   const [readyMs, setReadyMs] = useState(null);
@@ -63,6 +65,7 @@ export default function LuckyMeterEntryTransition() {
   const frameRef = useRef(0);
   const frameBoundRef = useRef(0);
   const startedAtRef = useRef(null);
+  const previousPathnameRef = useRef(pathname);
 
   const active = entry.phase !== 'idle';
 
@@ -82,9 +85,16 @@ export default function LuckyMeterEntryTransition() {
   }, [active, entry.startedAt]);
 
   // The transition belongs to the homepage press and its destination only. A
-  // navigation anywhere else ends it, so it can never sit over another page.
+  // Back navigation from the meter must end it, and a navigation anywhere else
+  // ends it too, so it can never sit over another page.
   useEffect(() => {
+    const previous = previousPathnameRef.current;
+    previousPathnameRef.current = pathname;
     if (!active) return;
+    if (pathname === '/' && previous !== '/') {
+      endLuckyMeterEntry('cancelled');
+      return;
+    }
     if (pathname === '/' || pathname === '/lucky-meter') return;
     endLuckyMeterEntry('route-change');
   }, [active, pathname]);
@@ -102,7 +112,7 @@ export default function LuckyMeterEntryTransition() {
         window.clearTimeout(frameBoundRef.current);
         frameBoundRef.current = 0;
       }
-      markLuckyMeterEntryRevealing();
+      markLuckyMeterEntryRevealing(reason);
       const reduced = prefersReducedMotion();
       exitTimerRef.current = window.setTimeout(
         () => endLuckyMeterEntry(reason),
@@ -148,9 +158,9 @@ export default function LuckyMeterEntryTransition() {
   // leaves the page's existing fallbacks in charge.
   useEffect(() => {
     if (!active) return undefined;
-    const timer = window.setTimeout(() => beginExit('timeout'), entryCapMs());
+    const timer = window.setTimeout(() => beginExit('timeout'), entryCapMs(plan));
     return () => window.clearTimeout(timer);
-  }, [active, beginExit]);
+  }, [active, beginExit, entry.generation, plan?.networkClass, plan?.saveData]);
 
   useEffect(
     () => () => {
@@ -185,6 +195,7 @@ export default function LuckyMeterEntryTransition() {
       data-entry-total={classification.total}
       data-entry-skipped={classification.skipped}
       data-entry-skipped-labels={skippedLabels.join(',') || undefined}
+      data-entry-failed={classification.failed}
       data-entry-determinate={determinate ? 'true' : 'false'}
       data-entry-experience-state={classification.experienceState ?? 'unknown'}
       data-entry-ready-ms={readyMs ?? undefined}

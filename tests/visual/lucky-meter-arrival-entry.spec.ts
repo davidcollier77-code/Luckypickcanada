@@ -574,6 +574,8 @@ test.describe('Lucky Meter prepared entry', () => {
         state: '',
         total: '0',
         settled: '0',
+        exitReason: '',
+        sawRevealing: false,
         text: '',
         width: 0,
         height: 0,
@@ -588,7 +590,14 @@ test.describe('Lucky Meter prepared entry', () => {
         trace.seen += 1;
         trace.state = element.getAttribute('data-entry-state') ?? '';
         trace.total = element.getAttribute('data-entry-total') ?? '0';
-        trace.settled = element.getAttribute('data-entry-settled') ?? '0';
+        trace.settled = Math.max(
+          Number(trace.settled) || 0,
+          Number(element.getAttribute('data-entry-settled')) || 0,
+        ).toString();
+        if (trace.state === 'revealing') {
+          trace.sawRevealing = true;
+          trace.exitReason = element.getAttribute('data-entry-exit-reason') ?? '';
+        }
         trace.text = element.textContent ?? '';
         const rect = element.getBoundingClientRect();
         trace.width = Math.round(rect.width);
@@ -599,7 +608,7 @@ test.describe('Lucky Meter prepared entry', () => {
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ['data-entry-state', 'data-entry-settled'],
+        attributeFilter: ['data-entry-state', 'data-entry-settled', 'data-entry-exit-reason'],
       });
       setInterval(scan, 100);
     });
@@ -637,6 +646,8 @@ test.describe('Lucky Meter prepared entry', () => {
             state: string;
             total: string;
             settled: string;
+            exitReason: string;
+            sawRevealing: boolean;
             text: string;
             width: number;
             height: number;
@@ -647,9 +658,12 @@ test.describe('Lucky Meter prepared entry', () => {
 
     expect(trace?.seen).toBeGreaterThan(0);
     expect(trace?.text).toContain('Preparing your Lucky Meter…');
-    expect(trace?.state === 'preparing' || trace?.state === 'revealing').toBe(true);
+    // The entry faded after real settlement, not on its timeout or a
+    // navigation it never completed.
+    expect(trace?.sawRevealing).toBe(true);
+    expect(trace?.exitReason).toBe('ready');
     expect(Number(trace?.total)).toBeGreaterThan(0);
-    expect(Number(trace?.settled)).toBeLessThanOrEqual(Number(trace?.total));
+    expect(Number(trace?.settled)).toBe(Number(trace?.total));
     // It covers the entry, including the dock and the stage underneath.
     expect(trace?.width).toBeGreaterThanOrEqual((viewport?.width ?? 0) - 1);
     expect(trace?.height).toBeGreaterThanOrEqual((viewport?.height ?? 0) - 1);

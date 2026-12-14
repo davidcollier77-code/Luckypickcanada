@@ -4,7 +4,7 @@ import "../../themes/default/homepage.css";
 
 import { flushSync } from 'react-dom';
 import { playButtonClick, unlockAudioContext } from '../lib/audio';
-import { beginLuckyMeterEntry } from '../lib/lucky-meter/entry-transition';
+import { beginLuckyMeterEntry, endLuckyMeterEntry } from '../lib/lucky-meter/entry-transition';
 import {
   getCanvas2DContext,
   getGraphicsProfile,
@@ -503,6 +503,8 @@ export default function HomePage({ slots }) {
     if (!arrivalPressRef.current) return;
     arrivalPressRef.current = false;
     setOpeningMeter(false);
+    // A cancelled press must not leave the shared entry over the homepage.
+    endLuckyMeterEntry('cancelled');
   }
 
   function closeLuckyReveal() {

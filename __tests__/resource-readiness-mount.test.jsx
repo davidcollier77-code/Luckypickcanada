@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   registerExperienceResources: vi.fn(() => () => {}),
   getExperienceDefinition: vi.fn(() => ({})),
   registerResourceAdapter: vi.fn(() => () => {}),
+  beginLuckyMeterEntry: vi.fn(),
+  endLuckyMeterEntry: vi.fn(),
   READINESS: { FETCHED: 'fetched', INITIALIZED: 'initialized' },
 }));
 
@@ -33,6 +35,11 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('../app/lib/use-adaptive-plan', () => ({
   useAdaptivePlan: () => mocks.plan,
+}));
+
+vi.mock('../app/lib/lucky-meter/entry-transition', () => ({
+  beginLuckyMeterEntry: mocks.beginLuckyMeterEntry,
+  endLuckyMeterEntry: mocks.endLuckyMeterEntry,
 }));
 
 vi.mock('../app/lib/resource-readiness', () => ({
@@ -57,6 +64,8 @@ beforeEach(() => {
   mocks.configureRoutePrefetch.mockClear();
   mocks.prepareExperience.mockClear();
   mocks.prepareExperiencesWhenIdle.mockClear();
+  mocks.beginLuckyMeterEntry.mockClear();
+  mocks.endLuckyMeterEntry.mockClear();
   mocks.whenIdle.mockImplementation((callback) => {
     callback();
     return () => {};
@@ -156,6 +165,26 @@ describe('ResourceReadiness mount', () => {
     });
     fireEvent.pointerDown(link);
     expect(mocks.prepareExperience).not.toHaveBeenCalled();
+
+    link.remove();
+  });
+
+  it('starts the entry only for a primary press and ends it on cancel', () => {
+    render(<ResourceReadiness />);
+
+    const link = document.createElement('a');
+    link.setAttribute('href', '/lucky-meter');
+    document.body.appendChild(link);
+
+    fireEvent.pointerDown(link, { button: 2 });
+    fireEvent.pointerDown(link, { ctrlKey: true });
+    expect(mocks.beginLuckyMeterEntry).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(link, { button: 0 });
+    expect(mocks.beginLuckyMeterEntry).toHaveBeenCalledWith({ trigger: 'homepage-link' });
+
+    fireEvent.pointerCancel(link);
+    expect(mocks.endLuckyMeterEntry).toHaveBeenCalledWith('cancelled');
 
     link.remove();
   });

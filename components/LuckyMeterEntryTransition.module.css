@@ -40,6 +40,9 @@
 }
 
 .root[data-entry-state='revealing'] {
+  /* The entrance animation's forwards fill would otherwise keep opacity at 1
+   * and defeat the exit transition. */
+  animation: none;
   opacity: 0;
   pointer-events: none;
   transition: opacity 340ms ease;

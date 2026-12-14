@@ -24,7 +24,7 @@ async function loadAdapter() {
 function fakeFonts({ load } = {}) {
   return {
     check: vi.fn(() => false),
-    load: load ?? vi.fn(() => Promise.resolve([])),
+    load: load ?? vi.fn(() => Promise.resolve([{}])),
   };
 }
 
@@ -102,6 +102,15 @@ describe('Spark face warm-up', () => {
       reason: 'loaded',
     });
     expect(fonts.load).toHaveBeenCalledWith('italic 600 16px "Face One"');
+  });
+
+  it('reports an empty face set as skipped', async () => {
+    const { warmSparkFont } = await import('../app/lib/lucky-meter/font-readiness.js');
+    const fonts = fakeFonts({ load: () => Promise.resolve([]) });
+    await expect(warmSparkFont({ fonts, family: 'Face One' })).resolves.toEqual({
+      skipped: true,
+      reason: 'no-matching-face',
+    });
   });
 
   it('is already ready when the face is present', async () => {

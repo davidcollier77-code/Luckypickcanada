@@ -900,11 +900,15 @@ function prepareAudioResource(resource, context) {
   // Howler/Web Audio loader; the activation path still owns unlock and play.
   //
   // A committed press is not speculative work. On a plan that otherwise
-  // defers audio, a critical run may prepare the scoped set the audio module
-  // itself chooses for the device, so Start does not fetch its cues. Background
-  // and hover runs keep the existing deferral.
-  const committed = context?.priority === PREPARE_PRIORITY.CRITICAL;
-  if (!committed && !allowSpeculativeAudio()) {
+  // defers audio, the Lucky Meter entry may prepare the scoped set the audio
+  // module itself chooses for the device, so Start does not fetch its cues.
+  // Automatic route preparation, background work and hover runs keep the
+  // existing deferral; only the entry trigger carries committed intent.
+  const committedPress =
+    context?.priority === PREPARE_PRIORITY.CRITICAL
+    && typeof context?.trigger === 'string'
+    && context.trigger.startsWith('entry:');
+  if (!committedPress && !allowSpeculativeAudio()) {
     return Promise.resolve({ skipped: true, reason: 'speculative-audio-deferred' });
   }
   if (typeof resource.prepare !== 'function') {
@@ -1252,6 +1256,7 @@ async function executeJob(job) {
     report: (state) => reportState(entry, state),
     signal: job.controller.signal,
     priority: job.priority,
+    trigger: job.trigger,
   };
 
   try {
@@ -1316,7 +1321,7 @@ function skipResource(definition, resource, key, weight, priority, reason) {
   return rejected;
 }
 
-function requestResource(definition, resource, priority) {
+function requestResource(definition, resource, priority, trigger = null) {
   const key = resourceKey(definition, resource);
   const weight = resourceWeight(resource);
   const cached = resourceEntries.get(key);
@@ -1397,6 +1402,7 @@ function requestResource(definition, resource, priority) {
     definition,
     entry,
     priority,
+    trigger,
     sequence: jobSequence++,
     controller: typeof AbortController === 'function' ? new AbortController() : { signal: undefined },
   };
@@ -1497,7 +1503,7 @@ async function runExperience(definition, priority, trigger) {
       deferredForBackground.add(resourceKey(definition, resource));
       continue;
     }
-    requests.push(requestResource(definition, resource, priority));
+    requests.push(requestResource(definition, resource, priority, trigger));
   }
 
   // Republish once the resource entries exist so a consumer polling readiness

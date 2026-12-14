@@ -207,7 +207,7 @@ At the moment the transition exits, the following are true by construction, and 
 | Repeat entry feels slower than the first | Repeat reuses chunks and hub records; only released audio is re-decoded. Measure it, report it, and treat retention as a separate approved change. |
 | Two entry paths (CTA and hero nav link) behave differently | Both start the same entry: the CTA calls it directly, and the delegated homepage press handler starts it for any `/lucky-meter` link while the path is `/`. |
 | Reduced motion still animates | All motion is inside one reduced-motion block; the gate and progress logic are motion-independent. |
-| The temporary WebGL context costs memory or a context slot | It is 1x1, created only on a capable tier without Save-Data, and released with `WEBGL_lose_context` immediately. Constrained devices and reduced motion skip it. |
+| The celebration compiles its shader programs at Start | Measured: a temporary surface cannot hand programs to the stage's own context, so the compile stays a deliberate Start cost and entry creates no extra WebGL surface. |
 | The font warm-up delays the entry | It is bounded at 1.2 s and reports skipped on timeout; the entry's own bound still applies. |
 | A warm-up failure blocks the reading | A skipped or failed warm-up is settled for the gate; the existing fallbacks (static glow, swap face, Start activation) remain. |
 

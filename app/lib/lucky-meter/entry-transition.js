@@ -125,10 +125,14 @@ export function reportLuckyMeterEntryRoute({ revealed = false } = {}) {
   }
 }
 
-/** Moves an active entry into its exit presentation. */
-export function markLuckyMeterEntryRevealing() {
+/**
+ * Moves an active entry into its exit presentation. The reason is recorded
+ * now, so diagnostics can read why the fade started instead of guessing from
+ * the wait.
+ */
+export function markLuckyMeterEntryRevealing(reason = null) {
   if (state.phase !== 'preparing') return;
-  state = { ...state, phase: 'revealing' };
+  state = { ...state, phase: 'revealing', exitReason: reason ?? state.exitReason };
   emit();
 }
 

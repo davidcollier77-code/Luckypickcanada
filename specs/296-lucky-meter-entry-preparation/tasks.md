@@ -149,6 +149,7 @@ description: "Task list for the prepared Lucky Meter entry"
 - [x] T057 [US2] Re-measure the context-to-first-draw interval with timestamped instrumentation and a CDP trace at documented conditions; remove the unsupported animation-timing explanation, record the 403–800 ms main-thread `Commit` blocks behind the long far draw, the authored first near particle behind the near draw, and the unverified visible-presentation item
 - [x] T058 [US2] Qualify the warm-up measurement's Chromium 156 record against the 159.0.8154.6 first-draw probe; compare only the identical program counts, not the old millisecond values, and state the desktop-versus-`mobile-390` environment difference
 - [x] T059 [US2] Correct the stale SwiftShader browser notes in `playwright.swiftshader.config.ts` and `.agents/skills/playwright-cli/references/lucky-pick-canada.md` to name the current 159.0.8154.6 pin, keep the historical 156.0.8078.4 measurement separate, re-check the documented launch arguments on Chrome for Testing 159.0.8154.6, and record that no original warm-up log was found so the warm-up browser version stays unconfirmed
+- [x] T061 [US2] Resolve the valid review findings: report the route reveal for a restored result, guard and cancel modified or secondary presses, end the entry on a Back navigation, scope the critical audio exemption to the entry trigger, report an empty Spark font load as skipped, restore the exit fade, use the adaptive plan for the slow entry bound, and tighten the constrained and arrival test assertions
 
 ## Dependencies and execution order
 

@@ -653,6 +653,33 @@ describe('release and server safety', () => {
     expect(imageAdapter).toHaveBeenCalledTimes(1);
   });
 
+  it('prepares critical audio only for the committed entry trigger', async () => {
+    useConstrainedProfile();
+    const prepare = vi.fn().mockResolvedValue(true);
+    for (const id of ['route-audio', 'entry-audio']) {
+      hub.registerExperienceResources({
+        id,
+        version: 1,
+        resources: [{ id: 'sound', kind: 'audio', prepare }],
+      });
+    }
+
+    const route = await hub.prepareExperience('route-audio', {
+      priority: 'critical',
+      trigger: 'route',
+    });
+    expect(route.resources[0].state).toBe('skipped');
+    expect(route.resources[0].reason).toBe('speculative-audio-deferred');
+    expect(prepare).not.toHaveBeenCalled();
+
+    const entry = await hub.prepareExperience('entry-audio', {
+      priority: 'critical',
+      trigger: 'entry:homepage-cta',
+    });
+    expect(entry.resources[0].state).toBe('ready');
+    expect(prepare).toHaveBeenCalledTimes(1);
+  });
+
   it('skips a route prefetch for the page already on screen', async () => {
     useCapableProfile();
     const prefetch = vi.fn();

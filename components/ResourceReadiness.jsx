@@ -12,7 +12,7 @@ import {
   whenPageSettled,
 } from '../app/lib/resource-readiness';
 import { HOMEPAGE_LIKELY_NEXT, experiencesForPath } from '../app/lib/resource-readiness-manifest';
-import { beginLuckyMeterEntry } from '../app/lib/lucky-meter/entry-transition';
+import { beginLuckyMeterEntry, endLuckyMeterEntry } from '../app/lib/lucky-meter/entry-transition';
 import { playButtonClick, preloadButtonClick } from '../app/lib/audio';
 
 // One delegated press path for every action control. Plain navigation links are
@@ -150,13 +150,31 @@ export default function ResourceReadiness() {
     const handleEntryPress = (event) => {
       if (pathnameRef.current !== '/') return;
       if (!experiencesForLinkEvent(event).includes('lucky-meter')) return;
+      // A modified or secondary press opens the destination elsewhere, so it
+      // must not start a covering entry in this tab.
+      if (
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+        || (event.type === 'pointerdown' && event.button !== 0)
+      ) {
+        return;
+      }
       beginLuckyMeterEntry({ trigger: 'homepage-link' });
+    };
+
+    // A press that becomes a scroll or a context menu does not navigate, so the
+    // entry must end instead of waiting for its bound.
+    const handleEntryCancel = (event) => {
+      if (pathnameRef.current !== '/') return;
+      if (!experiencesForLinkEvent(event).includes('lucky-meter')) return;
+      endLuckyMeterEntry('cancelled');
     };
 
     document.addEventListener('pointerover', handleHover, { passive: true });
     document.addEventListener('focusin', handleStrongIntent);
     document.addEventListener('pointerdown', handleStrongIntent, { passive: true });
     document.addEventListener('pointerdown', handleEntryPress, { passive: true });
+    document.addEventListener('pointercancel', handleEntryCancel, { passive: true });
+    document.addEventListener('contextmenu', handleEntryCancel, true);
     document.addEventListener('click', handleEntryPress, true);
 
     return () => {
@@ -164,6 +182,8 @@ export default function ResourceReadiness() {
       document.removeEventListener('focusin', handleStrongIntent);
       document.removeEventListener('pointerdown', handleStrongIntent);
       document.removeEventListener('pointerdown', handleEntryPress);
+      document.removeEventListener('pointercancel', handleEntryCancel);
+      document.removeEventListener('contextmenu', handleEntryCancel, true);
       document.removeEventListener('click', handleEntryPress, true);
     };
   }, []);

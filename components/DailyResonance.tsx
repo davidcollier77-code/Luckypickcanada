@@ -439,6 +439,14 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     if (!isCompact) reportLuckyMeterEntryRoute({ revealed: true });
   }, [arrivalReady, isCompact, leavesReady, result, stageReady]);
 
+  // A restored result skips the live storyboard above, so it must report its
+  // own reveal. A live run keeps waiting for the staged arrival; otherwise the
+  // entry could leave before the reading has settled into the scene.
+  useEffect(() => {
+    if (isCompact || !result || runStarted) return;
+    reportLuckyMeterEntryRoute({ revealed: true });
+  }, [isCompact, result, runStarted]);
+
   // Sampling waits for the generating stage to commit, so the percentage never
   // appears part-way up its curve. Effects run after the commit that paints it.
   useEffect(() => {

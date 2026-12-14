@@ -108,7 +108,15 @@ export function warmSparkFont({
 
     try {
       Promise.resolve(fonts.load(descriptor)).then(
-        () => finish({ ready: true, reason: 'loaded' }),
+        (faces) => {
+          // An empty load means no matching face; the page will fall back, so the
+          // hub must not report a face that was never loaded.
+          if (Array.isArray(faces) && faces.length === 0) {
+            finish({ skipped: true, reason: 'no-matching-face' });
+            return;
+          }
+          finish({ ready: true, reason: 'loaded' });
+        },
         () => finish({ skipped: true, reason: 'load-failed' }),
       );
     } catch {

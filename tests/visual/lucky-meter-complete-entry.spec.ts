@@ -54,7 +54,6 @@ const CONSTRAINED_PROFILE = () => {
 const EVENT_CUE_FILES = [
   'dragon-studio-whoosh-cinematic-376875.mp3',
   'mixkit-cinematic-impact.mp3',
-  'freesound_community-fireworks-1-94483.mp3',
   'mixkit-magical-impact.mp3',
   'mixkit-firework-crackle.mp3',
   'mixkit-firework-whistle.mp3',
@@ -63,7 +62,13 @@ const EVENT_CUE_FILES = [
 
 function recordEntryPreparation(page) {
   return page.addInitScript(() => {
-    const trace = { total: 0, settled: 0, skipped: 0, skippedLabels: [] as string[] };
+    const trace = {
+      total: 0,
+      settled: 0,
+      skipped: 0,
+      failed: 0,
+      skippedLabels: [] as string[],
+    };
     (window as Window & { __entryPrep?: typeof trace }).__entryPrep = trace;
     const scan = () => {
       const element = document.querySelector(
@@ -79,6 +84,7 @@ function recordEntryPreparation(page) {
       // prepared. Earlier frames still contain resources that are pending.
       if (trace.total > 0 && trace.settled >= trace.total) {
         trace.skipped = Number(element.getAttribute('data-entry-skipped')) || 0;
+        trace.failed = Number(element.getAttribute('data-entry-failed')) || 0;
         trace.skippedLabels = (element.getAttribute('data-entry-skipped-labels') ?? '')
           .split(',')
           .map((label) => label.trim())
@@ -148,7 +154,15 @@ async function runReading(page) {
 
   const preparation = await page.evaluate(
     () =>
-      (window as Window & { __entryPrep?: { total: number; settled: number } }).__entryPrep,
+      (window as Window & {
+        __entryPrep?: {
+          total: number;
+          settled: number;
+          skipped: number;
+          failed: number;
+          skippedLabels: string[];
+        };
+      }).__entryPrep,
   );
 
   return { afterStart, entryAudio, preparation };
@@ -169,12 +183,15 @@ test.describe('Lucky Meter complete entry', () => {
     // A skip also counts as settled. Nothing may settle that way here: the Spark
     // face really loaded, so this run did not pass on a skipped warm-up.
     expect(preparation?.skipped).toBe(0);
+    expect(preparation?.failed).toBe(0);
     expect(preparation?.skippedLabels).toEqual([]);
 
     // The complete sound set is decoded before Start on a capable connection.
     expect(entryAudio.size).toBeGreaterThanOrEqual(14);
 
-    // Nothing is fetched, decoded or compiled for the first time at Start.
+    // Nothing is fetched or decoded for the first time at Start. The
+    // celebration still compiles its own shader programs there by design; a
+    // temporary surface cannot hand them to the stage's context.
     expect(afterStart).toEqual([]);
   });
 

@@ -7,8 +7,10 @@ const hub = vi.hoisted(() => ({
   prepare: vi.fn(() => Promise.resolve(null)),
 }));
 
+const nav = vi.hoisted(() => ({ pathname: '/lucky-meter' }));
+
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/lucky-meter',
+  usePathname: () => nav.pathname,
 }));
 
 vi.mock('../app/lib/resource-readiness', () => ({
@@ -50,6 +52,7 @@ describe('Lucky Meter entry transition', () => {
     hub.snapshot = null;
     hub.listeners.clear();
     hub.prepare.mockClear();
+    nav.pathname = '/lucky-meter';
     vi.useFakeTimers();
     vi.stubGlobal('requestAnimationFrame', (callback) =>
       window.setTimeout(() => callback(performance.now()), 16),
@@ -132,6 +135,22 @@ describe('Lucky Meter entry transition', () => {
     expect(entry.getLuckyMeterEntryState().phase).toBe('idle');
     expect(entry.getLuckyMeterEntryState().exitReason).toBe('ready');
     expect(screen.queryByText('Preparing your Lucky Meter…')).toBeNull();
+  });
+
+  it('ends the entry when the visitor returns to the homepage', async () => {
+    const { entry, Transition } = await load();
+    const view = render(<Transition />);
+    act(() => {
+      entry.beginLuckyMeterEntry();
+      publish(snapshot(['ready', 'ready'], 'ready'));
+    });
+    expect(entry.getLuckyMeterEntryState().phase).toBe('preparing');
+
+    nav.pathname = '/';
+    view.rerender(<Transition />);
+
+    expect(entry.getLuckyMeterEntryState().phase).toBe('idle');
+    expect(entry.getLuckyMeterEntryState().exitReason).toBe('cancelled');
   });
 
   it('ends a failed entry instead of holding the visitor', async () => {
