@@ -684,6 +684,41 @@ describe('release and server safety', () => {
     );
   });
 
+  it('re-runs a commit-scoped audio resource after a pre-press intent run', async () => {
+    useCapableProfile();
+    const prepare = vi.fn((context) =>
+      Promise.resolve(
+        context.trigger?.startsWith('entry:')
+          ? true
+          : { skipped: true, reason: 'entry-audio-awaiting-commit' },
+      ),
+    );
+    hub.registerExperienceResources({
+      id: 'entry-audio-upgrade',
+      version: 1,
+      resources: [{ id: 'sound', kind: 'audio', prepare }],
+    });
+
+    const intent = await hub.prepareExperience('entry-audio-upgrade', {
+      priority: 'intent',
+      trigger: 'hover',
+    });
+    expect(intent.resources[0].state).toBe('skipped');
+    expect(intent.resources[0].reason).toBe('entry-audio-awaiting-commit');
+    expect(intent.partial).toBe(true);
+
+    const entry = await hub.prepareExperience('entry-audio-upgrade', {
+      priority: 'critical',
+      trigger: 'entry:homepage-cta',
+    });
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(prepare.mock.calls[1][0]).toEqual(
+      expect.objectContaining({ trigger: 'entry:homepage-cta', priority: 'critical' }),
+    );
+    expect(entry.resources[0].state).toBe('ready');
+    expect(entry.partial).toBe(false);
+  });
+
   it('skips a route prefetch for the page already on screen', async () => {
     useCapableProfile();
     const prefetch = vi.fn();

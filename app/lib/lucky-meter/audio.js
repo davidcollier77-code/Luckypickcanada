@@ -286,16 +286,23 @@ export function getLuckyMeterEntrySoundKeys(plan = getAdaptivePlan()) {
  * The hub's scope-aware preparation. It resolves only when every requested cue
  * is loaded and decoded, and it never plays or unlocks anything.
  *
- * A committed entry trigger prepares the entry scope. Route, hover and manual
- * preparation keep the existing opening set, so a direct visit still leaves the
- * celebration cues for Start. The adapter receives the run context from the hub.
+ * A committed entry trigger prepares the entry scope. A direct route keeps the
+ * opening set, so its celebration cues stay deferred to Start. Hover and focus
+ * runs report skipped instead of warming the opening set: those runs precede
+ * the press, and a READY opening-set record would stop the committed run from
+ * widening the load (the hub reuses READY resources). Returning skipped keeps
+ * the experience snapshot partial, so the press prepares the real entry scope.
+ * The adapter receives the run context from the hub.
  *
  * @param {{ trigger?: string, timeoutMs?: number }} [options]
- * @returns {Promise<Record<string, any> | null>}
+ * @returns {Promise<Record<string, any> | { skipped: true, reason: string } | null>}
  */
 export function prepareLuckyMeterEntryAudio({ trigger, ...options } = {}) {
   const committedPress = typeof trigger === 'string' && trigger.startsWith('entry:');
-  if (!committedPress) return prepareLuckyMeterAudio(options);
+  if (!committedPress) {
+    if (trigger === 'route') return prepareLuckyMeterAudio(options);
+    return Promise.resolve({ skipped: true, reason: 'entry-audio-awaiting-commit' });
+  }
   return prepareLuckyMeterAudio({
     ...options,
     keys: getLuckyMeterEntrySoundKeys(),

@@ -123,6 +123,20 @@ describe('Lucky Meter entry audio scope', () => {
     ]);
   });
 
+  it('defers the sound set from hover and focus runs to the committed press', async () => {
+    plan.current = { tier: 'high', prefetch: 'full', audioPreload: 'speculative' };
+    const audio = await loadAudio();
+
+    for (const trigger of ['hover', 'focus-or-press', 'homepage-idle']) {
+      const result = await audio.prepareLuckyMeterEntryAudio({ trigger });
+      expect(result).toEqual({
+        skipped: true,
+        reason: 'entry-audio-awaiting-commit',
+      });
+    }
+    expect(howls.filter((howl) => howl.load.mock.calls.length > 0)).toHaveLength(0);
+  });
+
   it('keeps the Start activation for the event cues', async () => {
     const audio = await loadAudio();
     plan.current = { tier: 'constrained', prefetch: 'full', audioPreload: 'speculative' };

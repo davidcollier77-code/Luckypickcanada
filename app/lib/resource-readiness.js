@@ -916,8 +916,16 @@ function prepareAudioResource(resource, context) {
   }
   context.report(READINESS.FETCHED);
   // The adapter receives the run context so an experience can keep a narrower
-  // route scope while still preparing its committed entry scope.
-  return Promise.resolve(resource.prepare(context)).then((value) => ({ prepared: value ?? true }));
+  // route scope while still preparing its committed entry scope. A prepare
+  // function may also report a policy skip (for example, a pre-press intent run
+  // that leaves the wider scope for the committed press); the hub must record
+  // that as skipped, not as ready.
+  return Promise.resolve(resource.prepare(context)).then((value) => {
+    if (value && value.skipped) {
+      return { skipped: true, reason: value.reason ?? 'audio-skipped' };
+    }
+    return { prepared: value ?? true };
+  });
 }
 
 adapters.set('image', prepareImageResource);
