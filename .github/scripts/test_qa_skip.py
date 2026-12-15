@@ -324,6 +324,27 @@ class ScheduledDocumentationUpdaterVerificationTests(unittest.TestCase):
             with self.subTest(case=name):
                 self.assertFalse(self.verify(pr, changed)[0], name)
 
+    def test_rename_or_copy_source_must_also_be_inside_updater_scope(self):
+        cases = [
+            {
+                "filename": ".docs/manifest.json",
+                "previous_filename": "app/secret.tsx",
+                "status": "renamed",
+            },
+            {
+                "filename": ".docs/manifest.json",
+                "previous_filename": "app/secret.tsx",
+                "status": "copied",
+            },
+        ]
+        for entry in cases:
+            with self.subTest(entry=entry):
+                pr = updater_pr()
+                pr["changed_files"] = 1
+                self.assertFalse(
+                    qa_skip.scheduled_documentation_updater(pr, [entry])[0]
+                )
+
     def test_duplicate_file_records_are_rejected(self):
         changed = files(".docs/manifest.json", ".docs/manifest.json")
         verified, _reason = self.verify(updater_pr(), changed)
