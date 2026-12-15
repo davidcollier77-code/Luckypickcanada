@@ -301,6 +301,38 @@ describe('shared stage live density', () => {
     expect(stage.renderer.pixelRatios).toEqual([1]);
   });
 
+  it('honors an explicit zero measured rectangle even when clientWidth is nonzero', async () => {
+    const box = { width: 480, height: 632 };
+    const canvas = measuredCanvas(box);
+    Object.defineProperty(canvas, 'clientWidth', {
+      configurable: true,
+      get: () => box.width,
+    });
+    Object.defineProperty(canvas, 'clientHeight', {
+      configurable: true,
+      get: () => box.height,
+    });
+    setDpr(1);
+    const stage = await createThreeStage({
+      canvas,
+      quality: SURFACE_QUALITY,
+      onFrame: vi.fn(),
+    });
+    stages.push(stage);
+    expect(stage.size).toMatchObject({ width: 480, height: 632, pixelRatio: 1 });
+
+    // getBoundingClientRect is authoritative: an explicit zero width or
+    // height means there is no layout box even if legacy clientWidth or
+    // clientHeight still reports the previous CSS size.
+    box.width = 0;
+    box.height = 0;
+    setDpr(2);
+    window.dispatchEvent(new Event('resize'));
+
+    expect(stage.size).toMatchObject({ width: 480, height: 632, pixelRatio: 1 });
+    expect(stage.renderer.pixelRatios).toEqual([1]);
+  });
+
   it('retries a skipped hidden-canvas measurement on pointerdown without a ratio change', async () => {
     const box = { width: 480, height: 632 };
     const { stage } = await createStage({ box, dpr: 1, quality: SURFACE_QUALITY });

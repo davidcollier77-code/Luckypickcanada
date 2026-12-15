@@ -57,7 +57,7 @@ stage at DPR 2.5 stays at 2×.
 - [x] T019 [US2] In `__tests__/graphics-stage-density.test.js`, cover DPR 3 at 480 × 632 → 2.5×, and assert the buffer is ≤ 2.2 MP.
 - [x] T020 [US2] In `__tests__/graphics-stage-density.test.js`, cover DPR 1.5 on 544 × 716 → 1.25× (the unchanged ladder), and 544 × 716 at DPR 3 → 2×.
 - [x] T021 [US2] In `app/lib/graphics/stage.js`, keep the 1× floor and the fractional-DPR handling; add a test case in `__tests__/graphics-stage-density.test.js` for a DPR below 1 and for an unchanged fractional DPR.
-- [x] T022 [US2] Verify the mid-reveal case with the existing focused suite (`__tests__/lucky-meter-cinematic-lifecycle.test.jsx`) and confirm the clock is not reset by a density change. Added a mid-reveal test that changes DPR and dispatches `resize` during generation, checks the phase, wheel angle, percentage and vessel fill are unchanged immediately, then verifies the original clock reaches `landed` and `revealed` with the stored result unchanged. Added a stage clock-continuity test confirming `Timer.reset` is not called and elapsed time continues across a density change.
+- [x] T022 [US2] Verify the mid-reveal case with the existing focused suite (`__tests__/lucky-meter-cinematic-lifecycle.test.jsx`) and confirm the clock is not reset by a density change. The mid-reveal test runs a live `createThreeStage` stage over a mocked WebGL renderer during generation, changes DPR 1 → 2 with the canvas CSS box unchanged and dispatches `resize`, asserts the stage drawing-buffer ratio moves from 1 to 2, checks the phase, wheel angle, percentage and vessel fill are unchanged immediately, then verifies the original clock reaches `landed` and `revealed` with the stored result unchanged. Added a stage clock-continuity test confirming `Timer.reset` is not called and elapsed time continues across a density change.
 
 ## Phase 5: User Story 3 — Rotation, viewport change and fullscreen (P2)
 
@@ -144,6 +144,12 @@ A1 is approved. A2–A4 are not approved and remain proposals; the budget, ladde
 - `./freebuff-verify.sh --pre-submit`: PASS (435 Python checker tests, Spec Kit gate, whitespace).
 - Review repairs: composer size sync after a live density change; skipped hidden-canvas measurement
   retry on gesture; A17 vertical ratio/height assertions; active-context status title.
+- Second review repairs (2026-12-15): T022's lifecycle test now drives a live stage drawing-buffer
+  refit during the reveal (pixel ratio 1 → 2 with the CSS box unchanged) rather than relying only
+  on the CSS fallback; `hasMeasurableCanvasBox` honors an explicit zero measured rectangle even
+  when `clientWidth`/`clientHeight` remain nonzero (new stage regression test); the gesture-retry
+  comment now matches the skipped-measurement retry. Focused Vitest: 7 files / 151 tests pass,
+  including 13 stage integration tests and 17 lifecycle tests; `tsc --noEmit` passes.
 - Physical devices: NOT RUN. No phone, tablet or Retina desktop is attached.
 - T003/T004 baseline values are the merged Spec 300 measurements, not a new capture. T022 is
   covered by the mid-reveal lifecycle test and the stage clock-continuity test; a mid-reveal GPU

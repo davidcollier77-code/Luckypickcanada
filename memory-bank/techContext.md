@@ -180,8 +180,10 @@
   `fullscreenchange` and `orientationchange`, and on a re-armed
   `matchMedia('(resolution: <dpr>dppx)')` change. A `focus`/`pointerdown` check is the last resort.
   Nothing is polled.
-- A measured rectangle with a zero width or height is ignored, so a hidden canvas cannot collapse
-  its buffer. The ratio still comes from `resolveSurfacePixelRatio` with the 2.2 MP budget, the
+- A measured rectangle with a zero width or height is ignored, even when legacy `clientWidth` or
+  `clientHeight` remains nonzero, so a hidden canvas cannot collapse its buffer. A skipped
+  measurement stays retry-eligible on the next focus or pointerdown even without a ratio change.
+  The ratio still comes from `resolveSurfacePixelRatio` with the 2.2 MP budget, the
   `1, 1.25, 1.6, 2, 2.5, 3` ladder and the 3× ceiling; density is the only thing a live change can
   move. The scene, materials, lights, shadows, particles, reflections, audio and reveal timing are
   fixed at creation.

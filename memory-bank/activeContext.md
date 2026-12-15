@@ -30,16 +30,20 @@ reflection, effect, audio or timing changed. A composer that finishes loading
 after a density change is synced to the latest `stage.size` at the tier's
 resolution scale.
 
-**Tests:** 9 watcher unit tests and 12 stage integration tests, including DPR
+**Tests:** 9 watcher unit tests and 13 stage integration tests, including DPR
 changes without a CSS change, zoom/fractional ratios, the CSS content-box refit
 and camera aspect, fullscreen no-op, hidden-ratio restoration, persisted
-`pageshow`, zero size, skipped-measurement gesture retry, composer initialization
-sync and clock continuity. The lifecycle suite adds the T022 mid-reveal density
-change test, and the A17 Playwright spec asserts both horizontal and vertical
-ratio plus buffer-height growth for its synthetic live DPR check (a CDP DPR
-override fires no JS event).
+`pageshow`, zero size, explicit zero measured rectangle authority,
+skipped-measurement gesture retry, composer initialization sync and clock
+continuity. The lifecycle suite's T022 test runs a live `createThreeStage`
+stage over a mocked WebGL renderer, drives the drawing-buffer pixel ratio from
+1 to 2 mid-reveal with the CSS box unchanged, and confirms the reveal reaches
+`landed` and `revealed` on its original clock. The A17 Playwright spec asserts
+both horizontal and vertical ratio plus buffer-height growth for its synthetic
+live DPR check (a CDP DPR override fires no JS event).
 
-**Review repairs (2026-12-15):** fixed the four valid HeyDeer findings:
+**Review repairs (2026-12-15):** fixed the valid HeyDeer findings across two
+review passes:
 
 1. `runtime.js` syncs a post-processing composer initialized after a live density
    change to the latest stage size without dropping the tier resolution scale.
@@ -47,17 +51,25 @@ override fires no JS event).
    zero-box canvas retry-eligible on focus/pointerdown at the same ratio.
 3. The A17 live-DPR test asserts `ratioY` and height growth as well as `ratioX`.
 4. This heading and task record match the submitted, under-review PR status.
+5. T022's lifecycle test now exercises a live stage drawing-buffer refit during
+   the reveal rather than only the CSS fallback.
+6. `hasMeasurableCanvasBox` honors an explicit zero rectangle width or height
+   even when legacy `clientWidth`/`clientHeight` remain nonzero; a stage test
+   covers that case.
+7. The gesture-retry comment now describes retrying a skipped hidden-canvas
+   measurement at an unchanged ratio.
 
-**Verified:** focused Vitest 7 files / 150 tests; full suite 161 files / 1,944
-tests; `tsc --noEmit`; clean production build 414.93 MiB (below 495 MiB);
-`./freebuff-verify.sh --pre-submit` (435 Python checker tests, Spec Kit gate);
-A17 Playwright 2/2 on the production build (`CI=1`, 55.4 s).
+**Verified:** post-review focused Vitest 7 files / 151 tests and `tsc --noEmit`
+pass, and `./freebuff-verify.sh --pre-submit` passes (435 Python checker tests,
+Spec Kit gate). Before this final repair, full suite 161 files / 1,944 tests,
+clean production build 414.93 MiB (below 495 MiB) and A17 Playwright 2/2
+(`CI=1`, 55.4 s) passed; CI remains authoritative for the new head.
 
 **Not verified:** physical devices (Windows mixed scale, 4K, macOS Retina,
 Galaxy A17, iPad, iPhone), real zoom/monitor events in Safari/Firefox, and a
-mid-reveal density change on a physical GPU. T022 is covered in the focused
-lifecycle test and the stage clock-continuity test; no physical hardware is
-attached.
+mid-reveal density change on a physical GPU. T022's synthetic live-stage test
+and the stage clock-continuity test cover the code path; no physical hardware
+is attached.
 
 **Spec Kit feature:** `specs/301-lucky-meter-display-density/`
 

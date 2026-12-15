@@ -15,6 +15,9 @@ This file records durable project milestones and decisions, not a chronological 
 - The A17 Playwright spec now covers a synthetic live DPR change (the full scene, 12 chambers, no
   fallback, no overflow). It passes on the production build; physical-device behaviour and real
   browser event emission remain unverified.
+- Review repairs make T022's lifecycle test drive a live stage drawing-buffer refit (pixel ratio
+  1 → 2 with the CSS box unchanged) mid-reveal, honor an explicit zero measured rectangle even when
+  `clientWidth`/`clientHeight` are nonzero, and keep the skipped-measurement retry comment exact.
 - Submitted as one regular, non-draft PR for owner review (open and unmerged).
 
 ## 2026-12-14 — The Lucky Meter is live on every screen (Spec 300)

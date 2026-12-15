@@ -23,15 +23,97 @@ vi.mock('../app/lib/audio', () => ({
   playButtonClick: vi.fn(() => Promise.resolve()),
 }));
 
-// jsdom cannot create a WebGL context. Model the scene's genuine unavailability
-// hand-off (not an elapsed-time limit): the stage receives `onUnavailable` and
-// reports the complete CSS meter as its final renderer.
+const sceneControl = vi.hoisted(() => ({
+  liveSceneFactory: null,
+  stage: null,
+}));
+
+// Most lifecycle cases model the scene's genuine unavailability hand-off (not
+// an elapsed-time limit): the stage receives `onUnavailable` and reports the
+// complete CSS meter as its final renderer. The mid-reveal density case swaps
+// in a live stage over a mocked WebGL renderer so the drawing buffer changes.
 vi.mock('../app/lib/lucky-meter/meter-scene', () => ({
-  createLuckyMeterScene: vi.fn(async ({ onUnavailable }) => {
-    onUnavailable?.();
+  createLuckyMeterScene: vi.fn(async (options) => {
+    if (sceneControl.liveSceneFactory) return sceneControl.liveSceneFactory(options);
+    options.onUnavailable?.();
     return null;
   }),
 }));
+
+vi.mock('../app/lib/graphics-capabilities.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    supportsWebGL: () => Boolean(sceneControl.liveSceneFactory) || actual.supportsWebGL(),
+    prefersReducedMotion: () =>
+      sceneControl.liveSceneFactory ? false : actual.prefersReducedMotion(),
+  };
+});
+
+vi.mock('three', () => {
+  class Scene {
+    traverse() {}
+  }
+  class PerspectiveCamera {
+    constructor() {
+      this.position = {
+        x: 0,
+        y: 0,
+        z: 0,
+        set(x, y, z) {
+          this.x = x;
+          this.y = y;
+          this.z = z;
+          return this;
+        },
+      };
+      this.aspect = 1;
+    }
+    lookAt() {}
+    updateProjectionMatrix() {}
+  }
+  class WebGLRenderer {
+    constructor() {
+      this.shadowMap = { enabled: false, type: 0 };
+      this.pixelRatios = [];
+      this.sizes = [];
+    }
+    setClearColor() {}
+    setPixelRatio(ratio) {
+      this.pixelRatio = ratio;
+      this.pixelRatios.push(ratio);
+    }
+    setSize(width, height) {
+      this.sizes.push([width, height]);
+    }
+    render() {}
+    dispose() {}
+    forceContextLoss() {}
+  }
+  class Timer {
+    connect() {}
+    update() {}
+    getDelta() {
+      return 1 / 60;
+    }
+    getElapsed() {
+      return 0;
+    }
+    reset() {}
+    disconnect() {}
+    dispose() {}
+  }
+  return {
+    Scene,
+    PerspectiveCamera,
+    WebGLRenderer,
+    Timer,
+    SRGBColorSpace: 'srgb',
+    ACESFilmicToneMapping: 1,
+    NoToneMapping: 0,
+    PCFSoftShadowMap: 2,
+  };
+});
 
 vi.mock('howler', () => ({
   Howl: vi.fn().mockImplementation(function MockHowl() {
@@ -74,6 +156,7 @@ vi.mock('next/dynamic', async () => {
 });
 
 import DailyResonance from '../components/DailyResonance';
+import { createThreeStage } from '../app/lib/graphics/stage.js';
 import { METER_STORAGE_KEY } from '../app/lib/lucky-meter/config';
 import { createDailyResult } from '../app/lib/lucky-meter/selection';
 import {
@@ -185,6 +268,8 @@ describe('Lucky Meter cinematic lifecycle', () => {
 
   afterEach(() => {
     cleanup();
+    sceneControl.liveSceneFactory = null;
+    sceneControl.stage = null;
     window.requestAnimationFrame = originalRaf;
     window.cancelAnimationFrame = originalCancelRaf;
     window.matchMedia = originalMatchMedia;
@@ -403,7 +488,7 @@ describe('Lucky Meter cinematic lifecycle', () => {
     expect(readStoredResult().history).toEqual(before.history);
   });
 
-  it('keeps the reveal clock and state across a mid-reveal density change', () => {
+  it('keeps the reveal clock and state across a mid-reveal live density change', async () => {
     vi.useRealTimers();
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
@@ -444,13 +529,77 @@ describe('Lucky Meter cinematic lifecycle', () => {
       }
     };
 
+    sceneControl.liveSceneFactory = async ({ canvas, onReady, onUnavailable }) => {
+      const box = { width: 480, height: 632 };
+      Object.defineProperty(canvas, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({
+          width: box.width,
+          height: box.height,
+          left: 0,
+          top: 0,
+          right: box.width,
+          bottom: box.height,
+          x: 0,
+          y: 0,
+          toJSON() {},
+        }),
+      });
+      Object.defineProperty(canvas, 'clientWidth', {
+        configurable: true,
+        get: () => box.width,
+      });
+      Object.defineProperty(canvas, 'clientHeight', {
+        configurable: true,
+        get: () => box.height,
+      });
+      const stage = await createThreeStage({
+        canvas,
+        quality: { tier: 'high', maxPixelRatio: 3, surfaceBudgetPixels: 2_200_000 },
+        onFrame: () => {},
+      });
+      if (!stage) {
+        onUnavailable?.();
+        return null;
+      }
+      sceneControl.stage = stage;
+      onReady?.();
+      return {
+        setState() {},
+        setAudioTuning() {
+          return {};
+        },
+        setAuditioning() {},
+        setSparkWriting() {},
+        start() {},
+        stop() {},
+        dispose() {
+          stage.dispose();
+        },
+      };
+    };
+
     render(<DailyResonance />);
     fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
     const result = readStoredResult().result;
     pumpFrames(6000);
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await act(async () => {
+        await Promise.resolve();
+      });
+      if (
+        screen.getByTestId('lucky-meter-ring').getAttribute('data-meter-renderer') === 'three'
+      ) {
+        break;
+      }
+    }
 
     const ring = screen.getByTestId('lucky-meter-ring');
     const value = screen.getByTestId('lucky-meter-value');
+    const canvas = screen.getByTestId('lucky-meter-canvas');
+    expect(ring).toHaveAttribute('data-meter-renderer', 'three');
+    expect(sceneControl.stage?.size).toEqual({ width: 480, height: 632, pixelRatio: 1 });
+    expect(sceneControl.stage?.renderer.pixelRatios).toEqual([1]);
     const before = {
       phase: ring.getAttribute('data-phase'),
       angle: ring.getAttribute('data-wheel-angle'),
@@ -466,6 +615,10 @@ describe('Lucky Meter cinematic lifecycle', () => {
       window.dispatchEvent(new Event('resize'));
     });
 
+    expect(sceneControl.stage?.size).toEqual({ width: 480, height: 632, pixelRatio: 2 });
+    expect(sceneControl.stage?.renderer.pixelRatios).toEqual([1, 2]);
+    expect(canvas.clientWidth).toBe(480);
+    expect(canvas.clientHeight).toBe(632);
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
       'data-phase',
       before.phase,

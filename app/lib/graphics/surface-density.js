@@ -167,7 +167,8 @@ export function watchSurfaceDensity({
 
   /**
    * A layout read on every pointer or focus event would be wasteful. The last
-   * resort therefore reads one number and measures only when it changed.
+   * resort reads one number and measures only when it changed, or when an
+   * earlier hidden-canvas measurement was skipped and still needs a retry.
    */
   function handleGesture() {
     if (stopped) return;

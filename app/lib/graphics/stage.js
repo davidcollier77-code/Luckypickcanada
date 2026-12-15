@@ -196,8 +196,8 @@ function hasMeasurableCanvasBox(canvas) {
   if (!canvas) return false;
   const rect =
     typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : null;
-  const width = rect?.width || canvas.clientWidth || 0;
-  const height = rect?.height || canvas.clientHeight || 0;
+  const width = rect?.width ?? canvas.clientWidth ?? 0;
+  const height = rect?.height ?? canvas.clientHeight ?? 0;
   return width > 0 && height > 0;
 }
 
