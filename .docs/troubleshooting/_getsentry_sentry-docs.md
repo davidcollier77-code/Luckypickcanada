@@ -1,8 +1,8 @@
 ---
 title: "Next.js"
-description: "Learn how to set up Sentry in your Next.js application using the Sentry CLI and capture your first events."
+description: "Learn how to automatically set up Sentry in your Next.js application and capture your first events."
 url: https://docs.sentry.io/platforms/javascript/guides/nextjs/
-last_updated: 2026-11-17T10:44:30.000Z
+last_updated: 2026-12-14T14:53:30.000Z
 ---
 
 # Sentry for Next.js
@@ -49,13 +49,13 @@ You need:
 
 The AI-powered `sentry init` flow is currently experimental. To use the existing framework-specific setup instead, see the option below, or check out the [Manual Setup](https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup.md) guide.
 
-Run the Sentry init command in your project directory to automatically configure Sentry in your Next.js application.
+Ask your AI coding agent to set up Sentry in your Next.js application:
 
-The command guides you through setup and asks which optional Sentry features you want to enable beyond error monitoring.
-
-```bash
-npx sentry@latest init
+```text
+Set up Sentry for me. Run `npx sentry@latest init` and follow the steps.
 ```
+
+The agent then guides you through setup and asks which optional Sentry features you want to enable beyond error monitoring. **Logs** and **Application Metrics** need no extra configuration, and you'll learn how to send them in steps [#3](https://docs.sentry.io/platforms/javascript/guides/nextjs.md#send-logs) and [#4](https://docs.sentry.io/platforms/javascript/guides/nextjs.md#send-application-metrics-).
 
 Want to learn more about these features?
 
@@ -68,7 +68,7 @@ Want to learn more about these features?
 
 How does sentry init work?
 
-The `sentry init` command is AI-powered. It analyzes your project and generates a tailored integration, rather than applying a fixed template. Here's what it does:
+Having your AI coding agent run `sentry init` guides it to analyze your project and generate a tailored integration, rather than applying a fixed template. Here's what the agent does:
 
 * **Analyzes your project** — reads project files and manifests to understand your Next.js app structure, including monorepos. It also respects AI instruction files such as `CLAUDE.md`, `AGENTS.md`, and `.cursorrules`.
 * **Detects your framework** — identifies Next.js and selects the `@sentry/nextjs` SDK.

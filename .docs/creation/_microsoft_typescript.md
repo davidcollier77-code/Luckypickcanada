@@ -51,6 +51,13 @@ How TypeScript models JavaScript modules.
 - [Theory](https://www.typescriptlang.org/docs/handbook/modules/theory.html)
 - [Reference](https://www.typescriptlang.org/docs/handbook/modules/reference.html)
 
+#### Content mappers
+
+How TypeScript supports specialized file types by mapping them to TypeScript code.
+
+- [Introduction](https://www.typescriptlang.org/docs/handbook/content-mappers/introduction.html)
+- [Implementation](https://www.typescriptlang.org/docs/handbook/content-mappers/implementation.html)
+
 #### Tutorials
 
 Using TypeScript in several environments.
