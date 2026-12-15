@@ -2,6 +2,13 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-15 — Isolate checker workflow concurrency (Spec 302)
+
+- `PR Scope Verification` and `Verification Integrity` now include the event name and comment ID (`github.event.comment.id || 'pr'`) in their workflow-level concurrency group. An unrelated issue comment still starts a skipped workflow run, but it can no longer cancel an active `pull_request_target` check or another comment run.
+- `pull_request_target` runs still share one key per pull request with `cancel-in-progress: true`, and the owner-only `/approve-` comment gate, triggers, permissions and checkers are unchanged. Focused workflow tests pin the group expressions and the preserved gate.
+- Review repair: Verification Integrity now records the classified head SHA, classification-input fingerprint (`head`, `base`, `body`) and canonical changed-file-list fingerprint before computing applicability, requests the auditor's JSON report, re-fetches the live PR and file list after the audit, and fails closed unless the audited head, final live head, live metadata fingerprint and live file-list fingerprint all match the classified snapshot, so a head change, A → B → A return, body metadata edit or mismatched file-list fetch cannot reuse an old classification. The trusted checker script is unchanged. Workflow tests pin the complete active concurrency blocks, the complete folded owner gate and the classified-snapshot guard with its ordering after the auditor returns.
+- PR #2174 merged into `main` before this follow-up was merged; current `main` was merged into the Spec 302 branch to clear bookkeeping conflicts without changing the workflow changes. Focused Vitest 2 files / 27 tests and `./freebuff-verify.sh --pre-submit` (445 Python checker tests) pass after the merge. As a trusted-branch workflow, the grouping protects pull requests only after merge.
+
 ## 2026-12-15 — The Lucky Meter follows the display's live density (Spec 301)
 
 - The shared graphics stage now refits its drawing buffer when the effective display density
@@ -18,7 +25,7 @@ This file records durable project milestones and decisions, not a chronological 
 - Review repairs make T022's lifecycle test drive a live stage drawing-buffer refit (pixel ratio
   1 → 2 with the CSS box unchanged) mid-reveal, honor an explicit zero measured rectangle even when
   `clientWidth`/`clientHeight` are nonzero, and keep the skipped-measurement retry comment exact.
-- Submitted as one regular, non-draft PR for owner review (open and unmerged).
+- Merged as PR #2174.
 
 ## 2026-12-14 — The Lucky Meter is live on every screen (Spec 300)
 

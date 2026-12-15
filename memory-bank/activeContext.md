@@ -2,9 +2,68 @@
 
 **Updated:** 2026-12-15
 
-**Base:** main at `e61bcbe` (Spec 300, PR #2171, merged).
+**Base:** main at `48d73dc` (Spec 301, PR #2174, and Spec 303, PR #2178, merged). Task branch `fix/pr-checker-concurrency-isolation`.
 
-## Current task (implemented, PR #2174 under review) — Lucky Meter live display density (Spec 301)
+## Current task (implemented, PR #2175 under review) — Isolate checker workflow concurrency (Spec 302)
+
+`PR Scope Verification` and `Verification Integrity` shared workflow-level
+concurrency groups keyed only by PR/issue number with `cancel-in-progress: true`.
+GitHub evaluates workflow concurrency before the job `if`, so every issue comment
+— including skipped bot comments — could cancel an in-progress
+`pull_request_target` check. PR #2174 hit this race when issue comment
+`7719797970` cancelled the active Scope and Integrity runs.
+
+**Implemented:** both workflow concurrency groups now include the event name and
+`github.event.comment.id || 'pr'`. `issue_comment` runs get a unique group per
+comment and cannot cancel PR runs or each other; `pull_request_target` runs keep
+one stable group per pull request and still cancel superseded runs. Triggers,
+permissions, timeouts, checker invocations, `cancel-in-progress: true` and the
+owner-only `/approve-` comment gate are unchanged.
+
+**Review repair:** PR #2175 review found that an owner approval comment run
+could classify applicability for an old head and then follow a newer head during
+the auditor's wait. Follow-up review also found that an A → B → A head change or
+a PR body edit changing the visual-impact declaration could reuse stale
+classification while the head matched. A third review also found the changed-file
+list used by the classifier was not bound to the snapshot. Verification
+Integrity now records the classified head SHA, a SHA-256 fingerprint of
+`{head, base, body}` from `pr.json`, and a canonical SHA-256 fingerprint of the
+sorted changed-file paths from `files.json` before running the trusted
+classifier. It passes them to the audit step, requests the auditor's `--json`
+report, re-fetches the live pull request and changed-file list after the audit,
+and fails closed with a NOT VERIFIED summary unless the audited report head,
+final live head, live metadata fingerprint and live file-list fingerprint all
+match the classified snapshot. The trusted checker script is unchanged. The
+workflow tests compare the complete active concurrency entries and complete
+normalized folded owner-only job condition, and pin the classified-snapshot
+guard after the auditor returns and before summary publication.
+
+**Tests:** post-review focused Vitest 2 files / 27 tests pass
+(`checker-suite-workflows` 19, `verification-applicability` 8), including the
+second repair's audited-head, metadata-fingerprint and guard-ordering
+assertions and the third repair's changed-file-list fingerprint assertions.
+`./freebuff-verify.sh --pre-submit` passes (Spec Kit gate, whitespace and 435
+Python checker tests). Clean production build from the unchanged application
+tree: `.next` + `public` = 424.44 MiB, below 495 MiB.
+
+**Merge resolution (2026-12-15):** merged current `main` (`48d73dc`, including
+merged PR #2174 and PR #2178) into the branch and resolved conflicts in
+`.specify/feature.json`, `memory-bank/activeContext.md` and
+`memory-bank/progress.md`. Focused Vitest 2 files / 27 tests and
+`./freebuff-verify.sh --pre-submit` (445 Python checker tests) pass after the
+merge. PR #2174 is recorded as completed and merged; PR #2175 stays open and
+unmerged.
+
+**Spec Kit feature:** `specs/302-checker-concurrency-isolation/`
+
+**Status:** implementation complete; PR #2175 is open for owner review and
+unmerged. Current `main` was merged into this branch to clear merge conflicts.
+Because trusted `pull_request_target` and `issue_comment` runs use the
+default-branch workflow, this grouping protects PR runs only after merge.
+
+## Completed task (PR #2174, merged) — Lucky Meter live display density (Spec 301)
+
+**Merged:** PR #2174 into `main` at `28f7800`; original branch base `e61bcbe` (Spec 300, PR #2171, merged).
 
 Automatic drawing-buffer density when the display's effective pixel density
 changes but the canvas CSS size does not. Only pixel density adapts; the
@@ -74,8 +133,7 @@ is attached.
 **Spec Kit feature:** `specs/301-lucky-meter-display-density/`
 
 **Status:** implementation complete. Owner decision A1 approved (keep the 2.2 MP
-budget, ladder and 3× ceiling); A2–A4 are not approved. The regular, non-draft PR
-is submitted for owner review and left open and unmerged.
+budget, ladder and 3× ceiling); A2–A4 are not approved. Merged as PR #2174.
 
 ## Completed task — Complete live Lucky Meter (Spec 300)
 

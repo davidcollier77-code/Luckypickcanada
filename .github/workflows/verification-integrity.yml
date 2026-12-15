@@ -21,8 +21,13 @@ permissions:
   pull-requests: read
   checks: read
 
+# Keep pull_request_target and issue_comment runs in separate groups. Every
+# issue comment starts this workflow even when its job skips, so a shared group
+# let an unrelated comment cancel the current-head integrity audit. The comment
+# ID also isolates each comment run. pull_request_target runs keep one group
+# per pull request so a newer event still cancels a superseded one.
 concurrency:
-  group: verification-integrity-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: verification-integrity-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number }}-${{ github.event.comment.id || 'pr' }}
   cancel-in-progress: true
 
 jobs:
@@ -63,6 +68,33 @@ jobs:
           gh api --paginate --slurp \
             "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
             | jq 'add // []' > "$RUNNER_TEMP/files.json"
+          # Record the exact head whose files are classified below. The audit
+          # re-reads the current head during its wait; a head change must fail
+          # closed instead of applying this classification to a newer commit.
+          classified_head="$(jq -r '.head.sha // empty' "$RUNNER_TEMP/pr.json")"
+          if [[ -z "$classified_head" ]]; then
+            echo "::error::The pull request has no head SHA; applicability cannot be bound to a head."
+            exit 1
+          fi
+          printf 'classified_head=%s\n' "$classified_head" >> "$GITHUB_OUTPUT"
+          # The classifier also reads the PR base and body (the declared visual
+          # impact). Fingerprint the inputs it depends on so a body or base
+          # change during the audit cannot reuse this classification.
+          classified_metadata="$(jq -S -c '{head: .head.sha, base: .base.sha, body: (.body // "")}' "$RUNNER_TEMP/pr.json" | sha256sum | awk '{print $1}')"
+          if [[ -z "$classified_metadata" ]]; then
+            echo "::error::The pull request classification inputs could not be fingerprinted."
+            exit 1
+          fi
+          printf 'classified_metadata=%s\n' "$classified_metadata" >> "$GITHUB_OUTPUT"
+          # Applicability also depends on the changed-file list. Fingerprint the
+          # canonical filenames so a files fetch from a different head cannot
+          # be paired with pr.json from the classified head.
+          classified_files="$(jq -S -c 'map(.filename // .path // "") | map(select(. != "")) | sort' "$RUNNER_TEMP/files.json" | sha256sum | awk '{print $1}')"
+          if [[ -z "$classified_files" ]]; then
+            echo "::error::The pull request file list could not be fingerprinted."
+            exit 1
+          fi
+          printf 'classified_files=%s\n' "$classified_files" >> "$GITHUB_OUTPUT"
           bash .github/scripts/compute-applicability.sh \
             "$RUNNER_TEMP/pr.json" "$RUNNER_TEMP/files.json" >> "$GITHUB_OUTPUT"
 
@@ -71,6 +103,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          CLASSIFIED_HEAD: ${{ steps.applicability.outputs.classified_head }}
+          CLASSIFIED_METADATA: ${{ steps.applicability.outputs.classified_metadata }}
+          CLASSIFIED_FILES: ${{ steps.applicability.outputs.classified_files }}
+          REPORT_FILE: ${{ runner.temp }}/verification-integrity.json
           SUMMARY_FILE: ${{ runner.temp }}/verification-integrity.md
         shell: bash
         run: |
@@ -83,9 +119,43 @@ jobs:
             --build-required "${{ steps.applicability.outputs.build_required || 'unknown' }}" \
             --visual-required "${{ steps.applicability.outputs.visual_required || 'unknown' }}" \
             --visual-cinematic-required "${{ steps.applicability.outputs.visual_cinematic_required || 'unknown' }}" \
-            --summary "$SUMMARY_FILE"
+            --summary "$SUMMARY_FILE" \
+            --json "$REPORT_FILE"
           status=$?
           set -e
+
+          # The auditor follows a head or metadata change during its wait. Bind
+          # the audited head, the last live head and the live applicability
+          # inputs back to the snapshot classified above so stale applicability
+          # can never produce a passing current-head verification job.
+          gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > "$RUNNER_TEMP/live-pr.json"
+          live_head="$(jq -r '.head.sha // empty' "$RUNNER_TEMP/live-pr.json")"
+          live_metadata="$(jq -S -c '{head: .head.sha, base: .base.sha, body: (.body // "")}' "$RUNNER_TEMP/live-pr.json" | sha256sum | awk '{print $1}')"
+          gh api --paginate --slurp \
+            "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
+            | jq 'add // []' > "$RUNNER_TEMP/live-files.json"
+          live_files="$(jq -S -c 'map(.filename // .path // "") | map(select(. != "")) | sort' "$RUNNER_TEMP/live-files.json" | sha256sum | awk '{print $1}')"
+          audited_head=""
+          if [[ -s "$REPORT_FILE" ]]; then
+            audited_head="$(jq -r '.pr.head_sha // empty' "$REPORT_FILE" 2>/dev/null || true)"
+          fi
+          if [[ -z "$CLASSIFIED_HEAD" || -z "$CLASSIFIED_METADATA" || -z "$CLASSIFIED_FILES" || "$audited_head" != "$CLASSIFIED_HEAD" || "$live_head" != "$CLASSIFIED_HEAD" || "$live_metadata" != "$CLASSIFIED_METADATA" || "$live_files" != "$CLASSIFIED_FILES" ]]; then
+            {
+              echo "## Verification status: NOT VERIFIED"
+              echo ""
+              echo "- Classified head: \`${CLASSIFIED_HEAD:-unknown}\`"
+              echo "- Audited head: \`${audited_head:-unknown}\`"
+              echo "- Live head after audit: \`${live_head:-unknown}\`"
+              echo ""
+              echo "Blocking reasons:"
+              echo ""
+              echo "- the audited head, live head, pull request applicability inputs or changed-file list differ from the snapshot classified for this run; this audit cannot count as verification for the current pull request"
+              echo ""
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::The audit result, live head, classification inputs or changed-file list do not match the classified snapshot; applicability must be recomputed by a fresh run."
+            exit 1
+          fi
+
           if [[ -f "$SUMMARY_FILE" ]]; then
             cat "$SUMMARY_FILE" >> "$GITHUB_STEP_SUMMARY"
           fi

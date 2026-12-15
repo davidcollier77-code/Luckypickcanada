@@ -514,6 +514,13 @@
 - `.github/scripts/review_pr_changes.py` is advisory: private keys, provider tokens and merge markers are hard findings, and every other rule is a warning that never fails the check. Its `dependency-addition` rule reports an added `package.json` entry only when the patch shows it inside a `dependencies`, `devDependencies`, `peerDependencies` or `optionalDependencies` block; an entry in `scripts`, `engines`, `pnpm` or any other object is never reported, and an entry whose block header is outside the hunk is not guessed at because a patch carries only three context lines.
 - The PR Verification Report and the other PR checkers run from the trusted `main` checkout, so a checker change takes effect for a pull request only after it merges.
 
+## Checker workflow concurrency (Spec 302)
+
+- `pr-scope-verification.yml` and `verification-integrity.yml` keep workflow-level `cancel-in-progress: true` and include the event name plus `github.event.comment.id || 'pr'` in the group key. A `pull_request_target` run uses a stable key per PR (`...-pull_request_target-<pr>-pr`), so a newer PR event still cancels a superseded run. Each `issue_comment` run uses its own comment ID key, so a skipped bot comment cannot cancel a PR run or an owner approval run.
+- Workflow-level concurrency is evaluated before the job `if`; the owner-only `/approve-` condition does not stop a comment run from entering its concurrency group. Keep the event and comment fields in both group keys when editing either workflow.
+- Verification Integrity binds trusted applicability to the snapshot it classified: the applicability step writes `classified_head` (`.head.sha`) and `classified_metadata` (canonical SHA-256 of `{head, base, body}`) from `pr.json`, plus `classified_files` (canonical SHA-256 of the sorted changed-file paths) from `files.json`, before running `compute-applicability.sh`; the audit step asks for `--json`, reads the auditor report's `.pr.head_sha` and re-fetches the live pull request and changed-file list after the auditor returns; the audited head, final live head, live metadata fingerprint and live file-list fingerprint must all match the classified snapshot or the job fails closed with a NOT VERIFIED summary instead of publishing the stale result. The trusted auditor script is unchanged.
+- These workflows run from trusted `main` on `pull_request_target` and `issue_comment`, so a change to their concurrency group protects PR runs only after it merges.
+
 ## Architecture and data boundaries
 
 - Next.js App Router provides the visitor experiences and server routes.

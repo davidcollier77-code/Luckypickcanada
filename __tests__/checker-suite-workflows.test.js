@@ -232,3 +232,123 @@ describe('preserved automated QA', () => {
     expect(integrityWorkflow).toContain('--wait-seconds');
   });
 });
+
+describe('checker workflow concurrency', () => {
+  const workflows = [
+    ['PR Scope Verification', scopeWorkflow, 'pr-scope'],
+    ['Verification Integrity', integrityWorkflow, 'verification-integrity'],
+  ];
+
+  const activeConcurrency = (workflow) =>
+    workflow
+      .split('\nconcurrency:\n')[1]
+      .split('\n\njobs:\n')[0]
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'));
+
+  const jobCondition = (workflow) => {
+    const block = workflow.split('\n    if: >-\n')[1];
+    if (!block) return '';
+    const lines = [];
+    for (const line of block.split('\n')) {
+      if (!line.startsWith('      ')) break;
+      lines.push(line.trim());
+    }
+    return lines.join(' ').replace(/\s+/g, ' ').trim();
+  };
+
+  it.each(workflows)(
+    '%s isolates issue_comment runs from pull_request_target runs',
+    (_name, workflow, prefix) => {
+      // Pin the complete active concurrency block, not a substring: an extra
+      // group suffix, a second key or a different cancellation value would
+      // change which runs can cancel each other.
+      expect(activeConcurrency(workflow)).toEqual([
+        `group: ${prefix}-\${{ github.event_name }}-\${{ github.event.pull_request.number || github.event.issue.number }}-\${{ github.event.comment.id || 'pr' }}`,
+        'cancel-in-progress: true',
+      ]);
+    },
+  );
+
+  it.each(workflows)(
+    '%s keeps the complete owner-only /approve- issue-comment gate',
+    (_name, workflow) => {
+      // Pin the whole folded condition so && and || precedence cannot be
+      // inverted while still containing every expected predicate.
+      expect(jobCondition(workflow)).toBe(
+        "github.event_name != 'issue_comment' || " +
+          '(github.event.issue.pull_request && ' +
+          'github.event.comment.user.login == github.repository_owner && ' +
+          "startsWith(github.event.comment.body, '/approve-'))",
+      );
+    },
+  );
+
+  it('binds Verification Integrity applicability to the classified head and fails closed on a head change', () => {
+    const applicabilityStep = integrityWorkflow
+      .split('      - name: Compute change applicability from the trusted base\n')[1]
+      .split('\n      - name: Audit current-head verification evidence\n')[0];
+    expect(applicabilityStep).toContain(
+      'classified_head="$(jq -r \'.head.sha // empty\' "$RUNNER_TEMP/pr.json")"',
+    );
+    expect(applicabilityStep).toContain(
+      "printf 'classified_head=%s\\n' \"$classified_head\" >> \"$GITHUB_OUTPUT\"",
+    );
+    expect(applicabilityStep).toContain(
+      'classified_metadata="$(jq -S -c \'{head: .head.sha, base: .base.sha, body: (.body // "")}\' "$RUNNER_TEMP/pr.json" | sha256sum | awk \'{print $1}\')"',
+    );
+    expect(applicabilityStep).toContain(
+      "printf 'classified_metadata=%s\\n' \"$classified_metadata\" >> \"$GITHUB_OUTPUT\"",
+    );
+    expect(applicabilityStep).toContain(
+      `classified_files="$(jq -S -c 'map(.filename // .path // "") | map(select(. != "")) | sort' "$RUNNER_TEMP/files.json" | sha256sum | awk '{print $1}')"`,
+    );
+    expect(applicabilityStep).toContain(
+      "printf 'classified_files=%s\\n' \"$classified_files\" >> \"$GITHUB_OUTPUT\"",
+    );
+    expect(applicabilityStep.indexOf('classified_head=')).toBeLessThan(
+      applicabilityStep.indexOf('compute-applicability.sh'),
+    );
+    expect(applicabilityStep.indexOf('classified_metadata=')).toBeLessThan(
+      applicabilityStep.indexOf('compute-applicability.sh'),
+    );
+    expect(applicabilityStep.indexOf('classified_files=')).toBeLessThan(
+      applicabilityStep.indexOf('compute-applicability.sh'),
+    );
+    expect(integrityWorkflow).toContain(
+      'CLASSIFIED_HEAD: ${{ steps.applicability.outputs.classified_head }}',
+    );
+    expect(integrityWorkflow).toContain(
+      'CLASSIFIED_METADATA: ${{ steps.applicability.outputs.classified_metadata }}',
+    );
+    expect(integrityWorkflow).toContain(
+      'CLASSIFIED_FILES: ${{ steps.applicability.outputs.classified_files }}',
+    );
+    expect(integrityWorkflow).toContain(
+      'REPORT_FILE: ${{ runner.temp }}/verification-integrity.json',
+    );
+
+    const auditStep = integrityWorkflow.split(
+      '      - name: Audit current-head verification evidence\n',
+    )[1];
+    expect(auditStep).toContain('--json "$REPORT_FILE"');
+    const auditStatus = auditStep.indexOf('status=$?');
+    const headCheckStart = auditStep.indexOf('live_head="$(jq -r \'.head.sha // empty\' "$RUNNER_TEMP/live-pr.json")"');
+    const summaryPublish = auditStep.indexOf('if [[ -f "$SUMMARY_FILE" ]]');
+    expect(auditStatus).toBeGreaterThan(-1);
+    expect(headCheckStart).toBeGreaterThan(auditStatus);
+    expect(summaryPublish).toBeGreaterThan(headCheckStart);
+    const headCheck = auditStep.slice(headCheckStart, summaryPublish);
+    expect(headCheck).toContain('audited_head="$(jq -r \'.pr.head_sha // empty\' "$REPORT_FILE"');
+    expect(headCheck).toContain('live_metadata="$(jq -S -c');
+    expect(headCheck).toContain(
+      "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100",
+    );
+    expect(headCheck).toContain('live_files="$(jq -S -c');
+    expect(headCheck).toContain(
+      'if [[ -z "$CLASSIFIED_HEAD" || -z "$CLASSIFIED_METADATA" || -z "$CLASSIFIED_FILES" || "$audited_head" != "$CLASSIFIED_HEAD" || "$live_head" != "$CLASSIFIED_HEAD" || "$live_metadata" != "$CLASSIFIED_METADATA" || "$live_files" != "$CLASSIFIED_FILES" ]]; then',
+    );
+    expect(headCheck).toContain('exit 1');
+  });
+});
