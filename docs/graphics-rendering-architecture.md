@@ -116,10 +116,13 @@ uses `app/lib/graphics/surface-density.js`, which forwards these signals to the 
 - a ratio comparison on `focus` and `pointerdown` as the last-resort check.
 
 No signal polls or reads the canvas per frame. A canvas with no layout box is ignored, so a density
-event cannot collapse the buffer. The tier is never re-resolved: only `maxPixelRatio` and the
-drawing buffer move. Safari does not support `device-pixel-content-box`, and its resolution media
-query does not update on zoom (WebKit bug 317839), so the window resize is its primary zoom path.
-Pinch zoom does not change `devicePixelRatio` and therefore does not change the buffer.
+event cannot collapse the buffer; that skipped measurement stays retry-eligible on the next focus or
+pointerdown even when the reported ratio is unchanged. The tier is never re-resolved: only
+`maxPixelRatio` and the drawing buffer move. If the post-processing composer finishes loading
+after a live density change, `runtime.js` applies the latest `stage.size` to it while keeping the
+tier's `resolutionScale`. Safari does not support `device-pixel-content-box`, and its resolution
+media query does not update on zoom (WebKit bug 317839), so the window resize is its primary zoom
+path. Pinch zoom does not change `devicePixelRatio` and therefore does not change the buffer.
 
 ### Seasonal liquid hue contract (specs 279–280)
 

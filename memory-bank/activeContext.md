@@ -4,7 +4,7 @@
 
 **Base:** main at `e61bcbe` (Spec 300, PR #2171, merged).
 
-## Current task (implemented, PR pending) — Lucky Meter live display density (Spec 301)
+## Current task (implemented, PR #2174 under review) — Lucky Meter live display density (Spec 301)
 
 Automatic drawing-buffer density when the display's effective pixel density
 changes but the canvas CSS size does not. Only pixel density adapts; the
@@ -21,28 +21,43 @@ by `app/lib/graphics/stage.js`. It measures on a guarded
 `device-pixel-content-box` observer plus the content-box observer, `window.resize`,
 `visibilitychange`, `pageshow`, `fullscreenchange` and `orientationchange`, and a
 re-armed `matchMedia('(resolution: <dpr>dppx)')` query; `focus`/`pointerdown` is a
-last resort. A zero-size box is ignored, so a hidden canvas cannot collapse.
-`dispose()` stops it before the renderer. Density is the only thing a live change
-moves: the 2.2 MP budget, the ladder and the 3× ceiling are unchanged, and no
-geometry, material, lighting, shadow, particle, reflection, effect, audio or
-timing changed.
+last resort. A zero-size box is ignored, so a hidden canvas cannot collapse;
+the skipped measurement stays retry-eligible on the next focus or pointerdown
+even at an unchanged ratio. `dispose()` stops it before the renderer. Density is
+the only thing a live change moves: the 2.2 MP budget, the ladder and the 3×
+ceiling are unchanged, and no geometry, material, lighting, shadow, particle,
+reflection, effect, audio or timing changed. A composer that finishes loading
+after a density change is synced to the latest `stage.size` at the tier's
+resolution scale.
 
-**Tests:** 8 watcher unit tests and 9 stage integration tests, including DPR
+**Tests:** 9 watcher unit tests and 12 stage integration tests, including DPR
 changes without a CSS change, zoom/fractional ratios, the CSS content-box refit
 and camera aspect, fullscreen no-op, hidden-ratio restoration, persisted
-`pageshow`, zero size and disposal. The A17 Playwright spec gains a synthetic live
-DPR check (a CDP DPR override fires no JS event).
+`pageshow`, zero size, skipped-measurement gesture retry, composer initialization
+sync and clock continuity. The lifecycle suite adds the T022 mid-reveal density
+change test, and the A17 Playwright spec asserts both horizontal and vertical
+ratio plus buffer-height growth for its synthetic live DPR check (a CDP DPR
+override fires no JS event).
 
-**Verified:** focused Vitest 7 files / 145 tests; full suite 161 files / 1,939
-tests; `tsc --noEmit`; production build 414.91 MiB (below 495 MiB);
+**Review repairs (2026-12-15):** fixed the four valid HeyDeer findings:
+
+1. `runtime.js` syncs a post-processing composer initialized after a live density
+   change to the latest stage size without dropping the tier resolution scale.
+2. `surface-density.js` and `stage.js` keep a measurement skipped on a hidden or
+   zero-box canvas retry-eligible on focus/pointerdown at the same ratio.
+3. The A17 live-DPR test asserts `ratioY` and height growth as well as `ratioX`.
+4. This heading and task record match the submitted, under-review PR status.
+
+**Verified:** focused Vitest 7 files / 150 tests; full suite 161 files / 1,944
+tests; `tsc --noEmit`; clean production build 414.93 MiB (below 495 MiB);
 `./freebuff-verify.sh --pre-submit` (435 Python checker tests, Spec Kit gate);
-A17 Playwright 2/2 on the production build (`CI=1`, 58.3 s). The dev-server
-Playwright run timed out at the 30 s readiness wait for both tests; the
-production-build run is the browser evidence.
+A17 Playwright 2/2 on the production build (`CI=1`, 55.4 s).
 
 **Not verified:** physical devices (Windows mixed scale, 4K, macOS Retina,
 Galaxy A17, iPad, iPhone), real zoom/monitor events in Safari/Firefox, and a
-live mid-reveal density change (T022). No physical hardware is attached.
+mid-reveal density change on a physical GPU. T022 is covered in the focused
+lifecycle test and the stage clock-continuity test; no physical hardware is
+attached.
 
 **Spec Kit feature:** `specs/301-lucky-meter-display-density/`
 

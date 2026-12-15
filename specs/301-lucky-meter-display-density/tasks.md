@@ -57,7 +57,7 @@ stage at DPR 2.5 stays at 2×.
 - [x] T019 [US2] In `__tests__/graphics-stage-density.test.js`, cover DPR 3 at 480 × 632 → 2.5×, and assert the buffer is ≤ 2.2 MP.
 - [x] T020 [US2] In `__tests__/graphics-stage-density.test.js`, cover DPR 1.5 on 544 × 716 → 1.25× (the unchanged ladder), and 544 × 716 at DPR 3 → 2×.
 - [x] T021 [US2] In `app/lib/graphics/stage.js`, keep the 1× floor and the fractional-DPR handling; add a test case in `__tests__/graphics-stage-density.test.js` for a DPR below 1 and for an unchanged fractional DPR.
-- [ ] T022 [US2] Verify the mid-reveal case with the existing focused suite (`__tests__/lucky-meter-cinematic-lifecycle.test.js`) and confirm the clock is not reset by a density change. **NOT RUN** — no live mid-reveal density change was exercised. The focused lifecycle suite passes, and code review confirms the density path never calls `timeSource.reset`; this remains unverified end to end.
+- [x] T022 [US2] Verify the mid-reveal case with the existing focused suite (`__tests__/lucky-meter-cinematic-lifecycle.test.jsx`) and confirm the clock is not reset by a density change. Added a mid-reveal test that changes DPR and dispatches `resize` during generation, checks the phase, wheel angle, percentage and vessel fill are unchanged immediately, then verifies the original clock reaches `landed` and `revealed` with the stored result unchanged. Added a stage clock-continuity test confirming `Timer.reset` is not called and elapsed time continues across a density change.
 
 ## Phase 5: User Story 3 — Rotation, viewport change and fullscreen (P2)
 
@@ -136,13 +136,15 @@ A1 is approved. A2–A4 are not approved and remain proposals; the budget, ladde
 
 ## Verification results (2026-12-15)
 
-- Focused Vitest: 7 files, 145 tests pass. Full suite: 161 files, 1,939 tests pass. TypeScript:
+- Focused Vitest: 7 files, 150 tests pass. Full suite: 161 files, 1,944 tests pass. TypeScript:
   PASS.
-- A17 Playwright on the production build (`CI=1`): 2/2 tests pass in 58.3 s, including the new
-  live-density test. The dev-server run could not reach the `three` renderer within 30 s, so the
-  production-build run is the browser evidence.
-- Production build: `.next` + `public` = 414.91 MiB, below 495 MiB.
+- A17 Playwright on the production build (`CI=1`): 2/2 tests pass in 55.4 s, including the new
+  live-density test with horizontal and vertical ratio and height-growth assertions.
+- Production build: `.next` + `public` = 414.93 MiB, below 495 MiB (clean build).
 - `./freebuff-verify.sh --pre-submit`: PASS (435 Python checker tests, Spec Kit gate, whitespace).
+- Review repairs: composer size sync after a live density change; skipped hidden-canvas measurement
+  retry on gesture; A17 vertical ratio/height assertions; active-context status title.
 - Physical devices: NOT RUN. No phone, tablet or Retina desktop is attached.
-- T003/T004 baseline values are the merged Spec 300 measurements, not a new capture. T022 remains
-  unverified end to end; the density path never touches the time source.
+- T003/T004 baseline values are the merged Spec 300 measurements, not a new capture. T022 is
+  covered by the mid-reveal lifecycle test and the stage clock-continuity test; a mid-reveal GPU
+  density change on physical hardware is still unverified.

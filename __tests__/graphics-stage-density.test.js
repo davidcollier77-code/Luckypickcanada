@@ -11,6 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const controls = vi.hoisted(() => ({
   contextHandlers: null,
   reducedMotion: true,
+  elapsed: 0,
+  timerResets: 0,
+}));
+
+const effectsControl = vi.hoisted(() => ({
+  requests: [],
 }));
 
 vi.mock('three', () => {
@@ -69,9 +75,11 @@ vi.mock('three', () => {
       return 1 / 60;
     }
     getElapsed() {
-      return 0;
+      return controls.elapsed;
     }
-    reset() {}
+    reset() {
+      controls.timerResets += 1;
+    }
     disconnect() {}
     dispose() {}
   }
@@ -101,6 +109,16 @@ vi.mock('../app/lib/graphics-capabilities.js', async (importOriginal) => {
   };
 });
 
+vi.mock('../app/lib/graphics/effects.js', () => ({
+  createCinematicEffects: vi.fn(
+    (options) =>
+      new Promise((resolve) => {
+        effectsControl.requests.push({ options, resolve });
+      }),
+  ),
+}));
+
+import { createCreativeSurface } from '../app/lib/graphics/runtime.js';
 import { createThreeStage } from '../app/lib/graphics/stage.js';
 
 const originalDpr = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
@@ -147,6 +165,9 @@ const SURFACE_QUALITY = Object.freeze({
 beforeEach(() => {
   controls.reducedMotion = true;
   controls.contextHandlers = null;
+  controls.elapsed = 0;
+  controls.timerResets = 0;
+  effectsControl.requests = [];
   stages = [];
 });
 
@@ -278,6 +299,65 @@ describe('shared stage live density', () => {
 
     expect(stage.size).toMatchObject({ width: 480, height: 632, pixelRatio: 1 });
     expect(stage.renderer.pixelRatios).toEqual([1]);
+  });
+
+  it('retries a skipped hidden-canvas measurement on pointerdown without a ratio change', async () => {
+    const box = { width: 480, height: 632 };
+    const { stage } = await createStage({ box, dpr: 1, quality: SURFACE_QUALITY });
+
+    box.width = 0;
+    box.height = 0;
+    setDpr(2);
+    window.dispatchEvent(new Event('resize'));
+    expect(stage.size.pixelRatio).toBe(1);
+
+    box.width = 480;
+    box.height = 632;
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(stage.size.pixelRatio).toBe(2);
+  });
+
+  it('does not reset the frame clock when density changes', async () => {
+    const box = { width: 480, height: 632 };
+    const { stage, onFrame } = await createStage({ box, dpr: 1, quality: SURFACE_QUALITY });
+
+    controls.elapsed = 12.5;
+    setDpr(2);
+    window.dispatchEvent(new Event('resize'));
+
+    expect(stage.size.pixelRatio).toBe(2);
+    expect(controls.timerResets).toBe(0);
+    expect(onFrame).toHaveBeenCalledTimes(1);
+    expect(onFrame.mock.calls[0][0].elapsed).toBe(12.5);
+  });
+
+  it('syncs a composer initialized after a density change with the latest stage size', async () => {
+    setDpr(1);
+    const box = { width: 480, height: 632 };
+    const canvas = measuredCanvas(box);
+    const surfacePromise = createCreativeSurface({
+      canvas,
+      requirements: { dimension: '3d', postProcessing: true },
+      quality: SURFACE_QUALITY,
+      reducedMotion: true,
+    });
+
+    await vi.waitFor(() => expect(effectsControl.requests).toHaveLength(1));
+    const request = effectsControl.requests[0];
+    expect(request.options.size).toMatchObject({ width: 480, height: 632, pixelRatio: 1 });
+
+    setDpr(2);
+    window.dispatchEvent(new Event('resize'));
+
+    const setSize = vi.fn();
+    request.resolve({ setSize, render: vi.fn(), dispose: vi.fn() });
+    const surface = await surfacePromise;
+    if (surface?.stage) stages.push(surface.stage);
+
+    expect(surface?.kind).toBe('three');
+    expect(setSize).toHaveBeenCalledTimes(1);
+    expect(setSize).toHaveBeenCalledWith({ width: 480, height: 632, pixelRatio: 2 });
+    surface?.dispose();
   });
 
   it('stops measuring after dispose', async () => {

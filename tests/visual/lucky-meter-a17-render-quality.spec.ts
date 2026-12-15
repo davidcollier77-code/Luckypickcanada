@@ -160,6 +160,7 @@ test.describe('Galaxy A17 5G render quality', () => {
             cssWidth: canvas.clientWidth,
             cssHeight: canvas.clientHeight,
             ratioX: canvas.width / Math.max(1, canvas.clientWidth),
+            ratioY: canvas.height / Math.max(1, canvas.clientHeight),
             renderer: meter.getAttribute('data-meter-renderer'),
             chamberCount: Number(meter.getAttribute('data-chamber-count')),
             fallback: document.querySelectorAll('[data-testid="lucky-meter-fallback"]').length,
@@ -175,6 +176,8 @@ test.describe('Galaxy A17 5G render quality', () => {
       expect(before?.dpr).toBe(1);
       expect(before?.ratioX ?? 0).toBeGreaterThanOrEqual(0.95);
       expect(before?.ratioX ?? 0).toBeLessThanOrEqual(1.05);
+      expect(before?.ratioY ?? 0).toBeGreaterThanOrEqual(0.95);
+      expect(before?.ratioY ?? 0).toBeLessThanOrEqual(1.05);
 
       await page.evaluate(() => {
         Object.defineProperty(window, 'devicePixelRatio', {
@@ -191,7 +194,11 @@ test.describe('Galaxy A17 5G render quality', () => {
       const after = await measure();
       expect(after).not.toBeNull();
       expect(after?.ratioX ?? 0).toBeLessThanOrEqual(2.1);
+      expect(after?.ratioY ?? 0).toBeGreaterThanOrEqual(1.9);
+      expect(after?.ratioY ?? 0).toBeLessThanOrEqual(2.1);
+      expect(Math.abs((after?.ratioX ?? 0) - (after?.ratioY ?? 0))).toBeLessThan(0.1);
       expect(after?.width ?? 0).toBeGreaterThanOrEqual((before?.width ?? 0) * 1.8);
+      expect(after?.height ?? 0).toBeGreaterThanOrEqual((before?.height ?? 0) * 1.8);
       expect(after?.cssWidth).toBe(before?.cssWidth);
       expect(after?.cssHeight).toBe(before?.cssHeight);
       expect(after?.renderer).toBe('three');

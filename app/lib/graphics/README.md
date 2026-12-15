@@ -365,7 +365,10 @@ empty without `preserveDrawingBuffer`, which the stage deliberately does not set
   budget through `surface-density.js`; a viewport caller keeps its fixed tier
   cap. The effective ratio is the live browser-reported device pixel ratio,
   never an advertised screen size. A canvas without a layout box is ignored,
-  and the scene tier is never re-resolved. Screen category, pointer type, memory
+  and that skipped measurement is retried on the next focus or pointerdown even
+  at an unchanged ratio. A post-processing composer that finishes loading after
+  a live density change is synced to the latest stage size at the tier's
+  resolution scale. The scene tier is never re-resolved. Screen category, pointer type, memory
   hints and core count never remove visual detail from the measured path; every
   other caller keeps the viewport gates and their tiers. The sound response
   keeps its separate device-based tier, so a visual promotion cannot amplify the

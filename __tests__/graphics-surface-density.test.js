@@ -135,6 +135,25 @@ describe('watchSurfaceDensity', () => {
     expect(onMeasure).toHaveBeenCalledTimes(1);
   });
 
+  it('retries a skipped measurement on the next gesture even at the same ratio', () => {
+    installMediaQuery();
+    const onMeasure = vi
+      .fn()
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    watch({ target: createTarget(), onMeasure });
+
+    setDpr(2);
+    window.dispatchEvent(new Event('resize'));
+    expect(onMeasure).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(onMeasure).toHaveBeenCalledTimes(2);
+
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(onMeasure).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the content-box observer when the device-pixel box is unsupported', () => {
     const observers = [];
     class FakeResizeObserver {

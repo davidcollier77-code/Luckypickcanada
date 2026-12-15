@@ -91,6 +91,7 @@ import {
 } from '../app/lib/lucky-meter/storyboard';
 
 const TODAY = '2026-11-18';
+const originalDpr = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
 
 function readStoredResult() {
   return JSON.parse(window.localStorage.getItem(METER_STORAGE_KEY) || '{}');
@@ -187,6 +188,8 @@ describe('Lucky Meter cinematic lifecycle', () => {
     window.requestAnimationFrame = originalRaf;
     window.cancelAnimationFrame = originalCancelRaf;
     window.matchMedia = originalMatchMedia;
+    if (originalDpr) Object.defineProperty(window, 'devicePixelRatio', originalDpr);
+    else delete window.devicePixelRatio;
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -399,6 +402,106 @@ describe('Lucky Meter cinematic lifecycle', () => {
     expect(readStoredResult().result).toEqual(before.result);
     expect(readStoredResult().history).toEqual(before.history);
   });
+
+  it('keeps the reveal clock and state across a mid-reveal density change', () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
+    vi.setSystemTime(new Date('2026-11-18T12:00:00'));
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1 });
+
+    let frameId = 0;
+    let frames = [];
+    const cancelledFrames = new Set();
+    window.requestAnimationFrame = vi.fn((callback) => {
+      const id = ++frameId;
+      frames.push({ id, callback });
+      return id;
+    });
+    window.cancelAnimationFrame = vi.fn((id) => {
+      cancelledFrames.add(id);
+    });
+
+    const pumpFrames = (ms) => {
+      let remaining = ms;
+      while (remaining > 0) {
+        const slice = Math.min(50, remaining);
+        now += slice;
+        remaining -= slice;
+        act(() => {
+          vi.advanceTimersByTime(slice);
+        });
+        const batch = frames;
+        frames = [];
+        act(() => {
+          for (const { id, callback } of batch) {
+            if (!cancelledFrames.has(id)) callback(now);
+          }
+        });
+      }
+    };
+
+    render(<DailyResonance />);
+    fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
+    const result = readStoredResult().result;
+    pumpFrames(6000);
+
+    const ring = screen.getByTestId('lucky-meter-ring');
+    const value = screen.getByTestId('lucky-meter-value');
+    const before = {
+      phase: ring.getAttribute('data-phase'),
+      angle: ring.getAttribute('data-wheel-angle'),
+      percentage: value.getAttribute('data-value'),
+      vesselFill: ring.getAttribute('data-vessel-fill'),
+    };
+    expect(before.phase).toBe('spin');
+    expect(before.percentage).not.toBe(String(result.percentage));
+    expect(readStoredResult().revealCompleted).toBe(false);
+
+    act(() => {
+      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 });
+      window.dispatchEvent(new Event('resize'));
+    });
+
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-phase',
+      before.phase,
+    );
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-wheel-angle',
+      before.angle,
+    );
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-vessel-fill',
+      before.vesselFill,
+    );
+    expect(screen.getByTestId('lucky-meter-value')).toHaveAttribute(
+      'data-value',
+      before.percentage,
+    );
+    expect(readStoredResult().result).toEqual(result);
+    expect(readStoredResult().revealCompleted).toBe(false);
+
+    pumpFrames(5376);
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-phase', 'landed');
+    expect(screen.getByTestId('lucky-meter-value')).toHaveAttribute(
+      'data-value',
+      String(result.percentage),
+    );
+
+    pumpFrames(REVEAL_COMPLETE_MS - now);
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-phase', 'revealed');
+    expect(screen.getByTestId('lucky-meter-value')).toHaveAttribute(
+      'data-value',
+      String(result.percentage),
+    );
+    expect(screen.getByTestId('lucky-number-panel')).toBeInTheDocument();
+    expect(readStoredResult().result).toEqual(result);
+    expect(readStoredResult().revealCompleted).toBe(true);
+  }, 15_000);
 
   it('keeps Home in the upper-right corner controls, not in the results row', () => {
     render(<DailyResonance />);

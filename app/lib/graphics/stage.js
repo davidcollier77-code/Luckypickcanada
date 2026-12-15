@@ -375,18 +375,18 @@ export async function createThreeStage({
   }
 
   function handleResize() {
-    if (disposed) return;
+    if (disposed) return false;
     // A density signal can arrive while the canvas has no layout box (a hidden
     // tab, a detached stage). Never collapse a real buffer to the creation
-    // clamp; the next measurable signal refits it.
-    if (!hasMeasurableCanvasBox(canvas)) return;
+    // clamp; returning false keeps the next gesture retry armed.
+    if (!hasMeasurableCanvasBox(canvas)) return false;
     const next = measureCanvas(canvas, pixelRatioCap, surfaceBudgetPixels);
     if (
       next.width === size.width &&
       next.height === size.height &&
       next.pixelRatio === size.pixelRatio
     ) {
-      return;
+      return true;
     }
     size.width = next.width;
     size.height = next.height;
@@ -394,6 +394,7 @@ export async function createThreeStage({
     applySize();
     if (typeof onResize === 'function') onResize({ ...size, camera, renderer });
     if (!loop.scheduled) draw();
+    return true;
   }
 
   // A content-box observer alone cannot see a density change that leaves the
@@ -477,7 +478,9 @@ export async function createThreeStage({
     start,
     stop,
     render: draw,
-    resize: handleResize,
+    resize: () => {
+      handleResize();
+    },
     dispose,
   };
 }

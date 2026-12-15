@@ -75,7 +75,7 @@ function removeListener(target, type, handler, options) {
  *   windowObject?: Window|null,
  *   documentObject?: Document|null,
  *   target?: HTMLElement|null,
- *   onMeasure?: (() => void)|null,
+ *   onMeasure?: (() => boolean|void)|null,
  * }} [options]
  * @returns {() => void} Idempotent stop function.
  */
@@ -95,13 +95,16 @@ export function watchSurfaceDensity({
   let deviceObserver = null;
   let contentObserver = null;
   let lastMeasuredRatio = readDevicePixelRatio(windowObject);
+  let skippedMeasurement = false;
   /** @type {Array<() => void>} */
   const cleanups = [];
 
   function notify() {
     if (stopped) return;
     lastMeasuredRatio = readDevicePixelRatio(windowObject);
-    onMeasure();
+    // A caller returns false when it could not measure (for example a hidden
+    // canvas). Keep the gesture retry armed until a measurement succeeds.
+    skippedMeasurement = onMeasure() === false;
   }
 
   /**
@@ -168,7 +171,12 @@ export function watchSurfaceDensity({
    */
   function handleGesture() {
     if (stopped) return;
-    if (readDevicePixelRatio(windowObject) === lastMeasuredRatio) return;
+    if (
+      !skippedMeasurement &&
+      readDevicePixelRatio(windowObject) === lastMeasuredRatio
+    ) {
+      return;
+    }
     handleSignal();
   }
 
