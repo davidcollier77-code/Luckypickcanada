@@ -7,7 +7,25 @@ This file records durable project milestones and decisions, not a chronological 
 - `PR Scope Verification` and `Verification Integrity` now include the event name and comment ID (`github.event.comment.id || 'pr'`) in their workflow-level concurrency group. An unrelated issue comment still starts a skipped workflow run, but it can no longer cancel an active `pull_request_target` check or another comment run.
 - `pull_request_target` runs still share one key per pull request with `cancel-in-progress: true`, and the owner-only `/approve-` comment gate, triggers, permissions and checkers are unchanged. Focused workflow tests pin the group expressions and the preserved gate.
 - Review repair: Verification Integrity now records the classified head SHA, classification-input fingerprint (`head`, `base`, `body`) and canonical changed-file-list fingerprint before computing applicability, requests the auditor's JSON report, re-fetches the live PR and file list after the audit, and fails closed unless the audited head, final live head, live metadata fingerprint and live file-list fingerprint all match the classified snapshot, so a head change, A → B → A return, body metadata edit or mismatched file-list fetch cannot reuse an old classification. The trusted checker script is unchanged. Workflow tests pin the complete active concurrency blocks, the complete folded owner gate and the classified-snapshot guard with its ordering after the auditor returns.
-- This CI-only follow-up is on a branch separate from PR #2174, which remains open and unmerged. As a trusted-branch workflow, the grouping protects pull requests only after merge.
+- PR #2174 merged into `main` before this follow-up was merged; current `main` was merged into the Spec 302 branch to clear bookkeeping conflicts without changing the workflow changes. As a trusted-branch workflow, the grouping protects pull requests only after merge.
+
+## 2026-12-15 — The Lucky Meter follows the display's live density (Spec 301)
+
+- The shared graphics stage now refits its drawing buffer when the effective display density
+  changes without a CSS-size change. The content-box-only trigger missed browser zoom, OS scale
+  changes, monitor moves and fullscreen transitions that left the capped stage at the same size.
+- `app/lib/graphics/surface-density.js` watches the device-pixel and content boxes, window resize,
+  visibility, page show, fullscreen, orientation and a re-armed resolution media query; a hidden or
+  zero-size canvas is ignored. Only density moves: the 2.2 MP budget, the ratio ladder and the 3×
+  ceiling are unchanged, and geometry, materials, lighting, shadows, particles, reflections, audio
+  and reveal timing are untouched.
+- The A17 Playwright spec now covers a synthetic live DPR change (the full scene, 12 chambers, no
+  fallback, no overflow). It passes on the production build; physical-device behaviour and real
+  browser event emission remain unverified.
+- Review repairs make T022's lifecycle test drive a live stage drawing-buffer refit (pixel ratio
+  1 → 2 with the CSS box unchanged) mid-reveal, honor an explicit zero measured rectangle even when
+  `clientWidth`/`clientHeight` are nonzero, and keep the skipped-measurement retry comment exact.
+- Merged as PR #2174.
 
 ## 2026-12-14 — The Lucky Meter is live on every screen (Spec 300)
 
@@ -312,6 +330,9 @@ This file records durable project milestones and decisions, not a chronological 
   why they never saw it.
 - Full suite 138/138 files and 1,665 tests, TypeScript, the pre-submission gate, a 405.22 MiB
   production build and the A17 spec against that build all pass.
+- **Superseded by Spec 300 (2026-12-14):** the six-thread, 2.2 MP high-tier gate and the constrained
+  floor on the `renderSurface` path are gone. Every measured surface now receives the complete
+  `high` composition; only its drawing-buffer density follows the ladder and the 2.2 MP budget.
 
 ## 2026-12-06 — The Lucky Meter arrives as one instrument (Spec 277)
 

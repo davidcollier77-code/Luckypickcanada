@@ -11,6 +11,10 @@
  *   - The browser chooses the graphics backend. There is no user-agent, vendor
  *     or renderer-string branching, no forced `powerPreference` and no
  *     `failIfMajorPerformanceCaveat`.
+ *   - Browser zoom, an OS display-scale change, a window move between monitors
+ *     and a fullscreen transition can change the effective density without
+ *     changing the canvas CSS box. The drawing buffer follows that change;
+ *     only the buffer density adapts, never the scene.
  *   - Quality comes from the shared `resolveRenderQuality` tiers, never from an
  *     assumed device class, and the pixel ratio is capped by that tier.
  *   - Three.js is loaded with a dynamic import on first use, so a page that
@@ -33,6 +37,7 @@ import {
 } from '../graphics-capabilities.js';
 import { createAdaptiveFrameLoop } from '../adaptive-performance.js';
 import { disposeSceneResources } from './resources.js';
+import { watchSurfaceDensity } from './surface-density.js';
 
 /**
  * Per-tier 3D budget. These are deliberately conservative: a constrained tier
@@ -177,6 +182,23 @@ function measureCanvas(canvas, cap, budgetPixels = null) {
     height,
     pixelRatio: Math.max(1, Math.min(devicePixelRatio, fitted ?? (cap > 0 ? cap : 1))),
   };
+}
+
+/**
+ * Reports whether the canvas currently has a layout box. A hidden or detached
+ * canvas measures as zero; `measureCanvas` clamps that to 1x1 for creation, so
+ * a later density event must not treat it as a real surface.
+ *
+ * @param {HTMLCanvasElement} canvas
+ * @returns {boolean}
+ */
+function hasMeasurableCanvasBox(canvas) {
+  if (!canvas) return false;
+  const rect =
+    typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : null;
+  const width = rect?.width ?? canvas.clientWidth ?? 0;
+  const height = rect?.height ?? canvas.clientHeight ?? 0;
+  return width > 0 && height > 0;
 }
 
 /**
@@ -353,14 +375,18 @@ export async function createThreeStage({
   }
 
   function handleResize() {
-    if (disposed) return;
+    if (disposed) return false;
+    // A density signal can arrive while the canvas has no layout box (a hidden
+    // tab, a detached stage). Never collapse a real buffer to the creation
+    // clamp; returning false keeps the next gesture retry armed.
+    if (!hasMeasurableCanvasBox(canvas)) return false;
     const next = measureCanvas(canvas, pixelRatioCap, surfaceBudgetPixels);
     if (
       next.width === size.width &&
       next.height === size.height &&
       next.pixelRatio === size.pixelRatio
     ) {
-      return;
+      return true;
     }
     size.width = next.width;
     size.height = next.height;
@@ -368,21 +394,14 @@ export async function createThreeStage({
     applySize();
     if (typeof onResize === 'function') onResize({ ...size, camera, renderer });
     if (!loop.scheduled) draw();
+    return true;
   }
 
-  let stopResize = () => {};
-  if (typeof ResizeObserver === 'function') {
-    try {
-      const observer = new ResizeObserver(handleResize);
-      observer.observe(canvas);
-      stopResize = () => observer.disconnect();
-    } catch {
-      stopResize = () => {};
-    }
-  } else if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('resize', handleResize);
-    stopResize = () => window.removeEventListener('resize', handleResize);
-  }
+  // A content-box observer alone cannot see a density change that leaves the
+  // CSS box untouched. The watcher adds the device-pixel box where supported,
+  // the always-registered window resize, the re-armed resolution query and the
+  // lifecycle re-checks. Every signal reaches the same idempotent measurement.
+  const stopResize = watchSurfaceDensity({ target: canvas, onMeasure: handleResize });
 
   const stopMotionWatch = onReducedMotionChange((reduced) => {
     if (disposed) return;
@@ -459,7 +478,9 @@ export async function createThreeStage({
     start,
     stop,
     render: draw,
-    resize: handleResize,
+    resize: () => {
+      handleResize();
+    },
     dispose,
   };
 }

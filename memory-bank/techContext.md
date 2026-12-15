@@ -170,6 +170,30 @@
   canvas returns the caller to the viewport path. Density is resolved when a scene is created; a
   resize re-measures the buffer but does not re-resolve it.
 
+## Lucky Meter live display density (Spec 301)
+
+- `app/lib/graphics/surface-density.js` is the one live-density watcher, owned by the shared
+  `createThreeStage` surface. `stage.js` starts it after creation and stops it in `dispose()` before
+  the renderer is released; the public `resize()` and snapshot `resize` behaviour remain.
+- It measures on a `device-pixel-content-box` `ResizeObserver` (guarded, because Safari can throw)
+  and always on the default content box, on `window.resize`, `visibilitychange`, `pageshow`,
+  `fullscreenchange` and `orientationchange`, and on a re-armed
+  `matchMedia('(resolution: <dpr>dppx)')` change. A `focus`/`pointerdown` check is the last resort.
+  Nothing is polled.
+- A measured rectangle with a zero width or height is ignored, even when legacy `clientWidth` or
+  `clientHeight` remains nonzero, so a hidden canvas cannot collapse its buffer. A skipped
+  measurement stays retry-eligible on the next focus or pointerdown even without a ratio change.
+  The ratio still comes from `resolveSurfacePixelRatio` with the 2.2 MP budget, the
+  `1, 1.25, 1.6, 2, 2.5, 3` ladder and the 3× ceiling; density is the only thing a live change can
+  move. The scene, materials, lights, shadows, particles, reflections, audio and reveal timing are
+  fixed at creation.
+- The watcher re-arms its resolution query after every delivered change and removes every listener,
+  observer and pending callback on stop; `stop()` is idempotent. A missing API is skipped, never
+  thrown.
+- Browser proof uses a synthetic `devicePixelRatio` definition plus a `resize` dispatch: a CDP DPR
+  override alone fires no JavaScript event (Chromium 158). Real monitor movement, OS scaling,
+  Safari and physical devices remain unverified.
+
 ## Frame cadence and shared animation
 
 - `app/lib/frame-cadence.js` owns the refresh estimator and the integer-vsync

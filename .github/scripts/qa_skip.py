@@ -18,6 +18,9 @@ can create a skip. An unauthorized, unexplained or accidental skip stays
   pull request, where the human action cannot exist.
 * ``verified-dependabot-maintenance`` — the narrow declarations that cannot
   apply to a verified Dependabot dependency update.
+* ``verified-scheduled-documentation-updater`` — feature and submitter-only
+  governance reporting that cannot apply to either established, path-locked
+  GitHub Actions documentation-updater branch.
 """
 
 from __future__ import annotations
@@ -30,10 +33,12 @@ LABEL = "SKIPPED — NOT APPLICABLE"
 TRUSTED_CLASSIFIER = "trusted-applicability-classifier"
 ACTOR_INAPPLICABLE = "actor-inapplicable"
 VERIFIED_DEPENDABOT_MAINTENANCE = "verified-dependabot-maintenance"
+VERIFIED_SCHEDULED_DOCUMENTATION_UPDATER = "verified-scheduled-documentation-updater"
 AUTHORITIES = (
     TRUSTED_CLASSIFIER,
     ACTOR_INAPPLICABLE,
     VERIFIED_DEPENDABOT_MAINTENANCE,
+    VERIFIED_SCHEDULED_DOCUMENTATION_UPDATER,
 )
 MIN_REASON_LENGTH = 12
 REASON_WORDING = re.compile(r"\b(todo|tbd|fill this in)\b|<[^>]+>", re.I)
@@ -142,3 +147,129 @@ def dependabot_maintenance(pr, commits, files):
         if not _is_maintenance_path(entry["filename"]):
             return False, "the update changes a path outside dependency maintenance"
     return True, "verified Dependabot maintenance update"
+
+
+GITHUB_ACTIONS_BOT = "github-actions[bot]"
+DOCS_REFRESH_BRANCH = "auto/docs-refresh"
+SPEC_KIT_UPDATE_BRANCH = "update/spec-kit"
+SPEC_KIT_UPDATE_PATHS = frozenset({
+    ".specify/init-options.json",
+    ".specify/integration.json",
+})
+
+
+def _under_branch_scope(branch, expected):
+    return isinstance(branch, str) and (
+        branch == expected or branch.startswith(expected + "/")
+    )
+
+
+def _safe_repo_path(path):
+    if (
+        not isinstance(path, str)
+        or not path
+        or path.startswith("/")
+        or "\\" in path
+        or "\x00" in path
+    ):
+        return False
+    return not any(part in {"", ".", ".."} for part in path.split("/"))
+
+
+def _is_docs_refresh_path(path):
+    return path.startswith(".docs/")
+
+
+def _is_spec_kit_updater_path(path):
+    if path in SPEC_KIT_UPDATE_PATHS:
+        return True
+    return bool(re.fullmatch(r"\.specify/integrations/[^/]+\.manifest\.json", path))
+
+
+def scheduled_documentation_updater(pr, files):
+    """Verify one of the two established, path-locked scheduled updater PRs.
+
+    This mirrors the trusted author, branch and changed-path rules in
+    scripts/verify-speckit-task.sh. Unlike the Dependabot exception, updater
+    provenance is established by the GitHub PR actor and the exact same-repo
+    branch/path scope; commit author emails are intentionally not consulted.
+    Missing or incomplete GitHub evidence always fails closed.
+    """
+    if not isinstance(pr, dict):
+        return False, "pull request metadata is missing"
+
+    author = pr.get("user") if isinstance(pr.get("user"), dict) else {}
+    login = author.get("login")
+    actor_type = author.get("type")
+    if not isinstance(login, str) or login.casefold() != GITHUB_ACTIONS_BOT:
+        return False, "the author is not github-actions[bot]"
+    if not isinstance(actor_type, str) or actor_type.casefold() != "bot":
+        return False, "the GitHub Actions author is not a bot actor"
+
+    head = pr.get("head") if isinstance(pr.get("head"), dict) else {}
+    base = pr.get("base") if isinstance(pr.get("base"), dict) else {}
+    head_sha = head.get("sha")
+    base_sha = base.get("sha")
+    if (
+        not isinstance(head_sha, str)
+        or not head_sha
+        or not isinstance(base_sha, str)
+        or not base_sha
+        or head_sha == base_sha
+    ):
+        return False, "the pull request head/base commit evidence is missing or empty"
+    head_repo = head.get("repo") if isinstance(head.get("repo"), dict) else {}
+    base_repo = base.get("repo") if isinstance(base.get("repo"), dict) else {}
+    head_repo_name = head_repo.get("full_name")
+    base_repo_name = base_repo.get("full_name")
+    if (
+        not isinstance(head_repo_name, str)
+        or not head_repo_name
+        or not isinstance(base_repo_name, str)
+        or not base_repo_name
+        or head_repo_name.casefold() != base_repo_name.casefold()
+    ):
+        return False, "the updater branch is not in the base repository"
+
+    branch_name = head.get("ref")
+    if _under_branch_scope(branch_name, DOCS_REFRESH_BRANCH):
+        path_is_allowed = _is_docs_refresh_path
+        scope_name = "documentation refresh"
+    elif _under_branch_scope(branch_name, SPEC_KIT_UPDATE_BRANCH):
+        path_is_allowed = _is_spec_kit_updater_path
+        scope_name = "Spec Kit update"
+    else:
+        return False, "the head branch is not an established documentation-updater branch"
+
+    if not isinstance(files, list) or not files:
+        return False, "the changed-file list is missing or empty"
+    changed_count = pr.get("changed_files")
+    if type(changed_count) is not int or changed_count != len(files):
+        return False, "the changed-file list is incomplete or its count does not match GitHub"
+
+    seen = set()
+    for entry in files:
+        if not isinstance(entry, dict):
+            return False, "the changed-file list contains a malformed record"
+        path = entry.get("filename")
+        if not _safe_repo_path(path):
+            return False, "the changed-file list contains an unsafe or malformed path"
+
+        status = (entry.get("status") or "").casefold()
+        previous_path = entry.get("previous_filename")
+        if status in {"renamed", "copied"} and not previous_path:
+            return False, "GitHub rename/copy evidence is missing the previous filename"
+        paths_to_check = [path]
+        if previous_path is not None:
+            if not _safe_repo_path(previous_path):
+                return False, "the changed-file list contains an unsafe previous filename"
+            paths_to_check.append(previous_path)
+
+        for candidate in paths_to_check:
+            if candidate in seen:
+                return False, "the changed-file list contains a duplicate path"
+            seen.add(candidate)
+            if not path_is_allowed(candidate):
+                return False, "the update changes a path outside the %s allowlist" % scope_name
+
+    return True, "verified scheduled %s updater with exact changed-path scope" % scope_name
