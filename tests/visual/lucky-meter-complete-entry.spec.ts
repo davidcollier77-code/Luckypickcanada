@@ -14,9 +14,10 @@ import { expect, test } from '@playwright/test';
  * a capable profile still completes it before Start and makes no new asset
  * request there.
  *
- * A capable profile must start the reading with no new asset request at all.
- * Its live audio-ready state is checked on the destination at Start; the
- * overlay trace records the entry-critical resources required at dismissal.
+ * A capable profile must start the reading at the earliest actionable Start
+ * with no new asset request at all. Its live audio-ready state is checked on
+ * the destination at that same boundary; the overlay trace records the
+ * entry-critical resources required at dismissal.
  * A constrained profile may defer the six event-family cues to Start — the
  * existing fallback — but must still prepare both finale layers and finish.
  *
@@ -152,21 +153,15 @@ async function enterFromHomepage(page) {
   return start;
 }
 
-async function runReading(page, { waitForAudioReady = false } = {}) {
+async function runReading(page) {
   const requests = [];
   page.on('request', (request) => {
     requests.push({ at: Date.now(), url: request.url(), type: request.resourceType() });
   });
 
   await recordEntryPreparation(page);
+  // Click as soon as Start is actionable; never wait for deferred audio first.
   const start = await enterFromHomepage(page);
-  if (waitForAudioReady) {
-    await expect(page.locator('.lucky-meter-experience')).toHaveAttribute(
-      'data-audio-ready',
-      'true',
-      { timeout: 30_000 },
-    );
-  }
   const audioReadyAtStart = await page
     .locator('.lucky-meter-experience')
     .getAttribute('data-audio-ready');
@@ -217,9 +212,7 @@ test.describe('Lucky Meter complete entry', () => {
     test.slow();
     await page.addInitScript(CAPABLE_PROFILE);
 
-    const { afterStart, entryAudio, preparation, audioReadyAtStart } = await runReading(page, {
-      waitForAudioReady: true,
-    });
+    const { afterStart, entryAudio, preparation, audioReadyAtStart } = await runReading(page);
 
     // The ring counted the complete entry-critical resource set: route, sky,
     // artwork and the four engine chunks, including the Spark-face warm-up.
@@ -227,7 +220,7 @@ test.describe('Lucky Meter complete entry', () => {
     expect(preparation?.settled).toBe(CRITICAL_TOTAL);
     // The sound set is one deferred resource. The overlay trace proves it was
     // declared without joining the critical ring; the destination's live state
-    // proves it was ready before Start, even if it settled after the overlay.
+    // proves it was ready at the earliest actionable Start boundary.
     expect(preparation?.deferredTotal).toBe(DEFERRED_TOTAL);
     expect(audioReadyAtStart).toBe('true');
 
@@ -345,9 +338,7 @@ test.describe('Lucky Meter complete entry', () => {
       test.slow();
       await page.addInitScript(CAPABLE_PROFILE);
 
-      const { afterStart, preparation, audioReadyAtStart } = await runReading(page, {
-        waitForAudioReady: true,
-      });
+      const { afterStart, preparation, audioReadyAtStart } = await runReading(page);
 
       expect(preparation?.total).toBe(CRITICAL_TOTAL);
       expect(preparation?.settled).toBe(CRITICAL_TOTAL);

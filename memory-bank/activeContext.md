@@ -45,21 +45,25 @@
 valid HeyDeer findings from the PR review:
 
 1. Registered `tests/visual/lucky-meter-audio-mix.spec.ts` in `tests/visual/impact-map.json`
-   (Lucky Meter and `public/sounds` rules), added its 10,000 ms entry to
+   under the Lucky Meter rule plus a dedicated `public/sounds/**` rule (not the shared UI rule,
+   so checkout/focus changes do not select it), added its 10,000 ms entry to
    `tests/visual/shard-plan.json`, and updated `__tests__/playwright-smart-scheduling.test.js`
-   discovery/selection expectations (24 specs, audio-mix selected for Lucky Meter changes).
+   discovery/selection expectations (24 specs, audio-mix selected for Lucky Meter and sound
+   changes).
 2. `tests/visual/lucky-meter-complete-entry.spec.ts` clears both trace intervals on
-   `pagehide`; capable/tablet tests check live destination `data-audio-ready="true"` before
-   Start instead of inferring deferred audio settlement from the overlay trace, while the
-   trace still proves entry-critical resources.
+   `pagehide`; capable/tablet tests click at the earliest actionable Start without waiting for
+   audio first, check live destination `data-audio-ready="true"` at that boundary, and keep the
+   overlay trace for entry-critical resources and the pending-audio case.
 3. `arrival-leaves.js` uses `scaleY = 1 - 0.1 * sin(flutter) * airborne` so airborne maple
    flutter stays near full height (0.9–1.1) rather than collapsing near ±0.1 and flipping.
 4. `cosmic-event-engine.js` gives expanded point buffers and live-particle caps only to
    fireworks; meteor and lightning keep the original 44k/24k/11k bases, 0.6/0.65 limits and
    7.2k/4.6k/2.2k live caps. Its crackle fade/stop schedule refreshes from the remaining
-   rendered lifetime of live finale particles and embers after each paint, rescheduling pending
-   cues so the 64 ms paint-step cap on slow frames cannot stop crackle early; stage end remains
-   the hard stop.
+   rendered lifetime of live finale particles and embers after each painted step, and dispatch
+   happens only after that refresh so a late raw callback cannot emit a cue the capped 64 ms
+   paint step would push back; once the sparks end, their end time is recorded once and the
+   estimates freeze, while dispatched timestamps stay separate from pending estimates; stage
+   end remains the hard stop.
 5. `LuckyMeterEntryTransition.jsx` filters skipped labels with `isEntryCriticalResource` so
    deferred skipped audio never appears beside the critical-only skip count.
 6. `lucky-meter-audio-mix.spec.ts` builds rendered layers from production `EVENT_CUE_LAYERS`,
@@ -67,13 +71,14 @@ valid HeyDeer findings from the PR review:
    local.
 
 **Verified:** initial submission focused Vitest 12 files / 179 tests, `tsc --noEmit`, clean
-production build and full Playwright matrix passed with the limitations below. Follow-up
-verification (2026-12-15): full unit suite 163 files / 2,006 tests pass, `pnpm exec tsc --noEmit`
-passes, focused Vitest 6 files / 104 tests pass, clean production build `.next` 382.84 MiB +
-`public` 33.90 MiB = 416.73 MiB including `.next/cache` 327.32 MiB (89.41 MiB excluding cache),
+production build and full Playwright matrix passed with the limitations below. Second-round
+verification (2026-12-15): full unit suite 163 files / 2,009 tests pass, `pnpm exec tsc --noEmit`
+passes, focused Vitest 3 files / 55 tests pass, clean production build `.next` 383.44 MiB +
+`public` 33.90 MiB = 417.34 MiB including `.next/cache` 327.38 MiB (89.96 MiB excluding cache),
 below 495 MiB; Playwright complete-entry desktop (whole reading, pending audio, tablet) 3/3 and
-audio-mix desktop 1/1 pass on the production build; `./freebuff-verify.sh --pre-submit` passes
-with `SPEC_KIT_BASE_REF=c498602906d1ab4a2d1bad07747c591971d3e01d`. Initial submission captures
+audio-mix desktop 1/1 pass on the production build without any pre-click audio wait;
+`./freebuff-verify.sh --pre-submit` passes with
+`SPEC_KIT_BASE_REF=c498602906d1ab4a2d1bad07747c591971d3e01d`. Initial submission captures
 were inspected under `/tmp` (not Git): 1440×900 and 390×844 first rest/breeze, desktop and phone
 finale peaks, phone late golden rain at 10,090 ms.
 
@@ -85,8 +90,8 @@ Audio values are offline envelope measurements; no physical GPU, phone or speake
 
 **Spec Kit feature:** `specs/306-lucky-meter-finale-refinement/`
 
-**Status:** PR #2183 is open, regular, non-draft and unmerged for owner review; follow-up repairs
-are committed for a refreshed current-head verification report.
+**Status:** PR #2183 is open, regular, non-draft and unmerged for owner review; second-round
+review repairs are being pushed for a refreshed current-head verification report.
 
 ## Earlier task (merged as PR #2180) — Grounded Lucky Meter arrival and welcome voice (Spec 304)
 

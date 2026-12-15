@@ -292,14 +292,19 @@ function runFireworks({
   });
   let currentWall = 0;
 
-  const steps = Math.ceil((durationMs + 250) / frameMs);
+  const fixedFrameMs = typeof frameMs === 'function' ? null : frameMs;
+  const steps = fixedFrameMs
+    ? Math.ceil((durationMs + 250) / fixedFrameMs)
+    : Math.ceil((durationMs + 250) / (1000 / 60)) + 20;
   control.captureRaw = false;
   let step = flushFrame(100);
   currentWall = 100;
   let debug = window.__luckyCosmic ? { ...window.__luckyCosmic } : null;
   frames.push({ wall: 100, elapsed: debug?.elapsed ?? 0, ...step, debug });
   for (let index = 1; index <= steps && !done; index += 1) {
-    currentWall = 100 + index * frameMs;
+    currentWall = fixedFrameMs
+      ? 100 + index * fixedFrameMs
+      : currentWall + frameMs(index, currentWall, debug);
     const offset = currentWall - 100;
     // Capture raw point buffers sparsely: every 250 ms before the finale and
     // every ~166 ms from just before the finale to the end. Other frames keep
@@ -650,6 +655,52 @@ describe('cosmic engine firework finale simulation', () => {
     expect(stopFrame.elapsed).toBeGreaterThanOrEqual(CELEBRATION_MS);
     expect(stopFrame.elapsed).toBeLessThanOrEqual(CELEBRATION_MS + 120);
     expect(timing.finaleAtMs).toBeLessThan(fadeFrame.elapsed);
+  }, 30000);
+
+  it('checks the painted spark step before dispatching crackle fade on a late frame', () => {
+    let injectedSlowFrame = false;
+    const run = runFireworks({
+      quality: HIGH_QUALITY,
+      randomSource: () => 0,
+      frameMs: (_index, _wall, lastDebug) => {
+        if (!injectedSlowFrame && lastDebug?.finaleSpawned) {
+          const remaining = lastDebug.finaleSparkEndsAt - lastDebug.elapsed;
+          if (remaining > 788 && remaining <= 816) {
+            injectedSlowFrame = true;
+            return 120;
+          }
+        }
+        return 1000 / 60;
+      },
+    });
+    expect(injectedSlowFrame).toBe(true);
+    expect(run.done).toBe(1);
+    const cueFrame = (name) => run.frames.find((frame) => frame.cues.some((cue) => cue.cue === name));
+    const fadeFrame = cueFrame(FIREWORK_CRACKLE_FADE_CUE);
+    expect(fadeFrame).toBeDefined();
+    // The late raw callback crossed the old fade deadline by wall time, but
+    // the capped 64 ms paint step still leaves more than 700 ms of rendered
+    // sparks. The fade cue must wait for a later painted step, not fire early.
+    expect(fadeFrame.debug.finaleSparkEndsAt - fadeFrame.elapsed).toBeLessThanOrEqual(
+      WILLOW_CRACKLE_FADE_MS + 2,
+    );
+  }, 30000);
+
+  it('freezes finale diagnostics once the rendered sparks end', () => {
+    const run = runFireworks({ quality: HIGH_QUALITY, randomSource: () => 0 });
+    expect(run.done).toBe(1);
+    const lateFrames = run.frames.filter(
+      (frame) => frame.debug && frame.elapsed >= CELEBRATION_MS - 400,
+    );
+    expect(lateFrames.length).toBeGreaterThan(1);
+    expect(new Set(lateFrames.map((frame) => frame.debug.finaleSparkEndsAt)).size).toBe(1);
+    const finalDebug = run.frames.at(-1).debug;
+    expect(finalDebug.finaleSparkEndsAt).toBeLessThanOrEqual(CELEBRATION_MS - 400);
+    expect(finalDebug.finaleCrackleStopAt).toBeLessThanOrEqual(CELEBRATION_MS - 400);
+    expect(finalDebug.finaleCrackleFadeDispatchedAt).toBeGreaterThan(0);
+    expect(finalDebug.finaleCrackleFadeDispatchedAt).toBe(finalDebug.finaleCrackleFadeAt);
+    expect(finalDebug.finaleCrackleStopDispatchedAt).toBeGreaterThan(0);
+    expect(finalDebug.finaleCrackleStopDispatchedAt).toBe(finalDebug.finaleCrackleStopAt);
   }, 30000);
 
   it('never lets still-burning opening bursts suppress the finale shells', () => {

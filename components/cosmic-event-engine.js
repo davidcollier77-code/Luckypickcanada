@@ -568,6 +568,9 @@ export function createCosmicEventEngine({
   let finaleCrackleFadeEntry = null;
   let finaleCrackleStopEntry = null;
   let finaleTrackedFireworks = [];
+  let finaleSparksEndedAt = null;
+  let finaleCrackleFadeFiredAt = 0;
+  let finaleCrackleStopFiredAt = 0;
   let flash = 0;
   let flashPosition = [width * 0.5, height * 0.2];
   let hazeStrength = 0;
@@ -676,14 +679,20 @@ export function createCosmicEventEngine({
     cueQueue.sort((left, right) => left.at - right.at);
   }
 
+  function removeQueuedCue(entry) {
+    const index = cueQueue.indexOf(entry);
+    if (index >= 0) cueQueue.splice(index, 1);
+  }
+
   /**
-   * Re-derives the final crackle fade and stop from the live finale particles.
-   * Particle age advances on the capped paint clock, so slow frames make the
-   * last spark outlive the wall-clock estimate. Rescheduling the pending cues
-   * keeps the audio aligned with the rendered sparks, while
-   * getFinaleCrackleSchedule keeps the stage end as the hard stop.
+   * Re-derives the final crackle fade and stop from the live finale particles
+   * after the current paint step. Particle age advances on the capped paint
+   * clock, so slow frames make the last spark outlive the wall-clock estimate.
+   * Once the last spark dies, its end is recorded once and the estimates freeze
+   * so later empty paints cannot keep moving the reported times.
    */
   function refreshFinaleCrackleSchedule() {
+    if (finaleSparksEndedAt !== null) return;
     let remainingSeconds = 0;
     for (const firework of finaleTrackedFireworks) {
       for (const particle of firework.particles) {
@@ -697,6 +706,7 @@ export function createCosmicEventEngine({
       const remaining = ember.life - ember.age;
       if (remaining > remainingSeconds) remainingSeconds = remaining;
     }
+    if (remainingSeconds <= 0) finaleSparksEndedAt = elapsed;
     const lastSparkEndMs = elapsed + Math.max(0, remainingSeconds) * 1000;
     const crackle = getFinaleCrackleSchedule({
       finaleAtMs: finaleSpawnElapsed,
@@ -709,6 +719,33 @@ export function createCosmicEventEngine({
     finaleCrackleStopAt = crackle.stopAtMs;
     moveQueuedCue(finaleCrackleFadeEntry, crackle.fadeAtMs);
     moveQueuedCue(finaleCrackleStopEntry, crackle.stopAtMs);
+  }
+
+  /**
+   * Dispatches crackle lifecycle cues only after the current particle step has
+   * refreshed their deadlines, so a late raw callback cannot emit a fade or
+   * stop that the capped paint step would push back into the future.
+   */
+  function dispatchFinaleCrackleCues() {
+    if (!finaleSpawned || eventId !== 'fireworks') return;
+    if (
+      finaleCrackleFadeEntry &&
+      !finaleCrackleFadeFiredAt &&
+      finaleCrackleFadeEntry.at <= elapsed
+    ) {
+      finaleCrackleFadeFiredAt = elapsed;
+      removeQueuedCue(finaleCrackleFadeEntry);
+      emitCue(FIREWORK_CRACKLE_FADE_CUE);
+    }
+    if (
+      finaleCrackleStopEntry &&
+      !finaleCrackleStopFiredAt &&
+      finaleCrackleStopEntry.at <= elapsed
+    ) {
+      finaleCrackleStopFiredAt = elapsed;
+      removeQueuedCue(finaleCrackleStopEntry);
+      emitCue(FIREWORK_CRACKLE_STOP_CUE);
+    }
   }
 
   function pushPoint(x, y, size, color, alpha, near = false) {
@@ -1684,6 +1721,9 @@ export function createCosmicEventEngine({
       finaleSpawnElapsed = elapsed;
       finaleWillowCueAt = willowCueAt;
       finaleTrackedFireworks = spawned;
+      finaleSparksEndedAt = null;
+      finaleCrackleFadeFiredAt = 0;
+      finaleCrackleStopFiredAt = 0;
       finaleSparkEndsAt = lastSparkEnd;
       finaleCrackleFadeAt = crackle.fadeAtMs;
       finaleCrackleStopAt = crackle.stopAtMs;
@@ -2090,8 +2130,15 @@ export function createCosmicEventEngine({
       else if (beat.type === 'firework') launchFirework(beat.spec);
       nextSpawnIndex += 1;
     }
-    while (cueQueue.length > 0 && elapsed >= cueQueue[0].at) {
-      emitCue(cueQueue.shift().cue);
+    let cueIndex = 0;
+    while (cueIndex < cueQueue.length && cueQueue[cueIndex].at <= elapsed) {
+      const entry = cueQueue[cueIndex];
+      if (entry === finaleCrackleFadeEntry || entry === finaleCrackleStopEntry) {
+        cueIndex += 1;
+        continue;
+      }
+      cueQueue.splice(cueIndex, 1);
+      emitCue(entry.cue);
     }
 
     if (!finaleSpawned && elapsed >= finaleAt) {
@@ -2150,7 +2197,10 @@ export function createCosmicEventEngine({
     }
     if (smoke.length > 0) updateSmoke(deltaSeconds, globalAlpha);
     if (embers.length > 0) updateEmbers(deltaSeconds, globalAlpha);
-    if (finaleSpawned && eventId === 'fireworks') refreshFinaleCrackleSchedule();
+    if (finaleSpawned && eventId === 'fireworks') {
+      refreshFinaleCrackleSchedule();
+      dispatchFinaleCrackleCues();
+    }
     if (shockwaves.length > 0) updateShockwaves(deltaSeconds, globalAlpha);
 
     updateLights(deltaSeconds);
@@ -2188,8 +2238,10 @@ export function createCosmicEventEngine({
         lights: activeLights.length,
         finaleSpawned,
         finaleSparkEndsAt: Math.round(finaleSparkEndsAt),
-        finaleCrackleFadeAt: Math.round(finaleCrackleFadeAt),
-        finaleCrackleStopAt: Math.round(finaleCrackleStopAt),
+        finaleCrackleFadeAt: Math.round(finaleCrackleFadeFiredAt || finaleCrackleFadeAt),
+        finaleCrackleStopAt: Math.round(finaleCrackleStopFiredAt || finaleCrackleStopAt),
+        finaleCrackleFadeDispatchedAt: Math.round(finaleCrackleFadeFiredAt),
+        finaleCrackleStopDispatchedAt: Math.round(finaleCrackleStopFiredAt),
         farDropped: farBatch.dropped,
         nearDropped: nearBatch ? nearBatch.dropped : 0,
         droppedPoints,

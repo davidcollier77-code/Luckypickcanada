@@ -92,10 +92,13 @@
       "specs": [
         "button-experience.spec.ts",
         "homepage.spec.ts",
-        "lucky-meter-audio-mix.spec.ts",
         "lucky-reveal-selection.spec.ts",
         "mobile-accessibility.spec.ts"
       ]
+    },
+    {
+      "match": ["public/sounds/**"],
+      "specs": ["lucky-meter-audio-mix.spec.ts"]
     },
     {
       "match": ["components/Turnstile*", "app/**/turnstile*"],

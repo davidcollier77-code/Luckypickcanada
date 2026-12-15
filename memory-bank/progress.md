@@ -28,21 +28,26 @@ This file records durable project milestones and decisions, not a chronological 
   embers), refreshing pending fade/stop timing from rendered particle lifetime on slow frames
   with the stage end as hard stop; `DailyResonance` handles fade/stop and cleans up on
   completion, unmount, visibility hidden, day rollover and reduced motion.
-- **PR #2183 follow-up repairs:** registered the audio-mix Playwright spec in the visual impact
-  map, shard plan and smart-scheduling expectations; cleared trace intervals on `pagehide` and
-  verified live destination audio readiness before Start; fixed airborne leaf flutter scaling;
-  restored non-fireworks engine budgets; filtered deferred skip labels from critical diagnostics;
-  and sourced the audio-mix spec from production cue/source/timing definitions.
+- **PR #2183 follow-up repairs:** registered the audio-mix Playwright spec under the Lucky
+  Meter rule and a dedicated `public/sounds/**` rule in the visual impact map, shard plan and
+  smart-scheduling expectations; cleared trace intervals on `pagehide` and checked live
+  destination audio readiness at the earliest actionable Start without pre-click waiting; fixed
+  airborne leaf flutter scaling; restored non-fireworks engine budgets; dispatched finale
+  crackle lifecycle cues only after the painted particle step refreshes deadlines and froze
+  spark diagnostics after the first empty paint while keeping dispatched timestamps separate;
+  filtered deferred skip labels from critical diagnostics; and sourced the audio-mix spec from
+  production cue/source/timing definitions.
 - **Verified:** initial submission had focused Vitest 12 files / 179 tests, `tsc --noEmit`,
   clean production build 466.63 MiB including `.next/cache` and the Playwright production matrix
-  passing. Follow-up (2026-12-15): full unit suite 163 files / 2,006 tests pass; focused Vitest 6
-  files / 104 tests pass; `tsc --noEmit` passes; clean production build `.next` 382.84 MiB +
-  `public` 33.90 MiB = 416.73 MiB including `.next/cache` 327.32 MiB (89.41 MiB excluding cache,
-  below 495 MiB); complete-entry desktop 3/3 and audio-mix desktop 1/1 pass; `freebuff-verify.sh
-  --pre-submit` passes. Live captures under `/tmp` (not Git) inspected for first rest/breeze
-  desktop+phone, finale peaks and phone late rain. Software-WebGL adaptive `nearDead` prevented a
-  live near-surface capture; that layer and its UI coverage are verified by raw-buffer engine and
-  DOM tests. No physical GPU, phone or speakers were available.
+  passing. Second-round verification (2026-12-15): full unit suite 163 files / 2,009 tests pass;
+  focused Vitest 3 files / 55 tests pass; `tsc --noEmit` passes; clean production build `.next`
+  383.44 MiB + `public` 33.90 MiB = 417.34 MiB including `.next/cache` 327.38 MiB (89.96 MiB
+  excluding cache, below 495 MiB); complete-entry desktop 3/3 and audio-mix desktop 1/1 pass on
+  the production build; `freebuff-verify.sh --pre-submit` passes. Live captures under `/tmp`
+  (not Git) inspected for first rest/breeze desktop+phone, finale peaks and phone late rain.
+  Software-WebGL adaptive `nearDead` prevented a live near-surface capture; that layer and its UI
+  coverage are verified by raw-buffer engine and DOM tests. No physical GPU, phone or speakers
+  were available.
 
 ## 2026-12-15 — Grounded Lucky Meter arrival and welcome voice (Spec 304)
 

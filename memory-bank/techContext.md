@@ -63,9 +63,14 @@
   `firework-crackle-stop` at `stopAt = max(cueAt, min(duration, lastSparkEnd))`. After every
   painted step, `refreshFinaleCrackleSchedule` re-derives the last spark end from the live
   remaining rendered lifetime of the finale particles and embers and moves the pending fade/stop
-  queued entries, so slow frames (wall delta up to 120 ms, 64 ms particle paint cap) do not fire
-  crackle early while stage end stays the hard stop. Debug fields `finaleSparkEndsAt`,
-  `finaleCrackleFadeAt`, `finaleCrackleStopAt` expose the schedule. `DailyResonance.tsx` handles
+  queued entries, then `dispatchFinaleCrackleCues` emits them only after that refresh, so slow
+  frames (wall delta up to 120 ms, 64 ms particle paint cap) cannot fire crackle early or emit
+  on a late raw callback before the paint updates; stage end stays the hard stop. Once the last
+  spark disappears, its end is recorded once and the estimates freeze, so later empty paints do
+  not drift to stage end. Dispatched timestamps are kept separately from pending estimates.
+  Debug fields `finaleSparkEndsAt`, `finaleCrackleFadeAt`, `finaleCrackleStopAt`,
+  `finaleCrackleFadeDispatchedAt` and `finaleCrackleStopDispatchedAt` expose the schedule and
+  actual dispatch times. `DailyResonance.tsx` handles
   those markers before `isEventCue`, fades live `willowCrackle` instances from their live volume,
   stops them at the stop marker, fades/stops sustained audio on visibility hidden
   (`stopEventAudio(120)` while `stageActive`), completion, day rollover, Start and unmount, and
@@ -79,9 +84,12 @@
   The Playwright audio-mix test builds its rendered layers from production `EVENT_CUE_LAYERS`,
   `LUCKY_METER_SOUND_SOURCES` and `WILLOW_CRACKLE_DELAY_MS`; only peak/RMS thresholds are local.
 - **Visual scheduling.** `tests/visual/impact-map.json` maps `lucky-meter-audio-mix.spec.ts`
-  under the Lucky Meter rule and the `public/sounds/**` rule; `tests/visual/shard-plan.json`
-  carries its 10,000 ms entry; `__tests__/playwright-smart-scheduling.test.js` expects 24
-  discovered specs and audio-mix selection for Lucky Meter changes.
+  under the Lucky Meter rule and a dedicated `public/sounds/**` rule (not the shared UI rule,
+  so checkout/focus changes do not select it); `tests/visual/shard-plan.json` carries its
+  10,000 ms entry; `__tests__/playwright-smart-scheduling.test.js` expects 24 discovered specs,
+  audio-mix selection for Lucky Meter and shipped sound changes, and keeps it unselected for
+  checkout/focus changes. Complete-entry capable/tablet tests click at the earliest actionable
+  Start and check live destination `data-audio-ready="true"` there without waiting for audio.
 
 ## Lucky Meter arrival gate (Spec 297)
 
