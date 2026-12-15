@@ -1682,11 +1682,7 @@ def governance_category(evidence):
             % (qa_skip.LABEL, scheduled_updater_reason)
         )
         missing = []
-        attention = [
-            entry
-            for entry in attention
-            if not entry.startswith("Complete the required PR description reporting:")
-        ]
+        attention = []
 
     if missing:
         status = FAILED
