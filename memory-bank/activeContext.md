@@ -1,12 +1,62 @@
-# Active Context — Complete live Lucky Meter (Spec 300)
+# Active Context
 
-**Updated:** 2026-12-14
+**Updated:** 2026-12-15
+
+**Base:** main at `e61bcbe` (Spec 300, PR #2171, merged).
+
+## Current task (implemented, PR pending) — Lucky Meter live display density (Spec 301)
+
+Automatic drawing-buffer density when the display's effective pixel density
+changes but the canvas CSS size does not. Only pixel density adapts; the
+complete high-detail composition, reveal and timing stay identical.
+
+**Finding:** the merged path measured the canvas correctly and refitted density on
+resize, but its only trigger was a content-box `ResizeObserver`. A `window.resize`
+listener existed only when `ResizeObserver` was absent. A browser zoom, OS scale
+change, monitor move or fullscreen transition that left the capped stage at the
+same CSS size therefore kept the old buffer.
+
+**Implemented:** one watcher module (`app/lib/graphics/surface-density.js`) owned
+by `app/lib/graphics/stage.js`. It measures on a guarded
+`device-pixel-content-box` observer plus the content-box observer, `window.resize`,
+`visibilitychange`, `pageshow`, `fullscreenchange` and `orientationchange`, and a
+re-armed `matchMedia('(resolution: <dpr>dppx)')` query; `focus`/`pointerdown` is a
+last resort. A zero-size box is ignored, so a hidden canvas cannot collapse.
+`dispose()` stops it before the renderer. Density is the only thing a live change
+moves: the 2.2 MP budget, the ladder and the 3× ceiling are unchanged, and no
+geometry, material, lighting, shadow, particle, reflection, effect, audio or
+timing changed.
+
+**Tests:** 8 watcher unit tests and 9 stage integration tests, including DPR
+changes without a CSS change, zoom/fractional ratios, the CSS content-box refit
+and camera aspect, fullscreen no-op, hidden-ratio restoration, persisted
+`pageshow`, zero size and disposal. The A17 Playwright spec gains a synthetic live
+DPR check (a CDP DPR override fires no JS event).
+
+**Verified:** focused Vitest 7 files / 145 tests; full suite 161 files / 1,939
+tests; `tsc --noEmit`; production build 414.91 MiB (below 495 MiB);
+`./freebuff-verify.sh --pre-submit` (435 Python checker tests, Spec Kit gate);
+A17 Playwright 2/2 on the production build (`CI=1`, 58.3 s). The dev-server
+Playwright run timed out at the 30 s readiness wait for both tests; the
+production-build run is the browser evidence.
+
+**Not verified:** physical devices (Windows mixed scale, 4K, macOS Retina,
+Galaxy A17, iPad, iPhone), real zoom/monitor events in Safari/Firefox, and a
+live mid-reveal density change (T022). No physical hardware is attached.
+
+**Spec Kit feature:** `specs/301-lucky-meter-display-density/`
+
+**Status:** implementation complete. Owner decision A1 approved (keep the 2.2 MP
+budget, ladder and 3× ceiling); A2–A4 are not approved. The regular, non-draft PR
+is submitted for owner review and left open and unmerged.
+
+## Completed task — Complete live Lucky Meter (Spec 300)
 
 **Base:** main at `1c12733`. Task branch `fix/lucky-meter-live-instrument`.
 
 **Spec Kit feature:** `specs/300-lucky-meter-live-instrument/`
 
-## Current task
+### Spec 300 task
 
 Restore the complete, correctly functioning premium 3D Lucky Meter on mobile,
 tablet and desktop. One instrument, one reveal; only responsive scale and

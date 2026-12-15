@@ -98,8 +98,28 @@ complete high tier at 3×, exactly like a tablet or a desktop at their own fitte
 
 The runtime resolution governor and the MSAA change remain deferred until on-device frame-time
 measurements exist; this phase changes selection and density only. A zero-sized canvas returns the
-caller to the viewport path. The tier is fixed when the scene is created; a later resize refits only
-the drawing-buffer density to the same 2.2 MP budget.
+caller to the viewport path. The tier is fixed when the scene is created; a later change to the
+effective density refits only the drawing-buffer density to the same 2.2 MP budget.
+
+#### Live display density (spec 301)
+
+A content-box `ResizeObserver` reports the canvas CSS box, not the device-pixel box. Browser zoom,
+an operating-system display-scale change, a window move between monitors and some fullscreen
+transitions can change `window.devicePixelRatio` while that CSS box stays the same. `stage.js` now
+uses `app/lib/graphics/surface-density.js`, which forwards these signals to the existing
+`handleResize`:
+
+- `ResizeObserver` with `device-pixel-content-box` where supported, plus the content-box observer;
+- `window.resize`, always registered;
+- the `(resolution: <dpr>dppx)` media query, re-armed after every change;
+- `visibilitychange`, `pageshow`, `fullscreenchange` and `orientationchange`;
+- a ratio comparison on `focus` and `pointerdown` as the last-resort check.
+
+No signal polls or reads the canvas per frame. A canvas with no layout box is ignored, so a density
+event cannot collapse the buffer. The tier is never re-resolved: only `maxPixelRatio` and the
+drawing buffer move. Safari does not support `device-pixel-content-box`, and its resolution media
+query does not update on zoom (WebKit bug 317839), so the window resize is its primary zoom path.
+Pinch zoom does not change `devicePixelRatio` and therefore does not change the buffer.
 
 ### Seasonal liquid hue contract (specs 279–280)
 
