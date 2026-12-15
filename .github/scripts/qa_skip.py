@@ -254,10 +254,22 @@ def scheduled_documentation_updater(pr, files):
         path = entry.get("filename")
         if not _safe_repo_path(path):
             return False, "the changed-file list contains an unsafe or malformed path"
-        if path in seen:
-            return False, "the changed-file list contains a duplicate path"
-        seen.add(path)
-        if not path_is_allowed(path):
-            return False, "the update changes a path outside the %s allowlist" % scope_name
+
+        status = (entry.get("status") or "").casefold()
+        previous_path = entry.get("previous_filename")
+        if status in {"renamed", "copied"} and not previous_path:
+            return False, "GitHub rename/copy evidence is missing the previous filename"
+        paths_to_check = [path]
+        if previous_path is not None:
+            if not _safe_repo_path(previous_path):
+                return False, "the changed-file list contains an unsafe previous filename"
+            paths_to_check.append(previous_path)
+
+        for candidate in paths_to_check:
+            if candidate in seen:
+                return False, "the changed-file list contains a duplicate path"
+            seen.add(candidate)
+            if not path_is_allowed(candidate):
+                return False, "the update changes a path outside the %s allowlist" % scope_name
 
     return True, "verified scheduled %s updater with exact changed-path scope" % scope_name
