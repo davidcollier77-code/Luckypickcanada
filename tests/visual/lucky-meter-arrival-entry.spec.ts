@@ -26,6 +26,13 @@ interface ArrivalCanvasSample {
   maxYFraction: number;
 }
 
+interface ArrivalProbe {
+  first: ArrivalCanvasSample | null;
+  held: ArrivalCanvasSample | null;
+  lifting: ArrivalCanvasSample | null;
+  removed: boolean;
+}
+
 /**
  * Installs a Web Audio probe that tags each decoded buffer with its source byte
  * length and records every AudioBufferSourceNode.start with the overlay state at
@@ -127,12 +134,27 @@ async function reachHydratedHomeCta(page: Page) {
  */
 async function installArrivalProbe(page: Page) {
   await page.addInitScript(() => {
-    const probe: {
-      first: ArrivalCanvasSample | null;
-      held: ArrivalCanvasSample | null;
-      lifting: ArrivalCanvasSample | null;
-    } = { first: null, held: null, lifting: null };
-    (window as Window & { __arrivalProbe?: typeof probe }).__arrivalProbe = probe;
+    // The arrival is Canvas 2D. Headless software WebGL can stall the main
+    // thread for many seconds when the meter's optional 3D stage initialises,
+    // letting the wall-clock breeze finish before its frames are painted.
+    // Decline optional WebGL in this pixel probe so the 2D arrival runs its
+    // real frames; the page keeps its non-WebGL fallback.
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      ...args: Parameters<typeof originalGetContext>
+    ) {
+      if (String(args[0]).startsWith('webgl')) return null;
+      return originalGetContext.apply(this, args);
+    } as typeof HTMLCanvasElement.prototype.getContext;
+
+    const probe: ArrivalProbe = {
+      first: null,
+      held: null,
+      lifting: null,
+      removed: false,
+    };
+    (window as Window & { __arrivalProbe?: ArrivalProbe }).__arrivalProbe = probe;
 
     const sample = (): ArrivalCanvasSample => {
       const canvas = document.querySelector<HTMLCanvasElement>(
@@ -226,21 +248,15 @@ async function installArrivalProbe(page: Page) {
         }
         return;
       }
-      if (probe.lifting) return;
-      // The lifting phase can be batched away on a starved main thread, so
-      // detect the lift from pixels above the resting top edge instead of
-      // waiting for its attribute. A leaf rising 15 px or more enters this
-      // narrow band while the rest of the pile is still below it.
       if (!canvas) {
-        probe.lifting = {
-          phase: 'gone',
-          hash: 0,
-          strongPixels: 0,
-          minYFraction: 1,
-          maxYFraction: 0,
-        };
+        probe.removed = true;
         return;
       }
+      if (probe.lifting) return;
+      // Detect the lift from pixels above the resting top edge on real 2D
+      // frames instead of waiting for the `lifting` attribute, which can be
+      // batched away on a starved main thread. A leaf rising 15 px or more
+      // enters this narrow band while the rest of the pile is still below it.
       const restingTop = Math.ceil(probe.first.minYFraction * canvas.height);
       const bandTop = Math.max(0, restingTop - 80);
       const bandHeight = restingTop - 15 - bandTop;
@@ -286,13 +302,7 @@ async function installArrivalProbe(page: Page) {
 async function readArrivalProbe(page: Page) {
   return page.evaluate(
     () =>
-      (window as Window & {
-        __arrivalProbe?: {
-          first: ArrivalCanvasSample | null;
-          held: ArrivalCanvasSample | null;
-          lifting: ArrivalCanvasSample | null;
-        };
-      }).__arrivalProbe,
+      (window as Window & { __arrivalProbe?: ArrivalProbe }).__arrivalProbe,
   );
 }
 
@@ -305,14 +315,12 @@ async function assertGroundedArrivalSequence(page: Page) {
   try {
     await page.waitForFunction(
       () => {
-        const probe = (window as Window & {
-          __arrivalProbe?: {
-            first: ArrivalCanvasSample | null;
-            held: ArrivalCanvasSample | null;
-            lifting: ArrivalCanvasSample | null;
-          };
-        }).__arrivalProbe;
-        return Boolean(probe?.first && probe?.held && probe?.lifting);
+        const probe = (window as Window & { __arrivalProbe?: ArrivalProbe })
+          .__arrivalProbe;
+        // Wait for a real lifted pixel sample, or for removal so a missing
+        // lift fails immediately instead of timing out. Removal is recorded
+        // separately; it can never satisfy the lift observation.
+        return Boolean(probe?.first && probe?.held && (probe.lifting || probe.removed));
       },
       null,
       { timeout: 60_000 },
@@ -342,7 +350,6 @@ async function assertGroundedArrivalSequence(page: Page) {
   const lifting = probe?.lifting;
   expect(first).not.toBeNull();
   expect(held).not.toBeNull();
-  expect(lifting).not.toBeNull();
   expect(first!.phase).toBe('resting');
   expect(first!.strongPixels).toBeGreaterThan(800);
   // 0.80 is below the instrument base and above every authored ground band's
@@ -356,17 +363,21 @@ async function assertGroundedArrivalSequence(page: Page) {
   expect(held!.strongPixels).toBe(first!.strongPixels);
   expect(held!.minYFraction).toBe(first!.minYFraction);
 
-  expect(lifting).not.toBeNull();
-  if (lifting!.phase !== 'gone') {
-    expect(
-      lifting!.minYFraction,
-      `first=${JSON.stringify(first)} held=${JSON.stringify(held)} lifting=${JSON.stringify(lifting)} probe=${JSON.stringify(probe)}`,
-    ).toBeLessThan(first!.minYFraction - 0.01);
-  }
+  expect(
+    lifting,
+    `first=${JSON.stringify(first)} held=${JSON.stringify(held)} lifting=${JSON.stringify(lifting)} probe=${JSON.stringify(probe)}`,
+  ).not.toBeNull();
+  expect(
+    lifting!.minYFraction,
+    `first=${JSON.stringify(first)} held=${JSON.stringify(held)} lifting=${JSON.stringify(lifting)} probe=${JSON.stringify(probe)}`,
+  ).toBeLessThan(first!.minYFraction - 0.01);
 
   await expect(page.locator('[data-testid="lucky-meter-arrival-leaves"]')).toHaveCount(0, {
     timeout: 15_000,
   });
+  await expect
+    .poll(async () => (await readArrivalProbe(page))?.removed)
+    .toBe(true);
   await waitForStart(page);
 }
 

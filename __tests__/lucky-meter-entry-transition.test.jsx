@@ -241,6 +241,33 @@ describe('Lucky Meter entry transition', () => {
     expect(entry.getLuckyMeterEntryState().phase).toBe('preparing');
   });
 
+  it('lets the voice start only while its entry still owns the overlay', async () => {
+    const { entry, Transition } = await load();
+    render(<Transition />);
+    let shouldPlay;
+    voice.play.mockImplementationOnce((options) => {
+      shouldPlay = options?.shouldPlay;
+      return Promise.resolve(true);
+    });
+
+    act(() => {
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-cta', welcomeVoice: true });
+    });
+    expect(voice.play).toHaveBeenCalledWith({ shouldPlay: expect.any(Function) });
+    expect(shouldPlay()).toBe(true);
+
+    act(() => {
+      entry.endLuckyMeterEntry('cancelled');
+    });
+    expect(shouldPlay()).toBe(false);
+
+    // A later entry has its own generation; the stale request stays closed.
+    act(() => {
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-cta' });
+    });
+    expect(shouldPlay()).toBe(false);
+  });
+
   it('plays once when the click itself starts the entry and once for a later entry generation', async () => {
     const { entry } = await load();
 

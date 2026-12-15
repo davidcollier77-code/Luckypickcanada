@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARRIVAL_LEAF_BOTTOM_EXTENT,
   ARRIVAL_TIMELINE,
   ARRIVAL_TIMING,
   createArrivalLeaves,
+  fitArrivalLeafState,
   getArrivalDurationMs,
   sampleArrivalLeaf,
   sampleArrivalWind,
@@ -156,6 +158,46 @@ describe('arrival leaves composition', () => {
       expect(item.x).toBeGreaterThanOrEqual(0.03);
       expect(item.x).toBeLessThanOrEqual(0.97);
     }
+  });
+
+  it('fits resting leaves and their contact shadows inside a short landscape canvas', () => {
+    const viewport = { width: 844, height: 390 };
+    for (const random of [() => 0, () => 0.999999, still]) {
+      const leaves = createArrivalLeaves(random, 34, viewport);
+      expect(leaves).toHaveLength(34);
+      for (const item of leaves) {
+        expect(item.y).toBeGreaterThanOrEqual(GROUND.min);
+        expect(item.y).toBeLessThanOrEqual(GROUND.max);
+        expect(
+          item.y * viewport.height + item.size * ARRIVAL_LEAF_BOTTOM_EXTENT,
+          `${item.id} at ${item.y}`,
+        ).toBeLessThanOrEqual(viewport.height + 1e-6);
+        const state = sampleArrivalLeaf(item, 0, { gust: 0, cross: 0 });
+        expect(state.y).toBe(item.y);
+      }
+    }
+  });
+
+  it('refits the same resting leaf when the canvas height shrinks', () => {
+    const leaves = createArrivalLeaves(() => 0.999999, 34, {
+      width: 1440,
+      height: 900,
+    });
+    const front = leaves[leaves.length - 1];
+    const rest = sampleArrivalLeaf(front, 0, { gust: 0, cross: 0 });
+    expect(front.y * 900 + front.size * ARRIVAL_LEAF_BOTTOM_EXTENT).toBeLessThanOrEqual(
+      900,
+    );
+
+    // In a tall canvas the pose is already fitted and stays the same object.
+    expect(fitArrivalLeafState(front, rest, 900)).toBe(rest);
+
+    const fitted = fitArrivalLeafState(front, rest, 390);
+    expect(fitted).not.toBe(rest);
+    expect(fitted.y).toBeLessThan(rest.y);
+    expect(fitted.y * 390 + front.size * ARRIVAL_LEAF_BOTTOM_EXTENT).toBeLessThanOrEqual(
+      390 + 1e-6,
+    );
   });
 
   it('is deterministic for a fixed random source and varies otherwise', () => {

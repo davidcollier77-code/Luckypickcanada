@@ -181,7 +181,14 @@ function requestWelcomeVoice(generation) {
   if (welcomeVoiceGeneration === generation) return;
   welcomeVoiceGeneration = generation;
   try {
-    void Promise.resolve(playLuckyMeterWelcomeVoice()).catch(() => {
+    void Promise.resolve(
+      playLuckyMeterWelcomeVoice({
+        // Loading can finish after the overlay closes or a later entry begins.
+        // Recheck this request's own entry immediately before playback;
+        // overlay exit never waits for the voice.
+        shouldPlay: () => state.phase !== 'idle' && state.generation === generation,
+      }),
+    ).catch(() => {
       // A voice failure must never break the entry or navigation.
     });
   } catch {

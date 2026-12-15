@@ -490,13 +490,26 @@ function loadWelcomeVoice() {
  * is resumed synchronously before any await. Loading, decoding, playback or
  * context failures are caught and logged, and resolve false without rejecting.
  * The entry transition never awaits this promise, so a slow or missing voice
- * asset cannot delay the overlay or block readiness.
+ * asset cannot delay the overlay or block readiness. `shouldPlay` lets the
+ * caller confirm that the requesting entry still owns the overlay immediately
+ * before playback starts; the check never runs the other way round, so audio
+ * loading cannot hold the overlay open.
  *
+ * @param {{ shouldPlay?: () => boolean }} [options]
  * @returns {Promise<boolean>} True when playback was started.
  */
-export function playLuckyMeterWelcomeVoice() {
+export function playLuckyMeterWelcomeVoice({ shouldPlay } = {}) {
   if (typeof window === 'undefined') return Promise.resolve(false);
   const version = generation;
+  const canStart = () => {
+    if (typeof shouldPlay !== 'function') return true;
+    try {
+      return Boolean(shouldPlay());
+    } catch {
+      return false;
+    }
+  };
+  if (!canStart()) return Promise.resolve(false);
   // Resume the shared Howler context inside the committed click before waiting
   // for the short local asset to decode.
   void unlockAudioContext();
@@ -505,6 +518,9 @@ export function playLuckyMeterWelcomeVoice() {
       if (!sound || version !== generation || welcomeVoice !== sound) return false;
       try {
         if (sound.state?.() !== 'loaded') return false;
+        // The entry can close while the local recording is still decoding; do
+        // not start the voice over the meter once its overlay is gone.
+        if (!canStart()) return false;
         sound.stop();
         sound.play();
         return true;

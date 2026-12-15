@@ -70,6 +70,53 @@ const GROUND_FLOOR = 0.835;
 const GROUND_CEILING = 0.955;
 
 /**
+ * Lowest painted point of a resting leaf and its contact shadow, measured
+ * below the leaf centre as a fraction of its size. The contact shadow is the
+ * lower of the two: its centre sits 0.45 * size below the leaf, and its
+ * rotated ellipse (radii 0.46 * size and 0.13 * size, rotation -0.18 rad)
+ * extends a further sqrt((0.46 * sin 0.18)^2 + (0.13 * cos 0.18)^2) * size.
+ * The leaf path itself never reaches more than half its size below the centre.
+ */
+export const ARRIVAL_LEAF_BOTTOM_EXTENT = Math.max(
+  0.5,
+  0.45 + Math.hypot(0.46 * Math.sin(-0.18), 0.13 * Math.cos(-0.18)),
+);
+
+/**
+ * Highest resting y fraction whose leaf and contact shadow stay inside a
+ * canvas of `height` CSS pixels. Coordinates are fractions of viewport height
+ * while leaf sizes are CSS pixels, so a short landscape canvas needs a lower
+ * ceiling than a tall one.
+ *
+ * @param {number} size Leaf size in CSS pixels.
+ * @param {number} height Canvas height in CSS pixels.
+ * @returns {number}
+ */
+export function getArrivalLeafMaxYFraction(size, height) {
+  const canvasHeight = Number.isFinite(height) && height > 0 ? height : 900;
+  const leafSize = Number.isFinite(size) && size > 0 ? size : 0;
+  return Math.max(0, 1 - (leafSize * ARRIVAL_LEAF_BOTTOM_EXTENT) / canvasHeight);
+}
+
+/**
+ * Fits a resting or lifting leaf state inside the current canvas height by
+ * reducing its y fraction when its contact shadow would be cropped at the
+ * bottom. The original state is returned when it already fits, so normal
+ * viewports keep the exact same pose and no extra object is allocated.
+ *
+ * @param {{ size?: number }} leaf
+ * @param {{ y?: number }} state
+ * @param {number} height
+ * @returns {object}
+ */
+export function fitArrivalLeafState(leaf, state, height) {
+  if (!state || !Number.isFinite(state.y)) return state;
+  const maxY = getArrivalLeafMaxYFraction(leaf?.size, height);
+  if (state.y <= maxY) return state;
+  return { ...state, y: maxY };
+}
+
+/**
  * The ground mound, back to front. Bands are viewport fractions; sizes are CSS
  * pixels before the viewport scale is applied. Every band sits inside the
  * foreground ground strip below the instrument base.
@@ -131,8 +178,9 @@ function bandForIndex(index, total) {
  *
  * Positions are viewport fractions, so a resize keeps the arrangement. Sizes
  * are CSS pixels and are aware of the viewport: a phone gets a smaller mound.
- * The returned leaves are already in their settled places; the motion sampler
- * draws them there from the first frame.
+ * On a short canvas the resting y is fitted so the leaf and its contact shadow
+ * stay inside the canvas height. The returned leaves are already in their
+ * settled places; the motion sampler draws them there from the first frame.
  *
  * @param {() => number} [random] Injectable random source.
  * @param {number} [count] Number of leaves to place.
@@ -145,6 +193,7 @@ export function createArrivalLeaves(
   viewport = { width: 1440, height: 900 },
 ) {
   const width = Number.isFinite(viewport?.width) ? viewport.width : 1440;
+  const height = Number.isFinite(viewport?.height) ? viewport.height : 900;
   const mobile = width < 640;
   const leaves = [];
   const requested = Math.max(1, Math.round(count) || 1);
@@ -158,12 +207,20 @@ export function createArrivalLeaves(
     // Every viewport uses the foreground ground strip below the instrument base.
     const yRange = [Math.max(GROUND_FLOOR, band.y[0]), Math.min(GROUND_CEILING, band.y[1])];
 
+    const x = randomBetween(random, xRange[0], xRange[1]);
+    const authoredY = randomBetween(random, yRange[0], yRange[1]);
+    // Small enough to read as a real leaf at rest, never as a banner.
+    const size = randomBetween(random, band.size[0], band.size[1]) * sizeScale;
+    // Keep the whole front row and its contact shadow inside a short canvas,
+    // such as a landscape phone; taller viewports keep the authored y.
+    const maxY = Math.min(GROUND_CEILING, getArrivalLeafMaxYFraction(size, height));
+    const y = authoredY > maxY ? maxY : authoredY;
+
     leaves.push({
       id: `arrival-leaf-${index}`,
-      x: randomBetween(random, xRange[0], xRange[1]),
-      y: randomBetween(random, yRange[0], yRange[1]),
-      // Small enough to read as a real leaf at rest, never as a banner.
-      size: randomBetween(random, band.size[0], band.size[1]) * sizeScale,
+      x,
+      y,
+      size,
       rotation: randomBetween(random, -0.85, 0.85),
       tilt: randomBetween(random, 0.58, 0.94),
       colour: pickLeafColour(random),

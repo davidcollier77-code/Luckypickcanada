@@ -179,6 +179,39 @@ describe('Lucky Meter welcome voice playback', () => {
     expect(warn.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('skips playback when the requesting entry closes while the voice is loading', async () => {
+    const audio = await loadAudio();
+    howler.mode = 'manual';
+    let active = true;
+    const pending = audio.playLuckyMeterWelcomeVoice({ shouldPlay: () => active });
+    await vi.waitFor(() => expect(howler.instances).toHaveLength(1));
+    const sound = howler.instances[0];
+
+    active = false;
+    sound._state = 'loaded';
+    sound._emit('load');
+    await expect(pending).resolves.toBe(false);
+    expect(sound.stop).not.toHaveBeenCalled();
+    expect(sound.play).not.toHaveBeenCalled();
+
+    // The decoded recording stays reusable by a later active entry.
+    active = true;
+    await expect(
+      audio.playLuckyMeterWelcomeVoice({ shouldPlay: () => active }),
+    ).resolves.toBe(true);
+    expect(sound.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not load or play when the requesting entry is already inactive', async () => {
+    const audio = await loadAudio();
+    const shouldPlay = vi.fn(() => false);
+
+    await expect(audio.playLuckyMeterWelcomeVoice({ shouldPlay })).resolves.toBe(false);
+    expect(shouldPlay).toHaveBeenCalledTimes(1);
+    expect(howler.unlock).not.toHaveBeenCalled();
+    expect(howler.instances).toHaveLength(0);
+  });
+
   it('stops, unloads and ignores an in-flight load after release', async () => {
     const audio = await loadAudio();
     howler.mode = 'manual';

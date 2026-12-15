@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ARRIVAL_TIMING,
   createArrivalLeaves,
+  fitArrivalLeafState,
   getArrivalDurationMs,
   sampleArrivalLeaf,
   sampleArrivalWind,
@@ -234,7 +235,11 @@ function drawScene(ctx, leaves, elapsedMs, width, height) {
   // mound's overlap stable while the leaves fall in and are lifted one by one.
   for (const leaf of leaves) {
     const state = sampleArrivalLeaf(leaf, elapsedMs, wind);
-    if (state.visible) drawLeaf(ctx, leaf, state, width, height);
+    if (state.visible) {
+      // Fit against the current height so a resize to a short canvas keeps the
+      // front row and its contact shadow inside the frame.
+      drawLeaf(ctx, leaf, fitArrivalLeafState(leaf, state, height), width, height);
+    }
   }
 }
 
