@@ -14,14 +14,14 @@
 
 ## Phase 2: Implementation
 
-- [ ] T004 Add a distinct scheduled-documentation-updater authority and strict PR/branch/file-scope verifier to `.github/scripts/qa_skip.py`.
-- [ ] T005 Add unit coverage for both accepted updater scopes and fail-closed cases to `.github/scripts/test_qa_skip.py`.
-- [ ] T006 Apply the verified authority to Governance only when normal declarations are missing, without changing Dependabot behavior, in `.github/scripts/pr_verification_report.py`.
-- [ ] T007 Add report-level positive and negative regressions to `.github/scripts/test_pr_verification_report.py`.
+- [x] T004 Add a distinct scheduled-documentation-updater authority and strict PR/branch/file-scope verifier to `.github/scripts/qa_skip.py`.
+- [x] T005 Add unit coverage for both accepted updater scopes and fail-closed cases to `.github/scripts/test_qa_skip.py`.
+- [x] T006 Apply the verified authority to Governance only when normal declarations are missing, without changing Dependabot behavior, in `.github/scripts/pr_verification_report.py`.
+- [x] T007 Add report-level positive and negative regressions to `.github/scripts/test_pr_verification_report.py`.
 
 ## Phase 3: Review and verification
 
-- [ ] T008 Review the complete seven-file diff and verify the new skip is narrower than, and consistent with, the established Spec Kit updater allowlists.
+- [x] T008 Review the complete seven-file diff and verify the new skip is narrower than, and consistent with, the established Spec Kit updater allowlists.
 - [ ] T009 Run the Python QA-checker suite, including the two modified test modules, in an authorized GitHub Actions environment. Local execution was not authorized by the startup preflight.
 - [ ] T010 Confirm Application Verification, Spec Kit Task Artifacts, PR Scope Verification, Protected File Changes, Verification Integrity, and the consolidated report on this PR's exact current HEAD SHA.
 - [ ] T011 Hand off one regular, non-draft PR against main, open and unmerged; do not post an owner approval command or merge it.
