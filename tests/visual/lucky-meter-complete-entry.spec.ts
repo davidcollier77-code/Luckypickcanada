@@ -15,6 +15,8 @@ import { expect, test } from '@playwright/test';
  * request there.
  *
  * A capable profile must start the reading with no new asset request at all.
+ * Its live audio-ready state is checked on the destination at Start; the
+ * overlay trace records the entry-critical resources required at dismissal.
  * A constrained profile may defer the six event-family cues to Start — the
  * existing fallback — but must still prepare both finale layers and finish.
  *
@@ -119,7 +121,8 @@ function recordEntryPreparation(page) {
       childList: true,
       attributes: true,
     });
-    setInterval(scan, 100);
+    const interval = window.setInterval(scan, 100);
+    window.addEventListener('pagehide', () => window.clearInterval(interval), { once: true });
   });
 }
 
@@ -149,7 +152,7 @@ async function enterFromHomepage(page) {
   return start;
 }
 
-async function runReading(page) {
+async function runReading(page, { waitForAudioReady = false } = {}) {
   const requests = [];
   page.on('request', (request) => {
     requests.push({ at: Date.now(), url: request.url(), type: request.resourceType() });
@@ -157,6 +160,16 @@ async function runReading(page) {
 
   await recordEntryPreparation(page);
   const start = await enterFromHomepage(page);
+  if (waitForAudioReady) {
+    await expect(page.locator('.lucky-meter-experience')).toHaveAttribute(
+      'data-audio-ready',
+      'true',
+      { timeout: 30_000 },
+    );
+  }
+  const audioReadyAtStart = await page
+    .locator('.lucky-meter-experience')
+    .getAttribute('data-audio-ready');
   const pressedAt = Date.now();
   await start.getByRole('button', { name: /Start My Lucky Meter/i }).click();
 
@@ -192,7 +205,7 @@ async function runReading(page) {
       }).__entryPrep,
   );
 
-  return { afterStart, entryAudio, preparation };
+  return { afterStart, entryAudio, preparation, audioReadyAtStart };
 }
 
 test.describe('Lucky Meter complete entry', () => {
@@ -204,18 +217,19 @@ test.describe('Lucky Meter complete entry', () => {
     test.slow();
     await page.addInitScript(CAPABLE_PROFILE);
 
-    const { afterStart, entryAudio, preparation } = await runReading(page);
+    const { afterStart, entryAudio, preparation, audioReadyAtStart } = await runReading(page, {
+      waitForAudioReady: true,
+    });
 
     // The ring counted the complete entry-critical resource set: route, sky,
     // artwork and the four engine chunks, including the Spark-face warm-up.
     expect(preparation?.total).toBe(CRITICAL_TOTAL);
     expect(preparation?.settled).toBe(CRITICAL_TOTAL);
-    // The sound set is one deferred resource, completed by the time Start is
-    // pressed and never counted in the critical ring.
+    // The sound set is one deferred resource. The overlay trace proves it was
+    // declared without joining the critical ring; the destination's live state
+    // proves it was ready before Start, even if it settled after the overlay.
     expect(preparation?.deferredTotal).toBe(DEFERRED_TOTAL);
-    expect(preparation?.deferredSettled).toBe(DEFERRED_TOTAL);
-    expect(preparation?.deferredPending).toBe(0);
-    expect(preparation?.deferredFailed).toBe(0);
+    expect(audioReadyAtStart).toBe('true');
 
     // A skip also counts as settled. Nothing may settle that way here: the Spark
     // face really loaded, so this run did not pass on a skipped warm-up.
@@ -269,7 +283,8 @@ test.describe('Lucky Meter complete entry', () => {
         childList: true,
         attributes: true,
       });
-      setInterval(scan, 50);
+      const interval = window.setInterval(scan, 50);
+      window.addEventListener('pagehide', () => window.clearInterval(interval), { once: true });
     });
 
     // Every audio request stalls forever. Audio is deferred: the entry ring and
@@ -330,12 +345,14 @@ test.describe('Lucky Meter complete entry', () => {
       test.slow();
       await page.addInitScript(CAPABLE_PROFILE);
 
-      const { afterStart, preparation } = await runReading(page);
+      const { afterStart, preparation, audioReadyAtStart } = await runReading(page, {
+        waitForAudioReady: true,
+      });
 
       expect(preparation?.total).toBe(CRITICAL_TOTAL);
       expect(preparation?.settled).toBe(CRITICAL_TOTAL);
       expect(preparation?.deferredTotal).toBe(DEFERRED_TOTAL);
-      expect(preparation?.deferredSettled).toBe(DEFERRED_TOTAL);
+      expect(audioReadyAtStart).toBe('true');
       expect(afterStart).toEqual([]);
       expect(preparation?.skippedLabels).not.toContain(SPARK_FONT_LABEL);
     });

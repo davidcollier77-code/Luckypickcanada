@@ -22,30 +22,34 @@
   revealed. When the snapshot declares any deferred resource, hub state may remain `preparing`
   while that work stays pending/failed/skipped; legacy snapshots with no deferred declaration must
   still show hub state `ready`/`failed`. `LuckyMeterEntryTransition` exposes
-  `data-entry-deferred-total/settled/pending/failed`; `playEventCue` skips a Howler sound whose
-  `state()` is known and not `'loaded'`.
+  `data-entry-deferred-total/settled/pending/failed` and filters skipped labels through
+  `isEntryCriticalResource` so deferred skipped audio never appears beside the critical-only skip
+  count; `playEventCue` skips a Howler sound whose `state()` is known and not `'loaded'`.
 - **Leaves.** `arrival-leaves.js` keeps 34 leaves in the lower band (`GROUND_FLOOR = 0.835`,
   `GROUND_CEILING = 0.955`), depth-sorted, flat foreshortening `0.5–0.66`, perspective size
   `0.78 + depth * 0.32`, rotation `±1.1`, stratified liftDelay `0–900 ms`, centre-out `driftSign`,
   `driftX 0.5–0.74`, pre-lift `slide 0.012–0.03`, `rise 0.6–0.8` (mobile `×1.04`),
-  `holdFraction 0.52` and `ARRIVAL_LEAF_BOTTOM_EXTENT 0.46`. `LuckyMeterArrivalLeaves.jsx` draws no
-  ground pool/floor/strip/horizon at all; it draws a tight elliptical contact shadow beneath each
-  leaf (fading over `progress / 0.14`) and blends `flatten` toward 1 while tumbling. Storyboard
-  timing and lifecycle are unchanged.
+  `holdFraction 0.52` and `ARRIVAL_LEAF_BOTTOM_EXTENT 0.46`. Airborne flutter uses
+  `scaleY = 1 - 0.1 * sin(flutter) * airborne` (bounded 0.9–1.1, never flipping).
+  `LuckyMeterArrivalLeaves.jsx` draws no ground pool/floor/strip/horizon at all; it draws a tight
+  elliptical contact shadow beneath each leaf (fading over `progress / 0.14`) and blends `flatten`
+  toward 1 while tumbling. Storyboard timing and lifecycle are unchanged.
 - **Finale module and engine.** `app/lib/lucky-meter/firework-finale.js` owns palettes, opening
   burst tuning, `FINALE_SHELLS` (chrysanthemum gold 1700 @ `speedFactor 0.44`, `sizeScale 1.75`;
   white-gold core 600 @ 0.21 / 1.55; willow 850 @ 0.33 / 1.45 with trail 22, gravity 88, drag
   0.993; far gold 380 @ 0.24 / 1.2, depth 0.62, trail 10), `GOLDEN_RAIN_TUNING` (multiplier 1.9,
   curtain share 0.6, delay 0–750 ms, life 3700–4650 ms, gravity 108–158, drag 0.9945–0.9976, size
   2.4–6.8, brightness 0.55–1.1, trail 3), timing (`FIREWORK_FINALE_LEAD_MS = 5600`) and
-  `getFinaleCrackleSchedule`. Engine budgets: base point budget high 130000 / balanced 95000 /
-  constrained 11000; `farLimit = round(base × (nearSurface ? 0.62 : 1))`; `nearLimit = round(base
-  × 0.5)`; max live particles high 8800 / balanced 5600 / constrained 2200. `spawnBurst` applies
-  its `fireworks.length > 9` live-burst cap only when `!spec.finale`; `spawnFinale` marks the four
-  finale shells `finale: true` so still-burning opening bursts cannot suppress or starve them.
-  `updateFireworks` iterates oldest-first and decrements the index on splice so the constrained cap
-  keeps the flagship gold shell first. High/balanced simulation has zero dropped points;
-  constrained stays ≤ 11,000 far points with no near surface/foreground.
+  `getFinaleCrackleSchedule`. Fireworks get the expanded budgets (base high 130000 / balanced
+  95000 / constrained 11000; `farLimit = round(base × (nearSurface ? 0.62 : 1))`; `nearLimit =
+  round(base × 0.5)`; max live particles 8800 / 5600 / 2200); meteor and lightning keep the
+  original bases (high 44000 / balanced 24000 / constrained 11000; near-factor 0.6, near-limit
+  0.65; max live 7200 / 4600 / 2200). `spawnBurst` applies its `fireworks.length > 9` live-burst
+  cap only when `!spec.finale`; `spawnFinale` marks the four finale shells `finale: true` so
+  still-burning opening bursts cannot suppress or starve them. `updateFireworks` iterates
+  oldest-first and decrements the index on splice so the constrained cap keeps the flagship gold
+  shell first. High/balanced simulation has zero dropped points; constrained stays ≤ 11,000 far
+  points with no near surface/foreground.
 - **Foreground layer.** `CosmicEventStage.jsx` renders the near canvas above every result UI layer
   at `z-[50]` plus inline `zIndex: 50` (content `z-20`, dock `z-40`, entry overlay `z-70`), far
   canvas `z-10`; it is `pointer-events-none fixed inset-0`. On the software-WebGL host the existing
@@ -56,18 +60,28 @@
   visible finale spark (`max` of delayed golden-rain, shell, willow, core, far-shell and ember
   lifetimes), clamps it to the stage duration, queues `firework-willow` at `+140 ms`, then queues
   non-playable lifecycle markers `firework-crackle-fade` at `max(cueAt, stopAt − 700)` and
-  `firework-crackle-stop` at `stopAt = max(cueAt, min(duration, lastSparkEnd))`. Debug fields
-  `finaleSparkEndsAt`, `finaleCrackleFadeAt`, `finaleCrackleStopAt` expose the schedule.
-  `DailyResonance.tsx` handles those markers before `isEventCue`, fades live `willowCrackle`
-  instances from their live volume, stops them at the stop marker, fades/stops sustained audio on
-  visibility hidden (`stopEventAudio(120)` while `stageActive`), completion, day rollover, Start
-  and unmount, and clears `eventSoundInstancesRef`.
+  `firework-crackle-stop` at `stopAt = max(cueAt, min(duration, lastSparkEnd))`. After every
+  painted step, `refreshFinaleCrackleSchedule` re-derives the last spark end from the live
+  remaining rendered lifetime of the finale particles and embers and moves the pending fade/stop
+  queued entries, so slow frames (wall delta up to 120 ms, 64 ms particle paint cap) do not fire
+  crackle early while stage end stays the hard stop. Debug fields `finaleSparkEndsAt`,
+  `finaleCrackleFadeAt`, `finaleCrackleStopAt` expose the schedule. `DailyResonance.tsx` handles
+  those markers before `isEventCue`, fades live `willowCrackle` instances from their live volume,
+  stops them at the stop marker, fades/stops sustained audio on visibility hidden
+  (`stopEventAudio(120)` while `stageActive`), completion, day rollover, Start and unmount, and
+  clears `eventSoundInstancesRef`.
 - **Audio mix.** `app/lib/lucky-meter/event-audio.js` has 26 playable cue names over 14 shipped
   recordings; lifecycle markers are exported constants excluded from `isEventCue` and
   `EVENT_CUE_LAYERS`. Measured offline against shipped assets: `finale-boom` = `finaleBoom`
   (rate 1, volume 0.95) + `fireworkBurst` (rate 0.72, volume 0.34) and `firework-willow` /
   `willowCrackle` volume 0.72 produce combined peak 0.9528, 2.3 s RMS 0.1489 and 6 s RMS 0.1398
   (below clipping; opening red peak 0.3684 / RMS 0.0789; silver peak 0.201 / RMS 0.0119).
+  The Playwright audio-mix test builds its rendered layers from production `EVENT_CUE_LAYERS`,
+  `LUCKY_METER_SOUND_SOURCES` and `WILLOW_CRACKLE_DELAY_MS`; only peak/RMS thresholds are local.
+- **Visual scheduling.** `tests/visual/impact-map.json` maps `lucky-meter-audio-mix.spec.ts`
+  under the Lucky Meter rule and the `public/sounds/**` rule; `tests/visual/shard-plan.json`
+  carries its 10,000 ms entry; `__tests__/playwright-smart-scheduling.test.js` expects 24
+  discovered specs and audio-mix selection for Lucky Meter changes.
 
 ## Lucky Meter arrival gate (Spec 297)
 

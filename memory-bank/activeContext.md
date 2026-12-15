@@ -41,14 +41,41 @@
    handles lifecycle markers before playable cues, fades/stops live willow instances, stops
    sustained audio on visibility hidden, completion, day rollover, Start and unmount.
 
-**Verified:** focused Vitest 12 files / 179 tests pass; `pnpm exec tsc --noEmit` passes;
-production build `.next` 432.73 MiB + `public` 33.90 MiB = 466.63 MiB including `.next/cache`
-377.63 MiB (89.00 MiB excluding cache), below 495 MiB. Playwright on the production build:
-arrival desktop 15/15 and mobile-390+mobile-412 14 passed/16 skipped; complete-entry desktop 2/2
-(whole reading + tablet), pending-audio entry 1/1, mobile-390 constrained + reduced-motion 2/2,
-mobile-390+mobile-412 whole reading 2/2; A17 desktop 2/2; audio-mix desktop 1/1 (real Chromium
-`OfflineAudioContext`). Live captures inspected under `/tmp` (not Git): 1440×900 and 390×844
-first rest/breeze, desktop and phone finale peaks, phone late golden rain at 10,090 ms.
+**Review repairs (2026-12-15, PR #2183):** fixed the Application Verification failure and all
+valid HeyDeer findings from the PR review:
+
+1. Registered `tests/visual/lucky-meter-audio-mix.spec.ts` in `tests/visual/impact-map.json`
+   (Lucky Meter and `public/sounds` rules), added its 10,000 ms entry to
+   `tests/visual/shard-plan.json`, and updated `__tests__/playwright-smart-scheduling.test.js`
+   discovery/selection expectations (24 specs, audio-mix selected for Lucky Meter changes).
+2. `tests/visual/lucky-meter-complete-entry.spec.ts` clears both trace intervals on
+   `pagehide`; capable/tablet tests check live destination `data-audio-ready="true"` before
+   Start instead of inferring deferred audio settlement from the overlay trace, while the
+   trace still proves entry-critical resources.
+3. `arrival-leaves.js` uses `scaleY = 1 - 0.1 * sin(flutter) * airborne` so airborne maple
+   flutter stays near full height (0.9–1.1) rather than collapsing near ±0.1 and flipping.
+4. `cosmic-event-engine.js` gives expanded point buffers and live-particle caps only to
+   fireworks; meteor and lightning keep the original 44k/24k/11k bases, 0.6/0.65 limits and
+   7.2k/4.6k/2.2k live caps. Its crackle fade/stop schedule refreshes from the remaining
+   rendered lifetime of live finale particles and embers after each paint, rescheduling pending
+   cues so the 64 ms paint-step cap on slow frames cannot stop crackle early; stage end remains
+   the hard stop.
+5. `LuckyMeterEntryTransition.jsx` filters skipped labels with `isEntryCriticalResource` so
+   deferred skipped audio never appears beside the critical-only skip count.
+6. `lucky-meter-audio-mix.spec.ts` builds rendered layers from production `EVENT_CUE_LAYERS`,
+   `LUCKY_METER_SOUND_SOURCES` and `WILLOW_CRACKLE_DELAY_MS`; only peak/RMS thresholds stay
+   local.
+
+**Verified:** initial submission focused Vitest 12 files / 179 tests, `tsc --noEmit`, clean
+production build and full Playwright matrix passed with the limitations below. Follow-up
+verification (2026-12-15): full unit suite 163 files / 2,006 tests pass, `pnpm exec tsc --noEmit`
+passes, focused Vitest 6 files / 104 tests pass, clean production build `.next` 382.84 MiB +
+`public` 33.90 MiB = 416.73 MiB including `.next/cache` 327.32 MiB (89.41 MiB excluding cache),
+below 495 MiB; Playwright complete-entry desktop (whole reading, pending audio, tablet) 3/3 and
+audio-mix desktop 1/1 pass on the production build; `./freebuff-verify.sh --pre-submit` passes
+with `SPEC_KIT_BASE_REF=c498602906d1ab4a2d1bad07747c591971d3e01d`. Initial submission captures
+were inspected under `/tmp` (not Git): 1440×900 and 390×844 first rest/breeze, desktop and phone
+finale peaks, phone late golden rain at 10,090 ms.
 
 **Limitations:** software WebGL (SwiftShader) crosses the existing adaptive fps governor before
 the finale on this host (`qualitySteps=2`, `nearDead=true`), so live finale captures show the
@@ -58,8 +85,8 @@ Audio values are offline envelope measurements; no physical GPU, phone or speake
 
 **Spec Kit feature:** `specs/306-lucky-meter-finale-refinement/`
 
-**Status:** implementation and local verification complete; submitting as a regular non-draft PR
-for owner review.
+**Status:** PR #2183 is open, regular, non-draft and unmerged for owner review; follow-up repairs
+are committed for a refreshed current-head verification report.
 
 ## Earlier task (merged as PR #2180) — Grounded Lucky Meter arrival and welcome voice (Spec 304)
 

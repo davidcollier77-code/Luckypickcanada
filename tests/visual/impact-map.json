@@ -36,6 +36,7 @@
         "crystal-ball-daily-limit.spec.ts",
         "lucky-meter-a17-render-quality.spec.ts",
         "lucky-meter-arrival-entry.spec.ts",
+        "lucky-meter-audio-mix.spec.ts",
         "lucky-meter-complete-entry.spec.ts",
         "lucky-meter-daily-resonance.spec.ts",
         "lucky-meter-daily-resonance-resume.spec.ts",
@@ -91,6 +92,7 @@
       "specs": [
         "button-experience.spec.ts",
         "homepage.spec.ts",
+        "lucky-meter-audio-mix.spec.ts",
         "lucky-reveal-selection.spec.ts",
         "mobile-accessibility.spec.ts"
       ]

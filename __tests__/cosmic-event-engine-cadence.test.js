@@ -8,6 +8,7 @@ const control = vi.hoisted(() => ({
   rafCallback: null,
   nextRafId: 1,
   cancelled: 0,
+  batchArgs: [],
 }));
 
 function createGlStub() {
@@ -56,7 +57,8 @@ vi.mock('../app/lib/gpu-particles', () => ({
   createProgram: () => ({}),
   readMaxPointSize: () => 128,
   PointBatch: class MockPointBatch {
-    constructor() {
+    constructor(...args) {
+      control.batchArgs.push(args);
       this.count = 0;
       this.positions = new Float32Array(64);
       this.colors = new Float32Array(128);
@@ -167,6 +169,7 @@ beforeEach(() => {
   control.rafCallback = null;
   control.nextRafId = 1;
   control.cancelled = 0;
+  control.batchArgs.length = 0;
   resetEngineDiagnostics();
 
   originalRaf = window.requestAnimationFrame;
@@ -193,6 +196,24 @@ afterEach(() => {
 });
 
 describe('cosmic engine painted cadence', () => {
+  it('reserves the expanded point budget only for fireworks events', () => {
+    control.batchArgs.length = 0;
+    createEngine({ eventId: 'meteor' });
+    expect(control.batchArgs[0]).toEqual([26400, 44000]);
+    activeEngine.destroy();
+    activeEngine = null;
+
+    control.batchArgs.length = 0;
+    createEngine({ eventId: 'lightning' });
+    expect(control.batchArgs[0]).toEqual([26400, 44000]);
+    activeEngine.destroy();
+    activeEngine = null;
+
+    control.batchArgs.length = 0;
+    createEngine({ eventId: 'fireworks' });
+    expect(control.batchArgs[0]).toEqual([78000, 130000]);
+  });
+
   it('paints every callback on a 60 Hz display and reports the 60 fps target', () => {
     createEngine();
     drive(60, 120);

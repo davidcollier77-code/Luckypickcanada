@@ -17,23 +17,32 @@ This file records durable project milestones and decisions, not a chronological 
   and upward clearance without changing storyboard timing or meter layout.
 - **Finale + foreground rain:** `firework-finale.js` defines the gold/white chrysanthemum, core,
   willow and far shells plus full-width delayed gold/white rain with gravity, drag, varied
-  brightness/size/speed. Engine budgets were retuned for zero dropped points on high/balanced and
-  an 11k/no-foreground safeguard on constrained; finale shells are exempt from the opening
-  live-burst cap so overlapping opening bursts cannot suppress them. Foreground canvas sits at
-  `z-50` above content/dock and below the entry overlay, pointer-transparent.
+  brightness/size/speed. Fireworks alone use the expanded engine budgets (high/balanced zero
+  dropped points; constrained 11k/no-foreground safeguard); meteor and lightning keep the
+  original budgets and live-particle caps. Finale shells are exempt from the opening live-burst
+  cap so overlapping opening bursts cannot suppress them. Foreground canvas sits at `z-50`
+  above content/dock and below the entry overlay, pointer-transparent.
 - **Audio lifecycle:** corrected `finale-boom` mix to measured combined peak 0.9528 (no clipping,
   2.3 s RMS 0.1489 vs opening red 0.3684/0.0789) and tied willow crackle fade/stop lifecycle
   markers to the engine's actual last visible finale spark (including delayed golden rain and
-  embers); `DailyResonance` handles fade/stop and cleans up on completion, unmount, visibility
-  hidden, day rollover and reduced motion.
-- **Verified:** focused Vitest 12 files / 179 tests pass; `tsc --noEmit` passes; production build
-  `.next` + `public` = 466.63 MiB including `.next/cache` (89.00 MiB excluding cache, below
-  495 MiB); Playwright production checks pass (arrival desktop 15/15 and mobile 14 passed/16
-  skipped, complete-entry desktop/tablet/mobile-390/mobile-412, A17 2/2, audio-mix 1/1). Live
-  captures under `/tmp` (not Git) inspected for first rest/breeze desktop+phone, finale peaks and
-  phone late rain. Software-WebGL adaptive `nearDead` prevented a live near-surface capture; that
-  layer and its UI coverage are verified by raw-buffer engine and DOM tests. No physical GPU,
-  phone or speakers were available.
+  embers), refreshing pending fade/stop timing from rendered particle lifetime on slow frames
+  with the stage end as hard stop; `DailyResonance` handles fade/stop and cleans up on
+  completion, unmount, visibility hidden, day rollover and reduced motion.
+- **PR #2183 follow-up repairs:** registered the audio-mix Playwright spec in the visual impact
+  map, shard plan and smart-scheduling expectations; cleared trace intervals on `pagehide` and
+  verified live destination audio readiness before Start; fixed airborne leaf flutter scaling;
+  restored non-fireworks engine budgets; filtered deferred skip labels from critical diagnostics;
+  and sourced the audio-mix spec from production cue/source/timing definitions.
+- **Verified:** initial submission had focused Vitest 12 files / 179 tests, `tsc --noEmit`,
+  clean production build 466.63 MiB including `.next/cache` and the Playwright production matrix
+  passing. Follow-up (2026-12-15): full unit suite 163 files / 2,006 tests pass; focused Vitest 6
+  files / 104 tests pass; `tsc --noEmit` passes; clean production build `.next` 382.84 MiB +
+  `public` 33.90 MiB = 416.73 MiB including `.next/cache` 327.32 MiB (89.41 MiB excluding cache,
+  below 495 MiB); complete-entry desktop 3/3 and audio-mix desktop 1/1 pass; `freebuff-verify.sh
+  --pre-submit` passes. Live captures under `/tmp` (not Git) inspected for first rest/breeze
+  desktop+phone, finale peaks and phone late rain. Software-WebGL adaptive `nearDead` prevented a
+  live near-surface capture; that layer and its UI coverage are verified by raw-buffer engine and
+  DOM tests. No physical GPU, phone or speakers were available.
 
 ## 2026-12-15 — Grounded Lucky Meter arrival and welcome voice (Spec 304)
 

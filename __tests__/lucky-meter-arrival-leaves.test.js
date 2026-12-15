@@ -545,6 +545,16 @@ describe('arrival leaves motion', () => {
       cross: 0,
     });
     expect(airborne.shadowAlpha).toBe(0);
+    // Airborne flutter stays near the full silhouette instead of collapsing the
+    // maple into a thin, vertically mirrored sliver.
+    for (let elapsed = 0; elapsed <= leaf.flightMs; elapsed += 50) {
+      const state = sampleArrivalLeaf(leaf, ARRIVAL_TIMING.restMs + elapsed, {
+        gust: 0,
+        cross: 0,
+      });
+      expect(state.scaleY).toBeGreaterThanOrEqual(0.9 - 1e-9);
+      expect(state.scaleY).toBeLessThanOrEqual(1.1 + 1e-9);
+    }
   });
 
   it('uses the shared, finite wind field', () => {

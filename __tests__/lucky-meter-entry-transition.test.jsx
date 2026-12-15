@@ -113,6 +113,19 @@ describe('Lucky Meter entry transition', () => {
     expect(arc?.getAttribute('style')).toContain('stroke-dashoffset');
   });
 
+  it('does not mix deferred skip labels into the critical skip count', async () => {
+    const { entry, Transition } = await load();
+    render(<Transition />);
+    act(() => {
+      entry.beginLuckyMeterEntry();
+      publish(snapshot(['ready', 'ready', 'skipped'], 'preparing', { deferredIndex: 2 }));
+    });
+
+    const root = document.querySelector('[data-testid="lucky-meter-entry-transition"]');
+    expect(root?.getAttribute('data-entry-skipped')).toBe('0');
+    expect(root?.getAttribute('data-entry-skipped-labels')).toBeNull();
+  });
+
   it('uses the indeterminate indicator when readiness cannot be measured', async () => {
     const { entry, Transition } = await load();
     render(<Transition />);

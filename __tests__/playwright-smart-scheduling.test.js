@@ -33,11 +33,12 @@ function assertExactCoverage(files, buckets) {
 
 describe('Playwright shard planning', () => {
   it('discovers every committed spec file and only specs', () => {
-    expect(discovered).toHaveLength(23);
+    expect(discovered).toHaveLength(24);
     expect(discovered.every((file) => file.endsWith('.spec.ts'))).toBe(true);
     expect(discovered).toContain('button-experience.spec.ts');
     expect(discovered).toContain('crystal-ball.spec.ts');
     expect(discovered).toContain('lucky-meter-arrival-entry.spec.ts');
+    expect(discovered).toContain('lucky-meter-audio-mix.spec.ts');
     expect(discovered).toContain('lucky-meter-evidence.spec.ts');
     expect(discovered).toContain('mobile-accessibility.spec.ts');
   });
@@ -345,6 +346,7 @@ describe('visual spec selection', () => {
       mode: 'subset',
     });
     expect(luckyMeter.specs).toContain(CINEMATIC_SPEC);
+    expect(luckyMeter.specs).toContain('lucky-meter-audio-mix.spec.ts');
     // crystal-ball-daily-limit.spec.ts loads /lucky-meter and asserts its
     // "Next Reveal In" countdown, so a Lucky Meter change must run it too.
     expect(luckyMeter.specs).toContain('crystal-ball-daily-limit.spec.ts');

@@ -39,3 +39,10 @@
 
 - [x] T017 Run focused Vitest (12 files / 179 tests), `pnpm exec tsc --noEmit`, production build and size measurement (`.next` 432.73 MiB + `public` 33.90 MiB = 466.63 MiB including `.next/cache`; 89.00 MiB excluding cache; <495 MiB), Playwright desktop/tablet/mobile/phone viewports + A17 spec; inspect first-frame/breeze/finale/late-rain captures under `/tmp`; record real results and emulation limits in `spec.md`/`plan.md`.
 - [x] T018 Update four core Memory Bank files, Spec Kit tasks/checklist status, run `./freebuff-verify.sh --pre-submit`, review diff, commit, push and open a regular non-draft PR per `PR_SUBMISSION.md`.
+
+## Phase 7: PR #2183 follow-up repairs and verification
+
+- [x] T019 Register `tests/visual/lucky-meter-audio-mix.spec.ts` in `tests/visual/impact-map.json` (Lucky Meter and `public/sounds/**` rules), `tests/visual/shard-plan.json` (10,000 ms entry) and `__tests__/playwright-smart-scheduling.test.js` (24 discovered specs and selection expectation).
+- [x] T020 Clear both trace intervals on `pagehide` in `tests/visual/lucky-meter-complete-entry.spec.ts` and assert live destination `data-audio-ready="true"` before Start for capable/tablet cases while keeping overlay-trace critical-resource evidence.
+- [x] T021 Repair valid review findings: airborne leaf flutter `scaleY`; fireworks-only point budgets and restored meteor/lightning budgets; dynamic rendered-lifetime crackle refresh with stage hard stop; critical-only skipped labels; production-sourced layers in the audio-mix spec; regression tests for each.
+- [x] T022 Rerun focused Vitest, `tsc --noEmit`, clean production build and size check, full unit suite, production complete-entry desktop tests and audio-mix Playwright; update Spec Kit/Memory Bank/PR description with all changed paths and refreshed verification; push and confirm the current-head PR Verification Report while leaving PR #2183 open and unmerged.

@@ -480,18 +480,40 @@ export function createCosmicEventEngine({
   let centreY = height / 2;
 
   // The enhanced finale adds a fuller chrysanthemum, long willow streamers and
-  // full-width foreground rain. Higher tiers get enough point headroom to keep
-  // that density intact; the constrained tier keeps its original safeguards
+  // full-width foreground rain. Only fireworks get that expanded headroom;
+  // meteor and lightning keep the original capacities so they do not reserve
+  // fireworks-sized buffers. The constrained tier keeps its original safeguards
   // (single surface, 11k point ceiling, lower particle scale and sparkBudget).
-  const basePointBudget =
-    quality.tier === 'high' ? 130000 : quality.tier === 'balanced' ? 95000 : 11000;
-  const farLimit = Math.round(basePointBudget * (nearSurface ? 0.62 : 1));
-  const nearLimit = Math.round(basePointBudget * 0.5);
+  const isFireworkEvent = eventId === 'fireworks';
+  const basePointBudget = isFireworkEvent
+    ? quality.tier === 'high'
+      ? 130000
+      : quality.tier === 'balanced'
+        ? 95000
+        : 11000
+    : quality.tier === 'high'
+      ? 44000
+      : quality.tier === 'balanced'
+        ? 24000
+        : 11000;
+  const farLimit = Math.round(
+    basePointBudget * (nearSurface ? (isFireworkEvent ? 0.62 : 0.6) : 1),
+  );
+  const nearLimit = Math.round(basePointBudget * (isFireworkEvent ? 0.5 : 0.65));
   const farBatch = new PointBatch(Math.round(farLimit * 0.6), farLimit);
   const nearBatch = nearSurface ? new PointBatch(Math.round(nearLimit * 0.6), nearLimit) : null;
 
-  const maxLiveParticles =
-    quality.tier === 'high' ? 8800 : quality.tier === 'balanced' ? 5600 : 2200;
+  const maxLiveParticles = isFireworkEvent
+    ? quality.tier === 'high'
+      ? 8800
+      : quality.tier === 'balanced'
+        ? 5600
+        : 2200
+    : quality.tier === 'high'
+      ? 7200
+      : quality.tier === 'balanced'
+        ? 4600
+        : 2200;
 
   // Opening bursts are strictly red and white; gold, amber and warm white are
   // reserved for the finale (palettes live in firework-finale.js).
@@ -541,6 +563,11 @@ export function createCosmicEventEngine({
   let finaleSparkEndsAt = 0;
   let finaleCrackleFadeAt = 0;
   let finaleCrackleStopAt = 0;
+  let finaleSpawnElapsed = 0;
+  let finaleWillowCueAt = 0;
+  let finaleCrackleFadeEntry = null;
+  let finaleCrackleStopEntry = null;
+  let finaleTrackedFireworks = [];
   let flash = 0;
   let flashPosition = [width * 0.5, height * 0.2];
   let hazeStrength = 0;
@@ -637,7 +664,51 @@ export function createCosmicEventEngine({
     const time = Math.max(0, Number(at) || 0);
     let index = cueQueue.length;
     while (index > 0 && cueQueue[index - 1].at > time) index -= 1;
-    cueQueue.splice(index, 0, { at: time, cue });
+    const entry = { at: time, cue };
+    cueQueue.splice(index, 0, entry);
+    return entry;
+  }
+
+  /** Moves a pending queued cue without reviving one already emitted. */
+  function moveQueuedCue(entry, at) {
+    if (!entry || !cueQueue.includes(entry)) return;
+    entry.at = Math.max(0, Number(at) || 0);
+    cueQueue.sort((left, right) => left.at - right.at);
+  }
+
+  /**
+   * Re-derives the final crackle fade and stop from the live finale particles.
+   * Particle age advances on the capped paint clock, so slow frames make the
+   * last spark outlive the wall-clock estimate. Rescheduling the pending cues
+   * keeps the audio aligned with the rendered sparks, while
+   * getFinaleCrackleSchedule keeps the stage end as the hard stop.
+   */
+  function refreshFinaleCrackleSchedule() {
+    let remainingSeconds = 0;
+    for (const firework of finaleTrackedFireworks) {
+      for (const particle of firework.particles) {
+        const remaining = particle.life - particle.age;
+        if (remaining > remainingSeconds) remainingSeconds = remaining;
+      }
+    }
+    // Only the firework finale spawns embers, so the live list is sufficient
+    // and excludes embers already removed by age or screen bounds.
+    for (const ember of embers) {
+      const remaining = ember.life - ember.age;
+      if (remaining > remainingSeconds) remainingSeconds = remaining;
+    }
+    const lastSparkEndMs = elapsed + Math.max(0, remainingSeconds) * 1000;
+    const crackle = getFinaleCrackleSchedule({
+      finaleAtMs: finaleSpawnElapsed,
+      durationMs,
+      lastSparkEndMs,
+      willowCueAtMs: finaleWillowCueAt,
+    });
+    finaleSparkEndsAt = lastSparkEndMs;
+    finaleCrackleFadeAt = crackle.fadeAtMs;
+    finaleCrackleStopAt = crackle.stopAtMs;
+    moveQueuedCue(finaleCrackleFadeEntry, crackle.fadeAtMs);
+    moveQueuedCue(finaleCrackleStopEntry, crackle.stopAtMs);
   }
 
   function pushPoint(x, y, size, color, alpha, near = false) {
@@ -1610,11 +1681,14 @@ export function createCosmicEventEngine({
         lastSparkEndMs: lastSparkEnd,
         willowCueAtMs: willowCueAt,
       });
+      finaleSpawnElapsed = elapsed;
+      finaleWillowCueAt = willowCueAt;
+      finaleTrackedFireworks = spawned;
       finaleSparkEndsAt = lastSparkEnd;
       finaleCrackleFadeAt = crackle.fadeAtMs;
       finaleCrackleStopAt = crackle.stopAtMs;
-      queueCue(crackle.fadeAtMs, FIREWORK_CRACKLE_FADE_CUE);
-      queueCue(crackle.stopAtMs, FIREWORK_CRACKLE_STOP_CUE);
+      finaleCrackleFadeEntry = queueCue(crackle.fadeAtMs, FIREWORK_CRACKLE_FADE_CUE);
+      finaleCrackleStopEntry = queueCue(crackle.stopAtMs, FIREWORK_CRACKLE_STOP_CUE);
     }
   }
 
@@ -2076,6 +2150,7 @@ export function createCosmicEventEngine({
     }
     if (smoke.length > 0) updateSmoke(deltaSeconds, globalAlpha);
     if (embers.length > 0) updateEmbers(deltaSeconds, globalAlpha);
+    if (finaleSpawned && eventId === 'fireworks') refreshFinaleCrackleSchedule();
     if (shockwaves.length > 0) updateShockwaves(deltaSeconds, globalAlpha);
 
     updateLights(deltaSeconds);

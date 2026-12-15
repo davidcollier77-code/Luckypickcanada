@@ -6,7 +6,10 @@ import {
   getExperienceReadiness,
   subscribeToExperienceReadiness,
 } from '../app/lib/resource-readiness';
-import { classifyEntryReadiness } from '../app/lib/lucky-meter/entry-readiness';
+import {
+  classifyEntryReadiness,
+  isEntryCriticalResource,
+} from '../app/lib/lucky-meter/entry-readiness';
 import {
   endLuckyMeterEntry,
   getLuckyMeterEntryState,
@@ -157,8 +160,12 @@ export default function LuckyMeterEntryTransition() {
   // Diagnostics only. The ring counts a skipped resource as settled, so the
   // entry test reads these labels to tell a real preparation (the Spark face
   // loaded) from one that policy skipped. No label carries sensitive data.
+  // Match the skip count: only entry-critical resources are named here, so a
+  // skipped deferred audio resource cannot appear beside a zero skip count.
   const skippedLabels = (Array.isArray(snapshot?.resources) ? snapshot.resources : [])
-    .filter((resource) => resource.state === 'skipped')
+    .filter(
+      (resource) => isEntryCriticalResource(resource) && resource.state === 'skipped',
+    )
     .map((resource) => resource.label ?? resource.key);
 
   // Report the measured wait once, for diagnostics only. It never times the

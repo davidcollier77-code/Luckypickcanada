@@ -258,6 +258,7 @@ function runFireworks({
   seed = 7,
   eventId = 'fireworks',
   randomSource = null,
+  frameMs = 1000 / 60,
 } = {}) {
   control.quality = quality;
   const farCanvas = document.createElement('canvas');
@@ -291,14 +292,14 @@ function runFireworks({
   });
   let currentWall = 0;
 
-  const steps = Math.ceil((durationMs + 250) / (1000 / 60));
+  const steps = Math.ceil((durationMs + 250) / frameMs);
   control.captureRaw = false;
   let step = flushFrame(100);
   currentWall = 100;
   let debug = window.__luckyCosmic ? { ...window.__luckyCosmic } : null;
   frames.push({ wall: 100, elapsed: debug?.elapsed ?? 0, ...step, debug });
   for (let index = 1; index <= steps && !done; index += 1) {
-    currentWall = 100 + index * (1000 / 60);
+    currentWall = 100 + index * frameMs;
     const offset = currentWall - 100;
     // Capture raw point buffers sparsely: every 250 ms before the finale and
     // every ~166 ms from just before the finale to the end. Other frames keep
@@ -617,6 +618,38 @@ describe('cosmic engine firework finale simulation', () => {
     // a spark's authored lifetime would outlast it), never on a fixed timeout.
     expect(finaleDebug.finaleCrackleStopAt).toBeLessThanOrEqual(CELEBRATION_MS);
     expect(finaleDebug.finaleSparkEndsAt).toBeGreaterThanOrEqual(CELEBRATION_MS - 250);
+  }, 30000);
+
+  it('holds crackle fade and stop until the rendered finale sparks end on slow frames', () => {
+    // 120 ms callbacks advance the wall timeline by 120 ms, while the paint
+    // clock caps each particle step at 64 ms. The last willow spark therefore
+    // outlives the wall-clock estimate and is only bounded by the stage end.
+    const run = runFireworks({
+      quality: HIGH_QUALITY,
+      randomSource: () => 0,
+      frameMs: 120,
+    });
+    expect(run.done).toBe(1);
+    const timing = getFireworkFinaleTiming(CELEBRATION_MS);
+    const cueNames = run.cues.map((entry) => entry.cue);
+    expect(cueNames).toContain('firework-willow');
+    expect(cueNames.filter((cue) => cue === FIREWORK_CRACKLE_FADE_CUE)).toHaveLength(1);
+    expect(cueNames.filter((cue) => cue === FIREWORK_CRACKLE_STOP_CUE)).toHaveLength(1);
+
+    const cueFrame = (name) => run.frames.find((frame) => frame.cues.some((cue) => cue.cue === name));
+    const fadeFrame = cueFrame(FIREWORK_CRACKLE_FADE_CUE);
+    const stopFrame = cueFrame(FIREWORK_CRACKLE_STOP_CUE);
+    expect(fadeFrame).toBeDefined();
+    expect(stopFrame).toBeDefined();
+    // The fixed wall schedule would have faded around finaleAt + 3900 ms and
+    // stopped around finaleAt + 4600 ms (well before CELEBRATION_MS); the
+    // rendered sparks are still alive then, so the hard stage stop must hold.
+    expect(fadeFrame.elapsed).toBeGreaterThanOrEqual(
+      CELEBRATION_MS - WILLOW_CRACKLE_FADE_MS,
+    );
+    expect(stopFrame.elapsed).toBeGreaterThanOrEqual(CELEBRATION_MS);
+    expect(stopFrame.elapsed).toBeLessThanOrEqual(CELEBRATION_MS + 120);
+    expect(timing.finaleAtMs).toBeLessThan(fadeFrame.elapsed);
   }, 30000);
 
   it('never lets still-burning opening bursts suppress the finale shells', () => {
