@@ -375,7 +375,7 @@
     },
     "/vercel-labs/agent-skills/react-best-practices": {
       "type": "url",
-      "url": "https://raw.githubusercontent.com/vercel-labs/agent-skills/main/skills/react-best-practices/AGENTS.md"
+      "url": "https://raw.githubusercontent.com/vercel-labs/agent-skills/main/skills/react-best-practices/REFERENCE.md"
     },
     "/trailofbits/skills/fp-check": {
       "type": "url",

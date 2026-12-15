@@ -15,7 +15,7 @@ The MIT license requires inclusion of the copyright and permission notice with c
 ## Vercel Engineering — React Best Practices
 
 - Repository: https://github.com/vercel-labs/agent-skills
-- Source: `skills/react-best-practices/AGENTS.md`; skill metadata is in `skills/react-best-practices/SKILL.md`.
+- Source: `skills/react-best-practices/REFERENCE.md`; skill metadata is in `skills/react-best-practices/SKILL.md`.
 - The upstream skill metadata declares the skill license as MIT.
 - Source: https://github.com/vercel-labs/agent-skills/tree/main/skills/react-best-practices
 
