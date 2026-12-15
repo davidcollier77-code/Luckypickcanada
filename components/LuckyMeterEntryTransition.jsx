@@ -29,10 +29,12 @@ import styles from './LuckyMeterEntryTransition.module.css';
  * route reveals, and this component reads both. It never draws the meter, never
  * plays audio and never creates a canvas, WebGL context or image request.
  *
- * Progress is the settled share of the hub's registered Lucky Meter resources.
- * A resource that is ready, skipped by policy or failed is settled; anything
- * else is pending. When the hub cannot report states, the ring is
- * indeterminate. No numeric percentage is shown.
+ * Progress is the settled share of the hub's entry-critical Lucky Meter
+ * resources. A resource that is ready, skipped by policy or failed is settled;
+ * anything else is pending. Deferred resources such as the sound set are
+ * reported separately and never hold the ring or the ready decision. When the
+ * hub cannot report states, the ring is indeterminate. No numeric percentage is
+ * shown.
  */
 
 const RING_RADIUS = 52;
@@ -214,6 +216,10 @@ export default function LuckyMeterEntryTransition() {
       data-entry-skipped={classification.skipped}
       data-entry-skipped-labels={skippedLabels.join(',') || undefined}
       data-entry-failed={classification.failed}
+      data-entry-deferred-total={classification.deferredTotal}
+      data-entry-deferred-settled={classification.deferredSettled}
+      data-entry-deferred-pending={classification.deferredPending}
+      data-entry-deferred-failed={classification.deferredFailed}
       data-entry-determinate={determinate ? 'true' : 'false'}
       data-entry-experience-state={classification.experienceState ?? 'unknown'}
       data-entry-ready-ms={readyMs ?? undefined}

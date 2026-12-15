@@ -12,11 +12,28 @@
  *     a burnout thuds, and thunder follows a strike rather than preceding it.
  *   - Regular firework bursts are a single crisp pop. The finale deliberately
  *     layers a deep boom with a slower, lower body layer so it is audibly
- *     bigger and fuller than any of the pops that came before it.
+ *     bigger and fuller than any of the pops that came before it. The gains
+ *     were measured offline against the real recordings: the layered finale
+ *     peaks at 0.9528 (below clipping) and carries about 1.9 times the opening
+ *     red pop's 2.3 s RMS energy.
+ *   - The willow crackle is a sustained layer. Its fade and stop are not in
+ *     this playable map: the engine emits lifecycle markers timed to the last
+ *     visible finale spark, and DailyResonance fades/stops the live
+ *     `willowCrackle` instance in step with them.
+ *   - A cue layer whose Howl exists but is not loaded is skipped instead of
+ *     playing stale audio later.
  *   - Thunder is a separate, delayed cue sized by the strike's apparent depth,
  *     so far lightning arrives later and softer than close lightning.
  *   - Jitter is small, opt-in per cue, and neutral at random() === 0.5.
  */
+
+import {
+  FIREWORK_CRACKLE_FADE_CUE,
+  FIREWORK_CRACKLE_STOP_CUE,
+  WILLOW_CRACKLE_FADE_MS,
+} from './firework-finale.js';
+
+export { FIREWORK_CRACKLE_FADE_CUE, FIREWORK_CRACKLE_STOP_CUE, WILLOW_CRACKLE_FADE_MS };
 
 /** Sound keys must exist in `DailyResonance`'s Howler set. */
 export const EVENT_CUE_LAYERS = Object.freeze({
@@ -108,22 +125,34 @@ export const EVENT_CUE_LAYERS = Object.freeze({
   ],
   // The finale's launch whistle is deeper and louder than an opening rocket.
   'firework-finale': [{ sound: 'fireworkLaunch', rate: 0.76, volume: 0.72 }],
-  'firework-willow': [{ sound: 'willowCrackle', rate: 1, volume: 0.8 }],
+  // The crackle starts with the golden cascade. Its gain is measured with the
+  // boom layers so the combined finale peak stays below 1.0; the engine's
+  // spark-timed lifecycle markers fade and stop this instance.
+  'firework-willow': [{ sound: 'willowCrackle', rate: 1, volume: 0.72 }],
 
   // Finale: two layers. The recorded boom carries the weight; the second layer
   // is the same burst recording slowed down, which adds body below the pop
-  // without raising the peak into clipping.
-  // The deeper, layered finale boom is retained exactly: the recorded boom
-  // carries the weight and the same burst recording slowed down adds body
-  // below the pop without raising the peak into clipping.
+  // without raising the peak into clipping. Measured together with the willow
+  // crackle at 0.72 this mix peaks at 0.9528 and keeps a 2.3 s RMS of 0.1489,
+  // clearly heavier than an opening red pop (peak 0.3684, RMS 0.0789).
   'finale-boom': [
-    { sound: 'finaleBoom', rate: 1, volume: 0.96 },
-    { sound: 'fireworkBurst', rate: 0.72, volume: 0.5 },
+    { sound: 'finaleBoom', rate: 1, volume: 0.95 },
+    { sound: 'fireworkBurst', rate: 0.72, volume: 0.34 },
   ],
 });
 
-/** Every cue the engine is allowed to emit. */
+/** Every playable cue in the engine's audio vocabulary. */
 export const EVENT_CUE_NAMES = Object.freeze(Object.keys(EVENT_CUE_LAYERS));
+
+/**
+ * Lifecycle markers emitted on the engine timeline. They are handled by
+ * DailyResonance to fade/stop live sustained sounds and are intentionally not
+ * playable cues in EVENT_CUE_LAYERS.
+ */
+export const EVENT_LIFECYCLE_CUES = Object.freeze([
+  FIREWORK_CRACKLE_FADE_CUE,
+  FIREWORK_CRACKLE_STOP_CUE,
+]);
 
 /**
  * Sounds that outlive a single action, or must be stopped when the experience

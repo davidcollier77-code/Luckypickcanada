@@ -115,6 +115,10 @@ export const VISUAL_EXPERIENCES = Object.freeze([
         // accounts for audio honestly instead of the blind kind estimate.
         bytes: 3_589_613,
         background: false,
+        // Audio is prepared by this same hub run, but it is not a gate for the
+        // arrival: the welcome screen needs the visuals and the route's own
+        // reveal, and a slow or failed sound load must never hold them back.
+        entryCritical: false,
       },
     ]),
   }),
@@ -203,6 +207,7 @@ export function creativeResourcesFor(experience) {
       chunk,
       label: `${experience.id} ${chunk} engine`,
       background: false,
+      entryCritical: true,
     });
   }
 
@@ -215,6 +220,7 @@ export function creativeResourcesFor(experience) {
       bytes: audio.bytes,
       label: audio.id,
       background: audio.background ?? false,
+      entryCritical: audio.entryCritical !== false,
     });
   }
 
@@ -226,6 +232,7 @@ export function creativeResourcesFor(experience) {
       url: texture.url,
       bytes: texture.bytes,
       background: texture.background ?? false,
+      entryCritical: texture.entryCritical !== false,
     });
   }
 
@@ -237,10 +244,23 @@ export function creativeResourcesFor(experience) {
       url: model.url,
       bytes: model.bytes,
       background: model.background ?? false,
+      entryCritical: model.entryCritical !== false,
     });
   }
 
-  return resources;
+  // Entry-critical resources are requested before deferred work. The hub keeps
+  // its bounded concurrency, so ordering decides which limited slots open
+  // first: visuals must never queue behind a sound set that cannot gate entry.
+  // A stable sort preserves the authored order within both groups, so existing
+  // all-critical experiences keep their exact derivation order.
+  return resources
+    .map((resource, index) => ({ resource, index }))
+    .sort(
+      (first, second) =>
+        Number(second.resource.entryCritical) - Number(first.resource.entryCritical) ||
+        first.index - second.index,
+    )
+    .map((entry) => entry.resource);
 }
 
 /**

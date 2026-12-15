@@ -2,6 +2,39 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-15 — Lucky Meter preparation, finale and audio refinement (Spec 306)
+
+- **Entry critical path:** `lucky-meter-audio` is now the only non-entry-critical resource
+  (`entryCritical: false`); the Lucky Meter hub snapshot (manifest version 8) exposes 7 critical
+  resources ordered before 1 deferred audio resource. `classifyEntryReadiness` rings/counts only
+  critical resources and can report ready once they settle and the route reveals even while audio
+  is pending/failed/skipped and the hub is still `preparing`; legacy snapshots without deferred
+  declarations keep the hub-ended rule. Event cue playback skips sound instances whose Howler
+  state is not `'loaded'`.
+- **Grounded leaves:** removed the ground pool/horizon; 34 leaves rest flat (`0.5–0.66`), with
+  perspective size, varied rotation/overlap, tight per-leaf contact shadows and a stationary
+  2.8 s hold, then lift with staggered delays, pre-lift outward slide, centre-out drift, tumbling
+  and upward clearance without changing storyboard timing or meter layout.
+- **Finale + foreground rain:** `firework-finale.js` defines the gold/white chrysanthemum, core,
+  willow and far shells plus full-width delayed gold/white rain with gravity, drag, varied
+  brightness/size/speed. Engine budgets were retuned for zero dropped points on high/balanced and
+  an 11k/no-foreground safeguard on constrained; finale shells are exempt from the opening
+  live-burst cap so overlapping opening bursts cannot suppress them. Foreground canvas sits at
+  `z-50` above content/dock and below the entry overlay, pointer-transparent.
+- **Audio lifecycle:** corrected `finale-boom` mix to measured combined peak 0.9528 (no clipping,
+  2.3 s RMS 0.1489 vs opening red 0.3684/0.0789) and tied willow crackle fade/stop lifecycle
+  markers to the engine's actual last visible finale spark (including delayed golden rain and
+  embers); `DailyResonance` handles fade/stop and cleans up on completion, unmount, visibility
+  hidden, day rollover and reduced motion.
+- **Verified:** focused Vitest 12 files / 179 tests pass; `tsc --noEmit` passes; production build
+  `.next` + `public` = 466.63 MiB including `.next/cache` (89.00 MiB excluding cache, below
+  495 MiB); Playwright production checks pass (arrival desktop 15/15 and mobile 14 passed/16
+  skipped, complete-entry desktop/tablet/mobile-390/mobile-412, A17 2/2, audio-mix 1/1). Live
+  captures under `/tmp` (not Git) inspected for first rest/breeze desktop+phone, finale peaks and
+  phone late rain. Software-WebGL adaptive `nearDead` prevented a live near-surface capture; that
+  layer and its UI coverage are verified by raw-buffer engine and DOM tests. No physical GPU,
+  phone or speakers were available.
+
 ## 2026-12-15 — Grounded Lucky Meter arrival and welcome voice (Spec 304)
 
 - All 34 arrival maple leaves now start in one foreground ground strip around the meter

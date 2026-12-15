@@ -21,17 +21,19 @@ import { createAdaptiveFrameLoop } from '../app/lib/adaptive-performance';
 /**
  * The maple-leaf arrival.
  *
- * A substantial pile of earth-toned maple leaves is already resting in the
- * foreground around the base of the meter on the first frame the Lucky Meter
- * appears. It holds while the scene is taken in; then one soft gust works its
- * way across the pile, turns every leaf and carries it out of frame. The canvas
- * then removes itself, so the introduction costs nothing once it is over and
- * nothing runs while a visitor reads the headline or presses Start.
+ * Thirty-four earth-toned maple leaves are already lying flat on an implied
+ * surface around the meter base on the first frame the Lucky Meter appears.
+ * No floor, pool, strip or horizon is drawn. The pile holds while the scene is
+ * taken in; then one soft gust peels leaves up one by one and carries them
+ * outward and upward out of frame. The canvas then removes itself, so the
+ * introduction costs nothing once it is over and nothing runs while a visitor
+ * reads the headline or presses Start.
  *
- * It is one canvas with depth-sorted leaves at a capped backing-store ratio,
- * no filter passes and no WebGL context. Each leaf carries a contact shadow and
- * a moonlit sheen, and the near leaves are drawn larger and warmer, so the pile
- * reads as a mound of real leaves rather than a flat decal.
+ * It is one canvas with depth-sorted, foreshortened leaves at a capped
+ * backing-store ratio, no filter passes and no WebGL context. Each leaf carries
+ * a tight contact shadow and a moonlit sheen, and perspective makes nearer
+ * leaves slightly larger, so the pile reads as settled leaves rather than a
+ * row of camera-facing cut-outs.
  *
  * The drawing is gated by the shared adaptive frame loop, so it paints at the
  * resolved cadence of the display instead of every vsync; the leaves move by
@@ -127,8 +129,11 @@ function getShadowGradient(ctx, radius) {
   let gradient = cache.shadow.get(key);
   if (!gradient) {
     gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
-    gradient.addColorStop(0, 'rgba(0, 0, 0, 0.3)');
-    gradient.addColorStop(0.62, 'rgba(0, 0, 0, 0.15)');
+    // A tight, dark occlusion directly under the blade. It is deliberately
+    // faint: overlapping leaves accumulate contact shading without turning
+    // into a visible floor, platform or blob.
+    gradient.addColorStop(0, 'rgba(0, 0, 0, 0.22)');
+    gradient.addColorStop(0.58, 'rgba(0, 0, 0, 0.09)');
     gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
     cache.shadow.set(key, gradient);
   }
@@ -141,27 +146,33 @@ function drawLeaf(ctx, leaf, state, width, height) {
   const y = state.y * height;
   if (state.alpha <= 0.002) return;
 
-  // Ground shadow: a soft ellipse instead of a blur filter, which is cheaper
-  // on a phone and enough to sit the leaf against the sky.
-  const shadowX = x + size * 0.16;
-  const shadowY = y + size * 0.45;
-  const radius = size * 0.46;
-  ctx.save();
-  // The gradient is cached at full opacity, so the fade stays on globalAlpha.
-  ctx.globalAlpha = state.alpha;
-  ctx.translate(shadowX, shadowY);
-  ctx.fillStyle = getShadowGradient(ctx, radius);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, radius, size * 0.13, -0.18, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  // Contact shadow: a small soft ellipse pressed against the implied plane
+  // immediately beneath the leaf. It fades out as the leaf peels away, so it
+  // never reads as a second shape or as a ground strip.
+  const shadowAlpha = state.alpha * (state.shadowAlpha ?? 1);
+  if (shadowAlpha > 0.004) {
+    const radius = size * 0.32;
+    ctx.save();
+    ctx.globalAlpha = shadowAlpha;
+    ctx.translate(x, y + size * 0.06);
+    ctx.fillStyle = getShadowGradient(ctx, radius);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, radius, size * 0.072, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   const path = getLeafPath();
   if (!path) return;
 
+  const flatten = Number.isFinite(state.flatten) ? state.flatten : 0.58;
   ctx.save();
   ctx.globalAlpha = state.alpha;
   ctx.translate(x, y);
+  // Foreshorten into the implied plane first, then apply the in-plane pose.
+  // The blade reads as lying flat rather than facing the camera, and opens to
+  // its full silhouette only as the breeze lifts and turns it.
+  ctx.scale(1, flatten);
   ctx.rotate(state.rotation);
   ctx.scale((state.scaleX * size) / 100, (state.scaleY * size) / 100);
   ctx.translate(-50, -50);
@@ -217,20 +228,9 @@ function drawScene(ctx, leaves, elapsedMs, width, height) {
   ctx.clearRect(0, 0, width, height);
   if (!Array.isArray(leaves)) return;
 
-  // A soft ground pool beneath the mound. It is what seats the pile in the
-  // scene: without it the leaves read as stickers floating over the sky.
-  const shadowW = Math.max(1, width * 0.46);
-  const shadowH = Math.max(1, height * 0.085);
-  ctx.save();
-  ctx.globalAlpha = 0.9;
-  ctx.translate(width * 0.5, height * 0.885);
-  ctx.scale(shadowW, shadowH);
-  ctx.fillStyle = getShadowGradient(ctx, 1);
-  ctx.beginPath();
-  ctx.arc(0, 0, 1, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
+  // No ground plane, pool, strip or horizon is painted: the background stays
+  // pure night sky. The surface is implied only by the foreshortened resting
+  // leaves, their depth/overlap and each leaf's tight contact shadow.
   const wind = sampleArrivalWind(elapsedMs);
   // The composition is already back-to-front; drawing in that order keeps the
   // mound's overlap stable while the leaves fall in and are lifted one by one.

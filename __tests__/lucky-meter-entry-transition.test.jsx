@@ -27,15 +27,16 @@ vi.mock('../app/lib/resource-readiness', () => ({
   },
 }));
 
-function snapshot(states, state = 'preparing') {
+function snapshot(states, state = 'preparing', options = {}) {
   return {
     id: 'lucky-meter',
-    version: 5,
+    version: 8,
     state,
     resources: states.map((resourceState, index) => ({
       key: `key-${index}`,
       label: `resource-${index}`,
       state: resourceState,
+      ...(options.deferredIndex === index ? { entryCritical: false } : {}),
     })),
   };
 }
@@ -323,5 +324,61 @@ describe('Lucky Meter entry transition', () => {
     });
     expect(entry.getLuckyMeterEntryState().phase).toBe('idle');
     expect(entry.getLuckyMeterEntryState().exitReason).toBe('timeout');
+  });
+
+  it('ends on the critical reveal while deferred audio is still preparing', async () => {
+    const { entry, Transition } = await load();
+    render(<Transition />);
+    act(() => {
+      entry.beginLuckyMeterEntry();
+      // Seven entry-critical resources are settled; the audio resource stays
+      // pending and the hub run is still honestly `preparing`.
+      publish(
+        snapshot(
+          ['ready', 'ready', 'ready', 'ready', 'ready', 'ready', 'skipped', 'preparing'],
+          'preparing',
+          { deferredIndex: 7 },
+        ),
+      );
+    });
+    const root = document.querySelector('[data-testid="lucky-meter-entry-transition"]');
+    expect(root?.getAttribute('data-entry-total')).toBe('7');
+    expect(root?.getAttribute('data-entry-settled')).toBe('7');
+    expect(root?.getAttribute('data-entry-deferred-total')).toBe('1');
+    expect(root?.getAttribute('data-entry-deferred-pending')).toBe('1');
+    expect(root?.getAttribute('data-entry-experience-state')).toBe('preparing');
+    expect(entry.getLuckyMeterEntryState().phase).toBe('preparing');
+
+    act(() => {
+      entry.reportLuckyMeterEntryRoute({ revealed: true });
+    });
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+
+    expect(entry.getLuckyMeterEntryState().phase).toBe('idle');
+    expect(entry.getLuckyMeterEntryState().exitReason).toBe('ready');
+    expect(screen.queryByText('Preparing your Lucky Meter…')).toBeNull();
+  });
+
+  it('ends on the critical reveal when deferred audio failed', async () => {
+    const { entry, Transition } = await load();
+    render(<Transition />);
+    act(() => {
+      entry.beginLuckyMeterEntry();
+      publish(
+        snapshot(
+          ['ready', 'ready', 'ready', 'ready', 'ready', 'ready', 'ready', 'failed'],
+          'preparing',
+          { deferredIndex: 7 },
+        ),
+      );
+      entry.reportLuckyMeterEntryRoute({ revealed: true });
+    });
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(entry.getLuckyMeterEntryState().phase).toBe('idle');
+    expect(entry.getLuckyMeterEntryState().exitReason).toBe('ready');
   });
 });

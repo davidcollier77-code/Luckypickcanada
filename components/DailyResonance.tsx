@@ -89,6 +89,9 @@ import {
   LUCKY_NUMBER_MIN,
 } from '../app/lib/lucky-meter/config';
 import {
+  FIREWORK_CRACKLE_FADE_CUE,
+  FIREWORK_CRACKLE_STOP_CUE,
+  WILLOW_CRACKLE_FADE_MS,
   getCueLayers,
   isEventCue,
   SUSTAINED_EVENT_SOUNDS,
@@ -632,6 +635,19 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     }) => {
       const sound = sounds[layer.sound];
       if (!sound) return;
+      // A delayed or failed audio load must never fire a stale cue later (for
+      // example the arrival wind after the leaves have already left, or the
+      // finale after a failed decode). Howler reports load state explicitly;
+      // test doubles without `state()` keep their existing playback contract.
+      if (typeof sound.state === 'function') {
+        let state;
+        try {
+          state = sound.state();
+        } catch {
+          state = undefined;
+        }
+        if (state && state !== 'loaded') return;
+      }
       try {
         const id = sound.play();
         if (typeof sound.rate === 'function') sound.rate(layer.rate, id);
@@ -711,6 +727,73 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
 
     getCueLayers(cue).forEach(scheduleLayer);
   }, []);
+
+  /**
+   * Fades the live willow crackle in step with the visually decaying sparks.
+   * The stop marker that follows on the same engine timeline performs the
+   * actual stop; this fade never invents a wall-clock deadline of its own.
+   */
+  const fadeWillowCrackle = useCallback(() => {
+    const sounds = getLuckyMeterAudio();
+    const sound = sounds?.willowCrackle;
+    const instances = eventSoundInstancesRef.current.willowCrackle ?? [];
+    if (!sound || instances.length === 0) return;
+
+    instances.forEach(({ id, volume }) => {
+      let current = volume;
+      try {
+        const live = typeof sound.volume === 'function' ? sound.volume(id) : undefined;
+        if (Number.isFinite(live)) current = live;
+      } catch {
+        // Keep the authored target if the getter is unavailable.
+      }
+      try {
+        if (typeof sound.fade === 'function') {
+          sound.fade(current, 0, WILLOW_CRACKLE_FADE_MS, id);
+        }
+      } catch {
+        // The stop marker still ends the instance; optional audio only.
+      }
+    });
+  }, []);
+
+  /** Stops the willow crackle immediately at the end of its visible sparks. */
+  const stopWillowCrackle = useCallback(() => {
+    const sounds = getLuckyMeterAudio();
+    const sound = sounds?.willowCrackle;
+    const instances = eventSoundInstancesRef.current.willowCrackle ?? [];
+    if (sound) {
+      instances.forEach(({ id }) => {
+        try {
+          sound.stop(id);
+        } catch {
+          // Optional audio only.
+        }
+      });
+    }
+    delete eventSoundInstancesRef.current.willowCrackle;
+  }, []);
+
+  /**
+   * Routes engine cues. Playable cues use the authored map; the crackle
+   * lifecycle markers are handled before `isEventCue` so they never become
+   * playable cues themselves.
+   */
+  const handleStageCue = useCallback(
+    (cue: string) => {
+      if (!isMountedRef.current) return;
+      if (cue === FIREWORK_CRACKLE_FADE_CUE) {
+        fadeWillowCrackle();
+        return;
+      }
+      if (cue === FIREWORK_CRACKLE_STOP_CUE) {
+        stopWillowCrackle();
+        return;
+      }
+      playEventCue(cue);
+    },
+    [fadeWillowCrackle, playEventCue, stopWillowCrackle],
+  );
 
   /**
    * The arrival's breeze soundscape. It is one cue with a natural wind bed and
@@ -1403,6 +1486,17 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     }
   }, [ready, dateKey, result, clearSequence, stopEventAudio, releaseRevealWindow]);
 
+  // A hidden tab pauses the visual timeline; any sustained event audio stops
+  // with it instead of continuing unobserved behind the frozen scene.
+  useEffect(() => {
+    if (!stageActive || typeof document === 'undefined') return undefined;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') stopEventAudio(120);
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [stageActive, stopEventAudio]);
+
   // Unload only the Howl instances this experience prepared.
   useEffect(() => {
     return () => {
@@ -1413,6 +1507,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
 
       audioStopTimersRef.current.forEach((timer) => window.clearTimeout(timer));
       audioStopTimersRef.current = [];
+      eventSoundInstancesRef.current = {};
       releaseLuckyMeterAudio();
     };
   }, [clearSequence]);
@@ -1824,7 +1919,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
           eventId={result.event.id as 'meteor' | 'lightning' | 'fireworks'}
           durationMs={stageDuration}
           reducedMotion={reducedMotion}
-          onCue={playEventCue}
+          onCue={handleStageCue}
           onComplete={handleStageComplete}
         />
       )}

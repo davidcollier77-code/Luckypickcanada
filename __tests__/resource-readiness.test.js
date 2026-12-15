@@ -570,6 +570,28 @@ describe('readiness, failure and retry', () => {
     // Only the failed resource is requested again.
     expect(adapter).toHaveBeenCalledTimes(1);
   });
+
+  it('exposes entryCritical on every snapshot resource, defaulting to true', async () => {
+    useCapableProfile();
+    hub.registerResourceAdapter('test', async () => ({}));
+    hub.registerExperienceResources({
+      id: 'entry-split',
+      version: 1,
+      dependsOn: [],
+      resources: [
+        { id: 'visual', kind: 'test', url: '/visual' },
+        { id: 'sound', kind: 'test', url: '/sound', entryCritical: false },
+      ],
+    });
+
+    const snapshot = await hub.prepareExperience('entry-split');
+    expect(snapshot.resources).toEqual([
+      expect.objectContaining({ key: expect.stringContaining('/visual'), entryCritical: true }),
+      expect.objectContaining({ key: expect.stringContaining('/sound'), entryCritical: false }),
+    ]);
+    const live = hub.getExperienceReadiness('entry-split');
+    expect(live.resources.map((resource) => resource.entryCritical)).toEqual([true, false]);
+  });
 });
 
 describe('release and server safety', () => {

@@ -5,7 +5,9 @@ Lucky Pick Canada is a Canada-wide digital entertainment site that generates ran
 
 ## Main Experiences
 - Random lucky-pick number sets.
-- Lucky Meter and daily card/reveal experiences.
+- Lucky Meter and daily card/reveal experiences. The Lucky Meter is a daily 1–100 resonance
+  reading with a 34-leaf grounded arrival on an implied surface, a tier cinematic
+  (meteor/lightning/fireworks) with a Little Spark finale; nonessential audio never blocks entry.
 - Lucky Map and community stories across Canada.
 - Crystal Ball / Oracle daily fortune experience.
 - Optional digital gifts delivered by email.
