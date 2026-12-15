@@ -179,6 +179,7 @@ def _safe_repo_path(path):
 def _is_docs_refresh_path(path):
     return path.startswith(".docs/")
 
+
 def _is_spec_kit_updater_path(path):
     if path in SPEC_KIT_UPDATE_PATHS:
         return True
@@ -198,13 +199,25 @@ def scheduled_documentation_updater(pr, files):
         return False, "pull request metadata is missing"
 
     author = pr.get("user") if isinstance(pr.get("user"), dict) else {}
-    if (author.get("login") or "").casefold() != GITHUB_ACTIONS_BOT:
+    login = author.get("login")
+    actor_type = author.get("type")
+    if not isinstance(login, str) or login.casefold() != GITHUB_ACTIONS_BOT:
         return False, "the author is not github-actions[bot]"
-    if (author.get("type") or "").casefold() != "bot":
+    if not isinstance(actor_type, str) or actor_type.casefold() != "bot":
         return False, "the GitHub Actions author is not a bot actor"
 
     head = pr.get("head") if isinstance(pr.get("head"), dict) else {}
     base = pr.get("base") if isinstance(pr.get("base"), dict) else {}
+    head_sha = head.get("sha")
+    base_sha = base.get("sha")
+    if (
+        not isinstance(head_sha, str)
+        or not head_sha
+        or not isinstance(base_sha, str)
+        or not base_sha
+        or head_sha == base_sha
+    ):
+        return False, "the pull request head/base commit evidence is missing or empty"
     head_repo = head.get("repo") if isinstance(head.get("repo"), dict) else {}
     base_repo = base.get("repo") if isinstance(base.get("repo"), dict) else {}
     head_repo_name = head_repo.get("full_name")
