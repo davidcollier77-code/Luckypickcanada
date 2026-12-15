@@ -75,11 +75,13 @@ leave PR #2174 open and unmerged on its own branch.
 - Full unit suite, TypeScript (covered by the build), OpenNext/Wrangler
   validation, CodeQL, Visual QA and PR-triggered workflows: CI-owned after PR
   creation; not run locally for this workflow/test-only change.
-- Accumulation assessment: `specs/` held 1,287 files (about 89.6 MB) including
-  69 images (about 83.1 MB) and one duplicate-image hash pair from older Spec
-  265 evidence; Spec 302 adds Markdown only. Memory Bank held 4 files (about
-  105.7 KB) and no images/binaries. No cleanup was needed in this task; the
-  older duplicate was left untouched as outside scope.
+- Accumulation assessment (final tree): `specs/` holds 1,289 files
+  (89,623,261 bytes, about 85.5 MiB) including 69 images (83,076,577 bytes,
+  about 79.2 MiB) and one duplicate-image hash pair from older Spec 265
+  evidence; Spec 302 adds four Markdown files and no images or binaries.
+  Memory Bank holds 4 files (109,142 bytes) and no images or binaries. No
+  cleanup was needed in this task; the older duplicate was left untouched as
+  outside scope.
 - PR #2174 was not edited, closed or merged; this task is on its own branch.
 
 ## Dependencies & Execution Order
