@@ -1229,6 +1229,76 @@ class GovernanceTests(unittest.TestCase):
                 self.assertEqual(result["status"], "FAILED")
                 self.assertTrue(any("Memory Bank" in item for item in result["attention"]))
 
+
+    def test_verified_docs_refresh_updater_skips_feature_governance_reporting(self):
+        pr = evidence()["pull_request"]
+        pr["body"] = body(governance=False)
+        pr["user"] = {"login": "github-actions[bot]", "type": "Bot"}
+        pr["head"] = {
+            "sha": HEAD,
+            "ref": "auto/docs-refresh",
+            "repo": {"full_name": "owner/repo"},
+        }
+        pr["base"] = {"repo": {"full_name": "owner/repo"}}
+        docs_files = file_records([".docs/manifest.json", ".docs/polishing/reference.md"])
+
+        result = category(
+            report.build_report(evidence(pull_request=pr, files=docs_files)),
+            "governance",
+        )
+        self.assertEqual(result["status"], "PASSED")
+        self.assertIn("SKIPPED — NOT APPLICABLE", result["summary"])
+        self.assertEqual(
+            result["skipped"][0]["authority"],
+            report.qa_skip.VERIFIED_SCHEDULED_DOCUMENTATION_UPDATER,
+        )
+
+    def test_verified_spec_kit_updater_skips_feature_governance_reporting(self):
+        pr = evidence()["pull_request"]
+        pr["body"] = body(governance=False)
+        pr["user"] = {"login": "github-actions[bot]", "type": "Bot"}
+        pr["head"] = {
+            "sha": HEAD,
+            "ref": "update/spec-kit",
+            "repo": {"full_name": "owner/repo"},
+        }
+        pr["base"] = {"repo": {"full_name": "owner/repo"}}
+        updater_files = file_records([
+            ".specify/init-options.json",
+            ".specify/integration.json",
+            ".specify/integrations/neon.manifest.json",
+        ])
+
+        result = category(
+            report.build_report(evidence(pull_request=pr, files=updater_files)),
+            "governance",
+        )
+        self.assertEqual(result["status"], "PASSED")
+        self.assertIn("SKIPPED — NOT APPLICABLE", result["summary"])
+        self.assertEqual(
+            result["skipped"][0]["authority"],
+            report.qa_skip.VERIFIED_SCHEDULED_DOCUMENTATION_UPDATER,
+        )
+
+    def test_human_authored_docs_only_pr_does_not_get_updater_governance_skip(self):
+        pr = evidence()["pull_request"]
+        pr["body"] = body(governance=False)
+        pr["user"] = {"login": "davidcollier77-code", "type": "User"}
+        pr["head"] = {
+            "sha": HEAD,
+            "ref": "auto/docs-refresh",
+            "repo": {"full_name": "owner/repo"},
+        }
+        pr["base"] = {"repo": {"full_name": "owner/repo"}}
+        docs_files = file_records([".docs/manifest.json"])
+
+        result = category(
+            report.build_report(evidence(pull_request=pr, files=docs_files)),
+            "governance",
+        )
+        self.assertEqual(result["status"], "FAILED")
+        self.assertEqual(result["skipped"], [])
+
     def test_governance_never_claims_independent_verification(self):
         result = category(report.build_report(evidence()), "governance")
         self.assertTrue(
