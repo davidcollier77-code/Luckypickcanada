@@ -7,15 +7,16 @@
  * tested without a canvas. `LuckyMeterArrivalLeaves` owns the pixels; this owns
  * the composition, the timing and the path of every leaf.
  *
- * The pile is composed in four overlapping layers plus two side drifts, so it
- * reads as a real mound of dry leaves rather than a ring of stickers: the back
- * layers are smaller, darker and higher, and each layer in front is larger and
- * catches more light.
+ * The pile is composed in four overlapping layers plus two grounded side
+ * drifts, so it reads as a real mound of dry leaves rather than a ring of
+ * stickers: the back layers are smaller, darker and higher, and each layer in
+ * front is larger and catches more light. Every band is on the foreground
+ * ground around the meter base; no leaf begins up beside the instrument.
  *
  * The pile is already settled on the first frame. There is no assembly or fall:
- * the visitor arrives on a calm scene, the pile holds, and then one soft gust
- * works its way across the composition and carries the leaves away. Nothing
- * here selects, changes or reads the daily result.
+ * the visitor arrives on a calm scene, the pile holds completely still, and then
+ * one soft gust works its way across the composition and carries the leaves
+ * away. Nothing here selects, changes or reads the daily result.
  */
 import { pickLeafColour, sampleWindField } from './leaf-wind';
 import { STORYBOARD_TIMING } from './storyboard.js';
@@ -59,24 +60,38 @@ export const ARRIVAL_TIMELINE = Object.freeze({
 });
 
 /**
- * The mound, back to front. Bands are viewport fractions; sizes are CSS pixels
- * before the viewport scale is applied. Every band sits below the copy column,
- * so a leaf never covers a headline or the Start control.
+ * The foreground ground strip. The instrument's lowest visible elements (the
+ * colour display and number plaque) end above this line, so every leaf rests
+ * on the ground around the meter base instead of appearing beside the glass
+ * bowl, wheel, plaque or colour display. The strip also keeps the front leaves
+ * and their contact shadows inside the viewport.
+ */
+const GROUND_FLOOR = 0.835;
+const GROUND_CEILING = 0.955;
+
+/**
+ * The ground mound, back to front. Bands are viewport fractions; sizes are CSS
+ * pixels before the viewport scale is applied. Every band sits inside the
+ * foreground ground strip below the instrument base.
  */
 const PILE_LAYERS = Object.freeze([
-  { x: [0.34, 0.66], y: [0.682, 0.73], size: [24, 32], depth: [0.5, 0.66], weight: 7 },
-  { x: [0.27, 0.73], y: [0.716, 0.784], size: [30, 40], depth: [0.62, 0.8], weight: 9 },
-  { x: [0.2, 0.8], y: [0.764, 0.85], size: [36, 48], depth: [0.76, 0.92], weight: 9 },
-  { x: [0.14, 0.86], y: [0.822, 0.93], size: [42, 56], depth: [0.88, 1], weight: 7 },
+  { x: [0.34, 0.66], y: [0.835, 0.865], size: [24, 32], depth: [0.5, 0.66], weight: 7 },
+  { x: [0.27, 0.73], y: [0.855, 0.89], size: [30, 40], depth: [0.62, 0.8], weight: 9 },
+  { x: [0.2, 0.8], y: [0.88, 0.92], size: [36, 48], depth: [0.76, 0.92], weight: 9 },
+  { x: [0.14, 0.86], y: [0.9, 0.94], size: [42, 56], depth: [0.88, 1], weight: 7 },
 ]);
 
-/** Loose leaves either side of the mound, still clear of the copy column. */
+/**
+ * Loose leaves at the outer edges of the same foreground ground strip. Their
+ * ground bands match the mound base, so they lie around the meter base rather
+ * than floating beside the bowl, wheel, plaque or colour display.
+ */
 const FLANK_BANDS = Object.freeze([
-  { x: [0.035, 0.12], y: [0.555, 0.78], size: [24, 40], depth: [0.55, 0.9], weight: 2 },
-  { x: [0.88, 0.965], y: [0.555, 0.78], size: [24, 40], depth: [0.55, 0.9], weight: 2 },
+  { x: [0.035, 0.12], y: [0.845, 0.93], size: [24, 40], depth: [0.55, 0.9], weight: 2 },
+  { x: [0.88, 0.965], y: [0.845, 0.93], size: [24, 40], depth: [0.55, 0.9], weight: 2 },
 ]);
 
-/** Narrow viewports keep a tighter, lower mound and smaller leaves. */
+/** Narrow viewports keep the same ground strip with smaller leaves. */
 const MOBILE_SCALE = 0.68;
 
 /** Every band the composition can draw from, back to front. */
@@ -138,12 +153,10 @@ export function createArrivalLeaves(
   for (let index = 0; index < total; index += 1) {
     const band = ALL_BANDS[bandForIndex(index, total)];
     const sizeScale = mobile ? MOBILE_SCALE : 1;
-    // Clamped to the safe frame, so a flank band never drifts off-screen.
+    // Clamped to the safe frame, so a leaf never drifts off-screen.
     const xRange = [Math.max(0.03, band.x[0]), Math.min(0.97, band.x[1])];
-    // A phone keeps the mound below the Start control.
-    const yRange = mobile
-      ? [Math.max(0.72, band.y[0]), Math.min(0.975, band.y[1])]
-      : band.y;
+    // Every viewport uses the foreground ground strip below the instrument base.
+    const yRange = [Math.max(GROUND_FLOOR, band.y[0]), Math.min(GROUND_CEILING, band.y[1])];
 
     leaves.push({
       id: `arrival-leaf-${index}`,
@@ -169,11 +182,9 @@ export function createArrivalLeaves(
       spin: (random() > 0.5 ? 1 : -1) * randomBetween(random, 1.1, 2.6),
       flutterSpeed: randomBetween(random, 4.4, 8.2),
       flutterPhase: randomBetween(random, 0, Math.PI * 2),
-      // A barely visible resting breath, which is what makes the later lift
-      // read as a breeze rather than a fade.
-      swayAmp: randomBetween(random, 0.0012, 0.0034),
+      // Only the airborne crossing wobbles; the resting hold is completely
+      // still so the later lift reads as a breeze rather than a fade.
       swayPhase: randomBetween(random, 0, Math.PI * 2),
-      breathSpeed: randomBetween(random, 0.55, 0.95),
     });
   }
 
@@ -214,9 +225,9 @@ export function getArrivalDurationMs(leaves) {
  * position, a rotation, the two scale axes that fake a leaf turning in the
  * air, and an alpha that reaches zero exactly when the crossing ends.
  *
- * Before `restMs` the leaf is already resting in its place. From `restMs` its
- * own `liftDelay` starts a crossing that eases in, drifts, turns, flutters and
- * fades out over its full flight.
+ * Before `restMs` the leaf is exactly still in its resting place, with no sway
+ * or breathing. From `restMs` its own `liftDelay` starts a crossing that eases
+ * in, drifts, turns, flutters and fades out over its full flight.
  *
  * @param {object} leaf
  * @param {number} elapsedMs Milliseconds since the introduction began.
@@ -240,18 +251,15 @@ export function sampleArrivalLeaf(leaf, elapsedMs, wind = null) {
   const baseRotation = Number.isFinite(leaf?.rotation) ? leaf.rotation : 0;
   const tilt = Number.isFinite(leaf?.tilt) ? leaf.tilt : 0.75;
   const swayPhase = leaf?.swayPhase ?? 0;
-  const breathSpeed = Number.isFinite(leaf?.breathSpeed) ? leaf.breathSpeed : 0.75;
   const sway = Math.sin(elapsed / 1000 + swayPhase);
 
   if (age <= 0) {
-    // The settled pile: already in place, holding still apart from one slow
-    // breath. This is the first frame the visitor sees, and it is the pose the
-    // whole introduction rests on.
-    const breath = Math.sin((elapsed / 1000) * breathSpeed + swayPhase);
+    // The settled pile: already in its grounded place and exactly still. This
+    // is the first frame the visitor sees and the pose the whole hold rests on.
     return {
-      x: baseX + breath * (leaf?.swayAmp ?? 0.002),
+      x: baseX,
       y: baseY,
-      rotation: baseRotation + breath * 0.026,
+      rotation: baseRotation,
       scaleX: tilt,
       scaleY: 1,
       alpha: 1,

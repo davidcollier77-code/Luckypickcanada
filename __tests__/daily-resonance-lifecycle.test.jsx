@@ -14,6 +14,7 @@ import {
 
 vi.mock('../app/lib/audio', () => ({
   playButtonClick: vi.fn(() => Promise.resolve()),
+  unlockAudioContext: vi.fn(() => Promise.resolve(true)),
 }));
 
 let globalUnloadCalled = false;

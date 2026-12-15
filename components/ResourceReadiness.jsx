@@ -166,7 +166,9 @@ export default function ResourceReadiness() {
       } else {
         entryPressTargetRef.current = null;
       }
-      beginLuckyMeterEntry({ trigger: 'homepage-link' });
+      // Only the committed click activates the welcome voice; pointerdown
+      // prepares the entry and a cancelled press never reaches this branch.
+      beginLuckyMeterEntry({ trigger: 'homepage-link', welcomeVoice: event.type === 'click' });
     };
 
     // A mouse press that leaves the link still fires pointerup, but not click
@@ -183,8 +185,17 @@ export default function ResourceReadiness() {
     // A press that becomes a scroll or a context menu does not navigate, so the
     // entry must end instead of waiting for its bound.
     const handleEntryCancel = (event) => {
+      const link = entryPressTargetRef.current;
       entryPressTargetRef.current = null;
       if (pathnameRef.current !== '/') return;
+      // A pointercancel can be dispatched at the document or at the overlay
+      // rather than at the link, so its target no longer identifies the CTA.
+      // The press target recorded on pointerdown is the reliable signal that
+      // this cancellation belongs to the Lucky Meter entry.
+      if (event.type === 'pointercancel') {
+        if (link) endLuckyMeterEntry('cancelled');
+        return;
+      }
       if (!experiencesForLinkEvent(event).includes('lucky-meter')) return;
       endLuckyMeterEntry('cancelled');
     };

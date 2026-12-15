@@ -16,6 +16,7 @@
  * is no longer part of this set; it remains in `app/lucky-card-reveal.js`.
  */
 import { getAdaptivePlan } from '../adaptive-performance.js';
+import { unlockAudioContext } from '../audio.js';
 import { invalidatePreparedResource } from '../resource-readiness.js';
 
 const SOUND_SOURCES = Object.freeze({
@@ -75,6 +76,19 @@ let generation = 0;
 const loadedCues = new Set();
 const failedCues = new Map();
 const cueLoads = new Map();
+
+/*
+ * The welcome voice is one locally bundled recording played once during the
+ * homepage entry loading transition. It lives in this module so playback uses
+ * the same gesture-unlocked Howler graph and the same release cleanup as every
+ * Lucky Meter cue, but it stays outside the 14-cue set and the hub's awaited
+ * audio resource: a missing or slow welcome voice must never delay meter
+ * readiness or fail the existing opening audio.
+ */
+const WELCOME_VOICE_URL = '/sounds/lucky-meter-welcome-voice.wav';
+const WELCOME_VOICE_VOLUME = 0.9;
+let welcomeVoice = null;
+let welcomeVoiceLoadPromise = null;
 
 function reset() {
   generation += 1;
@@ -343,6 +357,168 @@ export function getLuckyMeterAudioReadiness({ loadEventCues = false } = {}) {
   });
 }
 
+function unloadWelcomeVoice() {
+  const sound = welcomeVoice;
+  welcomeVoice = null;
+  welcomeVoiceLoadPromise = null;
+  if (!sound) return;
+  try {
+    sound.stop?.();
+  } catch {
+    // Optional audio only.
+  }
+  try {
+    sound.unload?.();
+  } catch {
+    // Optional audio only.
+  }
+}
+
+/**
+ * Loads the welcome recording once through Howler without playing it. Any
+ * import, decode or load error resolves null and is logged as a warning; this
+ * promise never rejects and is never awaited by meter readiness.
+ *
+ * @returns {Promise<any | null>}
+ */
+function loadWelcomeVoice() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (welcomeVoice) {
+    try {
+      if (welcomeVoice.state?.() === 'loaded') return Promise.resolve(welcomeVoice);
+    } catch {
+      // A stale sound is reloaded below.
+    }
+  }
+  if (welcomeVoiceLoadPromise) return welcomeVoiceLoadPromise;
+
+  const version = generation;
+  welcomeVoiceLoadPromise = import('howler')
+    .then(({ Howl }) =>
+      new Promise((resolve, reject) => {
+        if (version !== generation) {
+          resolve(null);
+          return;
+        }
+        let sound;
+        try {
+          sound = new Howl({
+            src: [WELCOME_VOICE_URL],
+            volume: WELCOME_VOICE_VOLUME,
+            preload: false,
+            onplayerror: (id, error) => {
+              console.warn('Lucky Meter welcome voice playback failed:', id, error);
+            },
+          });
+        } catch (error) {
+          reject(error);
+          return;
+        }
+        welcomeVoice = sound;
+        let settled = false;
+        const detach = () => {
+          try {
+            sound.off?.('load', onLoad);
+            sound.off?.('loaderror', onLoadError);
+          } catch {
+            // Event binding is optional.
+          }
+        };
+        const finish = (error) => {
+          if (settled) return;
+          settled = true;
+          detach();
+          if (version !== generation) {
+            try {
+              sound.stop?.();
+              sound.unload?.();
+            } catch {
+              // Released while this load was in flight.
+            }
+            if (welcomeVoice === sound) welcomeVoice = null;
+            resolve(null);
+            return;
+          }
+          if (error) {
+            if (welcomeVoice === sound) welcomeVoice = null;
+            try {
+              sound.unload?.();
+            } catch {
+              // Optional audio only.
+            }
+            reject(error);
+            return;
+          }
+          resolve(sound);
+        };
+        function onLoad() {
+          finish();
+        }
+        function onLoadError(id, error) {
+          finish(
+            new Error(
+              `Lucky Meter welcome voice failed to load: ${error ?? 'unknown error'}`,
+            ),
+          );
+        }
+        try {
+          sound.once('load', onLoad);
+          sound.once('loaderror', onLoadError);
+        } catch {
+          // Event binding is optional.
+        }
+        try {
+          sound.load();
+          if (sound.state?.() === 'loaded') finish();
+        } catch (error) {
+          finish(error instanceof Error ? error : new Error(String(error)));
+        }
+      }),
+    )
+    .catch((error) => {
+      welcomeVoiceLoadPromise = null;
+      console.warn('Lucky Meter welcome voice unavailable:', error);
+      return null;
+    });
+  return welcomeVoiceLoadPromise;
+}
+
+/**
+ * Plays the prerecorded welcome voice once for a committed homepage entry.
+ *
+ * The caller invokes this from the click activation; the shared Howler context
+ * is resumed synchronously before any await. Loading, decoding, playback or
+ * context failures are caught and logged, and resolve false without rejecting.
+ * The entry transition never awaits this promise, so a slow or missing voice
+ * asset cannot delay the overlay or block readiness.
+ *
+ * @returns {Promise<boolean>} True when playback was started.
+ */
+export function playLuckyMeterWelcomeVoice() {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  const version = generation;
+  // Resume the shared Howler context inside the committed click before waiting
+  // for the short local asset to decode.
+  void unlockAudioContext();
+  return loadWelcomeVoice()
+    .then((sound) => {
+      if (!sound || version !== generation || welcomeVoice !== sound) return false;
+      try {
+        if (sound.state?.() !== 'loaded') return false;
+        sound.stop();
+        sound.play();
+        return true;
+      } catch (error) {
+        console.warn('Lucky Meter welcome voice playback failed:', error);
+        return false;
+      }
+    })
+    .catch((error) => {
+      console.warn('Lucky Meter welcome voice unavailable:', error);
+      return false;
+    });
+}
+
 /**
  * Unloads the shared set and tells the readiness hub that its prepared audio is
  * gone. Used on unmount and in tests. Without the invalidation the hub would keep
@@ -351,6 +527,7 @@ export function getLuckyMeterAudioReadiness({ loadEventCues = false } = {}) {
 export function releaseLuckyMeterAudio() {
   const set = soundSet;
   reset();
+  unloadWelcomeVoice();
   if (set) {
     Object.values(set).forEach((sound) => {
       try {

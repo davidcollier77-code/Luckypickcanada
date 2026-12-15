@@ -23,6 +23,7 @@ vi.mock('../../app/lib/audio', () => ({
   preloadConfettiPop: audio.preloadConfettiPop,
   playConfettiPop: audio.playConfettiPop,
   playButtonClick: vi.fn(),
+  unlockAudioContext: vi.fn(() => Promise.resolve(true)),
 }));
 
 vi.mock('../../app/lib/mapleLeafConfetti', () => ({
