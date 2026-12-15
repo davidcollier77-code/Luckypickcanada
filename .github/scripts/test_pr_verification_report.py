@@ -1262,7 +1262,7 @@ class GovernanceTests(unittest.TestCase):
             "ref": "update/spec-kit",
             "repo": {"full_name": "owner/repo"},
         }
-        pr["base"] = {"repo": {"full_name": "owner/repo"}}
+        pr["base"] = {"sha": EARLIER, "repo": {"full_name": "owner/repo"}}
         updater_files = file_records([
             ".specify/init-options.json",
             ".specify/integration.json",
@@ -1289,7 +1289,7 @@ class GovernanceTests(unittest.TestCase):
             "ref": "auto/docs-refresh",
             "repo": {"full_name": "owner/repo"},
         }
-        pr["base"] = {"repo": {"full_name": "owner/repo"}}
+        pr["base"] = {"sha": EARLIER, "repo": {"full_name": "owner/repo"}}
         docs_files = file_records([".docs/manifest.json"])
 
         result = category(
