@@ -14464,6 +14464,8 @@ Verify with micro-deposits for payment
 
 `stripe.createRadarSession()`
 
+To collect browser fraud signals without loading Stripe.js, use [Radar.js](https://docs.stripe.com/radar/radar-session.md). If your page already loads Stripe.js, use this method instead.
+
 Use `stripe.createRadarSession()` to associate client browser information with a Radar Session ID. This ID can then be passed to Stripe when [creating charges and payment methods](https://docs.stripe.com/radar/radar-session.md) to associate client browser information with those charges and improve Radar's ability to identify fraud.
 
 To create Radar Sessions without loading Stripe.js, load Radar.js and initialize it with your publishable key:

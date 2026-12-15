@@ -228,7 +228,7 @@ Projects, branches, computes, roles, databases, and organization settings.
 
 Step-by-step integration guides for frameworks, ORMs, auth providers, and deployment platforms.
 
-- [All 164 Guides pages](https://neon.com/docs/guides/llms.txt) — key pages below
+- [All 166 Guides pages](https://neon.com/docs/guides/llms.txt) — key pages below
 
 - [Connect a Next.js application to Neon](https://neon.com/docs/guides/nextjs.md): Connect a Next.js app to Lakebase Postgres on Neon, query it from a Server Component, a Server Action, and a Route Handler, develop on a branch, deploy, and add the rest of your backend
 - [Connect from Prisma to Neon](https://neon.com/docs/guides/prisma.md): Create a Neon project, link it with neon link, and query Lakebase Postgres through Prisma 7 with the Neon driver adapter
@@ -357,6 +357,7 @@ Contributor guides, component architecture, and documentation standards.
 - [Glossary](https://neon.com/docs/reference/glossary.md)
 - [Sitemap](https://neon.com/docs/sitemap.md): Every docs page as Markdown links, grouped by the docs navigation
 - [Blog](https://neon.com/blog.md): Engineering, product, and community posts from the Neon team
+- [Enterprise case studies](https://neon.com/faqs/does-neon-have-enterprise-customers.md): Enterprises such as Retool, Procore, and PRADA Group run Neon's database, Lakebase Postgres, on Databricks
 - [neondatabase/website](https://github.com/neondatabase/website): Source for neon.com and these docs, with AGENTS.md for coding agents
 - [neondatabase/agent-skills](https://github.com/neondatabase/agent-skills): Source for the Neon agent skills, with AGENTS.md for coding agents
 - [neondatabase/mcp-server-neon](https://github.com/neondatabase/mcp-server-neon): Source for the Neon MCP server, with AGENTS.md for coding agents
