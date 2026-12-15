@@ -34,6 +34,7 @@ As the repository owner, I need human-authored PRs, unexpected branches, forks, 
 - A reported `changed_files` count that differs from the complete GitHub file list must not qualify.
 - Duplicate, malformed, absolute, traversal or backslash paths must not qualify.
 - A rename/copy record must include its previous filename, and both the new and previous paths must satisfy the same branch allowlist.
+- When a verified updater receives the not-applicable skip, stale or out-of-diff Spec Kit artifact references in the PR body must not leave residual Governance attention warnings.
 - A documentation-refresh branch that includes an application or workflow file must not qualify.
 - A Spec Kit updater branch that includes a nested or otherwise unapproved `.specify/` path must not qualify.
 - The existing Dependabot maintenance exemption must retain its own verification and behavior.
@@ -54,15 +55,17 @@ As the repository owner, I need human-authored PRs, unexpected branches, forks, 
 - **FR-009**: Protected-file, scope, verification-integrity, QA Checker, dependency-health and other applicable checks MUST remain active and unchanged.
 - **FR-010**: The Dependabot maintenance exemption MUST remain unchanged.
 - **FR-011**: All unverified, incomplete, malformed, human-authored, forked, mixed-scope or unexpected updater inputs MUST fail closed and continue normal Governance validation.
+- **FR-012**: When the scheduled-updater skip is granted, the Governance category MUST clear all non-applicable artifact/reporting attention entries so they cannot override the authorized skip with a warning.
 
 ## Success Criteria
 
 - **SC-001**: A verified `auto/docs-refresh` PR with only `.docs/**` paths passes Governance with an explicit not-applicable skip.
 - **SC-002**: A verified `update/spec-kit` PR with only the established manifest allowlist passes Governance with an explicit not-applicable skip.
 - **SC-003**: Negative regression cases for human authors, wrong bot type, wrong branch, forked head, empty or mismatched file evidence, malformed/duplicate paths, out-of-scope rename/copy sources and mixed scope reject the skip.
-- **SC-004**: Existing Governance, Dependabot, protected-file and report-category tests remain valid.
-- **SC-005**: The existing six-category report keeps its category names, order and status vocabulary.
-- **SC-006**: No application code, deployment, dependency, visual, permission or updater-schedule changes are introduced.
+- **SC-004**: A verified updater with stale artifact paths in the PR body still receives a clean not-applicable Governance result with no residual attention warnings.
+- **SC-005**: Existing Governance, Dependabot, protected-file and report-category tests remain valid.
+- **SC-006**: The existing six-category report keeps its category names, order and status vocabulary.
+- **SC-007**: No application code, deployment, dependency, visual, permission or updater-schedule changes are introduced.
 
 ## Assumptions
 
