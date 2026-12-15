@@ -245,8 +245,6 @@ const BOWL_LIQUID_INSET = METER_LAYOUT.vessel.liquidInset;
 const IDLE_STOP_SECONDS = 4;
 const FINISHED_STOP_SECONDS = 1.25;
 
-/** The longest wait for a produced frame before the complete CSS meter wins. */
-export const READY_WATCHDOG_MS = 3000;
 
 /**
  * The resting size of the central maple relief. It leaves room for the laurel
@@ -1563,7 +1561,12 @@ export async function createLuckyMeterScene({
   // a forced tier from the Workbench bypasses this path.
   const resolvedQuality =
     quality ?? getRenderQuality({ renderSurface: measureRenderSurface(canvas) });
-  const reactiveScale = REACTIVE_TIER_SCALE[resolvedQuality?.tier] ?? 0;
+  // The complete composition is granted on every surface, so the visual tier
+  // no longer describes the audio budget. The capability layer reports the
+  // separate device-based tier that keeps the sound response at its previous
+  // strength instead of amplifying it with the visual promotion.
+  const reactiveScale =
+    REACTIVE_TIER_SCALE[resolvedQuality?.reactiveTier ?? resolvedQuality?.tier] ?? 0;
   // Reduced motion selects no sound response either: the resolved plan turns
   // reactivity off with the rest of the motion, so a still frame installs no
   // binding behind it.
@@ -1581,12 +1584,6 @@ export async function createLuckyMeterScene({
   let announced = false;
   let readyFrame = 0;
   let readyHandoffFrame = 0;
-  let readyWatchdog = 0;
-  let startSurface = () => {};
-  let stopSurface = () => {};
-  // A watchdog stop is recoverable when the context returns; an explicit stop
-  // is not. Track the cause so restore only wakes the surface it stopped.
-  let watchdogStopped = false;
   let resizeObserver = null;
 
   const surface = await createCreativeSurface({
@@ -1613,20 +1610,20 @@ export async function createLuckyMeterScene({
       noteProducedFrame();
     },
     onContextLost: () => {
+      // A lost context is a genuine failure. The complete CSS meter returns
+      // until the restored surface has produced and presented a new frame.
       clearReadyWatch();
       failed = true;
+      announced = false;
+      ready = false;
       onContextLost?.();
     },
     onContextRestored: () => {
       failed = false;
-      // A context restore redraws once, but a surface stopped by the watchdog
-      // still has wantsAnimation=false. Wake it before the one-frame restore
-      // can announce ready and retire the fallback behind a static canvas.
-      if (watchdogStopped && !announced) {
-        watchdogStopped = false;
-        startSurface();
-      }
-      if (!announced) armReadyWatchdog();
+      // A restored context only counts once a new frame has been produced and
+      // presented. A surface that was explicitly stopped stays stopped, and a
+      // sleeping meter wakes on its existing rules (pointer, state, audition),
+      // so the complete CSS meter simply stays until that frame exists.
       onContextRestored?.();
     },
     // A frame exception stops the shared loop. Never leave a blank canvas in
@@ -1634,7 +1631,6 @@ export async function createLuckyMeterScene({
     onError: (error) => {
       clearReadyWatch();
       failed = true;
-      watchdogStopped = false;
       console.warn('Lucky Meter scene frame failed; using the CSS meter.', error);
       onUnavailable?.();
     },
@@ -1645,9 +1641,6 @@ export async function createLuckyMeterScene({
     onUnavailable?.();
     return null;
   }
-
-  startSurface = () => surface.start();
-  stopSurface = () => surface.stop();
 
   const { stage } = surface;
   const THREE = stage.three;
@@ -4412,10 +4405,6 @@ export async function createLuckyMeterScene({
   }
 
   function clearReadyWatch() {
-    if (readyWatchdog) {
-      window.clearTimeout(readyWatchdog);
-      readyWatchdog = 0;
-    }
     if (readyFrame) {
       window.cancelAnimationFrame(readyFrame);
       readyFrame = 0;
@@ -4443,20 +4432,6 @@ export async function createLuckyMeterScene({
     });
   }
 
-  function armReadyWatchdog() {
-    if (announced || failed || readyWatchdog) return;
-    readyWatchdog = window.setTimeout(() => {
-      readyWatchdog = 0;
-      if (announced || failed) return;
-      // No frame was produced. Keep the complete CSS meter instead of
-      // revealing an empty canvas, and stop paying for the surface.
-      failed = true;
-      watchdogStopped = true;
-      stopSurface();
-      onUnavailable?.();
-    }, READY_WATCHDOG_MS);
-  }
-
   function announceReady() {
     if (announced || failed) return;
     clearReadyWatch();
@@ -4472,7 +4447,6 @@ export async function createLuckyMeterScene({
     settleStart = null;
     if (idleStopped) {
       idleStopped = false;
-      watchdogStopped = false;
       surface.start();
     }
   };
@@ -4483,7 +4457,6 @@ export async function createLuckyMeterScene({
 
   update(0);
   surface.start();
-  armReadyWatchdog();
   mark('meter-started');
 
   return {
@@ -4569,7 +4542,6 @@ export async function createLuckyMeterScene({
         settleStart = null;
         if (idleStopped) {
           idleStopped = false;
-          watchdogStopped = false;
           surface.start();
         }
       }
@@ -4620,7 +4592,6 @@ export async function createLuckyMeterScene({
       settleStart = null;
       if (idleStopped && !failed) {
         idleStopped = false;
-        watchdogStopped = false;
         surface.start();
       }
     },
@@ -4638,7 +4609,6 @@ export async function createLuckyMeterScene({
         sparkHoldUntil = 0;
         if (idleStopped && !failed) {
           idleStopped = false;
-          watchdogStopped = false;
           surface.start();
         }
         return;
@@ -4650,11 +4620,9 @@ export async function createLuckyMeterScene({
       sparkHoldUntil = idleStopped ? 0 : lastFrameSeconds + SPARK_DUST_SETTLE_HOLD_SECONDS;
     },
     start() {
-      watchdogStopped = false;
       surface.start();
     },
     stop() {
-      watchdogStopped = false;
       idleStopped = true;
       surface.stop();
     },
@@ -4665,7 +4633,6 @@ export async function createLuckyMeterScene({
       clearReadyWatch();
       failed = true;
       announced = true;
-      watchdogStopped = false;
       window.removeEventListener('pointermove', wake);
       resizeObserver?.disconnect();
       resizeObserver = null;

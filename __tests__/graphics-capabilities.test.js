@@ -685,6 +685,9 @@ describe('surface-aware render quality', () => {
       maxPixelRatio: 3,
       particleScale: 1.2,
       sparkBudget: 900,
+      surfaceBudgetPixels: 2_200_000,
+      // Eight threads and a 1.30 MP native buffer keep the full sound response.
+      reactiveTier: 'high',
     });
   });
 
@@ -700,12 +703,12 @@ describe('surface-aware render quality', () => {
     });
   });
 
-  it('steps a large surface down instead of allocating its native buffer', async () => {
+  it('steps a large surface down in density without lowering the detail', async () => {
     const graphics = await loadModule();
 
-    // 544 x 716 at 3x is 3.51 MP: over the surface budget, so the tier and the
-    // density step down together rather than asking a tablet for a 4K buffer.
-    // The balanced profile's own 1.6x cap still applies.
+    // 544 x 716 at 3x is 3.51 MP: over the surface budget, so the drawing
+    // buffer steps down to 2x. The scene itself keeps every light, shadow,
+    // material, shader, particle layer and effect.
     expect(
       graphics.resolveRenderQuality({
         ...a17,
@@ -713,26 +716,44 @@ describe('surface-aware render quality', () => {
         deviceMemory: 8,
         renderSurface: { width: 544, height: 716 },
       }),
-    ).toMatchObject({ tier: 'balanced', maxPixelRatio: 1.6 });
+    ).toMatchObject({
+      tier: 'high',
+      maxPixelRatio: 2,
+      particleScale: 1.2,
+      foreground: true,
+      haze: true,
+      sparkBudget: 900,
+      // 3.51 MP at native density is over the surface budget, so the sound
+      // response keeps its former balanced scale without losing any detail.
+      reactiveTier: 'balanced',
+    });
   });
 
-  it('keeps the balanced density safeguard when the core gate fails', async () => {
+  it('gives a four-thread phone the complete scene, not a reduced one', async () => {
     const graphics = await loadModule();
 
-    // A four-thread DPR-3 phone is not weak enough for the constrained floor,
-    // but it must not receive the high tier's native density either: the
-    // balanced profile's 1.6x cap is its existing safeguard until a runtime
-    // governor can measure the real frame cost.
+    // Hardware hints never remove the composition. The measured canvas still
+    // bounds the buffer, so a DPR-3 phone gets native density only where it
+    // fits the 2.2 MP budget.
     expect(
       graphics.resolveRenderQuality({
         ...a17,
         hardwareConcurrency: 4,
         renderSurface: { width: 331, height: 436 },
       }),
-    ).toMatchObject({ tier: 'balanced', maxPixelRatio: 1.6 });
+    ).toMatchObject({
+      tier: 'high',
+      maxPixelRatio: 3,
+      foreground: true,
+      haze: true,
+      sparkBudget: 900,
+      // Four threads never qualified for the full audio response before the
+      // complete scene was granted, and the visual promotion must not change it.
+      reactiveTier: 'balanced',
+    });
   });
 
-  it('keeps the constrained floor on the surface path', async () => {
+  it('never selects a reduced scene for a measured surface', async () => {
     const graphics = await loadModule();
     const surface = { width: 331, height: 436 };
 
@@ -742,12 +763,17 @@ describe('surface-aware render quality', () => {
       { hardwareConcurrency: 2 },
       { profileTier: 'constrained' },
     ]) {
+      // Policy, memory and core hints are not a licence to drop geometry,
+      // lights, shadows, materials or effects from this one bounded canvas.
       expect(graphics.resolveRenderQuality({ ...a17, ...options, renderSurface: surface })).toMatchObject({
-        tier: 'constrained',
-        maxPixelRatio: 1.25,
-        foreground: false,
-        haze: false,
-        sparkBudget: 280,
+        tier: 'high',
+        maxPixelRatio: 3,
+        foreground: true,
+        haze: true,
+        sparkBudget: 900,
+        // Visual detail stays complete; only the sound response keeps the
+        // device's former constrained tier.
+        reactiveTier: 'constrained',
       });
     }
   });
@@ -801,8 +827,8 @@ describe('surface-aware render quality', () => {
       renderSurface,
     });
 
-    expect(budget.render.tier).toBe('balanced');
-    expect(budget.render.maxPixelRatio).toBe(1.6);
+    expect(budget.render.tier).toBe('high');
+    expect(budget.render.maxPixelRatio).toBe(2);
     expect(budget.limitedBy).toEqual(['canvas-surface']);
     expect(budget.gates.canvasSurface).toEqual({
       limit: 2_200_000,
@@ -811,7 +837,7 @@ describe('surface-aware render quality', () => {
     });
   });
 
-  it('names both limiters when a four-thread surface also exceeds the budget', async () => {
+  it('does not name a capability cause the surface path no longer uses', async () => {
     const graphics = await loadModule();
     const display = graphics.getDisplayDemand({
       viewportWidth: 360,
@@ -833,8 +859,8 @@ describe('surface-aware render quality', () => {
       renderSurface,
     });
 
-    expect(budget.render.tier).toBe('balanced');
-    expect(budget.limitedBy).toEqual(['canvas-surface', 'capability']);
+    expect(budget.render.tier).toBe('high');
+    expect(budget.limitedBy).toEqual(['canvas-surface']);
   });
 
   it('reports the reviewed phone as fully granted', async () => {

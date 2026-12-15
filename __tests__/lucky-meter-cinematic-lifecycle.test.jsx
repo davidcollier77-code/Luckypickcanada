@@ -23,6 +23,16 @@ vi.mock('../app/lib/audio', () => ({
   playButtonClick: vi.fn(() => Promise.resolve()),
 }));
 
+// jsdom cannot create a WebGL context. Model the scene's genuine unavailability
+// hand-off (not an elapsed-time limit): the stage receives `onUnavailable` and
+// reports the complete CSS meter as its final renderer.
+vi.mock('../app/lib/lucky-meter/meter-scene', () => ({
+  createLuckyMeterScene: vi.fn(async ({ onUnavailable }) => {
+    onUnavailable?.();
+    return null;
+  }),
+}));
+
 vi.mock('howler', () => ({
   Howl: vi.fn().mockImplementation(function MockHowl() {
     this.play = vi.fn(() => 1);
@@ -248,7 +258,14 @@ describe('Lucky Meter cinematic lifecycle', () => {
     expect(screen.queryByTestId('lucky-spark-finale')).not.toBeInTheDocument();
   });
 
-  it('shows Start only after the arrival breeze has cleared the leaves', () => {
+  it('shows Start only after the arrival breeze has cleared the leaves', async () => {
+    // This suite replaces rAF with a no-op for its other cases. The stage needs
+    // its two committed paints before it creates the scene, so run them here.
+    const frames = [];
+    window.requestAnimationFrame = vi.fn((callback) => {
+      frames.push(callback);
+      return frames.length;
+    });
     render(<DailyResonance />);
     const start = screen.getByTestId('lucky-meter-start');
     expect(start).toHaveAttribute('data-ready', 'false');
@@ -258,11 +275,20 @@ describe('Lucky Meter cinematic lifecycle', () => {
     );
 
     // The complete scene must be ready before the introduction clock starts.
-    // jsdom has no WebGL, so the bounded fallback locks the complete CSS meter
-    // at 5 s; the authored 2.8 s hold + 2.8 s breeze + 0.7 s quiet beat then
-    // runs from that reveal.
-    advance(5000);
-    advance(6600);
+    // jsdom has no WebGL, so the stage reports the complete CSS meter as its
+    // genuine-failure fallback; there is no elapsed-time lock to wait for. The
+    // async advance flushes the scene-creation microtasks, then the authored
+    // 2.8 s hold + 2.8 s breeze + 0.7 s quiet beat runs from that reveal.
+    await act(async () => {
+      frames.splice(0).forEach((callback) => callback(0));
+    });
+    await act(async () => {
+      frames.splice(0).forEach((callback) => callback(0));
+      await vi.advanceTimersByTimeAsync(120);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6600);
+    });
     expect(start).toHaveAttribute('data-ready', 'true');
     expect(screen.getByRole('button', { name: /Start My Lucky Meter/i })).toHaveAttribute(
       'tabindex',
