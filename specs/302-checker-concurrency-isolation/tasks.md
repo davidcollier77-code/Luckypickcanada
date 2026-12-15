@@ -102,6 +102,14 @@ snapshot and fail closed when either the initial or final file list differs.
 - [x] T030 Run the focused workflow tests and `./freebuff-verify.sh --pre-submit` after the third repair.
 - [x] T031 Commit and push the third repair, then update the PR #2175 body with the final repaired scope, head and verification results.
 
+## Phase 9: Merge-conflict resolution (owner-directed)
+
+**Goal**: Bring current `main` into the branch so PR #2175 can merge cleanly
+without changing the Spec 302 workflow or test behavior.
+
+- [x] T032 Merge `main` at `48d73dc` (including merged PR #2174, PR #2176 and PR #2178) into `fix/pr-checker-concurrency-isolation` and resolve the conflicts in `.specify/feature.json`, `memory-bank/activeContext.md` and `memory-bank/progress.md`, preserving the Spec 302 changes and the merged Spec 301/303 records.
+- [x] T033 Re-run the focused workflow tests and `./freebuff-verify.sh --pre-submit` after resolving the conflicts.
+
 ## Verification results (2026-12-15)
 
 - Baseline pre-review focused Vitest: 2 files / 26 tests pass at the original
@@ -139,7 +147,7 @@ snapshot and fail closed when either the initial or final file list differs.
   Memory Bank holds 4 files (109,142 bytes) and no images or binaries. No
   cleanup was needed in this task; the older duplicate was left untouched as
   outside scope.
-- PR #2174 was not edited, closed or merged; this task is on its own branch.
+- Merge conflict resolution (2026-12-15): merged current `main` (`48d73dc`, including merged PR #2174 and PR #2178) into the branch and resolved conflicts in `.specify/feature.json`, `memory-bank/activeContext.md` and `memory-bank/progress.md` while preserving the Spec 302 workflow changes and current main records. Focused Vitest 2 files / 27 tests and `./freebuff-verify.sh --pre-submit` pass after the merge (445 Python checker tests after main's added suites). PR #2174 was merged separately by the owner; this task did not edit, close or merge it.
 
 ## Dependencies & Execution Order
 

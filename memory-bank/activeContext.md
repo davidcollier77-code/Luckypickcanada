@@ -46,6 +46,14 @@ assertions and the third repair's changed-file-list fingerprint assertions.
 Python checker tests). Clean production build from the unchanged application
 tree: `.next` + `public` = 424.44 MiB, below 495 MiB.
 
+**Merge resolution (2026-12-15):** merged current `main` (`48d73dc`, including
+merged PR #2174 and PR #2178) into the branch and resolved conflicts in
+`.specify/feature.json`, `memory-bank/activeContext.md` and
+`memory-bank/progress.md`. Focused Vitest 2 files / 27 tests and
+`./freebuff-verify.sh --pre-submit` (445 Python checker tests) pass after the
+merge. PR #2174 is recorded as completed and merged; PR #2175 stays open and
+unmerged.
+
 **Spec Kit feature:** `specs/302-checker-concurrency-isolation/`
 
 **Status:** implementation complete; PR #2175 is open for owner review and

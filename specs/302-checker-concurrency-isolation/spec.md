@@ -4,7 +4,8 @@
 
 **Created**: 2026-12-15
 
-**Status**: Implemented — local verification complete; PR review repair applied
+**Status**: Implemented — local verification complete; PR review repair applied;
+current `main` merged to clear conflicts after PR #2174 merged separately.
 
 **Input**: Owner direction (2026-12-15): fix the concurrency race in PR Scope
 Verification and Verification Integrity so `issue_comment` runs cannot cancel
