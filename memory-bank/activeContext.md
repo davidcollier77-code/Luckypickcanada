@@ -20,11 +20,21 @@ one stable group per pull request and still cancel superseded runs. Triggers,
 permissions, timeouts, checker invocations, `cancel-in-progress: true` and the
 owner-only `/approve-` comment gate are unchanged.
 
-**Tests:** focused Vitest 2 files / 26 tests pass, including new assertions for
-both concurrency keys and the preserved owner comment gate.
+**Review repair:** PR #2175 review found that an owner approval comment run
+could classify applicability for an old head and then follow a newer head during
+the auditor's wait. Verification Integrity now records the classified head SHA
+from `pr.json` before running the trusted classifier, passes it to the audit
+step, and fails closed with a NOT VERIFIED summary when the live head differs
+after the audit or the classified head is missing. The trusted checker script
+is unchanged. The workflow tests now compare the complete active concurrency
+entries and the complete normalized folded owner-only job condition, and pin
+the classified-head guard before summary publication.
+
+**Tests:** post-review focused Vitest 2 files / 27 tests pass
+(`checker-suite-workflows` 19, `verification-applicability` 8).
 `./freebuff-verify.sh --pre-submit` passes (Spec Kit gate, whitespace and 435
-Python checker tests). Clean production build: `.next` + `public` = 424.44 MiB,
-below 495 MiB.
+Python checker tests). Clean production build from the unchanged application
+tree: `.next` + `public` = 424.44 MiB, below 495 MiB.
 
 **Spec Kit feature:** `specs/302-checker-concurrency-isolation/`
 

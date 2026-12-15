@@ -13,9 +13,11 @@ Change the workflow-level concurrency groups in
 comment ID are part of each group. `issue_comment` runs get a unique group per
 comment and cannot cancel `pull_request_target` runs or each other.
 `pull_request_target` runs keep one stable group per pull request and keep
-cancelling superseded runs. Add focused workflow-hygiene assertions and record
-the durable facts. No checker logic, trigger, permission, application file,
-build output or deployment configuration changes.
+cancelling superseded runs. Verification Integrity also records the head SHA
+used for applicability classification and fails closed if the live head differs
+after the audit. Add focused workflow-hygiene assertions and record the durable
+facts. No checker script, trigger, permission, application file, build output
+or deployment configuration changes.
 
 ## Technical Context
 
@@ -33,7 +35,7 @@ build output or deployment configuration changes.
 
 **Performance Goals**: No runtime or build impact. Avoid extra queued runs that would be superseded by the next PR event; continue to cancel superseded `pull_request_target` runs.
 
-**Constraints**: Do not change `pull_request_target` cancellation semantics, the owner-only `/approve-` comment gate, checker scripts, permissions, triggers, timeouts, protected-file definitions or any other workflow. The production build must remain below 495 MiB; this change adds no application code or dependency. Keep PR #2174 open and unmerged on its branch.
+**Constraints**: Do not change `pull_request_target` cancellation semantics, the owner-only `/approve-` comment gate, checker scripts, permissions, triggers, timeouts, protected-file definitions or any other workflow. Keep trusted applicability bound to the classified head SHA and fail closed on a head change. The production build must remain below 495 MiB; this change adds no application code or dependency. Keep PR #2174 open and unmerged on its branch.
 
 **Scale/Scope**: Two workflow files, one existing Vitest file, one Spec Kit feature directory, the feature pointer and three Memory Bank files.
 
@@ -66,7 +68,14 @@ build output or deployment configuration changes.
   comment jobs that joined the same groups and cancelled the active
   `pull_request_target` Scope and Integrity runs.
 - `__tests__/checker-suite-workflows.test.js` already reads both workflow files
-  and guards checker gates; no existing assertion pins these concurrency groups.
+  and guards checker gates; no existing assertion pinned these concurrency
+  groups before this task.
+- PR #2175 review found that the owner-comment path classifies applicability
+  once, then the auditor follows a newly pushed head during its wait. A new
+  commit with build- or visual-affecting files could be audited using the old
+  head's inapplicable proof. The existing checker script stays unchanged; the
+  workflow captures the classified head and verifies the live head after the
+  audit, failing closed on any mismatch.
 
 ## Phase 0 — Research
 
@@ -104,16 +113,37 @@ Resulting keys for examples:
 - Add a short comment above each concurrency block to explain the isolation so a
   later cleanup does not collapse the group expression back to one key.
 
+### Review repair: classified-head binding
+
+PR #2175 review confirmed that an owner approval comment run can classify
+applicability for an older head and then follow a newer head during the
+auditor's wait. The fix stays in the workflow and leaves the trusted checker
+script unchanged:
+
+1. the applicability step reads `.head.sha` from the fetched `pr.json` and writes
+   it as the `classified_head` step output before running
+   `compute-applicability.sh`;
+2. the audit step receives that output as `CLASSIFIED_HEAD`;
+3. after the auditor returns, the audit step reads the live pull request head
+   and exits non-zero when `CLASSIFIED_HEAD` is empty or differs from the live
+   head, publishing a NOT VERIFIED summary instead of the stale audit summary.
+
+This closes the false-pass path: a run that audits a new head with stale
+applicability cannot complete successfully.
+
 ### Regression tests
 
-Extend `__tests__/checker-suite-workflows.test.js` with a focused test for both
-workflows that:
+Extend `__tests__/checker-suite-workflows.test.js` with focused assertions for
+both workflows that:
 
-1. extracts each workflow's `concurrency` block;
-2. asserts the exact event-and-comment-aware group expression and its workflow
-   prefix;
-3. asserts `cancel-in-progress: true` remains;
-4. asserts the preserved owner-only `/approve-` condition for `issue_comment`.
+1. extract and compare the complete active `concurrency` entries (ignoring
+   comments), so the exact group expression and `cancel-in-progress: true` are
+   pinned with no extra key or suffix;
+2. normalize the complete folded job `if` condition and compare it exactly, so
+   `&&` and `||` cannot be recombined while still containing each predicate;
+3. assert Verification Integrity records `classified_head` before classifying,
+   passes it to the audit step, reads the live head after the audit, and exits
+   non-zero before publishing the summary on a mismatch.
 
 No application code, TypeScript source or production dependency changes are
 needed.
@@ -161,8 +191,8 @@ module, test file or dependency is needed.
 | File | Change |
 | --- | --- |
 | `.github/workflows/pr-scope-verification.yml` | Isolate concurrency group by event and comment ID; add explanation. |
-| `.github/workflows/verification-integrity.yml` | Isolate concurrency group by event and comment ID; add explanation. |
-| `__tests__/checker-suite-workflows.test.js` | Assert both concurrency groups and the preserved comment gate. |
+| `.github/workflows/verification-integrity.yml` | Isolate concurrency group by event and comment ID; add explanation and the classified-head fail-closed guard. |
+| `__tests__/checker-suite-workflows.test.js` | Assert exact active concurrency blocks, the complete owner-only gate and the classified-head guard. |
 | `specs/302-checker-concurrency-isolation/spec.md` | Feature specification. |
 | `specs/302-checker-concurrency-isolation/plan.md` | This implementation plan. |
 | `specs/302-checker-concurrency-isolation/tasks.md` | Dependency-ordered tasks and verification results. |
@@ -174,7 +204,8 @@ module, test file or dependency is needed.
 
 No change is expected in `AGENTS.md`, `PR_SUBMISSION.md`, `.github/workflows/protected-files.yml`,
 `.github/scripts/**`, application code, assets, baselines, `package.json` or
-`pnpm-lock.yaml`.
+`pnpm-lock.yaml`. The classified-head repair is confined to the trusted
+workflow and its regression test; the checker script remains unchanged.
 
 ## Risks and mitigations
 
@@ -182,8 +213,11 @@ No change is expected in `AGENTS.md`, `PR_SUBMISSION.md`, `.github/workflows/pro
   comment and the exact regression test guard both workflows.
 - **Changing `cancel-in-progress` breaks superseded PR runs**: it stays `true`;
   only the group key changes.
-- **Comment gating is accidentally broadened**: the tests assert the unchanged
-  owner and `/approve-` condition.
+- **Comment gating is accidentally broadened**: the tests compare the complete
+  normalized folded condition, including operator grouping.
+- **A head change reuses stale applicability**: the workflow records the
+  classified head SHA and fails closed after the audit if the live head differs;
+  the regression test pins the guard before summary publication.
 - **Trusted workflow timing**: `pull_request_target` and `issue_comment` run
   from `main`, so the new grouping protects runs only after this follow-up
   merges. This is documented in the PR handoff; the current PR cannot change its
@@ -194,4 +228,5 @@ No change is expected in `AGENTS.md`, `PR_SUBMISSION.md`, `.github/workflows/pro
 ## Complexity Tracking
 
 No constitutional violations. The change is limited to two concurrency group
-expressions, explanatory comments, one focused regression test and task records.
+expressions, explanatory comments, the classified-head guard in Verification
+Integrity, focused regression tests and task records.

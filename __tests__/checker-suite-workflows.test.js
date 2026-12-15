@@ -239,33 +239,82 @@ describe('checker workflow concurrency', () => {
     ['Verification Integrity', integrityWorkflow, 'verification-integrity'],
   ];
 
+  const activeConcurrency = (workflow) =>
+    workflow
+      .split('\nconcurrency:\n')[1]
+      .split('\n\njobs:\n')[0]
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'));
+
+  const jobCondition = (workflow) => {
+    const block = workflow.split('\n    if: >-\n')[1];
+    if (!block) return '';
+    const lines = [];
+    for (const line of block.split('\n')) {
+      if (!line.startsWith('      ')) break;
+      lines.push(line.trim());
+    }
+    return lines.join(' ').replace(/\s+/g, ' ').trim();
+  };
+
   it.each(workflows)(
     '%s isolates issue_comment runs from pull_request_target runs',
     (_name, workflow, prefix) => {
-      const concurrency = workflow
-        .split('\nconcurrency:\n')[1]
-        .split('\n\njobs:\n')[0];
-      expect(concurrency).toContain(
+      // Pin the complete active concurrency block, not a substring: an extra
+      // group suffix, a second key or a different cancellation value would
+      // change which runs can cancel each other.
+      expect(activeConcurrency(workflow)).toEqual([
         `group: ${prefix}-\${{ github.event_name }}-\${{ github.event.pull_request.number || github.event.issue.number }}-\${{ github.event.comment.id || 'pr' }}`,
-      );
-      // pull_request_target runs keep one stable group per pull request, so
-      // newer PR events still cancel superseded runs. Each issue comment adds
-      // its own comment ID, so comment runs cannot cancel a PR or each other.
-      expect(concurrency).toContain('cancel-in-progress: true');
+        'cancel-in-progress: true',
+      ]);
     },
   );
 
   it.each(workflows)(
-    '%s keeps the owner-only /approve- issue-comment gate',
+    '%s keeps the complete owner-only /approve- issue-comment gate',
     (_name, workflow) => {
-      expect(workflow).toContain("github.event_name != 'issue_comment'");
-      expect(workflow).toContain('github.event.issue.pull_request');
-      expect(workflow).toContain(
-        'github.event.comment.user.login == github.repository_owner',
-      );
-      expect(workflow).toContain(
-        "startsWith(github.event.comment.body, '/approve-')",
+      // Pin the whole folded condition so && and || precedence cannot be
+      // inverted while still containing every expected predicate.
+      expect(jobCondition(workflow)).toBe(
+        "github.event_name != 'issue_comment' || " +
+          '(github.event.issue.pull_request && ' +
+          'github.event.comment.user.login == github.repository_owner && ' +
+          "startsWith(github.event.comment.body, '/approve-'))",
       );
     },
   );
+
+  it('binds Verification Integrity applicability to the classified head and fails closed on a head change', () => {
+    const applicabilityStep = integrityWorkflow
+      .split('      - name: Compute change applicability from the trusted base\n')[1]
+      .split('\n      - name: Audit current-head verification evidence\n')[0];
+    expect(applicabilityStep).toContain(
+      'classified_head="$(jq -r \'.head.sha // empty\' "$RUNNER_TEMP/pr.json")"',
+    );
+    expect(applicabilityStep).toContain(
+      "printf 'classified_head=%s\\n' \"$classified_head\" >> \"$GITHUB_OUTPUT\"",
+    );
+    expect(applicabilityStep.indexOf('classified_head=')).toBeLessThan(
+      applicabilityStep.indexOf('compute-applicability.sh'),
+    );
+    expect(integrityWorkflow).toContain(
+      'CLASSIFIED_HEAD: ${{ steps.applicability.outputs.classified_head }}',
+    );
+
+    const auditStep = integrityWorkflow.split(
+      '      - name: Audit current-head verification evidence\n',
+    )[1];
+    const headCheckStart = auditStep.indexOf(
+      'live_head="$(gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" --jq .head.sha)"',
+    );
+    const summaryPublish = auditStep.indexOf('if [[ -f "$SUMMARY_FILE" ]]');
+    expect(headCheckStart).toBeGreaterThan(-1);
+    expect(summaryPublish).toBeGreaterThan(headCheckStart);
+    const headCheck = auditStep.slice(headCheckStart, summaryPublish);
+    expect(headCheck).toContain(
+      'if [[ -z "$CLASSIFIED_HEAD" || "$live_head" != "$CLASSIFIED_HEAD" ]]; then',
+    );
+    expect(headCheck).toContain('exit 1');
+  });
 });

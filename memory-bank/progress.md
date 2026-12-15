@@ -6,6 +6,7 @@ This file records durable project milestones and decisions, not a chronological 
 
 - `PR Scope Verification` and `Verification Integrity` now include the event name and comment ID (`github.event.comment.id || 'pr'`) in their workflow-level concurrency group. An unrelated issue comment still starts a skipped workflow run, but it can no longer cancel an active `pull_request_target` check or another comment run.
 - `pull_request_target` runs still share one key per pull request with `cancel-in-progress: true`, and the owner-only `/approve-` comment gate, triggers, permissions and checkers are unchanged. Focused workflow tests pin the group expressions and the preserved gate.
+- Review repair: Verification Integrity now records the classified head SHA before computing applicability and fails closed after the audit if the live pull request head differs or no classified head exists, so a head change cannot reuse an old inapplicable classification. The trusted checker script is unchanged. Workflow tests pin the complete active concurrency blocks, the complete folded owner gate and the classified-head guard.
 - This CI-only follow-up is on a branch separate from PR #2174, which remains open and unmerged. As a trusted-branch workflow, the grouping protects pull requests only after merge.
 
 ## 2026-12-14 — The Lucky Meter is live on every screen (Spec 300)

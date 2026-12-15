@@ -68,6 +68,15 @@ jobs:
           gh api --paginate --slurp \
             "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
             | jq 'add // []' > "$RUNNER_TEMP/files.json"
+          # Record the exact head whose files are classified below. The audit
+          # re-reads the current head during its wait; a head change must fail
+          # closed instead of applying this classification to a newer commit.
+          classified_head="$(jq -r '.head.sha // empty' "$RUNNER_TEMP/pr.json")"
+          if [[ -z "$classified_head" ]]; then
+            echo "::error::The pull request has no head SHA; applicability cannot be bound to a head."
+            exit 1
+          fi
+          printf 'classified_head=%s\n' "$classified_head" >> "$GITHUB_OUTPUT"
           bash .github/scripts/compute-applicability.sh \
             "$RUNNER_TEMP/pr.json" "$RUNNER_TEMP/files.json" >> "$GITHUB_OUTPUT"
 
@@ -76,6 +85,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          CLASSIFIED_HEAD: ${{ steps.applicability.outputs.classified_head }}
           SUMMARY_FILE: ${{ runner.temp }}/verification-integrity.md
         shell: bash
         run: |
@@ -91,6 +101,27 @@ jobs:
             --summary "$SUMMARY_FILE"
           status=$?
           set -e
+
+          # The auditor follows a head that changes during its wait. Bind its
+          # result back to the head classified above so stale applicability can
+          # never produce a passing current-head verification job.
+          live_head="$(gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" --jq .head.sha)"
+          if [[ -z "$CLASSIFIED_HEAD" || "$live_head" != "$CLASSIFIED_HEAD" ]]; then
+            {
+              echo "## Verification status: NOT VERIFIED"
+              echo ""
+              echo "- Classified head: \`${CLASSIFIED_HEAD:-unknown}\`"
+              echo "- Live head after audit: \`${live_head:-unknown}\`"
+              echo ""
+              echo "Blocking reasons:"
+              echo ""
+              echo "- the pull request head differs from the head whose applicability was classified; this audit cannot count as verification for the current head"
+              echo ""
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::The audit head does not match the classified head (${CLASSIFIED_HEAD:-unknown}); applicability must be recomputed by a fresh run."
+            exit 1
+          fi
+
           if [[ -f "$SUMMARY_FILE" ]]; then
             cat "$SUMMARY_FILE" >> "$GITHUB_STEP_SUMMARY"
           fi

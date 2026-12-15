@@ -63,12 +63,34 @@ leave PR #2174 open and unmerged on its own branch.
 - [x] T014 Run `./freebuff-verify.sh --pre-submit` and record the exact result.
 - [x] T015 Update `specs/302-checker-concurrency-isolation/tasks.md` and `spec.md` with the completed status and actual verification results.
 
+## Phase 6: Post-submission review repair (owner-directed)
+
+**Goal**: Fix the valid PR #2175 review findings without changing trusted
+checker scripts or the owner approval path.
+
+**Independent Test**: Inspect the exact concurrency and job-condition
+assertions, and verify the integrity workflow fails closed when the live head
+differs from the classified head.
+
+- [x] T016 [US1] In `.github/workflows/verification-integrity.yml`, record the classified head SHA from `pr.json` as the `classified_head` output before running `compute-applicability.sh`, pass it to the audit step, and fail closed with a NOT VERIFIED summary if the live head differs after the audit or no classified head exists.
+- [x] T017 [P] [US1] Tighten `__tests__/checker-suite-workflows.test.js` to compare the complete active concurrency entries and the complete normalized folded owner-gate condition, and to pin the classified-head binding and its placement before summary publication.
+- [x] T018 [US3] Record the review repair in `specs/302-checker-concurrency-isolation/spec.md`, `plan.md`, `tasks.md` and the Memory Bank; confirm no `.github/scripts/**` path changes.
+- [x] T019 Run the focused workflow tests: `pnpm exec vitest run __tests__/checker-suite-workflows.test.js __tests__/verification-applicability.test.js`.
+- [x] T020 Run `./freebuff-verify.sh --pre-submit` after the review repair and record the exact result.
+- [x] T021 Update the PR #2175 body with the added verification results and push the repair.
+
 ## Verification results (2026-12-15)
 
-- Focused Vitest: 2 files / 26 tests pass (`checker-suite-workflows` 18,
-  `verification-applicability` 8), run with Node.js v26.15.0 and pnpm 10.30.3.
-- `./freebuff-verify.sh --pre-submit`: PASS — whitespace check, Spec Kit task
-  artifacts (spec, plan, tasks) and all 435 Python QA-checker tests passed.
+- Baseline pre-review focused Vitest: 2 files / 26 tests pass at the original
+  PR head.
+- Post-review focused Vitest: 2 files / 27 tests pass
+  (`checker-suite-workflows` 19, `verification-applicability` 8), run with
+  Node.js v26.15.0 and pnpm 10.30.3. The added test pins exact active
+  concurrency settings, the complete folded owner condition and the
+  classified-head fail-closed guard.
+- `./freebuff-verify.sh --pre-submit` after the review repair: PASS — whitespace
+  check, Spec Kit task artifacts (spec, plan, tasks) and all 435 Python
+  QA-checker tests passed.
 - Clean production build (`pnpm run build` after removing `.next`): PASS;
   combined `.next` + `public` = 445,059,072 bytes (424.44 MiB), strictly below
   the 495 MiB limit.

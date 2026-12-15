@@ -4,13 +4,15 @@
 
 **Created**: 2026-12-15
 
-**Status**: Implemented — local verification complete
+**Status**: Implemented — local verification complete; PR review repair applied
 
 **Input**: Owner direction (2026-12-15): fix the concurrency race in PR Scope
 Verification and Verification Integrity so `issue_comment` runs cannot cancel
 `pull_request_target` runs. Keep PR #2174 open and unmerged. The owner
 authorizes editing the protected workflow files in a separate follow-up branch
-or PR.
+or PR. Owner-directed review repair (2026-12-15): fix the valid PR #2175
+findings, including binding Verification Integrity's trusted applicability to
+the head SHA it classified.
 
 ## Context
 
@@ -29,6 +31,14 @@ PR #2174 showed the race. An automated review bot posted a comment at
 Scope and Integrity groups and cancelled the in-progress checks for the pull
 request head. Their skipped jobs left no replacement result.
 
+Review of PR #2175 found a second risk in the comment-run path. Verification
+Integrity classifies applicability once from the pull request head at step
+start, while the auditor follows a newly pushed head during its bounded wait.
+A push that adds build- or visual-affecting files during an owner approval run
+could therefore be audited with the earlier head's inapplicable proof. The
+workflow now records the classified head SHA and fails closed if the live pull
+request head differs after the audit.
+
 ## Scope boundaries
 
 In scope:
@@ -41,14 +51,16 @@ In scope:
   new pull request event still cancels an older superseded run.
 - Keep the owner-only `/approve-` gate on comment jobs and every existing
   trigger, permission, checker and threshold unchanged.
+- Bind Verification Integrity's trusted applicability to the exact head SHA it
+  classified, and fail closed if the live head differs after the audit.
 - Add focused regression assertions and complete the follow-up on a branch and
   PR that do not touch PR #2174.
 
 Out of scope:
 
 - No change to `protected-files.yml` or any other workflow.
-- No change to checker logic, required checks, approval commands, triggers,
-  permissions or dependencies.
+- No change to trusted checker scripts, required checks, approval commands,
+  triggers, permissions or dependencies.
 - No change to application code, assets, visual baselines, build output or
   deployment configuration.
 - No edit, close or merge of PR #2174.
@@ -108,22 +120,25 @@ the job, and confirm each comment run gets its own concurrency group.
 
 ### User Story 3 - Existing checker guarantees stay intact (Priority: P3)
 
-The fix must change only concurrency grouping. Existing triggers, permissions,
-checker scripts, required evidence and owner authorization gates must remain
-unchanged, and PR #2174 must stay open and unmerged on its own branch.
+The fix must change only concurrency grouping and the classified-head binding
+that protects applicability from a head change. Existing triggers,
+permissions, checker scripts, required evidence and owner authorization gates
+must remain unchanged, and PR #2174 must stay open and unmerged on its own
+branch.
 
 **Why this priority**: A concurrency repair must not weaken a protected gate or
 disturb the open Lucky Meter pull request.
 
 **Independent Test**: Review the final diff: only the two concurrency blocks,
-focused workflow-hygiene tests, Spec Kit artifacts, feature pointer and Memory
-Bank context may change. Check live PR state separately.
+the classified-head guard in Verification Integrity, focused workflow-hygiene
+tests, Spec Kit artifacts, feature pointer and Memory Bank context may change.
+Check live PR state separately.
 
 **Acceptance Scenarios**:
 
 1. **Given** the completed change, **When** the workflow files are compared
-   with the base, **Then** only explanatory comments and the concurrency group
-   expressions differ.
+   with the base, **Then** only explanatory comments, the concurrency group
+   expressions and the classified-head guard differ.
 2. **Given** the completed change, **When** the repository tests run, **Then**
    existing workflow, applicability and checker assertions still pass.
 3. **Given** the follow-up work, **When** PR #2174 is inspected, **Then** it
@@ -142,6 +157,10 @@ Bank context may change. Check live PR state separately.
 - Two `pull_request_target` events happen close together, such as a push and a
   description edit: both use the same per-PR key and keep the existing
   cancel-superseded behaviour.
+- A new commit lands after Verification Integrity classifies applicability but
+  before the audit finishes: the live head differs from the classified head,
+  so the job fails closed and does not publish the stale verification summary
+  as evidence for the current head.
 - The workflow fix is committed on a branch but not yet on `main`: trusted
   `pull_request_target` and `issue_comment` runs for a pull request use the
   default-branch workflow, so the new grouping takes effect only after merge.
@@ -163,12 +182,17 @@ Bank context may change. Check live PR state separately.
 - **FR-004**: Both workflows MUST keep the owner-only `/approve-` condition for
   `issue_comment` jobs and MUST NOT change their triggers, permissions, job
   timeouts or checker invocations.
-- **FR-005**: Regression tests MUST assert the concurrency isolation and the
-  preserved comment gate for both workflows.
+- **FR-005**: Regression tests MUST assert the complete active concurrency
+  settings for both workflows, the complete owner-only `/approve-` job
+  condition, and the classified-head binding.
 - **FR-006**: The follow-up MUST be delivered on a branch and PR separate from
   PR #2174; PR #2174 MUST remain open and unmerged.
 - **FR-007**: No application runtime, visualization, build, dependency or
   deployment behaviour may change.
+- **FR-008**: Verification Integrity MUST record the pull request head SHA used
+  for applicability classification and MUST fail closed when the live pull
+  request head differs after the audit, without reporting the stale result as
+  current-head verification.
 
 ### Key Entities *(include if data involved)*
 
@@ -192,9 +216,12 @@ No persisted data is involved. The relevant technical values are:
 - **SC-003**: Two `pull_request_target` events on the same pull request always
   evaluate to the same group key, and `cancel-in-progress` remains `true`.
 - **SC-004**: The focused workflow tests and `./freebuff-verify.sh --pre-submit`
-  pass, and the final diff contains no checker-logic or application change.
+  pass, and the final diff contains no trusted checker-script or application
+  change.
 - **SC-005**: PR #2174 remains open, non-draft, unmerged and on its own branch,
   while this task lives on a separate branch.
+- **SC-006**: A Verification Integrity run whose live head differs from its
+  classified head exits non-zero and never counts as current-head verification.
 
 ## Assumptions
 
