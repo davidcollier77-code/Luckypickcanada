@@ -120,13 +120,25 @@ export async function createCreativeSurface({
     }
 
     if (plan.postProcessing) {
+      const initialSize = stage.size;
       effects = await createCinematicEffects({
         renderer: stage.renderer,
         scene: stage.scene,
         camera: stage.camera,
         quality: resolvedQuality,
-        size: stage.size,
+        size: initialSize,
       });
+      const latestSize = stage.size;
+      if (
+        effects &&
+        (latestSize.width !== initialSize.width ||
+          latestSize.height !== initialSize.height ||
+          latestSize.pixelRatio !== initialSize.pixelRatio)
+      ) {
+        // The composer loaded while the live density changed: no onResize
+        // reached it yet, so apply the latest stage size before it draws.
+        effects.setSize(latestSize);
+      }
     }
 
     return {

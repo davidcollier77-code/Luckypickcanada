@@ -2,6 +2,24 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-15 — The Lucky Meter follows the display's live density (Spec 301)
+
+- The shared graphics stage now refits its drawing buffer when the effective display density
+  changes without a CSS-size change. The content-box-only trigger missed browser zoom, OS scale
+  changes, monitor moves and fullscreen transitions that left the capped stage at the same size.
+- `app/lib/graphics/surface-density.js` watches the device-pixel and content boxes, window resize,
+  visibility, page show, fullscreen, orientation and a re-armed resolution media query; a hidden or
+  zero-size canvas is ignored. Only density moves: the 2.2 MP budget, the ratio ladder and the 3×
+  ceiling are unchanged, and geometry, materials, lighting, shadows, particles, reflections, audio
+  and reveal timing are untouched.
+- The A17 Playwright spec now covers a synthetic live DPR change (the full scene, 12 chambers, no
+  fallback, no overflow). It passes on the production build; physical-device behaviour and real
+  browser event emission remain unverified.
+- Review repairs make T022's lifecycle test drive a live stage drawing-buffer refit (pixel ratio
+  1 → 2 with the CSS box unchanged) mid-reveal, honor an explicit zero measured rectangle even when
+  `clientWidth`/`clientHeight` are nonzero, and keep the skipped-measurement retry comment exact.
+- Submitted as one regular, non-draft PR for owner review (open and unmerged).
+
 ## 2026-12-14 — The Lucky Meter is live on every screen (Spec 300)
 
 - Two elapsed-time paths had been forcing the complete CSS meter in production: a 5 s
@@ -305,6 +323,9 @@ This file records durable project milestones and decisions, not a chronological 
   why they never saw it.
 - Full suite 138/138 files and 1,665 tests, TypeScript, the pre-submission gate, a 405.22 MiB
   production build and the A17 spec against that build all pass.
+- **Superseded by Spec 300 (2026-12-14):** the six-thread, 2.2 MP high-tier gate and the constrained
+  floor on the `renderSurface` path are gone. Every measured surface now receives the complete
+  `high` composition; only its drawing-buffer density follows the ladder and the 2.2 MP budget.
 
 ## 2026-12-06 — The Lucky Meter arrives as one instrument (Spec 277)
 
