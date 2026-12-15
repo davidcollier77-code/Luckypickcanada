@@ -12,8 +12,13 @@
  */
 
 import { prepareExperience } from '../resource-readiness.js';
+import { playLuckyMeterWelcomeVoice } from './audio.js';
 
 const listeners = new Set();
+// The last entry generation that requested the welcome voice. It is not tied
+// to React lifecycle, so a rerender or remount cannot replay the line for the
+// same entry; a later deliberate entry has a new generation and may play once.
+let welcomeVoiceGeneration = 0;
 
 let state = {
   phase: 'idle',
@@ -83,12 +88,23 @@ export function subscribeLuckyMeterEntry(listener) {
  * intent, so this is a critical run and the speculative hover policy does not
  * suppress it.
  *
- * @param {{ trigger?: string }} [options]
+ * `welcomeVoice` is the committed click of a homepage entry. It is never set by
+ * pointerdown, hover, focus, cancellation, a direct visit or Start. The voice
+ * is fired once per entry generation without being awaited, so a missing or
+ * slow asset cannot delay preparation, the overlay exit or readiness.
+ *
+ * @param {{ trigger?: string, welcomeVoice?: boolean }} [options]
  * @returns {ReturnType<typeof getLuckyMeterEntryState>}
  */
-export function beginLuckyMeterEntry({ trigger = 'press' } = {}) {
+export function beginLuckyMeterEntry({ trigger = 'press', welcomeVoice = false } = {}) {
   if (typeof window === 'undefined') return snapshot();
-  if (state.phase !== 'idle') return snapshot();
+  if (state.phase !== 'idle') {
+    // A pointerdown starts the entry; the click that follows is its committed
+    // activation. Any duplicate click report for the same entry is absorbed by
+    // the generation latch below.
+    if (welcomeVoice && state.phase === 'preparing') requestWelcomeVoice(state.generation);
+    return snapshot();
+  }
 
   state = {
     phase: 'preparing',
@@ -99,6 +115,7 @@ export function beginLuckyMeterEntry({ trigger = 'press' } = {}) {
     generation: state.generation + 1,
   };
   emit();
+  if (welcomeVoice) requestWelcomeVoice(state.generation);
 
   void prepareExperience('lucky-meter', {
     priority: 'critical',
@@ -155,6 +172,30 @@ export function endLuckyMeterEntry(reason = 'done') {
   emit();
 }
 
+/**
+ * Fires the welcome voice once for one entry generation without awaiting it.
+ * A synchronous or asynchronous player failure stays inside this call and can
+ * never affect the entry, the route or readiness.
+ */
+function requestWelcomeVoice(generation) {
+  if (welcomeVoiceGeneration === generation) return;
+  welcomeVoiceGeneration = generation;
+  try {
+    void Promise.resolve(
+      playLuckyMeterWelcomeVoice({
+        // Loading can finish after the overlay closes or a later entry begins.
+        // Recheck this request's own entry immediately before playback;
+        // overlay exit never waits for the voice.
+        shouldPlay: () => state.phase !== 'idle' && state.generation === generation,
+      }),
+    ).catch(() => {
+      // A voice failure must never break the entry or navigation.
+    });
+  } catch {
+    // A synchronous player failure is equally non-fatal.
+  }
+}
+
 /** Test-only reset. Not used by a visitor route. */
 export function resetLuckyMeterEntry() {
   state = {
@@ -165,6 +206,7 @@ export function resetLuckyMeterEntry() {
     exitReason: null,
     generation: state.generation + 1,
   };
+  welcomeVoiceGeneration = 0;
   listeners.clear();
 }
 

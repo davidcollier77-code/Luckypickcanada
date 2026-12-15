@@ -482,8 +482,15 @@ export default function HomePage({ slots }) {
       return;
     }
     // pointerdown and click describe the same physical press; the first one
-    // acknowledges it and the second must not flush a second time.
-    if (arrivalPressRef.current) return;
+    // acknowledges it and the second must not flush a second time. The click is
+    // the committed activation that hands the welcome voice to this entry.
+    const committed = event?.type === 'click';
+    if (arrivalPressRef.current) {
+      if (committed) {
+        beginLuckyMeterEntry({ trigger: 'homepage-cta', welcomeVoice: true });
+      }
+      return;
+    }
     arrivalPressRef.current = true;
     if (event?.type === 'pointerdown') {
       arrivalPointerIdRef.current = event.pointerId;
@@ -500,7 +507,7 @@ export default function HomePage({ slots }) {
     // preparation, so no Lucky Meter work waits for the destination document.
     flushSync(() => {
       setOpeningMeter(true);
-      beginLuckyMeterEntry({ trigger: 'homepage-cta' });
+      beginLuckyMeterEntry({ trigger: 'homepage-cta', welcomeVoice: committed });
     });
     void unlockAudioContext();
   }
@@ -528,8 +535,20 @@ export default function HomePage({ slots }) {
       if (target instanceof Element && target.contains(event.target)) return;
       cancelLuckMeterArrival();
     };
+    // A browser can cancel the pointer instead of delivering pointerup, and
+    // the cancel target can be the entry overlay rather than the link. Release
+    // the pressed CTA and the shared entry in that case too.
+    const handlePointerCancel = (event) => {
+      if (!arrivalPressRef.current) return;
+      if (event.pointerId !== arrivalPointerIdRef.current) return;
+      cancelLuckMeterArrival();
+    };
     document.addEventListener('pointerup', handlePointerUp, true);
-    return () => document.removeEventListener('pointerup', handlePointerUp, true);
+    document.addEventListener('pointercancel', handlePointerCancel, true);
+    return () => {
+      document.removeEventListener('pointerup', handlePointerUp, true);
+      document.removeEventListener('pointercancel', handlePointerCancel, true);
+    };
   }, []);
 
   function closeLuckyReveal() {

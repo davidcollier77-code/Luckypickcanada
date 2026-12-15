@@ -62,6 +62,7 @@ export default function ResourceReadiness() {
   const pathname = usePathname();
   const router = useRouter();
   const entryPressTargetRef = useRef(null);
+  const entryPressPointerIdRef = useRef(null);
   const plan = useAdaptivePlan();
   const planRef = useRef(plan);
   const routerRef = useRef(router);
@@ -160,13 +161,23 @@ export default function ResourceReadiness() {
         return;
       }
       if (event.type === 'pointerdown') {
-        entryPressTargetRef.current = event.target instanceof Element
+        const link = event.target instanceof Element
           ? event.target.closest('a[href="/lucky-meter"]')
           : null;
+        // The first pointer keeps ownership of the active press. A secondary
+        // touch must not overwrite the pointer whose release or cancellation
+        // will end this entry.
+        if (link && entryPressPointerIdRef.current === null) {
+          entryPressTargetRef.current = link;
+          entryPressPointerIdRef.current = event.pointerId;
+        }
       } else {
         entryPressTargetRef.current = null;
+        entryPressPointerIdRef.current = null;
       }
-      beginLuckyMeterEntry({ trigger: 'homepage-link' });
+      // Only the committed click activates the welcome voice; pointerdown
+      // prepares the entry and a cancelled press never reaches this branch.
+      beginLuckyMeterEntry({ trigger: 'homepage-link', welcomeVoice: event.type === 'click' });
     };
 
     // A mouse press that leaves the link still fires pointerup, but not click
@@ -175,7 +186,9 @@ export default function ResourceReadiness() {
     const handleEntryPointerUp = (event) => {
       const link = entryPressTargetRef.current;
       if (!link) return;
+      if (event.pointerId !== entryPressPointerIdRef.current) return;
       entryPressTargetRef.current = null;
+      entryPressPointerIdRef.current = null;
       if (event.target instanceof Node && link.contains(event.target)) return;
       endLuckyMeterEntry('cancelled');
     };
@@ -183,7 +196,22 @@ export default function ResourceReadiness() {
     // A press that becomes a scroll or a context menu does not navigate, so the
     // entry must end instead of waiting for its bound.
     const handleEntryCancel = (event) => {
+      if (event.type === 'pointercancel') {
+        const link = entryPressTargetRef.current;
+        if (!link) return;
+        // A pointercancel can be dispatched at the document or at the overlay
+        // rather than at the link, so its target no longer identifies the CTA.
+        // Match its pointer id to the press that started the entry so another
+        // pointer being cancelled cannot end this one.
+        if (event.pointerId !== entryPressPointerIdRef.current) return;
+        entryPressTargetRef.current = null;
+        entryPressPointerIdRef.current = null;
+        if (pathnameRef.current !== '/') return;
+        endLuckyMeterEntry('cancelled');
+        return;
+      }
       entryPressTargetRef.current = null;
+      entryPressPointerIdRef.current = null;
       if (pathnameRef.current !== '/') return;
       if (!experiencesForLinkEvent(event).includes('lucky-meter')) return;
       endLuckyMeterEntry('cancelled');

@@ -7,15 +7,16 @@
  * tested without a canvas. `LuckyMeterArrivalLeaves` owns the pixels; this owns
  * the composition, the timing and the path of every leaf.
  *
- * The pile is composed in four overlapping layers plus two side drifts, so it
- * reads as a real mound of dry leaves rather than a ring of stickers: the back
- * layers are smaller, darker and higher, and each layer in front is larger and
- * catches more light.
+ * The pile is composed in four overlapping layers plus two grounded side
+ * drifts, so it reads as a real mound of dry leaves rather than a ring of
+ * stickers: the back layers are smaller, darker and higher, and each layer in
+ * front is larger and catches more light. Every band is on the foreground
+ * ground around the meter base; no leaf begins up beside the instrument.
  *
  * The pile is already settled on the first frame. There is no assembly or fall:
- * the visitor arrives on a calm scene, the pile holds, and then one soft gust
- * works its way across the composition and carries the leaves away. Nothing
- * here selects, changes or reads the daily result.
+ * the visitor arrives on a calm scene, the pile holds completely still, and then
+ * one soft gust works its way across the composition and carries the leaves
+ * away. Nothing here selects, changes or reads the daily result.
  */
 import { pickLeafColour, sampleWindField } from './leaf-wind';
 import { STORYBOARD_TIMING } from './storyboard.js';
@@ -59,24 +60,101 @@ export const ARRIVAL_TIMELINE = Object.freeze({
 });
 
 /**
- * The mound, back to front. Bands are viewport fractions; sizes are CSS pixels
- * before the viewport scale is applied. Every band sits below the copy column,
- * so a leaf never covers a headline or the Start control.
+ * The foreground ground strip. The instrument's lowest visible elements (the
+ * colour display and number plaque) end above this line, so every leaf rests
+ * on the ground around the meter base instead of appearing beside the glass
+ * bowl, wheel, plaque or colour display. The strip also keeps the front leaves
+ * and their contact shadows inside the viewport.
+ */
+const GROUND_FLOOR = 0.835;
+const GROUND_CEILING = 0.955;
+
+/**
+ * Lowest painted point of a resting leaf and its contact shadow, measured
+ * below the leaf centre as a fraction of its size. The contact shadow is the
+ * lower of the two: its centre sits 0.45 * size below the leaf, and its
+ * rotated ellipse (radii 0.46 * size and 0.13 * size, rotation -0.18 rad)
+ * extends a further sqrt((0.46 * sin 0.18)^2 + (0.13 * cos 0.18)^2) * size.
+ * The leaf path itself never reaches more than half its size below the centre.
+ */
+export const ARRIVAL_LEAF_BOTTOM_EXTENT = Math.max(
+  0.5,
+  0.45 + Math.hypot(0.46 * Math.sin(-0.18), 0.13 * Math.cos(-0.18)),
+);
+
+/**
+ * Highest resting y fraction whose leaf and contact shadow stay inside a
+ * canvas of `height` CSS pixels. Coordinates are fractions of viewport height
+ * while leaf sizes are CSS pixels, so a short landscape canvas needs a lower
+ * ceiling than a tall one.
+ *
+ * @param {number} size Leaf size in CSS pixels.
+ * @param {number} height Canvas height in CSS pixels.
+ * @returns {number}
+ */
+export function getArrivalLeafMaxYFraction(size, height) {
+  const canvasHeight = Number.isFinite(height) && height > 0 ? height : 900;
+  const leafSize = Number.isFinite(size) && size > 0 ? size : 0;
+  return Math.max(0, 1 - (leafSize * ARRIVAL_LEAF_BOTTOM_EXTENT) / canvasHeight);
+}
+
+/**
+ * Fits a resting or lifting leaf state inside the current canvas height by
+ * reducing its y fraction when its contact shadow would be cropped at the
+ * bottom. The original state is returned when it already fits, so normal
+ * viewports keep the exact same pose and no extra object is allocated.
+ *
+ * @param {{ size?: number }} leaf
+ * @param {{ y?: number }} state
+ * @param {number} height
+ * @returns {object}
+ */
+export function fitArrivalLeafState(leaf, state, height) {
+  if (!state || !Number.isFinite(state.y)) return state;
+  const maxY = getArrivalLeafMaxYFraction(leaf?.size, height);
+  if (state.y <= maxY) return state;
+  return { ...state, y: maxY };
+}
+
+/**
+ * Fits a leaf's resting origin before sampling its lift. Adjusting only the
+ * sampled state after the fact would pin an out-of-frame leaf to the bottom
+ * until its rise passes the old origin, delaying the start of the lift.
+ *
+ * @param {{ size?: number, y?: number }} leaf
+ * @param {number} height
+ * @returns {object}
+ */
+export function fitArrivalLeaf(leaf, height) {
+  if (!leaf || !Number.isFinite(leaf.y)) return leaf;
+  const maxY = getArrivalLeafMaxYFraction(leaf.size, height);
+  if (leaf.y <= maxY) return leaf;
+  return { ...leaf, y: maxY };
+}
+
+/**
+ * The ground mound, back to front. Bands are viewport fractions; sizes are CSS
+ * pixels before the viewport scale is applied. Every band sits inside the
+ * foreground ground strip below the instrument base.
  */
 const PILE_LAYERS = Object.freeze([
-  { x: [0.34, 0.66], y: [0.682, 0.73], size: [24, 32], depth: [0.5, 0.66], weight: 7 },
-  { x: [0.27, 0.73], y: [0.716, 0.784], size: [30, 40], depth: [0.62, 0.8], weight: 9 },
-  { x: [0.2, 0.8], y: [0.764, 0.85], size: [36, 48], depth: [0.76, 0.92], weight: 9 },
-  { x: [0.14, 0.86], y: [0.822, 0.93], size: [42, 56], depth: [0.88, 1], weight: 7 },
+  { x: [0.34, 0.66], y: [0.835, 0.865], size: [24, 32], depth: [0.5, 0.66], weight: 7 },
+  { x: [0.27, 0.73], y: [0.855, 0.89], size: [30, 40], depth: [0.62, 0.8], weight: 9 },
+  { x: [0.2, 0.8], y: [0.88, 0.92], size: [36, 48], depth: [0.76, 0.92], weight: 9 },
+  { x: [0.14, 0.86], y: [0.9, 0.94], size: [42, 56], depth: [0.88, 1], weight: 7 },
 ]);
 
-/** Loose leaves either side of the mound, still clear of the copy column. */
+/**
+ * Loose leaves at the outer edges of the same foreground ground strip. Their
+ * ground bands match the mound base, so they lie around the meter base rather
+ * than floating beside the bowl, wheel, plaque or colour display.
+ */
 const FLANK_BANDS = Object.freeze([
-  { x: [0.035, 0.12], y: [0.555, 0.78], size: [24, 40], depth: [0.55, 0.9], weight: 2 },
-  { x: [0.88, 0.965], y: [0.555, 0.78], size: [24, 40], depth: [0.55, 0.9], weight: 2 },
+  { x: [0.035, 0.12], y: [0.845, 0.93], size: [24, 40], depth: [0.55, 0.9], weight: 2 },
+  { x: [0.88, 0.965], y: [0.845, 0.93], size: [24, 40], depth: [0.55, 0.9], weight: 2 },
 ]);
 
-/** Narrow viewports keep a tighter, lower mound and smaller leaves. */
+/** Narrow viewports keep the same ground strip with smaller leaves. */
 const MOBILE_SCALE = 0.68;
 
 /** Every band the composition can draw from, back to front. */
@@ -116,8 +194,9 @@ function bandForIndex(index, total) {
  *
  * Positions are viewport fractions, so a resize keeps the arrangement. Sizes
  * are CSS pixels and are aware of the viewport: a phone gets a smaller mound.
- * The returned leaves are already in their settled places; the motion sampler
- * draws them there from the first frame.
+ * On a short canvas the resting y is fitted so the leaf and its contact shadow
+ * stay inside the canvas height. The returned leaves are already in their
+ * settled places; the motion sampler draws them there from the first frame.
  *
  * @param {() => number} [random] Injectable random source.
  * @param {number} [count] Number of leaves to place.
@@ -130,6 +209,7 @@ export function createArrivalLeaves(
   viewport = { width: 1440, height: 900 },
 ) {
   const width = Number.isFinite(viewport?.width) ? viewport.width : 1440;
+  const height = Number.isFinite(viewport?.height) && viewport.height > 0 ? viewport.height : 900;
   const mobile = width < 640;
   const leaves = [];
   const requested = Math.max(1, Math.round(count) || 1);
@@ -138,19 +218,33 @@ export function createArrivalLeaves(
   for (let index = 0; index < total; index += 1) {
     const band = ALL_BANDS[bandForIndex(index, total)];
     const sizeScale = mobile ? MOBILE_SCALE : 1;
-    // Clamped to the safe frame, so a flank band never drifts off-screen.
+    // Clamped to the safe frame, so a leaf never drifts off-screen.
     const xRange = [Math.max(0.03, band.x[0]), Math.min(0.97, band.x[1])];
-    // A phone keeps the mound below the Start control.
-    const yRange = mobile
-      ? [Math.max(0.72, band.y[0]), Math.min(0.975, band.y[1])]
-      : band.y;
+    // Every viewport uses the foreground ground strip below the instrument base.
+    const yRange = [Math.max(GROUND_FLOOR, band.y[0]), Math.min(GROUND_CEILING, band.y[1])];
+
+    const x = randomBetween(random, xRange[0], xRange[1]);
+    const authoredY = randomBetween(random, yRange[0], yRange[1]);
+    // Small enough to read as a real leaf at rest, never as a banner.
+    const baseSize = randomBetween(random, band.size[0], band.size[1]) * sizeScale;
+    // A large leaf on a very shallow canvas would need a resting y above the
+    // foreground strip to keep its contact shadow inside the frame. Cap its
+    // size just enough to preserve both the strip and the canvas bottom.
+    const maxLeafSize = ((1 - GROUND_FLOOR) * height) / ARRIVAL_LEAF_BOTTOM_EXTENT;
+    const size = Math.min(baseSize, maxLeafSize);
+    // Keep the whole front row and its contact shadow inside a short canvas,
+    // such as a landscape phone; taller viewports keep the authored y.
+    const maxY = Math.max(
+      GROUND_FLOOR,
+      Math.min(GROUND_CEILING, getArrivalLeafMaxYFraction(size, height)),
+    );
+    const y = authoredY > maxY ? maxY : authoredY;
 
     leaves.push({
       id: `arrival-leaf-${index}`,
-      x: randomBetween(random, xRange[0], xRange[1]),
-      y: randomBetween(random, yRange[0], yRange[1]),
-      // Small enough to read as a real leaf at rest, never as a banner.
-      size: randomBetween(random, band.size[0], band.size[1]) * sizeScale,
+      x,
+      y,
+      size,
       rotation: randomBetween(random, -0.85, 0.85),
       tilt: randomBetween(random, 0.58, 0.94),
       colour: pickLeafColour(random),
@@ -169,11 +263,9 @@ export function createArrivalLeaves(
       spin: (random() > 0.5 ? 1 : -1) * randomBetween(random, 1.1, 2.6),
       flutterSpeed: randomBetween(random, 4.4, 8.2),
       flutterPhase: randomBetween(random, 0, Math.PI * 2),
-      // A barely visible resting breath, which is what makes the later lift
-      // read as a breeze rather than a fade.
-      swayAmp: randomBetween(random, 0.0012, 0.0034),
+      // Only the airborne crossing wobbles; the resting hold is completely
+      // still so the later lift reads as a breeze rather than a fade.
       swayPhase: randomBetween(random, 0, Math.PI * 2),
-      breathSpeed: randomBetween(random, 0.55, 0.95),
     });
   }
 
@@ -214,9 +306,9 @@ export function getArrivalDurationMs(leaves) {
  * position, a rotation, the two scale axes that fake a leaf turning in the
  * air, and an alpha that reaches zero exactly when the crossing ends.
  *
- * Before `restMs` the leaf is already resting in its place. From `restMs` its
- * own `liftDelay` starts a crossing that eases in, drifts, turns, flutters and
- * fades out over its full flight.
+ * Before `restMs` the leaf is exactly still in its resting place, with no sway
+ * or breathing. From `restMs` its own `liftDelay` starts a crossing that eases
+ * in, drifts, turns, flutters and fades out over its full flight.
  *
  * @param {object} leaf
  * @param {number} elapsedMs Milliseconds since the introduction began.
@@ -240,18 +332,15 @@ export function sampleArrivalLeaf(leaf, elapsedMs, wind = null) {
   const baseRotation = Number.isFinite(leaf?.rotation) ? leaf.rotation : 0;
   const tilt = Number.isFinite(leaf?.tilt) ? leaf.tilt : 0.75;
   const swayPhase = leaf?.swayPhase ?? 0;
-  const breathSpeed = Number.isFinite(leaf?.breathSpeed) ? leaf.breathSpeed : 0.75;
   const sway = Math.sin(elapsed / 1000 + swayPhase);
 
   if (age <= 0) {
-    // The settled pile: already in place, holding still apart from one slow
-    // breath. This is the first frame the visitor sees, and it is the pose the
-    // whole introduction rests on.
-    const breath = Math.sin((elapsed / 1000) * breathSpeed + swayPhase);
+    // The settled pile: already in its grounded place and exactly still. This
+    // is the first frame the visitor sees and the pose the whole hold rests on.
     return {
-      x: baseX + breath * (leaf?.swayAmp ?? 0.002),
+      x: baseX,
       y: baseY,
-      rotation: baseRotation + breath * 0.026,
+      rotation: baseRotation,
       scaleX: tilt,
       scaleY: 1,
       alpha: 1,

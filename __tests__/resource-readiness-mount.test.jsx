@@ -181,9 +181,72 @@ describe('ResourceReadiness mount', () => {
     expect(mocks.beginLuckyMeterEntry).not.toHaveBeenCalled();
 
     fireEvent.pointerDown(link, { button: 0 });
-    expect(mocks.beginLuckyMeterEntry).toHaveBeenCalledWith({ trigger: 'homepage-link' });
+    expect(mocks.beginLuckyMeterEntry).toHaveBeenCalledWith({
+      trigger: 'homepage-link',
+      welcomeVoice: false,
+    });
 
     fireEvent.pointerCancel(link);
+    expect(mocks.endLuckyMeterEntry).toHaveBeenCalledWith('cancelled');
+
+    link.remove();
+  });
+
+  it('passes welcomeVoice only for a committed click', () => {
+    render(<ResourceReadiness />);
+
+    const link = document.createElement('a');
+    link.setAttribute('href', '/lucky-meter');
+    link.addEventListener('click', (event) => event.preventDefault());
+    document.body.appendChild(link);
+
+    fireEvent.pointerDown(link, { button: 0 });
+    fireEvent.click(link);
+    expect(mocks.beginLuckyMeterEntry.mock.calls).toEqual([
+      [{ trigger: 'homepage-link', welcomeVoice: false }],
+      [{ trigger: 'homepage-link', welcomeVoice: true }],
+    ]);
+
+    link.remove();
+  });
+
+  it('matches pointer cancellation and release to the pointer that pressed the link', () => {
+    render(<ResourceReadiness />);
+
+    const link = document.createElement('a');
+    link.setAttribute('href', '/lucky-meter');
+    document.body.appendChild(link);
+
+    const dispatchPointer = (target, type, pointerId, button = 0) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(event, {
+        pointerId: { value: pointerId },
+        button: { value: button },
+      });
+      act(() => {
+        target.dispatchEvent(event);
+      });
+    };
+
+    dispatchPointer(link, 'pointerdown', 7, 0);
+    expect(mocks.beginLuckyMeterEntry).toHaveBeenCalledTimes(1);
+
+    // A second pointerdown while the press is active must not steal ownership.
+    dispatchPointer(link, 'pointerdown', 8, 0);
+
+    // Another pointer cancelling or releasing must not cancel this press.
+    dispatchPointer(document, 'pointercancel', 8);
+    dispatchPointer(document.body, 'pointerup', 8);
+    expect(mocks.endLuckyMeterEntry).not.toHaveBeenCalled();
+
+    dispatchPointer(document, 'pointercancel', 7);
+    expect(mocks.endLuckyMeterEntry).toHaveBeenCalledWith('cancelled');
+
+    mocks.endLuckyMeterEntry.mockClear();
+    dispatchPointer(link, 'pointerdown', 9, 0);
+    dispatchPointer(document.body, 'pointerup', 10);
+    expect(mocks.endLuckyMeterEntry).not.toHaveBeenCalled();
+    dispatchPointer(document.body, 'pointerup', 9);
     expect(mocks.endLuckyMeterEntry).toHaveBeenCalledWith('cancelled');
 
     link.remove();

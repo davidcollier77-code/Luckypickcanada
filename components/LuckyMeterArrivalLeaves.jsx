@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ARRIVAL_TIMING,
   createArrivalLeaves,
+  fitArrivalLeaf,
+  fitArrivalLeafState,
   getArrivalDurationMs,
   sampleArrivalLeaf,
   sampleArrivalWind,
@@ -233,8 +235,15 @@ function drawScene(ctx, leaves, elapsedMs, width, height) {
   // The composition is already back-to-front; drawing in that order keeps the
   // mound's overlap stable while the leaves fall in and are lifted one by one.
   for (const leaf of leaves) {
-    const state = sampleArrivalLeaf(leaf, elapsedMs, wind);
-    if (state.visible) drawLeaf(ctx, leaf, state, width, height);
+    // Fit the resting origin against the current height first so a resize to a
+    // short canvas still starts the lift from the visible resting pose.
+    const fittedLeaf = fitArrivalLeaf(leaf, height);
+    const state = sampleArrivalLeaf(fittedLeaf, elapsedMs, wind);
+    if (state.visible) {
+      // Keep the front row and its contact shadow inside the frame even during
+      // the small flutter at the start of the lift.
+      drawLeaf(ctx, fittedLeaf, fitArrivalLeafState(fittedLeaf, state, height), width, height);
+    }
   }
 }
 

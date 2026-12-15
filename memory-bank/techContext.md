@@ -27,6 +27,36 @@
   `data-arrival-pending` path intact. Do not use the route reveal to end the
   entry: that would weaken the readiness gate.
 
+## Lucky Meter grounded arrival and welcome voice (Spec 304)
+
+- `app/lib/lucky-meter/arrival-leaves.js` composes all 34 leaves in one foreground ground
+  strip, `GROUND_FLOOR = 0.835` to `GROUND_CEILING = 0.955`: `PILE_LAYERS` use y ranges
+  `0.835–0.865`, `0.855–0.89`, `0.88–0.92`, `0.9–0.94`; both `FLANK_BANDS` use `0.845–0.93`;
+  phone leaf size scales by `0.68`. Every band lies below the colour display and number
+  plaque around the meter base. `sampleArrivalLeaf()` returns the exact base pose for
+  `age <= 0`, so the 2.8 s hold is pixel-identical; resting sway was removed while
+  `swayPhase` remains for airborne wobble. Storyboard timings (2.8 s hold, 2.8 s breeze,
+  Start delay) are unchanged.
+- Welcome voice: `public/sounds/lucky-meter-welcome-voice.wav` (24 kHz mono 16-bit PCM,
+  1.568 s, 75,296 bytes, SHA-256
+  `ae2d838492f61e8e743a2d4346af48773219fd03bcc9281c722ea65508a25cf8`), produced offline
+  with Kokoro-82M v1.0 `af_heart` (Apache-2.0); provenance and licence are in
+  `public/sounds/lucky-meter-welcome-voice-sources.md`. No remote TTS, paid runtime
+  dependency or browser-native `speechSynthesis` is used.
+- `app/lib/lucky-meter/audio.js` owns one lazy Howler sound for the voice, outside
+  `SOUND_SOURCES`, `LUCKY_METER_AUDIO_FILES` and the hub-readiness set.
+  `playLuckyMeterWelcomeVoice()` resumes the shared Howler context synchronously from the
+  click and resolves a boolean; load/decode/play failures warn and resolve false without
+  rejecting, and failed loads are not cached so a later entry retries.
+  `releaseLuckyMeterAudio()` stops and unloads the voice with the shared set.
+- `app/lib/lucky-meter/entry-transition.js` fires the voice once per entry generation when
+  `beginLuckyMeterEntry({ welcomeVoice: true })` is called; only committed click paths in
+  `app/homepage/HomePage.js` and `components/ResourceReadiness.jsx` pass it. Pointerdown,
+  hover, focus, cancelled presses, direct visits and Start never do, and the promise is
+  never awaited. Document `pointercancel` handling in both components ends a cancelled
+  entry when the cancel target is the overlay/body instead of the link.
+  `LuckyMeterEntryTransition` remains presentation-only.
+
 ## Lucky Meter gold CTA sheen (Spec 292)
 
 - The shared `.gold-3d-btn:not(.gold-btn-glow)::after` sheen still animates `background-position`

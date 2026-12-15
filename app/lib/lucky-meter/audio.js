@@ -16,6 +16,7 @@
  * is no longer part of this set; it remains in `app/lucky-card-reveal.js`.
  */
 import { getAdaptivePlan } from '../adaptive-performance.js';
+import { unlockAudioContext } from '../audio.js';
 import { invalidatePreparedResource } from '../resource-readiness.js';
 
 const SOUND_SOURCES = Object.freeze({
@@ -75,6 +76,20 @@ let generation = 0;
 const loadedCues = new Set();
 const failedCues = new Map();
 const cueLoads = new Map();
+
+/*
+ * The welcome voice is one locally bundled recording played once during the
+ * homepage entry loading transition. It lives in this module so playback uses
+ * the same gesture-unlocked Howler graph and the same release cleanup as every
+ * Lucky Meter cue, but it stays outside the 14-cue set and the hub's awaited
+ * audio resource: a missing or slow welcome voice must never delay meter
+ * readiness or fail the existing opening audio.
+ */
+const WELCOME_VOICE_URL = '/sounds/lucky-meter-welcome-voice.wav';
+const WELCOME_VOICE_VOLUME = 0.9;
+let welcomeVoice = null;
+let welcomeVoiceLoadPromise = null;
+let howlerGlobal = null;
 
 function reset() {
   generation += 1;
@@ -343,6 +358,240 @@ export function getLuckyMeterAudioReadiness({ loadEventCues = false } = {}) {
   });
 }
 
+function unloadWelcomeVoice() {
+  const sound = welcomeVoice;
+  welcomeVoice = null;
+  welcomeVoiceLoadPromise = null;
+  if (!sound) return;
+  try {
+    sound.stop?.();
+  } catch {
+    // Optional audio only.
+  }
+  try {
+    sound.unload?.();
+  } catch {
+    // Optional audio only.
+  }
+}
+
+/**
+ * Loads the welcome recording once through Howler without playing it. Any
+ * import, decode or load error resolves null and is logged as a warning; this
+ * promise never rejects and is never awaited by meter readiness.
+ *
+ * @returns {Promise<any | null>}
+ */
+function loadWelcomeVoice() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (welcomeVoice) {
+    try {
+      if (welcomeVoice.state?.() === 'loaded') return Promise.resolve(welcomeVoice);
+    } catch {
+      // A stale sound is reloaded below.
+    }
+  }
+  if (welcomeVoiceLoadPromise) return welcomeVoiceLoadPromise;
+
+  const version = generation;
+  welcomeVoiceLoadPromise = import('howler')
+    .then((module) => {
+      const { Howl } = module;
+      howlerGlobal = module.Howler ?? null;
+      return new Promise((resolve, reject) => {
+        if (version !== generation) {
+          resolve(null);
+          return;
+        }
+        let sound;
+        try {
+          sound = new Howl({
+            src: [WELCOME_VOICE_URL],
+            volume: WELCOME_VOICE_VOLUME,
+            preload: false,
+            onplayerror: (id, error) => {
+              console.warn('Lucky Meter welcome voice playback failed:', id, error);
+            },
+          });
+        } catch (error) {
+          reject(error);
+          return;
+        }
+        welcomeVoice = sound;
+        let settled = false;
+        const detach = () => {
+          try {
+            sound.off?.('load', onLoad);
+            sound.off?.('loaderror', onLoadError);
+          } catch {
+            // Event binding is optional.
+          }
+        };
+        const finish = (error) => {
+          if (settled) return;
+          settled = true;
+          detach();
+          if (version !== generation) {
+            try {
+              sound.stop?.();
+              sound.unload?.();
+            } catch {
+              // Released while this load was in flight.
+            }
+            if (welcomeVoice === sound) welcomeVoice = null;
+            resolve(null);
+            return;
+          }
+          if (error) {
+            if (welcomeVoice === sound) welcomeVoice = null;
+            try {
+              sound.unload?.();
+            } catch {
+              // Optional audio only.
+            }
+            reject(error);
+            return;
+          }
+          resolve(sound);
+        };
+        function onLoad() {
+          finish();
+        }
+        function onLoadError(id, error) {
+          finish(
+            new Error(
+              `Lucky Meter welcome voice failed to load: ${error ?? 'unknown error'}`,
+            ),
+          );
+        }
+        try {
+          sound.once('load', onLoad);
+          sound.once('loaderror', onLoadError);
+        } catch {
+          // Event binding is optional.
+        }
+        try {
+          sound.load();
+          if (sound.state?.() === 'loaded') finish();
+        } catch (error) {
+          finish(error instanceof Error ? error : new Error(String(error)));
+        }
+      });
+    })
+    .catch((error) => {
+      welcomeVoiceLoadPromise = null;
+      console.warn('Lucky Meter welcome voice unavailable:', error);
+      return null;
+    });
+  return welcomeVoiceLoadPromise;
+}
+
+/**
+ * Confirms Howler can start Web Audio playback synchronously. When Howler's
+ * cached state is not running, `play()` queues itself behind Howler's own
+ * one-time resume listener, which would bypass the caller's entry-ownership
+ * check and start the voice after the overlay has gone. Wait for the context
+ * and Howler's resume state before deciding whether playback is still safe.
+ *
+ * @returns {Promise<boolean>}
+ */
+function waitForHowlerPlaybackReady() {
+  const Howler = howlerGlobal;
+  if (!Howler || Howler.usingWebAudio !== true) return Promise.resolve(true);
+  const context = Howler.ctx;
+  if (!context) return Promise.resolve(false);
+  const isReady = () => Howler.state === 'running' && context.state !== 'interrupted';
+  if (isReady()) return Promise.resolve(true);
+  try {
+    // Synchronises Howler.state and emits its resume event; Howler 2.2.4 owns
+    // the cached state and updates it only through this internal callback.
+    Howler._autoResume?.();
+  } catch {
+    return Promise.resolve(false);
+  }
+  if (typeof context.resume !== 'function') return Promise.resolve(false);
+  let resume;
+  try {
+    resume = context.resume();
+  } catch {
+    return Promise.resolve(false);
+  }
+  return Promise.resolve(resume).then(
+    async () => {
+      // Howler's resume handler was registered first; let its state update run
+      // before reading it.
+      await Promise.resolve();
+      return isReady();
+    },
+    () => false,
+  );
+}
+
+/**
+ * Plays the prerecorded welcome voice once for a committed homepage entry.
+ *
+ * The caller invokes this from the click activation; the shared Howler context
+ * is resumed synchronously before any await. Loading, decoding, playback or
+ * context failures are caught and logged, and resolve false without rejecting.
+ * The entry transition never awaits this promise, so a slow or missing voice
+ * asset cannot delay the overlay or block readiness. `shouldPlay` lets the
+ * caller confirm that the requesting entry still owns the overlay immediately
+ * before playback starts; the check never runs the other way round, so audio
+ * loading cannot hold the overlay open.
+ *
+ * @param {{ shouldPlay?: () => boolean }} [options]
+ * @returns {Promise<boolean>} True when playback was started.
+ */
+export function playLuckyMeterWelcomeVoice({ shouldPlay } = {}) {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  const version = generation;
+  const canStart = () => {
+    if (typeof shouldPlay !== 'function') return true;
+    try {
+      return Boolean(shouldPlay());
+    } catch {
+      return false;
+    }
+  };
+  if (!canStart()) return Promise.resolve(false);
+  // Resume the shared Howler context synchronously inside the committed click
+  // before waiting for the short local asset to decode.
+  let unlockPromise;
+  try {
+    unlockPromise = Promise.resolve(unlockAudioContext()).catch(() => false);
+  } catch {
+    unlockPromise = Promise.resolve(false);
+  }
+  return loadWelcomeVoice()
+    .then(async (sound) => {
+      if (!sound || version !== generation || welcomeVoice !== sound) return false;
+      try {
+        if (sound.state?.() !== 'loaded') return false;
+        // The entry can close while the local recording is still decoding; do
+        // not start the voice over the meter once its overlay is gone.
+        if (!canStart()) return false;
+        const unlocked = await unlockPromise;
+        if (howlerGlobal?.usingWebAudio === true && !unlocked) return false;
+        if (!(await waitForHowlerPlaybackReady())) return false;
+        // The context resume can take time; recheck ownership after every wait
+        // so a closed overlay or newer entry never gets this recording.
+        if (version !== generation || welcomeVoice !== sound) return false;
+        if (sound.state?.() !== 'loaded') return false;
+        if (!canStart()) return false;
+        sound.stop();
+        sound.play();
+        return true;
+      } catch (error) {
+        console.warn('Lucky Meter welcome voice playback failed:', error);
+        return false;
+      }
+    })
+    .catch((error) => {
+      console.warn('Lucky Meter welcome voice unavailable:', error);
+      return false;
+    });
+}
+
 /**
  * Unloads the shared set and tells the readiness hub that its prepared audio is
  * gone. Used on unmount and in tests. Without the invalidation the hub would keep
@@ -351,6 +600,7 @@ export function getLuckyMeterAudioReadiness({ loadEventCues = false } = {}) {
 export function releaseLuckyMeterAudio() {
   const set = soundSet;
   reset();
+  unloadWelcomeVoice();
   if (set) {
     Object.values(set).forEach((sound) => {
       try {

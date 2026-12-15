@@ -19,6 +19,7 @@ vi.mock('../components/daily-reset-countdown', () => ({
 
 vi.mock('../app/lib/audio', () => ({
   playButtonClick: vi.fn(() => Promise.resolve()),
+  unlockAudioContext: vi.fn(() => Promise.resolve(true)),
 }));
 
 const howls = vi.hoisted(() => []);

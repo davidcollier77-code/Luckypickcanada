@@ -2,9 +2,44 @@
 
 **Updated:** 2026-12-15
 
-**Base:** main at `48d73dc` (Spec 301, PR #2174, and Spec 303, PR #2178, merged). Task branch `fix/pr-checker-concurrency-isolation`.
+**Base:** main at `1c71eea` (upstream documentation snapshots, PR #2177). Task branch `freebuff/47412b5da96c912ab5031fe3`.
 
-## Current task (implemented, PR #2175 under review) — Isolate checker workflow concurrency (Spec 302)
+## Current task — Grounded Lucky Meter arrival and welcome voice (Spec 304)
+
+**Implemented:** all 34 arrival leaves now author into one foreground ground strip around the
+meter base (`GROUND_FLOOR = 0.835`, `GROUND_CEILING = 0.955`): the four `PILE_LAYERS` bands
+use `y 0.835–0.865`, `0.855–0.89`, `0.88–0.92` and `0.9–0.94`, and both `FLANK_BANDS` use
+`y 0.845–0.93`; mobile leaf size scales by `0.68`. `sampleArrivalLeaf()` returns the exact
+resting pose for `age <= 0`, removing resting breath/sway while keeping `swayPhase` for
+airborne wobble; hold/breeze/Start timing is unchanged. Added
+`public/sounds/lucky-meter-welcome-voice.wav` (24 kHz mono 16-bit PCM, 1.568 s, 75,296
+bytes, SHA-256 `ae2d8384…25cf8`) produced offline with Kokoro-82M v1.0 `af_heart`
+(Apache-2.0), documented in `public/sounds/lucky-meter-welcome-voice-sources.md`. The voice
+is one lazy Howler sound in `app/lib/lucky-meter/audio.js`, outside the 14-cue
+`SOUND_SOURCES` set and hub readiness; failures warn and resolve false without rejecting,
+and `releaseLuckyMeterAudio()` stops/unloads it. `app/lib/lucky-meter/entry-transition.js`
+uses a generation-keyed `welcomeVoice` latch fired only by committed click paths in
+`HomePage.js` and `ResourceReadiness.jsx`; pointerdown, hover, focus, cancelled presses,
+direct visits and Start stay silent. Document `pointercancel` cleanup now ends a cancelled
+entry when the cancel target is the overlay/body. `LuckyMeterEntryTransition` remains
+presentation-only.
+
+**Verified:** focused Vitest 12 files / 104 tests pass; `pnpm exec tsc --noEmit` passes;
+production build succeeds; `.next` + `public` = 92,731,901 bytes (88.44 MiB) after removing
+the build-time/dev caches (CI removes `.next/cache` before building), below 495 MiB.
+Production arrival Playwright spec: 28 passed, 16 project-skipped, 1 retry-only pass
+(`does not start the opening audio…` hit its 60 s Start gate under 2-worker load; isolated
+production rerun with `--workers=1 --retries=0` passed in 50.9 s). The 404 welcome-voice
+test passes against the production build with `data-audio-ready="true"` and Start working.
+`./freebuff-verify.sh --pre-submit` passes (whitespace, Spec Kit task artifacts, 445 Python
+checker tests).
+
+**Spec Kit feature:** `specs/304-lucky-meter-grounded-arrival-voice/`
+
+**Status:** implementation and local verification complete; submitting as a regular
+non-draft PR for owner review.
+
+## Earlier task (implemented, PR #2175 under review) — Isolate checker workflow concurrency (Spec 302)
 
 `PR Scope Verification` and `Verification Integrity` shared workflow-level
 concurrency groups keyed only by PR/issue number with `cancel-in-progress: true`.

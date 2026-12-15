@@ -8,9 +8,14 @@ const hub = vi.hoisted(() => ({
 }));
 
 const nav = vi.hoisted(() => ({ pathname: '/lucky-meter' }));
+const voice = vi.hoisted(() => ({ play: vi.fn() }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
+}));
+
+vi.mock('../app/lib/lucky-meter/audio.js', () => ({
+  playLuckyMeterWelcomeVoice: voice.play,
 }));
 
 vi.mock('../app/lib/resource-readiness', () => ({
@@ -52,6 +57,8 @@ describe('Lucky Meter entry transition', () => {
     hub.snapshot = null;
     hub.listeners.clear();
     hub.prepare.mockClear();
+    voice.play.mockReset();
+    voice.play.mockResolvedValue(true);
     nav.pathname = '/lucky-meter';
     vi.useFakeTimers();
     vi.stubGlobal('requestAnimationFrame', (callback) =>
@@ -190,6 +197,116 @@ describe('Lucky Meter entry transition', () => {
     });
     expect(entry.getLuckyMeterEntryState().phase).toBe('idle');
     expect(entry.getLuckyMeterEntryState().exitReason).toBe('ready');
+  });
+
+  it('never plays the welcome voice for preparation, cancellation or a direct visit', async () => {
+    const { entry, Transition } = await load();
+    render(<Transition />);
+
+    // A direct visit never calls beginLuckyMeterEntry. A pointer press starts
+    // the entry but is not the committed click; cancelling it stays silent.
+    act(() => {
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-link' });
+    });
+    expect(voice.play).not.toHaveBeenCalled();
+    act(() => {
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-link' });
+      entry.endLuckyMeterEntry('cancelled');
+    });
+    expect(voice.play).not.toHaveBeenCalled();
+    expect(entry.getLuckyMeterEntryState().phase).toBe('idle');
+  });
+
+  it('plays the welcome voice once for a committed click report and ignores duplicates', async () => {
+    const { entry, Transition } = await load();
+    const view = render(<Transition />);
+
+    act(() => {
+      // The pointer press starts the entry without the voice; the click is the
+      // committed activation reported by both the link and the hub listener.
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-cta' });
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-cta', welcomeVoice: true });
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-link', welcomeVoice: true });
+    });
+    expect(voice.play).toHaveBeenCalledTimes(1);
+
+    // A React rerender/remount does not replay the voice for this entry.
+    view.rerender(<Transition />);
+    cleanup();
+    render(<Transition />);
+    act(() => {
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-cta', welcomeVoice: true });
+    });
+    expect(voice.play).toHaveBeenCalledTimes(1);
+    expect(entry.getLuckyMeterEntryState().phase).toBe('preparing');
+  });
+
+  it('lets the voice start only while its entry still owns the overlay', async () => {
+    const { entry, Transition } = await load();
+    render(<Transition />);
+    let shouldPlay;
+    voice.play.mockImplementationOnce((options) => {
+      shouldPlay = options?.shouldPlay;
+      return Promise.resolve(true);
+    });
+
+    act(() => {
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-cta', welcomeVoice: true });
+    });
+    expect(voice.play).toHaveBeenCalledWith({ shouldPlay: expect.any(Function) });
+    expect(shouldPlay()).toBe(true);
+
+    act(() => {
+      entry.endLuckyMeterEntry('cancelled');
+    });
+    expect(shouldPlay()).toBe(false);
+
+    // A later entry has its own generation; the stale request stays closed.
+    act(() => {
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-cta' });
+    });
+    expect(shouldPlay()).toBe(false);
+  });
+
+  it('plays once when the click itself starts the entry and once for a later entry generation', async () => {
+    const { entry } = await load();
+
+    act(() => {
+      // Keyboard Enter or a programmatic click has no pointerdown.
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-cta', welcomeVoice: true });
+    });
+    expect(voice.play).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      entry.endLuckyMeterEntry('cancelled');
+    });
+    // A new entry without a committed click does not carry the old request.
+    act(() => {
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-cta' });
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-cta', welcomeVoice: true });
+    });
+    expect(voice.play).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the entry alive when the welcome voice throws or rejects', async () => {
+    const { entry } = await load();
+    voice.play.mockImplementationOnce(() => {
+      throw new Error('autoplay blocked');
+    });
+    act(() => {
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-cta', welcomeVoice: true });
+    });
+    expect(entry.getLuckyMeterEntryState().phase).toBe('preparing');
+    expect(hub.prepare).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      entry.endLuckyMeterEntry('cancelled');
+      voice.play.mockImplementationOnce(() => Promise.reject(new Error('asset blocked')));
+      entry.beginLuckyMeterEntry({ trigger: 'homepage-cta', welcomeVoice: true });
+    });
+    await Promise.resolve();
+    expect(entry.getLuckyMeterEntryState().phase).toBe('preparing');
+    expect(hub.prepare).toHaveBeenCalledTimes(2);
   });
 
   it('bounded the entry when nothing settles', async () => {

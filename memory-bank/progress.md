@@ -2,6 +2,23 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-15 — Grounded Lucky Meter arrival and welcome voice (Spec 304)
+
+- All 34 arrival maple leaves now start in one foreground ground strip around the meter
+  base (`GROUND_FLOOR = 0.835`, `GROUND_CEILING = 0.955`), with phone size scaled by 0.68.
+  The 2.8 s hold is exactly stationary (resting breath/sway removed); the existing 2.8 s
+  breeze, staggered lift, tumble/swirl/fade and Start timing are unchanged.
+- Added `public/sounds/lucky-meter-welcome-voice.wav` (75,296 bytes, 1.568 s, produced
+  offline with Kokoro-82M v1.0 `af_heart`, Apache-2.0; provenance in
+  `public/sounds/lucky-meter-welcome-voice-sources.md`). It plays once through the existing
+  Howler module on a committed homepage CTA click while the “Preparing your Lucky Meter…”
+  overlay is visible; direct visits, hover/focus, cancelled presses and Start stay silent.
+  Voice failure is non-fatal and the voice is outside the 14-cue readiness set.
+- Verified: focused Vitest 12 files / 104 tests pass; `tsc --noEmit` passes; production
+  build `.next` + `public` = 88.44 MiB (below 495 MiB); production arrival Playwright spec
+  28 passed / 16 project-skipped / 1 retry-only pass (an isolated rerun of that direct
+  visit audio test with no retries passed in 50.9 s).
+
 ## 2026-12-15 — Isolate checker workflow concurrency (Spec 302)
 
 - `PR Scope Verification` and `Verification Integrity` now include the event name and comment ID (`github.event.comment.id || 'pr'`) in their workflow-level concurrency group. An unrelated issue comment still starts a skipped workflow run, but it can no longer cancel an active `pull_request_target` check or another comment run.
