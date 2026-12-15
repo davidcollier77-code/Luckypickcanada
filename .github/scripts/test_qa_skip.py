@@ -229,8 +229,8 @@ def updater_pr(
     return {
         "number": 42,
         "user": {"login": login, "type": actor_type},
-        "head": {"ref": branch, "repo": {"full_name": head_repo}},
-        "base": {"repo": {"full_name": base_repo}},
+        "head": {"sha": HEAD, "ref": branch, "repo": {"full_name": head_repo}},
+        "base": {"sha": "b" * 40, "repo": {"full_name": base_repo}},
     }
 
 
@@ -312,7 +312,11 @@ class ScheduledDocumentationUpdaterVerificationTests(unittest.TestCase):
                 files(".docs/../app/page.tsx"),
             ),
             "missing branch": (
-                {**updater_pr(), "head": {"repo": {"full_name": "owner/repo"}}},
+                {**updater_pr(), "head": {"sha": HEAD, "repo": {"full_name": "owner/repo"}}},
+                files(".docs/manifest.json"),
+            ),
+            "missing base commit": (
+                {**updater_pr(), "base": {"repo": {"full_name": "owner/repo"}}},
                 files(".docs/manifest.json"),
             ),
         }
