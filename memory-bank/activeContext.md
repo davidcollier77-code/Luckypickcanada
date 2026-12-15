@@ -52,8 +52,9 @@ valid HeyDeer findings from the PR review:
    changes).
 2. `tests/visual/lucky-meter-complete-entry.spec.ts` clears both trace intervals on
    `pagehide`; capable/tablet tests click at the earliest actionable Start without waiting for
-   audio first, check live destination `data-audio-ready="true"` at that boundary, and keep the
-   overlay trace for entry-critical resources and the pending-audio case.
+   audio first, record live destination `data-audio-ready` at that boundary, assert it settles
+   to `"true"` by the end of the reading, and keep the overlay trace for entry-critical
+   resources and the pending-audio case.
 3. `arrival-leaves.js` uses `scaleY = 1 - 0.1 * sin(flutter) * airborne` so airborne maple
    flutter stays near full height (0.9–1.1) rather than collapsing near ±0.1 and flipping.
 4. `cosmic-event-engine.js` gives expanded point buffers and live-particle caps only to
@@ -76,7 +77,8 @@ verification (2026-12-15): full unit suite 163 files / 2,009 tests pass, `pnpm e
 passes, focused Vitest 3 files / 55 tests pass, clean production build `.next` 383.44 MiB +
 `public` 33.90 MiB = 417.34 MiB including `.next/cache` 327.38 MiB (89.96 MiB excluding cache),
 below 495 MiB; Playwright complete-entry desktop (whole reading, pending audio, tablet) 3/3 and
-audio-mix desktop 1/1 pass on the production build without any pre-click audio wait;
+audio-mix desktop 1/1 pass on the production build without any pre-click audio wait, with audio
+readiness recorded at earliest Start and asserted settled after the reading;
 `./freebuff-verify.sh --pre-submit` passes with
 `SPEC_KIT_BASE_REF=c498602906d1ab4a2d1bad07747c591971d3e01d`. Initial submission captures
 were inspected under `/tmp` (not Git): 1440×900 and 390×844 first rest/breeze, desktop and phone
@@ -91,7 +93,8 @@ Audio values are offline envelope measurements; no physical GPU, phone or speake
 **Spec Kit feature:** `specs/306-lucky-meter-finale-refinement/`
 
 **Status:** PR #2183 is open, regular, non-draft and unmerged for owner review; second-round
-review repairs are being pushed for a refreshed current-head verification report.
+review repairs and the non-blocking Pullfrog readiness-assertion hardening are being pushed for
+a refreshed current-head verification report.
 
 ## Earlier task (merged as PR #2180) — Grounded Lucky Meter arrival and welcome voice (Spec 304)
 

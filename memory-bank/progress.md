@@ -30,8 +30,9 @@ This file records durable project milestones and decisions, not a chronological 
   completion, unmount, visibility hidden, day rollover and reduced motion.
 - **PR #2183 follow-up repairs:** registered the audio-mix Playwright spec under the Lucky
   Meter rule and a dedicated `public/sounds/**` rule in the visual impact map, shard plan and
-  smart-scheduling expectations; cleared trace intervals on `pagehide` and checked live
-  destination audio readiness at the earliest actionable Start without pre-click waiting; fixed
+  smart-scheduling expectations; cleared trace intervals on `pagehide`, clicked at the earliest
+  actionable Start without pre-click waiting, and checked eventual destination audio readiness
+  separately from the Start request boundary; fixed
   airborne leaf flutter scaling; restored non-fireworks engine budgets; dispatched finale
   crackle lifecycle cues only after the painted particle step refreshes deadlines and froze
   spark diagnostics after the first empty paint while keeping dispatched timestamps separate;
@@ -43,7 +44,8 @@ This file records durable project milestones and decisions, not a chronological 
   focused Vitest 3 files / 55 tests pass; `tsc --noEmit` passes; clean production build `.next`
   383.44 MiB + `public` 33.90 MiB = 417.34 MiB including `.next/cache` 327.38 MiB (89.96 MiB
   excluding cache, below 495 MiB); complete-entry desktop 3/3 and audio-mix desktop 1/1 pass on
-  the production build; `freebuff-verify.sh --pre-submit` passes. Live captures under `/tmp`
+  the production build with audio state recorded at earliest Start and settled by reading end;
+  `freebuff-verify.sh --pre-submit` passes. Live captures under `/tmp`
   (not Git) inspected for first rest/breeze desktop+phone, finale peaks and phone late rain.
   Software-WebGL adaptive `nearDead` prevented a live near-surface capture; that layer and its UI
   coverage are verified by raw-buffer engine and DOM tests. No physical GPU, phone or speakers

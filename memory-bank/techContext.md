@@ -89,7 +89,8 @@
   10,000 ms entry; `__tests__/playwright-smart-scheduling.test.js` expects 24 discovered specs,
   audio-mix selection for Lucky Meter and shipped sound changes, and keeps it unselected for
   checkout/focus changes. Complete-entry capable/tablet tests click at the earliest actionable
-  Start and check live destination `data-audio-ready="true"` there without waiting for audio.
+  Start without waiting for audio, record live destination `data-audio-ready` at that boundary,
+  and assert it settles to `"true"` by the end of the reading.
 
 ## Lucky Meter arrival gate (Spec 297)
 
