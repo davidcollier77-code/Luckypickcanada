@@ -1299,6 +1299,32 @@ class GovernanceTests(unittest.TestCase):
         self.assertEqual(result["status"], "FAILED")
         self.assertEqual(result["skipped"], [])
 
+    def test_verified_docs_refresh_skip_clears_stale_artifact_warnings(self):
+        pr = evidence()["pull_request"]
+        pr["body"] = (
+            body(governance=False)
+            + "\n**Spec Kit artifact paths:** "
+            + "`specs/998-uncommitted-artifacts/spec.md`, "
+            + "`specs/998-uncommitted-artifacts/plan.md`, "
+            + "`specs/998-uncommitted-artifacts/tasks.md`\n"
+        )
+        pr["user"] = {"login": "github-actions[bot]", "type": "Bot"}
+        pr["head"] = {
+            "sha": HEAD,
+            "ref": "auto/docs-refresh",
+            "repo": {"full_name": "owner/repo"},
+        }
+        pr["base"] = {"sha": EARLIER, "repo": {"full_name": "owner/repo"}}
+        docs_files = file_records([".docs/manifest.json"])
+
+        result = category(
+            report.build_report(evidence(pull_request=pr, files=docs_files)),
+            "governance",
+        )
+        self.assertEqual(result["status"], "PASSED")
+        self.assertEqual(result["attention"], [])
+        self.assertIn("SKIPPED — NOT APPLICABLE", result["summary"])
+
     def test_governance_never_claims_independent_verification(self):
         result = category(report.build_report(evidence()), "governance")
         self.assertTrue(
