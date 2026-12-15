@@ -79,6 +79,18 @@ differs from the classified head.
 - [x] T020 Run `./freebuff-verify.sh --pre-submit` after the review repair and record the exact result.
 - [x] T021 Update the PR #2175 body with the added verification results and push the repair.
 
+## Phase 7: Second review repair (owner-directed)
+
+**Goal**: Bind the integrity audit to the audited report SHA and the
+classification-relevant PR inputs as well as the classified head, and pin the
+guard ordering in the workflow test.
+
+- [x] T022 In `.github/workflows/verification-integrity.yml`, fingerprint the classification inputs (`head`, `base`, `body`) as `classified_metadata`, request the auditor's `--json` report, and fail closed after the auditor returns unless the audited report head, final live head and live metadata fingerprint all match the classified snapshot.
+- [x] T023 Tighten `__tests__/checker-suite-workflows.test.js` to assert the report JSON, audited head and metadata comparisons, and that the guard follows the captured auditor exit status and precedes summary publication.
+- [x] T024 Record the second repair in Spec 302 artifacts and the Memory Bank.
+- [x] T025 Run the focused workflow tests and `./freebuff-verify.sh --pre-submit` after the second repair.
+- [x] T026 Update the PR #2175 body with the final repaired scope, head and verification results, and push the repair.
+
 ## Verification results (2026-12-15)
 
 - Baseline pre-review focused Vitest: 2 files / 26 tests pass at the original
@@ -91,6 +103,13 @@ differs from the classified head.
 - `./freebuff-verify.sh --pre-submit` after the review repair: PASS — whitespace
   check, Spec Kit task artifacts (spec, plan, tasks) and all 435 Python
   QA-checker tests passed.
+- Second review repair: focused Vitest 2 files / 27 tests pass
+  (`checker-suite-workflows` 19, `verification-applicability` 8),
+  `./freebuff-verify.sh --pre-submit` passes, and the workflow contract test
+  now pins the classified head, classification-input fingerprint, audited
+  report head, final live head, guard placement after the auditor returns and
+  summary publication after the guard. The trusted checker script remains
+  unchanged.
 - Clean production build (`pnpm run build` after removing `.next`): PASS;
   combined `.next` + `public` = 445,059,072 bytes (424.44 MiB), strictly below
   the 495 MiB limit.

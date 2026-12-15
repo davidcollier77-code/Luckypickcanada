@@ -35,9 +35,13 @@ Review of PR #2175 found a second risk in the comment-run path. Verification
 Integrity classifies applicability once from the pull request head at step
 start, while the auditor follows a newly pushed head during its bounded wait.
 A push that adds build- or visual-affecting files during an owner approval run
-could therefore be audited with the earlier head's inapplicable proof. The
-workflow now records the classified head SHA and fails closed if the live pull
-request head differs after the audit.
+could therefore be audited with the earlier head's inapplicable proof. A
+follow-up review found two narrower reuse paths: the audit can follow A → B
+while the live head later returns to A, and a pull request body edit can change
+the declared visual-impact requirement without changing the head. The workflow
+now records the classified head SHA and a fingerprint of the classification
+inputs (`head`, `base`, `body`), compares them with the auditor's report SHA
+and the final live pull request snapshot, and fails closed on any mismatch.
 
 ## Scope boundaries
 
@@ -51,8 +55,9 @@ In scope:
   new pull request event still cancels an older superseded run.
 - Keep the owner-only `/approve-` gate on comment jobs and every existing
   trigger, permission, checker and threshold unchanged.
-- Bind Verification Integrity's trusted applicability to the exact head SHA it
-  classified, and fail closed if the live head differs after the audit.
+- Bind Verification Integrity's trusted applicability to the exact head SHA and
+  classification inputs it classified, and fail closed if the audited head,
+  final live head or classification inputs differ.
 - Add focused regression assertions and complete the follow-up on a branch and
   PR that do not touch PR #2174.
 
@@ -138,7 +143,7 @@ Check live PR state separately.
 
 1. **Given** the completed change, **When** the workflow files are compared
    with the base, **Then** only explanatory comments, the concurrency group
-   expressions and the classified-head guard differ.
+   expressions and the classified-snapshot guard differ.
 2. **Given** the completed change, **When** the repository tests run, **Then**
    existing workflow, applicability and checker assertions still pass.
 3. **Given** the follow-up work, **When** PR #2174 is inspected, **Then** it
@@ -158,9 +163,14 @@ Check live PR state separately.
   description edit: both use the same per-PR key and keep the existing
   cancel-superseded behaviour.
 - A new commit lands after Verification Integrity classifies applicability but
-  before the audit finishes: the live head differs from the classified head,
-  so the job fails closed and does not publish the stale verification summary
-  as evidence for the current head.
+  before the audit finishes, or the audited head and final live head differ
+  from the classified snapshot (including an A → B → A head change): the job
+  fails closed and does not publish the stale verification summary as evidence
+  for the current head.
+- The pull request body's declared visual impact or the pull request base
+  changes while an owner approval audit waits: the classification-input
+  fingerprint differs and the job fails closed so a fresh run recomputes
+  applicability.
 - The workflow fix is committed on a branch but not yet on `main`: trusted
   `pull_request_target` and `issue_comment` runs for a pull request use the
   default-branch workflow, so the new grouping takes effect only after merge.
@@ -184,15 +194,17 @@ Check live PR state separately.
   timeouts or checker invocations.
 - **FR-005**: Regression tests MUST assert the complete active concurrency
   settings for both workflows, the complete owner-only `/approve-` job
-  condition, and the classified-head binding.
+  condition, and the classified-head, audited-head and classification-input
+  binding with its placement after the auditor returns.
 - **FR-006**: The follow-up MUST be delivered on a branch and PR separate from
   PR #2174; PR #2174 MUST remain open and unmerged.
 - **FR-007**: No application runtime, visualization, build, dependency or
   deployment behaviour may change.
-- **FR-008**: Verification Integrity MUST record the pull request head SHA used
-  for applicability classification and MUST fail closed when the live pull
-  request head differs after the audit, without reporting the stale result as
-  current-head verification.
+- **FR-008**: Verification Integrity MUST record the pull request head SHA and
+  classification inputs (`head`, `base`, `body`) used for applicability
+  classification and MUST fail closed when the auditor's report head, the final
+  live head or the classification inputs differ from that snapshot, without
+  reporting the stale result as current-head verification.
 
 ### Key Entities *(include if data involved)*
 
@@ -220,8 +232,9 @@ No persisted data is involved. The relevant technical values are:
   change.
 - **SC-005**: PR #2174 remains open, non-draft, unmerged and on its own branch,
   while this task lives on a separate branch.
-- **SC-006**: A Verification Integrity run whose live head differs from its
-  classified head exits non-zero and never counts as current-head verification.
+- **SC-006**: A Verification Integrity run whose audited head, final live head
+  or classification inputs differ from its classified snapshot exits non-zero
+  and never counts as current-head verification.
 
 ## Assumptions
 

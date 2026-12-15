@@ -14,10 +14,11 @@ comment ID are part of each group. `issue_comment` runs get a unique group per
 comment and cannot cancel `pull_request_target` runs or each other.
 `pull_request_target` runs keep one stable group per pull request and keep
 cancelling superseded runs. Verification Integrity also records the head SHA
-used for applicability classification and fails closed if the live head differs
-after the audit. Add focused workflow-hygiene assertions and record the durable
-facts. No checker script, trigger, permission, application file, build output
-or deployment configuration changes.
+and classification-input fingerprint used for applicability classification and
+fails closed if the auditor's report head, the final live head or the
+classification inputs differ after the audit. Add focused workflow-hygiene
+assertions and record the durable facts. No checker script, trigger,
+permission, application file, build output or deployment configuration changes.
 
 ## Technical Context
 
@@ -35,7 +36,7 @@ or deployment configuration changes.
 
 **Performance Goals**: No runtime or build impact. Avoid extra queued runs that would be superseded by the next PR event; continue to cancel superseded `pull_request_target` runs.
 
-**Constraints**: Do not change `pull_request_target` cancellation semantics, the owner-only `/approve-` comment gate, checker scripts, permissions, triggers, timeouts, protected-file definitions or any other workflow. Keep trusted applicability bound to the classified head SHA and fail closed on a head change. The production build must remain below 495 MiB; this change adds no application code or dependency. Keep PR #2174 open and unmerged on its branch.
+**Constraints**: Do not change `pull_request_target` cancellation semantics, the owner-only `/approve-` comment gate, checker scripts, permissions, triggers, timeouts, protected-file definitions or any other workflow. Keep trusted applicability bound to the classified head SHA and classification inputs (`head`, `base`, `body`) and fail closed on any audit/live mismatch. The production build must remain below 495 MiB; this change adds no application code or dependency. Keep PR #2174 open and unmerged on its branch.
 
 **Scale/Scope**: Two workflow files, one existing Vitest file, one Spec Kit feature directory, the feature pointer and three Memory Bank files.
 
@@ -73,9 +74,12 @@ or deployment configuration changes.
 - PR #2175 review found that the owner-comment path classifies applicability
   once, then the auditor follows a newly pushed head during its wait. A new
   commit with build- or visual-affecting files could be audited using the old
-  head's inapplicable proof. The existing checker script stays unchanged; the
-  workflow captures the classified head and verifies the live head after the
-  audit, failing closed on any mismatch.
+  head's inapplicable proof. Follow-up review found the guard must also cover an
+  A → B → A head change (compare the audited report SHA) and metadata-only
+  changes to the declared visual impact (compare the PR `head`, `base`, `body`
+  classification inputs). The existing checker script stays unchanged; the
+  workflow captures and compares all of those values after the audit, failing
+  closed on any mismatch.
 
 ## Phase 0 — Research
 
@@ -117,19 +121,27 @@ Resulting keys for examples:
 
 PR #2175 review confirmed that an owner approval comment run can classify
 applicability for an older head and then follow a newer head during the
-auditor's wait. The fix stays in the workflow and leaves the trusted checker
-script unchanged:
+auditor's wait. Follow-up review found two narrower reuse paths: an A → B → A
+head change (where the final live head matches but the audit evaluated B) and a
+PR body edit changing `visual_impact.required` while the head stays the same.
+The fix stays in the workflow and leaves the trusted checker script unchanged:
 
-1. the applicability step reads `.head.sha` from the fetched `pr.json` and writes
-   it as the `classified_head` step output before running
+1. the applicability step reads `.head.sha` and a canonical SHA-256 fingerprint
+   of `{head, base, body}` from the fetched `pr.json` and writes them as the
+   `classified_head` and `classified_metadata` step outputs before running
    `compute-applicability.sh`;
-2. the audit step receives that output as `CLASSIFIED_HEAD`;
-3. after the auditor returns, the audit step reads the live pull request head
-   and exits non-zero when `CLASSIFIED_HEAD` is empty or differs from the live
-   head, publishing a NOT VERIFIED summary instead of the stale audit summary.
+2. the audit step receives those outputs as `CLASSIFIED_HEAD` and
+   `CLASSIFIED_METADATA` and asks the auditor to write its machine-readable
+   report with `--json "$REPORT_FILE"`;
+3. after the auditor returns, the audit step reads the live pull request again,
+   extracts `audited_head` from the report's `pr.head_sha`, computes the live
+   metadata fingerprint, and exits non-zero when any snapshot is empty or
+   differs from `CLASSIFIED_HEAD`/`CLASSIFIED_METADATA`, publishing a NOT
+   VERIFIED summary instead of the stale audit summary.
 
-This closes the false-pass path: a run that audits a new head with stale
-applicability cannot complete successfully.
+This closes the false-pass paths: a run that audits a new head, returns to the
+classified head, or observes changed classification inputs cannot complete
+successfully.
 
 ### Regression tests
 
@@ -141,9 +153,12 @@ both workflows that:
    pinned with no extra key or suffix;
 2. normalize the complete folded job `if` condition and compare it exactly, so
    `&&` and `||` cannot be recombined while still containing each predicate;
-3. assert Verification Integrity records `classified_head` before classifying,
-   passes it to the audit step, reads the live head after the audit, and exits
-   non-zero before publishing the summary on a mismatch.
+3. assert Verification Integrity records `classified_head` and
+   `classified_metadata` before classifying, passes them to the audit step,
+   writes the report JSON, reads the live head and audited report SHA after the
+   auditor returns, and exits non-zero before publishing the summary on a
+   mismatch; the test also asserts the guard follows the captured auditor exit
+   status.
 
 No application code, TypeScript source or production dependency changes are
 needed.
@@ -215,9 +230,11 @@ workflow and its regression test; the checker script remains unchanged.
   only the group key changes.
 - **Comment gating is accidentally broadened**: the tests compare the complete
   normalized folded condition, including operator grouping.
-- **A head change reuses stale applicability**: the workflow records the
-  classified head SHA and fails closed after the audit if the live head differs;
-  the regression test pins the guard before summary publication.
+- **A head or metadata change reuses stale applicability**: the workflow records
+  the classified head and classification-input fingerprint and fails closed after
+  the audit if the audited report SHA, final live head or live inputs differ;
+  the regression test pins both the guard placement after the auditor return and
+  summary publication after the guard.
 - **Trusted workflow timing**: `pull_request_target` and `issue_comment` run
   from `main`, so the new grouping protects runs only after this follow-up
   merges. This is documented in the PR handoff; the current PR cannot change its

@@ -22,19 +22,25 @@ owner-only `/approve-` comment gate are unchanged.
 
 **Review repair:** PR #2175 review found that an owner approval comment run
 could classify applicability for an old head and then follow a newer head during
-the auditor's wait. Verification Integrity now records the classified head SHA
-from `pr.json` before running the trusted classifier, passes it to the audit
-step, and fails closed with a NOT VERIFIED summary when the live head differs
-after the audit or the classified head is missing. The trusted checker script
-is unchanged. The workflow tests now compare the complete active concurrency
-entries and the complete normalized folded owner-only job condition, and pin
-the classified-head guard before summary publication.
+the auditor's wait. Follow-up review also found that an A → B → A head change or
+a PR body edit changing the visual-impact declaration could reuse stale
+classification while the head matched. Verification Integrity now records the
+classified head SHA and a SHA-256 fingerprint of `{head, base, body}` from
+`pr.json` before running the trusted classifier, passes them to the audit step,
+requests the auditor's `--json` report, and fails closed with a NOT VERIFIED
+summary unless the audited report head, final live head and live metadata
+fingerprint all match the classified snapshot. The trusted checker script is
+unchanged. The workflow tests compare the complete active concurrency entries
+and complete normalized folded owner-only job condition, and pin the
+classified/audited/metadata guard after the auditor returns and before summary
+publication.
 
 **Tests:** post-review focused Vitest 2 files / 27 tests pass
-(`checker-suite-workflows` 19, `verification-applicability` 8).
-`./freebuff-verify.sh --pre-submit` passes (Spec Kit gate, whitespace and 435
-Python checker tests). Clean production build from the unchanged application
-tree: `.next` + `public` = 424.44 MiB, below 495 MiB.
+(`checker-suite-workflows` 19, `verification-applicability` 8), including the
+second repair's audited-head, metadata-fingerprint and guard-ordering
+assertions. `./freebuff-verify.sh --pre-submit` passes (Spec Kit gate,
+whitespace and 435 Python checker tests). Clean production build from the
+unchanged application tree: `.next` + `public` = 424.44 MiB, below 495 MiB.
 
 **Spec Kit feature:** `specs/302-checker-concurrency-isolation/`
 

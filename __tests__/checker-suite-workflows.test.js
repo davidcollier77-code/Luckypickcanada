@@ -295,25 +295,43 @@ describe('checker workflow concurrency', () => {
     expect(applicabilityStep).toContain(
       "printf 'classified_head=%s\\n' \"$classified_head\" >> \"$GITHUB_OUTPUT\"",
     );
+    expect(applicabilityStep).toContain(
+      'classified_metadata="$(jq -S -c \'{head: .head.sha, base: .base.sha, body: (.body // "")}\' "$RUNNER_TEMP/pr.json" | sha256sum | awk \'{print $1}\')"',
+    );
+    expect(applicabilityStep).toContain(
+      "printf 'classified_metadata=%s\\n' \"$classified_metadata\" >> \"$GITHUB_OUTPUT\"",
+    );
     expect(applicabilityStep.indexOf('classified_head=')).toBeLessThan(
+      applicabilityStep.indexOf('compute-applicability.sh'),
+    );
+    expect(applicabilityStep.indexOf('classified_metadata=')).toBeLessThan(
       applicabilityStep.indexOf('compute-applicability.sh'),
     );
     expect(integrityWorkflow).toContain(
       'CLASSIFIED_HEAD: ${{ steps.applicability.outputs.classified_head }}',
     );
+    expect(integrityWorkflow).toContain(
+      'CLASSIFIED_METADATA: ${{ steps.applicability.outputs.classified_metadata }}',
+    );
+    expect(integrityWorkflow).toContain(
+      'REPORT_FILE: ${{ runner.temp }}/verification-integrity.json',
+    );
 
     const auditStep = integrityWorkflow.split(
       '      - name: Audit current-head verification evidence\n',
     )[1];
-    const headCheckStart = auditStep.indexOf(
-      'live_head="$(gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" --jq .head.sha)"',
-    );
+    expect(auditStep).toContain('--json "$REPORT_FILE"');
+    const auditStatus = auditStep.indexOf('status=$?');
+    const headCheckStart = auditStep.indexOf('live_head="$(jq -r \'.head.sha // empty\' "$RUNNER_TEMP/live-pr.json")"');
     const summaryPublish = auditStep.indexOf('if [[ -f "$SUMMARY_FILE" ]]');
-    expect(headCheckStart).toBeGreaterThan(-1);
+    expect(auditStatus).toBeGreaterThan(-1);
+    expect(headCheckStart).toBeGreaterThan(auditStatus);
     expect(summaryPublish).toBeGreaterThan(headCheckStart);
     const headCheck = auditStep.slice(headCheckStart, summaryPublish);
+    expect(headCheck).toContain('audited_head="$(jq -r \'.pr.head_sha // empty\' "$REPORT_FILE"');
+    expect(headCheck).toContain('live_metadata="$(jq -S -c');
     expect(headCheck).toContain(
-      'if [[ -z "$CLASSIFIED_HEAD" || "$live_head" != "$CLASSIFIED_HEAD" ]]; then',
+      'if [[ -z "$CLASSIFIED_HEAD" || -z "$CLASSIFIED_METADATA" || "$audited_head" != "$CLASSIFIED_HEAD" || "$live_head" != "$CLASSIFIED_HEAD" || "$live_metadata" != "$CLASSIFIED_METADATA" ]]; then',
     );
     expect(headCheck).toContain('exit 1');
   });
