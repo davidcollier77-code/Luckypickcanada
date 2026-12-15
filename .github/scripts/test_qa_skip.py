@@ -219,5 +219,137 @@ class DependabotVerificationTests(unittest.TestCase):
                 )
 
 
+def updater_pr(
+    branch="auto/docs-refresh",
+    login="github-actions[bot]",
+    actor_type="Bot",
+    head_repo="owner/repo",
+    base_repo="owner/repo",
+):
+    return {
+        "number": 42,
+        "user": {"login": login, "type": actor_type},
+        "head": {"sha": HEAD, "ref": branch, "repo": {"full_name": head_repo}},
+        "base": {"sha": "b" * 40, "repo": {"full_name": base_repo}},
+    }
+
+
+class ScheduledDocumentationUpdaterVerificationTests(unittest.TestCase):
+    def verify(self, pr, changed):
+        pr.setdefault("changed_files", len(changed))
+        return qa_skip.scheduled_documentation_updater(pr, changed)
+
+    def test_docs_refresh_branch_accepts_only_docs_paths(self):
+        changed = files(".docs/manifest.json", ".docs/polishing/reference.md")
+        verified, reason = self.verify(updater_pr(), changed)
+        self.assertTrue(verified, reason)
+        self.assertIn("documentation refresh", reason)
+
+    def test_nested_docs_refresh_branch_is_in_the_established_scope(self):
+        changed = files(".docs/manifest.json")
+        verified, reason = self.verify(
+            updater_pr(branch="auto/docs-refresh/retry-1"), changed
+        )
+        self.assertTrue(verified, reason)
+
+    def test_spec_kit_updater_accepts_only_the_existing_manifest_allowlist(self):
+        changed = files(
+            ".specify/init-options.json",
+            ".specify/integration.json",
+            ".specify/integrations/neon.manifest.json",
+        )
+        verified, reason = self.verify(
+            updater_pr(branch="update/spec-kit"), changed
+        )
+        self.assertTrue(verified, reason)
+        self.assertIn("Spec Kit update", reason)
+
+    def test_every_untrusted_or_incomplete_updater_input_fails_closed(self):
+        cases = {
+            "human author": (
+                updater_pr(login="davidcollier77-code", actor_type="User"),
+                files(".docs/manifest.json"),
+            ),
+            "wrong actor type": (
+                updater_pr(actor_type="User"),
+                files(".docs/manifest.json"),
+            ),
+            "unknown branch": (
+                updater_pr(branch="feature/docs-refresh"),
+                files(".docs/manifest.json"),
+            ),
+            "wrong branch prefix": (
+                updater_pr(branch="auto/docs-refresh-other"),
+                files(".docs/manifest.json"),
+            ),
+            "forked head repository": (
+                updater_pr(head_repo="contributor/repo"),
+                files(".docs/manifest.json"),
+            ),
+            "empty diff": (updater_pr(), []),
+            "mismatched changed-file count": (
+                {**updater_pr(), "changed_files": 2},
+                files(".docs/manifest.json"),
+            ),
+            "mixed documentation and application paths": (
+                updater_pr(),
+                files(".docs/manifest.json", "app/page.tsx"),
+            ),
+            "docs updater with spec path": (
+                updater_pr(),
+                files(".specify/integration.json"),
+            ),
+            "Spec Kit updater with unlisted path": (
+                updater_pr(branch="update/spec-kit"),
+                files(".specify/feature.json"),
+            ),
+            "nested Spec Kit manifest path": (
+                updater_pr(branch="update/spec-kit"),
+                files(".specify/integrations/nested/neon.manifest.json"),
+            ),
+            "unsafe traversal path": (
+                updater_pr(),
+                files(".docs/../app/page.tsx"),
+            ),
+            "missing branch": (
+                {**updater_pr(), "head": {"sha": HEAD, "repo": {"full_name": "owner/repo"}}},
+                files(".docs/manifest.json"),
+            ),
+            "missing base commit": (
+                {**updater_pr(), "base": {"repo": {"full_name": "owner/repo"}}},
+                files(".docs/manifest.json"),
+            ),
+        }
+        for name, (pr, changed) in cases.items():
+            with self.subTest(case=name):
+                self.assertFalse(self.verify(pr, changed)[0], name)
+
+    def test_rename_or_copy_source_must_also_be_inside_updater_scope(self):
+        cases = [
+            {
+                "filename": ".docs/manifest.json",
+                "previous_filename": "app/secret.tsx",
+                "status": "renamed",
+            },
+            {
+                "filename": ".docs/manifest.json",
+                "previous_filename": "app/secret.tsx",
+                "status": "copied",
+            },
+        ]
+        for entry in cases:
+            with self.subTest(entry=entry):
+                pr = updater_pr()
+                pr["changed_files"] = 1
+                self.assertFalse(
+                    qa_skip.scheduled_documentation_updater(pr, [entry])[0]
+                )
+
+    def test_duplicate_file_records_are_rejected(self):
+        changed = files(".docs/manifest.json", ".docs/manifest.json")
+        verified, _reason = self.verify(updater_pr(), changed)
+        self.assertFalse(verified)
+
+
 if __name__ == "__main__":
     unittest.main()

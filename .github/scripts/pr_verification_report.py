@@ -1639,11 +1639,24 @@ def governance_category(evidence):
         evidence.get("commits"),
         evidence.get("files"),
     )
+    scheduled_updater, scheduled_updater_reason = (
+        qa_skip.scheduled_documentation_updater(
+            evidence.get("pull_request") or {},
+            evidence.get("files"),
+        )
+        if not maintenance
+        else (False, "the verified Dependabot exemption already applies")
+    )
     governance_skip = None
+    governance_skip_summary = ""
     if missing and maintenance:
         governance_skip = qa_skip.record(
             qa_skip.VERIFIED_DEPENDABOT_MAINTENANCE,
             "Spec Kit and Library reporting cannot apply to a Dependabot maintenance update",
+        )
+        governance_skip_summary = (
+            "Verified Dependabot maintenance update: Spec Kit and Library reporting "
+            "is %s." % qa_skip.LABEL
         )
         details.append(
             "Governance and Spec Kit reporting: **%s** (%s)."
@@ -1655,6 +1668,21 @@ def governance_category(evidence):
             for entry in attention
             if not entry.startswith("Complete the required PR description reporting:")
         ]
+    elif missing and scheduled_updater:
+        governance_skip = qa_skip.record(
+            qa_skip.VERIFIED_SCHEDULED_DOCUMENTATION_UPDATER,
+            "feature Spec Kit artifacts and submitter-only reporting do not apply to a verified scheduled updater",
+        )
+        governance_skip_summary = (
+            "Verified scheduled documentation updater: Spec Kit and Library reporting "
+            "is %s." % qa_skip.LABEL
+        )
+        details.append(
+            "Governance and Spec Kit reporting: **%s** (%s)."
+            % (qa_skip.LABEL, scheduled_updater_reason)
+        )
+        missing = []
+        attention = []
 
     if missing:
         status = FAILED
@@ -1664,10 +1692,7 @@ def governance_category(evidence):
         summary = "Governance reporting is present, but declared artifacts are not evidenced in this diff."
     elif governance_skip:
         status = PASSED
-        summary = (
-            "Verified Dependabot maintenance update: Spec Kit and Library reporting is "
-            "SKIPPED — NOT APPLICABLE."
-        )
+        summary = governance_skip_summary
     else:
         status = PASSED
         summary = (
