@@ -301,10 +301,19 @@ describe('checker workflow concurrency', () => {
     expect(applicabilityStep).toContain(
       "printf 'classified_metadata=%s\\n' \"$classified_metadata\" >> \"$GITHUB_OUTPUT\"",
     );
+    expect(applicabilityStep).toContain(
+      `classified_files="$(jq -S -c 'map(.filename // .path // "") | map(select(. != "")) | sort' "$RUNNER_TEMP/files.json" | sha256sum | awk '{print $1}')"`,
+    );
+    expect(applicabilityStep).toContain(
+      "printf 'classified_files=%s\\n' \"$classified_files\" >> \"$GITHUB_OUTPUT\"",
+    );
     expect(applicabilityStep.indexOf('classified_head=')).toBeLessThan(
       applicabilityStep.indexOf('compute-applicability.sh'),
     );
     expect(applicabilityStep.indexOf('classified_metadata=')).toBeLessThan(
+      applicabilityStep.indexOf('compute-applicability.sh'),
+    );
+    expect(applicabilityStep.indexOf('classified_files=')).toBeLessThan(
       applicabilityStep.indexOf('compute-applicability.sh'),
     );
     expect(integrityWorkflow).toContain(
@@ -312,6 +321,9 @@ describe('checker workflow concurrency', () => {
     );
     expect(integrityWorkflow).toContain(
       'CLASSIFIED_METADATA: ${{ steps.applicability.outputs.classified_metadata }}',
+    );
+    expect(integrityWorkflow).toContain(
+      'CLASSIFIED_FILES: ${{ steps.applicability.outputs.classified_files }}',
     );
     expect(integrityWorkflow).toContain(
       'REPORT_FILE: ${{ runner.temp }}/verification-integrity.json',
@@ -331,7 +343,11 @@ describe('checker workflow concurrency', () => {
     expect(headCheck).toContain('audited_head="$(jq -r \'.pr.head_sha // empty\' "$REPORT_FILE"');
     expect(headCheck).toContain('live_metadata="$(jq -S -c');
     expect(headCheck).toContain(
-      'if [[ -z "$CLASSIFIED_HEAD" || -z "$CLASSIFIED_METADATA" || "$audited_head" != "$CLASSIFIED_HEAD" || "$live_head" != "$CLASSIFIED_HEAD" || "$live_metadata" != "$CLASSIFIED_METADATA" ]]; then',
+      "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100",
+    );
+    expect(headCheck).toContain('live_files="$(jq -S -c');
+    expect(headCheck).toContain(
+      'if [[ -z "$CLASSIFIED_HEAD" || -z "$CLASSIFIED_METADATA" || -z "$CLASSIFIED_FILES" || "$audited_head" != "$CLASSIFIED_HEAD" || "$live_head" != "$CLASSIFIED_HEAD" || "$live_metadata" != "$CLASSIFIED_METADATA" || "$live_files" != "$CLASSIFIED_FILES" ]]; then',
     );
     expect(headCheck).toContain('exit 1');
   });

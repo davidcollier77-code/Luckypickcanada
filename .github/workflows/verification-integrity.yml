@@ -86,6 +86,15 @@ jobs:
             exit 1
           fi
           printf 'classified_metadata=%s\n' "$classified_metadata" >> "$GITHUB_OUTPUT"
+          # Applicability also depends on the changed-file list. Fingerprint the
+          # canonical filenames so a files fetch from a different head cannot
+          # be paired with pr.json from the classified head.
+          classified_files="$(jq -S -c 'map(.filename // .path // "") | map(select(. != "")) | sort' "$RUNNER_TEMP/files.json" | sha256sum | awk '{print $1}')"
+          if [[ -z "$classified_files" ]]; then
+            echo "::error::The pull request file list could not be fingerprinted."
+            exit 1
+          fi
+          printf 'classified_files=%s\n' "$classified_files" >> "$GITHUB_OUTPUT"
           bash .github/scripts/compute-applicability.sh \
             "$RUNNER_TEMP/pr.json" "$RUNNER_TEMP/files.json" >> "$GITHUB_OUTPUT"
 
@@ -96,6 +105,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
           CLASSIFIED_HEAD: ${{ steps.applicability.outputs.classified_head }}
           CLASSIFIED_METADATA: ${{ steps.applicability.outputs.classified_metadata }}
+          CLASSIFIED_FILES: ${{ steps.applicability.outputs.classified_files }}
           REPORT_FILE: ${{ runner.temp }}/verification-integrity.json
           SUMMARY_FILE: ${{ runner.temp }}/verification-integrity.md
         shell: bash
@@ -121,11 +131,15 @@ jobs:
           gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > "$RUNNER_TEMP/live-pr.json"
           live_head="$(jq -r '.head.sha // empty' "$RUNNER_TEMP/live-pr.json")"
           live_metadata="$(jq -S -c '{head: .head.sha, base: .base.sha, body: (.body // "")}' "$RUNNER_TEMP/live-pr.json" | sha256sum | awk '{print $1}')"
+          gh api --paginate --slurp \
+            "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
+            | jq 'add // []' > "$RUNNER_TEMP/live-files.json"
+          live_files="$(jq -S -c 'map(.filename // .path // "") | map(select(. != "")) | sort' "$RUNNER_TEMP/live-files.json" | sha256sum | awk '{print $1}')"
           audited_head=""
           if [[ -s "$REPORT_FILE" ]]; then
             audited_head="$(jq -r '.pr.head_sha // empty' "$REPORT_FILE" 2>/dev/null || true)"
           fi
-          if [[ -z "$CLASSIFIED_HEAD" || -z "$CLASSIFIED_METADATA" || "$audited_head" != "$CLASSIFIED_HEAD" || "$live_head" != "$CLASSIFIED_HEAD" || "$live_metadata" != "$CLASSIFIED_METADATA" ]]; then
+          if [[ -z "$CLASSIFIED_HEAD" || -z "$CLASSIFIED_METADATA" || -z "$CLASSIFIED_FILES" || "$audited_head" != "$CLASSIFIED_HEAD" || "$live_head" != "$CLASSIFIED_HEAD" || "$live_metadata" != "$CLASSIFIED_METADATA" || "$live_files" != "$CLASSIFIED_FILES" ]]; then
             {
               echo "## Verification status: NOT VERIFIED"
               echo ""
@@ -135,10 +149,10 @@ jobs:
               echo ""
               echo "Blocking reasons:"
               echo ""
-              echo "- the audited head, live head or pull request applicability inputs differ from the snapshot classified for this run; this audit cannot count as verification for the current pull request"
+              echo "- the audited head, live head, pull request applicability inputs or changed-file list differ from the snapshot classified for this run; this audit cannot count as verification for the current pull request"
               echo ""
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::The audit result, live head or classification inputs do not match the classified snapshot; applicability must be recomputed by a fresh run."
+            echo "::error::The audit result, live head, classification inputs or changed-file list do not match the classified snapshot; applicability must be recomputed by a fresh run."
             exit 1
           fi
 

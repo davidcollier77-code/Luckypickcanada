@@ -38,10 +38,13 @@ A push that adds build- or visual-affecting files during an owner approval run
 could therefore be audited with the earlier head's inapplicable proof. A
 follow-up review found two narrower reuse paths: the audit can follow A → B
 while the live head later returns to A, and a pull request body edit can change
-the declared visual-impact requirement without changing the head. The workflow
-now records the classified head SHA and a fingerprint of the classification
-inputs (`head`, `base`, `body`), compares them with the auditor's report SHA
-and the final live pull request snapshot, and fails closed on any mismatch.
+the declared visual-impact requirement without changing the head. A third review
+found the changed-file list used by the classifier was not yet bound. The
+workflow now records the classified head SHA, a fingerprint of the
+classification inputs (`head`, `base`, `body`) and a fingerprint of the
+canonical changed-file list, compares them with the auditor's report SHA, the
+final live pull request snapshot and the live changed-file list, and fails
+closed on any mismatch.
 
 ## Scope boundaries
 
@@ -55,9 +58,10 @@ In scope:
   new pull request event still cancels an older superseded run.
 - Keep the owner-only `/approve-` gate on comment jobs and every existing
   trigger, permission, checker and threshold unchanged.
-- Bind Verification Integrity's trusted applicability to the exact head SHA and
-  classification inputs it classified, and fail closed if the audited head,
-  final live head or classification inputs differ.
+- Bind Verification Integrity's trusted applicability to the exact head SHA,
+  classification inputs and changed-file list it classified, and fail closed
+  if the audited head, final live head, classification inputs or changed-file
+  list differ.
 - Add focused regression assertions and complete the follow-up on a branch and
   PR that do not touch PR #2174.
 
@@ -171,6 +175,9 @@ Check live PR state separately.
   changes while an owner approval audit waits: the classification-input
   fingerprint differs and the job fails closed so a fresh run recomputes
   applicability.
+- A push sequence changes the changed-file list between the initial `pr.json`
+  and `files.json` fetches, or during the audit: the canonical file-list
+  fingerprint differs at the post-audit comparison and the job fails closed.
 - The workflow fix is committed on a branch but not yet on `main`: trusted
   `pull_request_target` and `issue_comment` runs for a pull request use the
   default-branch workflow, so the new grouping takes effect only after merge.
@@ -194,17 +201,18 @@ Check live PR state separately.
   timeouts or checker invocations.
 - **FR-005**: Regression tests MUST assert the complete active concurrency
   settings for both workflows, the complete owner-only `/approve-` job
-  condition, and the classified-head, audited-head and classification-input
-  binding with its placement after the auditor returns.
+  condition, and the classified-head, audited-head, classification-input and
+  changed-file-list binding with its placement after the auditor returns.
 - **FR-006**: The follow-up MUST be delivered on a branch and PR separate from
   PR #2174; PR #2174 MUST remain open and unmerged.
 - **FR-007**: No application runtime, visualization, build, dependency or
   deployment behaviour may change.
-- **FR-008**: Verification Integrity MUST record the pull request head SHA and
-  classification inputs (`head`, `base`, `body`) used for applicability
-  classification and MUST fail closed when the auditor's report head, the final
-  live head or the classification inputs differ from that snapshot, without
-  reporting the stale result as current-head verification.
+- **FR-008**: Verification Integrity MUST record the pull request head SHA,
+  classification inputs (`head`, `base`, `body`) and canonical changed-file
+  list used for applicability classification and MUST fail closed when the
+  auditor's report head, the final live head, the classification inputs or the
+  live changed-file list differ from that snapshot, without reporting the
+  stale result as current-head verification.
 
 ### Key Entities *(include if data involved)*
 
@@ -232,9 +240,9 @@ No persisted data is involved. The relevant technical values are:
   change.
 - **SC-005**: PR #2174 remains open, non-draft, unmerged and on its own branch,
   while this task lives on a separate branch.
-- **SC-006**: A Verification Integrity run whose audited head, final live head
-  or classification inputs differ from its classified snapshot exits non-zero
-  and never counts as current-head verification.
+- **SC-006**: A Verification Integrity run whose audited head, final live head,
+  classification inputs or changed-file list differ from its classified
+  snapshot exits non-zero and never counts as current-head verification.
 
 ## Assumptions
 

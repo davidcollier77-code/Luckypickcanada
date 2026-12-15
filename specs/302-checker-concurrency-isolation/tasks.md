@@ -91,6 +91,17 @@ guard ordering in the workflow test.
 - [x] T025 Run the focused workflow tests and `./freebuff-verify.sh --pre-submit` after the second repair.
 - [x] T026 Update the PR #2175 body with the final repaired scope, head and verification results, and push the repair.
 
+## Phase 8: Third review repair (owner-directed)
+
+**Goal**: Bind the changed-file list used by applicability to the classified
+snapshot and fail closed when either the initial or final file list differs.
+
+- [x] T027 In `.github/workflows/verification-integrity.yml`, fingerprint the canonical sorted changed-file paths from `files.json` as `classified_files`, pass it to the audit step, re-fetch the live file list after the audit, and fail closed unless the live file-list fingerprint matches the classified snapshot.
+- [x] T028 Tighten `__tests__/checker-suite-workflows.test.js` to assert the file-list fingerprint capture/output/env, live file-list refetch, and the exact guard condition.
+- [x] T029 Record the third repair in Spec 302 artifacts and the Memory Bank.
+- [x] T030 Run the focused workflow tests and `./freebuff-verify.sh --pre-submit` after the third repair.
+- [x] T031 Commit and push the third repair, then update the PR #2175 body with the final repaired scope, head and verification results.
+
 ## Verification results (2026-12-15)
 
 - Baseline pre-review focused Vitest: 2 files / 26 tests pass at the original
@@ -110,6 +121,11 @@ guard ordering in the workflow test.
   report head, final live head, guard placement after the auditor returns and
   summary publication after the guard. The trusted checker script remains
   unchanged.
+- Third review repair: focused Vitest 2 files / 27 tests pass and
+  `./freebuff-verify.sh --pre-submit` passes. The workflow now also fingerprints
+  the canonical changed-file list before classification, re-fetches and
+  fingerprints it after the audit, and fails closed unless it matches the
+  classified snapshot. The trusted checker script remains unchanged.
 - Clean production build (`pnpm run build` after removing `.next`): PASS;
   combined `.next` + `public` = 445,059,072 bytes (424.44 MiB), strictly below
   the 495 MiB limit.
