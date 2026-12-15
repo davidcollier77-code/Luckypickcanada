@@ -77,7 +77,7 @@ specs/303-docs-updater-governance-skip/
 1. Add a dedicated authority to `qa_skip.py`; do not reuse or weaken the Dependabot authority.
 2. Validate the PR actor as `github-actions[bot]` with bot type, same-repository head/base with distinct SHAs, exact established branch scope, a non-empty complete changed-file list, unique safe paths and the branch-specific allowlist. For rename/copy records, validate both the new path and `previous_filename`.
 3. In Governance, when declarations are missing, first retain the existing Dependabot behavior; otherwise apply the new updater skip only when the shared verifier proves the precise maintenance scope.
-4. Preserve the normal failure and warning logic for every other PR and preserve all other report categories.
+4. When the verified updater skip applies, clear non-applicable artifact/reporting attention entries so they cannot turn the authorized skip into a warning; preserve the normal failure and warning logic for every other PR and all other report categories.
 5. Add unit regressions for each accepted updater scope and each fail-closed boundary, then report-level tests proving the Governance skip appears only for verified scheduled updater evidence.
 
 ## Phase 2 — Implementation
