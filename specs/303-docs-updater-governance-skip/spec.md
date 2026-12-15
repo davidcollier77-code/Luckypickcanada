@@ -33,6 +33,7 @@ As the repository owner, I need human-authored PRs, unexpected branches, forks, 
 - An updater branch with an empty changed-file list must not qualify.
 - A reported `changed_files` count that differs from the complete GitHub file list must not qualify.
 - Duplicate, malformed, absolute, traversal or backslash paths must not qualify.
+- A rename/copy record must include its previous filename, and both the new and previous paths must satisfy the same branch allowlist.
 - A documentation-refresh branch that includes an application or workflow file must not qualify.
 - A Spec Kit updater branch that includes a nested or otherwise unapproved `.specify/` path must not qualify.
 - The existing Dependabot maintenance exemption must retain its own verification and behavior.
@@ -44,20 +45,21 @@ As the repository owner, I need human-authored PRs, unexpected branches, forks, 
 
 - **FR-001**: The report MUST recognise only GitHub's reported `github-actions[bot]` author with bot actor type for a scheduled documentation-updater exemption.
 - **FR-002**: The PR head MUST belong to the same repository as the base repository and its reported branch MUST match one of the two established updater branch scopes: `auto/docs-refresh` or `update/spec-kit`, including the existing nested-branch form.
-- **FR-003**: The GitHub changed-file list MUST be non-empty, well-formed, unique, and complete according to the PR's `changed_files` count.
-- **FR-004**: `auto/docs-refresh` MUST allow only safe repository paths under `.docs/**`.
-- **FR-005**: `update/spec-kit` MUST allow only `.specify/init-options.json`, `.specify/integration.json`, or one-level `.specify/integrations/*.manifest.json` paths, matching the existing Spec Kit Gate.
-- **FR-006**: The Governance category MUST use a distinct, explicit authorized-skip authority for a verified scheduled documentation updater only when ordinary governance declarations are missing.
-- **FR-007**: A trusted skip MUST be rendered as `SKIPPED — NOT APPLICABLE`, never as a claim that feature artifacts or human reporting were completed.
-- **FR-008**: Protected-file, scope, verification-integrity, QA Checker, dependency-health and other applicable checks MUST remain active and unchanged.
-- **FR-009**: The Dependabot maintenance exemption MUST remain unchanged.
-- **FR-010**: All unverified, incomplete, malformed, human-authored, forked, mixed-scope or unexpected updater inputs MUST fail closed and continue normal Governance validation.
+- **FR-003**: The GitHub changed-file list MUST be non-empty, well-formed, unique, and complete according to the PR's `changed_files` count; head and base commit SHAs MUST both be present and distinct.
+- **FR-004**: Rename/copy records MUST include a safe `previous_filename`, and both previous and current paths MUST satisfy the same updater allowlist.
+- **FR-005**: `auto/docs-refresh` MUST allow only safe repository paths under `.docs/**`.
+- **FR-006**: `update/spec-kit` MUST allow only `.specify/init-options.json`, `.specify/integration.json`, or one-level `.specify/integrations/*.manifest.json` paths, matching the existing Spec Kit Gate.
+- **FR-007**: The Governance category MUST use a distinct, explicit authorized-skip authority for a verified scheduled documentation updater only when ordinary governance declarations are missing.
+- **FR-008**: A trusted skip MUST be rendered as `SKIPPED — NOT APPLICABLE`, never as a claim that feature artifacts or human reporting were completed.
+- **FR-009**: Protected-file, scope, verification-integrity, QA Checker, dependency-health and other applicable checks MUST remain active and unchanged.
+- **FR-010**: The Dependabot maintenance exemption MUST remain unchanged.
+- **FR-011**: All unverified, incomplete, malformed, human-authored, forked, mixed-scope or unexpected updater inputs MUST fail closed and continue normal Governance validation.
 
 ## Success Criteria
 
 - **SC-001**: A verified `auto/docs-refresh` PR with only `.docs/**` paths passes Governance with an explicit not-applicable skip.
 - **SC-002**: A verified `update/spec-kit` PR with only the established manifest allowlist passes Governance with an explicit not-applicable skip.
-- **SC-003**: Negative regression cases for human authors, wrong bot type, wrong branch, forked head, empty or mismatched file evidence, malformed paths and mixed scope reject the skip.
+- **SC-003**: Negative regression cases for human authors, wrong bot type, wrong branch, forked head, empty or mismatched file evidence, malformed/duplicate paths, out-of-scope rename/copy sources and mixed scope reject the skip.
 - **SC-004**: Existing Governance, Dependabot, protected-file and report-category tests remain valid.
 - **SC-005**: The existing six-category report keeps its category names, order and status vocabulary.
 - **SC-006**: No application code, deployment, dependency, visual, permission or updater-schedule changes are introduced.
