@@ -236,7 +236,7 @@ def updater_pr(
 
 class ScheduledDocumentationUpdaterVerificationTests(unittest.TestCase):
     def verify(self, pr, changed):
-        pr["changed_files"] = len(changed)
+        pr.setdefault("changed_files", len(changed))
         return qa_skip.scheduled_documentation_updater(pr, changed)
 
     def test_docs_refresh_branch_accepts_only_docs_paths(self):
