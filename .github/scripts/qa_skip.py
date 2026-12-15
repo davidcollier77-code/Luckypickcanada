@@ -170,16 +170,19 @@ def _safe_repo_path(path):
         or not path
         or path.startswith("/")
         or "\\" in path
-        or "\\x00" in path
+        or "\x00" in path
     ):
         return False
     return not any(part in {"", ".", ".."} for part in path.split("/"))
 
 
+def _is_docs_refresh_path(path):
+    return path.startswith(".docs/")
+
 def _is_spec_kit_updater_path(path):
     if path in SPEC_KIT_UPDATE_PATHS:
         return True
-    return bool(re.fullmatch(r"\\.specify/integrations/[^/]+\\.manifest\\.json", path))
+    return bool(re.fullmatch(r"\.specify/integrations/[^/]+\.manifest\.json", path))
 
 
 def scheduled_documentation_updater(pr, files):
@@ -217,7 +220,7 @@ def scheduled_documentation_updater(pr, files):
 
     branch_name = head.get("ref")
     if _under_branch_scope(branch_name, DOCS_REFRESH_BRANCH):
-        path_is_allowed = lambda path: path.startswith(".docs/")
+        path_is_allowed = _is_docs_refresh_path
         scope_name = "documentation refresh"
     elif _under_branch_scope(branch_name, SPEC_KIT_UPDATE_BRANCH):
         path_is_allowed = _is_spec_kit_updater_path
