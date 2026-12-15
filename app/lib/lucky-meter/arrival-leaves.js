@@ -117,6 +117,22 @@ export function fitArrivalLeafState(leaf, state, height) {
 }
 
 /**
+ * Fits a leaf's resting origin before sampling its lift. Adjusting only the
+ * sampled state after the fact would pin an out-of-frame leaf to the bottom
+ * until its rise passes the old origin, delaying the start of the lift.
+ *
+ * @param {{ size?: number, y?: number }} leaf
+ * @param {number} height
+ * @returns {object}
+ */
+export function fitArrivalLeaf(leaf, height) {
+  if (!leaf || !Number.isFinite(leaf.y)) return leaf;
+  const maxY = getArrivalLeafMaxYFraction(leaf.size, height);
+  if (leaf.y <= maxY) return leaf;
+  return { ...leaf, y: maxY };
+}
+
+/**
  * The ground mound, back to front. Bands are viewport fractions; sizes are CSS
  * pixels before the viewport scale is applied. Every band sits inside the
  * foreground ground strip below the instrument base.
@@ -193,7 +209,7 @@ export function createArrivalLeaves(
   viewport = { width: 1440, height: 900 },
 ) {
   const width = Number.isFinite(viewport?.width) ? viewport.width : 1440;
-  const height = Number.isFinite(viewport?.height) ? viewport.height : 900;
+  const height = Number.isFinite(viewport?.height) && viewport.height > 0 ? viewport.height : 900;
   const mobile = width < 640;
   const leaves = [];
   const requested = Math.max(1, Math.round(count) || 1);
@@ -210,10 +226,18 @@ export function createArrivalLeaves(
     const x = randomBetween(random, xRange[0], xRange[1]);
     const authoredY = randomBetween(random, yRange[0], yRange[1]);
     // Small enough to read as a real leaf at rest, never as a banner.
-    const size = randomBetween(random, band.size[0], band.size[1]) * sizeScale;
+    const baseSize = randomBetween(random, band.size[0], band.size[1]) * sizeScale;
+    // A large leaf on a very shallow canvas would need a resting y above the
+    // foreground strip to keep its contact shadow inside the frame. Cap its
+    // size just enough to preserve both the strip and the canvas bottom.
+    const maxLeafSize = ((1 - GROUND_FLOOR) * height) / ARRIVAL_LEAF_BOTTOM_EXTENT;
+    const size = Math.min(baseSize, maxLeafSize);
     // Keep the whole front row and its contact shadow inside a short canvas,
     // such as a landscape phone; taller viewports keep the authored y.
-    const maxY = Math.min(GROUND_CEILING, getArrivalLeafMaxYFraction(size, height));
+    const maxY = Math.max(
+      GROUND_FLOOR,
+      Math.min(GROUND_CEILING, getArrivalLeafMaxYFraction(size, height)),
+    );
     const y = authoredY > maxY ? maxY : authoredY;
 
     leaves.push({

@@ -11,13 +11,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * once per call, and never rejects or throws when the asset or context fails.
  */
 
-const howler = vi.hoisted(() => ({
-  instances: [],
-  mode: 'load',
-  constructorThrows: false,
-  playThrows: false,
-  unlock: vi.fn(() => Promise.resolve(true)),
-}));
+const howler = vi.hoisted(() => {
+  const Howler = {
+    volume: vi.fn(),
+    usingWebAudio: false,
+    state: undefined,
+    ctx: null,
+    _autoResume: vi.fn(),
+  };
+  return {
+    instances: [],
+    mode: 'load',
+    constructorThrows: false,
+    playThrows: false,
+    unlock: vi.fn(() => Promise.resolve(true)),
+    Howler,
+  };
+});
 
 vi.mock('../app/lib/audio.js', () => ({
   unlockAudioContext: howler.unlock,
@@ -28,7 +38,7 @@ vi.mock('../app/lib/resource-readiness.js', () => ({
 }));
 
 vi.mock('howler', () => ({
-  Howler: { volume: vi.fn() },
+  Howler: howler.Howler,
   Howl: vi.fn().mockImplementation(function MockHowl(options) {
     if (howler.constructorThrows) throw new Error('Howler failed to construct');
     this.options = options;
@@ -93,7 +103,12 @@ describe('Lucky Meter welcome voice playback', () => {
     howler.mode = 'load';
     howler.constructorThrows = false;
     howler.playThrows = false;
-    howler.unlock.mockClear();
+    howler.Howler.usingWebAudio = false;
+    howler.Howler.state = undefined;
+    howler.Howler.ctx = null;
+    howler.Howler._autoResume = vi.fn();
+    howler.unlock.mockReset();
+    howler.unlock.mockResolvedValue(true);
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
@@ -200,6 +215,61 @@ describe('Lucky Meter welcome voice playback', () => {
       audio.playLuckyMeterWelcomeVoice({ shouldPlay: () => active }),
     ).resolves.toBe(true);
     expect(sound.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits until Howler reports the resumed context running before playing', async () => {
+    const audio = await loadAudio();
+    let releaseResume;
+    const resume = new Promise((resolve) => {
+      releaseResume = resolve;
+    });
+    const context = { state: 'suspended', resume: vi.fn(() => resume) };
+    howler.Howler.usingWebAudio = true;
+    howler.Howler.ctx = context;
+    howler.Howler.state = 'suspended';
+    howler.Howler._autoResume = vi.fn(() => {
+      resume.then(() => {
+        context.state = 'running';
+        howler.Howler.state = 'running';
+      });
+    });
+
+    const pending = audio.playLuckyMeterWelcomeVoice();
+    await vi.waitFor(() => expect(context.resume).toHaveBeenCalled());
+    const sound = howler.instances[0];
+    expect(sound.play).not.toHaveBeenCalled();
+
+    releaseResume();
+    await expect(pending).resolves.toBe(true);
+    expect(sound.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not play if the entry closes while the context is still resuming', async () => {
+    const audio = await loadAudio();
+    let releaseResume;
+    const resume = new Promise((resolve) => {
+      releaseResume = resolve;
+    });
+    const context = { state: 'suspended', resume: vi.fn(() => resume) };
+    howler.Howler.usingWebAudio = true;
+    howler.Howler.ctx = context;
+    howler.Howler.state = 'suspended';
+    howler.Howler._autoResume = vi.fn(() => {
+      resume.then(() => {
+        context.state = 'running';
+        howler.Howler.state = 'running';
+      });
+    });
+
+    let active = true;
+    const pending = audio.playLuckyMeterWelcomeVoice({ shouldPlay: () => active });
+    await vi.waitFor(() => expect(context.resume).toHaveBeenCalled());
+    const sound = howler.instances[0];
+    active = false;
+    releaseResume();
+
+    await expect(pending).resolves.toBe(false);
+    expect(sound.play).not.toHaveBeenCalled();
   });
 
   it('does not load or play when the requesting entry is already inactive', async () => {

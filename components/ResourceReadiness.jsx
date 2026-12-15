@@ -164,8 +164,13 @@ export default function ResourceReadiness() {
         const link = event.target instanceof Element
           ? event.target.closest('a[href="/lucky-meter"]')
           : null;
-        entryPressTargetRef.current = link;
-        entryPressPointerIdRef.current = link ? event.pointerId : null;
+        // The first pointer keeps ownership of the active press. A secondary
+        // touch must not overwrite the pointer whose release or cancellation
+        // will end this entry.
+        if (link && entryPressPointerIdRef.current === null) {
+          entryPressTargetRef.current = link;
+          entryPressPointerIdRef.current = event.pointerId;
+        }
       } else {
         entryPressTargetRef.current = null;
         entryPressPointerIdRef.current = null;

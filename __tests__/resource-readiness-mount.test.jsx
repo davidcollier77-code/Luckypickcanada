@@ -231,6 +231,9 @@ describe('ResourceReadiness mount', () => {
     dispatchPointer(link, 'pointerdown', 7, 0);
     expect(mocks.beginLuckyMeterEntry).toHaveBeenCalledTimes(1);
 
+    // A second pointerdown while the press is active must not steal ownership.
+    dispatchPointer(link, 'pointerdown', 8, 0);
+
     // Another pointer cancelling or releasing must not cancel this press.
     dispatchPointer(document, 'pointercancel', 8);
     dispatchPointer(document.body, 'pointerup', 8);

@@ -4,6 +4,7 @@ import {
   ARRIVAL_TIMELINE,
   ARRIVAL_TIMING,
   createArrivalLeaves,
+  fitArrivalLeaf,
   fitArrivalLeafState,
   getArrivalDurationMs,
   sampleArrivalLeaf,
@@ -178,6 +179,23 @@ describe('arrival leaves composition', () => {
     }
   });
 
+  it('keeps large leaves inside the foreground strip on shallow canvases', () => {
+    const viewport = { width: 1000, height: 120 };
+    for (const random of [() => 0, () => 0.999999, still]) {
+      const leaves = createArrivalLeaves(random, 34, viewport);
+      expect(leaves).toHaveLength(34);
+      for (const item of leaves) {
+        expect(item.size).toBeGreaterThan(0);
+        expect(item.y).toBeGreaterThanOrEqual(GROUND.min);
+        expect(item.y).toBeLessThanOrEqual(GROUND.max);
+        expect(
+          item.y * viewport.height + item.size * ARRIVAL_LEAF_BOTTOM_EXTENT,
+          `${item.id} at ${item.y}`,
+        ).toBeLessThanOrEqual(viewport.height + 1e-6);
+      }
+    }
+  });
+
   it('refits the same resting leaf when the canvas height shrinks', () => {
     const leaves = createArrivalLeaves(() => 0.999999, 34, {
       width: 1440,
@@ -198,6 +216,26 @@ describe('arrival leaves composition', () => {
     expect(fitted.y * 390 + front.size * ARRIVAL_LEAF_BOTTOM_EXTENT).toBeLessThanOrEqual(
       390 + 1e-6,
     );
+  });
+
+  it('fits the resting origin before sampling the lift', () => {
+    const bottomLeaf = { ...leaf, size: 56, y: 0.95 };
+    expect(fitArrivalLeaf(bottomLeaf, 900)).toBe(bottomLeaf);
+
+    const fitted = fitArrivalLeaf(bottomLeaf, 390);
+    expect(fitted).not.toBe(bottomLeaf);
+    expect(fitted.y).toBeCloseTo(
+      1 - (56 * ARRIVAL_LEAF_BOTTOM_EXTENT) / 390,
+      10,
+    );
+    const rest = sampleArrivalLeaf(fitted, 0, { gust: 0, cross: 0 });
+    expect(rest.y).toBe(fitted.y);
+    const lifting = sampleArrivalLeaf(fitted, ARRIVAL_TIMING.restMs + 50, {
+      gust: 0,
+      cross: 0,
+    });
+    expect(lifting.lifted).toBe(true);
+    expect(lifting.y).toBeLessThan(fitted.y);
   });
 
   it('is deterministic for a fixed random source and varies otherwise', () => {

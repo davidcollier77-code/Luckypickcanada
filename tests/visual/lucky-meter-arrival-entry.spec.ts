@@ -144,7 +144,8 @@ async function installArrivalProbe(page: Page) {
       this: HTMLCanvasElement,
       ...args: Parameters<typeof originalGetContext>
     ) {
-      if (String(args[0]).startsWith('webgl')) return null;
+      const contextName = String(args[0]);
+      if (contextName === 'experimental-webgl' || contextName.startsWith('webgl')) return null;
       return originalGetContext.apply(this, args);
     } as typeof HTMLCanvasElement.prototype.getContext;
 

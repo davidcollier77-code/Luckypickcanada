@@ -89,6 +89,7 @@ const WELCOME_VOICE_URL = '/sounds/lucky-meter-welcome-voice.wav';
 const WELCOME_VOICE_VOLUME = 0.9;
 let welcomeVoice = null;
 let welcomeVoiceLoadPromise = null;
+let howlerGlobal = null;
 
 function reset() {
   generation += 1;
@@ -394,8 +395,10 @@ function loadWelcomeVoice() {
 
   const version = generation;
   welcomeVoiceLoadPromise = import('howler')
-    .then(({ Howl }) =>
-      new Promise((resolve, reject) => {
+    .then((module) => {
+      const { Howl } = module;
+      howlerGlobal = module.Howler ?? null;
+      return new Promise((resolve, reject) => {
         if (version !== generation) {
           resolve(null);
           return;
@@ -473,14 +476,55 @@ function loadWelcomeVoice() {
         } catch (error) {
           finish(error instanceof Error ? error : new Error(String(error)));
         }
-      }),
-    )
+      });
+    })
     .catch((error) => {
       welcomeVoiceLoadPromise = null;
       console.warn('Lucky Meter welcome voice unavailable:', error);
       return null;
     });
   return welcomeVoiceLoadPromise;
+}
+
+/**
+ * Confirms Howler can start Web Audio playback synchronously. When Howler's
+ * cached state is not running, `play()` queues itself behind Howler's own
+ * one-time resume listener, which would bypass the caller's entry-ownership
+ * check and start the voice after the overlay has gone. Wait for the context
+ * and Howler's resume state before deciding whether playback is still safe.
+ *
+ * @returns {Promise<boolean>}
+ */
+function waitForHowlerPlaybackReady() {
+  const Howler = howlerGlobal;
+  if (!Howler || Howler.usingWebAudio !== true) return Promise.resolve(true);
+  const context = Howler.ctx;
+  if (!context) return Promise.resolve(false);
+  const isReady = () => Howler.state === 'running' && context.state !== 'interrupted';
+  if (isReady()) return Promise.resolve(true);
+  try {
+    // Synchronises Howler.state and emits its resume event; Howler 2.2.4 owns
+    // the cached state and updates it only through this internal callback.
+    Howler._autoResume?.();
+  } catch {
+    return Promise.resolve(false);
+  }
+  if (typeof context.resume !== 'function') return Promise.resolve(false);
+  let resume;
+  try {
+    resume = context.resume();
+  } catch {
+    return Promise.resolve(false);
+  }
+  return Promise.resolve(resume).then(
+    async () => {
+      // Howler's resume handler was registered first; let its state update run
+      // before reading it.
+      await Promise.resolve();
+      return isReady();
+    },
+    () => false,
+  );
 }
 
 /**
@@ -510,16 +554,29 @@ export function playLuckyMeterWelcomeVoice({ shouldPlay } = {}) {
     }
   };
   if (!canStart()) return Promise.resolve(false);
-  // Resume the shared Howler context inside the committed click before waiting
-  // for the short local asset to decode.
-  void unlockAudioContext();
+  // Resume the shared Howler context synchronously inside the committed click
+  // before waiting for the short local asset to decode.
+  let unlockPromise;
+  try {
+    unlockPromise = Promise.resolve(unlockAudioContext()).catch(() => false);
+  } catch {
+    unlockPromise = Promise.resolve(false);
+  }
   return loadWelcomeVoice()
-    .then((sound) => {
+    .then(async (sound) => {
       if (!sound || version !== generation || welcomeVoice !== sound) return false;
       try {
         if (sound.state?.() !== 'loaded') return false;
         // The entry can close while the local recording is still decoding; do
         // not start the voice over the meter once its overlay is gone.
+        if (!canStart()) return false;
+        const unlocked = await unlockPromise;
+        if (howlerGlobal?.usingWebAudio === true && !unlocked) return false;
+        if (!(await waitForHowlerPlaybackReady())) return false;
+        // The context resume can take time; recheck ownership after every wait
+        // so a closed overlay or newer entry never gets this recording.
+        if (version !== generation || welcomeVoice !== sound) return false;
+        if (sound.state?.() !== 'loaded') return false;
         if (!canStart()) return false;
         sound.stop();
         sound.play();
