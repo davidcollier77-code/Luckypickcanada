@@ -21,8 +21,13 @@ permissions:
   pull-requests: read
   checks: read
 
+# Keep pull_request_target and issue_comment runs in separate groups. Every
+# issue comment starts this workflow even when its job skips, so a shared group
+# let an unrelated comment cancel the current-head integrity audit. The comment
+# ID also isolates each comment run. pull_request_target runs keep one group
+# per pull request so a newer event still cancels a superseded one.
 concurrency:
-  group: verification-integrity-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: verification-integrity-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number }}-${{ github.event.comment.id || 'pr' }}
   cancel-in-progress: true
 
 jobs:

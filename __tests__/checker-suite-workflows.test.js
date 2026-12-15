@@ -232,3 +232,40 @@ describe('preserved automated QA', () => {
     expect(integrityWorkflow).toContain('--wait-seconds');
   });
 });
+
+describe('checker workflow concurrency', () => {
+  const workflows = [
+    ['PR Scope Verification', scopeWorkflow, 'pr-scope'],
+    ['Verification Integrity', integrityWorkflow, 'verification-integrity'],
+  ];
+
+  it.each(workflows)(
+    '%s isolates issue_comment runs from pull_request_target runs',
+    (_name, workflow, prefix) => {
+      const concurrency = workflow
+        .split('\nconcurrency:\n')[1]
+        .split('\n\njobs:\n')[0];
+      expect(concurrency).toContain(
+        `group: ${prefix}-\${{ github.event_name }}-\${{ github.event.pull_request.number || github.event.issue.number }}-\${{ github.event.comment.id || 'pr' }}`,
+      );
+      // pull_request_target runs keep one stable group per pull request, so
+      // newer PR events still cancel superseded runs. Each issue comment adds
+      // its own comment ID, so comment runs cannot cancel a PR or each other.
+      expect(concurrency).toContain('cancel-in-progress: true');
+    },
+  );
+
+  it.each(workflows)(
+    '%s keeps the owner-only /approve- issue-comment gate',
+    (_name, workflow) => {
+      expect(workflow).toContain("github.event_name != 'issue_comment'");
+      expect(workflow).toContain('github.event.issue.pull_request');
+      expect(workflow).toContain(
+        'github.event.comment.user.login == github.repository_owner',
+      );
+      expect(workflow).toContain(
+        "startsWith(github.event.comment.body, '/approve-')",
+      );
+    },
+  );
+});

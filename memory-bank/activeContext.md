@@ -1,12 +1,43 @@
-# Active Context — Complete live Lucky Meter (Spec 300)
+# Active Context
 
-**Updated:** 2026-12-14
+**Updated:** 2026-12-15
 
-**Base:** main at `1c12733`. Task branch `fix/lucky-meter-live-instrument`.
+**Base:** main at `e61bcbe` (Spec 300, PR #2171, merged). Task branch `fix/pr-checker-concurrency-isolation`.
+
+## Current task (implemented) — Isolate checker workflow concurrency (Spec 302)
+
+`PR Scope Verification` and `Verification Integrity` shared workflow-level
+concurrency groups keyed only by PR/issue number with `cancel-in-progress: true`.
+GitHub evaluates workflow concurrency before the job `if`, so every issue comment
+— including skipped bot comments — could cancel an in-progress
+`pull_request_target` check. PR #2174 hit this race when issue comment
+`7719797970` cancelled the active Scope and Integrity runs.
+
+**Implemented:** both workflow concurrency groups now include the event name and
+`github.event.comment.id || 'pr'`. `issue_comment` runs get a unique group per
+comment and cannot cancel PR runs or each other; `pull_request_target` runs keep
+one stable group per pull request and still cancel superseded runs. Triggers,
+permissions, timeouts, checker invocations, `cancel-in-progress: true` and the
+owner-only `/approve-` comment gate are unchanged.
+
+**Tests:** focused Vitest 2 files / 26 tests pass, including new assertions for
+both concurrency keys and the preserved owner comment gate.
+`./freebuff-verify.sh --pre-submit` passes (Spec Kit gate, whitespace and 435
+Python checker tests). Clean production build: `.next` + `public` = 424.44 MiB,
+below 495 MiB.
+
+**Spec Kit feature:** `specs/302-checker-concurrency-isolation/`
+
+**Status:** implementation complete; carried on a separate branch and PR so
+PR #2174 stays open and unmerged. Because trusted `pull_request_target` and
+`issue_comment` runs use the default-branch workflow, this grouping protects PR
+runs only after merge.
+
+## Completed task — Complete live Lucky Meter (Spec 300)
+
+**Task branch:** `fix/lucky-meter-live-instrument` (PR #2171, merged).
 
 **Spec Kit feature:** `specs/300-lucky-meter-live-instrument/`
-
-## Current task
 
 Restore the complete, correctly functioning premium 3D Lucky Meter on mobile,
 tablet and desktop. One instrument, one reveal; only responsive scale and

@@ -2,6 +2,12 @@
 
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
+## 2026-12-15 — Isolate checker workflow concurrency (Spec 302)
+
+- `PR Scope Verification` and `Verification Integrity` now include the event name and comment ID (`github.event.comment.id || 'pr'`) in their workflow-level concurrency group. An unrelated issue comment still starts a skipped workflow run, but it can no longer cancel an active `pull_request_target` check or another comment run.
+- `pull_request_target` runs still share one key per pull request with `cancel-in-progress: true`, and the owner-only `/approve-` comment gate, triggers, permissions and checkers are unchanged. Focused workflow tests pin the group expressions and the preserved gate.
+- This CI-only follow-up is on a branch separate from PR #2174, which remains open and unmerged. As a trusted-branch workflow, the grouping protects pull requests only after merge.
+
 ## 2026-12-14 — The Lucky Meter is live on every screen (Spec 300)
 
 - Two elapsed-time paths had been forcing the complete CSS meter in production: a 5 s
