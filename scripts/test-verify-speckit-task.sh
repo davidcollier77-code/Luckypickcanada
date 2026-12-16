@@ -329,10 +329,9 @@ git -C "$root" branch -D main >/dev/null
 expect_failure "Dependabot scope without a comparison base" "$root" "$DEPENDABOT_AUTHOR"
 
 # --- Trusted GitHub Actions automation exemption ---------------------------
-# The three scheduled workflows push to fixed branches and commit one kind of
-# change each; the allowlists below are the paths their recent pull requests
-# actually contain (.docs/ snapshots and the Spec Kit
-# updater's integration manifests).
+# The scheduled workflows push to fixed branches and commit one kind of
+# change each. The Spec Kit updater's closed path allowlist below is pinned to
+# the installed integration manifest and its exact updater-owned state files.
 AUTOMATION_AUTHOR="SPEC_KIT_PR_AUTHOR=github-actions[bot]"
 DOCS_REFRESH_BRANCH="SPEC_KIT_PR_BRANCH=auto/docs-refresh"
 SPEC_KIT_UPDATE_BRANCH="SPEC_KIT_PR_BRANCH=update/spec-kit"
