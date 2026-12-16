@@ -18,10 +18,10 @@ description: "Tasks for aligning trusted Spec Kit updater allowlists with instal
 
 ## Phase 2: Implement the narrow managed-output contract
 
-- [x] T004 Extend the `update/spec-kit` path matcher in `scripts/verify-speckit-task.sh` to include only the manifest-aligned direct Bash scripts, Python helper, Markdown templates and exact `.specify/.gitignore` path; retain all current trust conditions.
-- [x] T005 Update `scripts/test-verify-speckit-task.sh` with positive coverage for `.specify/scripts/bash/common.sh` and each accepted output family, plus negative cases for nested/unmanaged paths.
-- [x] T006 Align `_is_spec_kit_updater_path` in `.github/scripts/qa_skip.py` with the same exact families without changing the documentation-refresh or Dependabot authorities.
-- [x] T007 Update `.github/scripts/test_qa_skip.py` to exercise the same positive managed-output paths and fail-closed negative cases.
+- [x] T004 Extend the `update/spec-kit` path matcher in `scripts/verify-speckit-task.sh` with the exact paths from the installed Spec Kit manifest plus the exact state/manifest files; reject all unlisted paths and retain the original trust conditions.
+- [x] T005 Update `scripts/test-verify-speckit-task.sh` with positive coverage for every exact installed path and negative cases for nested outputs, a force-added feature pointer, and direct unlisted scripts/templates/manifests.
+- [x] T006 Align `_is_spec_kit_updater_path` in `.github/scripts/qa_skip.py` with the same explicit exact-path set without changing documentation-refresh or Dependabot authorities.
+- [x] T007 Update `.github/scripts/test_qa_skip.py` to exercise every exact accepted path and reject unlisted direct scripts, templates and manifests as well as existing nested cases.
 - [x] T008 Extend `.github/scripts/test_pr_verification_report.py` so verified Spec Kit maintenance containing `.specify/scripts/bash/common.sh` receives only the existing Governance not-applicable skip.
 - [x] T009 Update the relevant Memory Bank current context, technical context and durable progress record; preserve unrelated history.
 

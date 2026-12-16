@@ -2,20 +2,15 @@
 
 ## Spec Kit updater managed-output trust boundary (Spec 307; 2026-12-16)
 
-The installed `.specify/integrations/speckit.manifest.json` records the managed Spec Kit integration files. Its current inventory includes direct Bash scripts under `.specify/scripts/bash/` (`.sh` files plus `markdown_sections.py`), direct Markdown templates under `.specify/templates/`, the exact `.specify/.gitignore`, and the one-level integration manifests. The generic integration state is separately recorded in `.specify/init-options.json` and `.specify/integration.json`.
+The installed `.specify/integrations/speckit.manifest.json` records the exact managed Spec Kit integration files: six Bash scripts (`setup-plan.sh`, `resolve-template.sh`, `check-prerequisites.sh`, `create-new-feature.sh`, `common.sh`, `setup-tasks.sh`), the Python helper `markdown_sections.py`, five direct Markdown templates (`spec-template.md`, `plan-template.md`, `checklist-template.md`, `tasks-template.md`, `constitution-template.md`) and `.specify/.gitignore`. The scheduled updater also changes exactly `.specify/init-options.json`, `.specify/integration.json`, `.specify/integrations/generic.manifest.json` and `.specify/integrations/speckit.manifest.json`.
 
-The trusted `update/spec-kit` maintenance scope covers only these output families:
-- Exact root files: `.specify/init-options.json`, `.specify/integration.json`, `.specify/.gitignore`.
-- One-level `.specify/integrations/*.manifest.json`.
-- Direct `.specify/scripts/bash/*.(sh|py)` files.
-- Direct `.specify/templates/*.md` files.
+The trusted `update/spec-kit` maintenance exemption is a **closed 17-path allowlist** shared by `scripts/verify-speckit-task.sh` and `.github/scripts/qa_skip.py`. It does not accept directory or extension globs. A new upstream file, even one placed beside a current script or template, must be reviewed and added to both allowlists and their regression tests before the updater may change it.
 
-The scope is intentionally non-recursive and does not exempt arbitrary `.specify/**`, feature state, nested directories, unknown extensions, application code, workflow files or `.docs/` content. The shell task-artifact verifier (`scripts/verify-speckit-task.sh`) and the consolidated-report helper (`.github/scripts/qa_skip.py`) must keep the same allowlist. `.github/scripts/pr_verification_report.py` consumes the Python helper and needs no parallel special case.
+The unchanged trust evidence remains mandatory: GitHub Actions bot PR author, same-repository `update/spec-kit` branch, non-empty complete changed-file list, matching GitHub changed-file count, valid head/base evidence, safe paths and rename/copy source validation. Arbitrary `.specify/` files, unlisted direct scripts/templates/manifests, nested paths, application changes, workflow files and `.docs/` content remain rejected.
 
-The 2026-12-16 PR #2185 failure showed why runtime integration scripts must be included: `.specify/scripts/bash/common.sh` was changed by the scheduled updater and is listed in the existing Spec Kit manifest, but the two trusted-updater allowlists initially accepted only metadata/manifests. The dedicated correction PR updates both boundaries and their shell, Python and report-level regressions. The update PR can be re-evaluated only after the correction is merged into `main`.
+The 2026-12-16 PR #2185 failure showed why `common.sh` must be in the explicit set: it is listed in the installed manifest and was changed by the scheduled updater, but the original allowlists omitted runtime integration scripts and templates. The report-level Governance category consumes the same Python helper; no independent exception exists in `pr_verification_report.py`.
 
-Local project scripts/tests are not executed from a ChatGPT runtime that fails the repository's Node.js 26 preflight; GitHub Actions supplies the compatible verification environment. Do not infer a green result from the local limitation.
-
+GitHub Actions is the authorized project verification environment for this PR and must provide the executable shell, Python, application, OpenNext and browser results on the current head.
 ## Application stack
 
 - **Framework:** Next.js 16.4.6 App Router, React 19.3.1 and TypeScript.

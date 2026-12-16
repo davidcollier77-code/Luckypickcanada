@@ -252,15 +252,25 @@ class ScheduledDocumentationUpdaterVerificationTests(unittest.TestCase):
         )
         self.assertTrue(verified, reason)
 
-    def test_spec_kit_updater_accepts_only_installed_managed_output_families(self):
+    def test_spec_kit_updater_accepts_only_exact_installed_manifest_paths(self):
         changed = files(
             ".specify/init-options.json",
             ".specify/integration.json",
-            ".specify/integrations/neon.manifest.json",
+            ".specify/integrations/generic.manifest.json",
+            ".specify/integrations/speckit.manifest.json",
+            ".specify/.gitignore",
+            ".specify/scripts/bash/setup-plan.sh",
+            ".specify/scripts/bash/resolve-template.sh",
+            ".specify/scripts/bash/check-prerequisites.sh",
+            ".specify/scripts/bash/create-new-feature.sh",
             ".specify/scripts/bash/common.sh",
+            ".specify/scripts/bash/setup-tasks.sh",
             ".specify/scripts/bash/markdown_sections.py",
             ".specify/templates/spec-template.md",
-            ".specify/.gitignore",
+            ".specify/templates/plan-template.md",
+            ".specify/templates/checklist-template.md",
+            ".specify/templates/tasks-template.md",
+            ".specify/templates/constitution-template.md",
         )
         verified, reason = self.verify(
             updater_pr(branch="update/spec-kit"), changed
@@ -310,6 +320,18 @@ class ScheduledDocumentationUpdaterVerificationTests(unittest.TestCase):
             "Spec Kit updater with unsupported script extension": (
                 updater_pr(branch="update/spec-kit"),
                 files(".specify/scripts/bash/unmanaged.txt"),
+            ),
+            "Spec Kit updater with unlisted direct Bash script": (
+                updater_pr(branch="update/spec-kit"),
+                files(".specify/scripts/bash/rogue.sh"),
+            ),
+            "Spec Kit updater with unlisted direct template": (
+                updater_pr(branch="update/spec-kit"),
+                files(".specify/templates/rogue.md"),
+            ),
+            "Spec Kit updater with unlisted integration manifest": (
+                updater_pr(branch="update/spec-kit"),
+                files(".specify/integrations/rogue.manifest.json"),
             ),
             "Spec Kit updater with nested runtime script": (
                 updater_pr(branch="update/spec-kit"),

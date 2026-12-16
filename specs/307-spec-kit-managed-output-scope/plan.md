@@ -26,7 +26,7 @@ Align the two existing trusted Spec Kit updater path allowlists with the install
 
 **Constraints**:
 - Keep the trust checks, branch names, PR author evidence, repository identity and complete-change-set requirements unchanged.
-- Allow only integration metadata, one-level integration manifests, direct Bash `.sh`/`.py` files, direct Markdown templates and the exact installed `.specify/.gitignore`.
+- Allow only the 17 exact currently installed paths: integration metadata, the `generic` and `speckit` manifests, six Bash scripts plus one Python helper, five templates and the exact installed `.specify/.gitignore`. No directory or extension glob is permitted.
 - Keep the Python and shell allowlists aligned.
 - Do not add a blanket `.specify/` exemption, bypass a checker, or modify any workflow trigger, permission, schedule or job condition.
 - No application, dependency, deployment, secret, database, payment, authentication, visual or `.docs/` changes.
@@ -49,7 +49,7 @@ Align the two existing trusted Spec Kit updater path allowlists with the install
 
 1. GitHub Actions job `Spec Kit Task Artifacts` failed because the changed path `.specify/scripts/bash/common.sh` was outside the shell verifier's allowlist.
 2. PR #2185 is authored by `github-actions[bot]` on `update/spec-kit`; GitHub recorded the owner's approval for commit `76470d58a294194d5c73a9a8d561ecfb40ab763d`.
-3. The current installed `.specify/integrations/speckit.manifest.json` records the affected `common.sh`, five other Bash scripts, one Python helper, five Markdown templates and `.specify/.gitignore`.
+3. The current installed `.specify/integrations/speckit.manifest.json` explicitly lists the six Bash scripts, `markdown_sections.py`, five templates and `.specify/.gitignore`; the updater PR also changes the two exact integration manifests and two root state files.
 4. `.github/scripts/qa_skip.py` repeats the same incomplete file allowlist for the consolidated Governance category, while `.github/scripts/pr_verification_report.py` already consumes that helper.
 5. The current shell regression, Python helper regression and report-level regression each cover only integration metadata/manifest files for the Spec Kit updater; none exercises the managed runtime script that failed.
 

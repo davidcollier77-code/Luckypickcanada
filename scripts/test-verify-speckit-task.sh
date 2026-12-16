@@ -369,7 +369,7 @@ automation_commit "$root" "docs: update upstream documentation snapshots"
 expect_automation_success "documentation refresh on its own branch is exempt" "docs-refresh" "$root" \
   "$AUTOMATION_AUTHOR" "$DOCS_REFRESH_BRANCH"
 
-# The Spec Kit updater commits only installed managed integration outputs.
+# The Spec Kit updater commits only exact files from the installed integration manifest.
 root="$TEST_ROOT/automation-spec-kit"
 setup_repo "$root"
 git -C "$root" checkout -b update/spec-kit >/dev/null
@@ -379,11 +379,11 @@ printf '{"version":"1"}\n' > "$root/.specify/integration.json"
 printf '{"manifest":"generic"}\n' > "$root/.specify/integrations/generic.manifest.json"
 printf '{"manifest":"speckit"}\n' > "$root/.specify/integrations/speckit.manifest.json"
 printf 'feature.json\ncurrent-task.json\n' > "$root/.specify/.gitignore"
-printf '# managed Bash helper\n' > "$root/.specify/scripts/bash/common.sh"
-printf '# managed Python helper\n' > "$root/.specify/scripts/bash/markdown_sections.py"
-printf '# managed Spec Kit template\n' > "$root/.specify/templates/spec-template.md"
+for path in .specify/scripts/bash/setup-plan.sh .specify/scripts/bash/resolve-template.sh .specify/scripts/bash/check-prerequisites.sh .specify/scripts/bash/create-new-feature.sh .specify/scripts/bash/common.sh .specify/scripts/bash/setup-tasks.sh .specify/scripts/bash/markdown_sections.py .specify/templates/spec-template.md .specify/templates/plan-template.md .specify/templates/checklist-template.md .specify/templates/tasks-template.md .specify/templates/constitution-template.md; do
+  printf "# managed Spec Kit output\\n" > "$root/$path"
+done
 spec_kit_update_commit "$root" "chore: update GitHub Spec Kit"
-expect_automation_success "Spec Kit updater managed output families are exempt" "spec-kit-update" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
+expect_automation_success "Spec Kit updater exact managed files are exempt" "spec-kit-update" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
 
 # Mixed content must never qualify: one application path disqualifies the change.
 root="$TEST_ROOT/automation-mixed-app-source"
@@ -454,8 +454,34 @@ setup_repo "$root"
 git -C "$root" checkout -b update/spec-kit >/dev/null
 mkdir -p "$root/.specify"
 printf '{"feature_directory":"specs/001-example"}\n' > "$root/.specify/feature.json"
+git -C "$root" add -f .specify/feature.json
 automation_commit "$root" "chore: add an unrelated feature pointer"
 expect_failure "automation author with an arbitrary feature pointer" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
+
+# Same-extension direct files absent from the installed manifest are rejected.
+root="$TEST_ROOT/automation-unlisted-direct-script"
+setup_repo "$root"
+git -C "$root" checkout -b update/spec-kit >/dev/null
+mkdir -p "$root/.specify/scripts/bash"
+printf '# unlisted script\n' > "$root/.specify/scripts/bash/rogue.sh"
+automation_commit "$root" "chore: add unlisted script"
+expect_failure "automation author with unlisted direct Bash script" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
+
+root="$TEST_ROOT/automation-unlisted-template"
+setup_repo "$root"
+git -C "$root" checkout -b update/spec-kit >/dev/null
+mkdir -p "$root/.specify/templates"
+printf '# unlisted template\n' > "$root/.specify/templates/rogue.md"
+automation_commit "$root" "chore: add unlisted template"
+expect_failure "automation author with unlisted template" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
+
+root="$TEST_ROOT/automation-unlisted-manifest"
+setup_repo "$root"
+git -C "$root" checkout -b update/spec-kit >/dev/null
+mkdir -p "$root/.specify/integrations"
+printf '{"manifest":"rogue"}\n' > "$root/.specify/integrations/rogue.manifest.json"
+automation_commit "$root" "chore: add unlisted manifest"
+expect_failure "automation author with unlisted integration manifest" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
 
 # Branch identity is additional evidence only: matching the branch while the
 # author is a human still requires task artifacts.

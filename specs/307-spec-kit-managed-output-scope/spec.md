@@ -40,10 +40,10 @@ As the repository owner, I need the maintenance exemption to reject unexpected f
 
 ## Edge Cases
 
-- A direct child of `.specify/scripts/bash/` with an extension other than `.sh` or `.py` is not managed output.
+- A direct child of `.specify/scripts/bash/` or `.specify/templates/` is not managed output unless that exact path appears in the installed manifest and explicit allowlist; lookalike `.sh`, `.py` or `.md` files remain rejected.
 - A nested child under `.specify/scripts/bash/` or `.specify/templates/` is not managed output.
 - A Markdown template must be a direct child of `.specify/templates/`.
-- An integration manifest must remain a one-level `.specify/integrations/*.manifest.json` file.
+- Only the exact `generic.manifest.json` and `speckit.manifest.json` files are updater-managed manifests; an unlisted manifest in the same directory remains rejected.
 - `.specify/.gitignore` is an installed integration file; other arbitrary root-level `.specify/` files remain excluded.
 - The documentation updater's `auto/docs-refresh` scope and Dependabot's independent maintenance exemption remain unchanged.
 - Rename/copy source paths must continue to satisfy the same updater allowlist.
@@ -54,9 +54,9 @@ As the repository owner, I need the maintenance exemption to reject unexpected f
 ### Functional Requirements
 
 - **FR-001**: The Spec Kit Gate MUST recognize only the existing trusted Actions author, same-repository `update/spec-kit` branch, complete non-empty changed-file evidence and exact managed-output scope.
-- **FR-002**: The `update/spec-kit` path allowlist MUST include `.specify/init-options.json`, `.specify/integration.json`, and one-level `.specify/integrations/*.manifest.json` files.
-- **FR-003**: The allowlist MUST include direct children of `.specify/scripts/bash/` ending in `.sh` or `.py`, direct Markdown files under `.specify/templates/`, and the exact `.specify/.gitignore` file.
-- **FR-004**: The allowlist MUST NOT grant blanket access to `.specify/**`; nested paths, arbitrary extensions, feature state, constitution files and unrelated paths MUST remain rejected unless explicitly listed by the approved managed-output contract.
+- **FR-002**: The `update/spec-kit` path allowlist MUST include only `.specify/init-options.json`, `.specify/integration.json`, `.specify/integrations/generic.manifest.json` and `.specify/integrations/speckit.manifest.json` from the integration-state/manifest group.
+- **FR-003**: The allowlist MUST include only the exact integration files listed by the installed `.specify/integrations/speckit.manifest.json`: six Bash scripts (`setup-plan.sh`, `resolve-template.sh`, `check-prerequisites.sh`, `create-new-feature.sh`, `common.sh`, `setup-tasks.sh`), `markdown_sections.py`, the five named templates, and `.specify/.gitignore.
+- **FR-004**: The allowlist MUST NOT use directory or extension patterns for Spec Kit files. A direct-looking but unlisted `.sh`, `.py`, `.md` or `.manifest.json` path MUST remain rejected. Nested paths, feature state, constitution files and unrelated paths MUST remain rejected unless the exact path is explicitly listed.
 - **FR-005**: The Python scheduled-updater verifier used by the consolidated Governance report MUST enforce the same accepted and rejected path families as the shell Spec Kit Gate.
 - **FR-006**: Regression tests MUST exercise the observed `.specify/scripts/bash/common.sh` failure, every accepted output family, and representative unexpected paths in both verification paths.
 - **FR-007**: The report-level Governance regression MUST prove that the same legitimate Spec Kit updater evidence produces the authorized not-applicable result.
@@ -66,7 +66,7 @@ As the repository owner, I need the maintenance exemption to reject unexpected f
 ## Success Criteria
 
 - **SC-001**: The current `.specify/scripts/bash/common.sh` path is accepted for an otherwise fully verified `update/spec-kit` PR by both the shell gate and Python updater verifier.
-- **SC-002**: The accepted path families correspond to the installed Spec Kit integration manifest's output classes and are identical across the two verifiers.
+- **SC-002**: The accepted exact paths match the current installed Spec Kit integration manifest's files and the explicitly listed updater metadata paths; both verifiers use identical exact-path sets.
 - **SC-003**: Regression tests reject arbitrary `.specify/` paths, nested managed-output paths, unsupported extensions, mixed-purpose changes and untrusted updater evidence.
 - **SC-004**: The report-level test records `SKIPPED — NOT APPLICABLE` for verified feature-development reporting without labelling the skipped item as passed.
 - **SC-005**: The existing six-category report, updater schedules, workflow permissions and other verification checks remain unchanged.
@@ -74,5 +74,5 @@ As the repository owner, I need the maintenance exemption to reject unexpected f
 ## Assumptions
 
 - `.specify/integrations/speckit.manifest.json` is the existing record of installed Spec Kit integration files; its current entries include `.specify/scripts/bash/common.sh`, other direct Bash integration scripts, Python helpers, Markdown templates and `.specify/.gitignore`.
-- The updater's legitimate branch and author evidence remains `github-actions[bot]` on `update/spec-kit`; PR content and approval comments do not create the exemption.
+- The updater's legitimate branch and author evidence remains `github-actions[bot]` on `update/spec-kit`; PR content and approval comments do not create the exemption. An upstream integration that adds or renames a managed file must receive a separately reviewed allowlist update before that new path is exempt.
 - GitHub Actions supplies the required runtime and is the authoritative environment for executable verification.
