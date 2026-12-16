@@ -155,6 +155,7 @@ SPEC_KIT_UPDATE_BRANCH = "update/spec-kit"
 SPEC_KIT_UPDATE_PATHS = frozenset({
     ".specify/init-options.json",
     ".specify/integration.json",
+    ".specify/.gitignore",
 })
 
 
@@ -183,7 +184,14 @@ def _is_docs_refresh_path(path):
 def _is_spec_kit_updater_path(path):
     if path in SPEC_KIT_UPDATE_PATHS:
         return True
-    return bool(re.fullmatch(r"\.specify/integrations/[^/]+\.manifest\.json", path))
+    return any(
+        re.fullmatch(pattern, path)
+        for pattern in (
+            r"\.specify/integrations/[^/]+\.manifest\.json",
+            r"\.specify/scripts/bash/[^/]+\.(?:sh|py)",
+            r"\.specify/templates/[^/]+\.md",
+        )
+    )
 
 
 def scheduled_documentation_updater(pr, files):

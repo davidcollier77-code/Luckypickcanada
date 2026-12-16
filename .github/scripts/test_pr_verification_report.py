@@ -1267,6 +1267,8 @@ class GovernanceTests(unittest.TestCase):
             ".specify/init-options.json",
             ".specify/integration.json",
             ".specify/integrations/neon.manifest.json",
+            ".specify/scripts/bash/common.sh",
+            ".specify/templates/spec-template.md",
         ])
 
         result = category(

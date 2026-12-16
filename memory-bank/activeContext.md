@@ -1,10 +1,18 @@
 # Active Context
 
-**Updated:** 2026-12-15
+**Updated:** 2026-12-16
 
-**Base:** main at `c498602` (Spec 304 merged as PR #2180). Task branch `freebuff/42752c79eb76c484690f6308`.
+**Base:** main at `d2569b31c0a533de446d6a57dbedbd6b254b7222` (2026-12-16). Current repair branch: `fix/spec-kit-managed-output-scope`.
 
-## Current task — Lucky Meter preparation, grounded arrival and finale refinement (Spec 306)
+## Current task — Spec Kit updater managed-output scope repair (Spec 307)
+
+**Confirmed failure:** GitHub Actions run 49717084107, job 153192427639 (`Spec Kit Task Artifacts`), rejected PR #2185 because `.specify/scripts/bash/common.sh` was outside the trusted `update/spec-kit` automation allowlist. The current installed `.specify/integrations/speckit.manifest.json` explicitly records `common.sh` as a managed integration file. The owner approval comment for PR #2185 was posted and GitHub also recorded an APPROVED review; neither approval was the cause of the failure.
+
+**Repair implemented on this branch:** both `scripts/verify-speckit-task.sh` and `.github/scripts/qa_skip.py` now recognize the same narrow managed-output families: root integration state, one-level integration manifests, direct Bash integration `.sh`/`.py` files, direct Markdown templates, and the exact `.specify/.gitignore`. The gate still requires the verified Actions author, same-repository updater branch, complete non-empty change-set evidence and branch-specific path scope. Arbitrary `.specify/` files, nested outputs, unsupported extensions, mixed application/doc paths and untrusted PRs remain rejected. Regression coverage now exercises the shell gate, Python verifier and report-level Governance result.
+
+**Verification status:** executable repository tests have not been run locally. The startup preflight reports the repository's Node.js 26 project-runtime requirement while this ChatGPT runtime is Node.js 22, so GitHub Actions is the authoritative execution environment. PR #2185 remains dependent on this correction reaching `main`; its current-head gate and report must be checked again after the owner merges this repair.
+
+## Recent project context — Lucky Meter preparation, grounded arrival and finale refinement (Spec 306)
 
 **Implemented:** four linked refinements on `/lucky-meter`:
 

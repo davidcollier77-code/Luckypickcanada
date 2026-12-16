@@ -252,11 +252,15 @@ class ScheduledDocumentationUpdaterVerificationTests(unittest.TestCase):
         )
         self.assertTrue(verified, reason)
 
-    def test_spec_kit_updater_accepts_only_the_existing_manifest_allowlist(self):
+    def test_spec_kit_updater_accepts_only_installed_managed_output_families(self):
         changed = files(
             ".specify/init-options.json",
             ".specify/integration.json",
             ".specify/integrations/neon.manifest.json",
+            ".specify/scripts/bash/common.sh",
+            ".specify/scripts/bash/markdown_sections.py",
+            ".specify/templates/spec-template.md",
+            ".specify/.gitignore",
         )
         verified, reason = self.verify(
             updater_pr(branch="update/spec-kit"), changed
@@ -302,6 +306,18 @@ class ScheduledDocumentationUpdaterVerificationTests(unittest.TestCase):
             "Spec Kit updater with unlisted path": (
                 updater_pr(branch="update/spec-kit"),
                 files(".specify/feature.json"),
+            ),
+            "Spec Kit updater with unsupported script extension": (
+                updater_pr(branch="update/spec-kit"),
+                files(".specify/scripts/bash/unmanaged.txt"),
+            ),
+            "Spec Kit updater with nested runtime script": (
+                updater_pr(branch="update/spec-kit"),
+                files(".specify/scripts/bash/nested/unmanaged.sh"),
+            ),
+            "Spec Kit updater with nested template": (
+                updater_pr(branch="update/spec-kit"),
+                files(".specify/templates/nested/spec.md"),
             ),
             "nested Spec Kit manifest path": (
                 updater_pr(branch="update/spec-kit"),

@@ -1,5 +1,21 @@
 # Technical Context
 
+## Spec Kit updater managed-output trust boundary (Spec 307; 2026-12-16)
+
+The installed `.specify/integrations/speckit.manifest.json` records the managed Spec Kit integration files. Its current inventory includes direct Bash scripts under `.specify/scripts/bash/` (`.sh` files plus `markdown_sections.py`), direct Markdown templates under `.specify/templates/`, the exact `.specify/.gitignore`, and the one-level integration manifests. The generic integration state is separately recorded in `.specify/init-options.json` and `.specify/integration.json`.
+
+The trusted `update/spec-kit` maintenance scope covers only these output families:
+- Exact root files: `.specify/init-options.json`, `.specify/integration.json`, `.specify/.gitignore`.
+- One-level `.specify/integrations/*.manifest.json`.
+- Direct `.specify/scripts/bash/*.(sh|py)` files.
+- Direct `.specify/templates/*.md` files.
+
+The scope is intentionally non-recursive and does not exempt arbitrary `.specify/**`, feature state, nested directories, unknown extensions, application code, workflow files or `.docs/` content. The shell task-artifact verifier (`scripts/verify-speckit-task.sh`) and the consolidated-report helper (`.github/scripts/qa_skip.py`) must keep the same allowlist. `.github/scripts/pr_verification_report.py` consumes the Python helper and needs no parallel special case.
+
+The 2026-12-16 PR #2185 failure showed why runtime integration scripts must be included: `.specify/scripts/bash/common.sh` was changed by the scheduled updater and is listed in the existing Spec Kit manifest, but the two trusted-updater allowlists initially accepted only metadata/manifests. The dedicated correction PR updates both boundaries and their shell, Python and report-level regressions. The update PR can be re-evaluated only after the correction is merged into `main`.
+
+Local project scripts/tests are not executed from a ChatGPT runtime that fails the repository's Node.js 26 preflight; GitHub Actions supplies the compatible verification environment. Do not infer a green result from the local limitation.
+
 ## Application stack
 
 - **Framework:** Next.js 16.4.6 App Router, React 19.3.1 and TypeScript.

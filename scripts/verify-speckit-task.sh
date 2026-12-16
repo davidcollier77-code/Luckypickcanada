@@ -262,8 +262,10 @@ automation_branch_scope() {
   esac
 }
 
-# Paths each updater actually commits: .docs/ snapshots for documentation
-# refreshes and the integration manifests the Spec Kit updater writes.
+# Only installed Spec Kit outputs are maintenance. This mirrors the
+# current generic/speckit integration files: root integration state, one-level
+# manifests, direct Bash integration scripts/Python helpers, direct Markdown
+# templates, and the installed .specify/.gitignore. Do not exempt .specify/**.
 is_trusted_automation_path() {
   local scope="$1"
   local path="$2"
@@ -271,10 +273,11 @@ is_trusted_automation_path() {
     docs-refresh) [[ "$path" =~ ^\.docs/.+$ ]] ;;
     spec-kit-update)
       case "$path" in
-        .specify/init-options.json|.specify/integration.json) return 0 ;;
+        .specify/init-options.json|.specify/integration.json|.specify/.gitignore) return 0 ;;
       esac
-      # One level only: a nested manifest is not one of the updater's files.
-      [[ "$path" =~ ^\.specify/integrations/[^/]+\.manifest\.json$ ]]
+      [[ "$path" =~ ^\.specify/integrations/[^/]+\.manifest\.json$ ]] && return 0
+      [[ "$path" =~ ^\.specify/scripts/bash/[^/]+\.(sh|py)$ ]] && return 0
+      [[ "$path" =~ ^\.specify/templates/[^/]+\.md$ ]]
       ;;
     *) return 1 ;;
   esac
