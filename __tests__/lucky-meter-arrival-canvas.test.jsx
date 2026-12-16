@@ -18,10 +18,28 @@ import { ARRIVAL_TIMING } from '../app/lib/lucky-meter/arrival-leaves';
  */
 
 const paints = { clear: 0, at: [] };
+const drawLog = { arc: 0, ellipse: 0, flattenScales: [], shadowGradients: [] };
 const gradient = { addColorStop() {} };
 
+function resetDrawLog() {
+  drawLog.arc = 0;
+  drawLog.ellipse = 0;
+  drawLog.flattenScales = [];
+  drawLog.shadowGradients = [];
+}
+
 function createContext2D() {
-  const target = {};
+  const target = {
+    arc() {
+      drawLog.arc += 1;
+    },
+    ellipse() {
+      drawLog.ellipse += 1;
+    },
+    scale(x, y) {
+      if (x === 1 && y < 0.7) drawLog.flattenScales.push(y);
+    },
+  };
   return new Proxy(target, {
     get(object, key) {
       if (key === 'clearRect') {
@@ -30,8 +48,20 @@ function createContext2D() {
           paints.at.push(clock);
         };
       }
-      if (key === 'createLinearGradient' || key === 'createRadialGradient') {
+      if (key === 'createLinearGradient') {
         return () => gradient;
+      }
+      if (key === 'createRadialGradient') {
+        return () => {
+          const radial = {
+            stops: [],
+            addColorStop(offset, colour) {
+              this.stops.push([offset, colour]);
+            },
+          };
+          drawLog.shadowGradients.push(radial);
+          return radial;
+        };
       }
       if (key in object) return object[key];
       return () => {};
@@ -89,6 +119,7 @@ function setVisibility(state) {
 beforeEach(() => {
   paints.clear = 0;
   paints.at = [];
+  resetDrawLog();
   installFrameClock();
   resetDisplayRefreshRate();
   refreshAdaptivePlan();
@@ -136,6 +167,28 @@ describe('arrival canvas first frame', () => {
     // resting scene: nothing has to fall into place first.
     expect(paints.clear).toBe(1);
     expect(onBreeze).not.toHaveBeenCalled();
+  });
+
+  it('paints flat leaves with tight contact shadows and no ground pool, strip or horizon', () => {
+    render(<LuckyMeterArrivalLeaves active={false} onCleared={vi.fn()} />);
+
+    // No broad ellipse/arc is painted behind the pile. The old full-width
+    // ground pool used an arc inside a wide scale; nothing may replace it.
+    expect(drawLog.arc).toBe(0);
+    // Every leaf contributes exactly one tight contact-shadow ellipse. The
+    // shadow gradients stay faint (no dense dark blob or platform).
+    expect(drawLog.ellipse).toBe(34);
+    expect(drawLog.shadowGradients.length).toBeGreaterThan(0);
+    for (const radial of drawLog.shadowGradients) {
+      expect(radial.stops[0][1]).toBe('rgba(0, 0, 0, 0.22)');
+      expect(radial.stops.at(-1)[1]).toBe('rgba(0, 0, 0, 0)');
+    }
+    // Each of the 34 resting leaves is foreshortened into the implied plane.
+    expect(drawLog.flattenScales).toHaveLength(34);
+    for (const flatten of drawLog.flattenScales) {
+      expect(flatten).toBeGreaterThanOrEqual(0.5);
+      expect(flatten).toBeLessThanOrEqual(0.66);
+    }
   });
 
   it('paints the resting pile and reports ready before the gate reveals it', () => {

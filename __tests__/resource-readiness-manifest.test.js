@@ -124,7 +124,7 @@ describe('experience coverage', () => {
     const definition = hub.getExperienceDefinition('lucky-meter');
     const ids = definition.resources.map((resource) => resource.id);
 
-    expect(definition.version).toBe(7);
+    expect(definition.version).toBe(8);
     for (const id of [
       'lucky-meter-celebrationStage-chunk',
       'lucky-meter-skyWriting-chunk',
@@ -137,6 +137,38 @@ describe('experience coverage', () => {
     // warm-up surface is not registered: it could not remove that compile.
     expect(ids).not.toContain('lucky-meter-celebrationWarm-chunk');
     expect(ids).toContain('lucky-meter-audio');
+  });
+
+  it('separates entry-critical visuals from deferred audio and orders visuals first', () => {
+    const definition = hub.getExperienceDefinition('lucky-meter');
+    const ids = definition.resources.map((resource) => resource.id);
+    const audio = definition.resources.find((resource) => resource.id === 'lucky-meter-audio');
+    const critical = definition.resources.filter((resource) => resource.entryCritical !== false);
+    const deferred = definition.resources.filter((resource) => resource.entryCritical === false);
+
+    expect(ids).toHaveLength(8);
+    expect(critical).toHaveLength(7);
+    expect(deferred).toEqual([audio]);
+    expect(audio.entryCritical).toBe(false);
+    for (const id of [
+      'lucky-meter-sky',
+      'lucky-meter-route',
+      'lucky-meter-three-chunk',
+      'lucky-meter-celebrationStage-chunk',
+      'lucky-meter-skyWriting-chunk',
+      'lucky-meter-sparkFont-chunk',
+      'lucky-meter-artwork',
+    ]) {
+      expect(
+        definition.resources.find((resource) => resource.id === id)?.entryCritical,
+        id,
+      ).not.toBe(false);
+    }
+    // Audio is last so the bounded request queue opens the critical visuals
+    // (chunks and artwork) before the multi-megabyte sound set.
+    expect(ids.at(-1)).toBe('lucky-meter-audio');
+    expect(ids.indexOf('lucky-meter-artwork')).toBeLessThan(ids.indexOf('lucky-meter-audio'));
+    expect(ids.indexOf('lucky-meter-three-chunk')).toBeLessThan(ids.indexOf('lucky-meter-audio'));
   });
 
   it('never warms an API or data endpoint', () => {

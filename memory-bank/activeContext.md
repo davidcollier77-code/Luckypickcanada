@@ -2,9 +2,101 @@
 
 **Updated:** 2026-12-15
 
-**Base:** main at `1c71eea` (upstream documentation snapshots, PR #2177). Task branch `freebuff/47412b5da96c912ab5031fe3`.
+**Base:** main at `c498602` (Spec 304 merged as PR #2180). Task branch `freebuff/42752c79eb76c484690f6308`.
 
-## Current task — Grounded Lucky Meter arrival and welcome voice (Spec 304)
+## Current task — Lucky Meter preparation, grounded arrival and finale refinement (Spec 306)
+
+**Implemented:** four linked refinements on `/lucky-meter`:
+
+1. **Entry critical path.** `lucky-meter-audio` is the only resource with `entryCritical: false`
+   (`app/lib/graphics/experiences.js`); `creativeResourcesFor` stably orders 7 entry-critical
+   resources (route, sky, four engine/font chunks, artwork) before the 1 deferred audio resource,
+   and the manifest is version 8. `entry-readiness.js` counts/rings only critical resources and
+   allows `ready` once critical resources settle + route reveals even while deferred audio stays
+   pending/failed/skipped and the hub snapshot state is still `preparing`; legacy snapshots with
+   no deferred declaration keep the hub-ended rule. `LuckyMeterEntryTransition` exposes
+   `data-entry-deferred-total/settled/pending/failed`. `playEventCue` skips Howler sounds whose
+   state is known and not `'loaded'`.
+2. **Leaves.** Removed the ground pool/horizon completely. 34 leaves rest flat (`0.5–0.66`
+   foreshortening) with perspective size `0.78 + depth*0.32`, rotation `±1.1`, tight per-leaf
+   contact shadows, stationary 2.8 s hold; breeze gives stratified 0–900 ms lift delays,
+   centre-out drift, pre-lift slide `0.012–0.03`, rise `0.6–0.8` (mobile ×1.04), tumbling and
+   flatten→1 blending. Storyboard timing and meter layout are unchanged.
+3. **Finale and foreground rain.** New `app/lib/lucky-meter/firework-finale.js` owns gold/white
+   finale palettes, four shells (gold chrysanthemum 1700, core 600, willow 850, far gold 380) and
+   full-width delayed golden rain (`multiplier 1.9`, delay 0–750 ms, life 3700–4650 ms, gravity
+   108–158, drag 0.9945–0.9976, size 2.4–6.8, brightness 0.55–1.1). Engine point budgets were
+   retuned (high/balanced simulation zero dropped points; constrained ≤ 11k far points/no
+   foreground). `spawnBurst`'s opening live-burst cap `> 9` is bypassed for `spec.finale` so
+   still-burning opening pops can never suppress or starve the finale; oldest-first iteration
+   protects the flagship shell under the constrained cap. Foreground canvas is `z-[50]` (inline
+   `zIndex: 50`) above content `z-20`/dock `z-40` and below entry overlay `z-70`, fixed and
+   pointer-transparent.
+4. **Audio lifecycle.** `finale-boom` mix is `finaleBoom` 0.95 + `fireworkBurst` rate 0.72 volume
+   0.34, willow volume 0.72: measured offline combined peak 0.9528 (no clipping; 2.3 s RMS
+   0.1489, 6 s RMS 0.1398) vs opening red peak 0.3684. Engine tracks actual last visible finale
+   spark (including delayed rain and embers), queues `firework-willow` then non-playable
+   `firework-crackle-fade`/`firework-crackle-stop` markers from `getFinaleCrackleSchedule`
+   (stop at `min(duration, max(willowCue, lastSparkEnd))`, fade 700 ms earlier). `DailyResonance`
+   handles lifecycle markers before playable cues, fades/stops live willow instances, stops
+   sustained audio on visibility hidden, completion, day rollover, Start and unmount.
+
+**Review repairs (2026-12-15, PR #2183):** fixed the Application Verification failure and all
+valid HeyDeer findings from the PR review:
+
+1. Registered `tests/visual/lucky-meter-audio-mix.spec.ts` in `tests/visual/impact-map.json`
+   under the Lucky Meter rule plus a dedicated `public/sounds/**` rule (not the shared UI rule,
+   so checkout/focus changes do not select it), added its 10,000 ms entry to
+   `tests/visual/shard-plan.json`, and updated `__tests__/playwright-smart-scheduling.test.js`
+   discovery/selection expectations (24 specs, audio-mix selected for Lucky Meter and sound
+   changes).
+2. `tests/visual/lucky-meter-complete-entry.spec.ts` clears both trace intervals on
+   `pagehide`; capable/tablet tests click at the earliest actionable Start without waiting for
+   audio first, record live destination `data-audio-ready` at that boundary, assert it settles
+   to `"true"` by the end of the reading, and keep the overlay trace for entry-critical
+   resources and the pending-audio case.
+3. `arrival-leaves.js` uses `scaleY = 1 - 0.1 * sin(flutter) * airborne` so airborne maple
+   flutter stays near full height (0.9–1.1) rather than collapsing near ±0.1 and flipping.
+4. `cosmic-event-engine.js` gives expanded point buffers and live-particle caps only to
+   fireworks; meteor and lightning keep the original 44k/24k/11k bases, 0.6/0.65 limits and
+   7.2k/4.6k/2.2k live caps. Its crackle fade/stop schedule refreshes from the remaining
+   rendered lifetime of live finale particles and embers after each painted step, and dispatch
+   happens only after that refresh so a late raw callback cannot emit a cue the capped 64 ms
+   paint step would push back; once the sparks end, their end time is recorded once and the
+   estimates freeze, while dispatched timestamps stay separate from pending estimates; stage
+   end remains the hard stop.
+5. `LuckyMeterEntryTransition.jsx` filters skipped labels with `isEntryCriticalResource` so
+   deferred skipped audio never appears beside the critical-only skip count.
+6. `lucky-meter-audio-mix.spec.ts` builds rendered layers from production `EVENT_CUE_LAYERS`,
+   `LUCKY_METER_SOUND_SOURCES` and `WILLOW_CRACKLE_DELAY_MS`; only peak/RMS thresholds stay
+   local.
+
+**Verified:** initial submission focused Vitest 12 files / 179 tests, `tsc --noEmit`, clean
+production build and full Playwright matrix passed with the limitations below. Second-round
+verification (2026-12-15): full unit suite 163 files / 2,009 tests pass, `pnpm exec tsc --noEmit`
+passes, focused Vitest 3 files / 55 tests pass, clean production build `.next` 383.44 MiB +
+`public` 33.90 MiB = 417.34 MiB including `.next/cache` 327.38 MiB (89.96 MiB excluding cache),
+below 495 MiB; Playwright complete-entry desktop (whole reading, pending audio, tablet) 3/3 and
+audio-mix desktop 1/1 pass on the production build without any pre-click audio wait, with audio
+readiness recorded at earliest Start and asserted settled after the reading;
+`./freebuff-verify.sh --pre-submit` passes with
+`SPEC_KIT_BASE_REF=c498602906d1ab4a2d1bad07747c591971d3e01d`. Initial submission captures
+were inspected under `/tmp` (not Git): 1440×900 and 390×844 first rest/breeze, desktop and phone
+finale peaks, phone late golden rain at 10,090 ms.
+
+**Limitations:** software WebGL (SwiftShader) crosses the existing adaptive fps governor before
+the finale on this host (`qualitySteps=2`, `nearDead=true`), so live finale captures show the
+far-layer finale/rain behind UI and existing storyboard timing has not yet shown the Spark
+dock; near-surface rain and z-50 ownership are verified by engine raw-buffer and DOM/stage tests.
+Audio values are offline envelope measurements; no physical GPU, phone or speakers.
+
+**Spec Kit feature:** `specs/306-lucky-meter-finale-refinement/`
+
+**Status:** PR #2183 is open, regular, non-draft and unmerged for owner review; second-round
+review repairs and the non-blocking Pullfrog readiness-assertion hardening are being pushed for
+a refreshed current-head verification report.
+
+## Earlier task (merged as PR #2180) — Grounded Lucky Meter arrival and welcome voice (Spec 304)
 
 **Implemented:** all 34 arrival leaves now author into one foreground ground strip around the
 meter base (`GROUND_FLOOR = 0.835`, `GROUND_CEILING = 0.955`): the four `PILE_LAYERS` bands
@@ -36,8 +128,8 @@ checker tests).
 
 **Spec Kit feature:** `specs/304-lucky-meter-grounded-arrival-voice/`
 
-**Status:** implementation and local verification complete; submitting as a regular
-non-draft PR for owner review.
+**Status:** completed and merged on `main` as PR #2180 (commit `c498602`); its leaf ground-strip
+composition was superseded by Spec 306.
 
 ## Earlier task (implemented, PR #2175 under review) — Isolate checker workflow concurrency (Spec 302)
 

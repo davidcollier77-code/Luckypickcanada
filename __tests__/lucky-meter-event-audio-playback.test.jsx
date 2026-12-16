@@ -23,6 +23,9 @@ vi.mock('../app/lib/audio', () => ({
 }));
 
 const howls = vi.hoisted(() => []);
+// null keeps the legacy test-double contract (no state gate); tests that need
+// the real Howler load-state guard set 'loading', 'unloaded' or 'loaded'.
+const loadState = vi.hoisted(() => ({ current: null }));
 
 vi.mock('howler', () => ({
   Howl: vi.fn().mockImplementation(function MockHowl(options) {
@@ -34,6 +37,7 @@ vi.mock('howler', () => ({
     this.stop = vi.fn();
     this.unload = vi.fn();
     this.playing = vi.fn(() => false);
+    this.state = vi.fn(() => loadState.current);
     howls.push(this);
   }),
 }));
@@ -52,6 +56,11 @@ vi.mock('../components/CosmicEventStage', () => ({
 
 import DailyResonance from '../components/DailyResonance';
 import { getEventStartMs } from '../app/lib/lucky-meter/storyboard';
+import {
+  FIREWORK_CRACKLE_FADE_CUE,
+  FIREWORK_CRACKLE_STOP_CUE,
+  WILLOW_CRACKLE_FADE_MS,
+} from '../app/lib/lucky-meter/event-audio';
 
 // 200 ms of slack covers the completion latch's frame-granularity margin.
 const EVENT_START_MS =
@@ -80,8 +89,17 @@ describe('Lucky Meter event cue playback', () => {
     vi.setSystemTime(new Date('2026-11-14T12:00:00'));
     window.localStorage.clear();
     howls.length = 0;
+    loadState.current = null;
     stageControl.onCue = null;
     stageControl.onComplete = null;
+    countdown.state = {
+      ready: true,
+      dateKey: '2026-11-14',
+      formatted: '07:30:00',
+      now: 0,
+      deadlineMs: 0,
+      remainingMs: 0,
+    };
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     global.fetch = vi.fn(() =>
       Promise.resolve({ ok: true, json: () => Promise.resolve({ visits: 3 }) }),
@@ -101,7 +119,7 @@ describe('Lucky Meter event cue playback', () => {
   });
 
   async function startEvent() {
-    render(<DailyResonance />);
+    const view = render(<DailyResonance />);
     fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
     await act(async () => {
       await Promise.resolve();
@@ -110,6 +128,7 @@ describe('Lucky Meter event cue playback', () => {
       vi.advanceTimersByTime(EVENT_START_MS);
     });
     expect(stageControl.onCue).toBeTypeOf('function');
+    return view;
   }
 
   it('plays no event cue before the cinematic starts', async () => {
@@ -132,16 +151,141 @@ describe('Lucky Meter event cue playback', () => {
     expect(burst.rate).toHaveBeenCalledWith(1.08, 1);
 
     act(() => stageControl.onCue('finale-boom'));
-    // The finale adds the recorded boom and a second, slower body layer.
+    // The finale adds the recorded boom and a second, slower body layer at the
+    // measured safe gains (0.95 + 0.34, below clipping with the crackle).
     expect(finale.play).toHaveBeenCalledTimes(1);
+    expect(finale.volume).toHaveBeenCalledWith(0.95, 1);
     expect(burst.play).toHaveBeenCalledTimes(2);
     expect(burst.rate).toHaveBeenLastCalledWith(0.72, 1);
+    expect(burst.volume).toHaveBeenLastCalledWith(0.34, 1);
 
     // The slow firework body is transient, not part of the sustained stop list.
     act(() => stageControl.onComplete());
     expect(burst.fade).not.toHaveBeenCalled();
     expect(burst.stop).not.toHaveBeenCalled();
-    expect(finale.fade).toHaveBeenCalledWith(0.96, 0, 320, 1);
+    expect(finale.fade).toHaveBeenCalledWith(0.95, 0, 320, 1);
+  });
+
+  it('skips a cue layer that is still loading or failed instead of playing stale audio', async () => {
+    await startEvent();
+    const burst = soundFor('freesound_community-fireworks-1-94483.mp3');
+
+    loadState.current = 'loading';
+    act(() => stageControl.onCue('firework-burst'));
+    expect(burst.state).toHaveBeenCalled();
+    expect(burst.play).not.toHaveBeenCalled();
+
+    loadState.current = 'unloaded';
+    act(() => stageControl.onCue('finale-boom'));
+    expect(burst.play).not.toHaveBeenCalled();
+    const finale = soundFor('lucky-meter-finale-boom.wav');
+    expect(finale.play).not.toHaveBeenCalled();
+
+    loadState.current = 'loaded';
+    act(() => stageControl.onCue('firework-burst'));
+    expect(burst.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('fades the willow crackle on the engine marker and stops it with the last spark', async () => {
+    await startEvent();
+    const willow = soundFor('mixkit-firework-crackle.mp3');
+    const boom = soundFor('lucky-meter-finale-boom.wav');
+
+    act(() => stageControl.onCue('finale-boom'));
+    act(() => stageControl.onCue('firework-willow'));
+    expect(willow.play).toHaveBeenCalledTimes(1);
+    expect(willow.volume).toHaveBeenCalledWith(0.72, 1);
+    expect(boom.play).toHaveBeenCalledTimes(1);
+
+    // No wall-clock timer stops the crackle while sparks are still visible.
+    await act(async () => {
+      vi.advanceTimersByTime(9000);
+    });
+    expect(willow.fade).not.toHaveBeenCalled();
+    expect(willow.stop).not.toHaveBeenCalled();
+
+    // The engine fades from the live volume, then stops at the spark's end.
+    willow.volume.mockReturnValue(0.31);
+    act(() => stageControl.onCue(FIREWORK_CRACKLE_FADE_CUE));
+    expect(willow.fade).toHaveBeenCalledWith(0.31, 0, WILLOW_CRACKLE_FADE_MS, 1);
+    expect(willow.stop).not.toHaveBeenCalled();
+
+    act(() => stageControl.onCue(FIREWORK_CRACKLE_STOP_CUE));
+    expect(willow.stop).toHaveBeenCalledWith(1);
+
+    // Completion after the stop marker neither fades nor stops it twice.
+    act(() => stageControl.onComplete());
+    expect(willow.fade).toHaveBeenCalledTimes(1);
+    expect(willow.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops sustained event audio when the tab becomes hidden', async () => {
+    await startEvent();
+    const willow = soundFor('mixkit-firework-crackle.mp3');
+    const boom = soundFor('lucky-meter-finale-boom.wav');
+    act(() => stageControl.onCue('finale-boom'));
+    act(() => stageControl.onCue('firework-willow'));
+
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(boom.fade).toHaveBeenCalledWith(0.95, 0, 120, 1);
+    expect(willow.fade).toHaveBeenCalledWith(0.72, 0, 120, 1);
+    await act(async () => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(boom.stop).toHaveBeenCalledWith(1);
+    expect(willow.stop).toHaveBeenCalledWith(1);
+    visibility.mockRestore();
+  });
+
+  it('cleans up the crackle when the day rolls over and the event changes', async () => {
+    const view = await startEvent();
+    const willow = soundFor('mixkit-firework-crackle.mp3');
+    act(() => stageControl.onCue('firework-willow'));
+    expect(willow.play).toHaveBeenCalledTimes(1);
+
+    countdown.state = {
+      ...countdown.state,
+      dateKey: '2026-11-15',
+      formatted: '23:59:59',
+    };
+    act(() => {
+      view.rerender(<DailyResonance />);
+    });
+
+    expect(willow.fade).toHaveBeenCalledWith(0.72, 0, 320, 1);
+    await act(async () => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(willow.stop).toHaveBeenCalledWith(1);
+  });
+
+  it('never starts the cinematic or its audio under reduced motion', async () => {
+    window.matchMedia = vi.fn((query) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    render(<DailyResonance />);
+    fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(EVENT_START_MS + 1000);
+    });
+
+    expect(stageControl.onCue).toBeNull();
+    expect(screen.queryByTestId('cosmic-event-stage')).not.toBeInTheDocument();
+    for (const sound of eventSounds()) {
+      expect(sound.play).not.toHaveBeenCalled();
+    }
+    delete window.matchMedia;
   });
 
   it('never plays thunder on top of the strike and throttles the rumble', async () => {
@@ -223,8 +367,11 @@ describe('Lucky Meter event cue playback', () => {
     expect(rustle.play).toHaveBeenCalledTimes(1);
   });
 
-  it('releases every sound on unmount', async () => {
+  it('releases every sound on unmount while the crackle is still playing', async () => {
     await startEvent();
+    const willow = soundFor('mixkit-firework-crackle.mp3');
+    act(() => stageControl.onCue('firework-willow'));
+    expect(willow.play).toHaveBeenCalledTimes(1);
     expect(howls.length).toBeGreaterThan(0);
     cleanup();
     for (const sound of howls) {

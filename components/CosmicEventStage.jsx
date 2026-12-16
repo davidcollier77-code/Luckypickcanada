@@ -16,10 +16,12 @@ const FALLBACK_GLOWS = {
  * Mounts the WebGL cinematic stage for one event run.
  *
  * The far surface sits behind the meter and result content. A second, fully
- * transparent near surface is composited above the interface so near meteors,
- * foreground lightning and the finale's golden sparks pass in front of the
- * meter and supporting panels. Both surfaces are pointer-transparent, so every
- * control remains clickable throughout.
+ * transparent near surface is composited above every piece of the result
+ * interface (meter, colour/number panels, message, Share/Home dock, countdown)
+ * so near meteors, foreground lightning and the finale's golden sparks visibly
+ * pass in front of them. Both surfaces are pointer-transparent, so every
+ * control remains clickable throughout. Only the entry overlay sits above the
+ * foreground layer.
  *
  * If WebGL is unavailable, a static glow keeps the moment visually complete and
  * the caller still receives a completion callback after the documented
@@ -121,14 +123,16 @@ export default function CosmicEventStage({
         )}
       </div>
 
-      {/* Foreground layer: above the meter and interface, but never interactive. */}
+      {/* Foreground layer: above every result-interface layer (content z-20,
+          dock z-40), below the entry overlay (z-70), never interactive. */}
       <canvas
         ref={foregroundRef}
         data-testid="cosmic-event-foreground"
         aria-hidden="true"
-        className={`pointer-events-none fixed inset-0 z-40 h-full w-full ${
+        className={`pointer-events-none fixed inset-0 z-[50] h-full w-full ${
           hasForeground ? 'opacity-100' : 'opacity-0'
         }`}
+        style={{ zIndex: 50 }}
       />
     </>
   );

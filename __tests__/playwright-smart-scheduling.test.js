@@ -33,11 +33,12 @@ function assertExactCoverage(files, buckets) {
 
 describe('Playwright shard planning', () => {
   it('discovers every committed spec file and only specs', () => {
-    expect(discovered).toHaveLength(23);
+    expect(discovered).toHaveLength(24);
     expect(discovered.every((file) => file.endsWith('.spec.ts'))).toBe(true);
     expect(discovered).toContain('button-experience.spec.ts');
     expect(discovered).toContain('crystal-ball.spec.ts');
     expect(discovered).toContain('lucky-meter-arrival-entry.spec.ts');
+    expect(discovered).toContain('lucky-meter-audio-mix.spec.ts');
     expect(discovered).toContain('lucky-meter-evidence.spec.ts');
     expect(discovered).toContain('mobile-accessibility.spec.ts');
   });
@@ -334,6 +335,24 @@ describe('visual spec selection', () => {
     expect(selectSpecs(['app/page.js'], null, discovered, { mode: 'subset' }).mode).toBe('all');
   });
 
+  it('sends sound assets to the audio-mix spec without widening checkout or focus changes', () => {
+    const sounds = selectSpecs(['public/sounds/lucky-meter-finale-boom.wav'], map, discovered, {
+      mode: 'subset',
+    });
+    expect(sounds.mode).toBe('subset');
+    expect(sounds.specs).toContain('lucky-meter-audio-mix.spec.ts');
+    // Existing visual coverage for shipped sounds stays intact.
+    expect(sounds.specs).toContain('homepage.spec.ts');
+    expect(sounds.cinematic_required).toBe(false);
+
+    for (const path of ['app/checkout-modal.jsx', 'app/lib/focus-trap.js']) {
+      const shared = selectSpecs([path], map, discovered, { mode: 'subset' });
+      expect(shared.mode, path).toBe('subset');
+      expect(shared.specs, path).not.toContain('lucky-meter-audio-mix.spec.ts');
+      expect(shared.specs, path).toContain('homepage.spec.ts');
+    }
+  });
+
   it('decides the cinematic Lucky Meter suite from the selected set', () => {
     const crystalBall = selectSpecs(['app/crystal-ball/page.js'], map, discovered, {
       mode: 'subset',
@@ -345,6 +364,7 @@ describe('visual spec selection', () => {
       mode: 'subset',
     });
     expect(luckyMeter.specs).toContain(CINEMATIC_SPEC);
+    expect(luckyMeter.specs).toContain('lucky-meter-audio-mix.spec.ts');
     // crystal-ball-daily-limit.spec.ts loads /lucky-meter and asserts its
     // "Next Reveal In" countdown, so a Lucky Meter change must run it too.
     expect(luckyMeter.specs).toContain('crystal-ball-daily-limit.spec.ts');

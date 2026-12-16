@@ -49,12 +49,23 @@ describe('arrival leaves composition', () => {
       expect(item.y).toBeLessThanOrEqual(GROUND.max);
       expect(item.x).toBeGreaterThanOrEqual(0.03);
       expect(item.x).toBeLessThanOrEqual(0.97);
-      expect(item.size).toBeGreaterThanOrEqual(24);
-      expect(item.size).toBeLessThanOrEqual(56);
+      expect(item.size).toBeGreaterThanOrEqual(18);
+      expect(item.size).toBeLessThanOrEqual(64);
+      expect(item.flat).toBeGreaterThanOrEqual(0.5);
+      expect(item.flat).toBeLessThanOrEqual(0.66);
+      expect(item.slide).toBeGreaterThan(0);
       expect(item.colour.albedo).toHaveLength(3);
       expect(item.id).toMatch(/^arrival-leaf-/);
       expect(item).not.toHaveProperty('swayAmp');
       expect(item).not.toHaveProperty('breathSpeed');
+    }
+
+    // The pile opens out from the centre: both sides are carried away and
+    // every leaf's drift sign follows its side of the composition.
+    expect(leaves.some((item) => item.driftSign < 0)).toBe(true);
+    expect(leaves.some((item) => item.driftSign > 0)).toBe(true);
+    for (const item of leaves) {
+      expect(item.driftSign).toBe(item.x < 0.5 ? -1 : item.x > 0.5 ? 1 : item.driftSign);
     }
 
     // A pile needs depth and overlap, not one flat row of the same object.
@@ -141,7 +152,47 @@ describe('arrival leaves composition', () => {
       expect(first.rotation).toBe(item.rotation);
       expect(first.scaleX).toBe(item.tilt);
       expect(first.scaleY).toBe(1);
+      expect(first.flatten).toBe(item.flat);
+      expect(first.shadowAlpha).toBe(1);
     }
+  });
+
+  it('varies rotation naturally across both directions instead of a uniform row', () => {
+    let value = 0;
+    const stepping = () => {
+      value = (value + 0.137) % 1;
+      return value;
+    };
+    const leaves = createArrivalLeaves(stepping, 34, { width: 1440, height: 900 });
+    const rotations = leaves.map((item) => item.rotation);
+    expect(Math.max(...rotations) - Math.min(...rotations)).toBeGreaterThan(1.4);
+    expect(leaves.some((item) => item.rotation < -0.4)).toBe(true);
+    expect(leaves.some((item) => item.rotation > 0.4)).toBe(true);
+    expect(new Set(leaves.map((item) => item.flat.toFixed(2))).size).toBeGreaterThan(3);
+  });
+
+  it('uses perspective so nearer leaves read slightly larger than farther ones', () => {
+    const leaves = createArrivalLeaves(still, 34, { width: 1440, height: 900 });
+    const far = leaves.filter((item) => item.depth <= 0.68);
+    const near = leaves.filter((item) => item.depth >= 0.85);
+    expect(far.length).toBeGreaterThan(3);
+    expect(near.length).toBeGreaterThan(3);
+    const average = (items) => items.reduce((sum, item) => sum + item.size, 0) / items.length;
+    expect(average(near)).toBeGreaterThan(average(far));
+  });
+
+  it('stagger lift starts across the breeze window rather than in one wave', () => {
+    const leaves = createArrivalLeaves(still, 34, { width: 1440, height: 900 });
+    const delays = leaves.map((item) => item.liftDelay);
+    expect(Math.min(...delays)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...delays)).toBeLessThanOrEqual(ARRIVAL_TIMING.liftSpreadMs);
+    expect(Math.max(...delays) - Math.min(...delays)).toBeGreaterThan(650);
+    expect(new Set(delays.map((delay) => Math.round(delay))).size).toBeGreaterThan(20);
+    const probeAt = ARRIVAL_TIMING.restMs + 320;
+    const lifted = leaves.filter((item) => sampleArrivalLeaf(item, probeAt, { gust: 0, cross: 0 }).lifted);
+    const resting = leaves.filter((item) => sampleArrivalLeaf(item, probeAt, { gust: 0, cross: 0 }).settled);
+    expect(lifted.length).toBeGreaterThan(0);
+    expect(resting.length).toBeGreaterThan(0);
   });
 
   it('uses smaller leaves in the same ground strip on a phone', () => {
@@ -230,7 +281,13 @@ describe('arrival leaves composition', () => {
     );
     const rest = sampleArrivalLeaf(fitted, 0, { gust: 0, cross: 0 });
     expect(rest.y).toBe(fitted.y);
-    const lifting = sampleArrivalLeaf(fitted, ARRIVAL_TIMING.restMs + 50, {
+    const sliding = sampleArrivalLeaf(fitted, ARRIVAL_TIMING.restMs + 50, {
+      gust: 0,
+      cross: 0,
+    });
+    expect(sliding.lifted).toBe(true);
+    expect(sliding.y).toBe(fitted.y);
+    const lifting = sampleArrivalLeaf(fitted, ARRIVAL_TIMING.restMs + 180, {
       gust: 0,
       cross: 0,
     });
@@ -266,6 +323,8 @@ describe('arrival leaves motion', () => {
       expect(state.rotation).toBe(leaf.rotation);
       expect(state.scaleX).toBe(leaf.tilt);
       expect(state.scaleY).toBe(1);
+      expect(state.flatten).toBe(0.58);
+      expect(state.shadowAlpha).toBe(1);
     }
 
     // The hold is a real pause, not a rushed pre-roll.
@@ -305,6 +364,8 @@ describe('arrival leaves motion', () => {
         expect(held.rotation).toBe(start.rotation);
         expect(held.scaleX).toBe(start.scaleX);
         expect(held.scaleY).toBe(start.scaleY);
+        expect(held.flatten).toBe(start.flatten);
+        expect(held.shadowAlpha).toBe(start.shadowAlpha);
         expect(held.alpha).toBe(start.alpha);
         const cleared = sampleArrivalLeaf(item, duration, { gust: 0, cross: 0 });
         expect(cleared.visible).toBe(false);
@@ -349,6 +410,21 @@ describe('arrival leaves motion', () => {
     expect(lifting.settled).toBe(false);
   });
 
+  it('slides slightly outward before the leaf peels off and lifts', () => {
+    const slid = sampleArrivalLeaf(leaf, ARRIVAL_TIMING.restMs + 95, { gust: 0, cross: 0 });
+    // 5% of the crossing is inside the pre-lift slide: horizontal motion is
+    // visible while the leaf has not yet risen off the implied surface.
+    expect(slid.lifted).toBe(true);
+    expect(slid.x - leaf.x).toBeGreaterThan(0.0005);
+    expect(slid.y).toBe(leaf.y);
+    expect(slid.flatten).toBeCloseTo(leaf.flat ?? 0.58, 1);
+
+    const peeled = sampleArrivalLeaf(leaf, ARRIVAL_TIMING.restMs + 400, { gust: 0, cross: 0 });
+    expect(peeled.y).toBeLessThan(leaf.y);
+    expect(peeled.flatten).toBeGreaterThan(slid.flatten);
+    expect(peeled.shadowAlpha).toBeLessThan(slid.shadowAlpha);
+  });
+
   it('drifts, turns and flutters while it is carried away', () => {
     const start = ARRIVAL_TIMING.restMs + 300;
     const early = sampleArrivalLeaf(leaf, start, { gust: 0.4, cross: 0.2 });
@@ -359,7 +435,45 @@ describe('arrival leaves motion', () => {
     expect(later.y).toBeLessThan(early.y);
     expect(later.rotation).not.toBe(early.rotation);
     expect(later.scaleX).not.toBe(early.scaleX);
+    expect(later.flatten).toBeGreaterThan(early.flatten);
     expect(early.alpha).toBe(1);
+  });
+
+  it('clears the meter and both phone edges horizontally while still visible, never sinking', () => {
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+      { width: 412, height: 915 },
+      { width: 360, height: 780 },
+    ]) {
+      const leaves = createArrivalLeaves(still, 34, viewport);
+      for (const item of leaves) {
+        const start = ARRIVAL_TIMING.restMs + item.liftDelay;
+        let previousY = sampleArrivalLeaf(item, 0, { gust: 0, cross: 0 }).y;
+        for (const progress of [0.1, 0.25, 0.4, 0.55, 0.7, 0.8, 0.9]) {
+          const state = sampleArrivalLeaf(item, start + progress * item.flightMs, {
+            gust: 0,
+            cross: 0,
+          });
+          // The path arcs outward and upward; it never drops to the bottom of
+          // the screen on the way out.
+          expect(state.y, `${item.id} at ${progress}`).toBeLessThanOrEqual(previousY + 1e-9);
+          previousY = state.y;
+          if (progress >= 0.8) {
+            // By 80% of the crossing every leaf is outside the full-width
+            // phone canvas horizontally, so the entire meter column is clear
+            // while leaves are still fading rather than vanishing together.
+            expect(state.x < 0.04 || state.x > 0.96, `${item.id} x=${state.x}`).toBe(true);
+          }
+        }
+        const clearing = sampleArrivalLeaf(item, start + 0.8 * item.flightMs, {
+          gust: 0,
+          cross: 0,
+        });
+        expect(clearing.visible).toBe(true);
+        expect(clearing.alpha).toBeGreaterThan(0.3);
+      }
+    }
   });
 
   it('carries the left half of the pile the other way so the gust opens out', () => {
@@ -413,6 +527,34 @@ describe('arrival leaves motion', () => {
     expect(
       getArrivalDurationMs([{ liftDelay: 5000, flightMs: 5000 }]),
     ).toBe(ARRIVAL_TIMELINE.totalMs);
+  });
+
+  it('holds a flat, individually shadowed leaf at rest and fades its contact shadow on lift', () => {
+    const atRest = sampleArrivalLeaf(leaf, 0, { gust: 0, cross: 0 });
+    expect(atRest.scaleY).toBe(1);
+    expect(atRest.flatten).toBe(0.58);
+    expect(atRest.shadowAlpha).toBe(1);
+    const lifting = sampleArrivalLeaf(leaf, ARRIVAL_TIMING.restMs + 120, {
+      gust: 0,
+      cross: 0,
+    });
+    expect(lifting.shadowAlpha).toBeLessThan(0.5);
+    expect(lifting.flatten).toBeGreaterThan(atRest.flatten);
+    const airborne = sampleArrivalLeaf(leaf, ARRIVAL_TIMING.restMs + 700, {
+      gust: 0,
+      cross: 0,
+    });
+    expect(airborne.shadowAlpha).toBe(0);
+    // Airborne flutter stays near the full silhouette instead of collapsing the
+    // maple into a thin, vertically mirrored sliver.
+    for (let elapsed = 0; elapsed <= leaf.flightMs; elapsed += 50) {
+      const state = sampleArrivalLeaf(leaf, ARRIVAL_TIMING.restMs + elapsed, {
+        gust: 0,
+        cross: 0,
+      });
+      expect(state.scaleY).toBeGreaterThanOrEqual(0.9 - 1e-9);
+      expect(state.scaleY).toBeLessThanOrEqual(1.1 + 1e-9);
+    }
   });
 
   it('uses the shared, finite wind field', () => {

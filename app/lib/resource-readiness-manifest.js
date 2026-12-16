@@ -143,13 +143,15 @@ export const EXPERIENCE_DEFINITIONS = Object.freeze([
     ],
   },
   {
-    // Version 7 prepares the whole reading, not only the page arrival: the
-    // celebration's wrapper chunk and the Spark's italic face are registered,
-    // and the entry sound scope includes both finale layers. The celebration's
-    // shader programs still compile in its own context at Start; entry creates
-    // no extra surface. The audio adapter only prepares; Start owns playback.
+    // Version 8 prepares the whole reading, not only the page arrival, and
+    // separates entry-critical visuals from deferred audio. The celebration's
+    // wrapper chunk, the Spark's italic face and the reflection artwork are
+    // requested before the sound set; only the seven entry-critical resources
+    // (sky, route, four chunks, artwork) gate the entry ring. The celebration's shader programs still compile in its
+    // own context at Start; entry creates no extra surface. The audio adapter
+    // only prepares; Start owns playback.
     id: 'lucky-meter',
-    version: 7,
+    version: 8,
     label: 'Lucky Meter / Daily Resonance',
     routes: ['/lucky-meter'],
     dependsOn: [],

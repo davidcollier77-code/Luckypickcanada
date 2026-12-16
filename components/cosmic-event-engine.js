@@ -58,6 +58,17 @@ import { createSkyLightProgram } from '../app/lib/gpu-lighting';
 import { clearSceneLights, publishSceneLights } from '../app/lib/gpu-scene-light';
 import { depthScale } from '../app/lib/gpu-math';
 import { getThunderCue, getThunderDelayMs } from '../app/lib/lucky-meter/event-audio';
+import {
+  FINALE_SHELLS,
+  FIREWORK_CRACKLE_FADE_CUE,
+  FIREWORK_CRACKLE_STOP_CUE,
+  FIREWORK_PALETTES,
+  GOLDEN_RAIN_TUNING,
+  OPENING_BURST_TUNING,
+  WILLOW_CRACKLE_DELAY_MS,
+  getFinaleCrackleSchedule,
+  getFireworkFinaleTiming,
+} from '../app/lib/lucky-meter/firework-finale';
 
 const HAZE_VERTEX_SHADER = `
 attribute vec2 a_uv;
@@ -468,36 +479,50 @@ export function createCosmicEventEngine({
   let centreX = width / 2;
   let centreY = height / 2;
 
-  const basePointBudget =
-    quality.tier === 'high' ? 44000 : quality.tier === 'balanced' ? 24000 : 11000;
-  const farLimit = Math.round(basePointBudget * (nearSurface ? 0.6 : 1));
-  const nearLimit = Math.round(basePointBudget * 0.65);
+  // The enhanced finale adds a fuller chrysanthemum, long willow streamers and
+  // full-width foreground rain. Only fireworks get that expanded headroom;
+  // meteor and lightning keep the original capacities so they do not reserve
+  // fireworks-sized buffers. The constrained tier keeps its original safeguards
+  // (single surface, 11k point ceiling, lower particle scale and sparkBudget).
+  const isFireworkEvent = eventId === 'fireworks';
+  const basePointBudget = isFireworkEvent
+    ? quality.tier === 'high'
+      ? 130000
+      : quality.tier === 'balanced'
+        ? 95000
+        : 11000
+    : quality.tier === 'high'
+      ? 44000
+      : quality.tier === 'balanced'
+        ? 24000
+        : 11000;
+  const farLimit = Math.round(
+    basePointBudget * (nearSurface ? (isFireworkEvent ? 0.62 : 0.6) : 1),
+  );
+  const nearLimit = Math.round(basePointBudget * (isFireworkEvent ? 0.5 : 0.65));
   const farBatch = new PointBatch(Math.round(farLimit * 0.6), farLimit);
   const nearBatch = nearSurface ? new PointBatch(Math.round(nearLimit * 0.6), nearLimit) : null;
 
-  const maxLiveParticles =
-    quality.tier === 'high' ? 7200 : quality.tier === 'balanced' ? 4600 : 2200;
+  const maxLiveParticles = isFireworkEvent
+    ? quality.tier === 'high'
+      ? 8800
+      : quality.tier === 'balanced'
+        ? 5600
+        : 2200
+    : quality.tier === 'high'
+      ? 7200
+      : quality.tier === 'balanced'
+        ? 4600
+        : 2200;
 
-  // Opening bursts are strictly red and white; gold/amber is reserved for the finale.
-  const redPalette = [
-    hexToRgb('#ff3b45'),
-    hexToRgb('#ff5a52'),
-    hexToRgb('#ffd2cf'),
-    hexToRgb('#ffffff'),
-  ];
-  const silverPalette = [
-    hexToRgb('#ffffff'),
-    hexToRgb('#eef6ff'),
-    hexToRgb('#cddced'),
-    hexToRgb('#fbf7ea'),
-  ];
-  const finalePalette = [
-    hexToRgb('#ffcf7a'),
-    hexToRgb('#ffb020'),
-    hexToRgb('#fff3c4'),
-    hexToRgb('#ffd166'),
-    hexToRgb('#fff9e6'),
-  ];
+  // Opening bursts are strictly red and white; gold, amber and warm white are
+  // reserved for the finale (palettes live in firework-finale.js).
+  const redPalette = FIREWORK_PALETTES.red.map(hexToRgb);
+  const silverPalette = FIREWORK_PALETTES.silver.map(hexToRgb);
+  const finalePalette = FIREWORK_PALETTES.finale.map(hexToRgb);
+  const finaleCorePalette = FIREWORK_PALETTES.finaleCore.map(hexToRgb);
+  const willowPalette = FIREWORK_PALETTES.willow.map(hexToRgb);
+  const goldenRainPalette = FIREWORK_PALETTES.goldenRain.map(hexToRgb);
   const emberPalette = [hexToRgb('#ffb347'), hexToRgb('#ffd08a'), hexToRgb('#ff8a3d')];
   const boltCore = hexToRgb('#ffffff');
   const boltHalo = hexToRgb('#9cc4ff');
@@ -535,6 +560,17 @@ export function createCosmicEventEngine({
   const cueQueue = [];
   let nextSpawnIndex = 0;
   let finaleSpawned = false;
+  let finaleSparkEndsAt = 0;
+  let finaleCrackleFadeAt = 0;
+  let finaleCrackleStopAt = 0;
+  let finaleSpawnElapsed = 0;
+  let finaleWillowCueAt = 0;
+  let finaleCrackleFadeEntry = null;
+  let finaleCrackleStopEntry = null;
+  let finaleTrackedFireworks = [];
+  let finaleSparksEndedAt = null;
+  let finaleCrackleFadeFiredAt = 0;
+  let finaleCrackleStopFiredAt = 0;
   let flash = 0;
   let flashPosition = [width * 0.5, height * 0.2];
   let hazeStrength = 0;
@@ -631,7 +667,85 @@ export function createCosmicEventEngine({
     const time = Math.max(0, Number(at) || 0);
     let index = cueQueue.length;
     while (index > 0 && cueQueue[index - 1].at > time) index -= 1;
-    cueQueue.splice(index, 0, { at: time, cue });
+    const entry = { at: time, cue };
+    cueQueue.splice(index, 0, entry);
+    return entry;
+  }
+
+  /** Moves a pending queued cue without reviving one already emitted. */
+  function moveQueuedCue(entry, at) {
+    if (!entry || !cueQueue.includes(entry)) return;
+    entry.at = Math.max(0, Number(at) || 0);
+    cueQueue.sort((left, right) => left.at - right.at);
+  }
+
+  function removeQueuedCue(entry) {
+    const index = cueQueue.indexOf(entry);
+    if (index >= 0) cueQueue.splice(index, 1);
+  }
+
+  /**
+   * Re-derives the final crackle fade and stop from the live finale particles
+   * after the current paint step. Particle age advances on the capped paint
+   * clock, so slow frames make the last spark outlive the wall-clock estimate.
+   * Once the last spark dies, its end is recorded once and the estimates freeze
+   * so later empty paints cannot keep moving the reported times.
+   */
+  function refreshFinaleCrackleSchedule() {
+    if (finaleSparksEndedAt !== null) return;
+    let remainingSeconds = 0;
+    for (const firework of finaleTrackedFireworks) {
+      for (const particle of firework.particles) {
+        const remaining = particle.life - particle.age;
+        if (remaining > remainingSeconds) remainingSeconds = remaining;
+      }
+    }
+    // Only the firework finale spawns embers, so the live list is sufficient
+    // and excludes embers already removed by age or screen bounds.
+    for (const ember of embers) {
+      const remaining = ember.life - ember.age;
+      if (remaining > remainingSeconds) remainingSeconds = remaining;
+    }
+    if (remainingSeconds <= 0) finaleSparksEndedAt = elapsed;
+    const lastSparkEndMs = elapsed + Math.max(0, remainingSeconds) * 1000;
+    const crackle = getFinaleCrackleSchedule({
+      finaleAtMs: finaleSpawnElapsed,
+      durationMs,
+      lastSparkEndMs,
+      willowCueAtMs: finaleWillowCueAt,
+    });
+    finaleSparkEndsAt = lastSparkEndMs;
+    finaleCrackleFadeAt = crackle.fadeAtMs;
+    finaleCrackleStopAt = crackle.stopAtMs;
+    moveQueuedCue(finaleCrackleFadeEntry, crackle.fadeAtMs);
+    moveQueuedCue(finaleCrackleStopEntry, crackle.stopAtMs);
+  }
+
+  /**
+   * Dispatches crackle lifecycle cues only after the current particle step has
+   * refreshed their deadlines, so a late raw callback cannot emit a fade or
+   * stop that the capped paint step would push back into the future.
+   */
+  function dispatchFinaleCrackleCues() {
+    if (!finaleSpawned || eventId !== 'fireworks') return;
+    if (
+      finaleCrackleFadeEntry &&
+      !finaleCrackleFadeFiredAt &&
+      finaleCrackleFadeEntry.at <= elapsed
+    ) {
+      finaleCrackleFadeFiredAt = elapsed;
+      removeQueuedCue(finaleCrackleFadeEntry);
+      emitCue(FIREWORK_CRACKLE_FADE_CUE);
+    }
+    if (
+      finaleCrackleStopEntry &&
+      !finaleCrackleStopFiredAt &&
+      finaleCrackleStopEntry.at <= elapsed
+    ) {
+      finaleCrackleStopFiredAt = elapsed;
+      removeQueuedCue(finaleCrackleStopEntry);
+      emitCue(FIREWORK_CRACKLE_STOP_CUE);
+    }
   }
 
   function pushPoint(x, y, size, color, alpha, near = false) {
@@ -1147,16 +1261,22 @@ export function createCosmicEventEngine({
     near,
     depth,
     branchAt = 0,
+    delay = 0,
+    brightness = 1,
   }) {
     return {
       x,
       y,
       vx,
       vy,
-      age: 0,
+      // A delayed foreground spark starts its age below zero and is not drawn
+      // or moved until the cascade reaches it.
+      age: -Math.max(0, delay),
+      delay: Math.max(0, delay),
       life,
       colour,
       size,
+      brightness,
       gravity,
       drag,
       trail,
@@ -1172,21 +1292,28 @@ export function createCosmicEventEngine({
   }
 
   function spawnBurst(screenX, screenY, spec) {
-    // The finale layers four shells and its golden fall, so the live-burst cap
-    // has room for them without ever dropping a finale shell.
-    if (fireworks.length > 9) return;
+    // The live-burst cap keeps overlapping opening pops bounded. Finale shells
+    // are exempt: opening bursts can still be alive when the finale opens, and
+    // the flagship gold-and-white shells must never be suppressed by them.
+    if (!spec.finale && fireworks.length > 9) return null;
     const remaining = Math.max(0, maxLiveParticles - liveParticleCount());
-    if (remaining <= 0) return;
+    if (remaining <= 0) return null;
 
     const scale = clamp(qualityScale * quality.particleScale, 0.45, 1.3);
     const particles = [];
     const kind = spec.kind;
     const palette =
-      kind === 'silver' ? silverPalette : kind === 'gold' || kind === 'willow' || kind === 'goldCore'
-        ? finalePalette
-        : redPalette;
+      kind === 'silver'
+        ? silverPalette
+        : kind === 'willow'
+          ? willowPalette
+          : kind === 'goldCore'
+            ? finaleCorePalette
+            : kind === 'gold'
+              ? finalePalette
+              : redPalette;
     const count = Math.min(remaining, Math.round(spec.count * scale * (coarsePointer ? 0.85 : 1)));
-    if (count <= 0) return;
+    if (count <= 0) return null;
 
     const depth = spec.depth ?? 0.85;
     const projection = depthScale(depth);
@@ -1197,7 +1324,11 @@ export function createCosmicEventEngine({
       // A real sphere, not a ring: the depth component gives each particle its
       // own brightness and size, which is what makes the shell read as volume.
       const [dx, dy, dz] = sphereDirection(index, count);
-      const jitter = 0.86 + Math.pow(planRandom(), 0.4) * 0.3;
+      // A chrysanthemum has long outer rays and shorter inner filler. The
+      // finale's flagship shells widen the ray range; opening pops keep theirs.
+      const jitter = spec.rayJitter
+        ? 0.72 + Math.pow(planRandom(), 0.55) * 0.52
+        : 0.86 + Math.pow(planRandom(), 0.4) * 0.3;
       const speed = spec.speed * jitter;
 
       const isWillow = kind === 'willow';
@@ -1217,6 +1348,7 @@ export function createCosmicEventEngine({
               : isSilver ? randomBetween(planRandom, 2.6, 4.6)
                 : randomBetween(planRandom, 5.2, 9.4)) *
             (0.9 + (spec.sizeMultiplier ?? 1) * 0.18) *
+            (spec.sizeScale ?? 1) *
             effectScale,
           life: isWillow
             ? randomBetween(planRandom, 4.6, 5.4)
@@ -1225,9 +1357,11 @@ export function createCosmicEventEngine({
               : isSilver
                 ? randomBetween(planRandom, 2.2, 3.2)
                 : randomBetween(planRandom, 2.5, 3.5),
-          gravity: isWillow ? 118 : isGold ? 66 : isSilver ? 48 : 78,
-          drag: isWillow ? 0.994 : isGold ? 0.989 : isSilver ? 0.989 : 0.977,
-          trail: isWillow ? 16 : isGold ? 12 : isSilver ? 13 : 8,
+          // Willow streamers hang longer and fall more gently; the chrysanthemum
+          // opens with slightly more gravity than the old gold shell.
+          gravity: isWillow ? 88 : isGold ? 62 : isSilver ? 48 : 78,
+          drag: isWillow ? 0.993 : isGold ? 0.988 : isSilver ? 0.989 : 0.977,
+          trail: spec.trail ?? (isWillow ? 22 : isGold ? 12 : isSilver ? 13 : 8),
           kind: isWillow ? 'willow' : kind,
           near: nearForParticle(index),
           depth: depth + dz * 0.32,
@@ -1236,8 +1370,8 @@ export function createCosmicEventEngine({
       );
     }
 
-    if (particles.length === 0) return;
-    fireworks.push({
+    if (particles.length === 0) return null;
+    const firework = {
       particles,
       bornAt: elapsed,
       screenX,
@@ -1248,7 +1382,8 @@ export function createCosmicEventEngine({
         Math.max(70, Math.min(320, (spec.speed ?? 160) * 0.42)) *
         (kind.startsWith('gold') ? 1.45 : 1),
       lightColor: palette[0],
-    });
+    };
+    fireworks.push(firework);
 
     // The detonation lights the sky, the smoke and the gold around it.
     const lightStrength =
@@ -1262,39 +1397,82 @@ export function createCosmicEventEngine({
       life: kind.startsWith('gold') ? 1.7 : 1.05,
       kind: 'firework',
     });
+    return firework;
   }
 
-  /** Golden rain that falls across the interface in front of everything. */
+  /**
+   * Golden rain that falls across the interface in front of everything.
+   *
+   * Two overlapping emitters share the count: a stratified full-width curtain
+   * so sparks cross every part of the result interface, and a burst-centred
+   * cascade that fans out of the chrysanthemum. Delays cascade the arrival,
+   * while life, gravity, drag, size, brightness and trajectory vary per spark.
+   * Delays plus life stay inside the finale window so nothing is truncated by
+   * the stage's natural fade.
+   */
   function spawnGoldenFall(screenX, screenY, count) {
     const remaining = Math.max(0, maxLiveParticles - liveParticleCount());
     const total = Math.min(remaining, Math.round(count * quality.particleScale * qualityScale));
-    if (total <= 0) return;
+    if (total <= 0) return null;
 
+    const tuning = GOLDEN_RAIN_TUNING;
+    const nearAvailable = canUseNear();
+    const curtainCount = Math.round(total * tuning.curtainShare);
+    const spreadSpeed = Math.max(width, 460);
     const particles = [];
     for (let index = 0; index < total; index += 1) {
-      const angle = Math.PI / 2 + randomBetween(planRandom, -0.82, 0.82);
-      const speed = randomBetween(planRandom, width * 0.022, width * 0.07);
+      const isCurtain = index < curtainCount;
+      let x;
+      let y;
+      let vx;
+      let vy;
+      if (isCurtain) {
+        // Stratified across the full viewport width so every part of the
+        // result interface (countdown, meter, colour/number panels, message,
+        // Share and Home controls) has foreground sparks falling over it.
+        const fraction = (index + planRandom()) / Math.max(1, curtainCount);
+        x = width * (0.035 + clamp(fraction, 0, 0.999999) * 0.93);
+        y = randomBetween(planRandom, -height * 0.03, screenY + height * 0.06);
+        const angle = Math.PI / 2 + randomBetween(planRandom, -0.62, 0.62);
+        const speed = randomBetween(planRandom, spreadSpeed * 0.035, spreadSpeed * 0.11);
+        vx = Math.cos(angle) * speed + randomBetween(planRandom, -width * 0.02, width * 0.02);
+        vy = Math.abs(Math.sin(angle) * speed) + randomBetween(planRandom, 8, 36);
+      } else {
+        x = screenX + randomBetween(planRandom, -width * 0.18, width * 0.18);
+        y = screenY + randomBetween(planRandom, -height * 0.05, height * 0.12);
+        const angle = Math.PI / 2 + randomBetween(planRandom, -0.98, 0.98);
+        const speed = randomBetween(planRandom, spreadSpeed * 0.045, spreadSpeed * 0.13);
+        vx = Math.cos(angle) * speed + randomBetween(planRandom, -width * 0.025, width * 0.025);
+        vy = Math.abs(Math.sin(angle) * speed) + randomBetween(planRandom, 10, 44);
+      }
+      const delay = randomBetween(planRandom, tuning.minDelayMs, tuning.maxDelayMs) / 1000;
+      const life = randomBetween(planRandom, tuning.minLifeMs, tuning.maxLifeMs) / 1000;
+      const bigSpark = planRandom() > 0.88 ? 1.22 : 1;
       particles.push(
         createParticle({
-          x: screenX + randomBetween(planRandom, -18, 18),
-          y: screenY + randomBetween(planRandom, -10, 26),
-          vx: Math.cos(angle) * speed + randomBetween(planRandom, -24, 24),
-          vy: Math.abs(Math.sin(angle) * speed) + randomBetween(planRandom, 12, 48),
-          colour: finalePalette[Math.floor(planRandom() * finalePalette.length)],
-          size: randomBetween(planRandom, 2.8, 5.6) * effectScale,
-          life: randomBetween(planRandom, 4.4, 5.4),
-          gravity: 132,
-          drag: 0.9975,
-          trail: 4,
+          x,
+          y,
+          vx,
+          vy,
+          colour: goldenRainPalette[Math.floor(planRandom() * goldenRainPalette.length)],
+          size: randomBetween(planRandom, tuning.minSize, tuning.maxSize) * effectScale * bigSpark,
+          life,
+          gravity: randomBetween(planRandom, tuning.minGravity, tuning.maxGravity),
+          drag: randomBetween(planRandom, tuning.minDrag, tuning.maxDrag),
+          trail: tuning.trail,
           kind: 'gold',
-          near: canUseNear(),
+          near: nearAvailable,
           depth: 1.5,
+          delay,
+          brightness: randomBetween(planRandom, tuning.minBrightness, tuning.maxBrightness),
         }),
       );
     }
 
-    if (particles.length === 0) return;
-    fireworks.push({ particles, bornAt: elapsed, screenX, screenY, flash: 0 });
+    if (particles.length === 0) return null;
+    const firework = { particles, bornAt: elapsed, screenX, screenY, flash: 0 };
+    fireworks.push(firework);
+    return firework;
   }
 
   function launchFirework(spec, isFinale = false) {
@@ -1316,21 +1494,26 @@ export function createCosmicEventEngine({
     emitCue(isFinale ? 'firework-finale' : 'firework-launch');
   }
 
+  /** Spawns rising embers and returns the longest authored life in seconds. */
   function spawnEmbers(count) {
+    let longestLife = 0;
     for (let index = 0; index < count; index += 1) {
+      const life = randomBetween(planRandom, 3.2, 5.6);
+      if (life > longestLife) longestLife = life;
       embers.push({
         x: planRandom() * width,
         y: height * randomBetween(planRandom, 0.8, 1.04),
         vx: randomBetween(planRandom, -14, 14),
         vy: randomBetween(planRandom, -46, -16),
         age: 0,
-        life: randomBetween(planRandom, 3.2, 5.6),
+        life,
         size: randomBetween(planRandom, 1.6, 4.2),
         color: emberPalette[Math.floor(planRandom() * emberPalette.length)],
         phase: randomBetween(planRandom, 0, Math.PI * 2),
         near: canUseNear() && index % 4 === 0,
       });
     }
+    return longestLife;
   }
 
   // --- Event choreography ------------------------------------------------
@@ -1342,11 +1525,16 @@ export function createCosmicEventEngine({
   // The finale's start follows from the event's duration. The fireworks finale
   // also gets a deeper launch whistle queued before it, so its build-up is
   // audible and distinct from the opening pops.
-  const finaleAt = Math.max(
-    0,
-    durationMs - (eventId === 'meteor' ? 1900 : eventId === 'lightning' ? 2300 : 5600),
-  );
-  if (eventId === 'fireworks') queueCue(Math.max(0, finaleAt - 520), 'firework-finale');
+  const fireworkFinaleTiming = getFireworkFinaleTiming(durationMs);
+  const finaleAt =
+    eventId === 'meteor'
+      ? Math.max(0, durationMs - 1900)
+      : eventId === 'lightning'
+        ? Math.max(0, durationMs - 2300)
+        : fireworkFinaleTiming.finaleAtMs;
+  if (eventId === 'fireworks') {
+    queueCue(fireworkFinaleTiming.launchCueAtMs, 'firework-finale');
+  }
 
   if (eventId === 'meteor') {
     for (let index = 0; index < meteorCount - 1; index += 1) {
@@ -1382,7 +1570,11 @@ export function createCosmicEventEngine({
       const kind = index % 2 === 0 ? 'red' : 'silver';
       plan.push({
         // Leave the last third of the event to the finale.
-        at: 180 + (index / Math.max(1, fireworkCount - 1)) * durationMs * 0.36,
+        at:
+          OPENING_BURST_TUNING.launchStartMs +
+          (index / Math.max(1, fireworkCount - 1)) *
+            durationMs *
+            OPENING_BURST_TUNING.launchWindowFraction,
         type: 'firework',
         spec: {
           originX: width * randomBetween(planRandom, 0.1, 0.9),
@@ -1393,14 +1585,22 @@ export function createCosmicEventEngine({
           // Burst depth varies per shell, so some open nearby and some far away.
           depth: randomBetween(planRandom, 0.55, 1.25),
           speed:
-            randomBetween(planRandom, kind === 'silver' ? 200 : 155, kind === 'silver' ? 275 : 235) *
-            (width < 768 ? 0.86 : 1),
-          count:
-            kind === 'silver'
-              ? randomBetween(planRandom, 320, 420)
-              : randomBetween(planRandom, 380, 480),
-          sizeMultiplier: randomBetween(planRandom, 0.85, 1.35),
-          nearRatio: kind === 'red' ? 0.18 : 0.22,
+            randomBetween(
+              planRandom,
+              OPENING_BURST_TUNING[kind].speed[0],
+              OPENING_BURST_TUNING[kind].speed[1],
+            ) * (width < 768 ? OPENING_BURST_TUNING.phoneSpeedScale : 1),
+          count: randomBetween(
+            planRandom,
+            OPENING_BURST_TUNING[kind].count[0],
+            OPENING_BURST_TUNING[kind].count[1],
+          ),
+          sizeMultiplier: randomBetween(
+            planRandom,
+            OPENING_BURST_TUNING.sizeMultiplier[0],
+            OPENING_BURST_TUNING.sizeMultiplier[1],
+          ),
+          nearRatio: OPENING_BURST_TUNING.nearRatio[kind],
           light: randomBetween(planRandom, 0.5, 0.72),
         },
       });
@@ -1427,49 +1627,42 @@ export function createCosmicEventEngine({
       const burstY = height * 0.17;
       const maxDimension = Math.max(width, height);
 
-      // The finale is deliberately a class above every opening burst: two gold
-      // shells at different depths, a willow curtain, a small far shell behind
-      // them for perspective, golden rain over the interface and embers rising
-      // from below. Nothing here appears in the red/silver opening.
-      spawnBurst(centreScreenX, burstY, {
-        kind: 'gold',
-        speed: maxDimension * 0.32,
-        count: 1500,
-        sizeMultiplier: 3.2,
-        nearRatio: 0.6,
-        depth: 1.15,
-        light: 1.6,
-      });
-      spawnBurst(centreScreenX, burstY, {
-        kind: 'goldCore',
-        speed: maxDimension * 0.16,
-        count: 520,
-        sizeMultiplier: 2.6,
-        nearRatio: 0.62,
-        depth: 1.15,
-        light: 0.8,
-      });
-      spawnBurst(centreScreenX, burstY + height * 0.015, {
-        kind: 'willow',
-        speed: maxDimension * 0.22,
-        count: 700,
-        sizeMultiplier: 2.35,
-        depth: 1.1,
-        light: 0.55,
-      });
-      // A smaller, farther shell behind the rest: its finer grain is what makes
-      // the main shells read as huge rather than merely busy.
-      spawnBurst(centreScreenX, burstY - height * 0.018, {
-        kind: 'gold',
-        speed: maxDimension * 0.17,
-        count: 340,
-        sizeMultiplier: 1.7,
-        nearRatio: 0.08,
-        depth: 0.62,
-        light: 0.35,
-      });
-      spawnGoldenFall(centreScreenX, burstY, Math.round(quality.sparkBudget * 1.55));
-      spawnEmbers(quality.tier === 'constrained' ? 20 : 42);
+      // The finale is deliberately a class above every opening burst: a huge
+      // spherical white-gold chrysanthemum with a bright core, long golden
+      // willow streamers, a small far shell behind for perspective, full-width
+      // golden rain over the interface and embers rising from below. Nothing
+      // here appears in the red/silver opening. The shell plan lives in one
+      // pure module so tests can prove the hierarchy.
+      const spawned = [];
+      for (const shell of FINALE_SHELLS) {
+        const yOffset =
+          shell.kind === 'willow'
+            ? height * 0.015
+            : shell.id === 'farGold'
+              ? -height * 0.018
+              : 0;
+        const spawnedShell = spawnBurst(centreScreenX, burstY + yOffset, {
+          finale: true,
+          kind: shell.kind,
+          speed: maxDimension * shell.speedFactor,
+          count: shell.count,
+          sizeMultiplier: shell.sizeMultiplier,
+          sizeScale: shell.sizeScale,
+          nearRatio: shell.nearRatio,
+          depth: shell.depth,
+          light: shell.light,
+          rayJitter: shell.rayJitter === true,
+          ...(shell.trail ? { trail: shell.trail } : {}),
+        });
+        if (spawnedShell) spawned.push(spawnedShell);
+      }
+      const goldenRain = spawnGoldenFall(
+        centreScreenX,
+        burstY,
+        Math.round(quality.sparkBudget * GOLDEN_RAIN_TUNING.multiplier),
+      );
+      if (goldenRain) spawned.push(goldenRain);
+      const emberLife = spawnEmbers(quality.tier === 'constrained' ? 20 : 42);
       spawnShockwave(centreScreenX, burstY, {
         radius: Math.max(width, height) * 0.42,
         life: 1.45,
@@ -1499,7 +1692,43 @@ export function createCosmicEventEngine({
         kind: 'firework-finale',
       });
       emitCue('finale-boom');
-      queueCue(elapsed + 140, 'firework-willow');
+
+      // Schedule the crackle from the real particles that were just spawned:
+      // delays plus life give the exact last visible finale spark, and the
+      // stage's own fade bounds it. The lifecycle markers ride the engine's
+      // elapsed timeline, so a hidden tab pauses them with the visuals instead
+      // of letting a wall-clock timer run audio behind a frozen scene.
+      const willowCueAt = elapsed + WILLOW_CRACKLE_DELAY_MS;
+      queueCue(willowCueAt, 'firework-willow');
+      // The final crackle must not outlive ANY visible finale particle, so the
+      // rising embers count alongside the willow, chrysanthemum and golden rain.
+      let lastSparkEnd = Math.max(willowCueAt, elapsed + emberLife * 1000);
+      for (const firework of spawned) {
+        for (const particle of firework.particles) {
+          const delaySeconds = Number.isFinite(particle.delay) ? particle.delay : 0;
+          lastSparkEnd = Math.max(
+            lastSparkEnd,
+            elapsed + (delaySeconds + particle.life) * 1000,
+          );
+        }
+      }
+      const crackle = getFinaleCrackleSchedule({
+        finaleAtMs: elapsed,
+        durationMs,
+        lastSparkEndMs: lastSparkEnd,
+        willowCueAtMs: willowCueAt,
+      });
+      finaleSpawnElapsed = elapsed;
+      finaleWillowCueAt = willowCueAt;
+      finaleTrackedFireworks = spawned;
+      finaleSparksEndedAt = null;
+      finaleCrackleFadeFiredAt = 0;
+      finaleCrackleStopFiredAt = 0;
+      finaleSparkEndsAt = lastSparkEnd;
+      finaleCrackleFadeAt = crackle.fadeAtMs;
+      finaleCrackleStopAt = crackle.stopAtMs;
+      finaleCrackleFadeEntry = queueCue(crackle.fadeAtMs, FIREWORK_CRACKLE_FADE_CUE);
+      finaleCrackleStopEntry = queueCue(crackle.stopAtMs, FIREWORK_CRACKLE_STOP_CUE);
     }
   }
 
@@ -1639,10 +1868,10 @@ export function createCosmicEventEngine({
           spawnBurst(rocket.x, rocket.y, {
             ...spec,
             kind: spec.kind === 'silver' ? 'silver' : 'red',
-            count: spec.count * 0.42,
-            speed: spec.speed * 0.62,
-            sizeMultiplier: spec.sizeMultiplier * 0.82,
-            nearRatio: 0.1,
+            count: spec.count * OPENING_BURST_TUNING.secondaryCountFactor,
+            speed: spec.speed * OPENING_BURST_TUNING.secondarySpeedFactor,
+            sizeMultiplier: spec.sizeMultiplier * OPENING_BURST_TUNING.secondarySizeFactor,
+            nearRatio: OPENING_BURST_TUNING.secondaryNearRatio,
             light: 0,
           });
           emitCue(spec.kind === 'silver' ? 'firework-burst-silver' : 'firework-burst');
@@ -1651,9 +1880,12 @@ export function createCosmicEventEngine({
       }
     }
 
-    // Burst particles with cascading trails.
+    // Burst particles with cascading trails. Iterate oldest first: the flagship
+    // finale shell is spawned before its supporting layers, so if a constrained
+    // device hits its point ceiling, the kept points still belong to the main
+    // chrysanthemum rather than a later, smaller effect.
     let liveParticles = liveParticleCount();
-    for (let fireworkIndex = fireworks.length - 1; fireworkIndex >= 0; fireworkIndex -= 1) {
+    for (let fireworkIndex = 0; fireworkIndex < fireworks.length; fireworkIndex += 1) {
       const firework = fireworks[fireworkIndex];
       const particles = firework.particles;
       let alive = 0;
@@ -1681,6 +1913,12 @@ export function createCosmicEventEngine({
       for (let index = particles.length - 1; index >= 0; index -= 1) {
         const particle = particles[index];
         particle.age += deltaSeconds;
+        if (particle.age < 0) {
+          // Foreground cascade: waiting for its turn, still counted as live so
+          // the particle budget reserves its place.
+          alive += 1;
+          continue;
+        }
         if (particle.age >= particle.life) {
           particles.splice(index, 1);
           continue;
@@ -1745,7 +1983,8 @@ export function createCosmicEventEngine({
             : particle.kind === 'willow'
               ? 0.92
               : 1.28;
-        const alpha = Math.pow(1 - lifeProgress, fadeExponent) * twinkle;
+        const brightness = clamp(particle.brightness ?? 1, 0.25, 1.25);
+        const alpha = Math.min(1, Math.pow(1 - lifeProgress, fadeExponent) * twinkle * brightness);
 
         // Per-particle depth: the near half of a shell is larger and brighter,
         // which is what turns a ring of dots into a sphere.
@@ -1800,7 +2039,10 @@ export function createCosmicEventEngine({
         );
       }
 
-      if (alive === 0) fireworks.splice(fireworkIndex, 1);
+      if (alive === 0) {
+        fireworks.splice(fireworkIndex, 1);
+        fireworkIndex -= 1;
+      }
     }
   }
 
@@ -1888,8 +2130,15 @@ export function createCosmicEventEngine({
       else if (beat.type === 'firework') launchFirework(beat.spec);
       nextSpawnIndex += 1;
     }
-    while (cueQueue.length > 0 && elapsed >= cueQueue[0].at) {
-      emitCue(cueQueue.shift().cue);
+    let cueIndex = 0;
+    while (cueIndex < cueQueue.length && cueQueue[cueIndex].at <= elapsed) {
+      const entry = cueQueue[cueIndex];
+      if (entry === finaleCrackleFadeEntry || entry === finaleCrackleStopEntry) {
+        cueIndex += 1;
+        continue;
+      }
+      cueQueue.splice(cueIndex, 1);
+      emitCue(entry.cue);
     }
 
     if (!finaleSpawned && elapsed >= finaleAt) {
@@ -1948,6 +2197,10 @@ export function createCosmicEventEngine({
     }
     if (smoke.length > 0) updateSmoke(deltaSeconds, globalAlpha);
     if (embers.length > 0) updateEmbers(deltaSeconds, globalAlpha);
+    if (finaleSpawned && eventId === 'fireworks') {
+      refreshFinaleCrackleSchedule();
+      dispatchFinaleCrackleCues();
+    }
     if (shockwaves.length > 0) updateShockwaves(deltaSeconds, globalAlpha);
 
     updateLights(deltaSeconds);
@@ -1984,6 +2237,11 @@ export function createCosmicEventEngine({
         smoke: smoke.length,
         lights: activeLights.length,
         finaleSpawned,
+        finaleSparkEndsAt: Math.round(finaleSparkEndsAt),
+        finaleCrackleFadeAt: Math.round(finaleCrackleFadeFiredAt || finaleCrackleFadeAt),
+        finaleCrackleStopAt: Math.round(finaleCrackleStopFiredAt || finaleCrackleStopAt),
+        finaleCrackleFadeDispatchedAt: Math.round(finaleCrackleFadeFiredAt),
+        finaleCrackleStopDispatchedAt: Math.round(finaleCrackleStopFiredAt),
         farDropped: farBatch.dropped,
         nearDropped: nearBatch ? nearBatch.dropped : 0,
         droppedPoints,

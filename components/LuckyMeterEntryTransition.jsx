@@ -6,7 +6,10 @@ import {
   getExperienceReadiness,
   subscribeToExperienceReadiness,
 } from '../app/lib/resource-readiness';
-import { classifyEntryReadiness } from '../app/lib/lucky-meter/entry-readiness';
+import {
+  classifyEntryReadiness,
+  isEntryCriticalResource,
+} from '../app/lib/lucky-meter/entry-readiness';
 import {
   endLuckyMeterEntry,
   getLuckyMeterEntryState,
@@ -29,10 +32,12 @@ import styles from './LuckyMeterEntryTransition.module.css';
  * route reveals, and this component reads both. It never draws the meter, never
  * plays audio and never creates a canvas, WebGL context or image request.
  *
- * Progress is the settled share of the hub's registered Lucky Meter resources.
- * A resource that is ready, skipped by policy or failed is settled; anything
- * else is pending. When the hub cannot report states, the ring is
- * indeterminate. No numeric percentage is shown.
+ * Progress is the settled share of the hub's entry-critical Lucky Meter
+ * resources. A resource that is ready, skipped by policy or failed is settled;
+ * anything else is pending. Deferred resources such as the sound set are
+ * reported separately and never hold the ring or the ready decision. When the
+ * hub cannot report states, the ring is indeterminate. No numeric percentage is
+ * shown.
  */
 
 const RING_RADIUS = 52;
@@ -155,8 +160,12 @@ export default function LuckyMeterEntryTransition() {
   // Diagnostics only. The ring counts a skipped resource as settled, so the
   // entry test reads these labels to tell a real preparation (the Spark face
   // loaded) from one that policy skipped. No label carries sensitive data.
+  // Match the skip count: only entry-critical resources are named here, so a
+  // skipped deferred audio resource cannot appear beside a zero skip count.
   const skippedLabels = (Array.isArray(snapshot?.resources) ? snapshot.resources : [])
-    .filter((resource) => resource.state === 'skipped')
+    .filter(
+      (resource) => isEntryCriticalResource(resource) && resource.state === 'skipped',
+    )
     .map((resource) => resource.label ?? resource.key);
 
   // Report the measured wait once, for diagnostics only. It never times the
@@ -214,6 +223,10 @@ export default function LuckyMeterEntryTransition() {
       data-entry-skipped={classification.skipped}
       data-entry-skipped-labels={skippedLabels.join(',') || undefined}
       data-entry-failed={classification.failed}
+      data-entry-deferred-total={classification.deferredTotal}
+      data-entry-deferred-settled={classification.deferredSettled}
+      data-entry-deferred-pending={classification.deferredPending}
+      data-entry-deferred-failed={classification.deferredFailed}
       data-entry-determinate={determinate ? 'true' : 'false'}
       data-entry-experience-state={classification.experienceState ?? 'unknown'}
       data-entry-ready-ms={readyMs ?? undefined}

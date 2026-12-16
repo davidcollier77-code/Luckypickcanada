@@ -2,14 +2,23 @@ import { describe, expect, it } from 'vitest';
 import {
   EVENT_CUE_LAYERS,
   EVENT_CUE_NAMES,
+  EVENT_LIFECYCLE_CUES,
+  FIREWORK_CRACKLE_FADE_CUE,
+  FIREWORK_CRACKLE_STOP_CUE,
   SUSTAINED_EVENT_SOUNDS,
   THUNDER_DELAY_MS,
+  WILLOW_CRACKLE_FADE_MS,
   getCueLayers,
   getCueLoudness,
   getThunderCue,
   getThunderDelayMs,
   isEventCue,
 } from '../app/lib/lucky-meter/event-audio';
+import {
+  FIREWORK_CRACKLE_FADE_CUE as ENGINE_FADE_CUE,
+  FIREWORK_CRACKLE_STOP_CUE as ENGINE_STOP_CUE,
+  WILLOW_CRACKLE_FADE_MS as ENGINE_FADE_MS,
+} from '../app/lib/lucky-meter/firework-finale';
 
 const neutral = () => 0.5;
 
@@ -63,6 +72,48 @@ describe('event audio cue map', () => {
     expect(getCueLoudness('finale-boom')).toBeGreaterThan(getCueLoudness('firework-burst'));
     expect(getCueLoudness('finale-boom')).toBeGreaterThan(getCueLoudness('firework-finale'));
     expect(Math.max(...finale.map((layer) => layer.volume))).toBeLessThanOrEqual(1);
+  });
+
+  it('uses the measured finale mix that stays below clipping with the crackle', () => {
+    // OfflineAudioContext measurement against the real recordings: the opening
+    // red pop peaks at 0.3684, while finaleBoom 0.95 + slowed burst 0.34 alone
+    // peak at 0.9544 and at 0.9528 together with willowCrackle 0.72. The earlier
+    // boom 0.96 + burst 0.50 mix peaked at 1.0145 and clipped.
+    expect(getCueLayers('finale-boom', neutral)).toEqual([
+      { sound: 'finaleBoom', rate: 1, volume: 0.95 },
+      { sound: 'fireworkBurst', rate: 0.72, volume: 0.34 },
+    ]);
+    expect(getCueLayers('firework-willow', neutral)).toEqual([
+      { sound: 'willowCrackle', rate: 1, volume: 0.72 },
+    ]);
+    expect(getCueLayers('firework-burst', neutral)[0].volume).toBeCloseTo(0.55, 5);
+    expect(getCueLayers('firework-burst-silver', neutral)[0].volume).toBeCloseTo(0.44, 5);
+    // The layered finale remains much heavier than any earlier pop in sum.
+    const finaleSum = getCueLoudness('finale-boom');
+    expect(finaleSum).toBeCloseTo(1.29, 5);
+    expect(finaleSum).toBeGreaterThan(getCueLoudness('firework-burst') * 2);
+    expect(finaleSum).toBeGreaterThan(getCueLoudness('firework-burst-silver') * 2.5);
+  });
+
+  it('keeps the finale crackle lifecycle markers out of the playable cue map', () => {
+    expect(FIREWORK_CRACKLE_FADE_CUE).toBe(ENGINE_FADE_CUE);
+    expect(FIREWORK_CRACKLE_STOP_CUE).toBe(ENGINE_STOP_CUE);
+    expect(WILLOW_CRACKLE_FADE_MS).toBe(ENGINE_FADE_MS);
+    expect(WILLOW_CRACKLE_FADE_MS).toBeGreaterThan(0);
+    expect(EVENT_LIFECYCLE_CUES).toEqual([
+      ENGINE_FADE_CUE,
+      ENGINE_STOP_CUE,
+    ]);
+    for (const cue of EVENT_LIFECYCLE_CUES) {
+      expect(EVENT_CUE_NAMES).not.toContain(cue);
+      expect(isEventCue(cue)).toBe(false);
+      expect(getCueLayers(cue, neutral)).toEqual([]);
+    }
+    // The playable cue set remains unchanged and excludes the lifecycle names.
+    expect(EVENT_CUE_NAMES).toHaveLength(Object.keys(EVENT_CUE_LAYERS).length);
+    expect(EVENT_CUE_NAMES).toHaveLength(26);
+    expect(EVENT_CUE_NAMES).toContain('firework-willow');
+    expect(EVENT_CUE_NAMES).toContain('finale-boom');
   });
 
   it('keeps the finale whistle lower and louder than an opening launch', () => {

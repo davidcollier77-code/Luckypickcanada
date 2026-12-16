@@ -1434,6 +1434,10 @@ function requestResource(definition, resource, priority, trigger = null) {
  * ------------------------------------------------------------------------- */
 
 function snapshotResources(definition, keys) {
+  const criticalByKey = new Map();
+  for (const resource of definition.resources ?? []) {
+    criticalByKey.set(resourceKey(definition, resource), resource.entryCritical !== false);
+  }
   return keys.map((key) => {
     const retained = resourceEntries.get(key);
     const rejected = rejectedEntries.get(key);
@@ -1451,6 +1455,7 @@ function snapshotResources(definition, keys) {
       attempts: entry?.attempts ?? 0,
       error: entry?.error,
       reason: entry?.reason,
+      entryCritical: criticalByKey.get(key) !== false,
     };
   });
 }

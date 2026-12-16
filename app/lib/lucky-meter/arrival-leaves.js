@@ -7,11 +7,11 @@
  * tested without a canvas. `LuckyMeterArrivalLeaves` owns the pixels; this owns
  * the composition, the timing and the path of every leaf.
  *
- * The pile is composed in four overlapping layers plus two grounded side
- * drifts, so it reads as a real mound of dry leaves rather than a ring of
- * stickers: the back layers are smaller, darker and higher, and each layer in
- * front is larger and catches more light. Every band is on the foreground
- * ground around the meter base; no leaf begins up beside the instrument.
+ * The pile is composed in four overlapping layers plus two side drifts, so it
+ * reads as settled dry leaves rather than a ring of stickers: the back layers
+ * are smaller, darker and higher, and each layer in front is larger and catches
+ * more light. Every band lies on the implied foreground surface below the
+ * instrument; no leaf begins up beside the meter and no ground is drawn.
  *
  * The pile is already settled on the first frame. There is no assembly or fall:
  * the visitor arrives on a calm scene, the pile holds completely still, and then
@@ -60,27 +60,30 @@ export const ARRIVAL_TIMELINE = Object.freeze({
 });
 
 /**
- * The foreground ground strip. The instrument's lowest visible elements (the
- * colour display and number plaque) end above this line, so every leaf rests
- * on the ground around the meter base instead of appearing beside the glass
- * bowl, wheel, plaque or colour display. The strip also keeps the front leaves
- * and their contact shadows inside the viewport.
+ * The foreground resting band on the implied surface. The instrument's lowest
+ * visible elements (the colour display and number plaque) end above this line,
+ * so every leaf rests below the meter base instead of beside the glass bowl,
+ * wheel, plaque or colour display. The band also keeps the front leaves and
+ * their tight contact shadows inside the viewport; no floor or pool is painted.
  */
 const GROUND_FLOOR = 0.835;
 const GROUND_CEILING = 0.955;
 
 /**
- * Lowest painted point of a resting leaf and its contact shadow, measured
- * below the leaf centre as a fraction of its size. The contact shadow is the
- * lower of the two: its centre sits 0.45 * size below the leaf, and its
- * rotated ellipse (radii 0.46 * size and 0.13 * size, rotation -0.18 rad)
- * extends a further sqrt((0.46 * sin 0.18)^2 + (0.13 * cos 0.18)^2) * size.
- * The leaf path itself never reaches more than half its size below the centre.
+ * Lowest painted point of a resting, foreshortened leaf and its tight contact
+ * shadow, measured below the leaf centre as a fraction of its size. A leaf is
+ * squashed vertically by at most 0.66 while lying flat and rotated inside the
+ * plane; its furthest vertical reach is 0.66 * 0.5 * sqrt(tilt^2 + 1) * size
+ * with tilt <= 0.94, about 0.453 * size. The contact shadow sits immediately
+ * beneath the blade (offset 0.06 * size, vertical radius 0.075 * size), so it
+ * never reaches further than the leaf. 0.46 leaves a small safe margin.
  */
-export const ARRIVAL_LEAF_BOTTOM_EXTENT = Math.max(
-  0.5,
-  0.45 + Math.hypot(0.46 * Math.sin(-0.18), 0.13 * Math.cos(-0.18)),
-);
+export const ARRIVAL_LEAF_BOTTOM_EXTENT = 0.46;
+
+/** Resting vertical foreshortening bounds: leaves lie nearly flat, never
+ * facing the camera like hanging decorations. */
+const FLAT_MIN = 0.5;
+const FLAT_MAX = 0.66;
 
 /**
  * Highest resting y fraction whose leaf and contact shadow stay inside a
@@ -133,9 +136,9 @@ export function fitArrivalLeaf(leaf, height) {
 }
 
 /**
- * The ground mound, back to front. Bands are viewport fractions; sizes are CSS
- * pixels before the viewport scale is applied. Every band sits inside the
- * foreground ground strip below the instrument base.
+ * The resting layers, back to front. Bands are viewport fractions; sizes are
+ * CSS pixels before the viewport scale is applied. Every band sits inside the
+ * foreground resting band below the instrument base on the implied surface.
  */
 const PILE_LAYERS = Object.freeze([
   { x: [0.34, 0.66], y: [0.835, 0.865], size: [24, 32], depth: [0.5, 0.66], weight: 7 },
@@ -145,16 +148,16 @@ const PILE_LAYERS = Object.freeze([
 ]);
 
 /**
- * Loose leaves at the outer edges of the same foreground ground strip. Their
- * ground bands match the mound base, so they lie around the meter base rather
- * than floating beside the bowl, wheel, plaque or colour display.
+ * Loose leaves at the outer edges of the same foreground band. Their resting
+ * bands match the pile base, so they lie below the meter base rather than
+ * floating beside the bowl, wheel, plaque or colour display.
  */
 const FLANK_BANDS = Object.freeze([
   { x: [0.035, 0.12], y: [0.845, 0.93], size: [24, 40], depth: [0.55, 0.9], weight: 2 },
   { x: [0.88, 0.965], y: [0.845, 0.93], size: [24, 40], depth: [0.55, 0.9], weight: 2 },
 ]);
 
-/** Narrow viewports keep the same ground strip with smaller leaves. */
+/** Narrow viewports keep the same foreground band with smaller leaves. */
 const MOBILE_SCALE = 0.68;
 
 /** Every band the composition can draw from, back to front. */
@@ -193,7 +196,7 @@ function bandForIndex(index, total) {
  * Builds the resting composition for one introduction.
  *
  * Positions are viewport fractions, so a resize keeps the arrangement. Sizes
- * are CSS pixels and are aware of the viewport: a phone gets a smaller mound.
+ * are CSS pixels and are aware of the viewport: a phone gets smaller leaves.
  * On a short canvas the resting y is fitted so the leaf and its contact shadow
  * stay inside the canvas height. The returned leaves are already in their
  * settled places; the motion sampler draws them there from the first frame.
@@ -220,16 +223,22 @@ export function createArrivalLeaves(
     const sizeScale = mobile ? MOBILE_SCALE : 1;
     // Clamped to the safe frame, so a leaf never drifts off-screen.
     const xRange = [Math.max(0.03, band.x[0]), Math.min(0.97, band.x[1])];
-    // Every viewport uses the foreground ground strip below the instrument base.
+    // Every viewport uses the foreground resting band below the instrument base.
     const yRange = [Math.max(GROUND_FLOOR, band.y[0]), Math.min(GROUND_CEILING, band.y[1])];
 
     const x = randomBetween(random, xRange[0], xRange[1]);
     const authoredY = randomBetween(random, yRange[0], yRange[1]);
+    const depth = randomBetween(random, band.depth[0], band.depth[1]);
+    // Perspective: a leaf nearer the viewer reads slightly larger, a leaf on
+    // the far side of the implied surface slightly smaller. The factor is
+    // gentle (about 0.81 to 1.10) because the depth bands already differ.
+    const perspective = 0.78 + clamp(depth, 0, 1) * 0.32;
     // Small enough to read as a real leaf at rest, never as a banner.
-    const baseSize = randomBetween(random, band.size[0], band.size[1]) * sizeScale;
+    const baseSize =
+      randomBetween(random, band.size[0], band.size[1]) * sizeScale * perspective;
     // A large leaf on a very shallow canvas would need a resting y above the
-    // foreground strip to keep its contact shadow inside the frame. Cap its
-    // size just enough to preserve both the strip and the canvas bottom.
+    // foreground band to keep its contact shadow inside the frame. Cap its
+    // size just enough to preserve both the band and the canvas bottom.
     const maxLeafSize = ((1 - GROUND_FLOOR) * height) / ARRIVAL_LEAF_BOTTOM_EXTENT;
     const size = Math.min(baseSize, maxLeafSize);
     // Keep the whole front row and its contact shadow inside a short canvas,
@@ -240,26 +249,43 @@ export function createArrivalLeaves(
     );
     const y = authoredY > maxY ? maxY : authoredY;
 
+    // The breeze reaches each leaf inside the storyboard's spread. A small
+    // stratified pass spreads the starts across the whole window, and jitter
+    // keeps them from forming an even ladder; no two leaves are forced to
+    // leave together. Storyboard timing remains the ceiling.
+    const liftDelay = clamp(
+      ((index + randomBetween(random, 0.05, 0.95)) / total) *
+        ARRIVAL_TIMING.liftSpreadMs,
+      0,
+      ARRIVAL_TIMING.liftSpreadMs,
+    );
+    // The gust opens out from the centre: left-side leaves are carried left
+    // and right-side leaves right, with a deterministic alternating split only
+    // for the exact centre column. Nothing drops straight down or travels as
+    // one block in a single direction.
+    const driftSign = x < 0.5 ? -1 : x > 0.5 ? 1 : index % 2 === 0 ? -1 : 1;
+
     leaves.push({
       id: `arrival-leaf-${index}`,
       x,
       y,
       size,
-      rotation: randomBetween(random, -0.85, 0.85),
+      rotation: randomBetween(random, -1.1, 1.1),
       tilt: randomBetween(random, 0.58, 0.94),
+      // Resting foreshortening against the implied plane. The leaf lies flat
+      // and only opens toward its full silhouette once the breeze peels it up.
+      flat: randomBetween(random, FLAT_MIN, FLAT_MAX),
       colour: pickLeafColour(random),
-      depth: randomBetween(random, band.depth[0], band.depth[1]),
-      // The breeze reaches each leaf inside the storyboard's spread, so the
-      // gust crosses the pile instead of taking it all at once.
-      liftDelay: randomBetween(random, 0, ARRIVAL_TIMING.liftSpreadMs),
+      depth,
+      liftDelay,
       // Bounded by the authored crossing: a leaf may leave early or late inside
       // the gust, but never after it. Storyboard timing stays the authority.
       flightMs: ARRIVAL_TIMING.flightMs * randomBetween(random, 0.88, 1),
-      driftX: randomBetween(random, 0.16, 0.34),
-      // Half the pile is carried right and half left, so the gust opens out
-      // from the centre instead of sliding everything one way.
-      driftSign: index % 2 === 0 ? 1 : -1,
-      rise: randomBetween(random, 0.16, 0.32) * (mobile ? 1.15 : 1),
+      driftX: randomBetween(random, 0.5, 0.74),
+      driftSign,
+      // A short outward slide before the leaf peels off the implied surface.
+      slide: randomBetween(random, 0.012, 0.03),
+      rise: randomBetween(random, 0.6, 0.8) * (mobile ? 1.04 : 1),
       spin: (random() > 0.5 ? 1 : -1) * randomBetween(random, 1.1, 2.6),
       flutterSpeed: randomBetween(random, 4.4, 8.2),
       flutterPhase: randomBetween(random, 0, Math.PI * 2),
@@ -331,6 +357,7 @@ export function sampleArrivalLeaf(leaf, elapsedMs, wind = null) {
   const baseY = Number.isFinite(leaf?.y) ? leaf.y : 0.5;
   const baseRotation = Number.isFinite(leaf?.rotation) ? leaf.rotation : 0;
   const tilt = Number.isFinite(leaf?.tilt) ? leaf.tilt : 0.75;
+  const flat = Number.isFinite(leaf?.flat) ? clamp(leaf.flat, 0.3, 0.9) : 0.58;
   const swayPhase = leaf?.swayPhase ?? 0;
   const sway = Math.sin(elapsed / 1000 + swayPhase);
 
@@ -343,6 +370,8 @@ export function sampleArrivalLeaf(leaf, elapsedMs, wind = null) {
       rotation: baseRotation,
       scaleX: tilt,
       scaleY: 1,
+      flatten: flat,
+      shadowAlpha: 1,
       alpha: 1,
       visible: true,
       lifted: false,
@@ -352,32 +381,51 @@ export function sampleArrivalLeaf(leaf, elapsedMs, wind = null) {
   }
 
   const progress = Math.min(1, age / flightMs);
+  const smooth = (value) => {
+    const v = clamp(value, 0, 1);
+    return v * v * (3 - 2 * v);
+  };
   // Smooth start and finish: the leaf is picked up, carried, then released.
-  const travel = progress * progress * (3 - 2 * progress);
-  const lift = Math.sin((progress * Math.PI) / 2);
+  const travel = smooth(progress);
+  // A slight slide outward first, then the leaf peels off the implied surface
+  // and starts to rise. Keeping the rise just behind the slide makes the lift
+  // read as wind catching a lying leaf rather than a sprite moving upward.
+  const slideEase = smooth(progress / 0.2);
+  const liftProgress = clamp((progress - 0.055) / 0.945, 0, 1);
+  const lift = Math.sin((liftProgress * Math.PI) / 2);
   const gust = clamp(Number.isFinite(wind?.gust) ? wind.gust : 0, -1, 1);
   const cross = clamp(Number.isFinite(wind?.cross) ? wind.cross : 0, -1, 1);
   const driftSign = Number.isFinite(leaf?.driftSign) && leaf.driftSign < 0 ? -1 : 1;
   const flutter = Math.sin((age / 1000) * (leaf?.flutterSpeed ?? 6) + (leaf?.flutterPhase ?? 0));
+  // The leaf leaves the plane as it peels up after the slide: the same
+  // foreshortening relaxes to its full silhouette as it tumbles in the air, and
+  // its contact shadow fades off the implied surface almost immediately.
+  const airborne = smooth(liftProgress / 0.25);
+  const slide = Number.isFinite(leaf?.slide) ? Math.max(0, leaf.slide) : 0.02;
 
   const x =
     baseX +
-    (leaf?.driftX ?? 0.2) * driftSign * travel +
+    driftSign * (slide * slideEase + (leaf?.driftX ?? 0.55) * travel) +
     cross * 0.012 * travel +
     sway * 0.003;
   const y =
     baseY -
-    (leaf?.rise ?? 0.2) * lift * (1 + gust * 0.12) -
-    // The crossing carries the leaf a little further up as it goes, so it
-    // leaves the frame on the wind rather than sliding sideways in place.
-    travel * 0.07 +
-    Math.sin(progress * Math.PI * 2 + (leaf?.flutterPhase ?? 0)) * 0.008;
+    (leaf?.rise ?? 0.7) * lift * (1 + gust * 0.12) -
+    // The crossing carries the leaf further up as it goes, so it leaves the
+    // frame on the wind rather than sliding sideways in place or sinking back
+    // to the bottom of the screen.
+    travel * 0.06 * lift +
+    Math.sin(progress * Math.PI * 2 + (leaf?.flutterPhase ?? 0)) * 0.008 * lift;
   const rotation =
     baseRotation +
     (leaf?.spin ?? 1.5) * travel +
-    flutter * 0.28 * (0.35 + progress);
-  const scaleX = tilt * (0.42 + 0.58 * Math.abs(Math.cos(flutter * 1.35)));
-  const scaleY = 1 - 0.1 * Math.sin(flutter);
+    flutter * 0.3 * airborne * (0.35 + progress);
+  const restScaleX = tilt;
+  const airScaleX = tilt * (0.25 + 0.75 * Math.abs(Math.cos(flutter * 1.35)));
+  const scaleX = restScaleX + (airScaleX - restScaleX) * airborne;
+  const scaleY = 1 - 0.1 * Math.sin(flutter) * airborne;
+  const flatten = flat + (1 - flat) * airborne;
+  const shadowAlpha = Math.pow(1 - clamp(progress / 0.14, 0, 1), 1.6);
   const alpha =
     progress <= ARRIVAL_TIMING.holdFraction
       ? 1
@@ -394,6 +442,8 @@ export function sampleArrivalLeaf(leaf, elapsedMs, wind = null) {
     rotation,
     scaleX,
     scaleY,
+    flatten,
+    shadowAlpha,
     alpha,
     visible: progress < 1,
     lifted: true,

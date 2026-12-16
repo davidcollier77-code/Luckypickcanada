@@ -11,6 +11,87 @@
 - **Payments and email:** Stripe Checkout and Resend.
 - **Public-form protection:** Cloudflare Turnstile plus application validation, sanitization and rate limits.
 
+## Lucky Meter preparation, finale and audio refinement (Spec 306)
+
+- **Entry critical path.** `lucky-meter-audio` is the only resource with `entryCritical: false` in
+  `app/lib/graphics/experiences.js`; `creativeResourcesFor` stably partitions derived resources so
+  the Lucky Meter has 7 entry-critical resources (route, sky, four engine/font chunks, artwork) and
+  1 deferred audio resource, and `resource-readiness-manifest.js` is version 8. Snapshots expose
+  `entryCritical` per resource. `classifyEntryReadiness` in `entry-readiness.js` counts and rings
+  only entry-critical resources; `ready` requires all critical resources settled and the route
+  revealed. When the snapshot declares any deferred resource, hub state may remain `preparing`
+  while that work stays pending/failed/skipped; legacy snapshots with no deferred declaration must
+  still show hub state `ready`/`failed`. `LuckyMeterEntryTransition` exposes
+  `data-entry-deferred-total/settled/pending/failed` and filters skipped labels through
+  `isEntryCriticalResource` so deferred skipped audio never appears beside the critical-only skip
+  count; `playEventCue` skips a Howler sound whose `state()` is known and not `'loaded'`.
+- **Leaves.** `arrival-leaves.js` keeps 34 leaves in the lower band (`GROUND_FLOOR = 0.835`,
+  `GROUND_CEILING = 0.955`), depth-sorted, flat foreshortening `0.5–0.66`, perspective size
+  `0.78 + depth * 0.32`, rotation `±1.1`, stratified liftDelay `0–900 ms`, centre-out `driftSign`,
+  `driftX 0.5–0.74`, pre-lift `slide 0.012–0.03`, `rise 0.6–0.8` (mobile `×1.04`),
+  `holdFraction 0.52` and `ARRIVAL_LEAF_BOTTOM_EXTENT 0.46`. Airborne flutter uses
+  `scaleY = 1 - 0.1 * sin(flutter) * airborne` (bounded 0.9–1.1, never flipping).
+  `LuckyMeterArrivalLeaves.jsx` draws no ground pool/floor/strip/horizon at all; it draws a tight
+  elliptical contact shadow beneath each leaf (fading over `progress / 0.14`) and blends `flatten`
+  toward 1 while tumbling. Storyboard timing and lifecycle are unchanged.
+- **Finale module and engine.** `app/lib/lucky-meter/firework-finale.js` owns palettes, opening
+  burst tuning, `FINALE_SHELLS` (chrysanthemum gold 1700 @ `speedFactor 0.44`, `sizeScale 1.75`;
+  white-gold core 600 @ 0.21 / 1.55; willow 850 @ 0.33 / 1.45 with trail 22, gravity 88, drag
+  0.993; far gold 380 @ 0.24 / 1.2, depth 0.62, trail 10), `GOLDEN_RAIN_TUNING` (multiplier 1.9,
+  curtain share 0.6, delay 0–750 ms, life 3700–4650 ms, gravity 108–158, drag 0.9945–0.9976, size
+  2.4–6.8, brightness 0.55–1.1, trail 3), timing (`FIREWORK_FINALE_LEAD_MS = 5600`) and
+  `getFinaleCrackleSchedule`. Fireworks get the expanded budgets (base high 130000 / balanced
+  95000 / constrained 11000; `farLimit = round(base × (nearSurface ? 0.62 : 1))`; `nearLimit =
+  round(base × 0.5)`; max live particles 8800 / 5600 / 2200); meteor and lightning keep the
+  original bases (high 44000 / balanced 24000 / constrained 11000; near-factor 0.6, near-limit
+  0.65; max live 7200 / 4600 / 2200). `spawnBurst` applies its `fireworks.length > 9` live-burst
+  cap only when `!spec.finale`; `spawnFinale` marks the four finale shells `finale: true` so
+  still-burning opening bursts cannot suppress or starve them. `updateFireworks` iterates
+  oldest-first and decrements the index on splice so the constrained cap keeps the flagship gold
+  shell first. High/balanced simulation has zero dropped points; constrained stays ≤ 11,000 far
+  points with no near surface/foreground.
+- **Foreground layer.** `CosmicEventStage.jsx` renders the near canvas above every result UI layer
+  at `z-[50]` plus inline `zIndex: 50` (content `z-20`, dock `z-40`, entry overlay `z-70`), far
+  canvas `z-10`; it is `pointer-events-none fixed inset-0`. On the software-WebGL host the existing
+  42/18 fps governor can mark `nearDead` and drop the near surface; high/balanced near-surface rain
+  and z-layer ownership are verified by engine raw-buffer tests and the stage DOM test, not a
+  physical GPU capture.
+- **Crackle lifecycle.** When the fireworks finale spawns, the engine measures the actual last
+  visible finale spark (`max` of delayed golden-rain, shell, willow, core, far-shell and ember
+  lifetimes), clamps it to the stage duration, queues `firework-willow` at `+140 ms`, then queues
+  non-playable lifecycle markers `firework-crackle-fade` at `max(cueAt, stopAt − 700)` and
+  `firework-crackle-stop` at `stopAt = max(cueAt, min(duration, lastSparkEnd))`. After every
+  painted step, `refreshFinaleCrackleSchedule` re-derives the last spark end from the live
+  remaining rendered lifetime of the finale particles and embers and moves the pending fade/stop
+  queued entries, then `dispatchFinaleCrackleCues` emits them only after that refresh, so slow
+  frames (wall delta up to 120 ms, 64 ms particle paint cap) cannot fire crackle early or emit
+  on a late raw callback before the paint updates; stage end stays the hard stop. Once the last
+  spark disappears, its end is recorded once and the estimates freeze, so later empty paints do
+  not drift to stage end. Dispatched timestamps are kept separately from pending estimates.
+  Debug fields `finaleSparkEndsAt`, `finaleCrackleFadeAt`, `finaleCrackleStopAt`,
+  `finaleCrackleFadeDispatchedAt` and `finaleCrackleStopDispatchedAt` expose the schedule and
+  actual dispatch times. `DailyResonance.tsx` handles
+  those markers before `isEventCue`, fades live `willowCrackle` instances from their live volume,
+  stops them at the stop marker, fades/stops sustained audio on visibility hidden
+  (`stopEventAudio(120)` while `stageActive`), completion, day rollover, Start and unmount, and
+  clears `eventSoundInstancesRef`.
+- **Audio mix.** `app/lib/lucky-meter/event-audio.js` has 26 playable cue names over 14 shipped
+  recordings; lifecycle markers are exported constants excluded from `isEventCue` and
+  `EVENT_CUE_LAYERS`. Measured offline against shipped assets: `finale-boom` = `finaleBoom`
+  (rate 1, volume 0.95) + `fireworkBurst` (rate 0.72, volume 0.34) and `firework-willow` /
+  `willowCrackle` volume 0.72 produce combined peak 0.9528, 2.3 s RMS 0.1489 and 6 s RMS 0.1398
+  (below clipping; opening red peak 0.3684 / RMS 0.0789; silver peak 0.201 / RMS 0.0119).
+  The Playwright audio-mix test builds its rendered layers from production `EVENT_CUE_LAYERS`,
+  `LUCKY_METER_SOUND_SOURCES` and `WILLOW_CRACKLE_DELAY_MS`; only peak/RMS thresholds are local.
+- **Visual scheduling.** `tests/visual/impact-map.json` maps `lucky-meter-audio-mix.spec.ts`
+  under the Lucky Meter rule and a dedicated `public/sounds/**` rule (not the shared UI rule,
+  so checkout/focus changes do not select it); `tests/visual/shard-plan.json` carries its
+  10,000 ms entry; `__tests__/playwright-smart-scheduling.test.js` expects 24 discovered specs,
+  audio-mix selection for Lucky Meter and shipped sound changes, and keeps it unselected for
+  checkout/focus changes. Complete-entry capable/tablet tests click at the earliest actionable
+  Start without waiting for audio, record live destination `data-audio-ready` at that boundary,
+  and assert it settles to `"true"` by the end of the reading.
+
 ## Lucky Meter arrival gate (Spec 297)
 
 - `components/DailyResonance.tsx` reads the entry phase from
@@ -29,14 +110,14 @@
 
 ## Lucky Meter grounded arrival and welcome voice (Spec 304)
 
-- `app/lib/lucky-meter/arrival-leaves.js` composes all 34 leaves in one foreground ground
-  strip, `GROUND_FLOOR = 0.835` to `GROUND_CEILING = 0.955`: `PILE_LAYERS` use y ranges
-  `0.835–0.865`, `0.855–0.89`, `0.88–0.92`, `0.9–0.94`; both `FLANK_BANDS` use `0.845–0.93`;
-  phone leaf size scales by `0.68`. Every band lies below the colour display and number
-  plaque around the meter base. `sampleArrivalLeaf()` returns the exact base pose for
-  `age <= 0`, so the 2.8 s hold is pixel-identical; resting sway was removed while
-  `swayPhase` remains for airborne wobble. Storyboard timings (2.8 s hold, 2.8 s breeze,
-  Start delay) are unchanged.
+- `app/lib/lucky-meter/arrival-leaves.js` keeps 34 leaves within `GROUND_FLOOR = 0.835` to
+  `GROUND_CEILING = 0.955` with `PILE_LAYERS`/`FLANK_BANDS` bands and phone leaf scale `0.68`.
+  `sampleArrivalLeaf()` returns the exact base pose for `age <= 0`, so the 2.8 s hold is
+  pixel-identical; resting sway was removed while `swayPhase` remains for airborne wobble.
+  Storyboard timings (2.8 s hold, 2.8 s breeze, Start delay) are unchanged. Spec 304 originally
+  painted a foreground ground strip/pool; **Spec 306 supersedes that composition** with flat
+  foreshortened leaves and tight contact shadows on an implied surface, with no drawn ground
+  pool, floor, platform, strip or horizon (see Spec 306 above).
 - Welcome voice: `public/sounds/lucky-meter-welcome-voice.wav` (24 kHz mono 16-bit PCM,
   1.568 s, 75,296 bytes, SHA-256
   `ae2d838492f61e8e743a2d4346af48773219fd03bcc9281c722ea65508a25cf8`), produced offline
@@ -473,8 +554,10 @@
 - Readiness is `classifyEntryReadiness({ snapshot, revealed })`. The hub snapshot lists resources by
   `key`, not by manifest id, so the gate is the experience's whole registered resource set. `ready`,
   `skipped` and `failed` are settled; `queued`, `preparing`, `fetched` and `initialized` are pending.
-  `ready` also requires the hub run to have ended (`ready` or `failed`) and the route to have
-  reported its reveal.
+  Since Spec 306, `ready` requires only entry-critical resources settled (plus route reveal);
+  when a snapshot declares `entryCritical: false` resources, hub state may stay `preparing` while
+  deferred audio finishes, fails or is skipped. Snapshots with no deferred declaration keep the
+  original hub-ended (`ready` or `failed`) requirement.
 - `subscribeToExperienceReadiness(id, listener)` is the hub's notification surface. It fires when a
   snapshot is published and when one of that experience's resource states changes. Listeners are
   wrapped so a subscriber cannot break preparation.
@@ -485,7 +568,7 @@
 - The layer is `pointer-events: none` while the path is not `/lucky-meter`. It is inserted during
   the press's pointerdown, so an input-capturing layer would eat the pointerup and the anchor would
   never navigate. On the destination it captures input normally.
-- Audio entry scope: `getLuckyMeterEntrySoundKeys()` returns all fourteen cues on a capable
+- Audio entry scope: `getLuckyMeterEntrySoundKeys()` returns all fourteen recordings on a capable
   connection, or the opening six plus `finaleBoom` on a constrained tier, Save-Data,
   `prefetch: 'none'` or `audioPreload: 'intent'`. `prepareLuckyMeterAudio` accepts an explicit
   `keys` list, so one loader serves both scopes. The derived audio resource declares 3,589,613 B.
