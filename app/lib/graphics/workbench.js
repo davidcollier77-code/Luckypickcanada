@@ -36,9 +36,24 @@ export const WORKBENCH_TIERS = Object.freeze([
  * tablet and desktop sizes.
  */
 export const WORKBENCH_STAGES = Object.freeze({
-  mobile: Object.freeze({ id: 'mobile', label: 'Mobile', width: 390, height: 844 }),
-  tablet: Object.freeze({ id: 'tablet', label: 'Tablet', width: 820, height: 1180 }),
-  desktop: Object.freeze({ id: 'desktop', label: 'Desktop', width: 1440, height: 900 }),
+  mobile: Object.freeze({
+    id: 'mobile',
+    label: 'Mobile',
+    width: 390,
+    height: 844,
+  }),
+  tablet: Object.freeze({
+    id: 'tablet',
+    label: 'Tablet',
+    width: 820,
+    height: 1180,
+  }),
+  desktop: Object.freeze({
+    id: 'desktop',
+    label: 'Desktop',
+    width: 1440,
+    height: 900,
+  }),
 });
 
 /**
@@ -203,7 +218,7 @@ export const WORKBENCH_SCENES = Object.freeze([
  * visitor route.
  */
 export const WORKBENCH_HTML5_CUES = Object.freeze({
-  colourPour: '/sounds/mixkit-magic-sparkles.mp3',
+  colourPour: '/sounds/lucky-meter-colour-pour.wav',
   dockChime: '/sounds/chime-sound.mp3',
 });
 
@@ -232,8 +247,11 @@ export function getWorkbenchScene(id) {
  * @returns {object|null}
  */
 export function resolveWorkbenchStage(scene, stageId = null) {
-  if (!scene || !Array.isArray(scene.stages) || scene.stages.length === 0) return null;
-  const fallback = scene.stages.includes(scene.stage) ? scene.stage : scene.stages[0];
+  if (!scene || !Array.isArray(scene.stages) || scene.stages.length === 0)
+    return null;
+  const fallback = scene.stages.includes(scene.stage)
+    ? scene.stage
+    : scene.stages[0];
   const id = scene.stages.includes(stageId) ? stageId : fallback;
   return WORKBENCH_STAGES[id] ?? null;
 }
@@ -275,7 +293,8 @@ function normalizeStudy(patch, base, scene) {
 /** A season key the scene can paint, or null for "the visitor's own season". */
 function normalizePalette(patch, base, scene) {
   if (scene?.palettes !== true) return null;
-  const valid = (value) => typeof value === 'string' && SEASONS_BY_KEY.has(value);
+  const valid = (value) =>
+    typeof value === 'string' && SEASONS_BY_KEY.has(value);
   if (valid(patch.palette)) return patch.palette;
   if (valid(base.palette)) return base.palette;
   return null;
@@ -284,7 +303,8 @@ function normalizePalette(patch, base, scene) {
 /** A landing chamber index the scene can hold, or null for the resting pose. */
 function normalizeLanding(patch, base, scene) {
   if (scene?.landing !== true) return null;
-  const valid = (value) => Number.isInteger(value) && value >= 0 && value < CHAMBER_COUNT;
+  const valid = (value) =>
+    Number.isInteger(value) && value >= 0 && value < CHAMBER_COUNT;
   if (valid(patch.landing)) return patch.landing;
   return valid(base.landing) ? base.landing : null;
 }
@@ -298,20 +318,31 @@ function normalizeLanding(patch, base, scene) {
  * @param {object} [base]
  * @returns {{ sceneId: string, tier: string, seed: number, time: number, playing: boolean, reducedMotion: boolean }}
  */
-export function normalizeWorkbenchState(patch = {}, base = DEFAULT_WORKBENCH_STATE) {
-  const sceneId = getWorkbenchScene(patch.sceneId) ? patch.sceneId : base.sceneId;
+export function normalizeWorkbenchState(
+  patch = {},
+  base = DEFAULT_WORKBENCH_STATE,
+) {
+  const sceneId = getWorkbenchScene(patch.sceneId)
+    ? patch.sceneId
+    : base.sceneId;
   const scene = getWorkbenchScene(sceneId) ?? WORKBENCH_SCENES[0];
 
   return {
     sceneId,
-    tier: WORKBENCH_TIERS.some((tier) => tier.id === patch.tier) ? patch.tier : base.tier,
+    tier: WORKBENCH_TIERS.some((tier) => tier.id === patch.tier)
+      ? patch.tier
+      : base.tier,
     seed: Number.isFinite(patch.seed)
       ? Math.round(clamp(patch.seed, 0, 999_999))
       : base.seed,
-    time: Number.isFinite(patch.time) ? clamp(patch.time, 0, scene.duration) : base.time,
+    time: Number.isFinite(patch.time)
+      ? clamp(patch.time, 0, scene.duration)
+      : base.time,
     playing: typeof patch.playing === 'boolean' ? patch.playing : base.playing,
     reducedMotion:
-      typeof patch.reducedMotion === 'boolean' ? patch.reducedMotion : base.reducedMotion,
+      typeof patch.reducedMotion === 'boolean'
+        ? patch.reducedMotion
+        : base.reducedMotion,
     // The Spec 265 replica's own controls. A scene that does not declare them
     // normalises to null, so every existing scene keeps its exact state shape.
     study: normalizeStudy(patch, base, scene),
@@ -348,11 +379,16 @@ export function resolveWorkbenchPlan(sceneId, state = {}) {
  * @param {{ tier?: string, time?: number, seed?: number }} [options]
  * @returns {string}
  */
-export function workbenchCaptureName(sceneId, { tier = 'balanced', time = 0, seed = 0 } = {}) {
+export function workbenchCaptureName(
+  sceneId,
+  { tier = 'balanced', time = 0, seed = 0 } = {},
+) {
   const scene = getWorkbenchScene(sceneId) ? sceneId : 'unknown-scene';
   // The tier is normally normalized already, but this helper is also called
   // directly by agents, so an unknown value must never reach a filename.
-  const safeTier = WORKBENCH_TIERS.some((entry) => entry.id === tier) ? tier : 'balanced';
+  const safeTier = WORKBENCH_TIERS.some((entry) => entry.id === tier)
+    ? tier
+    : 'balanced';
   const seconds = Number.isFinite(time) ? Math.max(0, time).toFixed(2) : '0.00';
   const safeSeed = Number.isFinite(seed) ? Math.round(Math.max(0, seed)) : 0;
   return `creative-workbench-${scene}-${safeTier}-t${seconds}-seed${safeSeed}.png`;

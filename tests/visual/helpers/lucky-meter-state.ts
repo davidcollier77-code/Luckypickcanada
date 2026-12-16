@@ -53,16 +53,21 @@ export const TIERS = {
 export type TierId = keyof typeof TIERS;
 
 /**
- * The opening files needed to begin the ritual; these may load before Start.
- * The arrival uses two natural recordings, so they join the opening set
- * instead of the activation-gated celebration set. The cinematic whoosh is
- * no longer part of the Lucky Meter; it remains in the other reveal.
+ * The opening files needed to begin the ritual and complete the reading; these
+ * may load before Start. They include the six real Mixkit reading derivatives,
+ * the preserved segment/dock clicks and the two natural arrival recordings.
+ * The cinematic whoosh is no longer part of the Lucky Meter; it remains in the
+ * other reveal.
  */
 export const OPENING_AUDIO = [
-  '/freesound_community-starship-rail-gun-charge-35904.mp3',
+  '/sounds/lucky-meter-wheel-turn.wav',
+  '/sounds/lucky-meter-wheel-stop.wav',
+  '/sounds/lucky-meter-percentage-tick.wav',
   '/sounds/crystal-ball-leaf.mp3',
   '/sounds/crystal-ball-leaf.wav',
-  '/sounds/mixkit-magic-sparkles.mp3',
+  '/sounds/lucky-meter-colour-pour.wav',
+  '/sounds/lucky-meter-vessel-full.wav',
+  '/sounds/lucky-meter-number-arrival.wav',
   '/sounds/chime-sound.mp3',
   '/sounds/lucky-meter-arrival-wind.wav',
   '/sounds/lucky-meter-arrival-rustle.wav',

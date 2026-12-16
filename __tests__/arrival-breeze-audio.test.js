@@ -235,9 +235,9 @@ describe('arrival breeze cue', () => {
     expect(audio.LUCKY_METER_AUDIO_FILES).not.toContain(
       '/sounds/mixkit-cinematic-whoosh.mp3',
     );
-    // The two arrival recordings join the opening cues; the celebration
-    // additions keep the set at 16 keys.
-    expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(16);
+    // The two arrival recordings join the opening cues; the reading and
+    // celebration sets keep the total at 20 keys.
+    expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(20);
 
     // The cinematic whoosh is still used by the other reveal experience.
     const reveal = readFileSync(

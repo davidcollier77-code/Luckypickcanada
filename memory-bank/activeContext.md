@@ -2,9 +2,19 @@
 
 **Updated:** 2026-12-16
 
-**Base:** main at `6f978e6420af33a7b736f9dfc620b9757b85f569` (2026-12-16). Current task branch: `freebuff/8d294ecc1846e9fd093a8e40`.
+**Base:** main at `80267d0b561be62f8d34b9ee87602a82183fee44` (Spec 311 merged as PR #2192, 2026-12-16). Current task branch: `freebuff/1d3fab867e7a15affaf886ff`.
 
-## Current task — Accessibility monitor error-document and HTTP-error scan rejection (Spec 311)
+## Current task — Lucky Meter instrument audio identities (Spec 312)
+
+**Implemented:** six mono 44.1 kHz 16-bit WAV reading derivatives rendered offline from real Mixkit recordings (`wheelTurn` 4.400 s, `wheelStop` 0.340 s, `percentageTick` 0.360 s, `colourPour` 2.000 s, `vesselFull` 0.700 s, `numberArrival` 2.200 s) documented in `public/sounds/lucky-meter-instrument-audio-sources.md`; `GENERATION_BEATS` exported from `reveal.js`; `choreography.js` derives `PERCENTAGE_CUE_TIMES` (4720/6224/7728/9984/11300) and the 11-entry `getRevealCueSchedule()`; `event-audio.js` maps wheel, five percentage ticks, pour, vessel-full, departure and layered arrival layers and exports `REVEAL_CUE_SOUNDS` (31 playable cues); `audio.js` now has 20 keys / 21 files (10 core keys / 11 files: six reading derivatives + segmentOpen/dockChime/arrivalWind/arrivalRustle), constrained entry = 12 keys (10 core + finaleBoom + fireworkBurst), `buildup` and magic-sparkle `colourPour` removed from the Lucky Meter set while old files remain for other owners; `DailyResonance` wraps scheduled reading callbacks with `sequenceGenerationRef` + mounted guard, tracks live reading instances and fades/stops them (`stopReadingAudio`, 120 ms) on rollover/cancel/unmount; workbench HTML5 `colourPour` source updated; `experiences.js` gzip-compressed widest-scope bytes updated to 3,544,104. Tests extended: beat-derived schedule and ordering, cue identities/rates/volumes, WAV format/peak/RMS/clipping checks and source-doc integrity, 20/21 key/file sets, capable 20 vs constrained 12 entry scopes, playback timer order, post-wheel percentage ticks, unloaded-cue skipping, rollover clean restart and unmount stale-callback prevention, plus Playwright OfflineAudioContext individual cues, wheel-only, percentage-only, cancelled-wheel fade and 20.2 s full-sequence measurements with analysis windows/slices. Evidence: eight 48 kHz stereo 16-bit preview WAVs and `evidence/measurements.md`. No new dependency, engine, scheduler, preloader, service or visual change.
+
+**Verification (local, 2026-12-16):** focused Vitest 9 files / 107 tests PASS; clean full Vitest 164 files / 2,035 tests PASS (86.99 s); `pnpm exec tsc --noEmit` PASS; Prettier write/check PASS on changed supported files; Playwright `lucky-meter-audio-mix.spec.ts` desktop production 4/4 PASS (7.3 s; full sequence peak 0.4124, 0 clipped, onset 1.90 s, active end 19.90 s, arrival body RMS 0.09001 > pour 0.04434 > wheel 0.06873, three ticks after wheel stop, silent gaps/tails); Playwright arrival-entry press-preparation test PASS, direct-visit audio-window test timed out at the 60 s `waitForStart` software-WebGL gate before its audio assertions (`data-ready=false`); production build PASS `.next` 402,672,480 + `public` 37,726,574 = 440,399,054 B (420.00 MiB incl cache, 92.05 MiB excl cache, below 495 MiB), `.next/dev` removed before measuring; `./freebuff-verify.sh --pre-submit` PASS with `SPEC_KIT_BASE_REF=80267d0b561be62f8d34b9ee87602a82183fee44`. Limitations: no physical speakers/subjective listening or real-handset thermal test; automated offline renders and previews only. PR creation/handoff next (current-head checks pending).
+
+**Spec Kit feature:** `specs/312-lucky-meter-instrument-audio-identities/`
+
+**Status:** Implementation, local verification and evidence complete; committed and PR submission in progress.
+
+## Recently completed — Accessibility monitor error-document and HTTP-error scan rejection (Spec 311; merged as PR #2192)
 
 **Implemented:** `.github/scripts/accessibility-monitor/scan.mjs` now captures the final main-document `page.goto()` response on every attempt (including after the existing single retry) and fails the scan with status and URL in the reason when HTTP status is 400 or higher. After the existing font-readiness wait and 250 ms settle delay, it detects an actual `#__next_error__` element in the rendered DOM and fails the scan even on HTTP 200. Both checks run in `navigate()` before interactive-state steps and `new AxeBuilder(...)`, returning the existing failed-scan shape (identity, reason, duration, `violations: []`). Regression tests in `__tests__/accessibility-monitor.test.js` exercise the real `scanPageInventory()` path with only Playwright and axe mocked at the module boundary: normal page runs axe with the existing tags/exclusion, valid redirects scan, HTTP 400/404/500/503 fail without steps or axe, HTTP 200 Next.js error document fails without steps or axe, retry success/failure/non-retryable behaviour is preserved, and real failed scans keep previous findings not re-verified.
 
@@ -12,7 +22,7 @@
 
 **Spec Kit feature:** `specs/311-accessibility-monitor-error-scan-rejection/`
 
-**Status:** Implementation, local verification and live validation complete; prepared for PR submission (current-head automated checks run after creation).
+**Status:** merged on `main` as PR #2192 (commit `80267d0`); local verification record retained above.
 
 ## Recently completed — Lucky Meter fixed pointer, dimensional polish and tier-accurate audio (Spec 310; merged as PR #2190)
 

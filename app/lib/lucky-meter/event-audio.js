@@ -41,12 +41,20 @@ export {
 
 /** Sound keys must exist in `DailyResonance`'s Howler set. */
 export const EVENT_CUE_LAYERS = Object.freeze({
-  // The spaces between the editable stages. Every cue except the arrival reuses
-  // a recording the site already ships:
-  //   wheel-start  the existing charge-up
-  //   wheel-stop   the existing crystal reveal, pitched up into a soft stop
+  // The reading's four instrument identities each have distinct, documented
+  // real recordings (see public/sounds/lucky-meter-instrument-audio-sources.md):
+  //   wheel-start / wheel-stop   physical rotation and a short mechanical
+  //                              lock detent, shaped to the approved spin curve
+  //   percentage-*               one restrained wine-glass tick per visual
+  //                              beat of the five-beat generation; it keeps
+  //                              going independently after the wheel stops
+  //   colour-pour / bowl-full    a real 2 s liquid pour into glass and a
+  //                              soft droplet-plus-glass vessel finish
+  //   number-depart / number-reveal  a soft crystal release and a weighted
+  //                              warm bell + low body + crystal sheen arrival
+  //
+  // The non-reading instrument cues keep their existing owners:
   //   segment-open the existing leaf recording, as a short metallic slide
-  //   colour-pour  the existing sparkle recording, slowed into a pour
   //   message-write / spark-write  the leaf recording at two soft rates
   //
   // The arrival soundscape is the one cue that can play before Start. It is
@@ -90,19 +98,30 @@ export const EVENT_CUE_LAYERS = Object.freeze({
       delayMs: 1200,
     },
   ],
-  'wheel-start': [{ sound: 'buildup', rate: 0.94, volume: 0.62 }],
-  'wheel-stop': [{ sound: 'segmentOpen', rate: 0.78, volume: 0.34 }],
+  // The wheel turns for the approved 4,400 ms at rate 1: the derivative itself
+  // carries the spin-up, cruise, run-down and smooth fade. No layer can outlast
+  // the visual stop at 6,300 ms except the short mechanical detent.
+  'wheel-start': [{ sound: 'wheelTurn', rate: 1, volume: 0.44 }],
+  'wheel-stop': [{ sound: 'wheelStop', rate: 1, volume: 0.46 }],
+  // The percentage display's restrained crystal counter: one short glass tick
+  // per visual beat, in five different pitch/weight steps, never overlapping.
+  // The final landing tick is deliberately slightly lower and fuller.
+  'percentage-peak': [{ sound: 'percentageTick', rate: 1.06, volume: 0.25 }],
+  'percentage-trough': [{ sound: 'percentageTick', rate: 0.86, volume: 0.19 }],
+  'percentage-rise': [{ sound: 'percentageTick', rate: 0.98, volume: 0.22 }],
+  'percentage-settle': [{ sound: 'percentageTick', rate: 0.91, volume: 0.17 }],
+  'percentage-land': [{ sound: 'percentageTick', rate: 0.78, volume: 0.26 }],
   'segment-open': [{ sound: 'segmentOpen', rate: 1.04, volume: 0.42 }],
-  'colour-pour': [{ sound: 'colourPour', rate: 0.86, volume: 0.4 }],
-  // The bowl is full: a soft, low settling of the same sparkle, quieter than
-  // the pour so it reads as an arrival rather than a second pour.
-  'bowl-full': [{ sound: 'colourPour', rate: 0.64, volume: 0.2 }],
-  // The number detaches after the drain: a bright lift of the metal recording,
-  // clearly distinct from the pour and earlier than the arrival cue.
-  'number-depart': [{ sound: 'segmentOpen', rate: 1.92, volume: 0.24 }],
-  // The number lands after the drain has finished: a short, bright lift of the
-  // same metal recording, sitting clearly above the pour but below the finale.
-  'number-reveal': [{ sound: 'segmentOpen', rate: 1.46, volume: 0.3 }],
+  // Two real seconds of liquid into the vessel, then a short droplet-and-glass
+  // finish that is quieter than the pour.
+  'colour-pour': [{ sound: 'colourPour', rate: 1, volume: 0.5 }],
+  'bowl-full': [{ sound: 'vesselFull', rate: 1, volume: 0.26 }],
+  // The number detaches after the drain: a small crystal release tick, higher
+  // and much quieter than both the percentage ticks and the arrival.
+  'number-depart': [{ sound: 'percentageTick', rate: 1.34, volume: 0.16 }],
+  // The number lands with a warm bell body, low weight and crystal sheen; it is
+  // the clear reading culmination while staying well below the finale peak.
+  'number-reveal': [{ sound: 'numberArrival', rate: 1, volume: 0.48 }],
   'message-write': [
     { sound: 'segmentOpen', rate: 1.3, volume: 0.2, jitter: 0.03 },
   ],
@@ -224,6 +243,20 @@ export const SUSTAINED_EVENT_SOUNDS = Object.freeze([
   'finaleBoom',
   'arrivalWind',
   'arrivalRustle',
+]);
+
+/**
+ * Sound keys that belong to one reading. The component tracks their live
+ * instances and fades/stops them when a reading is cancelled, replaced, rolled
+ * over or unmounted, so an old reading can never bleed into a new one.
+ */
+export const REVEAL_CUE_SOUNDS = Object.freeze([
+  'wheelTurn',
+  'wheelStop',
+  'percentageTick',
+  'colourPour',
+  'vesselFull',
+  'numberArrival',
 ]);
 
 /** Thunder follows the flash by a distance-dependent delay instead of stacking on it. */

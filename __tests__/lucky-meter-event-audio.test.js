@@ -5,6 +5,7 @@ import {
   EVENT_LIFECYCLE_CUES,
   FIREWORK_CRACKLE_FADE_CUE,
   FIREWORK_CRACKLE_STOP_CUE,
+  REVEAL_CUE_SOUNDS,
   SUSTAINED_EVENT_SOUNDS,
   THUNDER_DELAY_MS,
   WILLOW_CRACKLE_FADE_MS,
@@ -137,11 +138,134 @@ describe('event audio cue map', () => {
       expect(isEventCue(cue)).toBe(false);
       expect(getCueLayers(cue, neutral)).toEqual([]);
     }
-    // The playable cue set remains unchanged and excludes the lifecycle names.
+    // The five percentage milestone cues join the existing vocabulary; no
+    // lifecycle markers enter the playable map.
     expect(EVENT_CUE_NAMES).toHaveLength(Object.keys(EVENT_CUE_LAYERS).length);
-    expect(EVENT_CUE_NAMES).toHaveLength(26);
+    expect(EVENT_CUE_NAMES).toHaveLength(31);
     expect(EVENT_CUE_NAMES).toContain('firework-willow');
     expect(EVENT_CUE_NAMES).toContain('finale-boom');
+    for (const cue of [
+      'percentage-peak',
+      'percentage-trough',
+      'percentage-rise',
+      'percentage-settle',
+      'percentage-land',
+    ]) {
+      expect(EVENT_CUE_NAMES).toContain(cue);
+    }
+  });
+
+  it('gives wheel, percentage, pour and number distinct reading identities', () => {
+    expect(getCueLayers('wheel-start', neutral)).toEqual([
+      { sound: 'wheelTurn', rate: 1, volume: 0.44 },
+    ]);
+    expect(getCueLayers('wheel-stop', neutral)).toEqual([
+      { sound: 'wheelStop', rate: 1, volume: 0.46 },
+    ]);
+    expect(LUCKY_METER_SOUND_SOURCES.wheelTurn.src).toEqual([
+      '/sounds/lucky-meter-wheel-turn.wav',
+    ]);
+    expect(LUCKY_METER_SOUND_SOURCES.wheelStop.src).toEqual([
+      '/sounds/lucky-meter-wheel-stop.wav',
+    ]);
+
+    const milestones = [
+      ['percentage-peak', 1.06, 0.25],
+      ['percentage-trough', 0.86, 0.19],
+      ['percentage-rise', 0.98, 0.22],
+      ['percentage-settle', 0.91, 0.17],
+      ['percentage-land', 0.78, 0.26],
+    ];
+    const rates = new Set();
+    for (const [cue, rate, volume] of milestones) {
+      expect(getCueLayers(cue, neutral), cue).toEqual([
+        { sound: 'percentageTick', rate, volume },
+      ]);
+      rates.add(rate);
+    }
+    expect(rates.size).toBe(milestones.length);
+    expect(LUCKY_METER_SOUND_SOURCES.percentageTick.src).toEqual([
+      '/sounds/lucky-meter-percentage-tick.wav',
+    ]);
+
+    expect(getCueLayers('colour-pour', neutral)).toEqual([
+      { sound: 'colourPour', rate: 1, volume: 0.5 },
+    ]);
+    expect(getCueLayers('bowl-full', neutral)).toEqual([
+      { sound: 'vesselFull', rate: 1, volume: 0.26 },
+    ]);
+    expect(LUCKY_METER_SOUND_SOURCES.colourPour.src).toEqual([
+      '/sounds/lucky-meter-colour-pour.wav',
+    ]);
+    expect(LUCKY_METER_SOUND_SOURCES.vesselFull.src).toEqual([
+      '/sounds/lucky-meter-vessel-full.wav',
+    ]);
+
+    expect(getCueLayers('number-depart', neutral)).toEqual([
+      { sound: 'percentageTick', rate: 1.34, volume: 0.16 },
+    ]);
+    expect(getCueLayers('number-reveal', neutral)).toEqual([
+      { sound: 'numberArrival', rate: 1, volume: 0.48 },
+    ]);
+    expect(LUCKY_METER_SOUND_SOURCES.numberArrival.src).toEqual([
+      '/sounds/lucky-meter-number-arrival.wav',
+    ]);
+
+    // Preserved non-reading cues keep their owners.
+    expect(getCueLayers('segment-open', neutral)).toEqual([
+      { sound: 'segmentOpen', rate: 1.04, volume: 0.42 },
+    ]);
+    expect(getCueLayers('message-write', neutral)).toEqual([
+      { sound: 'segmentOpen', rate: 1.3, volume: 0.2 },
+    ]);
+    expect(getCueLayers('spark-write', neutral)).toEqual([
+      { sound: 'segmentOpen', rate: 0.9, volume: 0.26 },
+    ]);
+    expect(getCueLayers('dock-arrive', neutral)).toEqual([
+      { sound: 'dockChime', rate: 1, volume: 0.24 },
+    ]);
+
+    // None of the reading cues reuses the generic charge, twinkle or sparkle.
+    for (const cue of [
+      'wheel-start',
+      'wheel-stop',
+      'percentage-peak',
+      'percentage-trough',
+      'percentage-rise',
+      'percentage-settle',
+      'percentage-land',
+      'colour-pour',
+      'bowl-full',
+      'number-depart',
+      'number-reveal',
+    ]) {
+      const sounds = getCueLayers(cue, neutral).map((layer) => layer.sound);
+      expect(sounds, cue).not.toContain('buildup');
+      expect(sounds, cue).not.toContain('segmentOpen');
+      expect(sounds, cue).not.toContain('impactMeteor');
+    }
+    // Authored layer gains stay inside the reading headroom; the offline mix
+    // test measures the actual culmination hierarchy against the recordings.
+    const reveal = getCueLayers('number-reveal', neutral);
+    const land = getCueLayers('percentage-land', neutral);
+    expect(reveal[0].volume).toBeLessThanOrEqual(0.5);
+    expect(reveal[0].volume).toBeGreaterThan(land[0].volume);
+  });
+
+  it('lists the reading sound keys that cancellation cleanup must stop', () => {
+    expect(REVEAL_CUE_SOUNDS).toEqual([
+      'wheelTurn',
+      'wheelStop',
+      'percentageTick',
+      'colourPour',
+      'vesselFull',
+      'numberArrival',
+    ]);
+    expect(Object.isFrozen(REVEAL_CUE_SOUNDS)).toBe(true);
+    for (const key of REVEAL_CUE_SOUNDS) {
+      expect(LUCKY_METER_SOUND_SOURCES[key]).toBeTruthy();
+      expect(SUSTAINED_EVENT_SOUNDS).not.toContain(key);
+    }
   });
 
   it('keeps the finale whistle lower and louder than an opening launch', () => {

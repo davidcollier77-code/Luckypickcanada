@@ -17,7 +17,10 @@
  */
 
 import { getRenderQuality } from '../graphics-capabilities.js';
-import { getExperienceDefinition, registerExperienceResources } from '../resource-readiness.js';
+import {
+  getExperienceDefinition,
+  registerExperienceResources,
+} from '../resource-readiness.js';
 import * as siteAudio from '../audio.js';
 import * as meterAudio from '../lucky-meter/audio.js';
 import { installGraphicsResourceAdapters } from './adapters.js';
@@ -39,7 +42,10 @@ function lazyAudioPrepare(namespace, name) {
   return (...args) => {
     const prepare = namespace?.[name];
     if (typeof prepare !== 'function') {
-      return Promise.resolve({ skipped: true, reason: `audio-${name}-unavailable` });
+      return Promise.resolve({
+        skipped: true,
+        reason: `audio-${name}-unavailable`,
+      });
     }
     return prepare(...args);
   };
@@ -69,9 +75,21 @@ export const VISUAL_EXPERIENCES = Object.freeze([
     particles: true,
     chunks: ['confetti'],
     audio: Object.freeze([
-      { id: 'reveal-sparkle-audio', prepare: lazyAudioPrepare(siteAudio, 'preloadRevealSparkle'), background: false },
-      { id: 'reveal-applause-audio', prepare: lazyAudioPrepare(siteAudio, 'preloadRevealApplause'), background: false },
-      { id: 'reveal-confetti-pop-audio', prepare: lazyAudioPrepare(siteAudio, 'preloadConfettiPop'), background: false },
+      {
+        id: 'reveal-sparkle-audio',
+        prepare: lazyAudioPrepare(siteAudio, 'preloadRevealSparkle'),
+        background: false,
+      },
+      {
+        id: 'reveal-applause-audio',
+        prepare: lazyAudioPrepare(siteAudio, 'preloadRevealApplause'),
+        background: false,
+      },
+      {
+        id: 'reveal-confetti-pop-audio',
+        prepare: lazyAudioPrepare(siteAudio, 'preloadConfettiPop'),
+        background: false,
+      },
     ]),
   }),
   Object.freeze({
@@ -100,7 +118,11 @@ export const VISUAL_EXPERIENCES = Object.freeze([
     // loads this exact AVIF (WebP is its fallback) and feeds it to the metal and
     // crystal environment probe.
     textures: Object.freeze([
-      { id: 'lucky-meter-artwork', url: '/assets/lucky-meter-artwork.avif', background: false },
+      {
+        id: 'lucky-meter-artwork',
+        url: '/assets/lucky-meter-artwork.avif',
+        background: false,
+      },
     ]),
     audio: Object.freeze([
       {
@@ -111,9 +133,11 @@ export const VISUAL_EXPERIENCES = Object.freeze([
         // celebration cues for Start. Cue identity, mix and playback stay
         // exactly as they are.
         prepare: lazyAudioPrepare(meterAudio, 'prepareLuckyMeterEntryAudio'),
-        // The widest scope's real compressed size, so the hub's weight budget
-        // accounts for audio honestly instead of the blind kind estimate.
-        bytes: 3_589_613,
+        // The widest scope's real gzip-compressed transfer size (all 20 keys /
+        // 21 files, measured from public/sounds with zlib.gzipSync), so the
+        // hub's weight budget accounts for audio honestly instead of the blind
+        // kind estimate.
+        bytes: 3_544_104,
         background: false,
         // Audio is prepared by this same hub run, but it is not a gate for the
         // arrival: the welcome screen needs the visuals and the route's own
@@ -128,7 +152,11 @@ export const VISUAL_EXPERIENCES = Object.freeze([
     renderer: 'webgl',
     dimension: '2d',
     audio: Object.freeze([
-      { id: 'crystal-ball-audio', prepare: lazyAudioPrepare(siteAudio, 'preloadCrystalBallAudio'), background: false },
+      {
+        id: 'crystal-ball-audio',
+        prepare: lazyAudioPrepare(siteAudio, 'preloadCrystalBallAudio'),
+        background: false,
+      },
     ]),
   }),
   Object.freeze({
@@ -146,7 +174,9 @@ export const VISUAL_EXPERIENCES = Object.freeze([
   }),
 ]);
 
-const byId = new Map(VISUAL_EXPERIENCES.map((experience) => [experience.id, experience]));
+const byId = new Map(
+  VISUAL_EXPERIENCES.map((experience) => [experience.id, experience]),
+);
 
 /** @returns {object|null} The descriptor for a visual experience. */
 export function getVisualExperience(id) {
@@ -186,7 +216,10 @@ export function visualExperienceRequirements(experience) {
 export function resolveVisualPlan(id, quality) {
   const experience = byId.get(id);
   if (!experience) return null;
-  return selectGraphicsTechnologies(visualExperienceRequirements(experience), quality ?? getRenderQuality());
+  return selectGraphicsTechnologies(
+    visualExperienceRequirements(experience),
+    quality ?? getRenderQuality(),
+  );
 }
 
 /**
@@ -257,8 +290,8 @@ export function creativeResourcesFor(experience) {
     .map((resource, index) => ({ resource, index }))
     .sort(
       (first, second) =>
-        Number(second.resource.entryCritical) - Number(first.resource.entryCritical) ||
-        first.index - second.index,
+        Number(second.resource.entryCritical) -
+          Number(first.resource.entryCritical) || first.index - second.index,
     )
     .map((entry) => entry.resource);
 }
@@ -300,7 +333,8 @@ export function installCreativeExperiences() {
   const uninstallAdapters = installGraphicsResourceAdapters();
   const registered = [];
   for (const experience of VISUAL_EXPERIENCES) {
-    if (ensureVisualExperienceRegistered(experience)) registered.push(experience.id);
+    if (ensureVisualExperienceRegistered(experience))
+      registered.push(experience.id);
   }
   return { adapters: uninstallAdapters, registered };
 }
