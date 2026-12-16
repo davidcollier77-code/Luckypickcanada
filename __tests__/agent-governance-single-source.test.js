@@ -44,12 +44,10 @@ describe('compact single-source agent governance', () => {
     const agents = readAgents();
     const lines = agents.split(/\r?\n/).length;
 
-    // The budget keeps AGENTS.md a compact single source. The shared
-    // accumulation-awareness section added 11 lines, taking the document from 196
-    // to 207, so the ceiling is the measured head rather than slack above it: any
-    // further growth has to be a deliberate edit of this number with a recorded
-    // reason, never an accidental one.
-    expect(lines).toBeLessThanOrEqual(207);
+    // Keep the governance entry point compact. The shared code-formatting section
+    // brings the measured document to 213 lines; further growth requires a deliberate
+    // edit to this budget with a recorded reason, not accidental expansion.
+    expect(lines).toBeLessThanOrEqual(213);
     expect(agents).toContain('Read this entire document before any repository work.');
     expect(agents).toContain('ChatGPT follows 🟢 and 🟣 sections. Freebuff follows 🟢 and 🔵 sections.');
     expect(agents).toContain('A section inherits its parent\'s classification unless explicitly reclassified.');
@@ -101,6 +99,19 @@ describe('compact single-source agent governance', () => {
     expect(accumulation).toContain('approved visual regression baselines');
     expect(accumulation).toContain('flag it as needing separate authorization');
     expect(accumulation).toContain('do not open a separate task for it');
+
+    const formattingStart = agents.indexOf('### Code formatting');
+    const formattingEnd = agents.indexOf('\n### ', formattingStart + 1);
+    expect(formattingStart).toBeGreaterThan(sharedStart);
+    expect(formattingStart).toBeLessThan(sharedEnd);
+    expect(formattingEnd).toBeGreaterThan(formattingStart);
+    const formatting = agents.slice(formattingStart, formattingEnd);
+    expect(formatting).toContain('only changed or added source/configuration files it supports');
+    expect(formatting).toContain('`pnpm exec prettier --write <paths>`');
+    expect(formatting).toContain('`pnpm exec prettier --check <same paths>`');
+    expect(formatting).toContain('never format the repository wholesale');
+    expect(formatting).toContain('Do not add scripts, dependencies, hooks or editor configuration');
+    expect(formatting).toContain('report formatting as blocked or unverified');
   });
 
   it('keeps scripts/verify-startup.sh in step with the AGENTS.md initialization instruction', () => {
