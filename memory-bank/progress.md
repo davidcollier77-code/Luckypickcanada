@@ -1,6 +1,13 @@
 # Project Progress — Significant Milestones
 
-## 2026-12-16 — Prettier and Tailwind CSS Prettier plugin (Spec 308)
+## 2026-12-16 — Shared Prettier formatting workflow in agent governance (Spec 309)
+
+- Added one shared `AGENTS.md` Code formatting subsection for ChatGPT and Freebuff. It directs both agents to format only explicit changed/added supported source/configuration paths, check the same paths, exclude generated/ignored outputs, lockfiles and unrelated paths, review the diff, and avoid adding scripts, dependencies, hooks or editor settings.
+- Extended `__tests__/agent-governance-single-source.test.js` to protect shared-section placement, the write/check commands, the safeguards and the measured 213-line AGENTS.md budget.
+- Reused the existing Prettier 3.10.3 and Tailwind plugin setup. No startup file, package manifest, lockfile, dependency, script, hook, editor setting, workflow or application file changed.
+- Submitted as a dedicated governance PR. GitHub verification and both owner approval commands remain pending; the PR is left open and unmerged for owner review.
+
+## 2026-12-16 — Prettier and Tailwind CSS Prettier plugin (Spec 308, merged as PR #2188)
 
 - Installed `prettier@3.10.3` and `prettier-plugin-tailwindcss@0.8.1` as exact `devDependencies` with pnpm 10.30.3 after verifying current npm metadata and compatibility; `package.json` and `pnpm-lock.yaml` contain only those dependency additions.
 - Added root `.prettierrc.json` (single quotes, plugin last, `tailwindStylesheet` at `./app/globals.css`) and minimal `.prettierignore` for the lockfile and generated build/coverage/test outputs. No application code, styles, scripts, workflows or runtime dependencies changed.

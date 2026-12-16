@@ -30,6 +30,12 @@ ChatGPT follows 🟢 and 🟣 sections. Freebuff follows 🟢 and 🔵 sections.
 - Preserve unrelated functionality, artwork, visuals, wording, layout, navigation, animation, audio, monetization, integrations and data boundaries.
 - Changes to protected governance, payment, database, authentication, security, hosting, deployment, environment or secrets configuration require the applicable owner authorization.
 
+### Code formatting
+
+- For implementation tasks, run the configured Prettier on only changed or added source/configuration files it supports: `pnpm exec prettier --write <paths>`, then `pnpm exec prettier --check <same paths>`.
+- Exclude generated/ignored outputs, lockfiles and unrelated files. Review the resulting diff; never format the repository wholesale.
+- Do not add scripts, dependencies, hooks or editor configuration for this routine. If Prettier or its runtime is unavailable, do not install tooling or bypass runtime requirements; report formatting as blocked or unverified.
+
 ### Production build limit
 
 - The production build must remain strictly below **495 MiB**.

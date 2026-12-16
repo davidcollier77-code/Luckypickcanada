@@ -2,19 +2,23 @@
 
 **Updated:** 2026-12-16
 
-**Base:** main at `40b6ade55b089ef112171275b54939b30d121dfa` (2026-12-16). Current task branch: `freebuff/32c001b642b617c358acc34a`.
+**Base:** main at `7b31be869664a3a59d9d8ab16386205eea5a18eb` (2026-12-16). Current task branch: `spec-309-shared-code-formatting-policy`.
 
-## Current task — Prettier and Tailwind CSS Prettier plugin setup (Spec 308)
+## Current task — Shared Prettier formatting workflow (Spec 309)
 
-**Implemented:** installed `prettier@3.10.3` and `prettier-plugin-tailwindcss@0.8.1` as exact `devDependencies` with pnpm 10.30.3 after confirming against current npm metadata that both are the latest releases and compatible (`prettier` peer `^3.0` satisfied; plugin Node `>=20.19`; all other peers optional; Prettier Node `>=14`). Added root `.prettierrc.json` (`singleQuote: true`, `prettier-plugin-tailwindcss` as the only/last plugin, `tailwindStylesheet: "./app/globals.css"`) and minimal `.prettierignore` (`pnpm-lock.yaml`, `.next/`, `.open-next/`, `coverage/`, `test-results/`, `playwright-report/`, `blob-report/`). `app/globals.css` is the Tailwind CSS 4.3.5 v4 entry point (`@config "../tailwind.config.js"; @import "tailwindcss";`), imported by `app/layout.js`.
+**Implemented:** One concise Code formatting subsection in the 🟢 shared requirements of `AGENTS.md`. Both agents must format only changed/added supported source and configuration files with explicit paths, check the same paths, exclude generated/ignored outputs, lockfiles and unrelated files, review the resulting diff, and avoid adding scripts, dependencies, hooks or editor settings. An unavailable formatter/runtime is reported as blocked or unverified without installing tooling or bypassing runtime requirements.
 
-**Verified:** temporary TSX fixture with unsorted Tailwind classes was sorted into project order, including custom theme utilities (`animate-glow-breathe`, `bg-starry-ink`, `text-starry-night`, `drop-shadow-3d`); a default-Tailwind control ordered those custom classes differently, and a missing stylesheet config failed with `ENOENT`, confirming project stylesheet resolution. A second format pass left the fixture byte-identical (`sha256sum` matched); fixture and control files were removed. `pnpm install --frozen-lockfile` passes; `pnpm exec prettier --version` reports `3.10.3`; `pnpm list --depth 0` shows both packages as devDependencies only; `package.json` adds only the two exact devDependencies and `pnpm-lock.yaml` adds only their importer/packages/snapshots entries.
+**Regression coverage:** `__tests__/agent-governance-single-source.test.js` verifies shared-section placement, both CLI commands and the exclusions/tooling safeguards. Its compact-document budget now reflects the measured 213-line `AGENTS.md`.
 
-**Checks:** `./freebuff-verify.sh --pre-submit` passed (Spec Kit gate and 445 Python QA-checker tests); `scripts/test-verify-speckit-task.sh` passed; `pnpm exec tsc --noEmit` passed; `node scripts/test-refresh-docs.js` passed (61 tests); `pnpm run test` passed (163 files / 2,009 tests); `pnpm run build` passed with combined `.next` + `public` = 437,022,995 bytes (416.78 MiB), below the 495 MiB limit. The fail-closed classifier reports `build_required=true` and `visual_required=true`; visual selection requires all 24 specs and the cinematic Lucky Meter suite. `package.json` and `pnpm-lock.yaml` are protected files and require the PR's exact Human Authorization declaration plus the owner's `/approve-protected-files <digest>` command.
+**Verification boundary:** The prescribed Library startup preflight completed. It reports Node.js 22.16.0 and no pnpm; the repository requires Node.js 26.x for project execution, so no repository formatter, script, test or build was run locally. PR-triggered checks must be assessed from GitHub evidence on the current head. All four core Memory Bank files were health-checked; only this current-task context and the progress milestone were changed.
 
-**Spec Kit feature:** `specs/308-prettier-tailwind-plugin/`
+**Spec Kit feature:** `specs/309-shared-code-formatting-policy/`
 
-**Status:** implementation and local verification complete; PR submission and current-head verification in progress.
+**Status:** Dedicated governance PR is submitted for owner review; automated checks and the independent `/approve-governance` and `/approve-protected-files` owner approvals remain pending.
+
+## Recently completed — Prettier and Tailwind CSS setup (Spec 308; merged as PR #2188)
+
+The formatter setup is merged. Its durable dependency, configuration and integration-verification details remain in `techContext.md`; the implementation record is `specs/308-prettier-tailwind-plugin/`.
 
 ## Earlier task (merged as PR #2186) — Spec Kit updater managed-output scope repair (Spec 307)
 
