@@ -2,9 +2,19 @@
 
 **Updated:** 2026-12-16
 
-**Base:** main at `8fd10721de73204c816e13e98d3656de1ec59fca` (2026-12-16). Current task branch: `freebuff/e02fb01c09bb4fce1a5b9d89`.
+**Base:** main at `6f978e6420af33a7b736f9dfc620b9757b85f569` (2026-12-16). Current task branch: `freebuff/8d294ecc1846e9fd093a8e40`.
 
-## Current task — Lucky Meter fixed pointer, dimensional polish and tier-accurate audio (Spec 310)
+## Current task — Accessibility monitor error-document and HTTP-error scan rejection (Spec 311)
+
+**Implemented:** `.github/scripts/accessibility-monitor/scan.mjs` now captures the final main-document `page.goto()` response on every attempt (including after the existing single retry) and fails the scan with status and URL in the reason when HTTP status is 400 or higher. After the existing font-readiness wait and 250 ms settle delay, it detects an actual `#__next_error__` element in the rendered DOM and fails the scan even on HTTP 200. Both checks run in `navigate()` before interactive-state steps and `new AxeBuilder(...)`, returning the existing failed-scan shape (identity, reason, duration, `violations: []`). Regression tests in `__tests__/accessibility-monitor.test.js` exercise the real `scanPageInventory()` path with only Playwright and axe mocked at the module boundary: normal page runs axe with the existing tags/exclusion, valid redirects scan, HTTP 400/404/500/503 fail without steps or axe, HTTP 200 Next.js error document fails without steps or axe, retry success/failure/non-retryable behaviour is preserved, and real failed scans keep previous findings not re-verified.
+
+**Verification (local, 2026-12-16):** focused Vitest `__tests__/accessibility-monitor.test.js` 42 tests PASS (11 new); full Vitest 163 files / 2,024 tests PASS; `pnpm exec tsc --noEmit` PASS; Prettier write/check PASS on the two changed supported files; production build PASS with `.next` 401,803,247 + `public` 36,831,969 = 438,635,216 bytes (418.32 MiB including `.next/cache`), below 495 MiB; `./freebuff-verify.sh --pre-submit` PASS with `SPEC_KIT_BASE_REF=6f978e6420af33a7b736f9dfc620b9757b85f569`. Live production validation `node .github/scripts/accessibility-monitor/index.mjs --no-issue-sync --output /tmp/a11y-monitor-311` with issue-sync env unset exited 0: 10 pages, 26 scans all `scanned`, 0 failed, 0 skipped, 0 findings; desktop `/lucky-meter` `scanned` with 0 genuine axe violations (6920 ms), mobile-390 `/lucky-meter` `scanned` (6368 ms); complete report reviewed in `/tmp` only (not committed), `issueUrl` null. Issue #2191 stayed open and unchanged (`updated_at` 2026-12-16T20:09:37Z). Limitation: the healthy production site exercised the normal-page path; HTTP/Next.js error rejection is proven by deterministic regression tests, not by altering production.
+
+**Spec Kit feature:** `specs/311-accessibility-monitor-error-scan-rejection/`
+
+**Status:** Implementation, local verification and live validation complete; prepared for PR submission (current-head automated checks run after creation).
+
+## Recently completed — Lucky Meter fixed pointer, dimensional polish and tier-accurate audio (Spec 310; merged as PR #2190)
 
 **Implemented:** the production Three.js Lucky Meter now builds the fixed gold maple-leaf pointer from `buildPointerLeafGeometry` on a curved supporting arm at 7:30 (leaf centre on the 225° ray at radius 1.30, outside the 1.06 rim) with the selected chamber aligned beneath it; the CSS fallback keeps the complete pointer and arm. Material, environment, glass/reflection shader, lighting and selected-rim tuning improves contrast without changing layout, palettes, thresholds, arrival leaves or the 12 s celebration, and the density ladder/2.2 MP/3× budget remains intact. The 16-key/17-file sound set now uses five trimmed WAV derivatives; Meteor Shower uses whoosh/sizzle/burn layers with no lightning or thunder reference; lightning uses immediate `electrical_arc.mp3` with per-strike distance-delayed, faded thunder (160 ms duplicate guard only); firework pops are trimmed, the finale layers the recorded boom with slowed burst, and the willow crackle fades/stops on the engine's last-spark schedule. Plan beats, queued cues, finale launch and finale spawn dispatch on the painted frame, with a visible finale rocket launched 520 ms before detonation.
 
@@ -12,7 +22,7 @@
 
 **Spec Kit feature:** `specs/310-lucky-meter-pointer-render-audio-sync/`
 
-**Status:** Implementation and local verification complete; prepared for PR submission (current-head automated checks run after creation).
+**Status:** merged on `main` as PR #2190 (commit `6f978e6`); local verification record retained above.
 
 ## Recently completed — Shared Prettier formatting workflow (Spec 309; merged in PR #2189)
 

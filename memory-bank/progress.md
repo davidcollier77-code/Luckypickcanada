@@ -1,6 +1,12 @@
 # Project Progress — Significant Milestones
 
-## 2026-12-16 — Lucky Meter pointer, dimensional polish and tier-accurate audio (Spec 310)
+## 2026-12-16 — Accessibility monitor rejects HTTP errors and Next.js error documents (Spec 311)
+
+- `.github/scripts/accessibility-monitor/scan.mjs` `navigate()` now captures the final main-document `page.goto()` response on every attempt (preserving the existing single retry), fails scans with status and URL in the reason for HTTP status 400 or higher, and after the settled DOM check fails scans for an actual `#__next_error__` element even on HTTP 200. Both checks run before interactive-state steps and `AxeBuilder`, returning the existing failed-scan shape with empty `violations`.
+- Extended `__tests__/accessibility-monitor.test.js` with real scanner-path regression tests (only Playwright/axe mocked at the module boundary) covering normal pages, valid redirects, HTTP 400/404/500/503, HTTP 200 Next.js error documents, retry success/failure/non-retryable errors, axe run/omission, and fail-safe retention of previous findings as not re-verified.
+- Verified locally: focused 42 tests, full Vitest 163 files / 2,024 tests, `tsc --noEmit`, Prettier, pre-submit gate, production build 438,635,216 bytes (418.32 MiB including cache, below 495 MiB). Live production validation with `--no-issue-sync` to temporary `/tmp/a11y-monitor-311` (issue-sync env unset): all 26 scans `scanned`, 0 failed, 0 skipped, 0 findings; desktop `/lucky-meter` scanned the normal page with 0 genuine axe violations in 6920 ms. Issue #2191 remains open and unchanged; the existing monitor owns its lifecycle after a merged production run.
+
+## 2026-12-16 — Lucky Meter pointer, dimensional polish and tier-accurate audio (Spec 310; merged as PR #2190)
 
 - Restored the production fixed gold maple-leaf pointer with curved supporting arm at 7:30 (shared leaf geometry, veins, spout metals, root sibling of the wheel); leaf centre sits on the 225° ray at radius 1.30 and the selected chamber aligns beneath it. CSS fallback keeps the complete pointer/arm structure.
 - Tuned materials, environment, glass/reflection shaders, lighting and selected-chamber contrast across all quality tiers without changing layout, palettes, thresholds, 12 s choreography, density ladder, 2.2 MP budget or 3× cap.

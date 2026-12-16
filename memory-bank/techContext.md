@@ -1,5 +1,12 @@
 # Technical Context
 
+## Accessibility monitor scan rejection (Spec 311; 2026-12-16)
+
+- `.github/scripts/accessibility-monitor/scan.mjs` `navigate()` captures the final `page.goto()` response on every attempt (including the single retry for `ERR_ABORTED`/`Timeout`/`net::ERR_` errors), checks `response.status()` after redirects, and throws `Navigation returned HTTP <status> for <url>.` when the final status is 400 or higher. After `document.fonts?.ready` and the 250 ms settle delay it evaluates `document.querySelector('#__next_error__') !== null` and throws `Navigation rendered the Next.js error document #__next_error__ for <url>.` even on HTTP 200.
+- Both rejections throw inside `navigate()` before `applyState()` and `new AxeBuilder(...)`; `scanJob()` catches them into the existing `failed` result shape (`reason`, `durationMs`, scan identity, `violations: []`). Because `index.mjs` adds only `scanned` keys to `scannedKeys`, `diffFindings()` retains previous findings for failed pages as `unverified`/`nextState`.
+- `__tests__/accessibility-monitor.test.js` exercises the real `scanPageInventory()`/`navigate()` path with `vi.mock()` only for `playwright` and `@axe-core/playwright`; the fake `page.evaluate` runs the real DOM predicate against jsdom. Axe tags/exclusions, page inventory, viewport coverage, workflow schedule/triggers and application files are unchanged.
+- Issue #2191 evidence: desktop `/lucky-meter` in run 3 reported `document-title` and `html-has-lang` on `#__next_error__`; the one-off runtime cause is not established. The repaired scanner classifies HTTP/Next.js error results as failed scans instead of accessibility findings.
+
 ## Prettier and Tailwind CSS class sorting (Spec 308; 2026-12-16)
 
 - Root formatter dependencies are exact `devDependencies`: `prettier@3.10.3` and `prettier-plugin-tailwindcss@0.8.1`. They are development-only and do not affect production runtime or build output.
