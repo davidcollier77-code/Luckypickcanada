@@ -1,5 +1,12 @@
 # Project Progress — Significant Milestones
 
+## 2026-12-16 — Prettier and Tailwind CSS Prettier plugin (Spec 308)
+
+- Installed `prettier@3.10.3` and `prettier-plugin-tailwindcss@0.8.1` as exact `devDependencies` with pnpm 10.30.3 after verifying current npm metadata and compatibility; `package.json` and `pnpm-lock.yaml` contain only those dependency additions.
+- Added root `.prettierrc.json` (single quotes, plugin last, `tailwindStylesheet` at `./app/globals.css`) and minimal `.prettierignore` for the lockfile and generated build/coverage/test outputs. No application code, styles, scripts, workflows or runtime dependencies changed.
+- Verified a temporary unsorted-class TSX fixture sorted into project Tailwind order (custom theme utilities resolved through `app/globals.css`) and was unchanged on a second pass; the fixture and control files were removed.
+- Local checks passed: pre-submit verification (Spec Kit gate and 445 Python checker tests), TypeScript, 61 refresh-docs tests, 2,009 unit tests, Next.js build (416.78 MiB combined `.next` + `public`, below 495 MiB). CI classification requires the OpenNext build and all 24 visual specs including the cinematic suite; protected-file approval remains required.
+
 ## 2026-12-16 — Spec Kit updater managed-output scope (Spec 307)
 
 - Investigated the failed `Spec Kit Task Artifacts` job in Actions run 49717084107. The failing path was `.specify/scripts/bash/common.sh`, which the current `.specify/integrations/speckit.manifest.json` already lists as managed Spec Kit integration content.

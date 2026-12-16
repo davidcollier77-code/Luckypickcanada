@@ -1,5 +1,13 @@
 # Technical Context
 
+## Prettier and Tailwind CSS class sorting (Spec 308; 2026-12-16)
+
+- Root formatter dependencies are exact `devDependencies`: `prettier@3.10.3` and `prettier-plugin-tailwindcss@0.8.1`. They are development-only and do not affect production runtime or build output.
+- `.prettierrc.json` sets `singleQuote: true`, registers `prettier-plugin-tailwindcss` as the last (only) plugin and sets `tailwindStylesheet` to `./app/globals.css`, resolved relative to the configuration file.
+- `app/globals.css` is the Tailwind CSS 4.3.5 v4 entry point: it declares `@config "../tailwind.config.js";` and `@import "tailwindcss";`, is imported by `app/layout.js`, and compiles through `@tailwindcss/postcss@4.3.5`.
+- `.prettierignore` excludes `pnpm-lock.yaml` and generated build, coverage and browser-test outputs (`.next/`, `.open-next/`, `coverage/`, `test-results/`, `playwright-report/`, `blob-report/`); Prettier also respects `.gitignore`.
+- Verified behavior: a temporary TSX fixture with unsorted classes was sorted with project theme utilities in Tailwind order, a default-Tailwind control differed, a missing stylesheet failed with `ENOENT`, and a second format pass produced no changes. The fixture was removed.
+
 ## Spec Kit updater managed-output trust boundary (Spec 307; 2026-12-16)
 
 The installed `.specify/integrations/speckit.manifest.json` records the exact managed Spec Kit integration files: six Bash scripts (`setup-plan.sh`, `resolve-template.sh`, `check-prerequisites.sh`, `create-new-feature.sh`, `common.sh`, `setup-tasks.sh`), the Python helper `markdown_sections.py`, five direct Markdown templates (`spec-template.md`, `plan-template.md`, `checklist-template.md`, `tasks-template.md`, `constitution-template.md`) and `.specify/.gitignore`. The scheduled updater also changes exactly `.specify/init-options.json`, `.specify/integration.json`, `.specify/integrations/generic.manifest.json` and `.specify/integrations/speckit.manifest.json`.
@@ -13,7 +21,7 @@ The 2026-12-16 PR #2185 failure showed why `common.sh` must be in the explicit s
 GitHub Actions is the authorized project verification environment for this PR and must provide the executable shell, Python, application, OpenNext and browser results on the current head.
 ## Application stack
 
-- **Framework:** Next.js 16.4.6 App Router, React 19.3.1 and TypeScript.
+- **Framework:** Next.js 16.5.1 App Router, React 19.3.1 and TypeScript.
 - **Runtime/tooling:** Node.js 26.x and pnpm 10.30.3, pinned through package.json.
 - **Styling and motion:** Tailwind CSS 4, Motion for React, GSAP, Three.js and the existing Canvas 2D/WebGL rendering systems.
 - **Database:** Neon PostgreSQL through @neondatabase/serverless.
