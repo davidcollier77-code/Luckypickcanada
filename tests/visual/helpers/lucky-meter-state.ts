@@ -44,7 +44,7 @@ export const TIERS = {
   high: {
     percentage: 91,
     label: 'High Resonance',
-    message: "Your luck is running high today!",
+    message: 'Your luck is running high today!',
     event: { id: 'fireworks', name: 'Fireworks', duration: 11500 },
     luckyNumber: 44,
   },
@@ -68,13 +68,15 @@ export const OPENING_AUDIO = [
   '/sounds/lucky-meter-arrival-rustle.wav',
 ];
 
-/** The eight celebration cues; none may be requested before activation. */
+/** The ten celebration cues; none may be requested before activation. */
 export const CELEBRATION_AUDIO = [
-  '/dragon-studio-whoosh-cinematic-376875.mp3',
-  '/sounds/mixkit-cinematic-impact.mp3',
-  '/freesound_community-fireworks-1-94483.mp3',
-  '/sounds/mixkit-magical-impact.mp3',
-  '/sounds/mixkit-firework-crackle.mp3',
+  '/sounds/lucky-meter-meteor-whoosh.wav',
+  '/sounds/lucky-meter-meteor-sizzle.wav',
+  '/sounds/mixkit-meteor.mp3',
+  '/sounds/electrical_arc.mp3',
+  '/sounds/lucky-meter-firework-burst.wav',
+  '/sounds/lucky-meter-silver-burst.wav',
+  '/sounds/lucky-meter-willow-crackle.wav',
   '/sounds/mixkit-firework-whistle.mp3',
   '/sounds/lucky-meter-finale-boom.wav',
   '/sounds/lucky-meter-thunder-rumble.wav',
@@ -88,7 +90,8 @@ function localDateKey() {
 }
 
 export const TODAY = localDateKey();
-export const CURRENT_SEASON = (getSeasonKeyForDate(new Date()) ?? 'autumn') as Season;
+export const CURRENT_SEASON = (getSeasonKeyForDate(new Date()) ??
+  'autumn') as Season;
 export const SEASON_DATES: Record<Season, string> = {
   winter: '2027-01-15T12:00:00',
   spring: '2027-04-15T12:00:00',
@@ -146,7 +149,8 @@ export function buildState({
       },
       spark: {
         id: 'spark-01',
-        message: 'Even a small step forward can change the direction of your day.',
+        message:
+          'Even a small step forward can change the direction of your day.',
       },
       createdAt: Date.now(),
     },
@@ -178,7 +182,9 @@ export async function waitForStart(page: Page) {
   const start = page.getByTestId('lucky-meter-start');
   // The gate is a short arrival animation (about 6 s), but a loaded CI runner
   // can starve its timers well past 30 s. Wait for the gate, not the host.
-  await expect(start).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+  await expect(start).toHaveAttribute('data-ready', 'true', {
+    timeout: 60_000,
+  });
   return start.getByRole('button', { name: /Start My Lucky Meter/i });
 }
 
@@ -215,4 +221,3 @@ export function settledAngle(colourId: string, season: Season) {
   );
   return (((225 - index * 30) % 360) + 360) % 360;
 }
-

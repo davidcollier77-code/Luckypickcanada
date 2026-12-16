@@ -42,11 +42,15 @@ interface ArrivalProbe {
 async function installWelcomeVoiceProbe(page: Page) {
   await page.addInitScript(() => {
     const probe = { starts: [] as VoiceStart[] };
-    (window as Window & { __welcomeVoiceStarts?: VoiceStart[] }).__welcomeVoiceStarts =
-      probe.starts;
+    (
+      window as Window & { __welcomeVoiceStarts?: VoiceStart[] }
+    ).__welcomeVoiceStarts = probe.starts;
     const decodedBytes = new WeakMap<AudioBuffer, number>();
     const decodePrototype = window.BaseAudioContext?.prototype;
-    if (decodePrototype && typeof decodePrototype.decodeAudioData === 'function') {
+    if (
+      decodePrototype &&
+      typeof decodePrototype.decodeAudioData === 'function'
+    ) {
       const originalDecode = decodePrototype.decodeAudioData;
       decodePrototype.decodeAudioData = function (
         this: BaseAudioContext,
@@ -79,10 +83,15 @@ async function installWelcomeVoiceProbe(page: Page) {
     const sourcePrototype = window.AudioBufferSourceNode?.prototype;
     if (sourcePrototype && typeof sourcePrototype.start === 'function') {
       const originalStart = sourcePrototype.start;
-      sourcePrototype.start = function (this: AudioBufferSourceNode, ...args: number[]) {
-        const overlay = document.querySelector('[data-testid="lucky-meter-entry-transition"]');
+      sourcePrototype.start = function (
+        this: AudioBufferSourceNode,
+        ...args: number[]
+      ) {
+        const overlay = document.querySelector(
+          '[data-testid="lucky-meter-entry-transition"]',
+        );
         probe.starts.push({
-          bytes: this.buffer ? decodedBytes.get(this.buffer) ?? null : null,
+          bytes: this.buffer ? (decodedBytes.get(this.buffer) ?? null) : null,
           duration: this.buffer?.duration ?? null,
           overlay: Boolean(overlay),
           overlayText: overlay?.textContent ?? '',
@@ -97,7 +106,8 @@ async function installWelcomeVoiceProbe(page: Page) {
 async function readWelcomeVoiceStarts(page: Page): Promise<VoiceStart[]> {
   return page.evaluate(
     () =>
-      (window as Window & { __welcomeVoiceStarts?: VoiceStart[] }).__welcomeVoiceStarts ?? [],
+      (window as Window & { __welcomeVoiceStarts?: VoiceStart[] })
+        .__welcomeVoiceStarts ?? [],
   );
 }
 
@@ -145,7 +155,11 @@ async function installArrivalProbe(page: Page) {
       ...args: Parameters<typeof originalGetContext>
     ) {
       const contextName = String(args[0]);
-      if (contextName === 'experimental-webgl' || contextName.startsWith('webgl')) return null;
+      if (
+        contextName === 'experimental-webgl' ||
+        contextName.startsWith('webgl')
+      )
+        return null;
       return originalGetContext.apply(this, args);
     } as typeof HTMLCanvasElement.prototype.getContext;
 
@@ -155,14 +169,21 @@ async function installArrivalProbe(page: Page) {
       lifting: null,
       removed: false,
     };
-    (window as Window & { __arrivalProbe?: ArrivalProbe }).__arrivalProbe = probe;
+    (window as Window & { __arrivalProbe?: ArrivalProbe }).__arrivalProbe =
+      probe;
 
     const sample = (): ArrivalCanvasSample => {
       const canvas = document.querySelector<HTMLCanvasElement>(
         '[data-testid="lucky-meter-arrival-leaves"]',
       );
       if (!canvas) {
-        return { phase: null, hash: 0, strongPixels: 0, minYFraction: 1, maxYFraction: 0 };
+        return {
+          phase: null,
+          hash: 0,
+          strongPixels: 0,
+          minYFraction: 1,
+          maxYFraction: 0,
+        };
       }
       const context = canvas.getContext('2d');
       if (!context) {
@@ -234,7 +255,10 @@ async function installArrivalProbe(page: Page) {
         // The canvas is painted while the gate still hides it, and the resting
         // pose is identical at the first visible frame. Sampling here catches
         // the composition even when a loaded runner reaches the page late.
-        if (phase === 'resting' && canvas?.getAttribute('data-leaf-count') === '34') {
+        if (
+          phase === 'resting' &&
+          canvas?.getAttribute('data-leaf-count') === '34'
+        ) {
           const first = sample();
           if (first.strongPixels > 0) {
             probe.first = first;
@@ -265,7 +289,12 @@ async function installArrivalProbe(page: Page) {
       const context = canvas.getContext('2d');
       if (!context) return;
       try {
-        const band = context.getImageData(0, bandTop, canvas.width, bandHeight).data;
+        const band = context.getImageData(
+          0,
+          bandTop,
+          canvas.width,
+          bandHeight,
+        ).data;
         let liftedPixels = 0;
         for (let index = 3; index < band.length; index += 4) {
           if (band[index] >= 200) liftedPixels += 1;
@@ -286,7 +315,11 @@ async function installArrivalProbe(page: Page) {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ['data-arrival-ready', 'data-arrival-pending', 'data-phase'],
+      attributeFilter: [
+        'data-arrival-ready',
+        'data-arrival-pending',
+        'data-phase',
+      ],
     });
     const tick = () => {
       try {
@@ -302,8 +335,7 @@ async function installArrivalProbe(page: Page) {
 
 async function readArrivalProbe(page: Page) {
   return page.evaluate(
-    () =>
-      (window as Window & { __arrivalProbe?: ArrivalProbe }).__arrivalProbe,
+    () => (window as Window & { __arrivalProbe?: ArrivalProbe }).__arrivalProbe,
   );
 }
 
@@ -321,7 +353,9 @@ async function assertGroundedArrivalSequence(page: Page) {
         // Wait for a real lifted pixel sample, or for removal so a missing
         // lift fails immediately instead of timing out. Removal is recorded
         // separately; it can never satisfy the lift observation.
-        return Boolean(probe?.first && probe?.held && (probe.lifting || probe.removed));
+        return Boolean(
+          probe?.first && probe?.held && (probe.lifting || probe.removed),
+        );
       },
       null,
       { timeout: 60_000 },
@@ -330,7 +364,9 @@ async function assertGroundedArrivalSequence(page: Page) {
     const probe = await readArrivalProbe(page);
     const attrs = await page.evaluate(() => {
       const experience = document.querySelector('.lucky-meter-experience');
-      const canvas = document.querySelector('[data-testid="lucky-meter-arrival-leaves"]');
+      const canvas = document.querySelector(
+        '[data-testid="lucky-meter-arrival-leaves"]',
+      );
       return {
         ready: experience?.getAttribute('data-arrival-ready'),
         pending: experience?.getAttribute('data-arrival-pending'),
@@ -373,7 +409,9 @@ async function assertGroundedArrivalSequence(page: Page) {
     `first=${JSON.stringify(first)} held=${JSON.stringify(held)} lifting=${JSON.stringify(lifting)} probe=${JSON.stringify(probe)}`,
   ).toBeLessThan(first!.minYFraction - 0.01);
 
-  await expect(page.locator('[data-testid="lucky-meter-arrival-leaves"]')).toHaveCount(0, {
+  await expect(
+    page.locator('[data-testid="lucky-meter-arrival-leaves"]'),
+  ).toHaveCount(0, {
     timeout: 15_000,
   });
   await expect
@@ -404,13 +442,17 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     // so record it with an observer that runs before the click.
     await page.addInitScript(() => {
       const press = { opening: false, phase: '', ariaHidden: '' };
-      (window as Window & { __luckyMeterPress?: typeof press }).__luckyMeterPress = press;
+      (
+        window as Window & { __luckyMeterPress?: typeof press }
+      ).__luckyMeterPress = press;
 
       // A main-thread stall can finish the whole arrival before the test gets a
       // turn to query the DOM, so record the layer the moment it is inserted.
       const recordLayer = () => {
         if (press.phase) return;
-        const layer = document.querySelector('[data-testid="lucky-meter-arrival-leaves"]');
+        const layer = document.querySelector(
+          '[data-testid="lucky-meter-arrival-leaves"]',
+        );
         const phase = layer?.getAttribute('data-phase');
         if (!phase) return;
         press.phase = phase;
@@ -471,8 +513,15 @@ test.describe('Lucky Meter arrival from the homepage', () => {
 
     const press = await page.evaluate(
       () =>
-        (window as Window & { __luckyMeterPress?: { opening: boolean; phase: string; ariaHidden: string } })
-          .__luckyMeterPress,
+        (
+          window as Window & {
+            __luckyMeterPress?: {
+              opening: boolean;
+              phase: string;
+              ariaHidden: string;
+            };
+          }
+        ).__luckyMeterPress,
     );
     // The control reported the press while the route was still loading. This is
     // the acknowledgement that used to be missing, not an artificial delay.
@@ -506,20 +555,29 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     const firstFrame = await page.waitForFunction(
       () => {
         const experience = document.querySelector('.lucky-meter-experience');
-        if (experience?.getAttribute('data-arrival-ready') !== 'true') return null;
-        const stage = document.querySelector('[data-testid="lucky-meter-ring"]');
+        if (experience?.getAttribute('data-arrival-ready') !== 'true')
+          return null;
+        const stage = document.querySelector(
+          '[data-testid="lucky-meter-ring"]',
+        );
         const leaves = document.querySelector(
           '[data-testid="lucky-meter-arrival-leaves"]',
         );
         const canvasHost = document.querySelector(
           '[data-testid="lucky-vessel-canvas-host"]',
         );
-        const fallback = document.querySelector('[data-testid="lucky-meter-fallback"]');
-        const start = document.querySelector('[data-testid="lucky-meter-start"]');
+        const fallback = document.querySelector(
+          '[data-testid="lucky-meter-fallback"]',
+        );
+        const start = document.querySelector(
+          '[data-testid="lucky-meter-start"]',
+        );
         const renderer = stage?.getAttribute('data-meter-renderer') ?? '';
         return {
           pending: experience.getAttribute('data-arrival-pending'),
-          readyMs: Number(experience.getAttribute('data-arrival-ready-ms') ?? -1),
+          readyMs: Number(
+            experience.getAttribute('data-arrival-ready-ms') ?? -1,
+          ),
           phase: leaves?.getAttribute('data-phase'),
           leafCount: leaves?.getAttribute('data-leaf-count'),
           renderer,
@@ -571,7 +629,9 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await page.evaluate(() => window.scrollTo(0, 600));
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(360);
     await expect(page.locator('.lucky-meter-note')).not.toBeInViewport();
     await expect(page.locator('footer')).not.toBeInViewport();
     // They are also hidden from the tab order, not merely below the viewport.
@@ -618,11 +678,15 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       'true',
       { timeout: 20_000 },
     );
-    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('manual');
+    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe(
+      'manual',
+    );
 
     await page.getByTestId('lucky-meter-home').click();
     await page.waitForURL('**/');
-    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('auto');
+    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe(
+      'auto',
+    );
   });
 
   test('restores the original scroll restoration after an early Back and Forward', async ({
@@ -656,13 +720,21 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     await page.waitForURL('**/lucky-meter', { waitUntil: 'domcontentloaded' });
 
     const html = page.locator('html');
-    await expect(html).toHaveAttribute('data-lucky-meter-scroll-locked', 'true', {
-      timeout: 40_000,
-    });
-    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('manual');
+    await expect(html).toHaveAttribute(
+      'data-lucky-meter-scroll-locked',
+      'true',
+      {
+        timeout: 40_000,
+      },
+    );
+    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe(
+      'manual',
+    );
     expect(
       await page.evaluate(() =>
-        window.sessionStorage.getItem('lucky-pick-lucky-meter-scroll-restoration'),
+        window.sessionStorage.getItem(
+          'lucky-pick-lucky-meter-scroll-restoration',
+        ),
       ),
     ).toBe('auto');
 
@@ -670,21 +742,31 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     // entry becomes inactive before its cleanup can write the original back.
     await page.goBack();
     await page.waitForURL('**/');
-    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('auto');
+    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe(
+      'auto',
+    );
 
     // Forward returns to the entry that is still marked manual. The persisted
     // original must win over that stale entry value.
     await page.goForward();
     await page.waitForURL('**/lucky-meter');
-    await expect(html).toHaveAttribute('data-lucky-meter-scroll-locked', 'true', {
-      timeout: 40_000,
-    });
-    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('manual');
+    await expect(html).toHaveAttribute(
+      'data-lucky-meter-scroll-locked',
+      'true',
+      {
+        timeout: 40_000,
+      },
+    );
+    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe(
+      'manual',
+    );
 
     // Leaving again restores the real original, not the entry's manual value.
     await page.getByTestId('lucky-meter-home').click();
     await page.waitForURL('**/');
-    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('auto');
+    expect(await page.evaluate(() => window.history.scrollRestoration)).toBe(
+      'auto',
+    );
   });
 
   test('prepares the phone derivative, one artwork and the real audio from the press', async ({
@@ -705,8 +787,14 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       locale: 'en-CA',
     });
     await context.addInitScript(() => {
-      Object.defineProperty(navigator, 'deviceMemory', { value: 4, configurable: true });
-      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8, configurable: true });
+      Object.defineProperty(navigator, 'deviceMemory', {
+        value: 4,
+        configurable: true,
+      });
+      Object.defineProperty(navigator, 'hardwareConcurrency', {
+        value: 8,
+        configurable: true,
+      });
     });
     const page = await context.newPage();
     try {
@@ -715,7 +803,8 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         events.push({ kind: 'request', url: request.url() });
       });
       page.on('framenavigated', (frame) => {
-        if (frame === page.mainFrame()) events.push({ kind: 'nav', url: frame.url() });
+        if (frame === page.mainFrame())
+          events.push({ kind: 'nav', url: frame.url() });
       });
 
       await page.goto('/', { waitUntil: 'domcontentloaded' });
@@ -728,14 +817,18 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         .poll(
           () =>
             cta.evaluate((element) =>
-              Object.keys(element).some((key) => key.startsWith('__reactProps')),
+              Object.keys(element).some((key) =>
+                key.startsWith('__reactProps'),
+              ),
             ),
           { timeout: 30_000 },
         )
         .toBe(true);
 
       await cta.click();
-      await page.waitForURL('**/lucky-meter', { waitUntil: 'domcontentloaded' });
+      await page.waitForURL('**/lucky-meter', {
+        waitUntil: 'domcontentloaded',
+      });
       // This check owns preparation facts. The arrival gate and the complete
       // scene are covered by the test above, so waiting for them here only adds
       // a timing dependency: on a loaded runner the gate can sit behind the
@@ -757,29 +850,40 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       const isSky = (url: string) => /lucky-meter-night-sky/.test(url);
       const isArtwork = (url: string) => /lucky-meter-artwork/.test(url);
       const isAudio = (url: string) =>
-        /(freesound_community-starship|sounds\/crystal-ball-leaf|sounds\/mixkit-magic-sparkles|sounds\/chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|lucky-meter-welcome-voice|dragon-studio-whoosh|sounds\/mixkit-cinematic-impact|freesound_community-fireworks-1|sounds\/mixkit-magical-impact|sounds\/mixkit-firework-crackle|sounds\/mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
+        /(freesound_community-starship|sounds\/crystal-ball-leaf|sounds\/mixkit-magic-sparkles|sounds\/chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|lucky-meter-welcome-voice|lucky-meter-meteor-whoosh|lucky-meter-meteor-sizzle|sounds\/mixkit-meteor|sounds\/electrical_arc|lucky-meter-firework-burst|lucky-meter-silver-burst|lucky-meter-willow-crackle|sounds\/mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
           url,
         );
       const firstIndex = (predicate: (url: string) => boolean) =>
-        events.findIndex((event) => event.kind === 'request' && predicate(event.url));
+        events.findIndex(
+          (event) => event.kind === 'request' && predicate(event.url),
+        );
       const navIndex = events.findIndex(
         (event) => event.kind === 'nav' && event.url.endsWith('/lucky-meter'),
       );
 
       // The prepared sky is the derivative this phone displays. The 640w warm-up
       // that the old manifest declared must never be requested here.
-      const skyRequests = events.filter((event) => event.kind === 'request' && isSky(event.url));
+      const skyRequests = events.filter(
+        (event) => event.kind === 'request' && isSky(event.url),
+      );
       expect(skyRequests.length).toBeGreaterThan(0);
       expect(skyRequests.every((event) => !/-640w/.test(event.url))).toBe(true);
-      expect(skyRequests.some((event) => /\/lucky-meter-night-sky\.avif$/.test(event.url))).toBe(
-        true,
-      );
+      expect(
+        skyRequests.some((event) =>
+          /\/lucky-meter-night-sky\.avif$/.test(event.url),
+        ),
+      ).toBe(true);
 
       const painted = await page.evaluate(() => {
         const image = document.querySelector<HTMLImageElement>('picture img');
-        return { currentSrc: image?.currentSrc ?? '', naturalWidth: image?.naturalWidth ?? 0 };
+        return {
+          currentSrc: image?.currentSrc ?? '',
+          naturalWidth: image?.naturalWidth ?? 0,
+        };
       });
-      expect(painted.currentSrc).toContain('/images/lucky-meter-night-sky.avif');
+      expect(painted.currentSrc).toContain(
+        '/images/lucky-meter-night-sky.avif',
+      );
 
       // The hub and the scene share one prepared bitmap: one request, no second
       // decode through TextureLoader.
@@ -836,15 +940,17 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     });
     await context.addInitScript(() => {
       const records: Array<{ name: string; startTime: number }> = [];
-      (window as Window & { __luckyMeterAudioRequests?: typeof records })
-        .__luckyMeterAudioRequests = records;
+      (
+        window as Window & { __luckyMeterAudioRequests?: typeof records }
+      ).__luckyMeterAudioRequests = records;
       const isAudio = (name: string) =>
-        /(freesound_community-starship|sounds\/crystal-ball-leaf|sounds\/mixkit-magic-sparkles|sounds\/chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|lucky-meter-welcome-voice|dragon-studio-whoosh|sounds\/mixkit-cinematic-impact|freesound_community-fireworks-1|sounds\/mixkit-magical-impact|sounds\/mixkit-firework-crackle|sounds\/mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
+        /(freesound_community-starship|sounds\/crystal-ball-leaf|sounds\/mixkit-magic-sparkles|sounds\/chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|lucky-meter-welcome-voice|lucky-meter-meteor-whoosh|lucky-meter-meteor-sizzle|sounds\/mixkit-meteor|sounds\/electrical_arc|lucky-meter-firework-burst|lucky-meter-silver-burst|lucky-meter-willow-crackle|sounds\/mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
           name,
         );
       new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
-          if (isAudio(entry.name)) records.push({ name: entry.name, startTime: entry.startTime });
+          if (isAudio(entry.name))
+            records.push({ name: entry.name, startTime: entry.startTime });
         }
       }).observe({ type: 'resource', buffered: true });
     });
@@ -868,8 +974,11 @@ test.describe('Lucky Meter arrival from the homepage', () => {
               const opening =
                 /(starship-rail-gun-charge|crystal-ball-leaf|mixkit-magic-sparkles|chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle)/;
               const names = (
-                (window as Window & { __luckyMeterAudioRequests?: Array<{ name: string }> })
-                  .__luckyMeterAudioRequests ?? []
+                (
+                  window as Window & {
+                    __luckyMeterAudioRequests?: Array<{ name: string }>;
+                  }
+                ).__luckyMeterAudioRequests ?? []
               )
                 .map((entry) => entry.name.split('/').pop() ?? '')
                 .filter((name) => opening.test(name));
@@ -880,13 +989,17 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         .toBe(6);
 
       const measured = await page.evaluate(() => {
-        const navigation = performance.getEntriesByType(
-          'navigation',
-        )[0] as PerformanceNavigationTiming | undefined;
+        const navigation = performance.getEntriesByType('navigation')[0] as
+          PerformanceNavigationTiming | undefined;
         return {
           loadEventEnd: navigation?.loadEventEnd ?? 0,
-          audio: ((window as Window & { __luckyMeterAudioRequests?: Array<{ startTime: number }> })
-            .__luckyMeterAudioRequests ?? []).map((entry) => entry.startTime),
+          audio: (
+            (
+              window as Window & {
+                __luckyMeterAudioRequests?: Array<{ startTime: number }>;
+              }
+            ).__luckyMeterAudioRequests ?? []
+          ).map((entry) => entry.startTime),
         };
       });
 
@@ -902,11 +1015,15 @@ test.describe('Lucky Meter arrival from the homepage', () => {
     }
   });
 
-  test('unlocks the closing note and footer at the finished dock', async ({ page }) => {
+  test('unlocks the closing note and footer at the finished dock', async ({
+    page,
+  }) => {
     await pinNoon(page);
     await seed(page, buildState({ tierId: 'high', started: true }));
 
-    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(page.locator('html')).not.toHaveAttribute(
       'data-lucky-meter-scroll-locked',
       'true',
@@ -980,7 +1097,8 @@ test.describe('Lucky Meter welcome voice', () => {
     test.slow();
     const requests: string[] = [];
     page.on('request', (request) => {
-      if (request.url().includes(WELCOME_VOICE_URL)) requests.push(request.url());
+      if (request.url().includes(WELCOME_VOICE_URL))
+        requests.push(request.url());
     });
     await installWelcomeVoiceProbe(page);
     const cta = await reachHydratedHomeCta(page);
@@ -990,13 +1108,17 @@ test.describe('Lucky Meter welcome voice', () => {
     await cta.focus();
     await page.waitForTimeout(300);
     expect(requests).toHaveLength(0);
-    expect((await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart)).toHaveLength(0);
+    expect(
+      (await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart),
+    ).toHaveLength(0);
 
     await cta.click();
     await page.waitForURL('**/lucky-meter', { waitUntil: 'domcontentloaded' });
     await waitForStart(page);
 
-    const voiceStarts = (await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart);
+    const voiceStarts = (await readWelcomeVoiceStarts(page)).filter(
+      isWelcomeVoiceStart,
+    );
     expect(voiceStarts).toHaveLength(1);
     expect(voiceStarts[0].bytes).toBe(WELCOME_VOICE_BYTES);
     expect(voiceStarts[0].overlay).toBe(true);
@@ -1011,7 +1133,9 @@ test.describe('Lucky Meter welcome voice', () => {
       .getByRole('button', { name: /Start My Lucky Meter/i });
     await startButton.click();
     await page.waitForTimeout(600);
-    expect((await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart)).toHaveLength(1);
+    expect(
+      (await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart),
+    ).toHaveLength(1);
     expect(requests).toHaveLength(1);
   });
 
@@ -1025,7 +1149,8 @@ test.describe('Lucky Meter welcome voice', () => {
     test.slow();
     const requests: string[] = [];
     page.on('request', (request) => {
-      if (request.url().includes(WELCOME_VOICE_URL)) requests.push(request.url());
+      if (request.url().includes(WELCOME_VOICE_URL))
+        requests.push(request.url());
     });
     await installWelcomeVoiceProbe(page);
     const cta = await reachHydratedHomeCta(page);
@@ -1034,7 +1159,9 @@ test.describe('Lucky Meter welcome voice', () => {
     await cta.focus();
     await page.waitForTimeout(300);
     expect(requests).toHaveLength(0);
-    expect((await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart)).toHaveLength(0);
+    expect(
+      (await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart),
+    ).toHaveLength(0);
 
     // A pointer press on the CTA opens the entry; releasing outside cancels it
     // without a click, so the welcome voice must never start.
@@ -1042,30 +1169,42 @@ test.describe('Lucky Meter welcome voice', () => {
     expect(box).not.toBeNull();
     await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await page.mouse.down();
-    await expect(page.getByTestId('lucky-meter-entry-transition')).toHaveCount(1, {
-      timeout: 5_000,
-    });
+    await expect(page.getByTestId('lucky-meter-entry-transition')).toHaveCount(
+      1,
+      {
+        timeout: 5_000,
+      },
+    );
     await page.mouse.move(5, 5);
     await page.mouse.up();
-    await expect(page.getByTestId('lucky-meter-entry-transition')).toHaveCount(0, {
-      timeout: 5_000,
-    });
+    await expect(page.getByTestId('lucky-meter-entry-transition')).toHaveCount(
+      0,
+      {
+        timeout: 5_000,
+      },
+    );
     await expect(cta).not.toHaveAttribute('data-opening', 'true');
     expect(new URL(page.url()).pathname).toBe('/');
     await page.waitForTimeout(300);
     expect(requests).toHaveLength(0);
-    expect((await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart)).toHaveLength(0);
+    expect(
+      (await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart),
+    ).toHaveLength(0);
 
     // A direct visit has no entry transition and never plays the welcome voice,
     // including when the visitor later presses Start.
     await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
     const startButton = await waitForStart(page);
     expect(requests).toHaveLength(0);
-    expect((await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart)).toHaveLength(0);
+    expect(
+      (await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart),
+    ).toHaveLength(0);
     await startButton.click();
     await page.waitForTimeout(600);
     expect(requests).toHaveLength(0);
-    expect((await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart)).toHaveLength(0);
+    expect(
+      (await readWelcomeVoiceStarts(page)).filter(isWelcomeVoiceStart),
+    ).toHaveLength(0);
   });
 
   test('completes the entry without blocking when the welcome voice asset fails', async ({
@@ -1078,17 +1217,23 @@ test.describe('Lucky Meter welcome voice', () => {
     test.slow();
     const requests: string[] = [];
     page.on('request', (request) => {
-      if (request.url().includes(WELCOME_VOICE_URL)) requests.push(request.url());
+      if (request.url().includes(WELCOME_VOICE_URL))
+        requests.push(request.url());
     });
     await page.route(`**${WELCOME_VOICE_URL}`, (route) =>
-      route.fulfill({ status: 404, contentType: 'text/plain', body: 'missing' }),
+      route.fulfill({
+        status: 404,
+        contentType: 'text/plain',
+        body: 'missing',
+      }),
     );
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await page.addInitScript(() => {
       const trace = { sawRevealing: false, exitReason: '' };
-      (window as Window & { __welcomeFailureTrace?: typeof trace }).__welcomeFailureTrace =
-        trace;
+      (
+        window as Window & { __welcomeFailureTrace?: typeof trace }
+      ).__welcomeFailureTrace = trace;
       const scan = () => {
         const overlay = document.querySelector(
           '[data-testid="lucky-meter-entry-transition"]',
@@ -1116,9 +1261,14 @@ test.describe('Lucky Meter welcome voice', () => {
     expect(requests).toHaveLength(1);
     const trace = await page.evaluate(
       () =>
-        (window as Window & {
-          __welcomeFailureTrace?: { sawRevealing: boolean; exitReason: string };
-        }).__welcomeFailureTrace,
+        (
+          window as Window & {
+            __welcomeFailureTrace?: {
+              sawRevealing: boolean;
+              exitReason: string;
+            };
+          }
+        ).__welcomeFailureTrace,
     );
     expect(trace?.sawRevealing).toBe(true);
     // The voice is outside the readiness set, so its failure cannot hold the
@@ -1126,15 +1276,20 @@ test.describe('Lucky Meter welcome voice', () => {
     // race with the route's own slow reveal; either way the entry must end and
     // the opening audio must become ready.
     expect(['ready', 'timeout']).toContain(trace?.exitReason);
-    await expect(page.getByTestId('lucky-meter-entry-transition')).toHaveCount(0, {
-      timeout: 20_000,
-    });
+    await expect(page.getByTestId('lucky-meter-entry-transition')).toHaveCount(
+      0,
+      {
+        timeout: 20_000,
+      },
+    );
     await expect(page.locator('.lucky-meter-experience')).toHaveAttribute(
       'data-audio-ready',
       'true',
       { timeout: 30_000 },
     );
-    expect(pageErrors.filter((message) => /welcome|voice|unhandled/i.test(message))).toEqual([]);
+    expect(
+      pageErrors.filter((message) => /welcome|voice|unhandled/i.test(message)),
+    ).toEqual([]);
 
     // Start still works normally after the failed welcome asset.
     await startButton.click();
@@ -1155,7 +1310,9 @@ test.describe('Lucky Meter welcome voice', () => {
  * invented timings.
  */
 test.describe('Lucky Meter prepared entry', () => {
-  test('covers the press entry and leaves on the complete reveal', async ({ page }) => {
+  test('covers the press entry and leaves on the complete reveal', async ({
+    page,
+  }) => {
     test.slow();
 
     await page.addInitScript(() => {
@@ -1186,7 +1343,8 @@ test.describe('Lucky Meter prepared entry', () => {
         ).toString();
         if (trace.state === 'revealing') {
           trace.sawRevealing = true;
-          trace.exitReason = element.getAttribute('data-entry-exit-reason') ?? '';
+          trace.exitReason =
+            element.getAttribute('data-entry-exit-reason') ?? '';
         }
         trace.text = element.textContent ?? '';
         const rect = element.getBoundingClientRect();
@@ -1198,7 +1356,11 @@ test.describe('Lucky Meter prepared entry', () => {
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ['data-entry-state', 'data-entry-settled', 'data-entry-exit-reason'],
+        attributeFilter: [
+          'data-entry-state',
+          'data-entry-settled',
+          'data-entry-exit-reason',
+        ],
       });
       setInterval(scan, 100);
     });
@@ -1230,19 +1392,21 @@ test.describe('Lucky Meter prepared entry', () => {
 
     const trace = await page.evaluate(
       () =>
-        (window as Window & {
-          __entryTrace?: {
-            seen: number;
-            state: string;
-            total: string;
-            settled: string;
-            exitReason: string;
-            sawRevealing: boolean;
-            text: string;
-            width: number;
-            height: number;
-          };
-        }).__entryTrace,
+        (
+          window as Window & {
+            __entryTrace?: {
+              seen: number;
+              state: string;
+              total: string;
+              settled: string;
+              exitReason: string;
+              sawRevealing: boolean;
+              text: string;
+              width: number;
+              height: number;
+            };
+          }
+        ).__entryTrace,
     );
     const viewport = page.viewportSize();
 
@@ -1264,13 +1428,19 @@ test.describe('Lucky Meter prepared entry', () => {
 
     await page.addInitScript(() => {
       const trace = { seen: 0 };
-      (window as Window & { __directEntry?: typeof trace }).__directEntry = trace;
+      (window as Window & { __directEntry?: typeof trace }).__directEntry =
+        trace;
       const scan = () => {
-        if (document.querySelector('[data-testid="lucky-meter-entry-transition"]')) {
+        if (
+          document.querySelector('[data-testid="lucky-meter-entry-transition"]')
+        ) {
           trace.seen += 1;
         }
       };
-      new MutationObserver(scan).observe(document, { subtree: true, childList: true });
+      new MutationObserver(scan).observe(document, {
+        subtree: true,
+        childList: true,
+      });
       setInterval(scan, 100);
     });
 

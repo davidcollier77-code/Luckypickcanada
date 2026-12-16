@@ -27,7 +27,9 @@ import {
  * instead of waiting behind the storyboard.
  */
 test.describe('Daily Resonance approved fallbacks and refresh policy', () => {
-  test('keeps the complete CSS meter when WebGL is unavailable', async ({ page }) => {
+  test('keeps the complete CSS meter when WebGL is unavailable', async ({
+    page,
+  }) => {
     test.slow();
     await pinNoon(page);
     await page.addInitScript(() => {
@@ -38,11 +40,9 @@ test.describe('Daily Resonance approved fallbacks and refresh policy', () => {
         ...args: unknown[]
       ) {
         if (typeof type === 'string' && /webgl/i.test(type)) return null;
-        return (original as unknown as (...parameters: unknown[]) => unknown).call(
-          this,
-          type,
-          ...args,
-        );
+        return (
+          original as unknown as (...parameters: unknown[]) => unknown
+        ).call(this, type, ...args);
       } as typeof HTMLCanvasElement.prototype.getContext;
     });
     await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
@@ -50,27 +50,38 @@ test.describe('Daily Resonance approved fallbacks and refresh policy', () => {
     await startReveal(page);
 
     const ring = page.getByTestId('lucky-meter-ring');
-    await expect(ring).toHaveAttribute('data-meter-renderer', 'fallback', { timeout: 20_000 });
+    await expect(ring).toHaveAttribute('data-meter-renderer', 'fallback', {
+      timeout: 20_000,
+    });
     await expect(ring).toHaveAttribute('data-pointer', '7.5');
     await expect(ring.locator('svg')).toHaveCount(0);
     // The fallback still draws the wheel, pointer, vessel and beam from CSS.
     await expect(page.locator('.lucky-meter-fallback__wheel')).toBeVisible();
     await expect(page.locator('.lucky-meter-fallback__pointer')).toBeVisible();
+    await expect(page.locator('.lucky-meter-fallback__arm')).toBeVisible();
     await expect(page.locator('.lucky-meter-fallback__vessel')).toBeVisible();
 
     const panel = page.getByTestId('lucky-colour-panel');
-    await expect(panel).toHaveAttribute('data-vessel-phase', 'filling', { timeout: 25_000 });
+    await expect(panel).toHaveAttribute('data-vessel-phase', 'filling', {
+      timeout: 25_000,
+    });
     await expect
       .poll(async () => Number(await panel.getAttribute('data-vessel-fill')))
       .toBeGreaterThan(0);
 
-    await expect(panel).toHaveAttribute('data-vessel-phase', 'settled', { timeout: 30_000 });
+    await expect(panel).toHaveAttribute('data-vessel-phase', 'settled', {
+      timeout: 30_000,
+    });
     await expect(panel).toHaveAttribute('data-vessel-fill', '1.000');
-    await expect(page.getByTestId('lucky-vessel-highlight')).toHaveClass(/is-active/);
+    await expect(page.getByTestId('lucky-vessel-highlight')).toHaveClass(
+      /is-active/,
+    );
     await expect(page.getByTestId('lucky-number-panel')).toBeVisible();
   });
 
-  test('restarts a refresh celebration at the full 12,000 ms (D12)', async ({ page }) => {
+  test('restarts a refresh celebration at the full 12,000 ms (D12)', async ({
+    page,
+  }) => {
     await pinNoon(page);
     await seed(
       page,
@@ -104,7 +115,9 @@ test.describe('Daily Resonance approved fallbacks and refresh policy', () => {
     await expect(page.getByTestId('lucky-meter-home')).toHaveCount(0);
   });
 
-  test('presents the reading, Spark and dock at once under reduced motion', async ({ page }) => {
+  test('presents the reading, Spark and dock at once under reduced motion', async ({
+    page,
+  }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await pinNoon(page);
     await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
@@ -131,8 +144,13 @@ test.describe('Daily Resonance approved fallbacks and refresh policy', () => {
       'data-state',
       'holding',
     );
-    await expect(page.getByTestId('lucky-tier-message')).toHaveAttribute('data-settled', 'true');
-    await expect(page.getByTestId('lucky-tier-message')).toContainText(stored.tier.message);
+    await expect(page.getByTestId('lucky-tier-message')).toHaveAttribute(
+      'data-settled',
+      'true',
+    );
+    await expect(page.getByTestId('lucky-tier-message')).toContainText(
+      stored.tier.message,
+    );
     const dock = page.getByTestId('lucky-meter-dock');
     await expect(dock.getByTestId('lucky-meter-home')).toBeVisible();
     await expect(dock.getByTestId('lucky-meter-countdown')).toBeVisible();
@@ -145,14 +163,22 @@ test.describe('Daily Resonance approved fallbacks and refresh policy', () => {
 
 test.describe('Daily Resonance seasonal palettes', () => {
   for (const season of SEASONS) {
-    test(`${season} renders its own twelve exact colours and panel values`, async ({ page }) => {
+    test(`${season} renders its own twelve exact colours and panel values`, async ({
+      page,
+    }) => {
       test.slow();
       const colour = seasonColour(season, 3);
       const dateKey = SEASON_DATES[season].slice(0, 10);
       await page.clock.setFixedTime(new Date(SEASON_DATES[season]));
       await seed(
         page,
-        buildState({ tierId: 'medium', season, colour, started: true, dateKey }),
+        buildState({
+          tierId: 'medium',
+          season,
+          colour,
+          started: true,
+          dateKey,
+        }),
       );
 
       const palette = getPaletteForSeasonKey(season);
@@ -162,11 +188,14 @@ test.describe('Daily Resonance seasonal palettes', () => {
       // same generous hydration budget the other stored-state waits use.
       await expect
         .poll(
-          async () => ((await ring.getAttribute('data-chamber-ids'))?.split(' ') ?? []).length,
+          async () =>
+            ((await ring.getAttribute('data-chamber-ids'))?.split(' ') ?? [])
+              .length,
           { timeout: 60_000 },
         )
         .toBe(12);
-      const ids = (await ring.getAttribute('data-chamber-ids'))?.split(' ') ?? [];
+      const ids =
+        (await ring.getAttribute('data-chamber-ids'))?.split(' ') ?? [];
       for (const entry of palette) expect(ids).toContain(entry.id);
 
       // The panel is committed in the same hydration the chamber wait above
@@ -187,7 +216,9 @@ test.describe('Daily Resonance seasonal palettes', () => {
     });
   }
 
-  test('keeps a retired winter reading on its original wheel and chamber', async ({ page }) => {
+  test('keeps a retired winter reading on its original wheel and chamber', async ({
+    page,
+  }) => {
     test.slow();
     const dateKey = '2027-01-15';
     const winter = getPaletteForSeasonKey('winter');
@@ -237,7 +268,9 @@ test.describe('Daily Resonance seasonal palettes', () => {
     expect(winter.some((colour) => colour.id === oldAurora.id)).toBe(false);
   });
 
-  test('keeps a legacy stored colour intact instead of rerolling it', async ({ page }) => {
+  test('keeps a legacy stored colour intact instead of rerolling it', async ({
+    page,
+  }) => {
     test.slow();
     await pinNoon(page);
     const legacy = {
@@ -247,7 +280,10 @@ test.describe('Daily Resonance seasonal palettes', () => {
       light: false,
       texture: { finish: 'satin', grain: 0.2, sheen: 0.3 },
     };
-    await seed(page, buildState({ tierId: 'medium', colour: legacy, started: true }));
+    await seed(
+      page,
+      buildState({ tierId: 'medium', colour: legacy, started: true }),
+    );
 
     const panel = page.getByTestId('lucky-colour-panel');
     await expect(panel).toContainText('Maple Red', { timeout: 30_000 });
@@ -258,7 +294,9 @@ test.describe('Daily Resonance seasonal palettes', () => {
 });
 
 test.describe('Daily Resonance resume points', () => {
-  test('resumes the message and celebration after the reveal', async ({ page }) => {
+  test('resumes the message and celebration after the reveal', async ({
+    page,
+  }) => {
     test.slow();
     await pinNoon(page);
     const state = buildState({
@@ -275,7 +313,9 @@ test.describe('Daily Resonance resume points', () => {
       /writing|holding/,
       { timeout: 60_000 },
     );
-    await expect(page.getByTestId('cosmic-event-stage')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('cosmic-event-stage')).toBeVisible({
+      timeout: 60_000,
+    });
     await expect(page.getByTestId('lucky-meter-home')).toHaveCount(0);
     // The message is written now and cleared before the resumed cinematic.
     await expect(page.getByTestId('lucky-tier-message')).toHaveCount(0);
@@ -296,17 +336,23 @@ test.describe('Daily Resonance resume points', () => {
     );
 
     await expect(page.getByTestId('cosmic-event-stage')).toHaveCount(0);
-    await expect(page.getByTestId('lucky-spark-cursor')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('lucky-spark-cursor')).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page.getByTestId('lucky-spark-finale')).toHaveAttribute(
       'data-state',
       'written',
       { timeout: 30_000 },
     );
-    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(page.getByTestId('lucky-meter-countdown')).toBeVisible();
   });
 
-  test('shows a completed reading without replaying the cinematic', async ({ page }) => {
+  test('shows a completed reading without replaying the cinematic', async ({
+    page,
+  }) => {
     await pinNoon(page);
     await seed(page, buildState({ tierId: 'high', started: true }));
 
@@ -328,7 +374,9 @@ test.describe('Daily Resonance resume points', () => {
 test.describe('Daily Resonance reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
-  test('presents the whole reading calmly and docks Home at once', async ({ page }) => {
+  test('presents the whole reading calmly and docks Home at once', async ({
+    page,
+  }) => {
     await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
     const button = await waitForStart(page);
     await button.click();
@@ -341,11 +389,20 @@ test.describe('Daily Resonance reduced motion', () => {
     );
     await expect(page.getByTestId('lucky-spark-cursor')).toHaveCount(0);
     await expect(page.getByTestId('cosmic-event-stage')).toHaveCount(0);
-    await expect(page.getByTestId('lucky-tier-message')).toHaveAttribute('data-state', 'holding');
-    await expect(page.getByTestId('lucky-tier-message')).toHaveAttribute('data-settled', 'true');
+    await expect(page.getByTestId('lucky-tier-message')).toHaveAttribute(
+      'data-state',
+      'holding',
+    );
+    await expect(page.getByTestId('lucky-tier-message')).toHaveAttribute(
+      'data-settled',
+      'true',
+    );
     await expect(page.getByTestId('lucky-meter-home')).toBeVisible();
     await expect(page.getByTestId('lucky-meter-countdown')).toBeVisible();
-    await expect(page.getByTestId('lucky-meter-value')).not.toHaveAttribute('data-value', '0');
+    await expect(page.getByTestId('lucky-meter-value')).not.toHaveAttribute(
+      'data-value',
+      '0',
+    );
 
     // The completed vessel is highlighted by its static rim glow, not by the
     // 1.6 s scale and opacity animation used when motion is allowed.
@@ -356,7 +413,9 @@ test.describe('Daily Resonance reduced motion', () => {
 });
 
 test.describe('Daily Resonance WebGL fallback', () => {
-  test('settles on the CSS meter when WebGL is unavailable', async ({ page }) => {
+  test('settles on the CSS meter when WebGL is unavailable', async ({
+    page,
+  }) => {
     const failures: string[] = [];
     page.on('pageerror', (error) => failures.push(String(error)));
 
@@ -368,7 +427,11 @@ test.describe('Daily Resonance WebGL fallback', () => {
         ...rest: unknown[]
       ) {
         if (typeof type === 'string' && type.includes('webgl')) return null;
-        return (original as (...args: unknown[]) => unknown).call(this, type, ...rest);
+        return (original as (...args: unknown[]) => unknown).call(
+          this,
+          type,
+          ...rest,
+        );
       } as typeof HTMLCanvasElement.prototype.getContext;
     });
 

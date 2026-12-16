@@ -19,6 +19,7 @@ import {
   FIREWORK_CRACKLE_STOP_CUE as ENGINE_STOP_CUE,
   WILLOW_CRACKLE_FADE_MS as ENGINE_FADE_MS,
 } from '../app/lib/lucky-meter/firework-finale';
+import { LUCKY_METER_SOUND_SOURCES } from '../app/lib/lucky-meter/audio';
 
 const neutral = () => 0.5;
 
@@ -48,15 +49,26 @@ describe('event audio cue map', () => {
     expect(getCueLayers(undefined, neutral)).toEqual([]);
   });
 
-  it('keeps the established lightning and firework cues on their own recordings', () => {
+  it('keeps lightning and firework cues on their own immediate recordings', () => {
     expect(getCueLayers('lightning', neutral)).toEqual([
-      { sound: 'impactLightning', rate: 1, volume: 0.55 },
+      { sound: 'impactLightning', rate: 1, volume: 0.78 },
+    ]);
+    // The strike recording starts at t=0 and peaks inside the first half second.
+    expect(LUCKY_METER_SOUND_SOURCES.impactLightning.src).toEqual([
+      '/sounds/electrical_arc.mp3',
     ]);
     expect(getCueLayers('firework-burst', neutral)).toEqual([
       { sound: 'fireworkBurst', rate: 1.08, volume: 0.55 },
     ]);
     expect(getCueLayers('firework-burst-silver', neutral)).toEqual([
-      { sound: 'fireworkBurstAlt', rate: 1.14, volume: 0.44 },
+      { sound: 'fireworkBurstAlt', rate: 1.22, volume: 0.58 },
+    ]);
+    // The trimmed derivatives keep every burst short and immediate.
+    expect(LUCKY_METER_SOUND_SOURCES.fireworkBurst.src).toEqual([
+      '/sounds/lucky-meter-firework-burst.wav',
+    ]);
+    expect(LUCKY_METER_SOUND_SOURCES.fireworkBurstAlt.src).toEqual([
+      '/sounds/lucky-meter-silver-burst.wav',
     ]);
   });
 
@@ -67,32 +79,51 @@ describe('event audio cue map', () => {
     expect(pop).toHaveLength(1);
     expect(finale.length).toBeGreaterThan(pop.length);
     // The finale carries a genuinely lower-register layer than the pop.
-    expect(Math.min(...finale.map((layer) => layer.rate))).toBeLessThan(pop[0].rate);
+    expect(Math.min(...finale.map((layer) => layer.rate))).toBeLessThan(
+      pop[0].rate,
+    );
     // ...and is audibly louder in total, without any layer exceeding unity.
-    expect(getCueLoudness('finale-boom')).toBeGreaterThan(getCueLoudness('firework-burst'));
-    expect(getCueLoudness('finale-boom')).toBeGreaterThan(getCueLoudness('firework-finale'));
-    expect(Math.max(...finale.map((layer) => layer.volume))).toBeLessThanOrEqual(1);
+    expect(getCueLoudness('finale-boom')).toBeGreaterThan(
+      getCueLoudness('firework-burst'),
+    );
+    expect(getCueLoudness('finale-boom')).toBeGreaterThan(
+      getCueLoudness('firework-finale'),
+    );
+    expect(
+      Math.max(...finale.map((layer) => layer.volume)),
+    ).toBeLessThanOrEqual(1);
   });
 
   it('uses the measured finale mix that stays below clipping with the crackle', () => {
-    // OfflineAudioContext measurement against the real recordings: the opening
-    // red pop peaks at 0.3684, while finaleBoom 0.95 + slowed burst 0.34 alone
-    // peak at 0.9544 and at 0.9528 together with willowCrackle 0.72. The earlier
-    // boom 0.96 + burst 0.50 mix peaked at 1.0145 and clipped.
+    // OfflineAudioContext measurement against the trimmed real recordings:
+    // the opening red pop peaks at 0.3476, while finaleBoom 0.82 + slowed burst
+    // 0.26 alone peak at 0.7769 and at 0.9245 together with the trimmed
+    // willowCrackle at 0.48. The old untrimmed crackle at 0.72 peaked at 1.1591
+    // and clipped once its leading silence was removed.
     expect(getCueLayers('finale-boom', neutral)).toEqual([
-      { sound: 'finaleBoom', rate: 1, volume: 0.95 },
-      { sound: 'fireworkBurst', rate: 0.72, volume: 0.34 },
+      { sound: 'finaleBoom', rate: 1, volume: 0.82 },
+      { sound: 'fireworkBurst', rate: 0.72, volume: 0.26 },
     ]);
     expect(getCueLayers('firework-willow', neutral)).toEqual([
-      { sound: 'willowCrackle', rate: 1, volume: 0.72 },
+      { sound: 'willowCrackle', rate: 1, volume: 0.48 },
     ]);
-    expect(getCueLayers('firework-burst', neutral)[0].volume).toBeCloseTo(0.55, 5);
-    expect(getCueLayers('firework-burst-silver', neutral)[0].volume).toBeCloseTo(0.44, 5);
-    // The layered finale remains much heavier than any earlier pop in sum.
+    expect(LUCKY_METER_SOUND_SOURCES.willowCrackle.src).toEqual([
+      '/sounds/lucky-meter-willow-crackle.wav',
+    ]);
+    expect(getCueLayers('firework-burst', neutral)[0].volume).toBeCloseTo(
+      0.55,
+      5,
+    );
+    expect(
+      getCueLayers('firework-burst-silver', neutral)[0].volume,
+    ).toBeCloseTo(0.58, 5);
+    // The layered finale remains clearly heavier than any earlier pop in sum.
     const finaleSum = getCueLoudness('finale-boom');
-    expect(finaleSum).toBeCloseTo(1.29, 5);
-    expect(finaleSum).toBeGreaterThan(getCueLoudness('firework-burst') * 2);
-    expect(finaleSum).toBeGreaterThan(getCueLoudness('firework-burst-silver') * 2.5);
+    expect(finaleSum).toBeCloseTo(1.08, 5);
+    expect(finaleSum).toBeGreaterThan(getCueLoudness('firework-burst') * 1.8);
+    expect(finaleSum).toBeGreaterThan(
+      getCueLoudness('firework-burst-silver') * 1.8,
+    );
   });
 
   it('keeps the finale crackle lifecycle markers out of the playable cue map', () => {
@@ -100,10 +131,7 @@ describe('event audio cue map', () => {
     expect(FIREWORK_CRACKLE_STOP_CUE).toBe(ENGINE_STOP_CUE);
     expect(WILLOW_CRACKLE_FADE_MS).toBe(ENGINE_FADE_MS);
     expect(WILLOW_CRACKLE_FADE_MS).toBeGreaterThan(0);
-    expect(EVENT_LIFECYCLE_CUES).toEqual([
-      ENGINE_FADE_CUE,
-      ENGINE_STOP_CUE,
-    ]);
+    expect(EVENT_LIFECYCLE_CUES).toEqual([ENGINE_FADE_CUE, ENGINE_STOP_CUE]);
     for (const cue of EVENT_LIFECYCLE_CUES) {
       expect(EVENT_CUE_NAMES).not.toContain(cue);
       expect(isEventCue(cue)).toBe(false);
@@ -123,17 +151,71 @@ describe('event audio cue map', () => {
     expect(finale.volume).toBeGreaterThan(opening.volume);
   });
 
-  it('separates meteor entry from meteor burnout', () => {
-    expect(getCueLayers('meteor-enter', neutral)[0].sound).toBe('impactMeteor');
-    expect(getCueLayers('meteor-impact', neutral)[0].sound).toBe('impactLightning');
-    expect(getCueLayers('meteor-finale', neutral)[0].volume).toBeGreaterThan(
-      getCueLayers('meteor-enter', neutral)[0].volume,
+  it('gives meteors a rush, a sizzle and a burn-out without thunder or lightning', () => {
+    const entry = getCueLayers('meteor-enter', neutral);
+    const impact = getCueLayers('meteor-impact', neutral);
+    const finale = getCueLayers('meteor-finale', neutral);
+    const finaleImpact = getCueLayers('meteor-finale-impact', neutral);
+
+    // The pass rushes with the trimmed whoosh and sizzles on top of it.
+    expect(entry.map((layer) => layer.sound)).toEqual([
+      'impactMeteor',
+      'meteorSizzle',
+    ]);
+    expect(LUCKY_METER_SOUND_SOURCES.impactMeteor.src).toEqual([
+      '/sounds/lucky-meter-meteor-whoosh.wav',
+    ]);
+    expect(LUCKY_METER_SOUND_SOURCES.meteorSizzle.src).toEqual([
+      '/sounds/lucky-meter-meteor-sizzle.wav',
+    ]);
+    // Burnout is its own short burn thud plus a fading rush, not a lightning
+    // strike, cinematic impact or thunder rumble.
+    expect(impact[0].sound).toBe('meteorBurn');
+    expect(impact.map((layer) => layer.sound)).not.toContain('impactLightning');
+    expect(finaleImpact[0].sound).toBe('meteorBurn');
+    expect(finaleImpact.map((layer) => layer.sound)).not.toContain(
+      'impactLightning',
+    );
+    expect(LUCKY_METER_SOUND_SOURCES.meteorBurn.src).toEqual([
+      '/sounds/mixkit-meteor.mp3',
+    ]);
+    for (const layers of [entry, impact, finale, finaleImpact]) {
+      expect(layers.map((layer) => layer.sound)).not.toContain(
+        'impactLightning',
+      );
+      expect(layers.map((layer) => layer.sound)).not.toContain('thunderRumble');
+    }
+    expect(finale[0].volume).toBeGreaterThan(entry[0].volume);
+  });
+
+  it('bounds every thunder with its own fade envelope so strikes stay distinct', () => {
+    for (const cue of ['thunder-near', 'thunder-far', 'thunder-finale']) {
+      const [layer] = getCueLayers(cue, neutral);
+      expect(layer.fadeInMs).toBeGreaterThan(0);
+      expect(layer.fadeOutAtMs).toBeGreaterThan(0);
+      expect(layer.fadeOutMs).toBeGreaterThan(0);
+      expect(layer.volume).toBeLessThanOrEqual(0.32);
+    }
+    // The finale rumble has fully faded and stopped by the end of the 12 s stage.
+    const [finale] = getCueLayers('thunder-finale', neutral);
+    expect(finale.fadeOutAtMs + finale.fadeOutMs).toBeLessThanOrEqual(2000);
+    expect(getCueLoudness('thunder-near')).toBeGreaterThan(
+      getCueLoudness('thunder-far'),
+    );
+    expect(getCueLoudness('thunder-finale')).toBeGreaterThan(
+      getCueLoudness('thunder-near'),
     );
   });
 
   it('applies only the opt-in jitter and is neutral at random() = 0.5', () => {
-    expect(getCueLayers('firework-burst', () => 0)[0].rate).toBeCloseTo(1.08 * 0.96, 6);
-    expect(getCueLayers('firework-burst', () => 1)[0].rate).toBeCloseTo(1.08 * 1.04, 6);
+    expect(getCueLayers('firework-burst', () => 0)[0].rate).toBeCloseTo(
+      1.08 * 0.96,
+      6,
+    );
+    expect(getCueLayers('firework-burst', () => 1)[0].rate).toBeCloseTo(
+      1.08 * 1.04,
+      6,
+    );
     // Cues without jitter ignore the random source entirely.
     expect(getCueLayers('finale-boom', () => 0)).toEqual(
       getCueLayers('finale-boom', () => 1),
@@ -181,5 +263,15 @@ describe('thunder timing', () => {
     expect(EVENT_CUE_LAYERS.lightning.map((layer) => layer.sound)).toEqual([
       'impactLightning',
     ]);
+    expect(
+      EVENT_CUE_LAYERS['lightning-finale'].map((layer) => layer.sound),
+    ).toEqual(['impactLightning']);
+    for (const cue of ['lightning', 'lightning-finale']) {
+      expect(
+        getCueLayers(cue, neutral).every(
+          (layer) => layer.delayMs === undefined,
+        ),
+      ).toBe(true);
+    }
   });
 });

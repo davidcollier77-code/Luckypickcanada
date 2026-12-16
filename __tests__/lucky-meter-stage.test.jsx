@@ -121,7 +121,9 @@ describe('Lucky Meter stage surface', () => {
 
     // The first paint is the fallback: no empty canvas, no missing vessel.
     expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
-    expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass('is-ready');
+    expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass(
+      'is-ready',
+    );
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
       'data-meter-renderer',
       'pending',
@@ -133,14 +135,21 @@ describe('Lucky Meter stage surface', () => {
       callbacks.onReady();
     });
 
-    expect(screen.queryByTestId('lucky-meter-fallback')).not.toBeInTheDocument();
-    expect(screen.getByTestId('lucky-vessel-canvas-host')).toHaveClass('is-ready');
+    expect(
+      screen.queryByTestId('lucky-meter-fallback'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('lucky-vessel-canvas-host')).toHaveClass(
+      'is-ready',
+    );
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
       'data-meter-renderer',
       'three',
     );
     expect(api.setState).toHaveBeenCalled();
-    expect(api.setState.mock.calls[0][0]).toMatchObject({ phase: 'pouring', instant: true });
+    expect(api.setState.mock.calls[0][0]).toMatchObject({
+      phase: 'pouring',
+      instant: true,
+    });
   });
 
   it('forwards an explicit render quality and passes none on a visitor route', async () => {
@@ -163,14 +172,18 @@ describe('Lucky Meter stage surface', () => {
     const initial = { level: 1, bass: 1, highs: 1, transient: 1 };
     const next = { level: 0.4, bass: 1, highs: 0.6, transient: 1 };
     const { api } = mountScene();
-    const view = render(<LuckyMeterStage {...stageProps({ audioTuning: initial })} />);
+    const view = render(
+      <LuckyMeterStage {...stageProps({ audioTuning: initial })} />,
+    );
     await waitFor(() => expect(api.setState).toHaveBeenCalled());
 
     // The first patch reaches the scene at creation; a later one uses the
     // live seam, so the scene is never restarted.
     expect(sceneFactory.create.mock.calls[0][0].audioTuning).toEqual(initial);
     view.rerender(<LuckyMeterStage {...stageProps({ audioTuning: next })} />);
-    await waitFor(() => expect(api.setAudioTuning).toHaveBeenLastCalledWith(next));
+    await waitFor(() =>
+      expect(api.setAudioTuning).toHaveBeenLastCalledWith(next),
+    );
     expect(sceneFactory.create).toHaveBeenCalledTimes(1);
 
     // A visitor never passes it, so the identity response applies.
@@ -210,7 +223,9 @@ describe('Lucky Meter stage surface', () => {
 
     host.style.opacity = '1';
     await waitFor(() =>
-      expect(screen.queryByTestId('lucky-meter-fallback')).not.toBeInTheDocument(),
+      expect(
+        screen.queryByTestId('lucky-meter-fallback'),
+      ).not.toBeInTheDocument(),
     );
     view.unmount();
   });
@@ -265,7 +280,9 @@ describe('Lucky Meter stage surface', () => {
       'pending',
     );
     expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
-    expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass('is-ready');
+    expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass(
+      'is-ready',
+    );
     expect(onReady).not.toHaveBeenCalled();
   });
 
@@ -274,7 +291,9 @@ describe('Lucky Meter stage surface', () => {
     render(<LuckyMeterStage {...stageProps()} />);
     await waitFor(() => expect(callbacks.onReady).toBeTypeOf('function'));
     act(() => callbacks.onReady());
-    expect(screen.queryByTestId('lucky-meter-fallback')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('lucky-meter-fallback'),
+    ).not.toBeInTheDocument();
 
     act(() => callbacks.onContextLost());
     expect(screen.getByTestId('lucky-meter-fallback')).toBeInTheDocument();
@@ -282,7 +301,9 @@ describe('Lucky Meter stage surface', () => {
       'data-meter-renderer',
       'fallback',
     );
-    expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass('is-ready');
+    expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass(
+      'is-ready',
+    );
 
     // A restore event alone does not retire the fallback: the stage deliberately
     // has no restore callback, and the scene reports ready again only after the
@@ -296,8 +317,12 @@ describe('Lucky Meter stage surface', () => {
     );
 
     act(() => callbacks.onReady());
-    expect(screen.queryByTestId('lucky-meter-fallback')).not.toBeInTheDocument();
-    expect(screen.getByTestId('lucky-vessel-canvas-host')).toHaveClass('is-ready');
+    expect(
+      screen.queryByTestId('lucky-meter-fallback'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('lucky-vessel-canvas-host')).toHaveClass(
+      'is-ready',
+    );
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
       'data-meter-renderer',
       'three',
@@ -316,7 +341,9 @@ describe('Lucky Meter stage surface', () => {
       'fallback',
     );
     // The canvas exists but stays transparent; the fallback remains the art.
-    expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass('is-ready');
+    expect(screen.getByTestId('lucky-vessel-canvas-host')).not.toHaveClass(
+      'is-ready',
+    );
   });
 
   it('draws the fixed 7:30 pointer and twelve chambers without SVG artwork', async () => {
@@ -329,14 +356,29 @@ describe('Lucky Meter stage surface', () => {
 
     const pointer = screen.getByTestId('lucky-meter-pointer');
     expect(pointer).toHaveAttribute('data-position', '7.5');
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-pointer', '7.5');
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-chamber-count', '12');
-    expect(screen.getByTestId('lucky-meter-ring').getAttribute('data-chamber-ids')).toBe(
-      PALETTE.map((colour) => colour.id).join(' '),
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-pointer',
+      '7.5',
     );
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-wheel-angle', '225.00');
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-number', '42');
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-leaf-exit', '1.00');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-chamber-count',
+      '12',
+    );
+    expect(
+      screen.getByTestId('lucky-meter-ring').getAttribute('data-chamber-ids'),
+    ).toBe(PALETTE.map((colour) => colour.id).join(' '));
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-wheel-angle',
+      '225.00',
+    );
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-number',
+      '42',
+    );
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-leaf-exit',
+      '1.00',
+    );
 
     // The whole meter is CSS and geometry, never SVG.
     expect(container.querySelector('svg')).toBeNull();
@@ -344,16 +386,25 @@ describe('Lucky Meter stage surface', () => {
     const wheel = container.querySelector('.lucky-meter-fallback__wheel');
     expect(wheel.getAttribute('style')).toContain('conic-gradient');
     expect(wheel.getAttribute('style')).toContain(`rotate(210deg)`);
-    expect(container.querySelector('.lucky-meter-fallback__drain')).toBeTruthy();
-    expect(container.querySelector('.lucky-meter-fallback__pointer')).toBeTruthy();
-    expect(container.querySelector('.lucky-meter-fallback__vessel')).toBeTruthy();
+    expect(
+      container.querySelector('.lucky-meter-fallback__drain'),
+    ).toBeTruthy();
+    expect(
+      container.querySelector('.lucky-meter-fallback__pointer'),
+    ).toBeTruthy();
+    expect(
+      container.querySelector('.lucky-meter-fallback__vessel'),
+    ).toBeTruthy();
     expect(container.querySelector('.lucky-meter-fallback__beam')).toBeTruthy();
 
     // The receiving vessel shows the pour level it was given and stays full
     // once the pour is complete.
     const liquid = container.querySelector('.lucky-meter-fallback__liquid');
     expect(liquid.getAttribute('style')).toContain('height: 40%');
-    expect(screen.getByTestId('lucky-colour-panel')).toHaveAttribute('data-vessel-fill', '0.400');
+    expect(screen.getByTestId('lucky-colour-panel')).toHaveAttribute(
+      'data-vessel-fill',
+      '0.400',
+    );
   });
 
   it('centres the selected fallback chamber on the pointer and drains that chamber', async () => {
@@ -372,16 +423,23 @@ describe('Lucky Meter stage surface', () => {
         />,
       );
 
-      const wheel = view.container.querySelector('.lucky-meter-fallback__wheel');
-      const match = wheel.getAttribute('style').match(/rotate\((-?[\d.]+)deg\)/);
+      const wheel = view.container.querySelector(
+        '.lucky-meter-fallback__wheel',
+      );
+      const match = wheel
+        .getAttribute('style')
+        .match(/rotate\((-?[\d.]+)deg\)/);
       expect(match).not.toBeNull();
       const cssRotation = Number(match[1]);
       // A band centre is index × step + step / 2; after the landing rotation it
       // must sit exactly on the fixed 225° (7:30) pointer.
-      const centre = ((index * step + step / 2 + cssRotation) % 360 + 360) % 360;
+      const centre =
+        (((index * step + step / 2 + cssRotation) % 360) + 360) % 360;
       expect(centre).toBeCloseTo(225, 6);
 
-      const drain = view.container.querySelector('.lucky-meter-fallback__drain');
+      const drain = view.container.querySelector(
+        '.lucky-meter-fallback__drain',
+      );
       const drainStyle = drain.getAttribute('style');
       expect(drainStyle).toContain('conic-gradient');
       // jsdom omits a default `from 0deg` when it serializes the gradient, so a
@@ -397,7 +455,13 @@ describe('Lucky Meter stage surface', () => {
   it('shows the stored colour, number and vessel phase to readers', async () => {
     mountScene();
     render(
-      <LuckyMeterStage {...stageProps({ vesselFill: 1, chamberDrain: 1, vesselPhase: 'settled' })}>
+      <LuckyMeterStage
+        {...stageProps({
+          vesselFill: 1,
+          chamberDrain: 1,
+          vesselPhase: 'settled',
+        })}
+      >
         <p>73%</p>
       </LuckyMeterStage>,
     );
@@ -409,17 +473,24 @@ describe('Lucky Meter stage surface', () => {
     // The value is visitor-facing by name only; a raw HEX is a diagnostic.
     expect(panel).not.toHaveTextContent(PALETTE[6].hex);
     expect(screen.getByTestId('lucky-colour-chip')).toBeInTheDocument();
-    expect(screen.getByTestId('lucky-vessel-highlight')).toHaveClass('is-active');
+    expect(screen.getByTestId('lucky-vessel-highlight')).toHaveClass(
+      'is-active',
+    );
 
     const liquid = document.querySelector('.lucky-meter-fallback__liquid');
     expect(liquid.getAttribute('style')).toContain('height: 100%');
     // Only the selected chamber is drained; the stage reports that drain.
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-pour', '1.000');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-pour',
+      '1.000',
+    );
   });
 
   it('draws the CSS fallback’s leaf and pointer from the shared Canadian silhouette', async () => {
     mountScene();
-    const { container } = render(<LuckyMeterStage {...stageProps({ leafExit: 0.4 })} />);
+    const { container } = render(
+      <LuckyMeterStage {...stageProps({ leafExit: 0.4 })} />,
+    );
 
     const leaf = container.querySelector('.lucky-meter-fallback__leaf');
     const pointer = container.querySelector('.lucky-meter-fallback__pointer');
@@ -429,14 +500,24 @@ describe('Lucky Meter stage surface', () => {
       // 37 vertices of the flag outline, not the old 20-point star.
       const clip = style.match(/clip-path: polygon\(([^)]+)\)/);
       expect(clip).not.toBeNull();
-      expect((clip[1].match(/%/g) ?? [])).toHaveLength(74);
+      expect(clip[1].match(/%/g) ?? []).toHaveLength(74);
       expect(style).not.toContain('57% 24%');
     }
-    const leafAspect = leaf.getAttribute('style').match(/aspect-ratio:\s*([\d.]+)/);
+    const leafAspect = leaf
+      .getAttribute('style')
+      .match(/aspect-ratio:\s*([\d.]+)/);
     expect(Number(leafAspect[1])).toBeCloseTo(MAPLE_CLIP_ASPECT, 3);
     const wrap = pointer.closest('.lucky-meter-fallback__pointer-wrap');
-    const wrapAspect = wrap.getAttribute('style').match(/aspect-ratio:\s*([\d.]+)/);
+    const wrapAspect = wrap
+      .getAttribute('style')
+      .match(/aspect-ratio:\s*([\d.]+)/);
     expect(Number(wrapAspect[1])).toBeCloseTo(MAPLE_CLIP_ASPECT, 3);
+    // The curved supporting arm is present in the fallback too, anchored to
+    // the same 7:30 pointer position as the leaf wrapper.
+    const arm = container.querySelector('.lucky-meter-fallback__arm');
+    expect(arm).toBeTruthy();
+    expect(arm.style.left).toBe(wrap.style.left);
+    expect(arm.style.top).toBe(wrap.style.top);
   });
 
   it('plays the composed arrival only while it is requested', async () => {
@@ -453,9 +534,14 @@ describe('Lucky Meter stage surface', () => {
     sceneFactory.create.mockReset();
     mountScene();
     render(<LuckyMeterStage {...stageProps()} />);
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-arrival', 'false');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-arrival',
+      'false',
+    );
     expect(
-      screen.getByTestId('lucky-meter-ring').style.getPropertyValue('--meter-arrive-ms'),
+      screen
+        .getByTestId('lucky-meter-ring')
+        .style.getPropertyValue('--meter-arrive-ms'),
     ).toBe('');
   });
 
@@ -467,7 +553,11 @@ describe('Lucky Meter stage surface', () => {
     mountScene();
     render(
       <LuckyMeterStage
-        {...stageProps({ colours: palette, colourId: longest.id, colour: longest })}
+        {...stageProps({
+          colours: palette,
+          colourId: longest.id,
+          colour: longest,
+        })}
       />,
     );
 
@@ -485,9 +575,13 @@ describe('Lucky Meter stage surface', () => {
 
   it('hands the number from the 3D token to the DOM plaque in one state change', async () => {
     const { api } = mountScene();
-    const view = render(<LuckyMeterStage {...stageProps({ numberSettled: false })} />);
+    const view = render(
+      <LuckyMeterStage {...stageProps({ numberSettled: false })} />,
+    );
     await waitFor(() => expect(api.setState).toHaveBeenCalled());
-    expect(api.setState.mock.calls[0][0]).toMatchObject({ numberSettled: false });
+    expect(api.setState.mock.calls[0][0]).toMatchObject({
+      numberSettled: false,
+    });
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
       'data-number-settled',
       'false',
@@ -495,7 +589,9 @@ describe('Lucky Meter stage surface', () => {
     expect(screen.queryByTestId('lucky-number-panel')).not.toBeInTheDocument();
 
     view.rerender(<LuckyMeterStage {...stageProps({ numberSettled: true })} />);
-    await waitFor(() => expect(screen.getByTestId('lucky-number-panel')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByTestId('lucky-number-panel')).toBeInTheDocument(),
+    );
     expect(screen.getByTestId('lucky-number-value')).toHaveTextContent('42');
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
       'data-number-settled',
@@ -508,7 +604,9 @@ describe('Lucky Meter stage surface', () => {
 
   it('plays the number landing pulse only for a live transfer', async () => {
     mountScene();
-    const view = render(<LuckyMeterStage {...stageProps({ numberLanding: false })} />);
+    const view = render(
+      <LuckyMeterStage {...stageProps({ numberLanding: false })} />,
+    );
     expect(screen.getByTestId('lucky-number-panel')).toHaveAttribute(
       'data-number-landing',
       'false',

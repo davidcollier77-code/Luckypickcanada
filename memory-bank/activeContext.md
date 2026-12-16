@@ -2,19 +2,21 @@
 
 **Updated:** 2026-12-16
 
-**Base:** main at `7b31be869664a3a59d9d8ab16386205eea5a18eb` (2026-12-16). Current task branch: `spec-309-shared-code-formatting-policy`.
+**Base:** main at `8fd10721de73204c816e13e98d3656de1ec59fca` (2026-12-16). Current task branch: `freebuff/e02fb01c09bb4fce1a5b9d89`.
 
-## Current task — Shared Prettier formatting workflow (Spec 309)
+## Current task — Lucky Meter fixed pointer, dimensional polish and tier-accurate audio (Spec 310)
 
-**Implemented:** One concise Code formatting subsection in the 🟢 shared requirements of `AGENTS.md`. Both agents must format only changed/added supported source and configuration files with explicit paths, check the same paths, exclude generated/ignored outputs, lockfiles and unrelated files, review the resulting diff, and avoid adding scripts, dependencies, hooks or editor settings. An unavailable formatter/runtime is reported as blocked or unverified without installing tooling or bypassing runtime requirements.
+**Implemented:** the production Three.js Lucky Meter now builds the fixed gold maple-leaf pointer from `buildPointerLeafGeometry` on a curved supporting arm at 7:30 (leaf centre on the 225° ray at radius 1.30, outside the 1.06 rim) with the selected chamber aligned beneath it; the CSS fallback keeps the complete pointer and arm. Material, environment, glass/reflection shader, lighting and selected-rim tuning improves contrast without changing layout, palettes, thresholds, arrival leaves or the 12 s celebration, and the density ladder/2.2 MP/3× budget remains intact. The 16-key/17-file sound set now uses five trimmed WAV derivatives; Meteor Shower uses whoosh/sizzle/burn layers with no lightning or thunder reference; lightning uses immediate `electrical_arc.mp3` with per-strike distance-delayed, faded thunder (160 ms duplicate guard only); firework pops are trimmed, the finale layers the recorded boom with slowed burst, and the willow crackle fades/stops on the engine's last-spark schedule. Plan beats, queued cues, finale launch and finale spawn dispatch on the painted frame, with a visible finale rocket launched 520 ms before detonation.
 
-**Regression coverage:** `__tests__/agent-governance-single-source.test.js` verifies shared-section placement, both CLI commands and the exclusions/tooling safeguards. Its compact-document budget now reflects the measured 213-line `AGENTS.md`.
+**Verification (local, 2026-12-16):** `pnpm exec tsc --noEmit` PASS; full Vitest 163 files / 2,013 tests PASS; targeted Playwright audio-mix 3 tiers PASS on dev and production (5.9 s production), A17 render-quality 3 tests PASS (dev, 2.2 min), constrained phone + CSS fallback PASS on production (51.1 s); Prettier write/check PASS on changed supported files; production build PASS with `.next` + `public` = 438,641,377 bytes (418.32 MiB including `.next/cache`; 90.64 MiB without cache), below 495 MiB; `./freebuff-verify.sh --pre-submit` PASS with `SPEC_KIT_BASE_REF=8fd10721de73204c816e13e98d3656de1ec59fca`. Audio-only previews are in `specs/310-lucky-meter-pointer-render-audio-sync/evidence/`. Physical GPU/phone/speakers are unavailable, so subjective listening and hardware performance remain unverified; software-WebGL captures were reviewed in `/tmp` only.
 
-**Verification boundary:** The prescribed Library startup preflight completed. It reports Node.js 22.16.0 and no pnpm; the repository requires Node.js 26.x for project execution, so no repository formatter, script, test or build was run locally. PR-triggered checks must be assessed from GitHub evidence on the current head. All four core Memory Bank files were health-checked; only this current-task context and the progress milestone were changed.
+**Spec Kit feature:** `specs/310-lucky-meter-pointer-render-audio-sync/`
 
-**Spec Kit feature:** `specs/309-shared-code-formatting-policy/`
+**Status:** Implementation and local verification complete; prepared for PR submission (current-head automated checks run after creation).
 
-**Status:** Dedicated governance PR is submitted for owner review; automated checks and the independent `/approve-governance` and `/approve-protected-files` owner approvals remain pending.
+## Recently completed — Shared Prettier formatting workflow (Spec 309; merged in PR #2189)
+
+The shared Code formatting subsection is in `AGENTS.md`; both agents format only changed/added supported source/configuration paths with explicit write/check commands. Spec 310 applies that rule to changed source/configuration files and updates source-guard tests that matched pre-format line breaks or class order.
 
 ## Recently completed — Prettier and Tailwind CSS setup (Spec 308; merged as PR #2188)
 

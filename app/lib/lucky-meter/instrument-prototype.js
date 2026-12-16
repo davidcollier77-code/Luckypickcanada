@@ -26,7 +26,10 @@
 
 import { buildMapleLeafGeometry } from '../gpu-geometry.js';
 import { createLightRig } from '../graphics/lighting.js';
-import { RECEPTACLE_FINISHES, createMaterialLibrary } from '../graphics/materials.js';
+import {
+  RECEPTACLE_FINISHES,
+  createMaterialLibrary,
+} from '../graphics/materials.js';
 import {
   VESSEL_AUTHORED_LIGHTS,
   VESSEL_COLOUR_TUNING,
@@ -91,7 +94,13 @@ function toMathAngle(screenDegrees) {
   return (90 - screenDegrees) * DEG2RAD;
 }
 
-function annularSectorShape(THREE, innerRadius, outerRadius, startDegrees, endDegrees) {
+function annularSectorShape(
+  THREE,
+  innerRadius,
+  outerRadius,
+  startDegrees,
+  endDegrees,
+) {
   const start = toMathAngle(startDegrees);
   const end = toMathAngle(endDegrees);
   const shape = new THREE.Shape();
@@ -181,8 +190,14 @@ function createEnvironment(THREE, renderer) {
 function mapleLeafGeometry(THREE, options) {
   const mesh = buildMapleLeafGeometry(options);
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(mesh.positions, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(mesh.normals, 3));
+  geometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(mesh.positions, 3),
+  );
+  geometry.setAttribute(
+    'normal',
+    new THREE.Float32BufferAttribute(mesh.normals, 3),
+  );
   geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
   geometry.computeBoundingSphere();
   return geometry;
@@ -235,8 +250,12 @@ function buildPointerLeafGeometry(THREE) {
 
 function drawSpacedText(context, text, x, y, spacing) {
   const characters = Array.from(text);
-  const widths = characters.map((character) => context.measureText(character).width);
-  const total = widths.reduce((sum, width) => sum + width, 0) + spacing * (characters.length - 1);
+  const widths = characters.map(
+    (character) => context.measureText(character).width,
+  );
+  const total =
+    widths.reduce((sum, width) => sum + width, 0) +
+    spacing * (characters.length - 1);
   let cursor = x - total / 2;
   for (let index = 0; index < characters.length; index += 1) {
     context.fillText(characters[index], cursor + widths[index] / 2, y);
@@ -577,7 +596,11 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   // ── Wheel ──────────────────────────────────────────────────────────────
   const wheelGroup = new THREE.Group();
   wheelGroup.name = 'prototype-wheel';
-  wheelGroup.position.set(METER_LAYOUT.wheel.x, METER_LAYOUT.wheel.y, METER_LAYOUT.wheel.z);
+  wheelGroup.position.set(
+    METER_LAYOUT.wheel.x,
+    METER_LAYOUT.wheel.y,
+    METER_LAYOUT.wheel.z,
+  );
   root.add(wheelGroup);
 
   const bodyGeometry = trackGeometry(
@@ -729,15 +752,23 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     0,
     PROTOTYPE_PALETTE.findIndex((colour) => colour.id === 'deep-teal'),
   );
-  const selectedColour = PROTOTYPE_PALETTE[selectedIndex] ?? PROTOTYPE_PALETTE[0];
+  const selectedColour =
+    PROTOTYPE_PALETTE[selectedIndex] ?? PROTOTYPE_PALETTE[0];
   const selectedColourValue = new THREE.Color(selectedColour.hex);
   // The replica reads the production vessel tuning and blend helpers rather
   // than keeping its own surface lifts, so the preview reveals the selected
   // hue with the same fill gate as the visitor's bowl.
   const vesselBlendScratch = new THREE.Color();
   const tintHue = (tuning) =>
-    new THREE.Color(selectedColour.hex).offsetHSL(0, tuning.saturation, tuning.lightness);
-  const wheelAngle = colourPointerRotation(selectedColour.id, PROTOTYPE_PALETTE);
+    new THREE.Color(selectedColour.hex).offsetHSL(
+      0,
+      tuning.saturation,
+      tuning.lightness,
+    );
+  const wheelAngle = colourPointerRotation(
+    selectedColour.id,
+    PROTOTYPE_PALETTE,
+  );
   wheelGroup.rotation.z = -wheelAngle * DEG2RAD;
 
   // The wheel turns to put the selected chamber under the pointer. The well and
@@ -823,7 +854,12 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     }),
   );
   const veinGeometry = trackGeometry(
-    new THREE.CylinderGeometry(MEDALLION_VEIN.radius, MEDALLION_VEIN.radius, 1, 4),
+    new THREE.CylinderGeometry(
+      MEDALLION_VEIN.radius,
+      MEDALLION_VEIN.radius,
+      1,
+      4,
+    ),
   );
   // The veins come from the production outline, so refining the silhouette can
   // never leave the preview with rays outside the enamel.
@@ -843,7 +879,9 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   root.add(pointerGroup);
 
   const socket = new THREE.Mesh(
-    trackGeometry(new THREE.CylinderGeometry(0.095, 0.11, 0.11, high ? 40 : 24)),
+    trackGeometry(
+      new THREE.CylinderGeometry(0.095, 0.11, 0.11, high ? 40 : 24),
+    ),
     gold,
   );
   socket.geometry.rotateX(Math.PI / 2);
@@ -873,9 +911,10 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
 
   const pointerLeafGroup = new THREE.Group();
   pointerLeafGroup.scale.setScalar(METER_LAYOUT.pointer.leafScale * 1.1);
-  pointerLeafGroup.position.set(-0.92, -0.30, 0.18);
-  pointerLeafGroup.rotation.z = -45 * DEG2RAD;
-  pointerLeafGroup.rotation.x = -0.1;
+  pointerLeafGroup.position.set(...METER_LAYOUT.pointer.leafPosition);
+  pointerLeafGroup.rotation.z =
+    METER_LAYOUT.pointer.leafRotationDegrees * DEG2RAD;
+  pointerLeafGroup.rotation.x = METER_LAYOUT.pointer.leafTiltRadians;
   pointerGroup.add(pointerLeafGroup);
 
   // A dark, slightly larger silhouette separates the gold leaf from the gold
@@ -944,7 +983,13 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   );
   const arm = new THREE.Mesh(
     trackGeometry(
-      new THREE.TubeGeometry(armCurve, high ? 96 : 56, METER_LAYOUT.arm.tubeRadius, 10, false),
+      new THREE.TubeGeometry(
+        armCurve,
+        high ? 96 : 56,
+        METER_LAYOUT.arm.tubeRadius,
+        10,
+        false,
+      ),
     ),
     gold,
   );
@@ -986,7 +1031,8 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   // The authored empty-bowl finish. The selected hue is blended in with the
   // fill in `applyFrame`, never at construction.
   const authoredGlassTint = bowlGlassMaterial.uniforms.uTint.value.clone();
-  const authoredGlassDeepTint = bowlGlassMaterial.uniforms.uTintDeep.value.clone();
+  const authoredGlassDeepTint =
+    bowlGlassMaterial.uniforms.uTintDeep.value.clone();
   const bowlGlassSource = trackGeometry(
     new THREE.LatheGeometry(
       bowlProfile.map(([x, y]) => new THREE.Vector2(x, y)),
@@ -1020,7 +1066,9 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   // almost transparent; together with the facet edges they define the crystal.
   const authoredGlassEdge = new THREE.Color(RECEPTACLE_FINISHES.rimEdge.color);
   const bowlGlassRim = new THREE.Mesh(
-    trackGeometry(new THREE.TorusGeometry(BOWL_RADIUS - 0.008, 0.006, 6, high ? 72 : 40)),
+    trackGeometry(
+      new THREE.TorusGeometry(BOWL_RADIUS - 0.008, 0.006, 6, high ? 72 : 40),
+    ),
     trackMaterial(
       new THREE.MeshBasicMaterial({
         color: authoredGlassEdge,
@@ -1036,7 +1084,9 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   bowlGlassRim.renderOrder = 4;
   bowlGroup.add(bowlGlassRim);
 
-  const authoredGlassHighlight = new THREE.Color(RECEPTACLE_FINISHES.glass.tint);
+  const authoredGlassHighlight = new THREE.Color(
+    RECEPTACLE_FINISHES.glass.tint,
+  );
   const bowlBaseHighlight = new THREE.Mesh(
     trackGeometry(new THREE.TorusGeometry(0.235, 0.004, 6, high ? 48 : 28)),
     trackMaterial(
@@ -1055,7 +1105,9 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   bowlGroup.add(bowlBaseHighlight);
 
   const bowlRim = new THREE.Mesh(
-    trackGeometry(new THREE.TorusGeometry(BOWL_RADIUS, 0.02, 8, high ? 72 : 40)),
+    trackGeometry(
+      new THREE.TorusGeometry(BOWL_RADIUS, 0.02, 8, high ? 72 : 40),
+    ),
     gold,
   );
   bowlRim.rotation.x = Math.PI / 2;
@@ -1206,13 +1258,18 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
   const numberTexture = trackTexture(makeNumberTexture(THREE));
   const numberCentre = polarPosition(
     POINTER_ANGLE_DEGREES,
-    (METER_LAYOUT.wheel.chamberInnerRadius + METER_LAYOUT.wheel.chamberOuterRadius) / 2,
+    (METER_LAYOUT.wheel.chamberInnerRadius +
+      METER_LAYOUT.wheel.chamberOuterRadius) /
+      2,
     { x: 0, y: METER_LAYOUT.wheel.y },
   );
   // A world-space horizontal clip reveals the number from the top down as the
   // chamber drains. MeshBasicMaterial keeps the cream/gold texture crisp; the
   // custom shader path was washing the digits out on the software renderer.
-  const numberClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(numberCentre.y + 0.18));
+  const numberClip = new THREE.Plane(
+    new THREE.Vector3(0, 1, 0),
+    -(numberCentre.y + 0.18),
+  );
   const numberMaterial = trackMaterial(
     new THREE.MeshBasicMaterial({
       map: numberTexture,
@@ -1339,12 +1396,14 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
         continue;
       }
       const span = chamber.maxY - chamber.minY + 0.04;
-      chamber.material.uniforms.uLevel.value = chamber.maxY + 0.02 - drain * span;
+      chamber.material.uniforms.uLevel.value =
+        chamber.maxY + 0.02 - drain * span;
     }
 
     liquid.scale.y = Math.max(0.001, fill);
     liquid.visible = fill > 0.004;
-    liquidSurface.position.y = BOWL_LIQUID_FLOOR + BOWL_LIQUID_HEIGHT * fill + 0.004;
+    liquidSurface.position.y =
+      BOWL_LIQUID_FLOOR + BOWL_LIQUID_HEIGHT * fill + 0.004;
     liquidSurface.scale.setScalar(0.78 + fill * 0.22);
     liquidSurfaceMaterial.opacity =
       fill > 0.02 ? VESSEL_COLOUR_TUNING.surface.opacity : 0;
@@ -1361,7 +1420,8 @@ export function buildInstrumentPrototype({ surface, seed = 218 } = {}) {
     numberClip.constant = -(numberTop - reveal * (numberTop - numberBottom));
     number.visible = reveal > 0.01;
 
-    if (faceLight) faceLight.intensity = (high ? 1.7 : 1.5) + Math.sin(seconds * 0.9) * 0.05;
+    if (faceLight)
+      faceLight.intensity = (high ? 1.7 : 1.5) + Math.sin(seconds * 0.9) * 0.05;
     stars.update(0.0001, seconds);
     motes.update(0.0001, seconds);
     rig.update(0);

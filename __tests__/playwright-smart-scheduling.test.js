@@ -21,7 +21,10 @@ import {
 import { mergeTimings } from '../.github/scripts/update-playwright-shard-plan.mjs';
 
 const root = process.cwd();
-const workflow = readFileSync(join(root, '.github/workflows/visual-qa.yml'), 'utf8');
+const workflow = readFileSync(
+  join(root, '.github/workflows/visual-qa.yml'),
+  'utf8',
+);
 const discovered = discoverSpecFiles(join(root, SPEC_DIRECTORY));
 
 function assertExactCoverage(files, buckets) {
@@ -47,7 +50,8 @@ describe('Playwright shard planning', () => {
     const buckets = planShards(discovered, { 'homepage.spec.ts': 90000 }, 2);
     expect(buckets).toHaveLength(2);
     assertExactCoverage(discovered, buckets);
-    for (const bucket of buckets) expect(bucket.files.length).toBeGreaterThan(0);
+    for (const bucket of buckets)
+      expect(bucket.files.length).toBeGreaterThan(0);
   });
 
   it('is deterministic and balances by recorded weight', () => {
@@ -60,7 +64,9 @@ describe('Playwright shard planning', () => {
     const first = planShards(discovered, weights, 2);
     const second = planShards([...discovered].reverse(), weights, 2);
     expect(first).toEqual(second);
-    const heaviest = first.reduce((a, b) => (a.estimated_ms > b.estimated_ms ? a : b));
+    const heaviest = first.reduce((a, b) =>
+      a.estimated_ms > b.estimated_ms ? a : b,
+    );
     expect(heaviest.files).toContain('crystal-ball.spec.ts');
     assertExactCoverage(discovered, first);
   });
@@ -71,15 +77,21 @@ describe('Playwright shard planning', () => {
   });
 
   it('falls back to equal weights when the committed plan is missing or invalid', () => {
-    expect(loadShardPlan(join(root, 'tests/visual/absent.json')).problem).toMatch(/no shard plan/);
-    const plan = JSON.parse(readFileSync(join(root, 'tests/visual/shard-plan.json'), 'utf8'));
+    expect(
+      loadShardPlan(join(root, 'tests/visual/absent.json')).problem,
+    ).toMatch(/no shard plan/);
+    const plan = JSON.parse(
+      readFileSync(join(root, 'tests/visual/shard-plan.json'), 'utf8'),
+    );
     expect(plan.version).toBe(1);
     expect(plan.shards).toBe(2);
     expect(plan.weights_ms).toBeTypeOf('object');
   });
 
   it('uses the committed real timings and keeps the two shards close', () => {
-    const { weights, problem } = loadShardPlan(join(root, 'tests/visual/shard-plan.json'));
+    const { weights, problem } = loadShardPlan(
+      join(root, 'tests/visual/shard-plan.json'),
+    );
     expect(problem).toBeNull();
     expect(Object.keys(weights).sort()).toEqual([...discovered].sort());
     const buckets = planShards(discovered, weights, 2);
@@ -96,7 +108,11 @@ describe('Playwright shard planning', () => {
         .sort();
       expect(matched).toEqual([...bucket.files].sort());
     }
-    expect(new RegExp(buildFileFilter(['gold-cta.spec.ts'])).test('tests/visual/sitewide-gold-cta.spec.ts')).toBe(false);
+    expect(
+      new RegExp(buildFileFilter(['gold-cta.spec.ts'])).test(
+        'tests/visual/sitewide-gold-cta.spec.ts',
+      ),
+    ).toBe(false);
   });
 });
 
@@ -109,13 +125,19 @@ describe('Playwright shard selection', () => {
       const result = spawnSync(
         process.execPath,
         [join(root, '.github/scripts/plan-playwright-shards.mjs'), ...args],
-        { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: output, ...environment } },
+        {
+          encoding: 'utf8',
+          env: { ...process.env, GITHUB_OUTPUT: output, ...environment },
+        },
       );
       const outputs = Object.fromEntries(
         readFileSync(output, 'utf8')
           .split('\n')
           .filter(Boolean)
-          .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
+          .map((line) => [
+            line.slice(0, line.indexOf('=')),
+            line.slice(line.indexOf('=') + 1),
+          ]),
       );
       return { ...result, outputs };
     } finally {
@@ -132,7 +154,12 @@ describe('Playwright shard selection', () => {
   it('assigns each selected spec exactly once across the shards', () => {
     const assigned = [];
     for (const shard of [1, 2]) {
-      const result = runPlanner(['--shard', String(shard), '--select', selected.join(' ')]);
+      const result = runPlanner([
+        '--shard',
+        String(shard),
+        '--select',
+        selected.join(' '),
+      ]);
       expect(result.status).toBe(0);
       expect(Number(result.outputs.spec_count)).toBeGreaterThan(0);
       assigned.push(...result.stdout.match(/Files: (.*)/)[1].split(', '));
@@ -172,7 +199,14 @@ describe('Playwright shard selection', () => {
   });
 
   it('reports an empty shard instead of failing or running everything', () => {
-    const result = runPlanner(['--shard', '2', '--shards', '2', '--select', 'homepage.spec.ts']);
+    const result = runPlanner([
+      '--shard',
+      '2',
+      '--shards',
+      '2',
+      '--select',
+      'homepage.spec.ts',
+    ]);
     expect(result.status).toBe(0);
     expect(result.outputs.spec_count).toBe('0');
     // An empty filter would make Playwright run every spec, so it must be empty
@@ -182,7 +216,12 @@ describe('Playwright shard selection', () => {
   });
 
   it('preserves the cinematic exclusion when no selection is supplied', () => {
-    const result = runPlanner(['--shard', '1', '--select', 'homepage.spec.ts mobile-accessibility.spec.ts']);
+    const result = runPlanner([
+      '--shard',
+      '1',
+      '--select',
+      'homepage.spec.ts mobile-accessibility.spec.ts',
+    ]);
     expect(result.status).toBe(0);
     expect(result.outputs.filter).not.toContain(CINEMATIC_SPEC);
   });
@@ -262,7 +301,8 @@ describe('Playwright timing analysis', () => {
     const summary = summarize(results);
     expect(summary.rows).toHaveLength(3);
     const homepageDesktop = summary.rows.find(
-      (row) => row.file.endsWith('homepage.spec.ts') && row.project === 'desktop',
+      (row) =>
+        row.file.endsWith('homepage.spec.ts') && row.project === 'desktop',
     );
     expect(homepageDesktop.duration_ms).toBe(1200);
     const retried = summary.rows.find((row) => row.project === 'mobile-390');
@@ -282,30 +322,44 @@ describe('visual spec selection', () => {
   it('keeps every discovered spec reachable from the map', () => {
     expect(map).not.toBeNull();
     const always = new Set(map.always_run);
-    const mapped = new Set(map.rules.flatMap((rule) => rule.specs === 'all' ? [] : rule.specs));
+    const mapped = new Set(
+      map.rules.flatMap((rule) => (rule.specs === 'all' ? [] : rule.specs)),
+    );
     for (const spec of discovered) {
       expect(always.has(spec) || mapped.has(spec), spec).toBe(true);
     }
   });
 
   it('runs everything in shadow mode even for a mapped change', () => {
-    const selection = selectSpecs(['app/crystal-ball/page.js'], map, discovered, {
-      mode: 'shadow',
-    });
+    const selection = selectSpecs(
+      ['app/crystal-ball/page.js'],
+      map,
+      discovered,
+      {
+        mode: 'shadow',
+      },
+    );
     expect(selection.mode).toBe('shadow');
     expect(selection.specs).toEqual([...discovered].sort());
     expect(selection.would_run.length).toBeLessThan(discovered.length);
     const summary = renderSummary(selection, discovered).join('\n');
-    expect(summary).toContain(`Affected specs (${selection.would_run.length}/${discovered.length})`);
+    expect(summary).toContain(
+      `Affected specs (${selection.would_run.length}/${discovered.length})`,
+    );
     expect(summary).toContain('crystal-ball.spec.ts');
     expect(summary).not.toContain('Would run: all specs');
     expect(summary).toContain(`all ${discovered.length} specs still run`);
   });
 
   it('selects mapped specs only when subset mode is explicitly enabled', () => {
-    const selection = selectSpecs(['app/crystal-ball/page.js'], map, discovered, {
-      mode: 'subset',
-    });
+    const selection = selectSpecs(
+      ['app/crystal-ball/page.js'],
+      map,
+      discovered,
+      {
+        mode: 'subset',
+      },
+    );
     expect(selection.mode).toBe('subset');
     expect(selection.specs).toContain('crystal-ball.spec.ts');
     expect(selection.specs).not.toContain('turnstile-loading.spec.ts');
@@ -320,7 +374,10 @@ describe('visual spec selection', () => {
       [[], {}],
       [['app/crystal-ball/page.js'], { fullSweep: true }],
     ]) {
-      const selection = selectSpecs(paths, map, discovered, { mode: 'subset', ...options });
+      const selection = selectSpecs(paths, map, discovered, {
+        mode: 'subset',
+        ...options,
+      });
       expect(selection.mode, JSON.stringify(paths)).toBe('all');
       expect(selection.specs).toEqual([...discovered].sort());
     }
@@ -328,22 +385,33 @@ describe('visual spec selection', () => {
 
   it('fails closed when a spec is unreachable or the map is missing', () => {
     const broken = { ...map, always_run: [] };
-    const selection = selectSpecs(['app/crystal-ball/page.js'], broken, discovered, {
-      mode: 'subset',
-    });
+    const selection = selectSpecs(
+      ['app/crystal-ball/page.js'],
+      broken,
+      discovered,
+      {
+        mode: 'subset',
+      },
+    );
     expect(selection.mode).toBe('all');
-    expect(selectSpecs(['app/page.js'], null, discovered, { mode: 'subset' }).mode).toBe('all');
+    expect(
+      selectSpecs(['app/page.js'], null, discovered, { mode: 'subset' }).mode,
+    ).toBe('all');
   });
 
   it('sends sound assets to the audio-mix spec without widening checkout or focus changes', () => {
-    const sounds = selectSpecs(['public/sounds/lucky-meter-finale-boom.wav'], map, discovered, {
-      mode: 'subset',
-    });
-    expect(sounds.mode).toBe('subset');
-    expect(sounds.specs).toContain('lucky-meter-audio-mix.spec.ts');
-    // Existing visual coverage for shipped sounds stays intact.
-    expect(sounds.specs).toContain('homepage.spec.ts');
-    expect(sounds.cinematic_required).toBe(false);
+    for (const path of [
+      'public/sounds/lucky-meter-finale-boom.wav',
+      'public/sounds/lucky-meter-firework-burst.wav',
+      'public/sounds/lucky-meter-meteor-whoosh.wav',
+    ]) {
+      const sounds = selectSpecs([path], map, discovered, { mode: 'subset' });
+      expect(sounds.mode, path).toBe('subset');
+      expect(sounds.specs, path).toContain('lucky-meter-audio-mix.spec.ts');
+      // Existing visual coverage for shipped sounds stays intact.
+      expect(sounds.specs, path).toContain('homepage.spec.ts');
+      expect(sounds.cinematic_required, path).toBe(false);
+    }
 
     for (const path of ['app/checkout-modal.jsx', 'app/lib/focus-trap.js']) {
       const shared = selectSpecs([path], map, discovered, { mode: 'subset' });
@@ -354,15 +422,25 @@ describe('visual spec selection', () => {
   });
 
   it('decides the cinematic Lucky Meter suite from the selected set', () => {
-    const crystalBall = selectSpecs(['app/crystal-ball/page.js'], map, discovered, {
-      mode: 'subset',
-    });
+    const crystalBall = selectSpecs(
+      ['app/crystal-ball/page.js'],
+      map,
+      discovered,
+      {
+        mode: 'subset',
+      },
+    );
     expect(crystalBall.cinematic_required).toBe(false);
     expect(crystalBall.specs).not.toContain(CINEMATIC_SPEC);
 
-    const luckyMeter = selectSpecs(['components/lucky-meter/Stage.jsx'], map, discovered, {
-      mode: 'subset',
-    });
+    const luckyMeter = selectSpecs(
+      ['components/lucky-meter/Stage.jsx'],
+      map,
+      discovered,
+      {
+        mode: 'subset',
+      },
+    );
     expect(luckyMeter.specs).toContain(CINEMATIC_SPEC);
     expect(luckyMeter.specs).toContain('lucky-meter-audio-mix.spec.ts');
     // crystal-ball-daily-limit.spec.ts loads /lucky-meter and asserts its
@@ -379,7 +457,10 @@ describe('visual spec selection', () => {
       [['app/crystal-ball/page.js'], { fullSweep: true }],
       [['app/crystal-ball/page.js'], { mode: 'not-a-mode' }],
     ]) {
-      const selection = selectSpecs(paths, map, discovered, { mode: 'subset', ...options });
+      const selection = selectSpecs(paths, map, discovered, {
+        mode: 'subset',
+        ...options,
+      });
       expect(selection.mode, JSON.stringify(paths)).toBe('all');
       expect(selection.cinematic_required, JSON.stringify(paths)).toBe(true);
       expect(selection.specs).toContain(CINEMATIC_SPEC);
@@ -398,7 +479,9 @@ describe('visual spec selection', () => {
       'app/lib/graphics/canvas-surface.js',
       'middleware.ts',
     ]) {
-      const selection = selectSpecs([path], map, discovered, { mode: 'subset' });
+      const selection = selectSpecs([path], map, discovered, {
+        mode: 'subset',
+      });
       expect(selection.mode, path).toBe('all');
       expect(selection.specs, path).toEqual([...discovered].sort());
     }
@@ -408,9 +491,14 @@ describe('visual spec selection', () => {
     // The pagination spec drives the real map component and its province feed,
     // so a map change selects it as well as the marker spec. Nothing else. The
     // match uses the committed directory name.
-    const stories = selectSpecs(['app/lucky-map-of-canada/panel.js'], map, discovered, {
-      mode: 'subset',
-    });
+    const stories = selectSpecs(
+      ['app/lucky-map-of-canada/panel.js'],
+      map,
+      discovered,
+      {
+        mode: 'subset',
+      },
+    );
     expect(stories.mode).toBe('subset');
     expect(stories.specs).toContain('lucky-stories-pagination.spec.ts');
     expect(stories.specs).toContain('map-marker-interaction.spec.ts');
@@ -431,8 +519,12 @@ describe('visual spec selection', () => {
     expect(finale.mode).toBe('subset');
     expect(finale.specs).toContain('crystal-ball-daily-limit.spec.ts');
     expect(finale.specs).toContain('lucky-meter-daily-resonance.spec.ts');
-    expect(finale.specs).toContain('lucky-meter-daily-resonance-resume.spec.ts');
-    expect(finale.specs).toContain('lucky-meter-responsive-composition.spec.ts');
+    expect(finale.specs).toContain(
+      'lucky-meter-daily-resonance-resume.spec.ts',
+    );
+    expect(finale.specs).toContain(
+      'lucky-meter-responsive-composition.spec.ts',
+    );
     expect(finale.specs).not.toContain('turnstile-loading.spec.ts');
     expect(finale.specs).not.toContain('map-marker-interaction.spec.ts');
     expect(finale.cinematic_required).toBe(true);
@@ -463,18 +555,28 @@ describe('visual spec selection', () => {
     // app/turnstile-field.jsx is imported by the homepage and the map page as
     // well as the Turnstile specs, so it is not an isolated component: no map
     // rule claims it and the change fails closed to the full suite.
-    const turnstile = selectSpecs(['app/turnstile-field.jsx'], map, discovered, {
-      mode: 'subset',
-    });
+    const turnstile = selectSpecs(
+      ['app/turnstile-field.jsx'],
+      map,
+      discovered,
+      {
+        mode: 'subset',
+      },
+    );
     expect(turnstile.mode).toBe('all');
     expect(turnstile.specs).toEqual([...discovered].sort());
     expect(turnstile.cinematic_required).toBe(true);
   });
 
   it('reports the cinematic decision in the summary', () => {
-    const selection = selectSpecs(['app/crystal-ball/page.js'], map, discovered, {
-      mode: 'subset',
-    });
+    const selection = selectSpecs(
+      ['app/crystal-ball/page.js'],
+      map,
+      discovered,
+      {
+        mode: 'subset',
+      },
+    );
     const summary = renderSummary(selection, discovered).join('\n');
     expect(summary).toContain('not required');
   });
@@ -497,13 +599,21 @@ describe('Playwright workflow wiring', () => {
   it('plans shards, keeps the configured reporters and captures timings', () => {
     expect(workflow).toContain('plan-playwright-shards.mjs');
     expect(workflow).toContain('--forbid-only');
-    expect(workflow).toContain('--reporter=github --reporter=html --reporter=list --reporter=json');
+    expect(workflow).toContain(
+      '--reporter=github --reporter=html --reporter=list --reporter=json',
+    );
     expect(workflow).toContain('summarize-playwright-timings.mjs');
-    expect(workflow).toContain('select-visual-specs.mjs --files "$files" --mode subset');
+    expect(workflow).toContain(
+      'select-visual-specs.mjs --files "$files" --mode subset',
+    );
     // The one selection is computed in the changes job and published as job
     // outputs that both downstream jobs consume.
-    expect(workflow).toContain('selection_mode: ${{ steps.select.outputs.mode || \'all\' }}');
-    expect(workflow).toContain('cinematic_required: ${{ steps.select.outputs.cinematic_required || \'true\' }}');
+    expect(workflow).toContain(
+      "selection_mode: ${{ steps.select.outputs.mode || 'all' }}",
+    );
+    expect(workflow).toContain(
+      "cinematic_required: ${{ steps.select.outputs.cinematic_required || 'true' }}",
+    );
     expect(workflow).toContain('steps.shard-plan.outputs.filter');
     expect(workflow).toContain('shard: [1, 2]');
   });
@@ -514,18 +624,30 @@ describe('Playwright workflow wiring', () => {
     // twice or disappear.
     expect(workflow).toContain('name: Visual QA (cinematic)');
     expect(workflow).toContain('--exclude lucky-meter-daily-resonance.spec.ts');
-    expect(workflow).toContain('playwright test tests/visual/lucky-meter-daily-resonance.spec.ts');
+    expect(workflow).toContain(
+      'playwright test tests/visual/lucky-meter-daily-resonance.spec.ts',
+    );
     expect(workflow).toContain('--workers=1');
     expect(workflow).toContain('playwright-visual-report-cinematic');
-    expect(workflow.match(/--exclude lucky-meter-daily-resonance\.spec\.ts/g)).toHaveLength(1);
+    expect(
+      workflow.match(/--exclude lucky-meter-daily-resonance\.spec\.ts/g),
+    ).toHaveLength(1);
     // The dedicated job runs only when the selection requires it.
-    expect(workflow).toContain("needs.changes.outputs.cinematic_required == 'true'");
+    expect(workflow).toContain(
+      "needs.changes.outputs.cinematic_required == 'true'",
+    );
   });
 
   it('refuses an exclusion that matches no discovered spec', () => {
     const result = spawnSync(
       process.execPath,
-      [join(root, '.github/scripts/plan-playwright-shards.mjs'), '--shard', '1', '--exclude', 'absent.spec.ts'],
+      [
+        join(root, '.github/scripts/plan-playwright-shards.mjs'),
+        '--shard',
+        '1',
+        '--exclude',
+        'absent.spec.ts',
+      ],
       { encoding: 'utf8' },
     );
     expect(result.status).not.toBe(0);

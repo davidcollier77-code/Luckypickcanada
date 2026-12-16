@@ -1,4 +1,12 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 /**
  * The arrival breeze soundscape and the audio unlock that makes it possible.
@@ -142,11 +150,8 @@ describe('audio context unlock', () => {
 
 describe('arrival breeze cue', () => {
   it('layers the natural wind and two dry-leaf accents without a whoosh', async () => {
-    const {
-      EVENT_CUE_NAMES,
-      getCueLayers,
-      getCueLoudness,
-    } = await import('../app/lib/lucky-meter/event-audio');
+    const { EVENT_CUE_NAMES, getCueLayers, getCueLoudness } =
+      await import('../app/lib/lucky-meter/event-audio');
 
     expect(EVENT_CUE_NAMES).toContain('arrival-breeze');
 
@@ -196,14 +201,18 @@ describe('arrival breeze cue', () => {
 
   it('finishes the whole arrival cue before the Start gate', async () => {
     const { getCueLayers } = await import('../app/lib/lucky-meter/event-audio');
-    const { ARRIVAL_TIMING } = await import('../app/lib/lucky-meter/arrival-leaves');
-    const { ARRIVAL_TOTAL_MS } = await import('../app/lib/lucky-meter/storyboard');
+    const { ARRIVAL_TIMING } =
+      await import('../app/lib/lucky-meter/arrival-leaves');
+    const { ARRIVAL_TOTAL_MS } =
+      await import('../app/lib/lucky-meter/storyboard');
 
     const layers = getCueLayers('arrival-breeze', () => 0.5);
     const lastEnd = Math.max(
       ...layers.map(
         (layer) =>
-          (layer.delayMs ?? 0) + (layer.fadeOutAtMs ?? 0) + (layer.fadeOutMs ?? 0),
+          (layer.delayMs ?? 0) +
+          (layer.fadeOutAtMs ?? 0) +
+          (layer.fadeOutMs ?? 0),
       ),
     );
     expect(ARRIVAL_TIMING.restMs + lastEnd).toBeLessThan(ARRIVAL_TOTAL_MS);
@@ -217,14 +226,24 @@ describe('arrival breeze cue', () => {
     expect(audio.LUCKY_METER_CORE_SOUND_KEYS).toContain('arrivalWind');
     expect(audio.LUCKY_METER_CORE_SOUND_KEYS).toContain('arrivalRustle');
     expect(audio.LUCKY_METER_CORE_SOUND_KEYS).not.toContain('arrivalBreeze');
-    expect(audio.LUCKY_METER_AUDIO_FILES).toContain('/sounds/lucky-meter-arrival-wind.wav');
-    expect(audio.LUCKY_METER_AUDIO_FILES).toContain('/sounds/lucky-meter-arrival-rustle.wav');
-    expect(audio.LUCKY_METER_AUDIO_FILES).not.toContain('/sounds/mixkit-cinematic-whoosh.mp3');
-    // The two new sources replace one arrival key; the twelve existing cues remain.
-    expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(14);
+    expect(audio.LUCKY_METER_AUDIO_FILES).toContain(
+      '/sounds/lucky-meter-arrival-wind.wav',
+    );
+    expect(audio.LUCKY_METER_AUDIO_FILES).toContain(
+      '/sounds/lucky-meter-arrival-rustle.wav',
+    );
+    expect(audio.LUCKY_METER_AUDIO_FILES).not.toContain(
+      '/sounds/mixkit-cinematic-whoosh.mp3',
+    );
+    // The two arrival recordings join the opening cues; the celebration
+    // additions keep the set at 16 keys.
+    expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(16);
 
     // The cinematic whoosh is still used by the other reveal experience.
-    const reveal = readFileSync(join(process.cwd(), 'app/lucky-card-reveal.js'), 'utf8');
+    const reveal = readFileSync(
+      join(process.cwd(), 'app/lucky-card-reveal.js'),
+      'utf8',
+    );
     expect(reveal).toContain('/sounds/mixkit-cinematic-whoosh.mp3');
   });
 });

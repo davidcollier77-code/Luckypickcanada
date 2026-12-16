@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import React from 'react';
 
 const countdown = vi.hoisted(() => ({
@@ -49,7 +55,11 @@ vi.mock('../components/CosmicEventStage', () => ({
     stageControl.onCue = onCue;
     stageControl.onComplete = onComplete;
     return (
-      <div data-testid="cosmic-event-stage" data-event={eventId} data-duration={durationMs} />
+      <div
+        data-testid="cosmic-event-stage"
+        data-event={eventId}
+        data-duration={durationMs}
+      />
     );
   },
 }));
@@ -78,7 +88,9 @@ const REVEAL_SOUNDS = [
   'chime-sound.mp3',
 ];
 const eventSounds = () =>
-  howls.filter((sound) => !REVEAL_SOUNDS.some((file) => sound.src.endsWith(file)));
+  howls.filter(
+    (sound) => !REVEAL_SOUNDS.some((file) => sound.src.endsWith(file)),
+  );
 
 describe('Lucky Meter event cue playback', () => {
   let originalRaf;
@@ -120,7 +132,9 @@ describe('Lucky Meter event cue playback', () => {
 
   async function startEvent() {
     const view = render(<DailyResonance />);
-    fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
     await act(async () => {
       await Promise.resolve();
     });
@@ -142,7 +156,7 @@ describe('Lucky Meter event cue playback', () => {
 
   it('plays one crisp pop per regular burst and a deeper layered finale', async () => {
     await startEvent();
-    const burst = soundFor('freesound_community-fireworks-1-94483.mp3');
+    const burst = soundFor('lucky-meter-firework-burst.wav');
     const finale = soundFor('lucky-meter-finale-boom.wav');
 
     act(() => stageControl.onCue('firework-burst'));
@@ -152,23 +166,23 @@ describe('Lucky Meter event cue playback', () => {
 
     act(() => stageControl.onCue('finale-boom'));
     // The finale adds the recorded boom and a second, slower body layer at the
-    // measured safe gains (0.95 + 0.34, below clipping with the crackle).
+    // measured safe gains (0.82 + 0.26, below clipping with the crackle).
     expect(finale.play).toHaveBeenCalledTimes(1);
-    expect(finale.volume).toHaveBeenCalledWith(0.95, 1);
+    expect(finale.volume).toHaveBeenCalledWith(0.82, 1);
     expect(burst.play).toHaveBeenCalledTimes(2);
     expect(burst.rate).toHaveBeenLastCalledWith(0.72, 1);
-    expect(burst.volume).toHaveBeenLastCalledWith(0.34, 1);
+    expect(burst.volume).toHaveBeenLastCalledWith(0.26, 1);
 
     // The slow firework body is transient, not part of the sustained stop list.
     act(() => stageControl.onComplete());
     expect(burst.fade).not.toHaveBeenCalled();
     expect(burst.stop).not.toHaveBeenCalled();
-    expect(finale.fade).toHaveBeenCalledWith(0.95, 0, 320, 1);
+    expect(finale.fade).toHaveBeenCalledWith(0.82, 0, 320, 1);
   });
 
   it('skips a cue layer that is still loading or failed instead of playing stale audio', async () => {
     await startEvent();
-    const burst = soundFor('freesound_community-fireworks-1-94483.mp3');
+    const burst = soundFor('lucky-meter-firework-burst.wav');
 
     loadState.current = 'loading';
     act(() => stageControl.onCue('firework-burst'));
@@ -188,13 +202,13 @@ describe('Lucky Meter event cue playback', () => {
 
   it('fades the willow crackle on the engine marker and stops it with the last spark', async () => {
     await startEvent();
-    const willow = soundFor('mixkit-firework-crackle.mp3');
+    const willow = soundFor('lucky-meter-willow-crackle.wav');
     const boom = soundFor('lucky-meter-finale-boom.wav');
 
     act(() => stageControl.onCue('finale-boom'));
     act(() => stageControl.onCue('firework-willow'));
     expect(willow.play).toHaveBeenCalledTimes(1);
-    expect(willow.volume).toHaveBeenCalledWith(0.72, 1);
+    expect(willow.volume).toHaveBeenCalledWith(0.48, 1);
     expect(boom.play).toHaveBeenCalledTimes(1);
 
     // No wall-clock timer stops the crackle while sparks are still visible.
@@ -207,7 +221,12 @@ describe('Lucky Meter event cue playback', () => {
     // The engine fades from the live volume, then stops at the spark's end.
     willow.volume.mockReturnValue(0.31);
     act(() => stageControl.onCue(FIREWORK_CRACKLE_FADE_CUE));
-    expect(willow.fade).toHaveBeenCalledWith(0.31, 0, WILLOW_CRACKLE_FADE_MS, 1);
+    expect(willow.fade).toHaveBeenCalledWith(
+      0.31,
+      0,
+      WILLOW_CRACKLE_FADE_MS,
+      1,
+    );
     expect(willow.stop).not.toHaveBeenCalled();
 
     act(() => stageControl.onCue(FIREWORK_CRACKLE_STOP_CUE));
@@ -221,7 +240,7 @@ describe('Lucky Meter event cue playback', () => {
 
   it('stops sustained event audio when the tab becomes hidden', async () => {
     await startEvent();
-    const willow = soundFor('mixkit-firework-crackle.mp3');
+    const willow = soundFor('lucky-meter-willow-crackle.wav');
     const boom = soundFor('lucky-meter-finale-boom.wav');
     act(() => stageControl.onCue('finale-boom'));
     act(() => stageControl.onCue('firework-willow'));
@@ -233,8 +252,8 @@ describe('Lucky Meter event cue playback', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
 
-    expect(boom.fade).toHaveBeenCalledWith(0.95, 0, 120, 1);
-    expect(willow.fade).toHaveBeenCalledWith(0.72, 0, 120, 1);
+    expect(boom.fade).toHaveBeenCalledWith(0.82, 0, 120, 1);
+    expect(willow.fade).toHaveBeenCalledWith(0.48, 0, 120, 1);
     await act(async () => {
       vi.advanceTimersByTime(200);
     });
@@ -245,7 +264,7 @@ describe('Lucky Meter event cue playback', () => {
 
   it('cleans up the crackle when the day rolls over and the event changes', async () => {
     const view = await startEvent();
-    const willow = soundFor('mixkit-firework-crackle.mp3');
+    const willow = soundFor('lucky-meter-willow-crackle.wav');
     act(() => stageControl.onCue('firework-willow'));
     expect(willow.play).toHaveBeenCalledTimes(1);
 
@@ -258,7 +277,7 @@ describe('Lucky Meter event cue playback', () => {
       view.rerender(<DailyResonance />);
     });
 
-    expect(willow.fade).toHaveBeenCalledWith(0.72, 0, 320, 1);
+    expect(willow.fade).toHaveBeenCalledWith(0.48, 0, 320, 1);
     await act(async () => {
       vi.advanceTimersByTime(400);
     });
@@ -272,7 +291,9 @@ describe('Lucky Meter event cue playback', () => {
       removeEventListener: vi.fn(),
     }));
     render(<DailyResonance />);
-    fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
     await act(async () => {
       await Promise.resolve();
     });
@@ -288,38 +309,62 @@ describe('Lucky Meter event cue playback', () => {
     delete window.matchMedia;
   });
 
-  it('never plays thunder on top of the strike and throttles the rumble', async () => {
+  it('plays the immediate arc strike and lets every delayed thunder land with a bounded fade', async () => {
     await startEvent();
-    const strike = soundFor('mixkit-cinematic-impact.mp3');
+    const strike = soundFor('electrical_arc.mp3');
     const thunder = soundFor('lucky-meter-thunder-rumble.wav');
 
     act(() => stageControl.onCue('lightning'));
     expect(strike.play).toHaveBeenCalledTimes(1);
+    expect(strike.volume).toHaveBeenCalledWith(0.78, 1);
+    expect(strike.rate).toHaveBeenCalledWith(1, 1);
     expect(thunder.play).not.toHaveBeenCalled();
 
-    // The engine queues thunder for a later frame; the first one is allowed.
+    // The engine queues thunder for a later frame; the first one fades in.
     act(() => stageControl.onCue('thunder-far'));
     expect(thunder.play).toHaveBeenCalledTimes(1);
-    expect(thunder.volume).toHaveBeenCalledWith(0.2, 1);
+    expect(thunder.rate).toHaveBeenCalledWith(0.9, 1);
+    expect(thunder.volume).toHaveBeenCalledWith(0, 1);
+    expect(thunder.fade).toHaveBeenCalledWith(0, 0.18, 120, 1);
 
-    // An immediate second rumble is dropped instead of stacking.
+    // An immediate duplicate on the same frame is dropped instead of stacking.
     act(() => stageControl.onCue('thunder-near'));
     expect(thunder.play).toHaveBeenCalledTimes(1);
 
-    // ...and a later one is allowed again once the spacing has passed.
+    // A strike a moment later keeps its own rumble: there is no two-rumble cap.
     await act(async () => {
-      vi.advanceTimersByTime(2400);
+      vi.advanceTimersByTime(200);
     });
     act(() => stageControl.onCue('thunder-near'));
     expect(thunder.play).toHaveBeenCalledTimes(2);
+    expect(thunder.rate).toHaveBeenLastCalledWith(1.06, 1);
+    expect(thunder.fade).toHaveBeenCalledWith(0, 0.26, 80, 1);
 
-    // The finale owns a reserved third slot, but must still respect spacing.
     await act(async () => {
-      vi.advanceTimersByTime(2400);
+      vi.advanceTimersByTime(200);
+    });
+    act(() => stageControl.onCue('thunder-far'));
+    expect(thunder.play).toHaveBeenCalledTimes(3);
+
+    // The finale owns one reserved rumble and fades out inside the 12 s stage.
+    await act(async () => {
+      vi.advanceTimersByTime(200);
     });
     act(() => stageControl.onCue('thunder-finale'));
-    expect(thunder.play).toHaveBeenCalledTimes(3);
-    expect(thunder.volume).toHaveBeenLastCalledWith(0.34, 1);
+    expect(thunder.play).toHaveBeenCalledTimes(4);
+    expect(thunder.rate).toHaveBeenLastCalledWith(0.84, 1);
+    expect(thunder.fade).toHaveBeenCalledWith(0, 0.32, 60, 1);
+    act(() => stageControl.onCue('thunder-finale'));
+    expect(thunder.play).toHaveBeenCalledTimes(4);
+
+    await act(async () => {
+      vi.advanceTimersByTime(1300);
+    });
+    expect(thunder.fade).toHaveBeenCalledWith(0.32, 0, 700, 1);
+    await act(async () => {
+      vi.advanceTimersByTime(800);
+    });
+    expect(thunder.stop).toHaveBeenCalledWith(1);
   });
 
   it('ignores cues that are not part of the event vocabulary', async () => {
@@ -337,14 +382,13 @@ describe('Lucky Meter event cue playback', () => {
     expect(thunder.play).toHaveBeenCalledTimes(1);
 
     act(() => stageControl.onComplete());
-    expect(thunder.fade).toHaveBeenCalledWith(0.3, 0, 320, 1);
+    expect(thunder.fade).toHaveBeenCalledWith(0.26, 0, 320, 1);
     await act(async () => {
       vi.advanceTimersByTime(400);
     });
     expect(thunder.stop).toHaveBeenCalledWith(1);
     expect(stageControl.onCue).toBeTruthy();
   });
-
 
   it('cancels a queued arrival rustle when the arrival ends', async () => {
     await startEvent();
@@ -369,7 +413,7 @@ describe('Lucky Meter event cue playback', () => {
 
   it('releases every sound on unmount while the crackle is still playing', async () => {
     await startEvent();
-    const willow = soundFor('mixkit-firework-crackle.mp3');
+    const willow = soundFor('lucky-meter-willow-crackle.wav');
     act(() => stageControl.onCue('firework-willow'));
     expect(willow.play).toHaveBeenCalledTimes(1);
     expect(howls.length).toBeGreaterThan(0);

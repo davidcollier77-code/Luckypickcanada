@@ -14,8 +14,8 @@
  *     layers a deep boom with a slower, lower body layer so it is audibly
  *     bigger and fuller than any of the pops that came before it. The gains
  *     were measured offline against the real recordings: the layered finale
- *     peaks at 0.9528 (below clipping) and carries about 1.9 times the opening
- *     red pop's 2.3 s RMS energy.
+ *     with trimmed crackle peaks at 0.9245 (below clipping) and carries about
+ *     2.05 times the opening red pop's 2.3 s RMS energy (0.1160 vs 0.0565).
  *   - The willow crackle is a sustained layer. Its fade and stop are not in
  *     this playable map: the engine emits lifecycle markers timed to the last
  *     visible finale spark, and DailyResonance fades/stops the live
@@ -33,7 +33,11 @@ import {
   WILLOW_CRACKLE_FADE_MS,
 } from './firework-finale.js';
 
-export { FIREWORK_CRACKLE_FADE_CUE, FIREWORK_CRACKLE_STOP_CUE, WILLOW_CRACKLE_FADE_MS };
+export {
+  FIREWORK_CRACKLE_FADE_CUE,
+  FIREWORK_CRACKLE_STOP_CUE,
+  WILLOW_CRACKLE_FADE_MS,
+};
 
 /** Sound keys must exist in `DailyResonance`'s Howler set. */
 export const EVENT_CUE_LAYERS = Object.freeze({
@@ -99,45 +103,100 @@ export const EVENT_CUE_LAYERS = Object.freeze({
   // The number lands after the drain has finished: a short, bright lift of the
   // same metal recording, sitting clearly above the pour but below the finale.
   'number-reveal': [{ sound: 'segmentOpen', rate: 1.46, volume: 0.3 }],
-  'message-write': [{ sound: 'segmentOpen', rate: 1.3, volume: 0.2, jitter: 0.03 }],
-  'spark-write': [{ sound: 'segmentOpen', rate: 0.9, volume: 0.26, jitter: 0.03 }],
+  'message-write': [
+    { sound: 'segmentOpen', rate: 1.3, volume: 0.2, jitter: 0.03 },
+  ],
+  'spark-write': [
+    { sound: 'segmentOpen', rate: 0.9, volume: 0.26, jitter: 0.03 },
+  ],
   'dock-arrive': [{ sound: 'dockChime', rate: 1, volume: 0.24 }],
 
-  // Meteors: the whoosh belongs to the moment the head enters the frame, and a
-  // short thud belongs to the burnout at the end of its pass.
-  'meteor-enter': [{ sound: 'impactMeteor', rate: 1.22, volume: 0.5, jitter: 0.03 }],
-  'meteor-impact': [{ sound: 'impactLightning', rate: 1.55, volume: 0.24 }],
-  'meteor-finale': [{ sound: 'impactMeteor', rate: 0.68, volume: 0.95 }],
-  'meteor-finale-impact': [{ sound: 'impactLightning', rate: 0.88, volume: 0.4 }],
+  // Meteors: the whoosh belongs to the moment the head enters the frame, with
+  // a quiet high-frequency sizzle over the pass. The burnout is a short burn
+  // thud plus a fading rush, never the lightning strike or a thunder rumble.
+  'meteor-enter': [
+    { sound: 'impactMeteor', rate: 1.22, volume: 0.5, jitter: 0.03 },
+    { sound: 'meteorSizzle', rate: 1.35, volume: 0.16, jitter: 0.04 },
+  ],
+  'meteor-impact': [
+    { sound: 'meteorBurn', rate: 1.7, volume: 0.5 },
+    { sound: 'impactMeteor', rate: 1.6, volume: 0.16 },
+  ],
+  'meteor-finale': [
+    { sound: 'impactMeteor', rate: 0.78, volume: 0.92 },
+    { sound: 'meteorSizzle', rate: 1.05, volume: 0.24 },
+  ],
+  'meteor-finale-impact': [
+    { sound: 'meteorBurn', rate: 0.95, volume: 0.68 },
+    { sound: 'impactMeteor', rate: 0.9, volume: 0.3 },
+  ],
 
-  // Lightning: the strike cracks immediately; thunder is queued by the engine.
-  lightning: [{ sound: 'impactLightning', rate: 1, volume: 0.55 }],
-  'lightning-finale': [{ sound: 'impactLightning', rate: 0.8, volume: 1 }],
-  'thunder-near': [{ sound: 'thunderRumble', rate: 1.06, volume: 0.3 }],
-  'thunder-far': [{ sound: 'thunderRumble', rate: 0.9, volume: 0.2 }],
-  'thunder-finale': [{ sound: 'thunderRumble', rate: 0.84, volume: 0.34 }],
+  // Lightning: the strike cracks immediately; thunder is queued by the engine
+  // at a distance-dependent delay. Each rumble fades in and is bounded by its
+  // own fade-out so overlapping strikes stay distinct and never clip.
+  lightning: [{ sound: 'impactLightning', rate: 1, volume: 0.78 }],
+  'lightning-finale': [{ sound: 'impactLightning', rate: 0.86, volume: 0.96 }],
+  'thunder-near': [
+    {
+      sound: 'thunderRumble',
+      rate: 1.06,
+      volume: 0.26,
+      fadeInMs: 80,
+      fadeOutAtMs: 1900,
+      fadeOutMs: 900,
+    },
+  ],
+  'thunder-far': [
+    {
+      sound: 'thunderRumble',
+      rate: 0.9,
+      volume: 0.18,
+      fadeInMs: 120,
+      fadeOutAtMs: 1700,
+      fadeOutMs: 900,
+    },
+  ],
+  'thunder-finale': [
+    {
+      sound: 'thunderRumble',
+      rate: 0.84,
+      volume: 0.32,
+      fadeInMs: 60,
+      fadeOutAtMs: 1200,
+      fadeOutMs: 700,
+    },
+  ],
 
-  // Fireworks: whistle on launch, a crisp pop on the burst.
-  'firework-launch': [{ sound: 'fireworkLaunch', rate: 1, volume: 0.4, jitter: 0.04 }],
-  'firework-burst': [{ sound: 'fireworkBurst', rate: 1.08, volume: 0.55, jitter: 0.04 }],
+  // Fireworks: whistle on launch, a crisp pop on the burst. The burst and
+  // silver recordings are trimmed derivatives, so each pop starts immediately
+  // and ends with its visible shell instead of ringing under later bursts.
+  'firework-launch': [
+    { sound: 'fireworkLaunch', rate: 1, volume: 0.4, jitter: 0.04 },
+  ],
+  'firework-burst': [
+    { sound: 'fireworkBurst', rate: 1.08, volume: 0.55, jitter: 0.04 },
+  ],
   'firework-burst-silver': [
-    { sound: 'fireworkBurstAlt', rate: 1.14, volume: 0.44, jitter: 0.04 },
+    { sound: 'fireworkBurstAlt', rate: 1.22, volume: 0.58, jitter: 0.04 },
   ],
   // The finale's launch whistle is deeper and louder than an opening rocket.
+  // It plays as the visible finale rocket leaves the bottom of the frame.
   'firework-finale': [{ sound: 'fireworkLaunch', rate: 0.76, volume: 0.72 }],
   // The crackle starts with the golden cascade. Its gain is measured with the
   // boom layers so the combined finale peak stays below 1.0; the engine's
   // spark-timed lifecycle markers fade and stop this instance.
-  'firework-willow': [{ sound: 'willowCrackle', rate: 1, volume: 0.72 }],
+  'firework-willow': [{ sound: 'willowCrackle', rate: 1, volume: 0.48 }],
 
   // Finale: two layers. The recorded boom carries the weight; the second layer
   // is the same burst recording slowed down, which adds body below the pop
-  // without raising the peak into clipping. Measured together with the willow
-  // crackle at 0.72 this mix peaks at 0.9528 and keeps a 2.3 s RMS of 0.1489,
-  // clearly heavier than an opening red pop (peak 0.3684, RMS 0.0789).
+  // without raising the peak into clipping. Measured together with the trimmed
+  // willow crackle at 0.48 this mix peaks at 0.9245 and keeps a 2.3 s RMS of
+  // 0.1160, clearly heavier than an opening red pop (peak 0.3476, 2.3 s RMS
+  // 0.0565). The crackle gain is lower than the old 0.72 because its leading
+  // silence is now trimmed, so its loud crackle starts with the visible cascade.
   'finale-boom': [
-    { sound: 'finaleBoom', rate: 1, volume: 0.95 },
-    { sound: 'fireworkBurst', rate: 0.72, volume: 0.34 },
+    { sound: 'finaleBoom', rate: 1, volume: 0.82 },
+    { sound: 'fireworkBurst', rate: 0.72, volume: 0.26 },
   ],
 });
 
@@ -184,9 +243,12 @@ export const THUNDER_DELAY_MS = Object.freeze({
 export function getThunderDelayMs(depth, isFinale = false) {
   if (isFinale) return THUNDER_DELAY_MS.finale;
   const value = Number(depth);
-  const normalised = Number.isFinite(value) ? Math.max(0, Math.min(1, (value - 0.4) / 1.15)) : 0.5;
+  const normalised = Number.isFinite(value)
+    ? Math.max(0, Math.min(1, (value - 0.4) / 1.15))
+    : 0.5;
   return Math.round(
-    THUNDER_DELAY_MS.far + (THUNDER_DELAY_MS.near - THUNDER_DELAY_MS.far) * normalised,
+    THUNDER_DELAY_MS.far +
+      (THUNDER_DELAY_MS.near - THUNDER_DELAY_MS.far) * normalised,
   );
 }
 
@@ -209,7 +271,9 @@ export function getCueLayers(cue, random = Math.random) {
   return layers.map((layer) => {
     const jitter = layer.jitter ?? 0;
     const value = typeof random === 'function' ? random() : 0.5;
-    const signed = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) - 0.5 : 0;
+    const signed = Number.isFinite(value)
+      ? Math.max(0, Math.min(1, value)) - 0.5
+      : 0;
     return {
       sound: layer.sound,
       rate: layer.rate * (1 + signed * 2 * jitter),
@@ -218,15 +282,22 @@ export function getCueLayers(cue, random = Math.random) {
       // so their resolved shape and exact-equality tests stay unchanged.
       ...(Number.isFinite(layer.delayMs) ? { delayMs: layer.delayMs } : {}),
       ...(Number.isFinite(layer.fadeInMs) ? { fadeInMs: layer.fadeInMs } : {}),
-      ...(Number.isFinite(layer.fadeOutAtMs) ? { fadeOutAtMs: layer.fadeOutAtMs } : {}),
-      ...(Number.isFinite(layer.fadeOutMs) ? { fadeOutMs: layer.fadeOutMs } : {}),
+      ...(Number.isFinite(layer.fadeOutAtMs)
+        ? { fadeOutAtMs: layer.fadeOutAtMs }
+        : {}),
+      ...(Number.isFinite(layer.fadeOutMs)
+        ? { fadeOutMs: layer.fadeOutMs }
+        : {}),
     };
   });
 }
 
 /** True when the engine may emit this cue. */
 export function isEventCue(cue) {
-  return typeof cue === 'string' && Object.prototype.hasOwnProperty.call(EVENT_CUE_LAYERS, cue);
+  return (
+    typeof cue === 'string' &&
+    Object.prototype.hasOwnProperty.call(EVENT_CUE_LAYERS, cue)
+  );
 }
 
 /**
@@ -234,5 +305,8 @@ export function isEventCue(cue) {
  * an opening pop and to keep every cue inside a safe mix budget.
  */
 export function getCueLoudness(cue) {
-  return getCueLayers(cue, () => 0.5).reduce((total, layer) => total + layer.volume, 0);
+  return getCueLayers(cue, () => 0.5).reduce(
+    (total, layer) => total + layer.volume,
+    0,
+  );
 }

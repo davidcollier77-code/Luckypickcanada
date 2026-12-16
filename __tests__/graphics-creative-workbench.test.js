@@ -16,7 +16,11 @@ const probe = vi.hoisted(() => ({
 }));
 
 vi.mock('../app/lib/graphics-capabilities.js', () => ({
-  RENDER_QUALITY: { HIGH: 'high', BALANCED: 'balanced', CONSTRAINED: 'constrained' },
+  RENDER_QUALITY: {
+    HIGH: 'high',
+    BALANCED: 'balanced',
+    CONSTRAINED: 'constrained',
+  },
   supportsWebGL: () => probe.webgl,
   supportsCanvas2D: () => probe.canvas2d,
   prefersReducedMotion: () => probe.reduced,
@@ -57,11 +61,17 @@ describe('workbench catalogue', () => {
       expect(scene.label.length).toBeGreaterThan(0);
       expect(scene.description.length).toBeGreaterThan(0);
       expect(scene.duration).toBeGreaterThan(0);
-      expect(['three', 'canvas2d', 'dom']).toContain(scene.requirements.renderer);
+      expect(['three', 'canvas2d', 'dom']).toContain(
+        scene.requirements.renderer,
+      );
       expect(scene.requirements.reactiveAudio).toBe(true);
     }
 
-    expect(WORKBENCH_TIERS.map((tier) => tier.id)).toEqual(['high', 'balanced', 'constrained']);
+    expect(WORKBENCH_TIERS.map((tier) => tier.id)).toEqual([
+      'high',
+      'balanced',
+      'constrained',
+    ]);
   });
 
   it('describes the wheel replica and its evaluation controls', () => {
@@ -73,7 +83,9 @@ describe('workbench catalogue', () => {
     expect(scene.stages).toEqual(['mobile', 'tablet', 'desktop']);
     expect(scene.requirements.renderer).toBe('three');
     // The production scene never reaches the sandbox.
-    expect(getWorkbenchScene('lucky-meter-wheel').id).not.toBe('lucky-meter-instrument');
+    expect(getWorkbenchScene('lucky-meter-wheel').id).not.toBe(
+      'lucky-meter-instrument',
+    );
   });
 
   it('mounts the production finale itself instead of a second scene', () => {
@@ -99,7 +111,10 @@ describe('workbench catalogue', () => {
     expect(scene.requirements.dimension).toBe('3d');
     expect(scene.requirements.reactiveAudio).toBe(true);
     expect(scene.stages).toEqual(['mobile', 'tablet', 'desktop']);
-    expect(resolveWorkbenchStage(scene, 'mobile')).toMatchObject({ width: 390, height: 844 });
+    expect(resolveWorkbenchStage(scene, 'mobile')).toMatchObject({
+      width: 390,
+      height: 844,
+    });
     // The Spec 218 prototype is a separate descriptor and stays untouched.
     const prototype = getWorkbenchScene('lucky-meter-instrument');
     expect(prototype.preview).toBeUndefined();
@@ -111,17 +126,30 @@ describe('responsive stage presets', () => {
   it('exposes the three representative stages only on the Lucky Meter prototype', () => {
     const scene = getWorkbenchScene('lucky-meter-instrument');
     expect(scene.stages).toEqual(['mobile', 'tablet', 'desktop']);
-    expect(resolveWorkbenchStage(scene, 'mobile')).toMatchObject({ width: 390, height: 844 });
-    expect(resolveWorkbenchStage(scene, 'tablet')).toMatchObject({ width: 820, height: 1180 });
-    expect(resolveWorkbenchStage(scene, 'desktop')).toMatchObject({ width: 1440, height: 900 });
+    expect(resolveWorkbenchStage(scene, 'mobile')).toMatchObject({
+      width: 390,
+      height: 844,
+    });
+    expect(resolveWorkbenchStage(scene, 'tablet')).toMatchObject({
+      width: 820,
+      height: 1180,
+    });
+    expect(resolveWorkbenchStage(scene, 'desktop')).toMatchObject({
+      width: 1440,
+      height: 900,
+    });
     expect(WORKBENCH_STAGES.desktop.label).toBe('Desktop');
   });
 
   it('falls back to the scene default for an unknown stage and leaves other scenes alone', () => {
     const scene = getWorkbenchScene('lucky-meter-instrument');
-    expect(resolveWorkbenchStage(scene, 'ultrawide')).toMatchObject({ id: 'mobile' });
+    expect(resolveWorkbenchStage(scene, 'ultrawide')).toMatchObject({
+      id: 'mobile',
+    });
     expect(resolveWorkbenchStage(scene, null)).toMatchObject({ id: 'mobile' });
-    expect(resolveWorkbenchStage(getWorkbenchScene('golden-motes'), 'mobile')).toBeNull();
+    expect(
+      resolveWorkbenchStage(getWorkbenchScene('golden-motes'), 'mobile'),
+    ).toBeNull();
     expect(resolveWorkbenchStage(null, 'mobile')).toBeNull();
   });
 });
@@ -134,7 +162,11 @@ describe('deterministic state', () => {
   });
 
   it('clamps time to the scene duration and rounds the seed', () => {
-    const next = normalizeWorkbenchState({ sceneId: 'reactive-aurora', time: 999, seed: 12.6 });
+    const next = normalizeWorkbenchState({
+      sceneId: 'reactive-aurora',
+      time: 999,
+      seed: 12.6,
+    });
     expect(next.time).toBe(getWorkbenchScene('reactive-aurora').duration);
     expect(next.seed).toBe(13);
 
@@ -144,7 +176,10 @@ describe('deterministic state', () => {
   });
 
   it('keeps the base value when a patch omits or mistypes a field', () => {
-    const next = normalizeWorkbenchState({ playing: 'yes', reducedMotion: 1 }, DEFAULT_WORKBENCH_STATE);
+    const next = normalizeWorkbenchState(
+      { playing: 'yes', reducedMotion: 1 },
+      DEFAULT_WORKBENCH_STATE,
+    );
     expect(next.playing).toBe(DEFAULT_WORKBENCH_STATE.playing);
     expect(next.reducedMotion).toBe(DEFAULT_WORKBENCH_STATE.reducedMotion);
   });
@@ -159,18 +194,30 @@ describe('deterministic state', () => {
       { study: 'deep', palette: 'autumn', landing: 7 },
       wheel,
     );
-    expect(chosen).toMatchObject({ study: 'deep', palette: 'autumn', landing: 7 });
+    expect(chosen).toMatchObject({
+      study: 'deep',
+      palette: 'autumn',
+      landing: 7,
+    });
 
     // An unknown study, season or chamber falls back instead of throwing.
     const fallback = normalizeWorkbenchState(
       { study: 'chrome', palette: 'monsoon', landing: 90 },
       chosen,
     );
-    expect(fallback).toMatchObject({ study: 'deep', palette: 'autumn', landing: 7 });
+    expect(fallback).toMatchObject({
+      study: 'deep',
+      palette: 'autumn',
+      landing: 7,
+    });
     expect(normalizeWorkbenchState({ landing: -1 }, chosen).landing).toBe(7);
 
     // Every other scene normalises the replica's controls away.
-    const motes = normalizeWorkbenchState({ sceneId: 'golden-motes', study: 'deep', palette: 'autumn' });
+    const motes = normalizeWorkbenchState({
+      sceneId: 'golden-motes',
+      study: 'deep',
+      palette: 'autumn',
+    });
     expect(motes.study).toBeNull();
     expect(motes.palette).toBeNull();
     expect(motes.landing).toBeNull();
@@ -188,14 +235,21 @@ describe('resolved plan', () => {
 
   it('falls back to Canvas 2D and then DOM without WebGL', () => {
     probe.webgl = false;
-    expect(resolveWorkbenchPlan('reactive-crystal', { tier: 'balanced' }).renderer).toBe('canvas2d');
+    expect(
+      resolveWorkbenchPlan('reactive-crystal', { tier: 'balanced' }).renderer,
+    ).toBe('canvas2d');
     probe.canvas2d = false;
-    expect(resolveWorkbenchPlan('reactive-crystal', { tier: 'balanced' }).renderer).toBe('dom');
+    expect(
+      resolveWorkbenchPlan('reactive-crystal', { tier: 'balanced' }).renderer,
+    ).toBe('dom');
   });
 
   it('honours the reduced-motion override deterministically', () => {
     probe.reduced = false;
-    const plan = resolveWorkbenchPlan('golden-motes', { tier: 'balanced', reducedMotion: true });
+    const plan = resolveWorkbenchPlan('golden-motes', {
+      tier: 'balanced',
+      reducedMotion: true,
+    });
     // The renderer is not downgraded; only motion and sound reactivity stop.
     expect(plan.renderer).toBe('three');
     expect(plan.motion).toBe('none');
@@ -209,7 +263,9 @@ describe('resolved plan', () => {
         return {};
       }
     };
-    const plan = resolveWorkbenchPlan('reactive-aurora', { tier: 'constrained' });
+    const plan = resolveWorkbenchPlan('reactive-aurora', {
+      tier: 'constrained',
+    });
     expect(plan.renderer).toBe('canvas2d');
     expect(plan.audioReactive).toBe(true);
   });
@@ -221,20 +277,40 @@ describe('resolved plan', () => {
 
 describe('capture naming', () => {
   it('is stable for the same frame and distinct for different frames', () => {
-    const first = workbenchCaptureName('golden-motes', { tier: 'high', time: 2.5, seed: 11 });
+    const first = workbenchCaptureName('golden-motes', {
+      tier: 'high',
+      time: 2.5,
+      seed: 11,
+    });
     expect(first).toBe('creative-workbench-golden-motes-high-t2.50-seed11.png');
-    expect(workbenchCaptureName('golden-motes', { tier: 'high', time: 2.5, seed: 11 })).toBe(first);
-    expect(workbenchCaptureName('golden-motes', { tier: 'high', time: 3, seed: 11 })).not.toBe(first);
+    expect(
+      workbenchCaptureName('golden-motes', {
+        tier: 'high',
+        time: 2.5,
+        seed: 11,
+      }),
+    ).toBe(first);
+    expect(
+      workbenchCaptureName('golden-motes', { tier: 'high', time: 3, seed: 11 }),
+    ).not.toBe(first);
   });
 
   it('never puts an unknown or unsafe scene id in a path', () => {
-    expect(workbenchCaptureName('../../etc/passwd', {})).toContain('unknown-scene');
+    expect(workbenchCaptureName('../../etc/passwd', {})).toContain(
+      'unknown-scene',
+    );
     expect(workbenchCaptureName('../../etc/passwd', {})).not.toContain('..');
   });
 
   it('replaces an unknown tier instead of embedding it in the filename', () => {
-    const name = workbenchCaptureName('golden-motes', { tier: '../evil', time: 1, seed: 2 });
-    expect(name).toBe('creative-workbench-golden-motes-balanced-t1.00-seed2.png');
+    const name = workbenchCaptureName('golden-motes', {
+      tier: '../evil',
+      time: 1,
+      seed: 2,
+    });
+    expect(name).toBe(
+      'creative-workbench-golden-motes-balanced-t1.00-seed2.png',
+    );
     expect(name).not.toContain('..');
   });
 });
@@ -247,8 +323,12 @@ describe('route gate', () => {
   });
 
   it('allows a deliberate review environment to opt in', () => {
-    expect(isWorkbenchEnabled({ NODE_ENV: 'production', CREATIVE_WORKBENCH: '1' })).toBe(true);
-    expect(isWorkbenchEnabled({ NODE_ENV: 'production', CREATIVE_WORKBENCH: '0' })).toBe(false);
+    expect(
+      isWorkbenchEnabled({ NODE_ENV: 'production', CREATIVE_WORKBENCH: '1' }),
+    ).toBe(true);
+    expect(
+      isWorkbenchEnabled({ NODE_ENV: 'production', CREATIVE_WORKBENCH: '0' }),
+    ).toBe(false);
   });
 });
 
@@ -260,7 +340,7 @@ describe('cue allowlist', () => {
     for (const key of LUCKY_METER_SOUND_KEYS) {
       expect(isWorkbenchCue(key)).toBe(true);
     }
-    expect(LUCKY_METER_SOUND_KEYS).toHaveLength(14);
+    expect(LUCKY_METER_SOUND_KEYS).toHaveLength(16);
     expect(isWorkbenchCue('colourPour')).toBe(true);
     expect(isWorkbenchCue('segmentOpen')).toBe(true);
   });
@@ -279,7 +359,9 @@ describe('cue allowlist', () => {
 describe('scene builders', () => {
   it('declines a surface it does not own instead of taking over its frames', async () => {
     const scene = WORKBENCH_SCENES[0];
-    await expect(buildWorkbenchScene({ scene, surface: null })).resolves.toBeNull();
+    await expect(
+      buildWorkbenchScene({ scene, surface: null }),
+    ).resolves.toBeNull();
     await expect(
       buildWorkbenchScene({ scene, surface: { kind: 'webgl' } }),
     ).resolves.toBeNull();
@@ -287,7 +369,8 @@ describe('scene builders', () => {
 });
 
 describe('workbench finale preview', () => {
-  const readSource = (path) => readFileSync(resolve(process.cwd(), path), 'utf8');
+  const readSource = (path) =>
+    readFileSync(resolve(process.cwd(), path), 'utf8');
   const workbench = readSource('components/graphics/CreativeWorkbench.jsx');
 
   it('promotes the mounted finale to written so it can close itself', () => {
@@ -297,12 +380,16 @@ describe('workbench finale preview', () => {
     expect(workbench).toContain('state={previewState}');
     expect(workbench).toContain("setPreviewState('written')");
     expect(workbench).toContain("setPreviewState('writing')");
-    expect(workbench).not.toContain('handlePreviewComplete = useCallback(() => {}, [])');
+    expect(workbench).not.toContain(
+      'handlePreviewComplete = useCallback(() => {}, [])',
+    );
   });
 
   it('tunes with the scene module\u2019s own bands instead of a second copy', () => {
     expect(workbench).toContain('SKY_AUDIO_TUNING_BANDS as SKY_TUNING_BANDS');
-    expect(workbench).toContain('SKY_AUDIO_TUNING_DEFAULT as DEFAULT_SKY_TUNING');
+    expect(workbench).toContain(
+      'SKY_AUDIO_TUNING_DEFAULT as DEFAULT_SKY_TUNING',
+    );
     expect(workbench).toContain('normalizeTuning as normalizeSkyTuning');
     expect(workbench).not.toContain('function normalizeSkyTuning');
     expect(workbench).not.toContain("const SKY_TUNING_BANDS = ['level'");
@@ -312,7 +399,9 @@ describe('workbench finale preview', () => {
     // The sandbox shows the real component, not a canvas copy of it, so the
     // selected tier and the four existing sliders reach the scene a visitor
     // receives.
-    expect(workbench).toContain("isStagePreview = scene.preview === 'lucky-meter-stage'");
+    expect(workbench).toContain(
+      "isStagePreview = scene.preview === 'lucky-meter-stage'",
+    );
     expect(workbench).toContain('<LuckyMeterStage');
     expect(workbench).toContain('quality={{ tier: stageTier.id');
     expect(workbench).toContain('audioTuning={audioTuning}');
@@ -322,10 +411,16 @@ describe('workbench finale preview', () => {
     expect(workbench).toContain("sound.once?.('end', finish, playId)");
     // The preview resolves its season from a real date, so the label is not
     // silently omitted when the scene mounts.
-    expect(workbench).toContain("seasonName: getSeasonForDate(new Date())?.name ?? ''");
+    expect(workbench).toContain(
+      "seasonName: getSeasonForDate(new Date())?.name ?? ''",
+    );
     // A Howl reports a duration of 0 until its file loads; that must keep the
     // 12 s cap, not collapse the guard to 2 s and sleep while the cue plays.
-    expect(workbench).toContain('const knownSeconds = Number.isFinite(seconds) && seconds > 0;');
-    expect(workbench).toContain('(knownSeconds ? Math.min(12, seconds + 0.5) : 12) * 1000');
+    expect(workbench).toContain(
+      'const knownSeconds = Number.isFinite(seconds) && seconds > 0;',
+    );
+    expect(workbench).toContain(
+      '(knownSeconds ? Math.min(12, seconds + 0.5) : 12) * 1000',
+    );
   });
 });

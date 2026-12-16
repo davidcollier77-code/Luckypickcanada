@@ -40,7 +40,14 @@ vi.mock('howler', () => ({
   }),
 }));
 
-const CORE = ['buildup', 'segmentOpen', 'colourPour', 'dockChime', 'arrivalWind', 'arrivalRustle'];
+const CORE = [
+  'buildup',
+  'segmentOpen',
+  'colourPour',
+  'dockChime',
+  'arrivalWind',
+  'arrivalRustle',
+];
 
 async function loadAudio() {
   vi.resetModules();
@@ -50,7 +57,12 @@ async function loadAudio() {
 
 describe('Lucky Meter entry audio scope', () => {
   beforeEach(() => {
-    plan.current = { tier: 'high', prefetch: 'full', audioPreload: 'speculative', saveData: false };
+    plan.current = {
+      tier: 'high',
+      prefetch: 'full',
+      audioPreload: 'speculative',
+      saveData: false,
+    };
   });
 
   afterEach(() => {
@@ -60,10 +72,17 @@ describe('Lucky Meter entry audio scope', () => {
 
   it('prepares the complete set on a capable connection', async () => {
     const audio = await loadAudio();
-    expect(audio.getLuckyMeterEntrySoundKeys()).toEqual(audio.LUCKY_METER_SOUND_KEYS);
-    expect(audio.getLuckyMeterEntrySoundKeys()).toHaveLength(14);
     expect(audio.getLuckyMeterEntrySoundKeys()).toEqual(
-      expect.arrayContaining(['impactMeteor', 'impactLightning', 'fireworkBurst', 'thunderRumble']),
+      audio.LUCKY_METER_SOUND_KEYS,
+    );
+    expect(audio.getLuckyMeterEntrySoundKeys()).toHaveLength(16);
+    expect(audio.getLuckyMeterEntrySoundKeys()).toEqual(
+      expect.arrayContaining([
+        'impactMeteor',
+        'impactLightning',
+        'fireworkBurst',
+        'thunderRumble',
+      ]),
     );
   });
 
@@ -73,7 +92,12 @@ describe('Lucky Meter entry audio scope', () => {
       { tier: 'constrained', prefetch: 'full', audioPreload: 'speculative' },
       { tier: 'high', prefetch: 'none', audioPreload: 'speculative' },
       { tier: 'high', prefetch: 'full', audioPreload: 'intent' },
-      { tier: 'high', prefetch: 'full', audioPreload: 'speculative', saveData: true },
+      {
+        tier: 'high',
+        prefetch: 'full',
+        audioPreload: 'speculative',
+        saveData: true,
+      },
     ]) {
       plan.current = constrained;
       expect(audio.getLuckyMeterEntrySoundKeys()).toEqual([
@@ -85,7 +109,11 @@ describe('Lucky Meter entry audio scope', () => {
   });
 
   it('requests only the scoped cues and keeps every source and volume', async () => {
-    plan.current = { tier: 'constrained', prefetch: 'full', audioPreload: 'speculative' };
+    plan.current = {
+      tier: 'constrained',
+      prefetch: 'full',
+      audioPreload: 'speculative',
+    };
     const audio = await loadAudio();
     await audio.prepareLuckyMeterEntryAudio({ trigger: 'entry:homepage-cta' });
 
@@ -99,14 +127,18 @@ describe('Lucky Meter entry audio scope', () => {
       '/sounds/chime-sound.mp3',
       '/sounds/lucky-meter-arrival-wind.wav',
       '/sounds/lucky-meter-arrival-rustle.wav',
-      '/freesound_community-fireworks-1-94483.mp3',
+      '/sounds/lucky-meter-firework-burst.wav',
       '/sounds/lucky-meter-finale-boom.wav',
     ]);
     expect(loaded.every((howl) => howl.options.preload === false)).toBe(true);
   });
 
   it('keeps route preparation on the opening set', async () => {
-    plan.current = { tier: 'high', prefetch: 'full', audioPreload: 'speculative' };
+    plan.current = {
+      tier: 'high',
+      prefetch: 'full',
+      audioPreload: 'speculative',
+    };
     const audio = await loadAudio();
     await audio.prepareLuckyMeterEntryAudio({ trigger: 'route' });
 
@@ -124,7 +156,11 @@ describe('Lucky Meter entry audio scope', () => {
   });
 
   it('defers the sound set from hover and focus runs to the committed press', async () => {
-    plan.current = { tier: 'high', prefetch: 'full', audioPreload: 'speculative' };
+    plan.current = {
+      tier: 'high',
+      prefetch: 'full',
+      audioPreload: 'speculative',
+    };
     const audio = await loadAudio();
 
     for (const trigger of ['hover', 'focus-or-press', 'homepage-idle']) {
@@ -134,26 +170,40 @@ describe('Lucky Meter entry audio scope', () => {
         reason: 'entry-audio-awaiting-commit',
       });
     }
-    expect(howls.filter((howl) => howl.load.mock.calls.length > 0)).toHaveLength(0);
+    expect(
+      howls.filter((howl) => howl.load.mock.calls.length > 0),
+    ).toHaveLength(0);
   });
 
   it('keeps the opening set for an on-screen creative experience', async () => {
-    plan.current = { tier: 'high', prefetch: 'full', audioPreload: 'speculative' };
+    plan.current = {
+      tier: 'high',
+      prefetch: 'full',
+      audioPreload: 'speculative',
+    };
     const audio = await loadAudio();
 
     await audio.prepareLuckyMeterEntryAudio({ trigger: 'creative-experience' });
-    expect(howls.filter((howl) => howl.load.mock.calls.length > 0)).toHaveLength(6);
+    expect(
+      howls.filter((howl) => howl.load.mock.calls.length > 0),
+    ).toHaveLength(6);
 
     // A manual request shares the already-loaded opening set and adds nothing.
     await audio.prepareLuckyMeterEntryAudio({ trigger: 'manual' });
-    expect(howls.filter((howl) => howl.load.mock.calls.length > 0)).toHaveLength(6);
+    expect(
+      howls.filter((howl) => howl.load.mock.calls.length > 0),
+    ).toHaveLength(6);
   });
 
   it('keeps the Start activation for the event cues', async () => {
     const audio = await loadAudio();
-    plan.current = { tier: 'constrained', prefetch: 'full', audioPreload: 'speculative' };
+    plan.current = {
+      tier: 'constrained',
+      prefetch: 'full',
+      audioPreload: 'speculative',
+    };
     await audio.prepareLuckyMeterAudio({ loadEventCues: true });
-    expect(howls).toHaveLength(14);
+    expect(howls).toHaveLength(16);
     expect(howls.every((howl) => howl.load.mock.calls.length > 0)).toBe(true);
 
     // The entry scope is a real subset: the six event-family cues are left for

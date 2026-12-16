@@ -50,26 +50,34 @@ describe('the illuminated transfer path', () => {
 
   it('draws two ribbons from the number’s own samples and hides them at settle', () => {
     expect(sceneSource).toContain('transferBeamPresence(state.beam)');
-    expect(sceneSource).toContain('beamRibbonGeometry(THREE, flightPoints');
+    expect(sceneSource).toMatch(/beamRibbonGeometry\(\s*THREE,\s*flightPoints/);
     expect(sceneSource).toContain('setDrawRange(0, indexCount)');
     expect(sceneSource).toContain('TRANSFER_BEAM.glowWidth');
     expect(sceneSource).toContain('TRANSFER_BEAM.coreWidth');
-    expect(sceneSource).toContain(
-      'beamPresence.visible && beamCore !== null && beamGlow !== null && !state.numberSettled',
+    expect(sceneSource).toMatch(
+      /beamPresence\.visible\s*&&\s*beamCore !== null\s*&&\s*beamGlow !== null\s*&&\s*!state\.numberSettled/,
     );
   });
 
   it('poses the CSS fallback’s streak along the real cup-to-plaque line', () => {
-    const pose = beamStreakPose({ left: 20, top: 70 }, { left: 70, top: 60 }, 0.5);
+    const pose = beamStreakPose(
+      { left: 20, top: 70 },
+      { left: 70, top: 60 },
+      0.5,
+    );
     expect(pose.left).toBe('20%');
     expect(pose.top).toBe('70%');
     const expectedAngle = (Math.atan2(-10 / 0.76, 50) * 180) / Math.PI;
-    const match = pose.transform.match(/rotate\((-?[\d.]+)deg\) scaleX\(([\d.]+)\)/);
+    const match = pose.transform.match(
+      /rotate\((-?[\d.]+)deg\) scaleX\(([\d.]+)\)/,
+    );
     expect(match).not.toBeNull();
     expect(Number(match[1])).toBeCloseTo(expectedAngle, 2);
     expect(Number(match[2])).toBeCloseTo(0.5, 4);
     expect(pose.opacity).toBeCloseTo(0.9, 6);
-    expect(beamStreakPose({ left: 20, top: 70 }, { left: 70, top: 60 }, 0).opacity).toBe(0);
+    expect(
+      beamStreakPose({ left: 20, top: 70 }, { left: 70, top: 60 }, 0).opacity,
+    ).toBe(0);
   });
 });
 
@@ -84,10 +92,17 @@ describe('one introduction timeline', () => {
       ARRIVAL_TIMELINE.holdMs + ARRIVAL_TIMELINE.breezeMs,
     );
     // The instrument, the pile and Start all fit the approved window.
-    expect(ARRIVAL_TIMELINE.totalMs + ARRIVAL_TIMELINE.startDelayMs).toBe(ARRIVAL_TOTAL_MS);
+    expect(ARRIVAL_TIMELINE.totalMs + ARRIVAL_TIMELINE.startDelayMs).toBe(
+      ARRIVAL_TOTAL_MS,
+    );
 
-    const leaves = createArrivalLeaves(() => 0.5, 34, { width: 390, height: 844 });
-    expect(getArrivalDurationMs(leaves)).toBeLessThanOrEqual(ARRIVAL_TIMELINE.totalMs);
+    const leaves = createArrivalLeaves(() => 0.5, 34, {
+      width: 390,
+      height: 844,
+    });
+    expect(getArrivalDurationMs(leaves)).toBeLessThanOrEqual(
+      ARRIVAL_TIMELINE.totalMs,
+    );
   });
 
   it('leaves the scene box static and takes only the bloom from that timeline', () => {

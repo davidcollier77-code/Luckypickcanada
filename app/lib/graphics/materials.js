@@ -38,18 +38,18 @@ function isHigh(quality) {
  */
 export const RECEPTACLE_FINISHES = Object.freeze({
   spout: Object.freeze({
-    color: 0xe3a029,
+    color: 0xe6a42c,
     metalness: 1,
-    roughness: 0.16,
-    envMapIntensity: 2.4,
-    emissive: 0x3a1e02,
-    emissiveIntensity: 0.5,
+    roughness: 0.12,
+    envMapIntensity: 2.2,
+    emissive: 0x321803,
+    emissiveIntensity: 0.38,
   }),
   trim: Object.freeze({
-    color: 0xffcf7a,
+    color: 0xffd489,
     metalness: 1,
-    roughness: 0.11,
-    envMapIntensity: 2.4,
+    roughness: 0.075,
+    envMapIntensity: 2.3,
   }),
   bore: Object.freeze({ color: 0x1a0c03 }),
   rimEdge: Object.freeze({ color: 0xeaffff, opacity: 0.72 }),
@@ -72,7 +72,9 @@ export const RECEPTACLE_FINISHES = Object.freeze({
 });
 
 /** The roles the receptacle finish family defines, in construction order. */
-export const RECEPTACLE_FINISH_ROLES = Object.freeze(Object.keys(RECEPTACLE_FINISHES));
+export const RECEPTACLE_FINISH_ROLES = Object.freeze(
+  Object.keys(RECEPTACLE_FINISHES),
+);
 
 /** Resolves a role name (or an explicit finish record) to a finish record. */
 function resolveReceptacleFinish(role) {
@@ -91,49 +93,55 @@ function resolveReceptacleFinish(role) {
  */
 export const WHEEL_FINISHES = Object.freeze({
   housing: Object.freeze({
-    color: 0xe3a029,
+    color: 0xe0a12c,
     metalness: 1,
-    roughness: 0.15,
-    envMapIntensity: 2.55,
-    emissive: 0x3a1e02,
-    emissiveIntensity: 0.5,
+    roughness: 0.13,
+    envMapIntensity: 2.25,
+    emissive: 0x2e1602,
+    emissiveIntensity: 0.42,
   }),
   polished: Object.freeze({
-    color: 0xffd489,
+    color: 0xffe2a0,
     metalness: 1,
-    roughness: 0.1,
-    envMapIntensity: 2.6,
+    roughness: 0.07,
+    envMapIntensity: 2.35,
+    // A touch of warm self-light keeps the polished lip reading as gold in the
+    // darker reflections between the studio strips instead of falling to brown.
+    emissive: 0x3a2204,
+    emissiveIntensity: 0.22,
   }),
   bronze: Object.freeze({
-    color: 0x5f431a,
+    // A deeper, less reflective bronze makes the punched plate, gaskets and
+    // recesses read as dark depth against the polished gold around them.
+    color: 0x3f2a0d,
     metalness: 1,
-    roughness: 0.5,
-    envMapIntensity: 0.82,
+    roughness: 0.46,
+    envMapIntensity: 0.7,
   }),
   ornament: Object.freeze({
-    color: 0xffc65e,
+    color: 0xffc866,
     metalness: 1,
-    roughness: 0.3,
-    envMapIntensity: 1.3,
+    roughness: 0.24,
+    envMapIntensity: 1.25,
     emissive: 0x2e1c05,
-    emissiveIntensity: 0.6,
+    emissiveIntensity: 0.5,
   }),
   medallion: Object.freeze({
     // A struck-medal gold: high metalness and a tight roughness give the
     // bevelled blade a crisp travelling highlight as it turns over, while the
     // low authored emissive keeps the relief readable without flattening it.
-    color: 0xf7c85c,
-    metalness: 0.92,
-    roughness: 0.15,
-    envMapIntensity: 2.2,
+    color: 0xffd067,
+    metalness: 0.94,
+    roughness: 0.13,
+    envMapIntensity: 2.0,
     emissive: 0x3a2408,
-    emissiveIntensity: 0.26,
+    emissiveIntensity: 0.22,
   }),
   gasket: Object.freeze({
-    color: 0x0b0703,
-    metalness: 0.55,
-    roughness: 0.5,
-    envMapIntensity: 0.8,
+    color: 0x080502,
+    metalness: 0.5,
+    roughness: 0.52,
+    envMapIntensity: 0.6,
   }),
   well: Object.freeze({
     color: 0xffffff,
@@ -143,13 +151,16 @@ export const WHEEL_FINISHES = Object.freeze({
     coated: Object.freeze({ clearcoat: 0.7, clearcoatRoughness: 0.24 }),
   }),
   enamel: Object.freeze({
-    color: 0xc21d10,
-    metalness: 0.4,
-    roughness: 0.22,
-    envMapIntensity: 1.2,
-    emissive: 0x5e0c04,
-    emissiveIntensity: 0.9,
-    coated: Object.freeze({ clearcoat: 1, clearcoatRoughness: 0.12 }),
+    // A saturated flag red rather than a metallic brown: the enamel is a
+    // dielectric coat over the struck blade, so it keeps its hue under the
+    // clearcoat highlight instead of reflecting the warm room as gold.
+    color: 0xd11d0e,
+    metalness: 0.2,
+    roughness: 0.2,
+    envMapIntensity: 1.05,
+    emissive: 0x7d0d05,
+    emissiveIntensity: 0.62,
+    coated: Object.freeze({ clearcoat: 1, clearcoatRoughness: 0.1 }),
   }),
 });
 
@@ -164,7 +175,8 @@ function resolveWheelFinish(role) {
 
 /** Removes the high-tier-only coating record from a finish. */
 function stripCoating(finish) {
-  if (!finish || !Object.prototype.hasOwnProperty.call(finish, 'coated')) return finish;
+  if (!finish || !Object.prototype.hasOwnProperty.call(finish, 'coated'))
+    return finish;
   const { coated, ...base } = finish;
   return base;
 }
@@ -197,7 +209,8 @@ export function createMaterialLibrary(THREE, { quality } = {}) {
   }
 
   function physical(options) {
-    if (typeof THREE.MeshPhysicalMaterial !== 'function') return standard(options);
+    if (typeof THREE.MeshPhysicalMaterial !== 'function')
+      return standard(options);
     return track(new THREE.MeshPhysicalMaterial(options));
   }
 
@@ -223,7 +236,10 @@ export function createMaterialLibrary(THREE, { quality } = {}) {
      * @param {object} [overrides]
      */
     metal(role = 'housing', overrides = {}) {
-      return standard({ ...stripCoating(resolveWheelFinish(role)), ...overrides });
+      return standard({
+        ...stripCoating(resolveWheelFinish(role)),
+        ...overrides,
+      });
     },
     /**
      * A wheel surface that wears clear-coat on the high tier only.
@@ -237,7 +253,11 @@ export function createMaterialLibrary(THREE, { quality } = {}) {
     coated(role = 'well', overrides = {}) {
       const finish = resolveWheelFinish(role);
       if (!high) return standard({ ...stripCoating(finish), ...overrides });
-      return physical({ ...stripCoating(finish), ...(finish.coated ?? {}), ...overrides });
+      return physical({
+        ...stripCoating(finish),
+        ...(finish.coated ?? {}),
+        ...overrides,
+      });
     },
     /**
      * Which high-only paths this tier may compile. `shaderDetail` is the single
@@ -289,7 +309,11 @@ export function createMaterialLibrary(THREE, { quality } = {}) {
      * @param {object} [overrides]
      */
     bore(role = 'bore', overrides = {}) {
-      return basic({ ...resolveReceptacleFinish(role), side: THREE.DoubleSide, ...overrides });
+      return basic({
+        ...resolveReceptacleFinish(role),
+        side: THREE.DoubleSide,
+        ...overrides,
+      });
     },
     /**
      * The hard catch of light along the vessel's glass edge.

@@ -22,7 +22,10 @@ import { invalidatePreparedResource } from '../resource-readiness.js';
 const SOUND_SOURCES = Object.freeze({
   // These two legacy recordings ship from the web root, not /sounds/; keep
   // their exact paths so the existing files continue to resolve.
-  buildup: { src: ['/freesound_community-starship-rail-gun-charge-35904.mp3'], volume: 0.8 },
+  buildup: {
+    src: ['/freesound_community-starship-rail-gun-charge-35904.mp3'],
+    volume: 0.8,
+  },
   segmentOpen: {
     src: ['/sounds/crystal-ball-leaf.mp3', '/sounds/crystal-ball-leaf.wav'],
     volume: 0.7,
@@ -32,15 +35,39 @@ const SOUND_SOURCES = Object.freeze({
   // The arrival's natural woodland bed and dry-leaf accent. These are the only
   // cues that can be heard before Start.
   arrivalWind: { src: ['/sounds/lucky-meter-arrival-wind.wav'], volume: 0.8 },
-  arrivalRustle: { src: ['/sounds/lucky-meter-arrival-rustle.wav'], volume: 0.55 },
-  impactMeteor: { src: ['/dragon-studio-whoosh-cinematic-376875.mp3'], volume: 1.0 },
-  impactLightning: { src: ['/sounds/mixkit-cinematic-impact.mp3'], volume: 1.0 },
-  fireworkBurst: { src: ['/freesound_community-fireworks-1-94483.mp3'], volume: 1.0 },
-  fireworkBurstAlt: { src: ['/sounds/mixkit-magical-impact.mp3'], volume: 1.0 },
-  willowCrackle: { src: ['/sounds/mixkit-firework-crackle.mp3'], volume: 1.0 },
+  arrivalRustle: {
+    src: ['/sounds/lucky-meter-arrival-rustle.wav'],
+    volume: 0.55,
+  },
+  // The meteor pass is the trimmed whoosh (leading silence removed) with a
+  // short high-frequency sizzle layered over it; the burnout is a separate
+  // short burn thud, never the lightning strike recording.
+  impactMeteor: { src: ['/sounds/lucky-meter-meteor-whoosh.wav'], volume: 1.0 },
+  meteorSizzle: { src: ['/sounds/lucky-meter-meteor-sizzle.wav'], volume: 1.0 },
+  meteorBurn: { src: ['/sounds/mixkit-meteor.mp3'], volume: 1.0 },
+  // The electrical arc starts at t=0 and peaks inside the first half second,
+  // so the strike lands with the flash instead of swelling in seconds later.
+  impactLightning: { src: ['/sounds/electrical_arc.mp3'], volume: 1.0 },
+  // Trimmed derivatives keep each burst and the willow crackle from ringing
+  // for seconds after its visible effect has ended.
+  fireworkBurst: {
+    src: ['/sounds/lucky-meter-firework-burst.wav'],
+    volume: 1.0,
+  },
+  fireworkBurstAlt: {
+    src: ['/sounds/lucky-meter-silver-burst.wav'],
+    volume: 1.0,
+  },
+  willowCrackle: {
+    src: ['/sounds/lucky-meter-willow-crackle.wav'],
+    volume: 1.0,
+  },
   fireworkLaunch: { src: ['/sounds/mixkit-firework-whistle.mp3'], volume: 0.5 },
   finaleBoom: { src: ['/sounds/lucky-meter-finale-boom.wav'], volume: 1.0 },
-  thunderRumble: { src: ['/sounds/lucky-meter-thunder-rumble.wav'], volume: 0.24 },
+  thunderRumble: {
+    src: ['/sounds/lucky-meter-thunder-rumble.wav'],
+    volume: 0.24,
+  },
 });
 
 /**
@@ -81,7 +108,7 @@ const cueLoads = new Map();
  * The welcome voice is one locally bundled recording played once during the
  * homepage entry loading transition. It lives in this module so playback uses
  * the same gesture-unlocked Howler graph and the same release cleanup as every
- * Lucky Meter cue, but it stays outside the 14-cue set and the hub's awaited
+ * Lucky Meter cue, but it stays outside the 16-cue set and the hub's awaited
  * audio resource: a missing or slow welcome voice must never delay meter
  * readiness or fail the existing opening audio.
  */
@@ -112,7 +139,8 @@ function reset() {
  */
 function loadCue(key, sound, timeoutMs) {
   if (loadedCues.has(key)) return Promise.resolve();
-  if (!sound) return Promise.reject(new Error(`Lucky Meter cue ${key} is unavailable`));
+  if (!sound)
+    return Promise.reject(new Error(`Lucky Meter cue ${key} is unavailable`));
   if (typeof sound.state === 'function' && sound.state() === 'loaded') {
     loadedCues.add(key);
     failedCues.delete(key);
@@ -147,13 +175,17 @@ function loadCue(key, sound, timeoutMs) {
       // A set released while this cue was in flight owns no readiness record.
       if (version === generation) {
         if (error) {
-          failedCues.set(key, error instanceof Error ? error.message : String(error));
+          failedCues.set(
+            key,
+            error instanceof Error ? error.message : String(error),
+          );
         } else {
           loadedCues.add(key);
           failedCues.delete(key);
         }
       }
-      if (error) reject(error instanceof Error ? error : new Error(String(error)));
+      if (error)
+        reject(error instanceof Error ? error : new Error(String(error)));
       else resolve();
     };
 
@@ -162,7 +194,11 @@ function loadCue(key, sound, timeoutMs) {
     }
 
     function onLoadError(id, error) {
-      finish(new Error(`Lucky Meter cue ${key} failed to load: ${error ?? 'unknown error'}`));
+      finish(
+        new Error(
+          `Lucky Meter cue ${key} failed to load: ${error ?? 'unknown error'}`,
+        ),
+      );
     }
 
     try {
@@ -174,7 +210,9 @@ function loadCue(key, sound, timeoutMs) {
     }
 
     timer = setTimeout(() => {
-      finish(new Error(`Lucky Meter cue ${key} did not load within ${timeoutMs} ms`));
+      finish(
+        new Error(`Lucky Meter cue ${key} did not load within ${timeoutMs} ms`),
+      );
     }, timeoutMs);
     // A backstop for a browser that reached the loaded state but did not emit
     // the event. It never reports ready early: `state()` is Howler's real state.
@@ -189,7 +227,8 @@ function loadCue(key, sound, timeoutMs) {
     try {
       sound.load?.();
       // A queued or already-resolved load can report loaded synchronously.
-      if (typeof sound.state === 'function' && sound.state() === 'loaded') finish();
+      if (typeof sound.state === 'function' && sound.state() === 'loaded')
+        finish();
     } catch (error) {
       finish(error instanceof Error ? error : new Error(String(error)));
     }
@@ -235,7 +274,9 @@ export function prepareLuckyMeterAudio({
   const finish = (set) => {
     if (!set) return set;
     const keys = resolveKeys();
-    return Promise.all(keys.map((key) => loadCue(key, set[key], timeoutMs))).then(() => set);
+    return Promise.all(
+      keys.map((key) => loadCue(key, set[key], timeoutMs)),
+    ).then(() => set);
   };
 
   if (soundSet) return Promise.resolve(finish(soundSet));
@@ -314,7 +355,8 @@ export function getLuckyMeterEntrySoundKeys(plan = getAdaptivePlan()) {
  * @returns {Promise<Record<string, any> | { skipped: true, reason: string } | null>}
  */
 export function prepareLuckyMeterEntryAudio({ trigger, ...options } = {}) {
-  const committedPress = typeof trigger === 'string' && trigger.startsWith('entry:');
+  const committedPress =
+    typeof trigger === 'string' && trigger.startsWith('entry:');
   if (committedPress) {
     return prepareLuckyMeterAudio({
       ...options,
@@ -322,9 +364,14 @@ export function prepareLuckyMeterEntryAudio({ trigger, ...options } = {}) {
     });
   }
   const prePressIntent =
-    trigger === 'hover' || trigger === 'focus-or-press' || trigger === 'homepage-idle';
+    trigger === 'hover' ||
+    trigger === 'focus-or-press' ||
+    trigger === 'homepage-idle';
   if (prePressIntent) {
-    return Promise.resolve({ skipped: true, reason: 'entry-audio-awaiting-commit' });
+    return Promise.resolve({
+      skipped: true,
+      reason: 'entry-audio-awaiting-commit',
+    });
   }
   return prepareLuckyMeterAudio(options);
 }
@@ -345,14 +392,18 @@ export function getLuckyMeterAudioReadiness({ loadEventCues = false } = {}) {
   const keys = loadEventCues ? LUCKY_METER_SOUND_KEYS : CORE_SOUND_KEYS;
   const loaded = keys.filter((key) => loadedCues.has(key));
   const failed = keys.filter((key) => failedCues.has(key));
-  const pending = keys.filter((key) => !loadedCues.has(key) && !failedCues.has(key));
+  const pending = keys.filter(
+    (key) => !loadedCues.has(key) && !failedCues.has(key),
+  );
   return Object.freeze({
     keys: [...keys],
     loaded,
     failed,
     pending,
     errors: Object.freeze(
-      Object.fromEntries(failed.map((key) => [key, failedCues.get(key) ?? 'unknown'])),
+      Object.fromEntries(
+        failed.map((key) => [key, failedCues.get(key) ?? 'unknown']),
+      ),
     ),
     ready: Boolean(soundSet) && failed.length === 0 && pending.length === 0,
   });
@@ -386,7 +437,8 @@ function loadWelcomeVoice() {
   if (typeof window === 'undefined') return Promise.resolve(null);
   if (welcomeVoice) {
     try {
-      if (welcomeVoice.state?.() === 'loaded') return Promise.resolve(welcomeVoice);
+      if (welcomeVoice.state?.() === 'loaded')
+        return Promise.resolve(welcomeVoice);
     } catch {
       // A stale sound is reloaded below.
     }
@@ -410,7 +462,11 @@ function loadWelcomeVoice() {
             volume: WELCOME_VOICE_VOLUME,
             preload: false,
             onplayerror: (id, error) => {
-              console.warn('Lucky Meter welcome voice playback failed:', id, error);
+              console.warn(
+                'Lucky Meter welcome voice playback failed:',
+                id,
+                error,
+              );
             },
           });
         } catch (error) {
@@ -500,7 +556,8 @@ function waitForHowlerPlaybackReady() {
   if (!Howler || Howler.usingWebAudio !== true) return Promise.resolve(true);
   const context = Howler.ctx;
   if (!context) return Promise.resolve(false);
-  const isReady = () => Howler.state === 'running' && context.state !== 'interrupted';
+  const isReady = () =>
+    Howler.state === 'running' && context.state !== 'interrupted';
   if (isReady()) return Promise.resolve(true);
   try {
     // Synchronises Howler.state and emits its resume event; Howler 2.2.4 owns
@@ -564,7 +621,8 @@ export function playLuckyMeterWelcomeVoice({ shouldPlay } = {}) {
   }
   return loadWelcomeVoice()
     .then(async (sound) => {
-      if (!sound || version !== generation || welcomeVoice !== sound) return false;
+      if (!sound || version !== generation || welcomeVoice !== sound)
+        return false;
       try {
         if (sound.state?.() !== 'loaded') return false;
         // The entry can close while the local recording is still decoding; do
@@ -610,12 +668,18 @@ export function releaseLuckyMeterAudio() {
       }
     });
   }
-  invalidatePreparedResource('lucky-meter', 'lucky-meter-audio', 'audio-released');
+  invalidatePreparedResource(
+    'lucky-meter',
+    'lucky-meter-audio',
+    'audio-released',
+  );
 }
 
 /** The exact files the hub may prepare, for manifest documentation and tests. */
 export const LUCKY_METER_AUDIO_FILES = Object.freeze(
-  Array.from(new Set(Object.values(SOUND_SOURCES).flatMap((source) => source.src))),
+  Array.from(
+    new Set(Object.values(SOUND_SOURCES).flatMap((source) => source.src)),
+  ),
 );
 
 /**
@@ -631,7 +695,10 @@ export const LUCKY_METER_SOUND_SOURCES = Object.freeze(
   Object.fromEntries(
     Object.entries(SOUND_SOURCES).map(([key, source]) => [
       key,
-      Object.freeze({ src: Object.freeze([...source.src]), volume: source.volume }),
+      Object.freeze({
+        src: Object.freeze([...source.src]),
+        volume: source.volume,
+      }),
     ]),
   ),
 );
