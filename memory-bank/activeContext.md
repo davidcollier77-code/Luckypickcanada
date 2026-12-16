@@ -2,9 +2,21 @@
 
 **Updated:** 2026-12-16
 
-**Base:** main at `d2569b31c0a533de446d6a57dbedbd6b254b7222` (2026-12-16). Current repair branch: `fix/spec-kit-managed-output-scope`.
+**Base:** main at `40b6ade55b089ef112171275b54939b30d121dfa` (2026-12-16). Current task branch: `freebuff/32c001b642b617c358acc34a`.
 
-## Current task — Spec Kit updater managed-output scope repair (Spec 307)
+## Current task — Prettier and Tailwind CSS Prettier plugin setup (Spec 308)
+
+**Implemented:** installed `prettier@3.10.3` and `prettier-plugin-tailwindcss@0.8.1` as exact `devDependencies` with pnpm 10.30.3 after confirming against current npm metadata that both are the latest releases and compatible (`prettier` peer `^3.0` satisfied; plugin Node `>=20.19`; all other peers optional; Prettier Node `>=14`). Added root `.prettierrc.json` (`singleQuote: true`, `prettier-plugin-tailwindcss` as the only/last plugin, `tailwindStylesheet: "./app/globals.css"`) and minimal `.prettierignore` (`pnpm-lock.yaml`, `.next/`, `.open-next/`, `coverage/`, `test-results/`, `playwright-report/`, `blob-report/`). `app/globals.css` is the Tailwind CSS 4.3.5 v4 entry point (`@config "../tailwind.config.js"; @import "tailwindcss";`), imported by `app/layout.js`.
+
+**Verified:** temporary TSX fixture with unsorted Tailwind classes was sorted into project order, including custom theme utilities (`animate-glow-breathe`, `bg-starry-ink`, `text-starry-night`, `drop-shadow-3d`); a default-Tailwind control ordered those custom classes differently, and a missing stylesheet config failed with `ENOENT`, confirming project stylesheet resolution. A second format pass left the fixture byte-identical (`sha256sum` matched); fixture and control files were removed. `pnpm install --frozen-lockfile` passes; `pnpm exec prettier --version` reports `3.10.3`; `pnpm list --depth 0` shows both packages as devDependencies only; `package.json` adds only the two exact devDependencies and `pnpm-lock.yaml` adds only their importer/packages/snapshots entries.
+
+**Checks:** `./freebuff-verify.sh --pre-submit` passed (Spec Kit gate and 445 Python QA-checker tests); `scripts/test-verify-speckit-task.sh` passed; `pnpm exec tsc --noEmit` passed; `node scripts/test-refresh-docs.js` passed (61 tests); `pnpm run test` passed (163 files / 2,009 tests); `pnpm run build` passed with combined `.next` + `public` = 437,022,995 bytes (416.78 MiB), below the 495 MiB limit. The fail-closed classifier reports `build_required=true` and `visual_required=true`; visual selection requires all 24 specs and the cinematic Lucky Meter suite. `package.json` and `pnpm-lock.yaml` are protected files and require the PR's exact Human Authorization declaration plus the owner's `/approve-protected-files <digest>` command.
+
+**Spec Kit feature:** `specs/308-prettier-tailwind-plugin/`
+
+**Status:** implementation and local verification complete; PR submission and current-head verification in progress.
+
+## Earlier task (merged as PR #2186) — Spec Kit updater managed-output scope repair (Spec 307)
 
 **Confirmed failure:** GitHub Actions run 49717084107, job 153192427639 (`Spec Kit Task Artifacts`), rejected PR #2185 because `.specify/scripts/bash/common.sh` was outside the trusted `update/spec-kit` automation allowlist. The current installed `.specify/integrations/speckit.manifest.json` explicitly records `common.sh` as a managed integration file. The owner approval comment for PR #2185 was posted and GitHub also recorded an APPROVED review; neither approval was the cause of the failure.
 

@@ -1,0 +1,10 @@
+# Generated lockfile
+pnpm-lock.yaml
+
+# Generated build, coverage and browser-test outputs
+.next/
+.open-next/
+coverage/
+test-results/
+playwright-report/
+blob-report/
