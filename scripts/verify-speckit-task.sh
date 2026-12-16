@@ -262,8 +262,10 @@ automation_branch_scope() {
   esac
 }
 
-# Paths each updater actually commits: .docs/ snapshots for documentation
-# refreshes and the integration manifests the Spec Kit updater writes.
+# Closed list of currently installed Spec Kit updater outputs. These are the
+# exact paths recorded by the installed integration manifest plus the two
+# integration-state files and the two updater-written manifests. New upstream
+# files must be reviewed and added explicitly; do not widen this to a directory.
 is_trusted_automation_path() {
   local scope="$1"
   local path="$2"
@@ -271,10 +273,25 @@ is_trusted_automation_path() {
     docs-refresh) [[ "$path" =~ ^\.docs/.+$ ]] ;;
     spec-kit-update)
       case "$path" in
-        .specify/init-options.json|.specify/integration.json) return 0 ;;
+        .specify/init-options.json) return 0 ;;
+        .specify/integration.json) return 0 ;;
+        .specify/integrations/generic.manifest.json) return 0 ;;
+        .specify/integrations/speckit.manifest.json) return 0 ;;
+        .specify/.gitignore) return 0 ;;
+        .specify/scripts/bash/setup-plan.sh) return 0 ;;
+        .specify/scripts/bash/resolve-template.sh) return 0 ;;
+        .specify/scripts/bash/check-prerequisites.sh) return 0 ;;
+        .specify/scripts/bash/create-new-feature.sh) return 0 ;;
+        .specify/scripts/bash/common.sh) return 0 ;;
+        .specify/scripts/bash/setup-tasks.sh) return 0 ;;
+        .specify/scripts/bash/markdown_sections.py) return 0 ;;
+        .specify/templates/spec-template.md) return 0 ;;
+        .specify/templates/plan-template.md) return 0 ;;
+        .specify/templates/checklist-template.md) return 0 ;;
+        .specify/templates/tasks-template.md) return 0 ;;
+        .specify/templates/constitution-template.md) return 0 ;;
+        *) return 1 ;;
       esac
-      # One level only: a nested manifest is not one of the updater's files.
-      [[ "$path" =~ ^\.specify/integrations/[^/]+\.manifest\.json$ ]]
       ;;
     *) return 1 ;;
   esac

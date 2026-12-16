@@ -1,10 +1,18 @@
 # Active Context
 
-**Updated:** 2026-12-15
+**Updated:** 2026-12-16
 
-**Base:** main at `c498602` (Spec 304 merged as PR #2180). Task branch `freebuff/42752c79eb76c484690f6308`.
+**Base:** main at `d2569b31c0a533de446d6a57dbedbd6b254b7222` (2026-12-16). Current repair branch: `fix/spec-kit-managed-output-scope`.
 
-## Current task — Lucky Meter preparation, grounded arrival and finale refinement (Spec 306)
+## Current task — Spec Kit updater managed-output scope repair (Spec 307)
+
+**Confirmed failure:** GitHub Actions run 49717084107, job 153192427639 (`Spec Kit Task Artifacts`), rejected PR #2185 because `.specify/scripts/bash/common.sh` was outside the trusted `update/spec-kit` automation allowlist. The current installed `.specify/integrations/speckit.manifest.json` explicitly records `common.sh` as a managed integration file. The owner approval comment for PR #2185 was posted and GitHub also recorded an APPROVED review; neither approval was the cause of the failure.
+
+**Repair implemented on this branch:** both `scripts/verify-speckit-task.sh` and `.github/scripts/qa_skip.py` now use the same explicit 17-path allowlist: the two updater state files, two integration manifests, the exact scripts and templates listed by the installed Spec Kit manifest, and `.specify/.gitignore`. No `.specify/` directory or extension glob is trusted. Arbitrary/direct unlisted files, nested outputs, mixed application/doc paths and untrusted PRs remain rejected. Regression coverage exercises every accepted path in both the shell and Python verifiers, the rejected lookalikes, and the report-level Governance result.
+
+**Verification status:** executable repository tests have not been run locally. Local repository commands were not run; GitHub Actions is the authorized execution environment for the regression suites. PR #2185 remains dependent on this correction reaching `main`; its current-head gate and report must be checked again after the owner merges this repair.
+
+## Recent project context — Lucky Meter preparation, grounded arrival and finale refinement (Spec 306)
 
 **Implemented:** four linked refinements on `/lucky-meter`:
 

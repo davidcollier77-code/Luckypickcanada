@@ -1,5 +1,13 @@
 # Project Progress — Significant Milestones
 
+## 2026-12-16 — Spec Kit updater managed-output scope (Spec 307)
+
+- Investigated the failed `Spec Kit Task Artifacts` job in Actions run 49717084107. The failing path was `.specify/scripts/bash/common.sh`, which the current `.specify/integrations/speckit.manifest.json` already lists as managed Spec Kit integration content.
+- Confirmed PR #2185 was created by `github-actions[bot]`, targets `main` from `update/spec-kit`, and contains only the five expected updater paths. The owner's `/approve 76470d58a294194d5c73a9a8d561ecfb40ab763d` comment and GitHub APPROVED review were both present; the failure was an incomplete path allowlist, not missing approval.
+- Spec 307 uses a closed 17-path allowlist taken from the exact installed Spec Kit manifest plus the two updater state files and two integration manifests. Both verifiers reject unlisted direct `.sh`/`.py`/`.md` files, unknown manifests, nested content, arbitrary `.specify/` paths, mixed changes and untrusted actors.
+- The shell gate, Python scheduled-updater helper and consolidated Governance report regression now cover the same managed-output contract. The updater workflow triggers, schedules, permissions and job conditions are unchanged.
+- Local repository scripts/tests have not been run because the startup preflight reports a Node.js 26 requirement while the ChatGPT runtime is Node.js 22. Current-head GitHub Actions checks remain the required executable verification; PR #2185 remains dependent on the repair reaching `main`.
+
 This file records durable project milestones and decisions, not a chronological transcript of every PR, CI retry, review comment or implementation task. Current work belongs in activeContext.md; verified architecture belongs in techContext.md.
 
 ## 2026-12-15 — Lucky Meter preparation, finale and audio refinement (Spec 306)

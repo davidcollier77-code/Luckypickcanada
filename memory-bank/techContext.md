@@ -1,5 +1,16 @@
 # Technical Context
 
+## Spec Kit updater managed-output trust boundary (Spec 307; 2026-12-16)
+
+The installed `.specify/integrations/speckit.manifest.json` records the exact managed Spec Kit integration files: six Bash scripts (`setup-plan.sh`, `resolve-template.sh`, `check-prerequisites.sh`, `create-new-feature.sh`, `common.sh`, `setup-tasks.sh`), the Python helper `markdown_sections.py`, five direct Markdown templates (`spec-template.md`, `plan-template.md`, `checklist-template.md`, `tasks-template.md`, `constitution-template.md`) and `.specify/.gitignore`. The scheduled updater also changes exactly `.specify/init-options.json`, `.specify/integration.json`, `.specify/integrations/generic.manifest.json` and `.specify/integrations/speckit.manifest.json`.
+
+The trusted `update/spec-kit` maintenance exemption is a **closed 17-path allowlist** shared by `scripts/verify-speckit-task.sh` and `.github/scripts/qa_skip.py`. It does not accept directory or extension globs. A new upstream file, even one placed beside a current script or template, must be reviewed and added to both allowlists and their regression tests before the updater may change it.
+
+The unchanged trust evidence remains mandatory: GitHub Actions bot PR author, same-repository `update/spec-kit` branch, non-empty complete changed-file list, matching GitHub changed-file count, valid head/base evidence, safe paths and rename/copy source validation. Arbitrary `.specify/` files, unlisted direct scripts/templates/manifests, nested paths, application changes, workflow files and `.docs/` content remain rejected.
+
+The 2026-12-16 PR #2185 failure showed why `common.sh` must be in the explicit set: it is listed in the installed manifest and was changed by the scheduled updater, but the original allowlists omitted runtime integration scripts and templates. The report-level Governance category consumes the same Python helper; no independent exception exists in `pr_verification_report.py`.
+
+GitHub Actions is the authorized project verification environment for this PR and must provide the executable shell, Python, application, OpenNext and browser results on the current head.
 ## Application stack
 
 - **Framework:** Next.js 16.4.6 App Router, React 19.3.1 and TypeScript.

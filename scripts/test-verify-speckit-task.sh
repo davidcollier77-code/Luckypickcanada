@@ -329,10 +329,9 @@ git -C "$root" branch -D main >/dev/null
 expect_failure "Dependabot scope without a comparison base" "$root" "$DEPENDABOT_AUTHOR"
 
 # --- Trusted GitHub Actions automation exemption ---------------------------
-# The three scheduled workflows push to fixed branches and commit one kind of
-# change each; the allowlists below are the paths their recent pull requests
-# actually contain (.docs/ snapshots and the Spec Kit
-# updater's integration manifests).
+# The scheduled workflows push to fixed branches and commit one kind of
+# change each. The Spec Kit updater's closed path allowlist below is pinned to
+# the installed integration manifest and its exact updater-owned state files.
 AUTOMATION_AUTHOR="SPEC_KIT_PR_AUTHOR=github-actions[bot]"
 DOCS_REFRESH_BRANCH="SPEC_KIT_PR_BRANCH=auto/docs-refresh"
 SPEC_KIT_UPDATE_BRANCH="SPEC_KIT_PR_BRANCH=update/spec-kit"
@@ -369,18 +368,21 @@ automation_commit "$root" "docs: update upstream documentation snapshots"
 expect_automation_success "documentation refresh on its own branch is exempt" "docs-refresh" "$root" \
   "$AUTOMATION_AUTHOR" "$DOCS_REFRESH_BRANCH"
 
-# The Spec Kit updater commits only the integration manifests it upgrades.
+# The Spec Kit updater commits only exact files from the installed integration manifest.
 root="$TEST_ROOT/automation-spec-kit"
 setup_repo "$root"
 git -C "$root" checkout -b update/spec-kit >/dev/null
-mkdir -p "$root/.specify/integrations"
+mkdir -p "$root/.specify/integrations" "$root/.specify/scripts/bash" "$root/.specify/templates"
 printf '{"version":"1"}\n' > "$root/.specify/init-options.json"
 printf '{"version":"1"}\n' > "$root/.specify/integration.json"
 printf '{"manifest":"generic"}\n' > "$root/.specify/integrations/generic.manifest.json"
 printf '{"manifest":"speckit"}\n' > "$root/.specify/integrations/speckit.manifest.json"
+printf 'feature.json\ncurrent-task.json\n' > "$root/.specify/.gitignore"
+for path in .specify/scripts/bash/setup-plan.sh .specify/scripts/bash/resolve-template.sh .specify/scripts/bash/check-prerequisites.sh .specify/scripts/bash/create-new-feature.sh .specify/scripts/bash/common.sh .specify/scripts/bash/setup-tasks.sh .specify/scripts/bash/markdown_sections.py .specify/templates/spec-template.md .specify/templates/plan-template.md .specify/templates/checklist-template.md .specify/templates/tasks-template.md .specify/templates/constitution-template.md; do
+  printf "# managed Spec Kit output\\n" > "$root/$path"
+done
 spec_kit_update_commit "$root" "chore: update GitHub Spec Kit"
-expect_automation_success "Spec Kit updater manifests on its own branch are exempt" "spec-kit-update" "$root" \
-  "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
+expect_automation_success "Spec Kit updater exact managed files are exempt" "spec-kit-update" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
 
 # Mixed content must never qualify: one application path disqualifies the change.
 root="$TEST_ROOT/automation-mixed-app-source"
@@ -427,6 +429,58 @@ mkdir -p "$root/.specify/integrations/nested"
 printf '{"manifest":"nested"}\n' > "$root/.specify/integrations/nested/deep.manifest.json"
 automation_commit "$root" "chore: update GitHub Spec Kit"
 expect_failure "automation author with a nested integration manifest" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
+
+# Nested runtime scripts and unsupported extensions are not installed outputs.
+root="$TEST_ROOT/automation-unmanaged-specify-script"
+setup_repo "$root"
+git -C "$root" checkout -b update/spec-kit >/dev/null
+mkdir -p "$root/.specify/scripts/bash/nested"
+printf '# unmanaged\n' > "$root/.specify/scripts/bash/nested/rogue.sh"
+automation_commit "$root" "chore: add an unlisted Spec Kit script"
+expect_failure "automation author with a nested unmanaged script" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
+
+root="$TEST_ROOT/automation-unmanaged-specify-extension"
+setup_repo "$root"
+git -C "$root" checkout -b update/spec-kit >/dev/null
+mkdir -p "$root/.specify/scripts/bash"
+printf 'not a managed script\n' > "$root/.specify/scripts/bash/rogue.txt"
+automation_commit "$root" "chore: add an unlisted Spec Kit file"
+expect_failure "automation author with an unsupported Spec Kit extension" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
+
+# The feature pointer and other arbitrary .specify files are task state, not updater output.
+root="$TEST_ROOT/automation-feature-pointer"
+setup_repo "$root"
+git -C "$root" checkout -b update/spec-kit >/dev/null
+mkdir -p "$root/.specify"
+printf '{"feature_directory":"specs/001-example"}\n' > "$root/.specify/feature.json"
+git -C "$root" add -f .specify/feature.json
+automation_commit "$root" "chore: add an unrelated feature pointer"
+expect_failure "automation author with an arbitrary feature pointer" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
+
+# Same-extension direct files absent from the installed manifest are rejected.
+root="$TEST_ROOT/automation-unlisted-direct-script"
+setup_repo "$root"
+git -C "$root" checkout -b update/spec-kit >/dev/null
+mkdir -p "$root/.specify/scripts/bash"
+printf '# unlisted script\n' > "$root/.specify/scripts/bash/rogue.sh"
+automation_commit "$root" "chore: add unlisted script"
+expect_failure "automation author with unlisted direct Bash script" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
+
+root="$TEST_ROOT/automation-unlisted-template"
+setup_repo "$root"
+git -C "$root" checkout -b update/spec-kit >/dev/null
+mkdir -p "$root/.specify/templates"
+printf '# unlisted template\n' > "$root/.specify/templates/rogue.md"
+automation_commit "$root" "chore: add unlisted template"
+expect_failure "automation author with unlisted template" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
+
+root="$TEST_ROOT/automation-unlisted-manifest"
+setup_repo "$root"
+git -C "$root" checkout -b update/spec-kit >/dev/null
+mkdir -p "$root/.specify/integrations"
+printf '{"manifest":"rogue"}\n' > "$root/.specify/integrations/rogue.manifest.json"
+automation_commit "$root" "chore: add unlisted manifest"
+expect_failure "automation author with unlisted integration manifest" "$root" "$AUTOMATION_AUTHOR" "$SPEC_KIT_UPDATE_BRANCH"
 
 # Branch identity is additional evidence only: matching the branch while the
 # author is a human still requires task artifacts.
