@@ -11,7 +11,8 @@ import sharp from 'sharp';
  * asset files: an optimization that is only claimed in markup cannot pass.
  */
 
-const read = (relativePath) => readFileSync(join(process.cwd(), relativePath), 'utf8');
+const read = (relativePath) =>
+  readFileSync(join(process.cwd(), relativePath), 'utf8');
 const filePath = (relativePath) => join(process.cwd(), relativePath);
 const exists = (relativePath) => existsSync(filePath(relativePath));
 const bytes = (relativePath) => statSync(filePath(relativePath)).size;
@@ -48,7 +49,9 @@ function slice(source, startMarker, endMarker) {
 
 /** Every local image URL referenced by a markup fragment. */
 function referencedImages(markup) {
-  const matches = markup.matchAll(/\/(?:assets\/|images\/)?[A-Za-z0-9._-]+\.(?:avif|webp|png|jpe?g)/g);
+  const matches = markup.matchAll(
+    /\/(?:assets\/|images\/)?[A-Za-z0-9._-]+\.(?:avif|webp|png|jpe?g)/g,
+  );
   return [...new Set([...matches].map((match) => match[0]))];
 }
 
@@ -56,16 +59,37 @@ function expectFilesExist(markup) {
   const images = referencedImages(markup);
   expect(images.length).toBeGreaterThan(0);
   for (const url of images) {
-    expect(exists(publicPath(url)), `missing referenced image ${url}`).toBe(true);
-    expect(bytes(publicPath(url)), `empty referenced image ${url}`).toBeGreaterThan(0);
+    expect(exists(publicPath(url)), `missing referenced image ${url}`).toBe(
+      true,
+    );
+    expect(
+      bytes(publicPath(url)),
+      `empty referenced image ${url}`,
+    ).toBeGreaterThan(0);
   }
   return images;
 }
 
-const crystalPicture = slice(crystalSource, '<picture className={styles.ballArtwork}>', '</picture>');
-const meterPicture = slice(meterSource, '<picture className="absolute inset-0', '</picture>');
-const revealPicture = slice(revealSource, '<picture className="absolute inset-0 w-full h-full">', '</picture>');
-const mapPicture = slice(mapSource, '<picture className="w-full">', '</picture>');
+const crystalPicture = slice(
+  crystalSource,
+  '<picture className={styles.ballArtwork}>',
+  '</picture>',
+);
+const meterPicture = slice(
+  meterSource,
+  '<picture className="pointer-events-none absolute inset-0 -z-20 h-full w-full"',
+  '</picture>',
+);
+const revealPicture = slice(
+  revealSource,
+  '<picture className="absolute inset-0 w-full h-full">',
+  '</picture>',
+);
+const mapPicture = slice(
+  mapSource,
+  '<picture className="w-full">',
+  '</picture>',
+);
 
 describe('Social share image (F-H3)', () => {
   it('is a real 1200x630 JPEG under 250 KB', async () => {
@@ -81,11 +105,17 @@ describe('Social share image (F-H3)', () => {
     const metadata = await metadataOf(SHARE_FILE);
     for (const file of METADATA_FILES) {
       const source = read(file);
-      expect(source, `${file} does not reference the share image`).toContain(SHARE_URL);
-      expect(source, `${file} still references the oversized original`).not.toContain(ORIGINAL_SHARE_URL);
-      expect(source, `${file} declares the wrong Open Graph dimensions`).toContain(
-        'width: 1200, height: 630'
+      expect(source, `${file} does not reference the share image`).toContain(
+        SHARE_URL,
       );
+      expect(
+        source,
+        `${file} still references the oversized original`,
+      ).not.toContain(ORIGINAL_SHARE_URL);
+      expect(
+        source,
+        `${file} declares the wrong Open Graph dimensions`,
+      ).toContain('width: 1200, height: 630');
       expect(metadata.width).toBe(1200);
       expect(metadata.height).toBe(630);
     }
@@ -112,7 +142,9 @@ describe('Social share image (F-H3)', () => {
     expect(source).toContain(HOME_SHARE_URL);
     expect(source).not.toContain(SHARE_URL);
     expect(source).toContain('width: 1200, height: 630');
-    expect(source).toMatch(/images: \[\{ url: socialImage, alt: socialImageAlt \}\]/);
+    expect(source).toMatch(
+      /images: \[\{ url: socialImage, alt: socialImageAlt \}\]/,
+    );
   });
 });
 
@@ -120,10 +152,10 @@ describe('Feature-page image derivatives (F-H2)', () => {
   it('serves crystal-ball artwork at 420w and 716w in AVIF then WebP', async () => {
     expect(crystalPicture).not.toBe('');
     expect(crystalPicture).toContain(
-      'srcSet="/assets/crystal-ball-pedestal-420w.avif 420w, /assets/crystal-ball-pedestal.avif 716w"'
+      'srcSet="/assets/crystal-ball-pedestal-420w.avif 420w, /assets/crystal-ball-pedestal.avif 716w"',
     );
     expect(crystalPicture).toContain(
-      'srcSet="/assets/crystal-ball-pedestal-420w.webp 420w, /assets/crystal-ball-pedestal.webp 716w"'
+      'srcSet="/assets/crystal-ball-pedestal-420w.webp 420w, /assets/crystal-ball-pedestal.webp 716w"',
     );
     expect(crystalPicture).toContain('type="image/avif"');
     expect(crystalPicture).toContain('type="image/webp"');
@@ -134,44 +166,48 @@ describe('Feature-page image derivatives (F-H2)', () => {
     expect(crystalPicture).toContain('loading="eager"');
     expectFilesExist(crystalPicture);
 
-    const small = await metadataOf('public/assets/crystal-ball-pedestal-420w.avif');
+    const small = await metadataOf(
+      'public/assets/crystal-ball-pedestal-420w.avif',
+    );
     expect(small.width).toBe(420);
     expect(small.height).toBe(513);
     expect(bytes('public/assets/crystal-ball-pedestal-420w.avif')).toBeLessThan(
-      bytes('public/assets/crystal-ball-pedestal.png')
+      bytes('public/assets/crystal-ball-pedestal.png'),
     );
   });
 
   it('serves the lucky-meter backdrop at 640w, 1024w and 1400w in both modern formats', async () => {
     expect(meterPicture).not.toBe('');
     expect(meterPicture).toContain(
-      'srcSet="/images/lucky-meter-night-sky-640w.avif 640w, /images/lucky-meter-night-sky-1024w.avif 1024w, /images/lucky-meter-night-sky.avif 1400w"'
+      'srcSet="/images/lucky-meter-night-sky-640w.avif 640w, /images/lucky-meter-night-sky-1024w.avif 1024w, /images/lucky-meter-night-sky.avif 1400w"',
     );
     expect(meterPicture).toContain(
-      'srcSet="/images/lucky-meter-night-sky-640w.webp 640w, /images/lucky-meter-night-sky-1024w.webp 1024w, /images/lucky-meter-night-sky.webp 1400w"'
+      'srcSet="/images/lucky-meter-night-sky-640w.webp 640w, /images/lucky-meter-night-sky-1024w.webp 1024w, /images/lucky-meter-night-sky.webp 1400w"',
     );
     expect(meterPicture).toContain('sizes="100vw"');
     // Presentation and priority hints are untouched.
-    expect(meterPicture).toContain('objectPosition: "center 40%"');
+    expect(meterPicture).toContain("objectPosition: 'center 40%'");
     expect(meterPicture).toContain('loading="eager"');
     expect(meterPicture).toContain('fetchPriority="high"');
     expectFilesExist(meterPicture);
 
-    const small = await metadataOf('public/images/lucky-meter-night-sky-640w.avif');
+    const small = await metadataOf(
+      'public/images/lucky-meter-night-sky-640w.avif',
+    );
     expect(small.width).toBe(640);
     expect(small.height).toBe(1170);
     expect(bytes('public/images/lucky-meter-night-sky-640w.avif')).toBeLessThan(
-      bytes('public/images/lucky-meter-night-sky.avif')
+      bytes('public/images/lucky-meter-night-sky.avif'),
     );
   });
 
   it('serves the reveal backdrop at 1280w, 1920w and 2949w and declares intrinsic dimensions', async () => {
     expect(revealPicture).not.toBe('');
     expect(revealPicture).toContain(
-      'srcSet="/NGC4216_crawford-1280w.avif 1280w, /NGC4216_crawford-1920w.avif 1920w, /NGC4216_crawford.avif 2949w"'
+      'srcSet="/NGC4216_crawford-1280w.avif 1280w, /NGC4216_crawford-1920w.avif 1920w, /NGC4216_crawford.avif 2949w"',
     );
     expect(revealPicture).toContain(
-      'srcSet="/NGC4216_crawford-1280w.webp 1280w, /NGC4216_crawford-1920w.webp 1920w, /NGC4216_crawford.webp 2949w"'
+      'srcSet="/NGC4216_crawford-1280w.webp 1280w, /NGC4216_crawford-1920w.webp 1920w, /NGC4216_crawford.webp 2949w"',
     );
     expect(revealPicture).toContain('type="image/avif"');
     expect(revealPicture).toContain('type="image/webp"');
@@ -189,7 +225,7 @@ describe('Feature-page image derivatives (F-H2)', () => {
     expect(small.width).toBe(1280);
     expect(small.height).toBe(1236);
     expect(bytes('public/NGC4216_crawford-1280w.avif')).toBeLessThan(
-      bytes('public/NGC4216_crawford.jpg')
+      bytes('public/NGC4216_crawford.jpg'),
     );
   });
 
@@ -210,7 +246,7 @@ describe('Feature-page image derivatives (F-H2)', () => {
     expect(avif.width).toBe(569);
     expect(avif.height).toBe(464);
     expect(bytes('public/IMG_20260731_055452_187611.avif')).toBeLessThan(
-      bytes('public/IMG_20260731_055452_187611.png')
+      bytes('public/IMG_20260731_055452_187611.png'),
     );
   });
 });

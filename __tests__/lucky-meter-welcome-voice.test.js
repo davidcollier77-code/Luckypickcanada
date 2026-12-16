@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * The locally bundled Lucky Meter welcome voice.
  *
  * It is one prerecorded WAV owned by the existing Lucky Meter Howler module,
- * outside the 14-cue set and hub-readiness wait. Playback is requested only by
+ * outside the 16-cue set and hub-readiness wait. Playback is requested only by
  * a committed homepage entry, resumes the shared context synchronously, plays
  * once per call, and never rejects or throws when the asset or context fails.
  */
@@ -146,18 +146,20 @@ describe('Lucky Meter welcome voice playback', () => {
     expect(sound.play).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps the 14-cue opening set and readiness scope unchanged', async () => {
+  it('keeps the 16-cue opening set and readiness scope unchanged', async () => {
     const audio = await loadAudio();
-    expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(14);
+    expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(16);
     expect(audio.LUCKY_METER_AUDIO_FILES).not.toContain(VOICE_URL);
 
     await audio.prepareLuckyMeterAudio();
-    expect(howler.instances).toHaveLength(14);
-    expect(howler.instances.every((sound) => sound.options.src[0] !== VOICE_URL)).toBe(true);
+    expect(howler.instances).toHaveLength(16);
+    expect(
+      howler.instances.every((sound) => sound.options.src[0] !== VOICE_URL),
+    ).toBe(true);
 
     await audio.playLuckyMeterWelcomeVoice();
-    expect(howler.instances).toHaveLength(15);
-    expect(howler.instances[14].options.src).toEqual([VOICE_URL]);
+    expect(howler.instances).toHaveLength(17);
+    expect(howler.instances[16].options.src).toEqual([VOICE_URL]);
     // The existing opening set is still loaded and ready; the voice is extra.
     expect(audio.getLuckyMeterAudioReadiness().ready).toBe(true);
   });
@@ -198,7 +200,9 @@ describe('Lucky Meter welcome voice playback', () => {
     const audio = await loadAudio();
     howler.mode = 'manual';
     let active = true;
-    const pending = audio.playLuckyMeterWelcomeVoice({ shouldPlay: () => active });
+    const pending = audio.playLuckyMeterWelcomeVoice({
+      shouldPlay: () => active,
+    });
     await vi.waitFor(() => expect(howler.instances).toHaveLength(1));
     const sound = howler.instances[0];
 
@@ -262,7 +266,9 @@ describe('Lucky Meter welcome voice playback', () => {
     });
 
     let active = true;
-    const pending = audio.playLuckyMeterWelcomeVoice({ shouldPlay: () => active });
+    const pending = audio.playLuckyMeterWelcomeVoice({
+      shouldPlay: () => active,
+    });
     await vi.waitFor(() => expect(context.resume).toHaveBeenCalled());
     const sound = howler.instances[0];
     active = false;
@@ -276,7 +282,9 @@ describe('Lucky Meter welcome voice playback', () => {
     const audio = await loadAudio();
     const shouldPlay = vi.fn(() => false);
 
-    await expect(audio.playLuckyMeterWelcomeVoice({ shouldPlay })).resolves.toBe(false);
+    await expect(
+      audio.playLuckyMeterWelcomeVoice({ shouldPlay }),
+    ).resolves.toBe(false);
     expect(shouldPlay).toHaveBeenCalledTimes(1);
     expect(howler.unlock).not.toHaveBeenCalled();
     expect(howler.instances).toHaveLength(0);
@@ -312,7 +320,10 @@ describe('Lucky Meter welcome voice playback', () => {
 
 describe('Lucky Meter welcome voice asset', () => {
   it('ships the documented local WAV with the exact phrase metadata', () => {
-    const wavPath = join(process.cwd(), 'public/sounds/lucky-meter-welcome-voice.wav');
+    const wavPath = join(
+      process.cwd(),
+      'public/sounds/lucky-meter-welcome-voice.wav',
+    );
     const docPath = join(
       process.cwd(),
       'public/sounds/lucky-meter-welcome-voice-sources.md',

@@ -1,11 +1,19 @@
 # Project Progress — Significant Milestones
 
-## 2026-12-16 — Shared Prettier formatting workflow in agent governance (Spec 309)
+## 2026-12-16 — Lucky Meter pointer, dimensional polish and tier-accurate audio (Spec 310)
+
+- Restored the production fixed gold maple-leaf pointer with curved supporting arm at 7:30 (shared leaf geometry, veins, spout metals, root sibling of the wheel); leaf centre sits on the 225° ray at radius 1.30 and the selected chamber aligns beneath it. CSS fallback keeps the complete pointer/arm structure.
+- Tuned materials, environment, glass/reflection shaders, lighting and selected-chamber contrast across all quality tiers without changing layout, palettes, thresholds, 12 s choreography, density ladder, 2.2 MP budget or 3× cap.
+- Replaced generic event sound reuse with five trimmed derivatives (meteor whoosh/sizzle, silver burst, red firework burst, willow crackle) and a 16-key/17-file set: meteor uses rushing/sizzle/burn layers only, lightning uses immediate `electrical_arc.mp3`, thunder follows each strike with distance-dependent delay and bounded fades, firework pops stay crisp, the finale is layered, and the willow crackle fades/stops on the last-spark schedule. Engine plan beats, queued cues, finale rocket launch (520 ms lead) and finale spawn dispatch on the painted frame.
+- Added three-tier OfflineAudioContext Playwright mix tests, fixed-pointer renderer/stage/layout tests, constrained-phone live-scene test, CSS fallback arm check and updated shard weights/scheduling assertions. Updated source-guard tests for Prettier formatting/class order and 16-key counts.
+- Local verification passed: TypeScript, full Vitest (163 files / 2,013 tests), audio-mix (dev + production), A17 render-quality, production constrained/fallback checks, Prettier check, pre-submit gate, production build (438,641,377 bytes / 418.32 MiB combined including cache, below 495 MiB). Three audio-only review previews supplied under `specs/310-lucky-meter-pointer-render-audio-sync/evidence/`; subjective listening and physical-device checks remain unverified.
+
+## 2026-12-16 — Shared Prettier formatting workflow in agent governance (Spec 309; merged in PR #2189)
 
 - Added one shared `AGENTS.md` Code formatting subsection for ChatGPT and Freebuff. It directs both agents to format only explicit changed/added supported source/configuration paths, check the same paths, exclude generated/ignored outputs, lockfiles and unrelated paths, review the diff, and avoid adding scripts, dependencies, hooks or editor settings.
 - Extended `__tests__/agent-governance-single-source.test.js` to protect shared-section placement, the write/check commands, the safeguards and the measured 213-line AGENTS.md budget.
 - Reused the existing Prettier 3.10.3 and Tailwind plugin setup. No startup file, package manifest, lockfile, dependency, script, hook, editor setting, workflow or application file changed.
-- Submitted as a dedicated governance PR. GitHub verification and both owner approval commands remain pending; the PR is left open and unmerged for owner review.
+- Merged as PR #2189 before Spec 310.
 
 ## 2026-12-16 — Prettier and Tailwind CSS Prettier plugin (Spec 308, merged as PR #2188)
 

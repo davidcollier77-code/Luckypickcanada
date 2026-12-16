@@ -34,7 +34,11 @@ import {
   prefersReducedMotion,
   watchContextLoss,
 } from '../app/lib/graphics-capabilities';
-import { FRAME_SOURCES, getAdaptivePlan, recordFrameSample } from '../app/lib/adaptive-performance';
+import {
+  FRAME_SOURCES,
+  getAdaptivePlan,
+  recordFrameSample,
+} from '../app/lib/adaptive-performance';
 import { observeRefreshTimestamp } from '../app/lib/frame-cadence';
 import { createCelebrationCadence } from '../app/lib/lucky-meter/celebration-cadence';
 import {
@@ -55,13 +59,20 @@ import {
   readMaxPointSize,
 } from '../app/lib/gpu-particles';
 import { createSkyLightProgram } from '../app/lib/gpu-lighting';
-import { clearSceneLights, publishSceneLights } from '../app/lib/gpu-scene-light';
+import {
+  clearSceneLights,
+  publishSceneLights,
+} from '../app/lib/gpu-scene-light';
 import { depthScale } from '../app/lib/gpu-math';
-import { getThunderCue, getThunderDelayMs } from '../app/lib/lucky-meter/event-audio';
+import {
+  getThunderCue,
+  getThunderDelayMs,
+} from '../app/lib/lucky-meter/event-audio';
 import {
   FINALE_SHELLS,
   FIREWORK_CRACKLE_FADE_CUE,
   FIREWORK_CRACKLE_STOP_CUE,
+  FIREWORK_FINALE_CUE_LEAD_MS,
   FIREWORK_PALETTES,
   GOLDEN_RAIN_TUNING,
   OPENING_BURST_TUNING,
@@ -162,8 +173,14 @@ function createSurface(canvas, { haze = false, skyLight = false } = {}) {
   });
   if (!gl) return null;
 
-  let pointProgram = createProgram(gl, POINT_VERTEX_SHADER, POINT_FRAGMENT_SHADER);
-  let hazeProgram = haze ? createProgram(gl, HAZE_VERTEX_SHADER, HAZE_FRAGMENT_SHADER) : null;
+  let pointProgram = createProgram(
+    gl,
+    POINT_VERTEX_SHADER,
+    POINT_FRAGMENT_SHADER,
+  );
+  let hazeProgram = haze
+    ? createProgram(gl, HAZE_VERTEX_SHADER, HAZE_FRAGMENT_SHADER)
+    : null;
   const skyProgram = skyLight ? createSkyLightProgram(gl) : null;
   if (!pointProgram || (haze && !hazeProgram)) {
     if (pointProgram) gl.deleteProgram(pointProgram);
@@ -239,7 +256,11 @@ function createSurface(canvas, { haze = false, skyLight = false } = {}) {
       gl.uniform1f(hazeLocations.time, time);
       gl.uniform1f(hazeLocations.alpha, alpha);
       gl.uniform2f(hazeLocations.resolution, width, height);
-      gl.uniform2f(hazeLocations.flashPosition, flashPosition[0], flashPosition[1]);
+      gl.uniform2f(
+        hazeLocations.flashPosition,
+        flashPosition[0],
+        flashPosition[1],
+      );
       gl.uniform1f(hazeLocations.flash, flash);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     },
@@ -263,7 +284,14 @@ function createSurface(canvas, { haze = false, skyLight = false } = {}) {
       gl.useProgram(skyProgram.program);
       gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
       gl.enableVertexAttribArray(skyProgram.attributes.uv);
-      gl.vertexAttribPointer(skyProgram.attributes.uv, 2, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribPointer(
+        skyProgram.attributes.uv,
+        2,
+        gl.FLOAT,
+        false,
+        0,
+        0,
+      );
       gl.uniform2f(skyProgram.uniforms.resolution, width, height);
       gl.uniform1f(skyProgram.uniforms.time, time);
       gl.uniform1f(skyProgram.uniforms.global, alpha);
@@ -300,7 +328,11 @@ function createSurface(canvas, { haze = false, skyLight = false } = {}) {
       gl.vertexAttribPointer(pointLocations.color, 4, gl.FLOAT, false, 0, 0);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, sizeBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, batch.sizes.subarray(0, batch.count), gl.DYNAMIC_DRAW);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        batch.sizes.subarray(0, batch.count),
+        gl.DYNAMIC_DRAW,
+      );
       gl.enableVertexAttribArray(pointLocations.size);
       gl.vertexAttribPointer(pointLocations.size, 1, gl.FLOAT, false, 0, 0);
 
@@ -352,7 +384,11 @@ function buildBranchSegments({
   const dy = endY - startY;
   const length = Math.hypot(dx, dy);
 
-  if (generation >= maxGeneration || length < 0.004 || segments.length >= maxSegments) {
+  if (
+    generation >= maxGeneration ||
+    length < 0.004 ||
+    segments.length >= maxSegments
+  ) {
     segments.push({ startX, startY, endX, endY, generation });
     return;
   }
@@ -396,7 +432,8 @@ function buildBranchSegments({
   for (let fork = 0; fork < forks; fork += 1) {
     if (random() >= branchProbability * (fork === 0 ? 1 : 0.55)) continue;
     const direction = fork === 0 ? 1 : -1;
-    const angle = Math.atan2(dy, dx) + direction * randomBetween(random, 0.32, 1.02);
+    const angle =
+      Math.atan2(dy, dx) + direction * randomBetween(random, 0.32, 1.02);
     const branchLength = length * randomBetween(random, 0.34, 0.78);
     buildBranchSegments({
       startX: midX,
@@ -455,7 +492,10 @@ export function createCosmicEventEngine({
   if (!canvas || typeof window === 'undefined') return null;
 
   const quality = getRenderQuality();
-  const farSurface = createSurface(canvas, { haze: quality.haze, skyLight: true });
+  const farSurface = createSurface(canvas, {
+    haze: quality.haze,
+    skyLight: true,
+  });
   if (!farSurface) return null;
 
   const nearSurface =
@@ -465,11 +505,15 @@ export function createCosmicEventEngine({
 
   const reducedMotion = prefersReducedMotion();
   const coarsePointer =
-    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
 
   let width = Math.max(1, window.innerWidth);
   let height = Math.max(1, window.innerHeight);
-  let pixelRatio = Math.min(window.devicePixelRatio || 1, quality.maxPixelRatio);
+  let pixelRatio = Math.min(
+    window.devicePixelRatio || 1,
+    quality.maxPixelRatio,
+  );
   let resolutionScale = 1;
   let qualityScale = 1;
   let qualitySteps = 0;
@@ -499,9 +543,13 @@ export function createCosmicEventEngine({
   const farLimit = Math.round(
     basePointBudget * (nearSurface ? (isFireworkEvent ? 0.62 : 0.6) : 1),
   );
-  const nearLimit = Math.round(basePointBudget * (isFireworkEvent ? 0.5 : 0.65));
+  const nearLimit = Math.round(
+    basePointBudget * (isFireworkEvent ? 0.5 : 0.65),
+  );
   const farBatch = new PointBatch(Math.round(farLimit * 0.6), farLimit);
-  const nearBatch = nearSurface ? new PointBatch(Math.round(nearLimit * 0.6), nearLimit) : null;
+  const nearBatch = nearSurface
+    ? new PointBatch(Math.round(nearLimit * 0.6), nearLimit)
+    : null;
 
   const maxLiveParticles = isFireworkEvent
     ? quality.tier === 'high'
@@ -523,7 +571,11 @@ export function createCosmicEventEngine({
   const finaleCorePalette = FIREWORK_PALETTES.finaleCore.map(hexToRgb);
   const willowPalette = FIREWORK_PALETTES.willow.map(hexToRgb);
   const goldenRainPalette = FIREWORK_PALETTES.goldenRain.map(hexToRgb);
-  const emberPalette = [hexToRgb('#ffb347'), hexToRgb('#ffd08a'), hexToRgb('#ff8a3d')];
+  const emberPalette = [
+    hexToRgb('#ffb347'),
+    hexToRgb('#ffd08a'),
+    hexToRgb('#ff8a3d'),
+  ];
   const boltCore = hexToRgb('#ffffff');
   const boltHalo = hexToRgb('#9cc4ff');
   const boltDepth = hexToRgb('#6f9bff');
@@ -560,6 +612,7 @@ export function createCosmicEventEngine({
   const cueQueue = [];
   let nextSpawnIndex = 0;
   let finaleSpawned = false;
+  let finaleLaunchStarted = false;
   let finaleSparkEndsAt = 0;
   let finaleCrackleFadeAt = 0;
   let finaleCrackleStopAt = 0;
@@ -589,7 +642,9 @@ export function createCosmicEventEngine({
     centreY = height / 2;
     const previousWidth = farSurface.width || width;
     const previousHeight = farSurface.height || height;
-    pixelRatio = Math.min(window.devicePixelRatio || 1, quality.maxPixelRatio) * resolutionScale;
+    pixelRatio =
+      Math.min(window.devicePixelRatio || 1, quality.maxPixelRatio) *
+      resolutionScale;
     pixelRatio = Math.max(1, pixelRatio);
     effectScale = clamp(Math.sqrt((width * height) / (1440 * 900)), 0.82, 1.55);
 
@@ -631,21 +686,24 @@ export function createCosmicEventEngine({
 
   /** Publishes the engine-only diagnostic facts the evidence panel may show. */
   function publishDiagnostics() {
-    publishEngineDiagnostics({
-      running: !completed && !destroyed && !contextLost,
-      eventId,
-      qualitySteps,
-      qualityScale,
-      resolutionScale,
-      nearSurface: Boolean(nearSurface),
-      nearDead,
-      contextLost,
-      stageWidth: width,
-      stageHeight: height,
-      canvasWidth: canvas.width,
-      canvasHeight: canvas.height,
-      pixelRatio,
-    }, diagnosticsToken);
+    publishEngineDiagnostics(
+      {
+        running: !completed && !destroyed && !contextLost,
+        eventId,
+        qualitySteps,
+        qualityScale,
+        resolutionScale,
+        nearSurface: Boolean(nearSurface),
+        nearDead,
+        contextLost,
+        stageWidth: width,
+        stageHeight: height,
+        canvasWidth: canvas.width,
+        canvasHeight: canvas.height,
+        pixelRatio,
+      },
+      diagnosticsToken,
+    );
   }
 
   // The newest engine owns the shared diagnostic store; an older overlapping
@@ -753,7 +811,9 @@ export function createCosmicEventEngine({
     const surface = near && canUseNear() ? nearSurface : farSurface;
     const batch = near && canUseNear() ? nearBatch : farBatch;
     if (!batch || !surface) return;
-    if (!batch.push(x, y, size, color, alpha, pixelRatio, surface.maxPointSize)) {
+    if (
+      !batch.push(x, y, size, color, alpha, pixelRatio, surface.maxPointSize)
+    ) {
       droppedPoints += 1;
     }
   }
@@ -770,7 +830,17 @@ export function createCosmicEventEngine({
    */
   function addLight({ x, y, radius, intensity, color, life, kind }) {
     if (activeLights.length >= 8) activeLights.shift();
-    const entry = { x, y, radius, intensity, peak: intensity, age: 0, life, color, kind };
+    const entry = {
+      x,
+      y,
+      radius,
+      intensity,
+      peak: intensity,
+      age: 0,
+      life,
+      color,
+      kind,
+    };
     activeLights.push(entry);
     return entry;
   }
@@ -850,7 +920,10 @@ export function createCosmicEventEngine({
       kind: 'meteor-impact',
     });
     if (meteor.isFinale) {
-      spawnShockwave(x, y, { radius: Math.max(width, height) * 0.22, life: 0.9 });
+      spawnShockwave(x, y, {
+        radius: Math.max(width, height) * 0.22,
+        life: 0.9,
+      });
     }
     const count = meteor.isFinale ? 30 : 10;
     for (let index = 0; index < count; index += 1) {
@@ -880,8 +953,14 @@ export function createCosmicEventEngine({
   function projectMeteorSample(meteor, progress, out) {
     const sampleDepth = clamp(meteor.depth * (1 + progress * 0.62), 0.3, 2.6);
     const sampleScale = depthScale(sampleDepth);
-    out.x = centreX + (meteor.worldX - meteor.directionX * meteor.lengthWorld * progress) * sampleScale;
-    out.y = centreY + (meteor.worldY - meteor.directionY * meteor.lengthWorld * progress) * sampleScale;
+    out.x =
+      centreX +
+      (meteor.worldX - meteor.directionX * meteor.lengthWorld * progress) *
+        sampleScale;
+    out.y =
+      centreY +
+      (meteor.worldY - meteor.directionY * meteor.lengthWorld * progress) *
+        sampleScale;
     out.scale = sampleScale;
     return out;
   }
@@ -939,7 +1018,10 @@ export function createCosmicEventEngine({
       }
 
       // A meteor that never entered the viewport is discarded quietly.
-      if (!meteor.entered && (headY > height + 320 || headX < -width * 0.8 || headX > width * 1.8)) {
+      if (
+        !meteor.entered &&
+        (headY > height + 320 || headX < -width * 0.8 || headX > width * 1.8)
+      ) {
         if (meteor.light) meteor.light.peak = 0;
         meteors.splice(index, 1);
         continue;
@@ -987,17 +1069,29 @@ export function createCosmicEventEngine({
         // consecutive samples overlapping into one streak rather than a dotted
         // line, whatever the frame rate does to the sample count.
         const size = Math.max(4.4, thickness * (1.1 + progress * 1.4));
-        const alpha = meteor.alpha ?? (meteor.isFinale ? 1 : 0.5 + meteor.depth * 0.32);
+        const alpha =
+          meteor.alpha ?? (meteor.isFinale ? 1 : 0.5 + meteor.depth * 0.32);
         const fade = Math.pow(1 - progress, 1.35);
 
         pushPoint(x, y, size, color, fade * alpha * globalAlpha, meteor.near);
         // Ionised sheath around the core.
-        pushPoint(x, y, size * 2.9, color, fade * alpha * 0.16 * globalAlpha, meteor.near);
+        pushPoint(
+          x,
+          y,
+          size * 2.9,
+          color,
+          fade * alpha * 0.16 * globalAlpha,
+          meteor.near,
+        );
       }
 
       // Hot head: a tight nucleus, a compact flare and a wide atmospheric halo.
-      const headAlpha = (meteor.isFinale ? 1 : 0.55 + meteor.depth * 0.4) * globalAlpha;
-      const headRadius = Math.max(1.4, meteor.thicknessWorld * headScale * effectScale);
+      const headAlpha =
+        (meteor.isFinale ? 1 : 0.55 + meteor.depth * 0.4) * globalAlpha;
+      const headRadius = Math.max(
+        1.4,
+        meteor.thicknessWorld * headScale * effectScale,
+      );
 
       // A brief ignition flare as the meteor crosses into the frame.
       if (meteor.flash > 0) {
@@ -1011,12 +1105,40 @@ export function createCosmicEventEngine({
           flare * 0.34,
           meteor.near,
         );
-        pushPoint(headX, headY, 36 * effectScale, [1, 1, 1], flare * 0.72, meteor.near);
+        pushPoint(
+          headX,
+          headY,
+          36 * effectScale,
+          [1, 1, 1],
+          flare * 0.72,
+          meteor.near,
+        );
       }
 
-      pushPoint(headX, headY, headRadius * 26, meteor.headColor, headAlpha * 0.18, meteor.near);
-      pushPoint(headX, headY, headRadius * 9, meteor.headColor, headAlpha * 0.42, meteor.near);
-      pushPoint(headX, headY, headRadius * 3.2, meteor.headColor, headAlpha, meteor.near);
+      pushPoint(
+        headX,
+        headY,
+        headRadius * 26,
+        meteor.headColor,
+        headAlpha * 0.18,
+        meteor.near,
+      );
+      pushPoint(
+        headX,
+        headY,
+        headRadius * 9,
+        meteor.headColor,
+        headAlpha * 0.42,
+        meteor.near,
+      );
+      pushPoint(
+        headX,
+        headY,
+        headRadius * 3.2,
+        meteor.headColor,
+        headAlpha,
+        meteor.near,
+      );
 
       // Shed fragments: small bright grains that inherit a little of the head's
       // velocity and then slow down, which reads as material breaking off.
@@ -1033,7 +1155,8 @@ export function createCosmicEventEngine({
             size: randomBetween(planRandom, 1.2, 2.6) * effectScale,
             age: 0,
             life: randomBetween(planRandom, 0.35, 0.85),
-            color: planRandom() > 0.5 ? hexToRgb('#ffcf7a') : hexToRgb('#ff8a3d'),
+            color:
+              planRandom() > 0.5 ? hexToRgb('#ffcf7a') : hexToRgb('#ff8a3d'),
             drag: 0.94,
             near: meteor.near,
           });
@@ -1048,7 +1171,10 @@ export function createCosmicEventEngine({
           y: headY + randomBetween(planRandom, -4, 4),
           vx: randomBetween(planRandom, -12, 12) - meteor.directionX * 26,
           vy: randomBetween(planRandom, 8, 34),
-          size: randomBetween(planRandom, 6, 12) * effectScale * (meteor.near ? 1.35 : 1),
+          size:
+            randomBetween(planRandom, 6, 12) *
+            effectScale *
+            (meteor.near ? 1.35 : 1),
           growth: randomBetween(planRandom, 22, 46) * effectScale,
           age: 0,
           life: randomBetween(planRandom, 1.1, 2.1),
@@ -1064,7 +1190,9 @@ export function createCosmicEventEngine({
   function spawnLightning(spec, isFinale = false) {
     // `band` places the strike in the near, middle or far distance. The finale is
     // deliberately in front of everything.
-    const depth = isFinale ? 1.9 : spec.depth ?? randomBetween(planRandom, 0.42, 1.45);
+    const depth = isFinale
+      ? 1.9
+      : (spec.depth ?? randomBetween(planRandom, 0.42, 1.45));
     const scale = depthScale(depth);
     const near = isFinale || (canUseNear() && depth > 0.95);
 
@@ -1083,7 +1211,7 @@ export function createCosmicEventEngine({
       startY: 0,
       endX: randomBetween(planRandom, -spread * 0.35, spread * 0.35),
       endY: reach,
-      roughness: (isFinale ? 0.16 : 0.12 + depth * 0.04),
+      roughness: isFinale ? 0.16 : 0.12 + depth * 0.04,
       generation: 0,
       maxGeneration,
       branchProbability: isFinale ? 0.34 : 0.17 + depth * 0.1,
@@ -1140,7 +1268,10 @@ export function createCosmicEventEngine({
     emitCue(isFinale ? 'lightning-finale' : 'lightning');
     // Thunder is a separate, delayed cue: the flash is seen first, and a
     // distant strike arrives later and softer than a close one.
-    queueCue(elapsed + getThunderDelayMs(depth, isFinale), getThunderCue(depth, isFinale));
+    queueCue(
+      elapsed + getThunderDelayMs(depth, isFinale),
+      getThunderCue(depth, isFinale),
+    );
   }
 
   function updateLightning(deltaSeconds, globalAlpha) {
@@ -1172,7 +1303,10 @@ export function createCosmicEventEngine({
 
       if (intensity > strongestFlash) {
         strongestFlash = intensity;
-        flashPosition = [strike.anchorX, Math.max(40, strike.anchorY + strike.reach * 0.4)];
+        flashPosition = [
+          strike.anchorX,
+          Math.max(40, strike.anchorY + strike.reach * 0.4),
+        ];
       }
 
       // Sample densely enough that the channel is continuous rather than beaded.
@@ -1190,16 +1324,21 @@ export function createCosmicEventEngine({
         const startFan = 0.5 + 0.5 * segment.startY;
         const endFan = 0.5 + 0.5 * segment.endY;
 
-        const sx = strike.anchorX + segment.startX * width * 0.5 * startScale * startFan;
+        const sx =
+          strike.anchorX + segment.startX * width * 0.5 * startScale * startFan;
         const sy = strike.anchorY + segment.startY * strike.reach;
-        const ex = strike.anchorX + segment.endX * width * 0.5 * endScale * endFan;
+        const ex =
+          strike.anchorX + segment.endX * width * 0.5 * endScale * endFan;
         const ey = strike.anchorY + segment.endY * strike.reach;
 
         const dx = ex - sx;
         const dy = ey - sy;
         const length = Math.hypot(dx, dy);
         const steps = Math.max(1, Math.ceil(length / step));
-        const taper = segment.generation === 0 ? 1 : Math.max(0.3, 1 - segment.generation * 0.14);
+        const taper =
+          segment.generation === 0
+            ? 1
+            : Math.max(0.3, 1 - segment.generation * 0.14);
         const localScale = (startScale + endScale) * 0.5;
 
         for (let sample = 0; sample <= steps; sample += 1) {
@@ -1208,14 +1347,29 @@ export function createCosmicEventEngine({
           const y = sy + dy * progress;
           const coreSize = Math.max(
             step * 2.6,
-            strike.width * taper * localScale * effectScale * (0.85 + 0.25 * Math.sin(progress * Math.PI)),
+            strike.width *
+              taper *
+              localScale *
+              effectScale *
+              (0.85 + 0.25 * Math.sin(progress * Math.PI)),
           );
-          const alpha = (segment.generation === 0 ? 1 : 0.68) * intensity * retraction * globalAlpha;
+          const alpha =
+            (segment.generation === 0 ? 1 : 0.68) *
+            intensity *
+            retraction *
+            globalAlpha;
 
           pushPoint(x, y, coreSize, boltCore, alpha * 1.25, strike.near);
           pushPoint(x, y, coreSize * 2.6, boltHalo, alpha * 0.4, strike.near);
           if (sample % 2 === 0) {
-            pushPoint(x, y, coreSize * 7.5, boltDepth, alpha * 0.12, strike.near);
+            pushPoint(
+              x,
+              y,
+              coreSize * 7.5,
+              boltDepth,
+              alpha * 0.12,
+              strike.near,
+            );
           }
         }
       }
@@ -1312,13 +1466,17 @@ export function createCosmicEventEngine({
             : kind === 'gold'
               ? finalePalette
               : redPalette;
-    const count = Math.min(remaining, Math.round(spec.count * scale * (coarsePointer ? 0.85 : 1)));
+    const count = Math.min(
+      remaining,
+      Math.round(spec.count * scale * (coarsePointer ? 0.85 : 1)),
+    );
     if (count <= 0) return null;
 
     const depth = spec.depth ?? 0.85;
     const projection = depthScale(depth);
     const nearForParticle = (index) =>
-      canUseNear() && (spec.foreground === true || (spec.nearRatio ?? 0) * count > index);
+      canUseNear() &&
+      (spec.foreground === true || (spec.nearRatio ?? 0) * count > index);
 
     for (let index = 0; index < count; index += 1) {
       // A real sphere, not a ring: the depth component gives each particle its
@@ -1344,8 +1502,10 @@ export function createCosmicEventEngine({
           vy: -dy * speed * projection,
           colour: palette[index % palette.length],
           size:
-            (isGold ? randomBetween(planRandom, 5.5, 9.6)
-              : isSilver ? randomBetween(planRandom, 2.6, 4.6)
+            (isGold
+              ? randomBetween(planRandom, 5.5, 9.6)
+              : isSilver
+                ? randomBetween(planRandom, 2.6, 4.6)
                 : randomBetween(planRandom, 5.2, 9.4)) *
             (0.9 + (spec.sizeMultiplier ?? 1) * 0.18) *
             (spec.sizeScale ?? 1) *
@@ -1361,7 +1521,8 @@ export function createCosmicEventEngine({
           // opens with slightly more gravity than the old gold shell.
           gravity: isWillow ? 88 : isGold ? 62 : isSilver ? 48 : 78,
           drag: isWillow ? 0.993 : isGold ? 0.988 : isSilver ? 0.989 : 0.977,
-          trail: spec.trail ?? (isWillow ? 22 : isGold ? 12 : isSilver ? 13 : 8),
+          trail:
+            spec.trail ?? (isWillow ? 22 : isGold ? 12 : isSilver ? 13 : 8),
           kind: isWillow ? 'willow' : kind,
           near: nearForParticle(index),
           depth: depth + dz * 0.32,
@@ -1376,7 +1537,12 @@ export function createCosmicEventEngine({
       bornAt: elapsed,
       screenX,
       screenY,
-      flash: kind === 'gold' || kind === 'goldCore' ? 1.6 : kind === 'willow' ? 0 : 1,
+      flash:
+        kind === 'gold' || kind === 'goldCore'
+          ? 1.6
+          : kind === 'willow'
+            ? 0
+            : 1,
       // A brief bloom, not a lamp: a huge opaque disc hides the shell it belongs to.
       flashSize:
         Math.max(70, Math.min(320, (spec.speed ?? 160) * 0.42)) *
@@ -1387,7 +1553,12 @@ export function createCosmicEventEngine({
 
     // The detonation lights the sky, the smoke and the gold around it.
     const lightStrength =
-      spec.light ?? (kind === 'gold' || kind === 'goldCore' ? 1.35 : kind === 'willow' ? 0.55 : 0.62);
+      spec.light ??
+      (kind === 'gold' || kind === 'goldCore'
+        ? 1.35
+        : kind === 'willow'
+          ? 0.55
+          : 0.62);
     addLight({
       x: screenX,
       y: screenY,
@@ -1412,7 +1583,10 @@ export function createCosmicEventEngine({
    */
   function spawnGoldenFall(screenX, screenY, count) {
     const remaining = Math.max(0, maxLiveParticles - liveParticleCount());
-    const total = Math.min(remaining, Math.round(count * quality.particleScale * qualityScale));
+    const total = Math.min(
+      remaining,
+      Math.round(count * quality.particleScale * qualityScale),
+    );
     if (total <= 0) return null;
 
     const tuning = GOLDEN_RAIN_TUNING;
@@ -1434,19 +1608,35 @@ export function createCosmicEventEngine({
         x = width * (0.035 + clamp(fraction, 0, 0.999999) * 0.93);
         y = randomBetween(planRandom, -height * 0.03, screenY + height * 0.06);
         const angle = Math.PI / 2 + randomBetween(planRandom, -0.62, 0.62);
-        const speed = randomBetween(planRandom, spreadSpeed * 0.035, spreadSpeed * 0.11);
-        vx = Math.cos(angle) * speed + randomBetween(planRandom, -width * 0.02, width * 0.02);
-        vy = Math.abs(Math.sin(angle) * speed) + randomBetween(planRandom, 8, 36);
+        const speed = randomBetween(
+          planRandom,
+          spreadSpeed * 0.035,
+          spreadSpeed * 0.11,
+        );
+        vx =
+          Math.cos(angle) * speed +
+          randomBetween(planRandom, -width * 0.02, width * 0.02);
+        vy =
+          Math.abs(Math.sin(angle) * speed) + randomBetween(planRandom, 8, 36);
       } else {
         x = screenX + randomBetween(planRandom, -width * 0.18, width * 0.18);
         y = screenY + randomBetween(planRandom, -height * 0.05, height * 0.12);
         const angle = Math.PI / 2 + randomBetween(planRandom, -0.98, 0.98);
-        const speed = randomBetween(planRandom, spreadSpeed * 0.045, spreadSpeed * 0.13);
-        vx = Math.cos(angle) * speed + randomBetween(planRandom, -width * 0.025, width * 0.025);
-        vy = Math.abs(Math.sin(angle) * speed) + randomBetween(planRandom, 10, 44);
+        const speed = randomBetween(
+          planRandom,
+          spreadSpeed * 0.045,
+          spreadSpeed * 0.13,
+        );
+        vx =
+          Math.cos(angle) * speed +
+          randomBetween(planRandom, -width * 0.025, width * 0.025);
+        vy =
+          Math.abs(Math.sin(angle) * speed) + randomBetween(planRandom, 10, 44);
       }
-      const delay = randomBetween(planRandom, tuning.minDelayMs, tuning.maxDelayMs) / 1000;
-      const life = randomBetween(planRandom, tuning.minLifeMs, tuning.maxLifeMs) / 1000;
+      const delay =
+        randomBetween(planRandom, tuning.minDelayMs, tuning.maxDelayMs) / 1000;
+      const life =
+        randomBetween(planRandom, tuning.minLifeMs, tuning.maxLifeMs) / 1000;
       const bigSpark = planRandom() > 0.88 ? 1.22 : 1;
       particles.push(
         createParticle({
@@ -1454,17 +1644,31 @@ export function createCosmicEventEngine({
           y,
           vx,
           vy,
-          colour: goldenRainPalette[Math.floor(planRandom() * goldenRainPalette.length)],
-          size: randomBetween(planRandom, tuning.minSize, tuning.maxSize) * effectScale * bigSpark,
+          colour:
+            goldenRainPalette[
+              Math.floor(planRandom() * goldenRainPalette.length)
+            ],
+          size:
+            randomBetween(planRandom, tuning.minSize, tuning.maxSize) *
+            effectScale *
+            bigSpark,
           life,
-          gravity: randomBetween(planRandom, tuning.minGravity, tuning.maxGravity),
+          gravity: randomBetween(
+            planRandom,
+            tuning.minGravity,
+            tuning.maxGravity,
+          ),
           drag: randomBetween(planRandom, tuning.minDrag, tuning.maxDrag),
           trail: tuning.trail,
           kind: 'gold',
           near: nearAvailable,
           depth: 1.5,
           delay,
-          brightness: randomBetween(planRandom, tuning.minBrightness, tuning.maxBrightness),
+          brightness: randomBetween(
+            planRandom,
+            tuning.minBrightness,
+            tuning.maxBrightness,
+          ),
         }),
       );
     }
@@ -1477,7 +1681,9 @@ export function createCosmicEventEngine({
 
   function launchFirework(spec, isFinale = false) {
     const originX = spec.originX;
-    const speed = isFinale ? height * 0.72 : randomBetween(planRandom, 520, 700);
+    const speed = isFinale
+      ? height * 0.72
+      : randomBetween(planRandom, 520, 700);
 
     rockets.push({
       x: originX,
@@ -1485,13 +1691,39 @@ export function createCosmicEventEngine({
       targetX: spec.targetX,
       targetY: spec.targetY,
       vy: -speed,
-      vx: ((spec.targetX - originX) / Math.max(1, height + 8 - spec.targetY)) * speed,
+      vx:
+        ((spec.targetX - originX) / Math.max(1, height + 8 - spec.targetY)) *
+        speed,
       spec,
       isFinale,
       near: canUseNear() && spec.targetY > height * 0.46,
       history: [],
     });
     emitCue(isFinale ? 'firework-finale' : 'firework-launch');
+  }
+
+  /**
+   * Launches the visible finale rocket from the bottom centre. Its flight is
+   * timed to the authored cue lead, so the deeper whistle plays while the
+   * rocket is actually rising and the burst detonates at `finaleAt`.
+   */
+  function launchFinaleRocket() {
+    const targetY = height * 0.17;
+    const riseSeconds = Math.max(0.12, FIREWORK_FINALE_CUE_LEAD_MS / 1000);
+    const speed = (height + 8 - targetY) / riseSeconds;
+    rockets.push({
+      x: width * 0.5,
+      y: height + 8,
+      targetX: width * 0.5,
+      targetY,
+      vy: -speed,
+      vx: 0,
+      spec: { finale: true },
+      isFinale: true,
+      near: canUseNear(),
+      history: [],
+    });
+    emitCue('firework-finale');
   }
 
   /** Spawns rising embers and returns the longest authored life in seconds. */
@@ -1523,8 +1755,8 @@ export function createCosmicEventEngine({
   const fireworkCount = Math.round(randomBetween(planRandom, 6, 8));
 
   // The finale's start follows from the event's duration. The fireworks finale
-  // also gets a deeper launch whistle queued before it, so its build-up is
-  // audible and distinct from the opening pops.
+  // launches a visible rocket at `launchCueAtMs`; its deeper whistle plays at
+  // launch and the shell detonates at `finaleAt`.
   const fireworkFinaleTiming = getFireworkFinaleTiming(durationMs);
   const finaleAt =
     eventId === 'meteor'
@@ -1532,9 +1764,6 @@ export function createCosmicEventEngine({
       : eventId === 'lightning'
         ? Math.max(0, durationMs - 2300)
         : fireworkFinaleTiming.finaleAtMs;
-  if (eventId === 'fireworks') {
-    queueCue(fireworkFinaleTiming.launchCueAtMs, 'firework-finale');
-  }
 
   if (eventId === 'meteor') {
     for (let index = 0; index < meteorCount - 1; index += 1) {
@@ -1560,9 +1789,12 @@ export function createCosmicEventEngine({
         at: 220 + (index / Math.max(1, lightningCount - 1)) * durationMs * 0.6,
         type: 'lightning',
         x: width * randomBetween(planRandom, 0.12, 0.88),
-        depth: band === 0 ? randomBetween(planRandom, 0.4, 0.55)
-          : band === 1 ? randomBetween(planRandom, 0.85, 1.05)
-            : randomBetween(planRandom, 1.3, 1.55),
+        depth:
+          band === 0
+            ? randomBetween(planRandom, 0.4, 0.55)
+            : band === 1
+              ? randomBetween(planRandom, 0.85, 1.05)
+              : randomBetween(planRandom, 1.3, 1.55),
       });
     }
   } else if (eventId === 'fireworks') {
@@ -1619,7 +1851,10 @@ export function createCosmicEventEngine({
     if (eventId === 'meteor') {
       spawnMeteor({ x: -width * 0.32, y: height * 0.14 }, true);
     } else if (eventId === 'lightning') {
-      spawnLightning({ x: width * randomBetween(planRandom, 0.44, 0.56) }, true);
+      spawnLightning(
+        { x: width * randomBetween(planRandom, 0.44, 0.56) },
+        true,
+      );
     } else if (eventId === 'fireworks') {
       const centreScreenX = width * 0.5;
       // High enough that the full shell reads above the meter while its golden
@@ -1705,7 +1940,9 @@ export function createCosmicEventEngine({
       let lastSparkEnd = Math.max(willowCueAt, elapsed + emberLife * 1000);
       for (const firework of spawned) {
         for (const particle of firework.particles) {
-          const delaySeconds = Number.isFinite(particle.delay) ? particle.delay : 0;
+          const delaySeconds = Number.isFinite(particle.delay)
+            ? particle.delay
+            : 0;
           lastSparkEnd = Math.max(
             lastSparkEnd,
             elapsed + (delaySeconds + particle.life) * 1000,
@@ -1727,8 +1964,14 @@ export function createCosmicEventEngine({
       finaleSparkEndsAt = lastSparkEnd;
       finaleCrackleFadeAt = crackle.fadeAtMs;
       finaleCrackleStopAt = crackle.stopAtMs;
-      finaleCrackleFadeEntry = queueCue(crackle.fadeAtMs, FIREWORK_CRACKLE_FADE_CUE);
-      finaleCrackleStopEntry = queueCue(crackle.stopAtMs, FIREWORK_CRACKLE_STOP_CUE);
+      finaleCrackleFadeEntry = queueCue(
+        crackle.fadeAtMs,
+        FIREWORK_CRACKLE_FADE_CUE,
+      );
+      finaleCrackleStopEntry = queueCue(
+        crackle.stopAtMs,
+        FIREWORK_CRACKLE_STOP_CUE,
+      );
     }
   }
 
@@ -1755,7 +1998,14 @@ export function createCosmicEventEngine({
         puff.vy += 120 * deltaSeconds;
         const alpha = Math.pow(1 - progress, 1.6) * globalAlpha;
         pushPoint(puff.x, puff.y, puff.size, puff.color, alpha, puff.near);
-        pushPoint(puff.x, puff.y, puff.size * 4.5, puff.color, alpha * 0.24, puff.near);
+        pushPoint(
+          puff.x,
+          puff.y,
+          puff.size * 4.5,
+          puff.color,
+          alpha * 0.24,
+          puff.near,
+        );
         continue;
       }
 
@@ -1766,7 +2016,11 @@ export function createCosmicEventEngine({
       let tintG = smokeGrey[1];
       let tintB = smokeGrey[2];
       let nearest = 0;
-      for (let lightIndex = 0; lightIndex < activeLights.length; lightIndex += 1) {
+      for (
+        let lightIndex = 0;
+        lightIndex < activeLights.length;
+        lightIndex += 1
+      ) {
         const light = activeLights[lightIndex];
         if (light.intensity <= 0.02) continue;
         const distance = Math.hypot(puff.x - light.x, puff.y - light.y);
@@ -1779,13 +2033,18 @@ export function createCosmicEventEngine({
         tintB += light.color[2] * amount * 0.85;
       }
 
-      const fade = Math.sin(Math.min(1, progress) * Math.PI * 0.9) * (0.28 + nearest * 0.5);
-      const tint = [
-        Math.min(1, tintR),
-        Math.min(1, tintG),
-        Math.min(1, tintB),
-      ];
-      pushPoint(puff.x, puff.y, puff.size, tint, fade * globalAlpha * 0.32, puff.near);
+      const fade =
+        Math.sin(Math.min(1, progress) * Math.PI * 0.9) *
+        (0.28 + nearest * 0.5);
+      const tint = [Math.min(1, tintR), Math.min(1, tintG), Math.min(1, tintB)];
+      pushPoint(
+        puff.x,
+        puff.y,
+        puff.size,
+        tint,
+        fade * globalAlpha * 0.32,
+        puff.near,
+      );
     }
   }
 
@@ -1831,9 +2090,24 @@ export function createCosmicEventEngine({
 
       const lifeProgress = ember.age / ember.life;
       const alpha =
-        Math.sin(lifeProgress * Math.PI) * (0.5 + 0.5 * Math.sin(ember.age * 7 + ember.phase));
-      pushPoint(ember.x, ember.y, ember.size, ember.color, alpha * globalAlpha, ember.near);
-      pushPoint(ember.x, ember.y, ember.size * 5, ember.color, alpha * 0.16 * globalAlpha, ember.near);
+        Math.sin(lifeProgress * Math.PI) *
+        (0.5 + 0.5 * Math.sin(ember.age * 7 + ember.phase));
+      pushPoint(
+        ember.x,
+        ember.y,
+        ember.size,
+        ember.color,
+        alpha * globalAlpha,
+        ember.near,
+      );
+      pushPoint(
+        ember.x,
+        ember.y,
+        ember.size * 5,
+        ember.color,
+        alpha * 0.16 * globalAlpha,
+        ember.near,
+      );
     }
   }
 
@@ -1848,7 +2122,11 @@ export function createCosmicEventEngine({
       rocket.x += rocket.vx * deltaSeconds;
       rocket.y += rocket.vy * deltaSeconds;
 
-      for (let trailIndex = 0; trailIndex < rocket.history.length; trailIndex += 1) {
+      for (
+        let trailIndex = 0;
+        trailIndex < rocket.history.length;
+        trailIndex += 1
+      ) {
         const point = rocket.history[trailIndex];
         const progress = trailIndex / Math.max(1, rocket.history.length - 1);
         pushPoint(
@@ -1862,7 +2140,16 @@ export function createCosmicEventEngine({
       }
 
       if (rocket.y <= rocket.targetY) {
-        if (!rocket.isFinale && rocket.spec) {
+        if (rocket.isFinale) {
+          // Hold the rocket at its apex until the authored finale instant so
+          // the boom never lands before `finaleAt`.
+          if (elapsed >= finaleAt) {
+            spawnFinale();
+            rockets.splice(index, 1);
+          } else {
+            rocket.y = rocket.targetY;
+          }
+        } else if (rocket.spec) {
           const spec = rocket.spec;
           spawnBurst(rocket.x, rocket.y, spec);
           spawnBurst(rocket.x, rocket.y, {
@@ -1870,13 +2157,18 @@ export function createCosmicEventEngine({
             kind: spec.kind === 'silver' ? 'silver' : 'red',
             count: spec.count * OPENING_BURST_TUNING.secondaryCountFactor,
             speed: spec.speed * OPENING_BURST_TUNING.secondarySpeedFactor,
-            sizeMultiplier: spec.sizeMultiplier * OPENING_BURST_TUNING.secondarySizeFactor,
+            sizeMultiplier:
+              spec.sizeMultiplier * OPENING_BURST_TUNING.secondarySizeFactor,
             nearRatio: OPENING_BURST_TUNING.secondaryNearRatio,
             light: 0,
           });
-          emitCue(spec.kind === 'silver' ? 'firework-burst-silver' : 'firework-burst');
+          emitCue(
+            spec.kind === 'silver' ? 'firework-burst-silver' : 'firework-burst',
+          );
+          rockets.splice(index, 1);
+        } else {
+          rockets.splice(index, 1);
         }
-        rockets.splice(index, 1);
       }
     }
 
@@ -1885,7 +2177,11 @@ export function createCosmicEventEngine({
     // device hits its point ceiling, the kept points still belong to the main
     // chrysanthemum rather than a later, smaller effect.
     let liveParticles = liveParticleCount();
-    for (let fireworkIndex = 0; fireworkIndex < fireworks.length; fireworkIndex += 1) {
+    for (
+      let fireworkIndex = 0;
+      fireworkIndex < fireworks.length;
+      fireworkIndex += 1
+    ) {
       const firework = fireworks[fireworkIndex];
       const particles = firework.particles;
       let alive = 0;
@@ -1946,8 +2242,12 @@ export function createCosmicEventEngine({
           particle.branched = true;
           const angle = Math.atan2(particle.vy, particle.vx);
           for (let child = 0; child < 2; child += 1) {
-            const childAngle = angle + (child === 0 ? 1 : -1) * randomBetween(planRandom, 0.35, 1.1);
-            const childSpeed = Math.hypot(particle.vx, particle.vy) * randomBetween(planRandom, 0.25, 0.48);
+            const childAngle =
+              angle +
+              (child === 0 ? 1 : -1) * randomBetween(planRandom, 0.35, 1.1);
+            const childSpeed =
+              Math.hypot(particle.vx, particle.vy) *
+              randomBetween(planRandom, 0.25, 0.48);
             firework.particles.push(
               createParticle({
                 x: particle.x,
@@ -1984,7 +2284,10 @@ export function createCosmicEventEngine({
               ? 0.92
               : 1.28;
         const brightness = clamp(particle.brightness ?? 1, 0.25, 1.25);
-        const alpha = Math.min(1, Math.pow(1 - lifeProgress, fadeExponent) * twinkle * brightness);
+        const alpha = Math.min(
+          1,
+          Math.pow(1 - lifeProgress, fadeExponent) * twinkle * brightness,
+        );
 
         // Per-particle depth: the near half of a shell is larger and brighter,
         // which is what turns a ring of dots into a sphere.
@@ -1999,7 +2302,8 @@ export function createCosmicEventEngine({
           const point = history[trailIndex];
           const previous = trailIndex > 0 ? history[trailIndex - 1] : null;
           const trailProgress = trailIndex / Math.max(1, history.length - 1);
-          const trailSize = particle.size * sizeFactor * (0.52 + trailProgress * 0.48);
+          const trailSize =
+            particle.size * sizeFactor * (0.52 + trailProgress * 0.48);
           const trailAlpha = alpha * trailProgress * 0.72 * globalAlpha;
 
           if (previous) {
@@ -2018,7 +2322,14 @@ export function createCosmicEventEngine({
             }
           }
 
-          pushPoint(point.x, point.y, trailSize, particle.colour, trailAlpha, particle.near);
+          pushPoint(
+            point.x,
+            point.y,
+            trailSize,
+            particle.colour,
+            trailAlpha,
+            particle.near,
+          );
         }
 
         pushPoint(
@@ -2072,7 +2383,11 @@ export function createCosmicEventEngine({
       const candidate = activeLights[index];
       if (candidate.intensity <= 0.01) continue;
       let slot = 0;
-      while (slot < topLights.length && topLights[slot].intensity >= candidate.intensity) slot += 1;
+      while (
+        slot < topLights.length &&
+        topLights[slot].intensity >= candidate.intensity
+      )
+        slot += 1;
       if (slot >= 4) continue;
       topLights.splice(slot, 0, candidate);
       if (topLights.length > 4) topLights.pop();
@@ -2081,7 +2396,8 @@ export function createCosmicEventEngine({
   }
 
   function trackPerformance(deltaMs) {
-    if (elapsed < 1000 || (qualitySteps >= 2 && (nearDead || !nearSurface))) return;
+    if (elapsed < 1000 || (qualitySteps >= 2 && (nearDead || !nearSurface)))
+      return;
     frameAccum += deltaMs;
     frameCount += 1;
     if (frameAccum < 1200) return;
@@ -2123,28 +2439,6 @@ export function createCosmicEventEngine({
     // degradation while a genuinely slow callback stream still steps down.
     trackPerformance(wallDeltaMs);
 
-    while (nextSpawnIndex < plan.length && elapsed >= plan[nextSpawnIndex].at) {
-      const beat = plan[nextSpawnIndex];
-      if (beat.type === 'meteor') spawnMeteor(beat);
-      else if (beat.type === 'lightning') spawnLightning(beat);
-      else if (beat.type === 'firework') launchFirework(beat.spec);
-      nextSpawnIndex += 1;
-    }
-    let cueIndex = 0;
-    while (cueIndex < cueQueue.length && cueQueue[cueIndex].at <= elapsed) {
-      const entry = cueQueue[cueIndex];
-      if (entry === finaleCrackleFadeEntry || entry === finaleCrackleStopEntry) {
-        cueIndex += 1;
-        continue;
-      }
-      cueQueue.splice(cueIndex, 1);
-      emitCue(entry.cue);
-    }
-
-    if (!finaleSpawned && elapsed >= finaleAt) {
-      spawnFinale();
-    }
-
     // The plan's emitted cadence, measured from this raw callback stream,
     // decides which callbacks may paint. Expensive simulation, buffer
     // preparation, surface clears and WebGL drawing happen only here.
@@ -2163,6 +2457,41 @@ export function createCosmicEventEngine({
     if (!paint.due) {
       animationFrame = window.requestAnimationFrame(frame);
       return;
+    }
+
+    // Beats, queued cues and the finale are dispatched on the painted clock so
+    // every sound lands on a frame the visitor actually sees, even when the
+    // cadence gate skips raw callbacks.
+    while (nextSpawnIndex < plan.length && elapsed >= plan[nextSpawnIndex].at) {
+      const beat = plan[nextSpawnIndex];
+      if (beat.type === 'meteor') spawnMeteor(beat);
+      else if (beat.type === 'lightning') spawnLightning(beat);
+      else if (beat.type === 'firework') launchFirework(beat.spec);
+      nextSpawnIndex += 1;
+    }
+    let cueIndex = 0;
+    while (cueIndex < cueQueue.length && cueQueue[cueIndex].at <= elapsed) {
+      const entry = cueQueue[cueIndex];
+      if (
+        entry === finaleCrackleFadeEntry ||
+        entry === finaleCrackleStopEntry
+      ) {
+        cueIndex += 1;
+        continue;
+      }
+      cueQueue.splice(cueIndex, 1);
+      emitCue(entry.cue);
+    }
+    if (
+      eventId === 'fireworks' &&
+      !finaleLaunchStarted &&
+      elapsed >= fireworkFinaleTiming.launchCueAtMs
+    ) {
+      finaleLaunchStarted = true;
+      launchFinaleRocket();
+    }
+    if (!finaleSpawned && elapsed >= finaleAt) {
+      spawnFinale();
     }
 
     // Particles advance by the time since the previous painted frame, not by
@@ -2205,7 +2534,8 @@ export function createCosmicEventEngine({
 
     updateLights(deltaSeconds);
 
-    hazeStrength = eventId === 'lightning' ? 0.26 * globalAlpha + flash * 0.6 : 0;
+    hazeStrength =
+      eventId === 'lightning' ? 0.26 * globalAlpha + flash * 0.6 : 0;
     if (hazeStrength > 0.001 && farSurface.hazeAvailable) {
       farSurface.drawHaze({
         time: elapsed / 1000,
@@ -2225,7 +2555,10 @@ export function createCosmicEventEngine({
       });
     }
 
-    if (typeof window !== 'undefined' && window.__LUCKY_METER_DEBUG__ === true) {
+    if (
+      typeof window !== 'undefined' &&
+      window.__LUCKY_METER_DEBUG__ === true
+    ) {
       window.__luckyCosmic = {
         elapsed: Math.round(elapsed),
         farCount: farBatch.count,
@@ -2238,8 +2571,12 @@ export function createCosmicEventEngine({
         lights: activeLights.length,
         finaleSpawned,
         finaleSparkEndsAt: Math.round(finaleSparkEndsAt),
-        finaleCrackleFadeAt: Math.round(finaleCrackleFadeFiredAt || finaleCrackleFadeAt),
-        finaleCrackleStopAt: Math.round(finaleCrackleStopFiredAt || finaleCrackleStopAt),
+        finaleCrackleFadeAt: Math.round(
+          finaleCrackleFadeFiredAt || finaleCrackleFadeAt,
+        ),
+        finaleCrackleStopAt: Math.round(
+          finaleCrackleStopFiredAt || finaleCrackleStopAt,
+        ),
         finaleCrackleFadeDispatchedAt: Math.round(finaleCrackleFadeFiredAt),
         finaleCrackleStopDispatchedAt: Math.round(finaleCrackleStopFiredAt),
         farDropped: farBatch.dropped,
@@ -2259,7 +2596,11 @@ export function createCosmicEventEngine({
     // display callback stream. The engine's own cadence changes reset the
     // monitor's window instead of being classified as degradation.
     recordFrameSample(timestamp, FRAME_SOURCES.COSMIC, paint.cadence.fps);
-    publishEnginePaintedFrame(paint.cadence.fps, paint.paintDeltaMs, diagnosticsToken);
+    publishEnginePaintedFrame(
+      paint.cadence.fps,
+      paint.paintDeltaMs,
+      diagnosticsToken,
+    );
 
     if (completedNow) {
       finish();
@@ -2350,7 +2691,9 @@ export function createCosmicEventEngine({
     animationFrame = 0;
     // A finished or context-lost run stays inspectable in the evidence panel;
     // an unfinished teardown clears the record for the next run.
-    endEngineDiagnostics(diagnosticsToken, { preserve: completed || contextLost });
+    endEngineDiagnostics(diagnosticsToken, {
+      preserve: completed || contextLost,
+    });
     window.removeEventListener('resize', handleResize);
     window.removeEventListener('orientationchange', handleResize);
     stopVisibilityListener();

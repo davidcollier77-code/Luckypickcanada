@@ -3,10 +3,22 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const originalMatchMedia = window.matchMedia;
-const originalConnection = Object.getOwnPropertyDescriptor(navigator, 'connection');
-const originalDeviceMemory = Object.getOwnPropertyDescriptor(navigator, 'deviceMemory');
-const originalHardwareConcurrency = Object.getOwnPropertyDescriptor(navigator, 'hardwareConcurrency');
-const originalVisibility = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState');
+const originalConnection = Object.getOwnPropertyDescriptor(
+  navigator,
+  'connection',
+);
+const originalDeviceMemory = Object.getOwnPropertyDescriptor(
+  navigator,
+  'deviceMemory',
+);
+const originalHardwareConcurrency = Object.getOwnPropertyDescriptor(
+  navigator,
+  'hardwareConcurrency',
+);
+const originalVisibility = Object.getOwnPropertyDescriptor(
+  Document.prototype,
+  'visibilityState',
+);
 
 function readSource(relativePath) {
   return readFileSync(join(process.cwd(), relativePath), 'utf8');
@@ -24,8 +36,14 @@ function stubConnection(value) {
 function stubDevice({ memory, cores }) {
   // Explicitly mask the values: jsdom may provide them on the prototype, so
   // `delete` would fall back to an inherited hint rather than hiding it.
-  Object.defineProperty(navigator, 'deviceMemory', { value: memory, configurable: true });
-  Object.defineProperty(navigator, 'hardwareConcurrency', { value: cores, configurable: true });
+  Object.defineProperty(navigator, 'deviceMemory', {
+    value: memory,
+    configurable: true,
+  });
+  Object.defineProperty(navigator, 'hardwareConcurrency', {
+    value: cores,
+    configurable: true,
+  });
 }
 
 function stubMotionPreference(reduce) {
@@ -39,7 +57,10 @@ function stubMotionPreference(reduce) {
 }
 
 function stubVisibility(state) {
-  Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+  Object.defineProperty(document, 'visibilityState', {
+    value: state,
+    configurable: true,
+  });
 }
 
 afterEach(() => {
@@ -59,7 +80,11 @@ afterEach(() => {
     delete navigator.deviceMemory;
   }
   if (originalHardwareConcurrency) {
-    Object.defineProperty(navigator, 'hardwareConcurrency', originalHardwareConcurrency);
+    Object.defineProperty(
+      navigator,
+      'hardwareConcurrency',
+      originalHardwareConcurrency,
+    );
   } else {
     delete navigator.hardwareConcurrency;
   }
@@ -106,9 +131,14 @@ describe('network evaluation', () => {
     for (const label of ['5g', '5g-advanced', '5g+', '4g']) {
       // A label alone is not evidence of speed: 4g resolves unknown, and no
       // 5G label is even accepted as a known effective type.
-      expect(adaptive.classifyNetwork({ effectiveType: label })).not.toBe('fast');
+      expect(adaptive.classifyNetwork({ effectiveType: label })).not.toBe(
+        'fast',
+      );
     }
-    expect(adaptive.readNetworkState({ connection: { effectiveType: '5g' } }).effectiveType).toBeNull();
+    expect(
+      adaptive.readNetworkState({ connection: { effectiveType: '5g' } })
+        .effectiveType,
+    ).toBeNull();
   });
 
   it('prefers measured throughput and latency over the label', async () => {
@@ -116,28 +146,46 @@ describe('network evaluation', () => {
 
     // A "4g" label cannot rescue a measured 0.4 Mbps pipe.
     expect(
-      adaptive.classifyNetwork({ effectiveType: '4g', downlinkMbps: 0.4, rttMs: 700 }),
+      adaptive.classifyNetwork({
+        effectiveType: '4g',
+        downlinkMbps: 0.4,
+        rttMs: 700,
+      }),
     ).toBe('slow');
 
     // A "slow-2g" label cannot suppress a measured 10 Mbps pipe.
     expect(
-      adaptive.classifyNetwork({ effectiveType: 'slow-2g', downlinkMbps: 10, rttMs: 40 }),
+      adaptive.classifyNetwork({
+        effectiveType: 'slow-2g',
+        downlinkMbps: 10,
+        rttMs: 40,
+      }),
     ).toBe('fast');
   });
 
   it('classifies fast, moderate and slow measurements', async () => {
     const adaptive = await loadModule();
-    expect(adaptive.classifyNetwork({ downlinkMbps: 10, rttMs: 50 })).toBe('fast');
-    expect(adaptive.classifyNetwork({ downlinkMbps: 2, rttMs: 250 })).toBe('moderate');
-    expect(adaptive.classifyNetwork({ downlinkMbps: 0.5, rttMs: 250 })).toBe('slow');
-    expect(adaptive.classifyNetwork({ downlinkMbps: 6, rttMs: 600 })).toBe('slow');
+    expect(adaptive.classifyNetwork({ downlinkMbps: 10, rttMs: 50 })).toBe(
+      'fast',
+    );
+    expect(adaptive.classifyNetwork({ downlinkMbps: 2, rttMs: 250 })).toBe(
+      'moderate',
+    );
+    expect(adaptive.classifyNetwork({ downlinkMbps: 0.5, rttMs: 250 })).toBe(
+      'slow',
+    );
+    expect(adaptive.classifyNetwork({ downlinkMbps: 6, rttMs: 600 })).toBe(
+      'slow',
+    );
     expect(adaptive.classifyNetwork({ effectiveType: '2g' })).toBe('slow');
     expect(adaptive.classifyNetwork({ effectiveType: '3g' })).toBe('moderate');
   });
 
   it('treats Save-Data as a slow connection regardless of the label', async () => {
     const adaptive = await loadModule();
-    expect(adaptive.classifyNetwork({ saveData: true, downlinkMbps: 20, rttMs: 30 })).toBe('slow');
+    expect(
+      adaptive.classifyNetwork({ saveData: true, downlinkMbps: 20, rttMs: 30 }),
+    ).toBe('slow');
   });
 });
 
@@ -151,7 +199,10 @@ describe('device evaluation', () => {
     expect(device.memoryGb).toBeNull();
     expect(device.cores).toBeNull();
 
-    const plan = adaptive.resolveAdaptivePlan({ network: adaptive.readNetworkState(), device });
+    const plan = adaptive.resolveAdaptivePlan({
+      network: adaptive.readNetworkState(),
+      device,
+    });
     expect(plan.tier).toBe('high');
     expect(plan.frameRate).toBe(60);
     expect(plan.animationBudget).toBe('full');
@@ -176,7 +227,12 @@ describe('device evaluation', () => {
       });
       expect(plan.frameRate).toBe(60);
       expect(plan.refreshRate).toBe(refreshRate);
-      expect(plan.cadence).toEqual({ targetFps: 60, refreshRate, divisor, fps });
+      expect(plan.cadence).toEqual({
+        targetFps: 60,
+        refreshRate,
+        divisor,
+        fps,
+      });
     }
   });
 
@@ -194,7 +250,11 @@ describe('device evaluation', () => {
 
     const device = adaptive.readDeviceState({
       navigatorObject: { deviceMemory: 8, hardwareConcurrency: 8 },
-      windowObject: { innerWidth: 1_024, innerHeight: 768, devicePixelRatio: 2 },
+      windowObject: {
+        innerWidth: 1_024,
+        innerHeight: 768,
+        devicePixelRatio: 2,
+      },
     });
 
     expect(device).toMatchObject({
@@ -234,8 +294,19 @@ describe('adaptive plan across representative profiles', () => {
   const profiles = [
     {
       name: 'low-capability mobile (1 GB, 2 cores, Save-Data, measured slow)',
-      network: { saveData: true, downlinkMbps: 0.4, rttMs: 700, effectiveType: '3g' },
-      device: { memoryGb: 1, cores: 2, pixelRatio: 2, viewportWidth: 320, viewportHeight: 568 },
+      network: {
+        saveData: true,
+        downlinkMbps: 0.4,
+        rttMs: 700,
+        effectiveType: '3g',
+      },
+      device: {
+        memoryGb: 1,
+        cores: 2,
+        pixelRatio: 2,
+        viewportWidth: 320,
+        viewportHeight: 568,
+      },
       expected: {
         tier: 'constrained',
         frameRate: 30,
@@ -249,7 +320,13 @@ describe('adaptive plan across representative profiles', () => {
     {
       name: 'medium-capability mobile (4 GB, 4 cores, moderate network)',
       network: { downlinkMbps: 2, rttMs: 250, effectiveType: '4g' },
-      device: { memoryGb: 4, cores: 4, pixelRatio: 3, viewportWidth: 390, viewportHeight: 844 },
+      device: {
+        memoryGb: 4,
+        cores: 4,
+        pixelRatio: 3,
+        viewportWidth: 390,
+        viewportHeight: 844,
+      },
       expected: {
         tier: 'balanced',
         frameRate: 60,
@@ -263,7 +340,13 @@ describe('adaptive plan across representative profiles', () => {
     {
       name: 'high-capability mobile (8 GB, 8 cores, fast network)',
       network: { downlinkMbps: 20, rttMs: 40, effectiveType: '4g' },
-      device: { memoryGb: 8, cores: 8, pixelRatio: 3, viewportWidth: 430, viewportHeight: 932 },
+      device: {
+        memoryGb: 8,
+        cores: 8,
+        pixelRatio: 3,
+        viewportWidth: 430,
+        viewportHeight: 932,
+      },
       expected: {
         tier: 'high',
         frameRate: 60,
@@ -277,7 +360,13 @@ describe('adaptive plan across representative profiles', () => {
     {
       name: 'low-capability desktop (2 GB, 2 cores)',
       network: { downlinkMbps: 5, rttMs: 80 },
-      device: { memoryGb: 2, cores: 2, pixelRatio: 1, viewportWidth: 1366, viewportHeight: 768 },
+      device: {
+        memoryGb: 2,
+        cores: 2,
+        pixelRatio: 1,
+        viewportWidth: 1366,
+        viewportHeight: 768,
+      },
       expected: {
         tier: 'constrained',
         frameRate: 30,
@@ -291,7 +380,13 @@ describe('adaptive plan across representative profiles', () => {
     {
       name: 'medium-capability desktop (8 GB, 4 cores, fast)',
       network: { downlinkMbps: 20, rttMs: 40 },
-      device: { memoryGb: 8, cores: 4, pixelRatio: 1, viewportWidth: 1440, viewportHeight: 900 },
+      device: {
+        memoryGb: 8,
+        cores: 4,
+        pixelRatio: 1,
+        viewportWidth: 1440,
+        viewportHeight: 900,
+      },
       expected: {
         tier: 'balanced',
         frameRate: 60,
@@ -305,7 +400,13 @@ describe('adaptive plan across representative profiles', () => {
     {
       name: 'high-capability desktop (8 GB, 16 cores, fast)',
       network: { downlinkMbps: 50, rttMs: 20 },
-      device: { memoryGb: 8, cores: 16, pixelRatio: 2, viewportWidth: 1920, viewportHeight: 1080 },
+      device: {
+        memoryGb: 8,
+        cores: 16,
+        pixelRatio: 2,
+        viewportWidth: 1920,
+        viewportHeight: 1080,
+      },
       expected: {
         tier: 'high',
         frameRate: 60,
@@ -318,14 +419,17 @@ describe('adaptive plan across representative profiles', () => {
     },
   ];
 
-  it.each(profiles)('keeps $name within its justified budgets', async (profile) => {
-    const adaptive = await loadModule();
-    const plan = adaptive.resolveAdaptivePlan({
-      network: profile.network,
-      device: profile.device,
-    });
-    expect(plan).toMatchObject(profile.expected);
-  });
+  it.each(profiles)(
+    'keeps $name within its justified budgets',
+    async (profile) => {
+      const adaptive = await loadModule();
+      const plan = adaptive.resolveAdaptivePlan({
+        network: profile.network,
+        device: profile.device,
+      });
+      expect(plan).toMatchObject(profile.expected);
+    },
+  );
 
   it('marks every reduction with a reason and leaves capable plans reason-clean', async () => {
     const adaptive = await loadModule();
@@ -372,12 +476,20 @@ describe('reduced motion and visibility', () => {
     const device = { memoryGb: 8, cores: 8, reducedMotion: false };
     const network = { downlinkMbps: 20, rttMs: 30 };
 
-    const hidden = adaptive.resolveAdaptivePlan({ network, device, visible: false });
+    const hidden = adaptive.resolveAdaptivePlan({
+      network,
+      device,
+      visible: false,
+    });
     expect(hidden.visible).toBe(false);
     expect(hidden.frameRate).toBe(0);
     expect(hidden.reasons).toContain('hidden-page');
 
-    const visible = adaptive.resolveAdaptivePlan({ network, device, visible: true });
+    const visible = adaptive.resolveAdaptivePlan({
+      network,
+      device,
+      visible: true,
+    });
     expect(visible.frameRate).toBe(60);
   });
 
@@ -428,7 +540,12 @@ describe('heap pressure', () => {
 describe('shared subscription and cleanup', () => {
   it('shares one listener set across subscribers and removes everything on the last unsubscribe', async () => {
     stubDevice({ memory: 8, cores: 8 });
-    stubConnection({ downlink: 20, rtt: 30, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    stubConnection({
+      downlink: 20,
+      rtt: 30,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
     const windowAdd = vi.spyOn(window, 'addEventListener');
     const documentAdd = vi.spyOn(document, 'addEventListener');
     const windowRemove = vi.spyOn(window, 'removeEventListener');
@@ -441,8 +558,12 @@ describe('shared subscription and cleanup', () => {
     const unsubscribeSecond = adaptive.subscribeToAdaptivePlan(second);
 
     // One shared subscription, not one per consumer.
-    expect(windowAdd.mock.calls.filter(([type]) => type === 'resize')).toHaveLength(1);
-    expect(documentAdd.mock.calls.filter(([type]) => type === 'visibilitychange')).toHaveLength(1);
+    expect(
+      windowAdd.mock.calls.filter(([type]) => type === 'resize'),
+    ).toHaveLength(1);
+    expect(
+      documentAdd.mock.calls.filter(([type]) => type === 'visibilitychange'),
+    ).toHaveLength(1);
     expect(first).toHaveBeenCalledTimes(1);
     expect(second).toHaveBeenCalledTimes(1);
 
@@ -450,8 +571,12 @@ describe('shared subscription and cleanup', () => {
     unsubscribeFirst(); // Idempotent.
     unsubscribeSecond();
 
-    expect(windowRemove.mock.calls.filter(([type]) => type === 'resize')).toHaveLength(1);
-    expect(documentRemove.mock.calls.filter(([type]) => type === 'visibilitychange')).toHaveLength(1);
+    expect(
+      windowRemove.mock.calls.filter(([type]) => type === 'resize'),
+    ).toHaveLength(1);
+    expect(
+      documentRemove.mock.calls.filter(([type]) => type === 'visibilitychange'),
+    ).toHaveLength(1);
   });
 
   it('reassesses after a connection change and recovers when it improves', async () => {
@@ -497,13 +622,23 @@ describe('shared subscription and cleanup', () => {
 
   it('delivers a forced refresh to subscribers instead of caching it silently', async () => {
     stubDevice({ memory: 8, cores: 8 });
-    stubConnection({ downlink: 30, rtt: 30, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    stubConnection({
+      downlink: 30,
+      rtt: 30,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
 
     const adaptive = await loadModule();
     const listener = vi.fn();
     const unsubscribe = adaptive.subscribeToAdaptivePlan(listener);
 
-    stubConnection({ downlink: 0.4, rtt: 700, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    stubConnection({
+      downlink: 0.4,
+      rtt: 700,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
     const refreshed = adaptive.getAdaptivePlan({ refresh: true });
 
     expect(refreshed.networkClass).toBe('slow');
@@ -516,7 +651,12 @@ describe('shared subscription and cleanup', () => {
   it('isolates a throwing subscriber', async () => {
     vi.useFakeTimers();
     stubDevice({ memory: 8, cores: 8 });
-    stubConnection({ downlink: 20, rtt: 30, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    stubConnection({
+      downlink: 20,
+      rtt: 30,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
     const adaptive = await loadModule();
     const healthy = vi.fn();
 
@@ -528,7 +668,12 @@ describe('shared subscription and cleanup', () => {
 
     const unsubscribe = adaptive.subscribeToAdaptivePlan(healthy);
 
-    stubConnection({ downlink: 0.5, rtt: 600, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    stubConnection({
+      downlink: 0.5,
+      rtt: 600,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
     window.dispatchEvent(new Event('resize'));
     expect(() => vi.advanceTimersByTime(150)).not.toThrow();
     expect(healthy).toHaveBeenCalled();
@@ -608,35 +753,42 @@ describe('animation frame governor', () => {
     [120, 60, 2],
     [144, 48, 3],
     [165, 55, 3],
-  ])('paints %i Hz callbacks at %i FPS for a 60 FPS plan', async (hz, fps, divisor) => {
-    stubDevice({ memory: 8, cores: 8 });
-    const adaptive = await loadModule();
-    adaptive.refreshAdaptivePlan();
+  ])(
+    'paints %i Hz callbacks at %i FPS for a 60 FPS plan',
+    async (hz, fps, divisor) => {
+      stubDevice({ memory: 8, cores: 8 });
+      const adaptive = await loadModule();
+      adaptive.refreshAdaptivePlan();
 
-    const scheduler = createFakeScheduler();
-    const draw = vi.fn();
-    const loop = adaptive.createAdaptiveFrameLoop({
-      requestFrame: scheduler.requestFrame,
-      cancelFrame: scheduler.cancelFrame,
-      refreshRate: hz,
-    });
-    loop.request(draw);
+      const scheduler = createFakeScheduler();
+      const draw = vi.fn();
+      const loop = adaptive.createAdaptiveFrameLoop({
+        requestFrame: scheduler.requestFrame,
+        cancelFrame: scheduler.cancelFrame,
+        refreshRate: hz,
+      });
+      loop.request(draw);
 
-    const step = 1000 / hz;
-    let callbacks = 0;
-    for (let timestamp = 0; timestamp <= 2000 + 0.001; timestamp += step) {
-      scheduler.runNext(timestamp);
-      callbacks += 1;
-    }
+      const step = 1000 / hz;
+      let callbacks = 0;
+      for (let timestamp = 0; timestamp <= 2000 + 0.001; timestamp += step) {
+        scheduler.runNext(timestamp);
+        callbacks += 1;
+      }
 
-    expect(draw.mock.calls.length).toBeGreaterThanOrEqual(fps * 2 - 2);
-    expect(draw.mock.calls.length).toBeLessThanOrEqual(fps * 2 + 2);
-    expect(draw.mock.calls[0][1]).toMatchObject({ fps, refreshRate: hz, divisor });
-    expect(draw.mock.calls[1][1].delta).toBeCloseTo(1000 / fps, 1);
-    if (hz > 60) expect(draw.mock.calls.length).toBeLessThan(callbacks);
+      expect(draw.mock.calls.length).toBeGreaterThanOrEqual(fps * 2 - 2);
+      expect(draw.mock.calls.length).toBeLessThanOrEqual(fps * 2 + 2);
+      expect(draw.mock.calls[0][1]).toMatchObject({
+        fps,
+        refreshRate: hz,
+        divisor,
+      });
+      expect(draw.mock.calls[1][1].delta).toBeCloseTo(1000 / fps, 1);
+      if (hz > 60) expect(draw.mock.calls.length).toBeLessThan(callbacks);
 
-    loop.dispose();
-  });
+      loop.dispose();
+    },
+  );
 
   it.each([
     [60, 30, 2],
@@ -667,7 +819,11 @@ describe('animation frame governor', () => {
 
       expect(draw.mock.calls.length).toBeGreaterThanOrEqual(fps * 2 - 2);
       expect(draw.mock.calls.length).toBeLessThanOrEqual(fps * 2 + 2);
-      expect(draw.mock.calls[0][1]).toMatchObject({ fps, refreshRate: hz, divisor });
+      expect(draw.mock.calls[0][1]).toMatchObject({
+        fps,
+        refreshRate: hz,
+        divisor,
+      });
 
       loop.dispose();
     },
@@ -761,7 +917,12 @@ describe('animation frame governor', () => {
   it('keeps a lone frame loop fresh without a component subscriber', async () => {
     vi.useFakeTimers();
     stubDevice({ memory: 8, cores: 8 });
-    stubConnection({ downlink: 30, rtt: 30, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    stubConnection({
+      downlink: 30,
+      rtt: 30,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
 
     const adaptive = await loadModule();
     const scheduler = createFakeScheduler();
@@ -873,7 +1034,9 @@ describe('preservation guards', () => {
     for (const source of [starfield, twinkling, shooting, aurora, homepage]) {
       expect(source).toContain('createAdaptiveFrameLoop');
       expect(source).toContain('frameStepScale');
-      expect(source).not.toMatch(/animationFrameId\s*=\s*requestAnimationFrame/);
+      expect(source).not.toMatch(
+        /animationFrameId\s*=\s*requestAnimationFrame/,
+      );
     }
 
     // Density, reduced-motion branches and the approved artwork stay intact.
@@ -881,7 +1044,9 @@ describe('preservation guards', () => {
     expect(starfield).toContain('if (!reducedMotion)');
     expect(shooting).toContain('const maxStars = 3;');
     expect(aurora).toContain('isReducedMotion ? 0.0005 : 0.001');
-    expect(homepage).toContain('Math.floor((width * height * particleScale) / 2000)');
+    expect(homepage).toContain(
+      'Math.floor((width * height * particleScale) / 2000)',
+    );
   });
 
   it('restarts Aurora when reduced motion is turned back off', () => {
@@ -894,12 +1059,16 @@ describe('preservation guards', () => {
   it('gates the reveal storyboard React commits to the resolved cadence', () => {
     const source = readSource('components/DailyResonance.tsx');
 
-    expect(source).toContain('isFrameDue(lastMotionPaintRef.current, stamp, cadence.fps)');
     expect(source).toContain(
-      'const stamp = Number.isFinite(timestamp) ? timestamp : performance.now();',
+      'isFrameDue(lastMotionPaintRef.current, stamp, cadence.fps)',
+    );
+    expect(source).toMatch(
+      /const stamp = Number\.isFinite\(timestamp\)\s*\?\s*timestamp\s*:\s*performance\.now\(\);/,
     );
     // The storyboard values and completion still use the elapsed-time clock.
-    expect(source).toContain('const elapsedMs = performance.now() - startedAt;');
+    expect(source).toContain(
+      'const elapsedMs = performance.now() - startedAt;',
+    );
     expect(source).toContain('getAdaptivePlan().frameRate');
     expect(source).toContain('getDisplayRefreshRate()');
     // Completion still runs on every callback, not only on a committed frame.
@@ -914,13 +1083,19 @@ describe('preservation guards', () => {
 
     // The governor never deletes an effect: only cadence and loading change.
     expect(adaptiveSource).not.toMatch(/prefers-reduced-motion[^\n]*remove/);
-    expect(starfield).toContain('ctx.fillRect(star.x, star.y, star.r, star.r);');
-    expect(audio).toContain("const BUTTON_CLICK_URL = '/sounds/button-click.wav';");
+    expect(starfield).toContain(
+      'ctx.fillRect(star.x, star.y, star.r, star.r);',
+    );
+    expect(audio).toContain(
+      "const BUTTON_CLICK_URL = '/sounds/button-click.wav';",
+    );
     expect(audio).toContain('src: [BUTTON_CLICK_URL]');
     expect(audio).toContain('releaseIdleAudio');
     // Speculative preload is policy-gated, while playback uses the ungated loader.
     expect(audio).toContain('allowSpeculativeAudio');
-    expect(audio).toMatch(/function preloadRevealSparkle\(\)[\s\S]{0,160}return loadRevealSparkle\(\);/);
+    expect(audio).toMatch(
+      /function preloadRevealSparkle\(\)[\s\S]{0,160}return loadRevealSparkle\(\);/,
+    );
   });
 
   it('never reads cookies or browser storage for memory decisions', () => {

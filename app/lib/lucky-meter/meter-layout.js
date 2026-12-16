@@ -8,7 +8,8 @@
  * holds the numbers that scene and its tests share, and the pure maths.
  *
  * Angles use screen coordinates: 0° is 12 o'clock and angles run clockwise.
- * The spout is fixed at 7:30 (225°). The wheel is the only thing that moves.
+ * The maple-leaf pointer and its spout are fixed at 7:30 (225°). The wheel is
+ * the only thing that moves.
  */
 
 /** One chamber per seasonal Lucky Colour. */
@@ -78,9 +79,18 @@ export const METER_LAYOUT = Object.freeze({
     socketRadius: 0.088,
     mouthRadius: 0.082,
     tubeRadius: 0.075,
+    // The fixed gold maple-leaf pointer: a broad five-lobed blade mounted just
+    // outside the 7:30 rim. Its tip aims inward at the socket and the selected
+    // chamber beneath it. `leafScale` is shared with the development-only
+    // instrument prototype so both render the same blade size.
+    leafScale: 0.2,
+    leafPosition: Object.freeze([-0.92, -0.3, 0.24]),
+    leafRotationDegrees: -45,
+    leafTiltRadians: -0.1,
   }),
-  // Retained for the development-only instrument prototype, which still builds
-  // the older leaf pointer. Production geometry uses `spout` below.
+  // The curved gold support for the fixed pointer. Production builds the arm
+  // and spout from these anchors; the development-only instrument prototype
+  // reads the same points so its replica cannot drift from the live pointer.
   arm: Object.freeze({
     base: Object.freeze([-1.28, -0.46, 0.01]),
     shoulder: Object.freeze([-1.15, -0.34, 0.04]),
@@ -178,7 +188,8 @@ export function stageFraming(width, height) {
   const safeHeight = Math.max(1, Number(height) || safeWidth / STAGE_ASPECT);
   const verticalExtent = STAGE_VERTICAL_EXTENT;
   const lookY = STAGE_LOOK_Y;
-  const distance = verticalExtent / (2 * Math.tan((FRAMING_FOV * Math.PI) / 360));
+  const distance =
+    verticalExtent / (2 * Math.tan((FRAMING_FOV * Math.PI) / 360));
   return {
     phone: safeWidth <= PHONE_MAX_WIDTH,
     tabletPortrait: safeWidth / safeHeight < 1.05,
@@ -219,12 +230,21 @@ export function polarPosition(angleDegrees, radius, centre = { x: 0, y: 0 }) {
 
 /** The centre of chamber `index`, in world coordinates. */
 export function chamberCentre(index, paletteLength = CHAMBER_COUNT) {
-  const step = 360 / (Number.isFinite(paletteLength) && paletteLength > 0 ? paletteLength : CHAMBER_COUNT);
+  const step =
+    360 /
+    (Number.isFinite(paletteLength) && paletteLength > 0
+      ? paletteLength
+      : CHAMBER_COUNT);
   const angle = normalizeDegrees(index * step);
   const radius =
-    (METER_LAYOUT.wheel.chamberInnerRadius + METER_LAYOUT.wheel.chamberOuterRadius) / 2;
+    (METER_LAYOUT.wheel.chamberInnerRadius +
+      METER_LAYOUT.wheel.chamberOuterRadius) /
+    2;
   return {
-    ...polarPosition(angle, radius, { x: METER_LAYOUT.wheel.x, y: METER_LAYOUT.wheel.y }),
+    ...polarPosition(angle, radius, {
+      x: METER_LAYOUT.wheel.x,
+      y: METER_LAYOUT.wheel.y,
+    }),
     angle,
   };
 }
@@ -242,23 +262,40 @@ export function chamberCentre(index, paletteLength = CHAMBER_COUNT) {
  * @param {number} [paletteLength]
  * @returns {{ x: number, y: number, angle: number }}
  */
-export function chamberWorldPosition(index, wheelAngle, paletteLength = CHAMBER_COUNT) {
-  const step = 360 / (Number.isFinite(paletteLength) && paletteLength > 0 ? paletteLength : CHAMBER_COUNT);
+export function chamberWorldPosition(
+  index,
+  wheelAngle,
+  paletteLength = CHAMBER_COUNT,
+) {
+  const step =
+    360 /
+    (Number.isFinite(paletteLength) && paletteLength > 0
+      ? paletteLength
+      : CHAMBER_COUNT);
   const angle = normalizeDegrees(index * step + (Number(wheelAngle) || 0));
   const radius =
-    (METER_LAYOUT.wheel.chamberInnerRadius + METER_LAYOUT.wheel.chamberOuterRadius) / 2;
+    (METER_LAYOUT.wheel.chamberInnerRadius +
+      METER_LAYOUT.wheel.chamberOuterRadius) /
+    2;
   return {
-    ...polarPosition(angle, radius, { x: METER_LAYOUT.wheel.x, y: METER_LAYOUT.wheel.y }),
+    ...polarPosition(angle, radius, {
+      x: METER_LAYOUT.wheel.x,
+      y: METER_LAYOUT.wheel.y,
+    }),
     angle,
   };
 }
 
 /** The fixed spout's socket position in world coordinates. */
 export function pointerSocketPosition() {
-  return polarPosition(METER_LAYOUT.pointer.angleDegrees, METER_LAYOUT.pointer.radius, {
-    x: METER_LAYOUT.wheel.x,
-    y: METER_LAYOUT.wheel.y,
-  });
+  return polarPosition(
+    METER_LAYOUT.pointer.angleDegrees,
+    METER_LAYOUT.pointer.radius,
+    {
+      x: METER_LAYOUT.wheel.x,
+      y: METER_LAYOUT.wheel.y,
+    },
+  );
 }
 
 /**
@@ -304,7 +341,8 @@ export function selectedChamberIndex(palette, colourId) {
 export function sampleNumberPath(points, t) {
   const list = Array.isArray(points) ? points : [];
   if (list.length === 0) return { x: 0, y: 0, z: 0 };
-  if (list.length === 1) return { x: list[0][0], y: list[0][1], z: list[0][2] ?? 0 };
+  if (list.length === 1)
+    return { x: list[0][0], y: list[0][1], z: list[0][2] ?? 0 };
   const progress = Math.max(0, Math.min(1, Number(t) || 0));
   const scaled = progress * (list.length - 1);
   const index = Math.min(list.length - 2, Math.floor(scaled));
@@ -317,7 +355,10 @@ export function sampleNumberPath(points, t) {
   const t3 = t2 * local;
   const axis = (a, b, c, d) =>
     0.5 *
-    (2 * b + (-a + c) * local + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+    (2 * b +
+      (-a + c) * local +
+      (2 * a - 5 * b + 4 * c - d) * t2 +
+      (-a + 3 * b - 3 * c + d) * t3);
   return {
     x: axis(p0[0], p1[0], p2[0], p3[0]),
     y: axis(p0[1], p1[1], p2[1], p3[1]),
@@ -336,7 +377,11 @@ export function sampleNumberPath(points, t) {
  * @param {{ index: number, wheelAngle: number, paletteLength?: number }} options
  * @returns {number[][]} Five [x, y, z] control points.
  */
-export function numberTransferPath({ index, wheelAngle, paletteLength = CHAMBER_COUNT }) {
+export function numberTransferPath({
+  index,
+  wheelAngle,
+  paletteLength = CHAMBER_COUNT,
+}) {
   const start = chamberWorldPosition(index, wheelAngle, paletteLength);
   const centre = { x: METER_LAYOUT.wheel.x, y: METER_LAYOUT.wheel.y };
   const dx = start.x - centre.x;
@@ -370,15 +415,24 @@ export const NUMBER_PATH_CLEARANCE = Object.freeze({
 export function measureNumberPathClearance(points, samples = 96) {
   const count = Math.max(2, Math.min(512, Math.floor(samples) || 96));
   const bowl = { x: METER_LAYOUT.vessel.x, y: METER_LAYOUT.vessel.y };
-  const spout = { x: METER_LAYOUT.spout.mouth[0], y: METER_LAYOUT.spout.mouth[1] };
+  const spout = {
+    x: METER_LAYOUT.spout.mouth[0],
+    y: METER_LAYOUT.spout.mouth[1],
+  };
   const sampled = [];
   let bowlDistance = Infinity;
   let spoutDistance = Infinity;
   for (let step = 0; step <= count; step += 1) {
     const point = sampleNumberPath(points, step / count);
     sampled.push(point);
-    bowlDistance = Math.min(bowlDistance, Math.hypot(point.x - bowl.x, point.y - bowl.y));
-    spoutDistance = Math.min(spoutDistance, Math.hypot(point.x - spout.x, point.y - spout.y));
+    bowlDistance = Math.min(
+      bowlDistance,
+      Math.hypot(point.x - bowl.x, point.y - bowl.y),
+    );
+    spoutDistance = Math.min(
+      spoutDistance,
+      Math.hypot(point.x - spout.x, point.y - spout.y),
+    );
   }
   return { bowl: bowlDistance, spout: spoutDistance, samples: sampled };
 }

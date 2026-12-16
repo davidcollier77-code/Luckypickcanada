@@ -13,7 +13,7 @@
 /** Finale starts this long before the event's documented end. */
 export const FIREWORK_FINALE_LEAD_MS = 5600;
 
-/** The deeper launch whistle is queued this long before the finale burst. */
+/** The finale rocket launches this long before the finale burst, carrying its whistle. */
 export const FIREWORK_FINALE_CUE_LEAD_MS = 520;
 
 /** The willow crackle begins just after the detonation, inside the cascade. */
@@ -48,9 +48,29 @@ export const FIREWORK_PALETTES = Object.freeze({
     '#ffb020',
     '#fff3c4',
   ]),
-  finaleCore: Object.freeze(['#ffffff', '#fffdf5', '#fff4d6', '#ffe9a8', '#fff9e6']),
-  willow: Object.freeze(['#ffd166', '#ffcf7a', '#ffe9a8', '#ffb020', '#fff3c4', '#ffffff']),
-  goldenRain: Object.freeze(['#ffffff', '#fffaf0', '#ffe9a8', '#ffd166', '#ffbf3f', '#ffcf7a']),
+  finaleCore: Object.freeze([
+    '#ffffff',
+    '#fffdf5',
+    '#fff4d6',
+    '#ffe9a8',
+    '#fff9e6',
+  ]),
+  willow: Object.freeze([
+    '#ffd166',
+    '#ffcf7a',
+    '#ffe9a8',
+    '#ffb020',
+    '#fff3c4',
+    '#ffffff',
+  ]),
+  goldenRain: Object.freeze([
+    '#ffffff',
+    '#fffaf0',
+    '#ffe9a8',
+    '#ffd166',
+    '#ffbf3f',
+    '#ffcf7a',
+  ]),
 });
 
 /**
@@ -59,8 +79,14 @@ export const FIREWORK_PALETTES = Object.freeze({
  * shells; gold/amber is never used here.
  */
 export const OPENING_BURST_TUNING = Object.freeze({
-  red: Object.freeze({ speed: Object.freeze([155, 235]), count: Object.freeze([380, 480]) }),
-  silver: Object.freeze({ speed: Object.freeze([200, 275]), count: Object.freeze([320, 420]) }),
+  red: Object.freeze({
+    speed: Object.freeze([155, 235]),
+    count: Object.freeze([380, 480]),
+  }),
+  silver: Object.freeze({
+    speed: Object.freeze([200, 275]),
+    count: Object.freeze([320, 420]),
+  }),
   phoneSpeedScale: 0.86,
   launchStartMs: 180,
   launchWindowFraction: 0.36,
@@ -196,7 +222,8 @@ export function getFinaleCrackleSchedule({
   const cueAtMs = Number.isFinite(willowCueAtMs)
     ? Math.max(0, willowCueAtMs)
     : finale + WILLOW_CRACKLE_DELAY_MS;
-  const fade = Number.isFinite(fadeMs) && fadeMs > 0 ? fadeMs : WILLOW_CRACKLE_FADE_MS;
+  const fade =
+    Number.isFinite(fadeMs) && fadeMs > 0 ? fadeMs : WILLOW_CRACKLE_FADE_MS;
   const rawEnd = Number.isFinite(lastSparkEndMs) ? lastSparkEndMs : cueAtMs;
   const visibleEndMs = Math.min(duration, Math.max(cueAtMs, rawEnd));
   const stopAtMs = Math.max(cueAtMs, visibleEndMs);

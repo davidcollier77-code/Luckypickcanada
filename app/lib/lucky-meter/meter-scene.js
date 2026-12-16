@@ -26,7 +26,10 @@
 import { buildMapleLeafGeometry } from '../gpu-geometry.js';
 import { getRenderQuality } from '../graphics-capabilities.js';
 import { createCreativeSurface } from '../graphics/runtime.js';
-import { RECEPTACLE_FINISHES, createMaterialLibrary } from '../graphics/materials.js';
+import {
+  RECEPTACLE_FINISHES,
+  createMaterialLibrary,
+} from '../graphics/materials.js';
 import { createLightRig } from '../graphics/lighting.js';
 import { createParticleField } from '../graphics/particles.js';
 import {
@@ -66,7 +69,11 @@ import { dampPerFrame, frameDelta } from './motion-time.js';
 export const VESSEL_COLOUR_TUNING = Object.freeze({
   liquid: Object.freeze({ saturation: 0.12, lightness: 0.04 }),
   surface: Object.freeze({ saturation: -0.02, lightness: 0.06, opacity: 0.46 }),
-  meniscus: Object.freeze({ saturation: -0.03, lightness: 0.08, opacity: 0.72 }),
+  meniscus: Object.freeze({
+    saturation: -0.03,
+    lightness: 0.08,
+    opacity: 0.72,
+  }),
   sheen: Object.freeze({ saturation: 0.05, lightness: 0.1, opacity: 0.28 }),
   glass: Object.freeze({
     saturation: 0.02,
@@ -153,7 +160,12 @@ export function blendVesselColour(
  * Blends a vessel light intensity from its authored value to the fill-lit
  * value. A zero fill keeps the authored light exactly.
  */
-export function blendVesselIntensity(authored, baseIntensity, fillLift, reveal) {
+export function blendVesselIntensity(
+  authored,
+  baseIntensity,
+  fillLift,
+  reveal,
+) {
   const amount = clamp01(reveal);
   return authored + (baseIntensity + amount * fillLift - authored) * amount;
 }
@@ -163,7 +175,11 @@ const CAMERA_FOV = 32;
 // How far each sound response travels on its 3D tier: the high tier stays exact,
 // the balanced response is a little fuller and the constrained one smaller and
 // cheaper, with no extra node, binding or shader work on any tier.
-const REACTIVE_TIER_SCALE = Object.freeze({ high: 1, balanced: 0.82, constrained: 0.62 });
+const REACTIVE_TIER_SCALE = Object.freeze({
+  high: 1,
+  balanced: 0.82,
+  constrained: 0.62,
+});
 // The compartment's liquid surface, measured from the cell centre. It scales
 // with the cell during a drain so the cut edge stays with the shrinking block.
 const CHAMBER_LIQUID_LEVEL = 0.078;
@@ -245,7 +261,6 @@ const BOWL_LIQUID_INSET = METER_LAYOUT.vessel.liquidInset;
 const IDLE_STOP_SECONDS = 4;
 const FINISHED_STOP_SECONDS = 1.25;
 
-
 /**
  * The resting size of the central maple relief. It leaves room for the laurel
  * wreath and the turned rings that frame it inside the well.
@@ -280,13 +295,28 @@ function roundedRectShape(THREE, width, height, radius) {
   const shape = new THREE.Shape();
   shape.moveTo(-halfWidth + corner, -halfHeight);
   shape.lineTo(halfWidth - corner, -halfHeight);
-  shape.quadraticCurveTo(halfWidth, -halfHeight, halfWidth, -halfHeight + corner);
+  shape.quadraticCurveTo(
+    halfWidth,
+    -halfHeight,
+    halfWidth,
+    -halfHeight + corner,
+  );
   shape.lineTo(halfWidth, halfHeight - corner);
   shape.quadraticCurveTo(halfWidth, halfHeight, halfWidth - corner, halfHeight);
   shape.lineTo(-halfWidth + corner, halfHeight);
-  shape.quadraticCurveTo(-halfWidth, halfHeight, -halfWidth, halfHeight - corner);
+  shape.quadraticCurveTo(
+    -halfWidth,
+    halfHeight,
+    -halfWidth,
+    halfHeight - corner,
+  );
   shape.lineTo(-halfWidth, -halfHeight + corner);
-  shape.quadraticCurveTo(-halfWidth, -halfHeight, -halfWidth + corner, -halfHeight);
+  shape.quadraticCurveTo(
+    -halfWidth,
+    -halfHeight,
+    -halfWidth + corner,
+    -halfHeight,
+  );
   return shape;
 }
 
@@ -295,7 +325,10 @@ function roundedRectShape(THREE, width, height, radius) {
  * which is the cell shape the reference uses around its wheel. Angles follow
  * screen convention (0° is 12 o'clock, clockwise positive).
  */
-function chamberWedgePath(path, { angle, inner, outer, halfAngle, corner = 0.028 }) {
+function chamberWedgePath(
+  path,
+  { angle, inner, outer, halfAngle, corner = 0.028 },
+) {
   const polar = (radius, offset) => [
     Math.sin(angle + offset) * radius,
     Math.cos(angle + offset) * radius,
@@ -372,9 +405,12 @@ function makeEngravingTexture(THREE, text, options = {}) {
     context.fillText(text, width / 2, height / 2);
   } else {
     const characters = Array.from(text);
-    const widths = characters.map((character) => context.measureText(character).width);
+    const widths = characters.map(
+      (character) => context.measureText(character).width,
+    );
     const total =
-      widths.reduce((sum, value) => sum + value, 0) + spacing * (characters.length - 1);
+      widths.reduce((sum, value) => sum + value, 0) +
+      spacing * (characters.length - 1);
     let cursor = width / 2 - total / 2;
     for (let index = 0; index < characters.length; index += 1) {
       const x = cursor + widths[index] / 2;
@@ -471,11 +507,21 @@ function beamRibbonGeometry(THREE, points, width, samples) {
     uvs.push(0, t, 1, t);
     if (index < count) {
       const first = index * 2;
-      indices.push(first, first + 1, first + 2, first + 1, first + 3, first + 2);
+      indices.push(
+        first,
+        first + 1,
+        first + 2,
+        first + 1,
+        first + 3,
+        first + 2,
+      );
     }
   }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(positions, 3),
+  );
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   return geometry;
@@ -511,31 +557,40 @@ function createEnvironment(THREE, renderer, artwork) {
       scene.add(panel);
     };
 
-    addPanel(0xfff0c8, 2.2, 8, [-5.2, 4.6, 3.4]);
-    addPanel(0xffdca0, 1.1, 6, [5.4, 3.0, 2.6]);
-    addPanel(0x9fc6ff, 8, 4, [0, 6.2, -5.2]);
-    addPanel(0x6b4518, 8, 3, [0, -3.2, 1.4]);
-    // A large warm panel in front of the object keeps the gold face from
-    // reflecting only the dark room; the cool panel gives the crystal bowl its
-    // hard, bright facet highlights.
-    addPanel(0xfff3d6, 6.4, 5.0, [0, 1.4, 7.0]);
-    addPanel(0xbfe0ff, 3.6, 3.0, [3.2, -0.2, 5.5]);
+    // Deep, saturated studio panels. A broad white card washes polished metal
+    // toward one flat colour once the PMREM blur spreads it across the sphere,
+    // so the soft fill sources are kept warm and mid-bright, the floor and sky
+    // stay dark, and only narrow strips are very bright. The contrast between
+    // those sources is what gives the gold crisp highlights and dark reflections
+    // instead of a pale, even sheen.
+    addPanel(0x8a6a3f, 5.2, 4.2, [-1.2, 2.0, 8.0]);
+    addPanel(0x4a2c0c, 5.0, 3.2, [0.4, -2.8, 4.0]);
+    addPanel(0x3e6fae, 8.0, 4.0, [0, 5.8, -5.0]);
+    addPanel(0x35557a, 2.8, 3.6, [3.8, 0.4, 6.2]);
+    addPanel(0xc9a05a, 2.4, 1.4, [-0.6, 0.8, 7.2]);
+    addPanel(0x9fc6ff, 1.6, 1.2, [-3.2, -1.0, 5.8]);
     // Narrow, very bright strips. A wide panel only lifts the whole gold face;
     // a strip leaves a hard travelling highlight along the rolled edges and the
     // machined bands, which is what separates polished metal from flat colour.
-    addPanel(0xfff8e4, 0.34, 9, [-3.6, 2.2, 6.2]);
-    addPanel(0xffe6b4, 0.22, 7, [4.6, 0.8, 5.4]);
-    addPanel(0xdcefff, 0.18, 6, [-1.2, -1.6, 6.8]);
+    addPanel(0xfff8e8, 0.28, 9, [-3.6, 2.4, 6.2]);
+    addPanel(0xffe6b4, 0.2, 7, [4.4, 1.0, 5.6]);
+    addPanel(0xe6f4ff, 0.16, 6, [-0.4, -1.8, 6.6]);
+    addPanel(0xfff4dc, 3.2, 0.28, [0.6, 5.6, 3.8]);
 
     // The supplied artwork as a soft-box: its gold, red enamel and seasonal
     // glass become the highlights travelling across the instrument's metal and
-    // crystal, so the rendered object reflects its own design language.
+    // crystal, so the rendered object reflects its own design language. It is
+    // kept dim so it adds colour to reflections without bleaching the gold.
     if (artwork) {
       const artworkPanel = new THREE.Mesh(
-        new THREE.PlaneGeometry(15, 20),
-        new THREE.MeshBasicMaterial({ map: artwork, color: 0x5e5e5e, toneMapped: false }),
+        new THREE.PlaneGeometry(12, 16),
+        new THREE.MeshBasicMaterial({
+          map: artwork,
+          color: 0x3c3c3c,
+          toneMapped: false,
+        }),
       );
-      artworkPanel.position.set(-1.0, 0.8, 9.2);
+      artworkPanel.position.set(-1.0, 0.8, 9.6);
       artworkPanel.lookAt(0, 0.6, 0);
       scene.add(artworkPanel);
     }
@@ -565,8 +620,14 @@ function createEnvironment(THREE, renderer, artwork) {
 function mapleLeafGeometry(THREE, options) {
   const mesh = buildMapleLeafGeometry(options);
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(mesh.positions, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(mesh.normals, 3));
+  geometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(mesh.positions, 3),
+  );
+  geometry.setAttribute(
+    'normal',
+    new THREE.Float32BufferAttribute(mesh.normals, 3),
+  );
   // BufferGeometry.setIndex only wraps plain arrays; a typed array must arrive
   // as a BufferAttribute or the index buffer uploads with no array.
   geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
@@ -653,11 +714,12 @@ const FILL_FRAGMENT_REDUCED = `
 
     // The seasonal colour stays the hero: it deepens toward the shaded foot and
     // lifts toward the lit top, gaining a warm internal glow instead of washing
-    // out toward white.
-    vec3 colour = mix(uColor * 0.8, uColor * 1.3, pow(depth, 1.05));
-    colour *= 0.96 + 0.18 * diffuse;
-    colour += uColor * (0.12 + 0.2 * uGlow) * (0.35 + 0.65 * depth);
-    colour *= 1.0 - fresnel * 0.3;
+    // out toward white. The same rich base range as the full shader keeps the
+    // constrained tier's jewel tones saturated.
+    vec3 colour = mix(uColor * 0.62, uColor * 1.14, pow(depth, 1.15));
+    colour *= 0.9 + 0.22 * diffuse;
+    colour += uColor * (0.04 + 0.14 * uGlow) * (0.3 + 0.7 * depth);
+    colour *= 1.0 - fresnel * 0.34;
 
     // The liquid level is the cell's readable surface, so it stays even here.
     float surfaceY = uLevel - clamp(uLevel * 0.16, 0.012, 0.05);
@@ -698,11 +760,11 @@ const GLASS_FRAGMENT_REDUCED = `
 
     // The seasonal hue stays dominant face-on; only the rounded rim and the
     // strike are allowed to whiten it.
-    vec3 colour = uColor * 0.62 + uColor * fresnel * 0.24;
-    colour += vec3(1.0, 0.98, 0.92) * specularA * 0.4;
+    vec3 colour = uColor * (0.72 + 0.12 * (1.0 - facing)) + uColor * fresnel * 0.2;
+    colour += vec3(1.0, 0.98, 0.92) * specularA * 0.42;
 
-    float alpha = (0.06 + fresnel * 0.2 + specularA * 0.28) * uOpacity;
-    gl_FragColor = vec4(colour, clamp(alpha, 0.0, 0.45));
+    float alpha = (0.03 + fresnel * 0.2 + specularA * 0.32) * uOpacity;
+    gl_FragColor = vec4(colour, clamp(alpha, 0.0, 0.36));
     #include <colorspace_fragment>
   }
 `;
@@ -762,7 +824,9 @@ function createFillMaterial(THREE, colourHex, detail = 'full') {
         gl_Position = projectionMatrix * viewPosition;
       }
     `,
-    fragmentShader: reduced ? FILL_FRAGMENT_REDUCED : `
+    fragmentShader: reduced
+      ? FILL_FRAGMENT_REDUCED
+      : `
       uniform vec3 uColor;
       uniform float uLevel;
       uniform float uOpacity;
@@ -800,16 +864,18 @@ function createFillMaterial(THREE, colourHex, detail = 'full') {
         float depth = clamp(vLocalY / max(uLevel, 0.0001), 0.0, 1.0);
         // The seasonal colour is the hero: the block keeps its own hue, deepens
         // toward the shaded foot and lifts toward the lit top, and gains a warm
-        // internal glow instead of washing out toward white.
-        vec3 colour = mix(uColor * 0.8, uColor * 1.3, pow(depth, 1.05));
-        colour *= 0.96 + 0.18 * diffuse;
-        colour += uColor * (0.12 + 0.2 * uGlow) * (0.35 + 0.65 * depth);
+        // internal glow instead of washing out toward white. The base range is
+        // kept rich rather than lifted, so the face keeps the palette's saturation
+        // once the glass layer sits over it.
+        vec3 colour = mix(uColor * 0.62, uColor * 1.14, pow(depth, 1.15));
+        colour *= 0.9 + 0.22 * diffuse;
+        colour += uColor * (0.04 + 0.14 * uGlow) * (0.3 + 0.7 * depth);
         // A thick glass wall deepens toward its outline; the thin skin over the
         // top face picks up a bright sheen instead.
-        colour *= 1.0 - fresnel * 0.3;
-        colour += mix(uColor, vec3(1.0), 0.24) * fresnel * 0.14;
-        colour += vec3(1.0, 0.97, 0.9) * specularA * 0.13;
-        colour += vec3(1.0) * specularB * 0.32;
+        colour *= 1.0 - fresnel * 0.34;
+        colour += mix(uColor, vec3(1.0), 0.18) * fresnel * 0.1;
+        colour += vec3(1.0, 0.97, 0.9) * specularA * 0.1;
+        colour += vec3(1.0) * specularB * 0.26;
 
         // Suspended micro-bubbles below the surface: a filled glass bead with a
         // brighter rim, drawn as one hashed cell, drifting slowly upward.
@@ -846,13 +912,13 @@ function createFillMaterial(THREE, colourHex, detail = 'full') {
             0.0,
             length((vCell - vec2(-0.1, 0.52)) / vec2(0.86, 0.4))
           );
-          colour += vec3(1.0, 0.985, 0.95) * sheenArc * 0.34;
+          colour += vec3(1.0, 0.985, 0.95) * sheenArc * 0.14;
           float glint = smoothstep(
             0.6,
             0.0,
             length((vCell - vec2(0.3, 0.46)) / vec2(0.32, 0.18))
           );
-          colour += vec3(1.0) * glint * 0.22;
+          colour += vec3(1.0) * glint * 0.18;
           float foot = smoothstep(-0.05, -0.98, vCell.y);
           colour *= 1.0 - foot * 0.42;
         }
@@ -939,16 +1005,26 @@ export function createCrystalMaterial(THREE, options = {}, detail = 'full') {
       // 1 turns the smooth lathe into flat diamond-cut plates by quantising the
       // view-space normal; the geometry cost stays at one shell.
       uFacet: { value: options.facet === false ? 0 : 1 },
-      uFacetCount: { value: Number.isFinite(options.facets) ? options.facets : 5.5 },
-      uBrightness: { value: Number.isFinite(options.brightness) ? options.brightness : 1 },
-      uAlpha: { value: Number.isFinite(options.alphaScale) ? options.alphaScale : 1 },
+      uFacetCount: {
+        value: Number.isFinite(options.facets) ? options.facets : 5.5,
+      },
+      uBrightness: {
+        value: Number.isFinite(options.brightness) ? options.brightness : 1,
+      },
+      uAlpha: {
+        value: Number.isFinite(options.alphaScale) ? options.alphaScale : 1,
+      },
       // The base-thickness gradient reads `uv.y`, which only means "bottom to
       // top" on a lathe shell. A torus wraps `uv.y` around the tube, so the rim
       // opts out and keeps one continuous alpha around its section.
       uBodyGradient: { value: options.bodyGradient === true ? 1 : 0 },
       // The closed bowl shell measures depth from its own height, not from the
       // uv that runs through the rim.
-      uHeight: { value: Number.isFinite(options.height) ? options.height : METER_LAYOUT.vessel.height },
+      uHeight: {
+        value: Number.isFinite(options.height)
+          ? options.height
+          : METER_LAYOUT.vessel.height,
+      },
       uTime: { value: 0 },
     },
     vertexShader: `
@@ -977,7 +1053,9 @@ export function createCrystalMaterial(THREE, options = {}, detail = 'full') {
         gl_Position = projectionMatrix * viewPosition;
       }
     `,
-    fragmentShader: reduced ? CRYSTAL_FRAGMENT_REDUCED : `
+    fragmentShader: reduced
+      ? CRYSTAL_FRAGMENT_REDUCED
+      : `
       uniform vec3 uTint;
       uniform vec3 uTintDeep;
       uniform float uFacet;
@@ -1129,7 +1207,9 @@ function createChamberGlassMaterial(THREE, colourHex, detail = 'full') {
         gl_Position = projectionMatrix * viewPosition;
       }
     `,
-    fragmentShader: reduced ? GLASS_FRAGMENT_REDUCED : `
+    fragmentShader: reduced
+      ? GLASS_FRAGMENT_REDUCED
+      : `
       uniform vec3 uColor;
       uniform float uTime;
       uniform float uOpacity;
@@ -1164,18 +1244,21 @@ function createChamberGlassMaterial(THREE, colourHex, detail = 'full') {
 
         // The glass is a thin skin over the colour, not a milky pane: the
         // seasonal hue stays the dominant colour and only the rounded sheen and
-        // the highlights are allowed to whiten it.
-        vec3 colour = uColor * (0.5 + 0.38 * dome) + refractedTint * 0.1;
-        colour += vec3(1.0, 0.98, 0.92) * (specularA * 0.5 + specularB * 0.14);
-        colour += uColor * fresnel * 0.24;
-        colour += mix(uColor, vec3(1.0), 0.28) * side * 0.06;
+        // the highlights are allowed to whiten it. The dome contribution is
+        // kept narrow so the face reads as saturated jewel over dark depth
+        // rather than as a pastel sheet.
+        vec3 colour = uColor * (0.74 + 0.18 * dome) + refractedTint * 0.05;
+        colour += vec3(1.0, 0.98, 0.92) * (specularA * 0.42 + specularB * 0.07);
+        colour += uColor * fresnel * 0.2;
+        colour += mix(uColor, vec3(1.0), 0.25) * side * 0.05;
 
         // Thin skin, strong jewel: the veil whitens only where the glass is
-        // nearly edge-on, so the seasonal hue stays saturated face-on.
-        float alpha = 0.05 + dome * 0.08 + fresnel * 0.22 + specularA * 0.3 +
-          specularB * 0.05 + side * 0.06;
+        // nearly edge-on or catches the tight strike, so the seasonal hue stays
+        // saturated face-on.
+        float alpha = 0.025 + dome * 0.035 + fresnel * 0.2 + specularA * 0.34 +
+          specularB * 0.03 + side * 0.05;
         alpha *= uOpacity;
-        gl_FragColor = vec4(colour, clamp(alpha, 0.0, 0.45));
+        gl_FragColor = vec4(colour, clamp(alpha, 0.0, 0.36));
         #include <colorspace_fragment>
       }
     `,
@@ -1200,7 +1283,14 @@ function makeWellTexture(THREE) {
   if (!context) return null;
   const centre = size / 2;
 
-  const base = context.createRadialGradient(centre, centre * 0.82, 8, centre, centre, centre);
+  const base = context.createRadialGradient(
+    centre,
+    centre * 0.82,
+    8,
+    centre,
+    centre,
+    centre,
+  );
   base.addColorStop(0, '#111722');
   base.addColorStop(0.45, '#0a0e15');
   base.addColorStop(1, '#04060a');
@@ -1225,8 +1315,14 @@ function makeWellTexture(THREE) {
     context.strokeStyle = 'rgba(255, 226, 170, 0.028)';
     context.lineWidth = ray % 2 === 0 ? 1.6 : 0.8;
     context.beginPath();
-    context.moveTo(centre + Math.cos(angle) * inner, centre + Math.sin(angle) * inner);
-    context.lineTo(centre + Math.cos(angle) * outer, centre + Math.sin(angle) * outer);
+    context.moveTo(
+      centre + Math.cos(angle) * inner,
+      centre + Math.sin(angle) * inner,
+    );
+    context.lineTo(
+      centre + Math.cos(angle) * outer,
+      centre + Math.sin(angle) * outer,
+    );
     context.stroke();
   }
 
@@ -1261,10 +1357,16 @@ export function revolvedRingGeometry(THREE, profile, segments) {
   // An open cross-section revolves into a band with a slit where the profile
   // should meet itself. On the well ring that slit showed as a hairline crack
   // inside the medallion, so every ring is closed into a solid revolution.
-  if (points.length > 2 && points[0].distanceTo(points[points.length - 1]) > 1e-6) {
+  if (
+    points.length > 2 &&
+    points[0].distanceTo(points[points.length - 1]) > 1e-6
+  ) {
     points.push(points[0].clone());
   }
-  const geometry = new THREE.LatheGeometry(points, Math.max(3, Math.round(segments)));
+  const geometry = new THREE.LatheGeometry(
+    points,
+    Math.max(3, Math.round(segments)),
+  );
   geometry.rotateX(Math.PI / 2);
   geometry.computeVertexNormals();
   weldLatheSeam(geometry, points.length);
@@ -1396,7 +1498,10 @@ function preparedArtworkTexture(THREE, prepared) {
 function resolveArtworkTexture(THREE, prepared) {
   if (!prepared) return loadArtworkTexture(THREE);
   return Promise.resolve(prepared)
-    .then((result) => preparedArtworkTexture(THREE, result) ?? loadArtworkTexture(THREE))
+    .then(
+      (result) =>
+        preparedArtworkTexture(THREE, result) ?? loadArtworkTexture(THREE),
+    )
     .catch(() => loadArtworkTexture(THREE));
 }
 
@@ -1412,11 +1517,17 @@ function resolveArtworkTexture(THREE, prepared) {
  * @returns {Promise<any|null>}
  */
 function loadArtworkTexture(THREE) {
-  if (typeof document === 'undefined' || typeof THREE.TextureLoader !== 'function') {
+  if (
+    typeof document === 'undefined' ||
+    typeof THREE.TextureLoader !== 'function'
+  ) {
     return Promise.resolve(null);
   }
   const loader = new THREE.TextureLoader();
-  const candidates = ['/assets/lucky-meter-artwork.avif', '/assets/lucky-meter-artwork.webp'];
+  const candidates = [
+    '/assets/lucky-meter-artwork.avif',
+    '/assets/lucky-meter-artwork.webp',
+  ];
   return new Promise((resolve) => {
     const attempt = (index) => {
       if (index >= candidates.length) {
@@ -1463,7 +1574,11 @@ function makeNumberTexture(THREE, value) {
   let fontPx = Math.round(size * NUMBER_GLYPH_LAYOUT.maxHeightRatio);
   do {
     context.font = `700 ${fontPx}px Georgia, "Times New Roman", serif`;
-    if (context.measureText(text).width <= size * NUMBER_GLYPH_LAYOUT.maxWidthRatio) break;
+    if (
+      context.measureText(text).width <=
+      size * NUMBER_GLYPH_LAYOUT.maxWidthRatio
+    )
+      break;
     fontPx -= 4;
   } while (fontPx > 40);
 
@@ -1560,13 +1675,16 @@ export async function createLuckyMeterScene({
   // The canvas's own size, not the phone's screen, is what the tier may spend;
   // a forced tier from the Workbench bypasses this path.
   const resolvedQuality =
-    quality ?? getRenderQuality({ renderSurface: measureRenderSurface(canvas) });
+    quality ??
+    getRenderQuality({ renderSurface: measureRenderSurface(canvas) });
   // The complete composition is granted on every surface, so the visual tier
   // no longer describes the audio budget. The capability layer reports the
   // separate device-based tier that keeps the sound response at its previous
   // strength instead of amplifying it with the visual promotion.
   const reactiveScale =
-    REACTIVE_TIER_SCALE[resolvedQuality?.reactiveTier ?? resolvedQuality?.tier] ?? 0;
+    REACTIVE_TIER_SCALE[
+      resolvedQuality?.reactiveTier ?? resolvedQuality?.tier
+    ] ?? 0;
   // Reduced motion selects no sound response either: the resolved plan turns
   // reactivity off with the rest of the motion, so a still frame installs no
   // binding behind it.
@@ -1631,7 +1749,10 @@ export async function createLuckyMeterScene({
     onError: (error) => {
       clearReadyWatch();
       failed = true;
-      console.warn('Lucky Meter scene frame failed; using the CSS meter.', error);
+      console.warn(
+        'Lucky Meter scene frame failed; using the CSS meter.',
+        error,
+      );
       onUnavailable?.();
     },
   });
@@ -1691,7 +1812,7 @@ export async function createLuckyMeterScene({
   let environment = createEnvironment(THREE, renderer);
   if (environment) {
     scene.environment = environment.texture;
-    scene.environmentIntensity = 1.15;
+    scene.environmentIntensity = 1.0;
   }
   let artworkTexture = null;
   if (!constrained && !reducedMotion) {
@@ -1743,7 +1864,9 @@ export async function createLuckyMeterScene({
   // A dedicated key light for the wheel face, so the chambers read as lit metal
   // even when the shared rig is reduced. Its slot is the one reserved above, so
   // the combined rig never exceeds the resolved light budget.
-  const faceLight = constrained ? null : new THREE.PointLight(0xfff0d2, high ? 1.7 : 1.4, 11, 2);
+  const faceLight = constrained
+    ? null
+    : new THREE.PointLight(0xfff0d2, high ? 1.85 : 1.55, 11, 2);
   if (faceLight) {
     faceLight.position.set(1.1, 1.7, 3.4);
     scene.add(faceLight);
@@ -1758,7 +1881,11 @@ export async function createLuckyMeterScene({
   // Named so the wheel can be inspected as one subtree: its tier contract is
   // the part this scene owns, and the vessel's materials are a later phase.
   wheelGroup.name = 'lucky-meter-wheel';
-  wheelGroup.position.set(METER_LAYOUT.wheel.x, METER_LAYOUT.wheel.y, METER_LAYOUT.wheel.z);
+  wheelGroup.position.set(
+    METER_LAYOUT.wheel.x,
+    METER_LAYOUT.wheel.y,
+    METER_LAYOUT.wheel.z,
+  );
   root.add(wheelGroup);
 
   // The wheel's material language lives in the shared library. One finish
@@ -1894,10 +2021,14 @@ export async function createLuckyMeterScene({
   // The well is a coated cavity on the high tier only. Below it the library
   // returns a standard material, so the physical shader is never compiled for a
   // wheel that cannot afford it.
-  const wellMaterial = trackMaterial(materials.coated('well', { map: wellTexture }));
+  const wellMaterial = trackMaterial(
+    materials.coated('well', { map: wellTexture }),
+  );
   // Only the face of the well is ever seen: the plate's hole wall forms the
   // recess, so a disc is enough and a capped cylinder is wasted geometry.
-  const wellGeometry = trackGeometry(new THREE.CircleGeometry(0.475, high ? 80 : 48));
+  const wellGeometry = trackGeometry(
+    new THREE.CircleGeometry(0.475, high ? 80 : 48),
+  );
   const well = new THREE.Mesh(wellGeometry, wellMaterial);
   well.name = 'wheel-well';
   well.position.z = 0.035;
@@ -1946,7 +2077,9 @@ export async function createLuckyMeterScene({
   const plateHalfAngle = (CHAMBER_DEGREES / 2 - 0.25) * DEG2RAD;
   const plateWindowRadius = CHAMBER_CUP.radius + 0.006;
   const plateWindowCentre =
-    (METER_LAYOUT.wheel.chamberInnerRadius + METER_LAYOUT.wheel.chamberOuterRadius) / 2;
+    (METER_LAYOUT.wheel.chamberInnerRadius +
+      METER_LAYOUT.wheel.chamberOuterRadius) /
+    2;
   const plateGeometry = (() => {
     const shape = new THREE.Shape();
     chamberWedgePath(shape, {
@@ -1957,7 +2090,14 @@ export async function createLuckyMeterScene({
       corner: 0.03,
     });
     const window = new THREE.Path();
-    window.absarc(0, plateWindowCentre, plateWindowRadius, 0, Math.PI * 2, true);
+    window.absarc(
+      0,
+      plateWindowCentre,
+      plateWindowRadius,
+      0,
+      Math.PI * 2,
+      true,
+    );
     shape.holes.push(window);
     return trackGeometry(
       new THREE.ExtrudeGeometry(shape, {
@@ -2000,9 +2140,19 @@ export async function createLuckyMeterScene({
   // and separate the cups into individual compartments. Each is a cast bar with
   // a raised centre rib; both sets are one instanced draw call.
   const spokeGeometry = trackGeometry(new THREE.BoxGeometry(0.055, 0.42, 0.13));
-  const spokeRibGeometry = trackGeometry(new THREE.BoxGeometry(0.018, 0.34, 0.024));
-  const spokeMesh = new THREE.InstancedMesh(spokeGeometry, polishedGold, CHAMBER_COUNT);
-  const spokeRibMesh = new THREE.InstancedMesh(spokeRibGeometry, warmGold, CHAMBER_COUNT);
+  const spokeRibGeometry = trackGeometry(
+    new THREE.BoxGeometry(0.018, 0.34, 0.024),
+  );
+  const spokeMesh = new THREE.InstancedMesh(
+    spokeGeometry,
+    polishedGold,
+    CHAMBER_COUNT,
+  );
+  const spokeRibMesh = new THREE.InstancedMesh(
+    spokeRibGeometry,
+    warmGold,
+    CHAMBER_COUNT,
+  );
   spokeMesh.frustumCulled = false;
   spokeRibMesh.frustumCulled = false;
   {
@@ -2082,7 +2232,12 @@ export async function createLuckyMeterScene({
     compartment.glassBevel,
     3,
   );
-  const cupBackGeometry = extrudeCell(compartment.backInset, compartment.backDepth, 0, 1);
+  const cupBackGeometry = extrudeCell(
+    compartment.backInset,
+    compartment.backDepth,
+    0,
+    1,
+  );
   // The gasket: a thin shadow ring between the glass face and the gold frame.
   const cupGasketGeometry = (() => {
     const shape = cellShape(-compartment.gasketInset);
@@ -2137,25 +2292,43 @@ export async function createLuckyMeterScene({
   // The seat, gasket and frame are identical for all twelve chambers, so each
   // is one instanced draw call rather than twelve.
   wheelGroup.add(
-    instancedCopies(THREE, cupBackGeometry, bronze, CHAMBER_COUNT, (index, matrix, rotation, offset) => {
-      rotation.makeRotationZ(-index * CHAMBER_DEGREES * DEG2RAD);
-      offset.makeTranslation(0, cellMidRadius, 0.105);
-      matrix.multiplyMatrices(rotation, offset);
-    }),
+    instancedCopies(
+      THREE,
+      cupBackGeometry,
+      bronze,
+      CHAMBER_COUNT,
+      (index, matrix, rotation, offset) => {
+        rotation.makeRotationZ(-index * CHAMBER_DEGREES * DEG2RAD);
+        offset.makeTranslation(0, cellMidRadius, 0.105);
+        matrix.multiplyMatrices(rotation, offset);
+      },
+    ),
   );
   wheelGroup.add(
-    instancedCopies(THREE, cupGasketGeometry, gasketMaterial, CHAMBER_COUNT, (index, matrix, rotation, offset) => {
-      rotation.makeRotationZ(-index * CHAMBER_DEGREES * DEG2RAD);
-      offset.makeTranslation(0, cellMidRadius, 0.198);
-      matrix.multiplyMatrices(rotation, offset);
-    }),
+    instancedCopies(
+      THREE,
+      cupGasketGeometry,
+      gasketMaterial,
+      CHAMBER_COUNT,
+      (index, matrix, rotation, offset) => {
+        rotation.makeRotationZ(-index * CHAMBER_DEGREES * DEG2RAD);
+        offset.makeTranslation(0, cellMidRadius, 0.198);
+        matrix.multiplyMatrices(rotation, offset);
+      },
+    ),
   );
   wheelGroup.add(
-    instancedCopies(THREE, cupFrameGeometry, polishedGold, CHAMBER_COUNT, (index, matrix, rotation, offset) => {
-      rotation.makeRotationZ(-index * CHAMBER_DEGREES * DEG2RAD);
-      offset.makeTranslation(0, cellMidRadius, 0.186);
-      matrix.multiplyMatrices(rotation, offset);
-    }),
+    instancedCopies(
+      THREE,
+      cupFrameGeometry,
+      polishedGold,
+      CHAMBER_COUNT,
+      (index, matrix, rotation, offset) => {
+        rotation.makeRotationZ(-index * CHAMBER_DEGREES * DEG2RAD);
+        offset.makeTranslation(0, cellMidRadius, 0.186);
+        matrix.multiplyMatrices(rotation, offset);
+      },
+    ),
   );
 
   // The twelve compartments wear the season's twelve Lucky Colours. Seeding
@@ -2198,7 +2371,8 @@ export async function createLuckyMeterScene({
     fillMaterial.uniforms.uGlow.value = 1;
     // Bubbles are hashed per fragment, so the reduced program has no entry to
     // write: it never declared one.
-    if (chamberShading !== 'reduced') fillMaterial.uniforms.uBubbles.value = 0.45;
+    if (chamberShading !== 'reduced')
+      fillMaterial.uniforms.uBubbles.value = 0.45;
     fillMaterial.uniforms.uSurface.value = 1;
     fillMaterial.uniforms.uLevel.value = CHAMBER_LIQUID_LEVEL;
     fillMaterial.uniforms.uClip.value = 0;
@@ -2221,7 +2395,12 @@ export async function createLuckyMeterScene({
     glass.renderOrder = 2;
     group.add(glass);
 
-    chamberFills.push({ material: fillMaterial, mesh: liquid, rimMaterial, glassMaterial });
+    chamberFills.push({
+      material: fillMaterial,
+      mesh: liquid,
+      rimMaterial,
+      glassMaterial,
+    });
   }
 
   // ── Central medallion and the reading well ─────────────────────────────
@@ -2281,7 +2460,11 @@ export async function createLuckyMeterScene({
   // side on the high tier and six on the constrained one.
   const wreathCount = high ? 18 : 12;
   const wreathPerSide = wreathCount / 2;
-  const wreath = new THREE.InstancedMesh(wreathLeafGeometry, warmGold, wreathCount);
+  const wreath = new THREE.InstancedMesh(
+    wreathLeafGeometry,
+    warmGold,
+    wreathCount,
+  );
   wreath.frustumCulled = false;
   {
     const matrix = new THREE.Matrix4();
@@ -2363,14 +2546,19 @@ export async function createLuckyMeterScene({
   // relief reads as struck metal rather than a painted line.
   const medallionVeinMaterial = trackMaterial(
     materials.metal('polished', {
-      color: 0xffe3a6,
-      roughness: 0.14,
-      emissive: 0x7a4c12,
-      emissiveIntensity: 0.55,
+      color: 0xffe9b4,
+      roughness: 0.12,
+      emissive: 0x8a5514,
+      emissiveIntensity: 0.5,
     }),
   );
   const medallionVeinGeometry = trackGeometry(
-    new THREE.CylinderGeometry(MEDALLION_VEIN.radius, MEDALLION_VEIN.radius, 1, 4),
+    new THREE.CylinderGeometry(
+      MEDALLION_VEIN.radius,
+      MEDALLION_VEIN.radius,
+      1,
+      4,
+    ),
   );
   // The vein targets are derived from the outline's own lobes, so refining the
   // silhouette can never leave a ray sticking past the enamel again.
@@ -2385,10 +2573,162 @@ export async function createLuckyMeterScene({
     }
   }
 
+  // ── Fixed gold maple-leaf pointer at 7:30 ─────────────────────────────
+  // The pointer is a distinct external object, not part of the rotating wheel:
+  // a broad five-lobed gold blade outside the lower-left rim, its tip aimed at
+  // the socket where the selected chamber lands. A curved gold arm carries the
+  // blade from its foot into the spout, so the leaf reads as one instrument
+  // with the pour instead of a floating decoration. It never rotates with the
+  // wheel, so the selection maths is unchanged.
+  const pointerAssembly = new THREE.Group();
+  pointerAssembly.name = 'lucky-meter-pointer';
+  root.add(pointerAssembly);
+
+  // Struck gold with a tight highlight and a dark backing shadow: the leaf
+  // must stay legible against the gold rim it touches at phone size.
+  const pointerMaterial = trackMaterial(
+    materials.metal('medallion', {
+      color: 0xffe3a0,
+      roughness: 0.13,
+      metalness: 1,
+      envMapIntensity: 2.35,
+      emissive: 0x6a3c08,
+      emissiveIntensity: 0.45,
+      side: THREE.DoubleSide,
+    }),
+  );
+  const pointerLeafGeometry = trackGeometry(buildPointerLeafGeometry(THREE));
+  const pointerLeafGroup = new THREE.Group();
+  pointerLeafGroup.name = 'pointer-leaf-group';
+  pointerLeafGroup.position.set(...METER_LAYOUT.pointer.leafPosition);
+  pointerLeafGroup.scale.setScalar(METER_LAYOUT.pointer.leafScale);
+  pointerLeafGroup.rotation.z =
+    METER_LAYOUT.pointer.leafRotationDegrees * DEG2RAD;
+  pointerLeafGroup.rotation.x = METER_LAYOUT.pointer.leafTiltRadians;
+  pointerAssembly.add(pointerLeafGroup);
+
+  const pointerShadow = new THREE.Mesh(
+    pointerLeafGeometry,
+    trackMaterial(
+      new THREE.MeshBasicMaterial({
+        color: 0x160b03,
+        transparent: true,
+        opacity: 0.48,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    ),
+  );
+  pointerShadow.name = 'pointer-shadow';
+  pointerShadow.scale.setScalar(1.07);
+  pointerShadow.position.z = -0.022;
+  pointerShadow.renderOrder = 1;
+  pointerLeafGroup.add(pointerShadow);
+
+  const pointerLeaf = new THREE.Mesh(pointerLeafGeometry, pointerMaterial);
+  pointerLeaf.name = 'pointer-leaf';
+  pointerLeaf.renderOrder = 5;
+  pointerLeafGroup.add(pointerLeaf);
+
+  // Engraved veins are the strongest maple signal at phone size: the outline
+  // is small, but the midrib and four lobes read immediately. They sit just
+  // proud of the blade's bevel so they never z-fight with the gold face.
+  const pointerVeinGeometry = trackGeometry(
+    new THREE.CylinderGeometry(0.024, 0.024, 1, 4),
+  );
+  const pointerVeinMaterial = trackMaterial(
+    new THREE.MeshBasicMaterial({
+      color: 0x6a3c0e,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  const pointerVeinTargets = [
+    [0, 0.86],
+    [0.44, 0.58],
+    [0.7, 0.18],
+    [-0.7, 0.18],
+    [-0.44, 0.58],
+    [0, -0.58],
+  ];
+  pointerVeinTargets.forEach(([x, y], index) => {
+    const length = Math.hypot(x, y);
+    const vein = new THREE.Mesh(pointerVeinGeometry, pointerVeinMaterial);
+    vein.name = `pointer-vein-${index}`;
+    vein.position.set(x / 2, y / 2, 0.095);
+    vein.rotation.z = -Math.atan2(x, y);
+    vein.scale.set(1, Math.max(0.001, length), 1);
+    vein.renderOrder = 6;
+    pointerLeafGroup.add(vein);
+  });
+
+  // The curved supporting arm: from its scroll foot outside the lower-left rim,
+  // under the leaf's stem, then sweeping down to meet the spout. It uses the
+  // shared layout anchors so the pointer and the spout stay one casting.
+  const armLayout = METER_LAYOUT.arm;
+  const pointerArmCurve = new THREE.CatmullRomCurve3(
+    [
+      armLayout.base,
+      armLayout.shoulder,
+      [-1.06, -0.305, 0.065],
+      armLayout.socket,
+      [-0.88, -0.41, 0.08],
+      armLayout.spout,
+    ].map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+    false,
+    'catmullrom',
+    0.4,
+  );
+  const pointerArm = new THREE.Mesh(
+    trackGeometry(
+      new THREE.TubeGeometry(
+        pointerArmCurve,
+        high ? 96 : 56,
+        armLayout.tubeRadius,
+        10,
+        false,
+      ),
+    ),
+    spoutMetal,
+  );
+  pointerArm.name = 'pointer-arm';
+  pointerAssembly.add(pointerArm);
+
+  const pointerFinial = new THREE.Mesh(
+    trackGeometry(
+      new THREE.SphereGeometry(0.056, high ? 16 : 10, high ? 12 : 8),
+    ),
+    spoutTrim,
+  );
+  pointerFinial.name = 'pointer-arm-finial';
+  pointerFinial.position.set(
+    armLayout.base[0],
+    armLayout.base[1],
+    armLayout.base[2] + 0.03,
+  );
+  pointerAssembly.add(pointerFinial);
+
+  const pointerCollar = new THREE.Mesh(
+    trackGeometry(
+      new THREE.TorusGeometry(armLayout.tubeRadius * 1.42, 0.014, 8, 24),
+    ),
+    spoutTrim,
+  );
+  pointerCollar.name = 'pointer-arm-collar';
+  pointerCollar.position.set(
+    armLayout.socket[0],
+    armLayout.socket[1],
+    armLayout.socket[2] + 0.05,
+  );
+  pointerAssembly.add(pointerCollar);
+
   // ── Fixed 7:30 spout ───────────────────────────────────────────────────
-  // The pointer is an open, angle-cut gold pipe. The cup that lands under it is
-  // read by the mouth, and the same mouth pours that cup's colour into the bowl
-  // below. It never rotates, so the selection maths is unchanged.
+  // The pour is an open, angle-cut gold pipe below the pointer. The cup that
+  // lands under the pointer is read at the socket, and the same mouth pours
+  // that cup's colour into the bowl below. It never rotates, so the selection
+  // maths is unchanged.
   const spoutAssembly = new THREE.Group();
   spoutAssembly.name = 'lucky-meter-spout';
   root.add(spoutAssembly);
@@ -2403,10 +2743,16 @@ export async function createLuckyMeterScene({
   socket.position.set(socketPosition[0], socketPosition[1], socketPosition[2]);
   spoutAssembly.add(socket);
 
-  const socketRingGeometry = trackGeometry(new THREE.TorusGeometry(0.105, 0.017, 8, 36));
+  const socketRingGeometry = trackGeometry(
+    new THREE.TorusGeometry(0.105, 0.017, 8, 36),
+  );
   const socketRing = new THREE.Mesh(socketRingGeometry, spoutTrim);
   socketRing.name = 'spout-socket-ring';
-  socketRing.position.set(socketPosition[0], socketPosition[1], socketPosition[2] + 0.06);
+  socketRing.position.set(
+    socketPosition[0],
+    socketPosition[1],
+    socketPosition[2] + 0.06,
+  );
   spoutAssembly.add(socketRing);
 
   const spoutCurve = new THREE.CatmullRomCurve3(
@@ -2422,7 +2768,13 @@ export async function createLuckyMeterScene({
     0.4,
   );
   const spoutTubeGeometry = trackGeometry(
-    new THREE.TubeGeometry(spoutCurve, high ? 72 : 48, METER_LAYOUT.pointer.tubeRadius, 14, false),
+    new THREE.TubeGeometry(
+      spoutCurve,
+      high ? 72 : 48,
+      METER_LAYOUT.pointer.tubeRadius,
+      14,
+      false,
+    ),
   );
   const spoutTube = new THREE.Mesh(spoutTubeGeometry, spoutMetal);
   spoutTube.name = 'spout-tube';
@@ -2464,7 +2816,10 @@ export async function createLuckyMeterScene({
     METER_LAYOUT.spout.mouth[1],
     METER_LAYOUT.spout.mouth[2],
   );
-  mouthGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), mouthDirection);
+  mouthGroup.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    mouthDirection,
+  );
   spoutAssembly.add(mouthGroup);
 
   const spoutMouth = new THREE.Mesh(
@@ -2485,7 +2840,10 @@ export async function createLuckyMeterScene({
   mouthGroup.add(spoutMouth);
 
   const mouthInnerGeometry = trackGeometry(
-    new THREE.CircleGeometry(METER_LAYOUT.pointer.mouthRadius * 0.9, high ? 24 : 16),
+    new THREE.CircleGeometry(
+      METER_LAYOUT.pointer.mouthRadius * 0.9,
+      high ? 24 : 16,
+    ),
   );
   mouthInnerGeometry.rotateX(-Math.PI / 2);
   const spoutThroat = new THREE.Mesh(mouthInnerGeometry, spoutBore);
@@ -2495,7 +2853,12 @@ export async function createLuckyMeterScene({
   mouthGroup.add(spoutThroat);
 
   const mouthRimGeometry = trackGeometry(
-    new THREE.TorusGeometry(METER_LAYOUT.pointer.mouthRadius, 0.016, 8, high ? 32 : 20),
+    new THREE.TorusGeometry(
+      METER_LAYOUT.pointer.mouthRadius,
+      0.016,
+      8,
+      high ? 32 : 20,
+    ),
   );
   mouthRimGeometry.rotateX(Math.PI / 2);
   const spoutLip = new THREE.Mesh(mouthRimGeometry, spoutMetal);
@@ -2507,7 +2870,11 @@ export async function createLuckyMeterScene({
   // ── Faceted crystal receiving bowl ─────────────────────────────────────
   const bowlGroup = new THREE.Group();
   bowlGroup.name = 'lucky-meter-vessel';
-  bowlGroup.position.set(METER_LAYOUT.vessel.x, METER_LAYOUT.vessel.y, METER_LAYOUT.vessel.z);
+  bowlGroup.position.set(
+    METER_LAYOUT.vessel.x,
+    METER_LAYOUT.vessel.y,
+    METER_LAYOUT.vessel.z,
+  );
   // The reference's vessel is a generous serving bowl; its depth and cut are
   // tied to the wheel, so the whole vessel scales together rather than growing
   // a taller wall.
@@ -2557,7 +2924,12 @@ export async function createLuckyMeterScene({
   // and the cut lattice do that work without reading as an outline drawing.
   const bowlGlassRim = new THREE.Mesh(
     trackGeometry(
-      new THREE.TorusGeometry(METER_LAYOUT.vessel.radius + 0.001, 0.005, 6, high ? 72 : 40),
+      new THREE.TorusGeometry(
+        METER_LAYOUT.vessel.radius + 0.001,
+        0.005,
+        6,
+        high ? 72 : 40,
+      ),
     ),
     vesselEdge,
   );
@@ -2569,7 +2941,11 @@ export async function createLuckyMeterScene({
 
   // The crystal rim itself: a real polished edge around the glass mouth.
   const bowlRimMaterial = trackMaterial(
-    createCrystalMaterial(THREE, { ...RECEPTACLE_FINISHES.rim }, chamberShading),
+    createCrystalMaterial(
+      THREE,
+      { ...RECEPTACLE_FINISHES.rim },
+      chamberShading,
+    ),
   );
   animatedMaterials.push(bowlRimMaterial);
   const bowlRim = new THREE.Mesh(
@@ -2654,7 +3030,11 @@ export async function createLuckyMeterScene({
     sprite.scale.setScalar(index % 2 === 0 ? 0.13 : 0.085);
     sprite.renderOrder = 6;
     bowlGroup.add(sprite);
-    sparkles.push({ sprite, phase: index * 1.37, rate: 0.9 + (index % 3) * 0.4 });
+    sparkles.push({
+      sprite,
+      phase: index * 1.37,
+      rate: 0.9 + (index % 3) * 0.4,
+    });
   }
 
   // The liquid is the bowl's own inner shell, revolved from the same profile
@@ -2664,7 +3044,9 @@ export async function createLuckyMeterScene({
   const liquidProfilePoints = [[0, BOWL_LIQUID_BASE]];
   const LIQUID_PROFILE_STEPS = 18;
   for (let step = 1; step <= LIQUID_PROFILE_STEPS; step += 1) {
-    const y = BOWL_LIQUID_BASE + (BOWL_LIQUID_TOP - BOWL_LIQUID_BASE) * (step / LIQUID_PROFILE_STEPS);
+    const y =
+      BOWL_LIQUID_BASE +
+      (BOWL_LIQUID_TOP - BOWL_LIQUID_BASE) * (step / LIQUID_PROFILE_STEPS);
     liquidProfilePoints.push([bowlInnerRadiusAt(y) * BOWL_LIQUID_INSET, y]);
   }
 
@@ -2770,12 +3152,12 @@ export async function createLuckyMeterScene({
 
   const bowlRimLight = constrained
     ? null
-          : new THREE.PointLight(
-          VESSEL_AUTHORED_LIGHTS.rim.color,
-          VESSEL_AUTHORED_LIGHTS.rim.intensity,
-          VESSEL_AUTHORED_LIGHTS.rim.distance,
-          VESSEL_AUTHORED_LIGHTS.rim.decay,
-        );
+    : new THREE.PointLight(
+        VESSEL_AUTHORED_LIGHTS.rim.color,
+        VESSEL_AUTHORED_LIGHTS.rim.intensity,
+        VESSEL_AUTHORED_LIGHTS.rim.distance,
+        VESSEL_AUTHORED_LIGHTS.rim.decay,
+      );
   if (bowlRimLight) {
     bowlRimLight.name = 'vessel-rim-light';
     bowlRimLight.position.set(
@@ -2835,7 +3217,11 @@ export async function createLuckyMeterScene({
   };
 
   const bannerGroup = new THREE.Group();
-  bannerGroup.position.set(METER_LAYOUT.banner.x, METER_LAYOUT.banner.y, METER_LAYOUT.banner.z);
+  bannerGroup.position.set(
+    METER_LAYOUT.banner.x,
+    METER_LAYOUT.banner.y,
+    METER_LAYOUT.banner.z,
+  );
   root.add(bannerGroup);
 
   const bannerHalf = METER_LAYOUT.banner.width / 2;
@@ -2851,8 +3237,22 @@ export async function createLuckyMeterScene({
     const shape = new THREE.Shape();
     const inner = bannerArcRadius - bannerHalfHeight + inset;
     const outer = bannerArcRadius + bannerHalfHeight - inset;
-    shape.absarc(0, 0, outer, Math.PI / 2 - bannerArcHalf, Math.PI / 2 + bannerArcHalf, false);
-    shape.absarc(0, 0, inner, Math.PI / 2 + bannerArcHalf, Math.PI / 2 - bannerArcHalf, true);
+    shape.absarc(
+      0,
+      0,
+      outer,
+      Math.PI / 2 - bannerArcHalf,
+      Math.PI / 2 + bannerArcHalf,
+      false,
+    );
+    shape.absarc(
+      0,
+      0,
+      inner,
+      Math.PI / 2 + bannerArcHalf,
+      Math.PI / 2 - bannerArcHalf,
+      true,
+    );
     shape.closePath();
     const geometry = trackGeometry(
       new THREE.ExtrudeGeometry(shape, {
@@ -2876,7 +3276,13 @@ export async function createLuckyMeterScene({
   // around the whole edge, as the reference's banner does.
   const bannerRollGeometry = (radius) => {
     const geometry = trackGeometry(
-      new THREE.TorusGeometry(radius, 0.03, 10, constrained ? 24 : 64, bannerArcHalf * 2),
+      new THREE.TorusGeometry(
+        radius,
+        0.03,
+        10,
+        constrained ? 24 : 64,
+        bannerArcHalf * 2,
+      ),
     );
     geometry.rotateZ(Math.PI / 2 - bannerArcHalf);
     geometry.translate(0, -bannerArcRadius, 0);
@@ -2915,11 +3321,18 @@ export async function createLuckyMeterScene({
       );
     }
     return trackGeometry(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), steps, 0.012, 10, false),
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3(points),
+        steps,
+        0.012,
+        10,
+        false,
+      ),
     );
   };
   const bannerEndX = Math.sin(bannerArcHalf) * bannerArcRadius;
-  const bannerEndY = Math.cos(bannerArcHalf) * bannerArcRadius - bannerArcRadius;
+  const bannerEndY =
+    Math.cos(bannerArcHalf) * bannerArcRadius - bannerArcRadius;
   for (const side of [-1, 1]) {
     const scroll = new THREE.Mesh(bannerScrollGeometry(side), gold);
     scroll.position.set(side * (bannerEndX + 0.055), bannerEndY - 0.015, 0.035);
@@ -2948,7 +3361,10 @@ export async function createLuckyMeterScene({
       side: THREE.DoubleSide,
     }),
   );
-  const bannerEnamel = new THREE.Mesh(bannerArchGeometry(0.03, 0.05, 0), bannerEnamelMaterial);
+  const bannerEnamel = new THREE.Mesh(
+    bannerArchGeometry(0.03, 0.05, 0),
+    bannerEnamelMaterial,
+  );
   bannerEnamel.position.z = 0.045;
   bannerGroup.add(bannerEnamel);
 
@@ -2956,13 +3372,21 @@ export async function createLuckyMeterScene({
     new THREE.MeshBasicMaterial({
       // The plate is wide, so the lettering has to fill it: a small title in
       // a large arch is what made the banner read as a printed sticker.
-      map: engraving('Lucky Meter', { width: 1024, height: 200, fontSize: 138, spacing: 2 }),
+      map: engraving('Lucky Meter', {
+        width: 1024,
+        height: 200,
+        fontSize: 138,
+        spacing: 2,
+      }),
       transparent: true,
       depthWrite: false,
       toneMapped: false,
     }),
   );
-  const bannerText = new THREE.Mesh(trackGeometry(new THREE.PlaneGeometry(1.32, 0.33)), bannerTextMaterial);
+  const bannerText = new THREE.Mesh(
+    trackGeometry(new THREE.PlaneGeometry(1.32, 0.33)),
+    bannerTextMaterial,
+  );
   // In front of the raised enamel field (which reaches z ≈ 0.108 with its
   // bevel), so the arched lettering is never swallowed by the second layer.
   bannerText.position.set(0, -0.01, 0.132);
@@ -2999,7 +3423,9 @@ export async function createLuckyMeterScene({
   bannerGroup.add(bannerEnamelTop);
 
   // Polished screw heads where the banner is bolted to its frame.
-  const bannerScrewGeometry = trackGeometry(new THREE.SphereGeometry(0.024, 10, 8));
+  const bannerScrewGeometry = trackGeometry(
+    new THREE.SphereGeometry(0.024, 10, 8),
+  );
   for (const side of [-1, 1]) {
     const screw = new THREE.Mesh(bannerScrewGeometry, polishedGold);
     screw.position.set(side * 0.66, -0.115, 0.115);
@@ -3010,7 +3436,11 @@ export async function createLuckyMeterScene({
   // The number's own destination: a gold-framed enamel display with an engraved
   // header and a recessed slot. It is deliberately separate from the bowl.
   const plaqueGroup = new THREE.Group();
-  plaqueGroup.position.set(METER_LAYOUT.plaque.x, METER_LAYOUT.plaque.y, METER_LAYOUT.plaque.z);
+  plaqueGroup.position.set(
+    METER_LAYOUT.plaque.x,
+    METER_LAYOUT.plaque.y,
+    METER_LAYOUT.plaque.z,
+  );
   // Sized to sit with the vessel as the reference's second container, not as a
   // label beneath the wheel.
   plaqueGroup.scale.setScalar(1.14);
@@ -3021,7 +3451,12 @@ export async function createLuckyMeterScene({
   // The plate is a real gilded frame rather than a slab: one extruded ring
   // with a bevelled face around an actual opening, over a deep case, with a
   // black well set back inside it and its own internal light.
-  const plaqueFrameShape = roundedRectShape(THREE, plaqueWidth, plaqueHeight, 0.085);
+  const plaqueFrameShape = roundedRectShape(
+    THREE,
+    plaqueWidth,
+    plaqueHeight,
+    0.085,
+  );
   const plaqueOpening = roundedRectShape(
     THREE,
     plaqueWidth - 0.128,
@@ -3048,7 +3483,9 @@ export async function createLuckyMeterScene({
 
   // The case behind the frame, seen as the plate's depth at every edge.
   const plaqueCase = new THREE.Mesh(
-    trackGeometry(new THREE.BoxGeometry(plaqueWidth - 0.05, plaqueHeight - 0.05, 0.17)),
+    trackGeometry(
+      new THREE.BoxGeometry(plaqueWidth - 0.05, plaqueHeight - 0.05, 0.17),
+    ),
     trackMaterial(
       new THREE.MeshPhysicalMaterial({
         color: 0x150f07,
@@ -3076,7 +3513,9 @@ export async function createLuckyMeterScene({
     }),
   );
   const plaqueGlow = new THREE.Mesh(
-    trackGeometry(new THREE.PlaneGeometry(plaqueWidth * 0.96, plaqueHeight * 0.8)),
+    trackGeometry(
+      new THREE.PlaneGeometry(plaqueWidth * 0.96, plaqueHeight * 0.8),
+    ),
     plaqueGlowMaterial,
   );
   plaqueGlow.position.z = -0.018;
@@ -3096,7 +3535,9 @@ export async function createLuckyMeterScene({
     }),
   );
   const plaqueFlare = new THREE.Mesh(
-    trackGeometry(new THREE.PlaneGeometry(plaqueWidth * 1.05, plaqueHeight * 0.86)),
+    trackGeometry(
+      new THREE.PlaneGeometry(plaqueWidth * 1.05, plaqueHeight * 0.86),
+    ),
     plaqueFlareMaterial,
   );
   plaqueFlare.position.z = 0.024;
@@ -3104,11 +3545,17 @@ export async function createLuckyMeterScene({
   plaqueGroup.add(plaqueFlare);
 
   // Screw heads at the corners and a small maple finial beneath the frame.
-  const plaqueCornerGeometry = trackGeometry(new THREE.SphereGeometry(0.024, 10, 8));
+  const plaqueCornerGeometry = trackGeometry(
+    new THREE.SphereGeometry(0.024, 10, 8),
+  );
   for (const x of [-1, 1]) {
     for (const y of [-1, 1]) {
       const corner = new THREE.Mesh(plaqueCornerGeometry, polishedGold);
-      corner.position.set(x * (plaqueWidth / 2 - 0.034), y * (plaqueHeight / 2 - 0.034), 0.088);
+      corner.position.set(
+        x * (plaqueWidth / 2 - 0.034),
+        y * (plaqueHeight / 2 - 0.034),
+        0.088,
+      );
       plaqueGroup.add(corner);
     }
   }
@@ -3210,7 +3657,11 @@ export async function createLuckyMeterScene({
     sprig.add(new THREE.Mesh(laurelStemGeometry, warmGold));
 
     const leafCount = high ? 14 : 9;
-    const leaves = new THREE.InstancedMesh(laurelLeafGeometry, warmGold, leafCount);
+    const leaves = new THREE.InstancedMesh(
+      laurelLeafGeometry,
+      warmGold,
+      leafCount,
+    );
     leaves.frustumCulled = false;
     const matrix = new THREE.Matrix4();
     const position = new THREE.Vector3();
@@ -3220,7 +3671,11 @@ export async function createLuckyMeterScene({
     for (let index = 0; index < leafCount; index += 1) {
       const t = leafCount > 1 ? index / (leafCount - 1) : 0;
       const outward = index % 2 === 0 ? 1 : -1;
-      position.set(side * outward * (0.024 + 0.014 * Math.sin(t * Math.PI)), -0.19 + t * 0.38, 0.004);
+      position.set(
+        side * outward * (0.024 + 0.014 * Math.sin(t * Math.PI)),
+        -0.19 + t * 0.38,
+        0.004,
+      );
       euler.set(0, 0, side * outward * (0.95 - 0.55 * t));
       quaternion.setFromEuler(euler);
       const size = 0.037 - 0.011 * t;
@@ -3235,13 +3690,22 @@ export async function createLuckyMeterScene({
 
   // ── The gold colour bar beneath the bowl ───────────────────────────────
   const barGroup = new THREE.Group();
-  barGroup.position.set(METER_LAYOUT.colourBar.x, METER_LAYOUT.colourBar.y, METER_LAYOUT.colourBar.z);
+  barGroup.position.set(
+    METER_LAYOUT.colourBar.x,
+    METER_LAYOUT.colourBar.y,
+    METER_LAYOUT.colourBar.z,
+  );
   root.add(barGroup);
 
   const barBody = new THREE.Mesh(
     trackGeometry(
       new THREE.ExtrudeGeometry(
-        roundedRectShape(THREE, METER_LAYOUT.colourBar.width, METER_LAYOUT.colourBar.height, 0.08),
+        roundedRectShape(
+          THREE,
+          METER_LAYOUT.colourBar.width,
+          METER_LAYOUT.colourBar.height,
+          0.08,
+        ),
         {
           depth: 0.05,
           bevelEnabled: true,
@@ -3317,7 +3781,9 @@ export async function createLuckyMeterScene({
 
   // ── Lucky Number inside the selected chamber ───────────────────────────
   const numberCentreRadius =
-    (METER_LAYOUT.wheel.chamberInnerRadius + METER_LAYOUT.wheel.chamberOuterRadius) / 2;
+    (METER_LAYOUT.wheel.chamberInnerRadius +
+      METER_LAYOUT.wheel.chamberOuterRadius) /
+    2;
   const numberCentre = {
     x:
       METER_LAYOUT.wheel.x +
@@ -3416,7 +3882,11 @@ export async function createLuckyMeterScene({
   const splash = new THREE.Mesh(splashGeometry, splashMaterial);
   splash.name = 'vessel-splash';
   splash.rotation.x = -Math.PI / 2;
-  splash.position.set(METER_LAYOUT.vessel.x, -0.66, METER_LAYOUT.vessel.z + 0.02);
+  splash.position.set(
+    METER_LAYOUT.vessel.x,
+    -0.66,
+    METER_LAYOUT.vessel.z + 0.02,
+  );
   splash.renderOrder = 6;
   root.add(splash);
 
@@ -3497,7 +3967,10 @@ export async function createLuckyMeterScene({
   // (or just past it) buries it inside opaque gold — the blank-tile defect.
   const numeralPlane = new THREE.Mesh(
     trackGeometry(
-      new THREE.PlaneGeometry(NUMBER_TOKEN.numeral.size, NUMBER_TOKEN.numeral.size),
+      new THREE.PlaneGeometry(
+        NUMBER_TOKEN.numeral.size,
+        NUMBER_TOKEN.numeral.size,
+      ),
     ),
     numeralMaterial,
   );
@@ -3549,7 +4022,9 @@ export async function createLuckyMeterScene({
     }),
   );
   const tokenHalo = new THREE.Mesh(
-    trackGeometry(new THREE.PlaneGeometry(NUMBER_TOKEN.halo.size, NUMBER_TOKEN.halo.size)),
+    trackGeometry(
+      new THREE.PlaneGeometry(NUMBER_TOKEN.halo.size, NUMBER_TOKEN.halo.size),
+    ),
     tokenHaloMaterial,
   );
   tokenHalo.position.z = -0.05;
@@ -3571,7 +4046,9 @@ export async function createLuckyMeterScene({
     }),
   );
   const numeralGlow = new THREE.Mesh(
-    trackGeometry(new THREE.PlaneGeometry(NUMBER_TOKEN.glow.size, NUMBER_TOKEN.glow.size)),
+    trackGeometry(
+      new THREE.PlaneGeometry(NUMBER_TOKEN.glow.size, NUMBER_TOKEN.glow.size),
+    ),
     numeralGlowMaterial,
   );
   numeralGlow.position.z = NUMBER_TOKEN_NUMERAL_Z - 0.004;
@@ -3647,7 +4124,9 @@ export async function createLuckyMeterScene({
     }),
   );
   const beamHead = new THREE.Mesh(
-    trackGeometry(new THREE.PlaneGeometry(TRANSFER_BEAM.headSize, TRANSFER_BEAM.headSize)),
+    trackGeometry(
+      new THREE.PlaneGeometry(TRANSFER_BEAM.headSize, TRANSFER_BEAM.headSize),
+    ),
     beamHeadMaterial,
   );
   beamHead.renderOrder = 2;
@@ -3696,14 +4175,24 @@ export async function createLuckyMeterScene({
     }
     beamGlow = new THREE.Mesh(
       trackGeometry(
-        beamRibbonGeometry(THREE, flightPoints, TRANSFER_BEAM.glowWidth, TRANSFER_BEAM.samples),
+        beamRibbonGeometry(
+          THREE,
+          flightPoints,
+          TRANSFER_BEAM.glowWidth,
+          TRANSFER_BEAM.samples,
+        ),
       ),
       beamGlowMaterial,
     );
     beamGlow.renderOrder = 1;
     beamCore = new THREE.Mesh(
       trackGeometry(
-        beamRibbonGeometry(THREE, flightPoints, TRANSFER_BEAM.coreWidth, TRANSFER_BEAM.samples),
+        beamRibbonGeometry(
+          THREE,
+          flightPoints,
+          TRANSFER_BEAM.coreWidth,
+          TRANSFER_BEAM.samples,
+        ),
       ),
       beamCoreMaterial,
     );
@@ -3744,7 +4233,12 @@ export async function createLuckyMeterScene({
         data[index + 3] = Math.round(255 * Math.pow(core, 1.6));
       }
     }
-    dustTexture = new THREE.DataTexture(data, spriteSize, spriteSize, THREE.RGBAFormat);
+    dustTexture = new THREE.DataTexture(
+      data,
+      spriteSize,
+      spriteSize,
+      THREE.RGBAFormat,
+    );
     dustTexture.needsUpdate = true;
     if (THREE.SRGBColorSpace) dustTexture.colorSpace = THREE.SRGBColorSpace;
     dust.points.material.map = dustTexture;
@@ -3764,16 +4258,17 @@ export async function createLuckyMeterScene({
   // shared bindings write between frames; `update` reads it where the matching
   // uniform is already published, so no material, node, analyser or frame loop
   // is added here.
-  const audio = soundReactive && surface.reactive
-    ? {
-        cells: { glow: 1 },
-        liquid: { glow: 1 },
-        vessel: { glow: 1 },
-        motes: { sparkle: 0 },
-        rig: { level: 0, accent: 0 },
-        unbind: [],
-      }
-    : null;
+  const audio =
+    soundReactive && surface.reactive
+      ? {
+          cells: { glow: 1 },
+          liquid: { glow: 1 },
+          vessel: { glow: 1 },
+          motes: { sparkle: 0 },
+          rig: { level: 0, accent: 0 },
+          unbind: [],
+        }
+      : null;
 
   if (audio) {
     const { reactive } = surface;
@@ -3936,7 +4431,9 @@ export async function createLuckyMeterScene({
 
   function restoreAuthoredVessel() {
     bowlGlassMaterial.uniforms.uTint.value.copy(authoredVessel.glassTint);
-    bowlGlassMaterial.uniforms.uTintDeep.value.copy(authoredVessel.glassDeepTint);
+    bowlGlassMaterial.uniforms.uTintDeep.value.copy(
+      authoredVessel.glassDeepTint,
+    );
     bowlRimMaterial.uniforms.uTint.value.copy(authoredVessel.rimTint);
     bowlRimMaterial.uniforms.uTintDeep.value.copy(authoredVessel.rimDeepTint);
     vesselEdge.color.copy(authoredVessel.edge);
@@ -3994,7 +4491,12 @@ export async function createLuckyMeterScene({
     // elapsed seconds instead of a fixed fraction per frame, so a 30 Hz device
     // and a 120 Hz device converge identically.
     state.drain = dampPerFrame(state.drain, state.targetDrain, 0.2, delta);
-    state.vesselFill = dampPerFrame(state.vesselFill, state.targetVesselFill, 0.18, delta);
+    state.vesselFill = dampPerFrame(
+      state.vesselFill,
+      state.targetVesselFill,
+      0.18,
+      delta,
+    );
     state.pour = dampPerFrame(state.pour, state.targetPour, 0.3, delta);
     state.beam = dampPerFrame(state.beam, state.targetBeam, 0.22, delta);
     state.numberReveal = dampPerFrame(
@@ -4021,7 +4523,8 @@ export async function createLuckyMeterScene({
     medallion.scale.setScalar(MEDALLION_SCALE * flip.scale);
     // One specular lift rides the turn, so the gold reads as struck metal at
     // every point of the flip instead of a flat cut-out.
-    medallionMaterial.emissiveIntensity = medallionRestEmissive + clamp01(flip.glint) * 0.5;
+    medallionMaterial.emissiveIntensity =
+      medallionRestEmissive + clamp01(flip.glint) * 0.5;
     medallionMaterial.opacity = 1;
     medallion.visible = true;
 
@@ -4038,7 +4541,8 @@ export async function createLuckyMeterScene({
       chamber.mesh.scale.y = Math.max(0.001, fill);
       // The level scale matches the mesh scale, so the cut edge shrinks with
       // the block instead of staying at a fixed screen height as it drains.
-      chamber.material.uniforms.uLevel.value = CHAMBER_LIQUID_LEVEL * Math.max(0.001, fill);
+      chamber.material.uniforms.uLevel.value =
+        CHAMBER_LIQUID_LEVEL * Math.max(0.001, fill);
       // The shared envelope lifts every cell; the selected cup's
       // liquid answers a little further, as the approved active chamber, and
       // the Workbench's tuning only scales how far each band travels.
@@ -4048,11 +4552,20 @@ export async function createLuckyMeterScene({
           (isSelected ? tuned(audio.liquid.glow, tuning.bass) : 1);
       }
       chamber.mesh.visible = fill > 0.004;
-      chamber.rimMaterial.opacity = isSelected ? 0.5 + rimGlow * 0.5 : 0.24 + (1 - focus) * 0.12;
+      // The selected cup wears a bright gold rim while the other eleven settle
+      // to a quiet edge, so the colour under the pointer reads at a glance.
+      chamber.rimMaterial.opacity = isSelected
+        ? 0.6 + rimGlow * 0.4
+        : 0.14 + (1 - focus) * 0.06;
+      // The other glass faces thin slightly once a colour is chosen, leaving the
+      // selected chamber's colour and rim the clearest, most saturated jewel.
+      chamber.glassMaterial.uniforms.uOpacity.value =
+        selectedIndex >= 0 && !isSelected ? 0.84 : 1;
     }
 
     bannerTextMaterial.opacity = 0.8 + clamp01(choreo.banner ?? 0) * 0.2;
-    bannerEnamelMaterial.emissiveIntensity = 0.36 + clamp01(choreo.banner ?? 0) * 0.42;
+    bannerEnamelMaterial.emissiveIntensity =
+      0.36 + clamp01(choreo.banner ?? 0) * 0.42;
     spoutChannelMaterial.opacity = clamp01(choreo.pourGlow ?? 0) * 0.8;
     tintSelected(spoutChannelMaterial.color, -0.05, 0.08);
     // The empty slot stays readable through the flight and yields only as the
@@ -4081,7 +4594,8 @@ export async function createLuckyMeterScene({
     for (const sparkle of sparkles) {
       const pulse = Math.max(0, Math.sin(secs * sparkle.rate + sparkle.phase));
       sparkle.sprite.material.opacity =
-        0.1 + Math.pow(pulse, 6) * (0.5 + state.vesselFill * 0.3 + bowlGlow * 0.2);
+        0.1 +
+        Math.pow(pulse, 6) * (0.5 + state.vesselFill * 0.3 + bowlGlow * 0.2);
     }
     bowlRimMaterial.uniforms.uBrightness.value = 1.35 + bowlGlow * 0.5;
     if (audio) {
@@ -4092,7 +4606,8 @@ export async function createLuckyMeterScene({
     // Only the selected cup empties; the bowl is the colour's destination, not
     // a second drain.
     const vesselFill = clamp01(state.vesselFill);
-    const liquidLevel = BOWL_LIQUID_BASE + vesselFill * (BOWL_LIQUID_TOP - BOWL_LIQUID_BASE);
+    const liquidLevel =
+      BOWL_LIQUID_BASE + vesselFill * (BOWL_LIQUID_TOP - BOWL_LIQUID_BASE);
     const surfaceRadius = bowlInnerRadiusAt(liquidLevel) * BOWL_LIQUID_INSET;
     liquid.visible = vesselFill > 0.002;
     liquidMaterial.uniforms.uLevel.value = liquidLevel;
@@ -4133,7 +4648,11 @@ export async function createLuckyMeterScene({
     liquidSheenMaterial.opacity =
       vesselFill > 0.02 ? VESSEL_COLOUR_TUNING.sheen.opacity : 0;
     if (hasSelectedHue) {
-      blendVesselTint(liquidLight.color, authoredVessel.liquidLight, vesselFill);
+      blendVesselTint(
+        liquidLight.color,
+        authoredVessel.liquidLight,
+        vesselFill,
+      );
       liquidLight.intensity = blendVesselIntensity(
         authoredVessel.liquidLightIntensity,
         VESSEL_COLOUR_TUNING.liquidLight.baseIntensity,
@@ -4146,7 +4665,8 @@ export async function createLuckyMeterScene({
     }
     liquidLight.position.y =
       BOWL_LIQUID_BASE +
-      (liquidLevel - BOWL_LIQUID_BASE) * VESSEL_AUTHORED_LIGHTS.liquid.fillFollow;
+      (liquidLevel - BOWL_LIQUID_BASE) *
+        VESSEL_AUTHORED_LIGHTS.liquid.fillFollow;
     // The crystal is a tinted lens in front of the liquid. As the bowl fills,
     // its ambient tint blends from the authored empty finish to the reading's
     // hue, so the glass cannot announce the result before the liquid arrives.
@@ -4217,7 +4737,11 @@ export async function createLuckyMeterScene({
     if (streamVisible) {
       for (const geometry of streamGeometries) {
         const indexCount = geometry.index ? geometry.index.count : 0;
-        if (indexCount > 0) geometry.setDrawRange(0, Math.max(6, Math.floor(indexCount * Math.min(1, pour * 1.2))));
+        if (indexCount > 0)
+          geometry.setDrawRange(
+            0,
+            Math.max(6, Math.floor(indexCount * Math.min(1, pour * 1.2))),
+          );
       }
       tintSelected(streamMaterial.color, -0.02, 0.01);
       streamMaterial.emissive.copy(state.colour).multiplyScalar(0.32);
@@ -4246,17 +4770,27 @@ export async function createLuckyMeterScene({
     // The seated numeral is the bridge between the flight and the DOM value: it
     // stays in the recess through the settle and is removed in the same frame
     // the DOM panel mounts.
-    const flying = presence.visible && flightPoints.length > 0 && !state.numberSettled;
+    const flying =
+      presence.visible && flightPoints.length > 0 && !state.numberSettled;
     tokenGroup.visible = flying;
     if (flying) {
-      const head = sampleNumberPath(flightPoints, presence.seated ? 1 : transfer);
+      const head = sampleNumberPath(
+        flightPoints,
+        presence.seated ? 1 : transfer,
+      );
       // The flight ends just in front of the plaque; the last tenth of the
       // window carries the numeral back onto the recess's face so it is seated
       // where the DOM value will appear.
       const seatedZ = METER_LAYOUT.plaque.z + 0.05;
-      tokenGroup.position.set(head.x, head.y, head.z + (seatedZ - head.z) * presence.seat);
+      tokenGroup.position.set(
+        head.x,
+        head.y,
+        head.z + (seatedZ - head.z) * presence.seat,
+      );
       tokenGroup.quaternion.copy(camera.quaternion);
-      tokenGroup.rotateZ(presence.seated ? 0 : Math.sin(transfer * Math.PI * 2) * 0.14);
+      tokenGroup.rotateZ(
+        presence.seated ? 0 : Math.sin(transfer * Math.PI * 2) * 0.14,
+      );
       tokenGroup.scale.setScalar(presence.scale);
       // The numeral is the subject: fully opaque, while the plate and its halo
       // are held well below it so the glyph is the brightest thing in the air.
@@ -4271,7 +4805,10 @@ export async function createLuckyMeterScene({
       const trailStrength = presence.trailOpacity;
       trailMaterial.opacity = trailStrength;
       for (let index = 0; index < trailSprites.length; index += 1) {
-        const point = sampleNumberPath(flightPoints, Math.max(0, transfer - (index + 1) * 0.03));
+        const point = sampleNumberPath(
+          flightPoints,
+          Math.max(0, transfer - (index + 1) * 0.03),
+        );
         const sprite = trailSprites[index];
         sprite.visible = trailStrength > 0.01;
         sprite.position.set(point.x, point.y, point.z - 0.02);
@@ -4288,7 +4825,10 @@ export async function createLuckyMeterScene({
     const beamPresence = transferBeamPresence(state.beam);
     if (beamPresence.visible) ensureBeam();
     beamGroup.visible =
-      beamPresence.visible && beamCore !== null && beamGlow !== null && !state.numberSettled;
+      beamPresence.visible &&
+      beamCore !== null &&
+      beamGlow !== null &&
+      !state.numberSettled;
     if (beamGroup.visible && beamCore && beamGlow) {
       beamGlowMaterial.opacity = beamPresence.glow;
       beamCoreMaterial.opacity = beamPresence.core;
@@ -4327,17 +4867,16 @@ export async function createLuckyMeterScene({
       numberClip.constant = -(top - revealed * (top - bottom));
     }
 
-
     const selected = selectedIndex >= 0 ? selectedIndex : 0;
     const selectedFill = chamberFills[selected];
     // Only the idle meter breathes. Every other phase belongs to the `rim`
     // envelope assigned above, which this write used to overwrite on every
     // frame, so the selected cup never showed its landing light.
     if (selectedFill && state.phase === 'idle') {
-      selectedFill.rimMaterial.opacity = 0.34 + Math.sin(secs * 2.1) * 0.04;
+      selectedFill.rimMaterial.opacity = 0.58 + Math.sin(secs * 2.1) * 0.06;
     }
     if (faceLight) {
-      faceLight.intensity = (high ? 1.35 : 1.05) + Math.sin(secs * 0.85) * 0.06;
+      faceLight.intensity = (high ? 1.8 : 1.5) + Math.sin(secs * 0.85) * 0.05;
     }
     lights.update(0.016);
     // The field keeps its authored choreography and fill response; the high
@@ -4368,8 +4907,9 @@ export async function createLuckyMeterScene({
           pose.blend;
     }
     dust.setIntensity(
-      (audio ? motes + audio.motes.sparkle * 0.35 * tuning.highs * reactiveScale : motes) +
-        pose.intensity,
+      (audio
+        ? motes + audio.motes.sparkle * 0.35 * tuning.highs * reactiveScale
+        : motes) + pose.intensity,
     );
     dust.update(0.016, secs);
 
@@ -4393,7 +4933,8 @@ export async function createLuckyMeterScene({
         (state.phase === 'revealed' && state.numberReveal >= 0.99));
     if (atRest) {
       if (settleStart === null) settleStart = secs;
-      const delay = state.phase === 'idle' ? IDLE_STOP_SECONDS : FINISHED_STOP_SECONDS;
+      const delay =
+        state.phase === 'idle' ? IDLE_STOP_SECONDS : FINISHED_STOP_SECONDS;
       if (!idleStopped && secs - settleStart > delay) {
         idleStopped = true;
         surface.stop();
@@ -4474,14 +5015,20 @@ export async function createLuckyMeterScene({
         colour: state.targetColour.getHex(),
       };
 
-      if (typeof next.wheelAngle === 'number' && Number.isFinite(next.wheelAngle)) {
+      if (
+        typeof next.wheelAngle === 'number' &&
+        Number.isFinite(next.wheelAngle)
+      ) {
         state.targetWheelAngle = next.wheelAngle;
       }
       const drain = next.chamberDrain ?? next.drain;
       if (typeof drain === 'number' && Number.isFinite(drain)) {
         state.targetDrain = clamp01(drain);
       }
-      if (typeof next.vesselFill === 'number' && Number.isFinite(next.vesselFill)) {
+      if (
+        typeof next.vesselFill === 'number' &&
+        Number.isFinite(next.vesselFill)
+      ) {
         state.targetVesselFill = clamp01(next.vesselFill);
       }
       if (typeof next.pour === 'number' && Number.isFinite(next.pour)) {
@@ -4494,7 +5041,10 @@ export async function createLuckyMeterScene({
       if (typeof next.beam === 'number' && Number.isFinite(next.beam)) {
         state.targetBeam = clamp01(next.beam);
       }
-      if (typeof next.numberReveal === 'number' && Number.isFinite(next.numberReveal)) {
+      if (
+        typeof next.numberReveal === 'number' &&
+        Number.isFinite(next.numberReveal)
+      ) {
         state.targetNumberReveal = clamp01(next.numberReveal);
       }
       if (typeof next.numberSettled === 'boolean') {
@@ -4510,7 +5060,8 @@ export async function createLuckyMeterScene({
         applyColour(next.colour);
       }
       if (Array.isArray(next.palette)) setChamberPalette(next.palette);
-      if (typeof next.colourIndex === 'number') setSelectedIndex(next.colourIndex);
+      if (typeof next.colourIndex === 'number')
+        setSelectedIndex(next.colourIndex);
       const nextNumber = Number.isInteger(next.number)
         ? next.number
         : Number.isInteger(next.luckyNumber)
@@ -4617,7 +5168,9 @@ export async function createLuckyMeterScene({
       // has no frame to hold against, and `lastFrameSeconds` is stale by then,
       // so the only honest hold for a stopped surface is none: nothing is being
       // rendered to keep lifted.
-      sparkHoldUntil = idleStopped ? 0 : lastFrameSeconds + SPARK_DUST_SETTLE_HOLD_SECONDS;
+      sparkHoldUntil = idleStopped
+        ? 0
+        : lastFrameSeconds + SPARK_DUST_SETTLE_HOLD_SECONDS;
     },
     start() {
       surface.start();

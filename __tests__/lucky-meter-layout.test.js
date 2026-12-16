@@ -28,13 +28,17 @@ describe('Lucky Meter physical layout', () => {
     expect(chamberCentre(9).angle).toBe(270);
     // The radial centre sits between the inner and outer chamber radii.
     const expectedRadius =
-      (METER_LAYOUT.wheel.chamberInnerRadius + METER_LAYOUT.wheel.chamberOuterRadius) / 2;
+      (METER_LAYOUT.wheel.chamberInnerRadius +
+        METER_LAYOUT.wheel.chamberOuterRadius) /
+      2;
     for (let index = 0; index < CHAMBER_COUNT; index += 1) {
       const centre = chamberCentre(index);
-      expect(Math.hypot(centre.x - METER_LAYOUT.wheel.x, centre.y - METER_LAYOUT.wheel.y)).toBeCloseTo(
-        expectedRadius,
-        6,
-      );
+      expect(
+        Math.hypot(
+          centre.x - METER_LAYOUT.wheel.x,
+          centre.y - METER_LAYOUT.wheel.y,
+        ),
+      ).toBeCloseTo(expectedRadius, 6);
     }
   });
 
@@ -45,14 +49,33 @@ describe('Lucky Meter physical layout', () => {
     expect(socket.x).toBeLessThan(METER_LAYOUT.wheel.x);
     expect(socket.y).toBeLessThan(METER_LAYOUT.wheel.y);
     expect(
-      Math.hypot(socket.x - METER_LAYOUT.wheel.x, socket.y - METER_LAYOUT.wheel.y),
+      Math.hypot(
+        socket.x - METER_LAYOUT.wheel.x,
+        socket.y - METER_LAYOUT.wheel.y,
+      ),
     ).toBeCloseTo(METER_LAYOUT.pointer.radius, 6);
   });
 
-  // `arm` is retained for the development-only instrument prototype; production
-  // geometry uses `spout`. This guards the inherited shape, so removing `arm`
-  // has to update this test deliberately.
-  it('keeps the retained legacy arm, the spout and the bowl on the pointer’s lower-left', () => {
+  it('mounts the fixed gold leaf on the 7:30 ray outside the wheel rim', () => {
+    const leaf = METER_LAYOUT.pointer.leafPosition;
+    const dx = leaf[0] - METER_LAYOUT.wheel.x;
+    const dy = leaf[1] - METER_LAYOUT.wheel.y;
+    const ray = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+    expect(ray).toBeCloseTo(METER_LAYOUT.pointer.angleDegrees, 5);
+    expect(Math.hypot(dx, dy)).toBeGreaterThan(METER_LAYOUT.wheel.outerRadius);
+    expect(METER_LAYOUT.pointer.leafScale).toBeGreaterThan(0);
+    // The leaf tip aims inward at the wheel centre.
+    expect(
+      (METER_LAYOUT.pointer.leafRotationDegrees +
+        METER_LAYOUT.pointer.angleDegrees) %
+        360,
+    ).toBe(180);
+  });
+
+  // `arm` is shared by the production curved pointer arm and the
+  // development-only instrument prototype. This guards the inherited shape, so
+  // removing `arm` has to update this test deliberately.
+  it('keeps the curved arm, the spout and the bowl on the pointer’s lower-left', () => {
     for (const point of [
       METER_LAYOUT.arm.base,
       METER_LAYOUT.arm.shoulder,
@@ -76,7 +99,9 @@ describe('Lucky Meter physical layout', () => {
     expect(vessel.liquidInset).toBeLessThan(1);
     expect(vessel.liquidTop).toBeLessThan(vessel.height);
     expect(vessel.height - vessel.liquidTop).toBeGreaterThan(0.05);
-    expect(vessel.liquidTop - vessel.liquidFloor).toBeGreaterThan(vessel.height * 0.6);
+    expect(vessel.liquidTop - vessel.liquidFloor).toBeGreaterThan(
+      vessel.height * 0.6,
+    );
   });
 
   it('drains only the selected chamber, and leaves the other eleven full', () => {

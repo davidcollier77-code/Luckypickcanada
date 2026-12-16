@@ -23,7 +23,9 @@ function walk(dir, files = []) {
     try {
       info = statSync(full);
     } catch (error) {
-      throw new Error(`Unable to inspect "${rel}" during the accessibility source walk: ${error.message}`);
+      throw new Error(
+        `Unable to inspect "${rel}" during the accessibility source walk: ${error.message}`,
+      );
     }
     if (info.isDirectory()) {
       if (['node_modules', '.next', '.git', 'out'].includes(entry)) continue;
@@ -75,8 +77,12 @@ describe('heading order', () => {
     const firstHeading = resonance.match(/<h([1-6])[\s>]/);
 
     expect(firstHeading?.[1]).toBe('1');
-    expect(resonance).not.toMatch(/<h2[^>]*>\s*Daily Resonance Ritual\s*<\/h2>/);
-    expect(resonance).toMatch(/<p className="text-sm tracking-widest text-slate-400 uppercase mb-4">Daily Resonance Ritual<\/p>/);
+    expect(resonance).not.toMatch(
+      /<h2[^>]*>\s*Daily Resonance Ritual\s*<\/h2>/,
+    );
+    expect(resonance).toMatch(
+      /<p className="mb-4 text-sm tracking-widest text-slate-400 uppercase">\s*Daily Resonance Ritual\s*<\/p>/,
+    );
   });
 });
 
@@ -85,7 +91,9 @@ describe('skip navigation', () => {
   const a11y = read('themes/default/a11y.css');
 
   it('puts a skip link first in the body and targets a unique main content id', () => {
-    expect(layout).toMatch(/<a href="#main-content" className="skip-link">Skip to main content<\/a>/);
+    expect(layout).toMatch(
+      /<a href="#main-content" className="skip-link">Skip to main content<\/a>/,
+    );
     expect(layout).toMatch(/<main\s+id="main-content"/);
     expect(layout.match(/id="main-content"/g)).toHaveLength(1);
     expect(layout).toMatch(/tabIndex=\{-1\}/);
@@ -93,8 +101,12 @@ describe('skip navigation', () => {
 
   it('hides the link until it is focused, then shows it', () => {
     expect(a11y).toMatch(/\.skip-link\s*\{[^}]*position:\s*fixed/s);
-    expect(a11y).toMatch(/\.skip-link\s*\{[^}]*transform:\s*translateY\(calc\(-100% - 1rem\)\)/s);
-    expect(a11y).toMatch(/\.skip-link:focus,\s*\.skip-link:focus-visible\s*\{[^}]*transform:\s*translateY\(0\.75rem\)/s);
+    expect(a11y).toMatch(
+      /\.skip-link\s*\{[^}]*transform:\s*translateY\(calc\(-100% - 1rem\)\)/s,
+    );
+    expect(a11y).toMatch(
+      /\.skip-link:focus,\s*\.skip-link:focus-visible\s*\{[^}]*transform:\s*translateY\(0\.75rem\)/s,
+    );
   });
 });
 
@@ -135,10 +147,14 @@ describe('keyboard focus visibility', () => {
   });
 
   it('provides a visible 3px focus ring for map controls and footer links', () => {
-    expect(map).toMatch(/\.home-link:focus-visible[^{]*\{[^}]*outline:\s*3px solid/s);
+    expect(map).toMatch(
+      /\.home-link:focus-visible[^{]*\{[^}]*outline:\s*3px solid/s,
+    );
     expect(map).toMatch(/\.story-link:focus-visible/s);
     expect(map).toMatch(/\.secondary-action-btn:focus-visible/s);
-    expect(a11y).toMatch(/footer a:focus-visible[^{]*\{[^}]*outline:\s*3px solid/s);
+    expect(a11y).toMatch(
+      /footer a:focus-visible[^{]*\{[^}]*outline:\s*3px solid/s,
+    );
   });
 });
 
@@ -153,18 +169,28 @@ describe('mobile target and type floors', () => {
   });
 
   it('expands the map marker hit area without resizing the artwork', () => {
-    expect(map).toMatch(/\.province-marker::before\s*\{\s*content:\s*'';\s*position:\s*absolute;\s*inset:\s*-3px;/s);
-    expect(map).toMatch(/\.province-marker\s*\{[^}]*width:\s*clamp\(1\.5rem, 4vw, 2\.625rem\)/s);
+    expect(map).toMatch(
+      /\.province-marker::before\s*\{\s*content:\s*'';\s*position:\s*absolute;\s*inset:\s*-3px;/s,
+    );
+    expect(map).toMatch(
+      /\.province-marker\s*\{[^}]*width:\s*clamp\(1\.5rem, 4vw, 2\.625rem\)/s,
+    );
   });
 
   it('keeps the footer text at the 12px caption floor', () => {
     expect(layout).not.toMatch(/text-\[10px\]/);
     expect(layout).not.toMatch(/text-\[11px\]/);
-    expect(layout).toContain('aria-label="Footer navigation" className="flex flex-wrap justify-center gap-3 sm:gap-6 text-xs');
+    expect(layout).toContain(
+      'aria-label="Footer navigation" className="flex flex-wrap justify-center gap-3 sm:gap-6 text-xs',
+    );
     // The theme's 15 px mobile root makes text-xs 11.25 px, so the 12 px floor is
     // declared in the accessibility layer at 0.8rem (mobile) / 0.75rem (desktop).
-    expect(a11y).toMatch(/footer p,\s*footer nav a\s*\{\s*font-size:\s*0\.8rem;/s);
-    expect(a11y).toMatch(/@media \(min-width: 640px\)\s*\{[^}]*footer p,\s*footer nav a\s*\{\s*font-size:\s*0\.75rem;/s);
+    expect(a11y).toMatch(
+      /footer p,\s*footer nav a\s*\{\s*font-size:\s*0\.8rem;/s,
+    );
+    expect(a11y).toMatch(
+      /@media \(min-width: 640px\)\s*\{[^}]*footer p,\s*footer nav a\s*\{\s*font-size:\s*0\.75rem;/s,
+    );
   });
 
   it('does not rely on new Tailwind arbitrary font sizes', () => {
@@ -173,9 +199,17 @@ describe('mobile target and type floors', () => {
   });
 
   it('keeps reviewed mobile captions at the 12px floor', () => {
-    expect(a11y).toMatch(/@media \(max-width: 620px\)\s*\{[^}]*font-size:\s*0\.8rem/s);
-    expect(read('app/components/CrystalBall/CrystalBall.module.css')).toMatch(/\.dailyQuotaCountdown\s*\{[^}]*font-size:\s*0\.8rem/s);
-    expect(read('app/lucky-map-of-canada/lucky-map-of-canada.js')).not.toMatch(/fontSize:\s*'0\.72rem'/);
-    expect(read('app/lucky-card-reveal.js')).not.toMatch(/text-\[0\.6[0-9]rem\]|text-\[0\.7rem\]/);
+    expect(a11y).toMatch(
+      /@media \(max-width: 620px\)\s*\{[^}]*font-size:\s*0\.8rem/s,
+    );
+    expect(read('app/components/CrystalBall/CrystalBall.module.css')).toMatch(
+      /\.dailyQuotaCountdown\s*\{[^}]*font-size:\s*0\.8rem/s,
+    );
+    expect(read('app/lucky-map-of-canada/lucky-map-of-canada.js')).not.toMatch(
+      /fontSize:\s*'0\.72rem'/,
+    );
+    expect(read('app/lucky-card-reveal.js')).not.toMatch(
+      /text-\[0\.6[0-9]rem\]|text-\[0\.7rem\]/,
+    );
   });
 });

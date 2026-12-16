@@ -2,7 +2,13 @@
 
 import Aurora, { AuroraHandle } from './Aurora';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import dynamic from 'next/dynamic';
 // The component's own reveal state is named `motion`; the Motion component
 // factory is aliased so the two cannot shadow each other.
@@ -31,8 +37,12 @@ import LuckyMeterMessage, { TierMessageState } from './LuckyMeterMessage';
 // visitor starts the reading (the finale comes later still). Keeping their
 // chunks out of the arrival bundle leaves the first paint, the 3D scene and
 // the intro audio with the whole route connection to themselves.
-const CosmicEventStage = dynamic(() => import('./CosmicEventStage'), { ssr: false });
-const LuckyMeterSkyWriting = dynamic(() => import('./LuckyMeterSkyWriting'), { ssr: false });
+const CosmicEventStage = dynamic(() => import('./CosmicEventStage'), {
+  ssr: false,
+});
+const LuckyMeterSkyWriting = dynamic(() => import('./LuckyMeterSkyWriting'), {
+  ssr: false,
+});
 // `next/dynamic` keeps its loader private. This second reference to the same
 // module lets the route fetch the finale chunk after Start without changing
 // the loader or putting the chunk back into the arrival bundle.
@@ -113,7 +123,12 @@ interface ColourRecord {
   name: string;
   hex: string;
   light: boolean;
-  texture?: { finish?: string; grain?: number; sheen?: number; highlight?: number };
+  texture?: {
+    finish?: string;
+    grain?: number;
+    sheen?: number;
+    highlight?: number;
+  };
 }
 
 interface DailyResult {
@@ -132,7 +147,8 @@ interface DailyResonanceProps {
 }
 
 type ShareStatus = 'idle' | 'copied' | 'failed';
-type Stage = 'idle' | 'anticipating' | 'generating' | 'landed' | 'pouring' | 'revealed';
+type Stage =
+  'idle' | 'anticipating' | 'generating' | 'landed' | 'pouring' | 'revealed';
 type VesselPhase = 'idle' | 'filling' | 'holding' | 'transferring' | 'settled';
 
 /** The result lands as its own readable beat before the pour phase begins. */
@@ -201,7 +217,9 @@ const REVEAL_PROTECTION_SLACK_MS = 20_000;
  * @param props - Component display options.
  * @param props.isCompact - Reduces layout spacing and hides the Home dock; defaults to false.
  */
-export default function DailyResonance({ isCompact = false }: DailyResonanceProps) {
+export default function DailyResonance({
+  isCompact = false,
+}: DailyResonanceProps) {
   const [result, setResult] = useState<DailyResult | null>(null);
   const [stage, setStage] = useState<Stage>('idle');
   const [vesselPhase, setVesselPhase] = useState<VesselPhase>('idle');
@@ -235,7 +253,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // arrival presentation must wait for the layer to start leaving. Otherwise a
   // slow phone plays the settled pile, the breeze and the Start gate behind an
   // opaque screen, and the visitor only sees their aftermath.
-  const [entryPhase, setEntryPhase] = useState(() => getLuckyMeterEntryState().phase);
+  const [entryPhase, setEntryPhase] = useState(
+    () => getLuckyMeterEntryState().phase,
+  );
   const entryCovering = !isCompact && entryPhase === 'preparing';
   // The introduction is visible only when its gate is open and no entry layer
   // still covers the page. A direct visit has no entry, so this is true as soon
@@ -259,7 +279,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // never prepares, waits or renders a second loader.
   useEffect(() => {
     const unsubscribe = subscribeLuckyMeterEntry((next) => {
-      setEntryPhase((current) => (current === next.phase ? current : next.phase));
+      setEntryPhase((current) =>
+        current === next.phase ? current : next.phase,
+      );
     });
     // The effect runs after the first render. If the entry advanced between the
     // state seed and this subscription, the listener missed that change, so
@@ -339,12 +361,20 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // the eager work that competed with the destination document's own load.
   const { readiness: preparation } = useCreativeExperience('lucky-meter');
   const preparedResources = (
-    preparation as { resources?: Array<{ kind?: string; state?: string }> } | null
+    preparation as {
+      resources?: Array<{ kind?: string; state?: string }>;
+    } | null
   )?.resources;
-  const audioPreparation = preparedResources?.find((resource) => resource.kind === 'audio');
+  const audioPreparation = preparedResources?.find(
+    (resource) => resource.kind === 'audio',
+  );
   const audioState = audioPreparation?.state ?? 'idle';
 
-  const { ready, dateKey, formatted: resetCountdown } = useDailyResetCountdown();
+  const {
+    ready,
+    dateKey,
+    formatted: resetCountdown,
+  } = useDailyResetCountdown();
 
   /** The quiet beat between the last leaf leaving and Start arriving. */
   const handleArrivalCleared = useCallback(() => {
@@ -401,7 +431,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // The Spark's live writing pen. The writer updates it per glyph and the meter
   // scene reads it once per frame, so the dust can follow the writing edge
   // without re-rendering this component for every character.
-  const sparkWritingProbeRef = useRef({ active: false, penX: 0.5, progress: 0 });
+  const sparkWritingProbeRef = useRef({
+    active: false,
+    penX: 0.5,
+    progress: 0,
+  });
   // The one wall-clock start of the Spark's writing. It is saved when the
   // first glyph begins and cleared on completion, so a refresh can resume the
   // exact sentence instead of restarting it from the beginning.
@@ -419,7 +453,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     | null
   >(null);
   const thunderRef = useRef({ count: 0, lastAt: 0, finalePlayed: false });
-  const eventSoundInstancesRef = useRef<Record<string, Array<{ id: number; volume: number }>>>({});
+  const eventSoundInstancesRef = useRef<
+    Record<string, Array<{ id: number; volume: number }>>
+  >({});
   const audioStopTimersRef = useRef<number[]>([]);
   const revealProtectionRef = useRef<(() => void) | null>(null);
   const startRevealTimerRef = useRef<number | null>(null);
@@ -457,7 +493,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   useEffect(() => {
     if (result || arrivalReady || !stageReady || !leavesReady) return;
     setArrivalReady(true);
-    setArrivalReadyMs(Math.max(0, Math.round(performance.now() - arrivalMountAtRef.current)));
+    setArrivalReadyMs(
+      Math.max(0, Math.round(performance.now() - arrivalMountAtRef.current)),
+    );
     // The full route owns its reveal. The entry transition waits for this exact
     // moment, so it can never expose the stage or the leaves separately. The
     // compact widget never starts an entry; the call is a no-op there.
@@ -504,7 +542,10 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     if (result?.season) {
       const stored = getPaletteForSeasonKey(result.season);
       if (stored.length > 0) {
-        return getPaletteForStoredColour(result.colour, stored) as ColourRecord[];
+        return getPaletteForStoredColour(
+          result.colour,
+          stored,
+        ) as ColourRecord[];
       }
     }
     if (result) {
@@ -585,7 +626,8 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         // briefly raise it before it falls.
         let current = volume;
         try {
-          const live = typeof sound.volume === 'function' ? sound.volume(id) : undefined;
+          const live =
+            typeof sound.volume === 'function' ? sound.volume(id) : undefined;
           if (Number.isFinite(live)) current = live;
         } catch {
           // Keep the authored target if the getter is unavailable.
@@ -664,7 +706,10 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             sound.volume(target, id);
           }
         }
-        if (SUSTAINED_EVENT_SOUNDS.includes(layer.sound) && typeof id === 'number') {
+        if (
+          SUSTAINED_EVENT_SOUNDS.includes(layer.sound) &&
+          typeof id === 'number'
+        ) {
           const instances = eventSoundInstancesRef.current[layer.sound] ?? [];
           instances.push({ id, volume: target });
           eventSoundInstancesRef.current[layer.sound] = instances;
@@ -710,14 +755,17 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       play(layer);
     };
 
-    // Normal strikes are capped at two. The finale has one reserved rumble slot,
-    // while the spacing guard prevents any two thunder cues from stacking.
+    // Every strike keeps its own delayed thunder. Only a near-simultaneous
+    // duplicate is dropped so two cues cannot stack on the same frame; each
+    // layer's own fade envelope bounds its rumble, so overlapping strikes stay
+    // distinct without clipping. The finale still owns one reserved rumble.
     if (cue.startsWith('thunder-')) {
-      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const now =
+        typeof performance !== 'undefined' ? performance.now() : Date.now();
       const isFinaleThunder = cue === 'thunder-finale';
       if (isFinaleThunder && thunderRef.current.finalePlayed) return;
-      if (!isFinaleThunder && thunderRef.current.count >= 2) return;
-      if (thunderRef.current.count > 0 && now - thunderRef.current.lastAt < 2200) return;
+      if (thunderRef.current.count > 0 && now - thunderRef.current.lastAt < 160)
+        return;
       thunderRef.current = {
         count: thunderRef.current.count + 1,
         lastAt: now,
@@ -742,7 +790,8 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     instances.forEach(({ id, volume }) => {
       let current = volume;
       try {
-        const live = typeof sound.volume === 'function' ? sound.volume(id) : undefined;
+        const live =
+          typeof sound.volume === 'function' ? sound.volume(id) : undefined;
         if (Number.isFinite(live)) current = live;
       } catch {
         // Keep the authored target if the getter is unavailable.
@@ -892,7 +941,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   const startSparkWriting = useCallback(() => {
     if (sparkCompletedRef.current || sparkWritingStartedRef.current) return;
     const begin = () => {
-      if (!isMountedRef.current || sparkCompletedRef.current || sparkWritingStartedRef.current) {
+      if (
+        !isMountedRef.current ||
+        sparkCompletedRef.current ||
+        sparkWritingStartedRef.current
+      ) {
         return;
       }
       sparkWritingStartedRef.current = true;
@@ -959,7 +1012,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
    * that landed after the reveal but before the message finished.
    */
   const beginMessagePhase = useCallback(
-    (next: DailyResult, duration: number, revealRemainingMs = REVEAL_COMPLETE_MS - PERCENTAGE_END_MS) => {
+    (
+      next: DailyResult,
+      duration: number,
+      revealRemainingMs = REVEAL_COMPLETE_MS - PERCENTAGE_END_MS,
+    ) => {
       const typingMs = getMessageTypingMs(next.tier.message);
       const writingStart = STORYBOARD_TIMING.messageDelayMs;
       const holdStart = writingStart + typingMs;
@@ -1088,7 +1145,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             () => {
               if (isMountedRef.current) setNumberFlashing(false);
             },
-            STORYBOARD_TIMING.numberFlashMs * STORYBOARD_TIMING.numberFlashCount + 80,
+            STORYBOARD_TIMING.numberFlashMs *
+              STORYBOARD_TIMING.numberFlashCount +
+              80,
           );
         }
         persistLifecycle(
@@ -1132,7 +1191,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         setStage('landed');
         setVesselPhase('filling');
         playEventCue('colour-pour');
-        setAnnouncement(`Today's resonance is ${next.percentage} percent. ${next.tier.label}.`);
+        setAnnouncement(
+          `Today's resonance is ${next.percentage} percent. ${next.tier.label}.`,
+        );
         auroraRef.current?.setPhase('impact', next.event.name);
         // The exact tier sentence appears on the lock frame, while the colour
         // pours and the number travels. It is removed before the celebration.
@@ -1168,7 +1229,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         // values keep their existing performance.now() clock. Sampling the gate
         // with performance.now() would compare callback start latency instead of
         // frame cadence and could hold an available frame.
-        const stamp = Number.isFinite(timestamp) ? timestamp : performance.now();
+        const stamp = Number.isFinite(timestamp)
+          ? timestamp
+          : performance.now();
         const elapsedMs = performance.now() - startedAt;
 
         // The storyboard samples elapsed time every callback, but the colour
@@ -1187,11 +1250,15 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
           lastMotionPaintRef.current = stamp;
 
           const leafExit = clampUnit(
-            (elapsedMs - STORYBOARD_TIMING.anticipationMs) / STORYBOARD_TIMING.leafExitMs,
+            (elapsedMs - STORYBOARD_TIMING.anticipationMs) /
+              STORYBOARD_TIMING.leafExitMs,
           );
           const wheelElapsed = Math.max(
             0,
-            Math.min(STORYBOARD_TIMING.wheelMs, elapsedMs - PERCENTAGE_START_MS),
+            Math.min(
+              STORYBOARD_TIMING.wheelMs,
+              elapsedMs - PERCENTAGE_START_MS,
+            ),
           );
           const wheel = sampleColourSpin(
             wheelElapsed,
@@ -1200,10 +1267,14 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             STORYBOARD_TIMING.wheelMs,
             activePalette,
           );
-          const wheelAngle = elapsedMs >= WHEEL_END_MS ? spin.endRotation : wheel.rotation;
+          const wheelAngle =
+            elapsedMs >= WHEEL_END_MS ? spin.endRotation : wheel.rotation;
           const percentageElapsed = Math.max(
             0,
-            Math.min(STORYBOARD_TIMING.percentageMs, elapsedMs - PERCENTAGE_START_MS),
+            Math.min(
+              STORYBOARD_TIMING.percentageMs,
+              elapsedMs - PERCENTAGE_START_MS,
+            ),
           );
           const percentage = !generationPaintedRef.current
             ? 0
@@ -1215,14 +1286,18 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
                   next.percentage,
                 );
           const drain = clampUnit(
-            (elapsedMs - PERCENTAGE_END_MS) / Math.max(1, STORYBOARD_TIMING.pourMs),
+            (elapsedMs - PERCENTAGE_END_MS) /
+              Math.max(1, STORYBOARD_TIMING.pourMs),
           );
           const pour =
             elapsedMs < PERCENTAGE_END_MS || elapsedMs > POUR_END_MS
               ? 0
-              : clampUnit(Math.min(1, drain < 0.14 ? drain / 0.14 : (1 - drain) / 0.14));
+              : clampUnit(
+                  Math.min(1, drain < 0.14 ? drain / 0.14 : (1 - drain) / 0.14),
+                );
           const transfer = clampUnit(
-            (elapsedMs - NUMBER_PAUSE_END_MS) / Math.max(1, STORYBOARD_TIMING.transferMs),
+            (elapsedMs - NUMBER_PAUSE_END_MS) /
+              Math.max(1, STORYBOARD_TIMING.transferMs),
           );
 
           setMotion({
@@ -1247,7 +1322,13 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
 
       rafRef.current = window.requestAnimationFrame(step);
     },
-    [beginMessagePhase, persistLifecycle, playEventCue, reducedMotion, schedule],
+    [
+      beginMessagePhase,
+      persistLifecycle,
+      playEventCue,
+      reducedMotion,
+      schedule,
+    ],
   );
 
   beginSequenceRef.current = beginSequence;
@@ -1263,10 +1344,15 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
   // Reduced motion is respected for the wheel, the pour, the message typing,
   // the cinematic and the sky writing; the reading is presented calmly instead.
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    )
+      return;
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
     setReducedMotion(query.matches);
-    const onChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
+    const onChange = (event: MediaQueryListEvent) =>
+      setReducedMotion(event.matches);
     if (typeof query.addEventListener === 'function') {
       query.addEventListener('change', onChange);
       return () => query.removeEventListener('change', onChange);
@@ -1383,12 +1469,18 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         if (loaded.revealCompleted !== true) {
           // Refresh during the wheel or the pour: replay both motions on the
           // stored values, then the message and the cinematic. Nothing is drawn.
-          protectRevealWindow(getDockMs(saved.tier.message, duration, saved.spark.message));
-          beginSequenceRef.current?.(saved, loaded.history, duration, { fresh: false });
+          protectRevealWindow(
+            getDockMs(saved.tier.message, duration, saved.spark.message),
+          );
+          beginSequenceRef.current?.(saved, loaded.history, duration, {
+            fresh: false,
+          });
         } else if (!messageDone) {
           // The pour completed but the message did not: write it now, then play
           // the celebration instead of skipping either.
-          protectRevealWindow(getDockMs(saved.tier.message, duration, saved.spark.message));
+          protectRevealWindow(
+            getDockMs(saved.tier.message, duration, saved.spark.message),
+          );
           setStage('revealed');
           // The reveal is already complete, so the sentence starts now and the
           // celebration waits only for the sentence itself.
@@ -1396,7 +1488,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         } else {
           // Resume the unfinished cinematic from its first frame. The message
           // has already been written and stays visible through it.
-          protectRevealWindow(getDockMs(saved.tier.message, duration, saved.spark.message));
+          protectRevealWindow(
+            getDockMs(saved.tier.message, duration, saved.spark.message),
+          );
           setStage('revealed');
           setStageActive(true);
           setMessageState('hidden');
@@ -1484,7 +1578,14 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       setAnnouncement('');
       auroraRef.current?.setPhase('idle');
     }
-  }, [ready, dateKey, result, clearSequence, stopEventAudio, releaseRevealWindow]);
+  }, [
+    ready,
+    dateKey,
+    result,
+    clearSequence,
+    stopEventAudio,
+    releaseRevealWindow,
+  ]);
 
   // A hidden tab pauses the visual timeline; any sustained event audio stops
   // with it instead of continuing unobserved behind the frozen scene.
@@ -1494,7 +1595,8 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       if (document.visibilityState === 'hidden') stopEventAudio(120);
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+    return () =>
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [stageActive, stopEventAudio]);
 
   // Unload only the Howl instances this experience prepared.
@@ -1503,7 +1605,8 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       clearSequence();
       visitsAbortRef.current?.abort();
       visitsAbortRef.current = null;
-      if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
+      if (shareTimerRef.current !== null)
+        window.clearTimeout(shareTimerRef.current);
 
       audioStopTimersRef.current.forEach((timer) => window.clearTimeout(timer));
       audioStopTimersRef.current = [];
@@ -1518,13 +1621,20 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       await prepareLuckyMeterAudio({ loadEventCues: true });
     } catch (error) {
       // Audio is optional; a blocked or missing sound must never stop the reveal.
-      console.warn('Lucky Meter audio unavailable; continuing without sound.', error);
+      console.warn(
+        'Lucky Meter audio unavailable; continuing without sound.',
+        error,
+      );
     }
   }, []);
 
   /** Reduced motion presents the completed reading and the dock at once. */
   const completeCalmly = useCallback(
-    (next: DailyResult, nextHistory: ReturnType<typeof emptyMeterHistory>, duration: number) => {
+    (
+      next: DailyResult,
+      nextHistory: ReturnType<typeof emptyMeterHistory>,
+      duration: number,
+    ) => {
       const activePalette = getPaletteForStoredColour(
         next.colour,
         getPaletteForSeasonKey(next.season || '').length > 0
@@ -1594,7 +1704,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       next = createDailyResult({ dateKey: localKey, history }) as DailyResult;
     } catch (error) {
       console.error('Unable to prepare today’s resonance:', error);
-      setAnnouncement('Today’s resonance could not be prepared. Please try again.');
+      setAnnouncement(
+        'Today’s resonance could not be prepared. Please try again.',
+      );
       return;
     }
     const nextHistory = appendResultToHistory(history, next);
@@ -1643,15 +1755,18 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
     visitsAbortRef.current = visitsController;
     fetch('/api/visits', { method: 'POST', signal: visitsController.signal })
       .then((response) => {
-        if (!response.ok) throw new Error(`Visit counter responded with ${response.status}`);
+        if (!response.ok)
+          throw new Error(`Visit counter responded with ${response.status}`);
         return response.json();
       })
       .then(() => undefined)
       .catch((error) => {
-        if (error?.name !== 'AbortError') console.error('Failed to update visits:', error);
+        if (error?.name !== 'AbortError')
+          console.error('Failed to update visits:', error);
       })
       .finally(() => {
-        if (visitsAbortRef.current === visitsController) visitsAbortRef.current = null;
+        if (visitsAbortRef.current === visitsController)
+          visitsAbortRef.current = null;
       });
 
     if (reducedMotion) {
@@ -1659,7 +1774,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       return;
     }
 
-    protectRevealWindow(getDockMs(next.tier.message, duration, next.spark.message));
+    protectRevealWindow(
+      getDockMs(next.tier.message, duration, next.spark.message),
+    );
     beginSequence(next, nextHistory, duration, { fresh: true });
   }, [
     beginSequence,
@@ -1742,7 +1859,8 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       return;
     }
 
-    if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
+    if (shareTimerRef.current !== null)
+      window.clearTimeout(shareTimerRef.current);
     shareTimerRef.current = window.setTimeout(() => {
       if (isMountedRef.current) setShareStatus('idle');
     }, 2400);
@@ -1764,11 +1882,15 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         : 'Share';
 
   const showSparkWriting = (sparkWriting || sparkComplete) && Boolean(result);
-  const arrivalPending = !isCompact && !result && !arrivalReady && !leavesCleared;
+  const arrivalPending =
+    !isCompact && !result && !arrivalReady && !leavesCleared;
 
   const countdownBlock = (
-    <div className="lucky-countdown lucky-countdown--dock" data-testid="lucky-meter-countdown">
-      <p className="text-[12px] uppercase tracking-[0.18em] text-slate-300/80">
+    <div
+      className="lucky-countdown lucky-countdown--dock"
+      data-testid="lucky-meter-countdown"
+    >
+      <p className="text-[12px] tracking-[0.18em] text-slate-300/80 uppercase">
         Next Reveal In
       </p>
       <div
@@ -1789,11 +1911,11 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       data-arrival-ready-ms={arrivalReadyMs ?? undefined}
       data-audio-state={audioState}
       data-audio-ready={audioState === 'ready' ? 'true' : 'false'}
-      className={`lucky-meter-experience relative flex w-full flex-1 flex-col items-center overflow-x-clip z-0 ${
+      className={`lucky-meter-experience relative z-0 flex w-full flex-1 flex-col items-center overflow-x-clip ${
         isCompact ? 'is-compact' : ''
       }`}
     >
-      <div className="absolute inset-0 bg-indigo-500/5 rounded-full blur-[120px] pointer-events-none" />
+      <div className="pointer-events-none absolute inset-0 rounded-full bg-indigo-500/5 blur-[120px]" />
       <Aurora ref={auroraRef} />
       {/* The Milky Way artwork, position and overlay are unchanged. Wide
           landscape viewports get a landscape crop of the same artwork: the
@@ -1805,7 +1927,7 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
           sides; 4:3 tablets and tall windows keep the portrait set. PageSpeed's
           1350×940 desktop viewport (1.4362) is just above it. Phones keep the
           portrait set. */}
-      <picture className="absolute inset-0 w-full h-full -z-20 pointer-events-none">
+      <picture className="pointer-events-none absolute inset-0 -z-20 h-full w-full">
         <source
           media="(min-width: 1024px) and (min-aspect-ratio: 1400/975)"
           srcSet="/images/lucky-meter-night-sky-wide-1024w.avif 1024w, /images/lucky-meter-night-sky-wide.avif 1400w"
@@ -1836,14 +1958,14 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
           alt=""
           role="presentation"
           aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover -z-20 pointer-events-none"
-          style={{ objectPosition: "center 40%" }}
+          className="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover"
+          style={{ objectPosition: 'center 40%' }}
           loading="eager"
           fetchPriority="high"
           decoding="async"
         />
       </picture>
-      <div className="absolute inset-0 bg-slate-950/40 -z-10 pointer-events-none" />
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-slate-950/40" />
 
       {/* Finished navigation lives in the corners: the countdown upper-left,
           Home upper-right and the small secondary Share directly beneath it.
@@ -1853,34 +1975,36 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
         <div data-testid="lucky-meter-dock" className="lucky-finish-controls">
           <div className="lucky-finish-controls__left">
             {showCountdown && (
-              <motionComponent.div {...meterEntrance('dock', reducedMotion)}>{countdownBlock}</motionComponent.div>
+              <motionComponent.div {...meterEntrance('dock', reducedMotion)}>
+                {countdownBlock}
+              </motionComponent.div>
             )}
           </div>
           <div className="lucky-finish-controls__right">
             {showHome && (
               <motionComponent.div {...meterEntrance('dock', reducedMotion)}>
-              <IntentPrefetchLink
-                href="/"
-                data-testid="lucky-meter-home"
-                aria-label="Return to Home"
-                className="gold-3d-btn gold-sheen lucky-home-btn rounded-full font-bold transition-all duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="h-4 w-4 shrink-0"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
+                <IntentPrefetchLink
+                  href="/"
+                  data-testid="lucky-meter-home"
+                  aria-label="Return to Home"
+                  className="gold-3d-btn gold-sheen lucky-home-btn rounded-full font-bold transition-all duration-300 ease-in-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
                 >
-                  <path d="M3 10.6 12 3l9 7.6" />
-                  <path d="M5.6 9.6V21h12.8V9.6" />
-                </svg>
-                <span>Home</span>
-                <span className="gold-sheen__clip" aria-hidden="true" />
-              </IntentPrefetchLink>
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-4 w-4 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 10.6 12 3l9 7.6" />
+                    <path d="M5.6 9.6V21h12.8V9.6" />
+                  </svg>
+                  <span>Home</span>
+                  <span className="gold-sheen__clip" aria-hidden="true" />
+                </IntentPrefetchLink>
               </motionComponent.div>
             )}
             {showShare && (
@@ -1927,10 +2051,10 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
       <div
         className={`relative z-20 flex w-full flex-1 flex-col items-center ${
           isCompact
-            ? 'justify-center px-2 pb-3 pt-6'
+            ? 'justify-center px-2 pt-6 pb-3'
             : `justify-start px-4 pb-5 ${
                 result ? 'pt-32' : 'pt-24'
-              } sm:justify-center sm:px-6 sm:pb-8 sm:pt-24`
+              } sm:justify-center sm:px-6 sm:pt-24 sm:pb-8`
         }`}
       >
         <div
@@ -1964,7 +2088,13 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             {showSparkWriting && result && (
               <LuckyMeterSkyWriting
                 message={result.spark.message}
-                state={sparkComplete ? 'written' : sparkWriting ? 'writing' : 'waiting'}
+                state={
+                  sparkComplete
+                    ? 'written'
+                    : sparkWriting
+                      ? 'writing'
+                      : 'waiting'
+                }
                 reducedMotion={reducedMotion}
                 isCompact={isCompact}
                 resumedElapsedMs={sparkResumeElapsedMs}
@@ -1985,14 +2115,16 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             colours={palette}
             colourId={result?.colour?.id ?? null}
             colourSettled={colourSettled}
-            number={hasDetails ? result?.luckyNumber ?? null : null}
+            number={hasDetails ? (result?.luckyNumber ?? null) : null}
             numberSettled={numberSettled}
             numberLanding={runStarted}
             numberReveal={motion.numberReveal}
             chamberDrain={motion.chamberDrain}
             // The landed beat is the result's first readable frame and the pour
             // has already begun; only the detail panels wait for "pouring".
-            vesselFill={stage === 'landed' || hasDetails ? motion.vesselFill : 0}
+            vesselFill={
+              stage === 'landed' || hasDetails ? motion.vesselFill : 0
+            }
             pour={stage === 'landed' || hasDetails ? motion.pour : 0}
             beam={motion.beam}
             leafExit={motion.leafExit}
@@ -2000,7 +2132,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             vesselPhase={vesselPhase}
             colour={result?.colour ?? null}
             showDetails={hasDetails}
-            seasonName={result ? getSeasonForDateKey(result.dateKey)?.name ?? '' : ''}
+            seasonName={
+              result ? (getSeasonForDateKey(result.dateKey)?.name ?? '') : ''
+            }
             reducedMotion={reducedMotion}
             // The introduction is a first-visit event. `leavesCleared` also
             // turns true at midnight rollover, so clearing the old result must
@@ -2014,11 +2148,17 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
             className={isCompact ? 'mt-2' : 'mt-3 sm:mt-4'}
           >
             {stage === 'anticipating' ? (
-              <div className="flex flex-col items-center justify-center" data-testid="lucky-meter-center">
+              <div
+                className="flex flex-col items-center justify-center"
+                data-testid="lucky-meter-center"
+              >
                 <h1 className="sr-only">Today&apos;s Daily Resonance</h1>
               </div>
             ) : stage === 'generating' ? (
-              <div className="flex flex-col items-center justify-center" data-testid="lucky-meter-center">
+              <div
+                className="flex flex-col items-center justify-center"
+                data-testid="lucky-meter-center"
+              >
                 <h1 className="sr-only">Today&apos;s Daily Resonance</h1>
                 {/* The medallion has turned; the generating percentage now
                     sits alone in the exact centre of the meter. */}
@@ -2027,8 +2167,12 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
                   data-value={motion.percentage}
                   data-plaque="hidden"
                   aria-label={`${motion.percentage} percent`}
-                  className="text-gold-gradient flex items-center font-bold leading-none tabular-nums"
-                  style={{ fontSize: isCompact ? '2.5rem' : 'clamp(2.4rem, 7.2vh, 4.3rem)' }}
+                  className="text-gold-gradient flex items-center leading-none font-bold tabular-nums"
+                  style={{
+                    fontSize: isCompact
+                      ? '2.5rem'
+                      : 'clamp(2.4rem, 7.2vh, 4.3rem)',
+                  }}
                 >
                   {motion.percentage}
                   <span className="ml-0.5 align-top text-[0.42em]">%</span>
@@ -2044,10 +2188,14 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
                 <div
                   data-testid="lucky-meter-value"
                   data-value={motion.percentage}
-                  className={`text-gold-gradient font-bold leading-none tabular-nums ${
+                  className={`text-gold-gradient leading-none font-bold tabular-nums ${
                     isFlashing ? 'animate-lucky-flash' : ''
                   }`}
-                  style={{ fontSize: isCompact ? '2.1rem' : 'clamp(2rem, 6.4vh, 3.9rem)' }}
+                  style={{
+                    fontSize: isCompact
+                      ? '2.1rem'
+                      : 'clamp(2rem, 6.4vh, 3.9rem)',
+                  }}
                 >
                   {motion.percentage}
                   <span className="ml-0.5 align-top text-[0.42em]">%</span>
@@ -2058,12 +2206,17 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
                   {...plateEntrance}
                 >
                   <span aria-hidden="true" className="lucky-tier-plate__rule" />
-                  <p className="lucky-tier-plate__label whitespace-nowrap">{result?.tier.label}</p>
+                  <p className="lucky-tier-plate__label whitespace-nowrap">
+                    {result?.tier.label}
+                  </p>
                   <span aria-hidden="true" className="lucky-tier-plate__rule" />
                 </motionComponent.div>
               </motionComponent.div>
             ) : (
-              <div className="flex flex-col items-center justify-center" data-testid="lucky-meter-center">
+              <div
+                className="flex flex-col items-center justify-center"
+                data-testid="lucky-meter-center"
+              >
                 <h1 className="sr-only">Daily Resonance Ritual</h1>
                 {/* The closed medallion is the READY reading. Nothing is
                     printed over it until it has physically turned. */}
@@ -2084,7 +2237,9 @@ export default function DailyResonance({ isCompact = false }: DailyResonanceProp
               {/* The kicker is read-only and lives beside the control it
                   introduces, so the idle state is one block, not two. */}
               <div className="sr-only">
-                <p className="text-sm tracking-widest text-slate-400 uppercase mb-4">Daily Resonance Ritual</p>
+                <p className="mb-4 text-sm tracking-widest text-slate-400 uppercase">
+                  Daily Resonance Ritual
+                </p>
               </div>
               {/* The button stays in the accessibility tree so it is never a
                   mystery control, but it cannot be clicked or tabbed to until

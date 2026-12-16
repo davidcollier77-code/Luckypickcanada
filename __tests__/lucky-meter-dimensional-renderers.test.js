@@ -31,7 +31,12 @@ import {
   createLuckyMeterScene,
   revolvedRingGeometry,
 } from '../app/lib/lucky-meter/meter-scene';
-import { numberTransferPath, sampleNumberPath } from '../app/lib/lucky-meter/meter-layout';
+import {
+  CHAMBER_DEGREES,
+  METER_LAYOUT,
+  numberTransferPath,
+  sampleNumberPath,
+} from '../app/lib/lucky-meter/meter-layout';
 import {
   getPaletteForDate,
   getPaletteForSeasonKey,
@@ -93,7 +98,8 @@ describe('golden maple leaf silhouette', () => {
     // Symmetric about x = 0: every point has a mirrored partner.
     for (const [x, y] of outline) {
       const hasMirror = outline.some(
-        ([otherX, otherY]) => Math.abs(otherX + x) < 1e-9 && Math.abs(otherY - y) < 1e-9,
+        ([otherX, otherY]) =>
+          Math.abs(otherX + x) < 1e-9 && Math.abs(otherY - y) < 1e-9,
       );
       expect(hasMirror).toBe(true);
     }
@@ -122,17 +128,25 @@ describe('golden maple leaf silhouette', () => {
       const a = outline[triangles[index]];
       const b = outline[triangles[index + 1]];
       const c = outline[triangles[index + 2]];
-      triangulated += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+      triangulated +=
+        Math.abs(
+          (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]),
+        ) / 2;
     }
     expect(triangulated).toBeCloseTo(polygonArea(outline), 6);
   });
 
   it('builds an extruded, bevelled ornament rather than a flat card', () => {
-    const mesh = buildMapleLeafGeometry({ thickness: 0.155, bevel: 0.07, dome: 0.042 });
+    const mesh = buildMapleLeafGeometry({
+      thickness: 0.155,
+      bevel: 0.07,
+      dome: 0.042,
+    });
     assertWellFormedMesh(mesh);
 
     const zs = [];
-    for (let index = 2; index < mesh.positions.length; index += 3) zs.push(mesh.positions[index]);
+    for (let index = 2; index < mesh.positions.length; index += 3)
+      zs.push(mesh.positions[index]);
     // Real thickness: the ornament has a front face, an edge and a back face.
     expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(0.05);
     expect(Math.max(...zs)).toBeGreaterThan(0);
@@ -140,7 +154,11 @@ describe('golden maple leaf silhouette', () => {
   });
 
   it('keeps the default pointer and falling-leaf cap fanned', () => {
-    const mesh = buildMapleLeafGeometry({ thickness: 0.155, bevel: 0.07, dome: 0.042 });
+    const mesh = buildMapleLeafGeometry({
+      thickness: 0.155,
+      bevel: 0.07,
+      dome: 0.042,
+    });
     const centres = [];
     for (let index = 0; index < mesh.positions.length; index += 3) {
       if (
@@ -170,7 +188,9 @@ describe('medallion construction', () => {
       expect(radii[index]).toBeLessThanOrEqual(radii[index - 1] + 1e-9);
     }
     // Both metal and enamel albedos exist: the centre is not one flat colour.
-    const distinct = new Set(MEDALLION_PROFILE.map((ring) => ring.albedo.join(',')));
+    const distinct = new Set(
+      MEDALLION_PROFILE.map((ring) => ring.albedo.join(',')),
+    );
     expect(distinct.size).toBeGreaterThan(1);
     // At least one milled ring, which is what catches the sweep highlight.
     expect(MEDALLION_PROFILE.some((ring) => ring.modulate)).toBe(true);
@@ -182,7 +202,8 @@ describe('medallion construction', () => {
       assertWellFormedMesh(mesh);
       // The coin has visible relief, not a flat disc.
       const zs = [];
-      for (let index = 2; index < mesh.positions.length; index += 3) zs.push(mesh.positions[index]);
+      for (let index = 2; index < mesh.positions.length; index += 3)
+        zs.push(mesh.positions[index]);
       expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(0.05);
     }
   });
@@ -252,7 +273,10 @@ describe('shared effect camera', () => {
     expect(depthScale(0.3)).toBeLessThan(depthScale(1));
     expect(depthScale(1)).toBeLessThan(depthScale(1.7));
     expect(depthDistance(1)).toBe(EFFECT_CAMERA.baseDepth);
-    expect(depthScale(1)).toBeCloseTo(EFFECT_CAMERA.focal / EFFECT_CAMERA.baseDepth, 6);
+    expect(depthScale(1)).toBeCloseTo(
+      EFFECT_CAMERA.focal / EFFECT_CAMERA.baseDepth,
+      6,
+    );
     // Depth is clamped so an out-of-range author cannot divide by zero.
     expect(Number.isFinite(depthScale(0))).toBe(true);
     expect(Number.isFinite(depthScale(99))).toBe(true);
@@ -260,14 +284,25 @@ describe('shared effect camera', () => {
   });
 
   it('composes translation, rotation and scale without aliasing the output', () => {
-    const matrix = composeTrs({ x: 3, y: -2, z: -1200, rotationX: 0.25, rotationY: 0.4, scale: 2 });
+    const matrix = composeTrs({
+      x: 3,
+      y: -2,
+      z: -1200,
+      rotationX: 0.25,
+      rotationY: 0.4,
+      scale: 2,
+    });
     expect(matrix[12]).toBeCloseTo(3, 6);
     expect(matrix[13]).toBeCloseTo(-2, 6);
     expect(matrix[14]).toBeCloseTo(-1200, 6);
     // Every basis column keeps the full scale length: the composition is rigid.
     for (let column = 0; column < 3; column += 1) {
       expect(
-        Math.hypot(matrix[column * 4], matrix[column * 4 + 1], matrix[column * 4 + 2]),
+        Math.hypot(
+          matrix[column * 4],
+          matrix[column * 4 + 1],
+          matrix[column * 4 + 2],
+        ),
       ).toBeCloseTo(2, 5);
     }
   });
@@ -298,9 +333,15 @@ describe('shared effect camera', () => {
     const reference = composeTrs({ rotationX: 0.3, rotationY: 0.8, scale: 1 });
     const normal = [0, 0, 1];
     const transformed = [
-      normalMatrix[0] * normal[0] + normalMatrix[3] * normal[1] + normalMatrix[6] * normal[2],
-      normalMatrix[1] * normal[0] + normalMatrix[4] * normal[1] + normalMatrix[7] * normal[2],
-      normalMatrix[2] * normal[0] + normalMatrix[5] * normal[1] + normalMatrix[8] * normal[2],
+      normalMatrix[0] * normal[0] +
+        normalMatrix[3] * normal[1] +
+        normalMatrix[6] * normal[2],
+      normalMatrix[1] * normal[0] +
+        normalMatrix[4] * normal[1] +
+        normalMatrix[7] * normal[2],
+      normalMatrix[2] * normal[0] +
+        normalMatrix[5] * normal[1] +
+        normalMatrix[8] * normal[2],
     ];
     const expected = [reference[8], reference[9], reference[10]];
     for (let axis = 0; axis < 3; axis += 1) {
@@ -393,7 +434,12 @@ function makeStage() {
     scene: new THREE.Scene(),
     camera: new THREE.PerspectiveCamera(32, 1, 0.1, 60),
     renderer,
-    quality: { tier: 'balanced', sparkBudget: 560, particleScale: 1, maxPixelRatio: 1.6 },
+    quality: {
+      tier: 'balanced',
+      sparkBudget: 560,
+      particleScale: 1,
+      maxPixelRatio: 1.6,
+    },
     budget: { maxLights: 2, maxPixelRatio: 1.6 },
     size: { width: 1, height: 1, pixelRatio: 1 },
   };
@@ -470,7 +516,9 @@ describe('Lucky Meter produced-frame reveal gate', () => {
 
   it('keeps the face light inside the resolved light budget', async () => {
     await createScene();
-    const lights = surface.stage.scene.children.filter((child) => child.isLight);
+    const lights = surface.stage.scene.children.filter(
+      (child) => child.isLight,
+    );
     // The balanced rig gets one slot and the face key gets the reserved one.
     expect(lights).toHaveLength(2);
     expect(lights.some((light) => light.isPointLight)).toBe(true);
@@ -500,8 +548,12 @@ describe('Lucky Meter produced-frame reveal gate', () => {
 
     for (let index = 0; index < palette.length; index += 1) {
       const expected = new THREE.Color(palette[index].hex).getHex();
-      const liquid = surface.stage.scene.getObjectByName(`chamber-liquid-${index}`);
-      const glass = surface.stage.scene.getObjectByName(`chamber-glass-${index}`);
+      const liquid = surface.stage.scene.getObjectByName(
+        `chamber-liquid-${index}`,
+      );
+      const glass = surface.stage.scene.getObjectByName(
+        `chamber-glass-${index}`,
+      );
       expect(liquid).toBeDefined();
       expect(glass).toBeDefined();
       // Both the opaque fill and its glass face start seasonal, before any
@@ -631,7 +683,11 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     callbacks.onFrame({ elapsed: 0.016 });
 
     // The wheel lands, then the number detaches from its cup.
-    scene.setState({ wheelAngle: landed, phase: 'landed', reducedMotion: true });
+    scene.setState({
+      wheelAngle: landed,
+      phase: 'landed',
+      reducedMotion: true,
+    });
     callbacks.onFrame({ elapsed: 0.016 });
     scene.setState({ numberReveal: 0.2, reducedMotion: true });
     callbacks.onFrame({ elapsed: 0.016 });
@@ -640,7 +696,10 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     expect(token).toBeDefined();
     expect(token.visible).toBe(true);
 
-    const expected = sampleNumberPath(numberTransferPath({ index, wheelAngle: landed }), 0.2);
+    const expected = sampleNumberPath(
+      numberTransferPath({ index, wheelAngle: landed }),
+      0.2,
+    );
     expect(token.position.x).toBeCloseTo(expected.x, 4);
     expect(token.position.y).toBeCloseTo(expected.y, 4);
 
@@ -649,9 +708,9 @@ describe('Lucky Meter produced-frame reveal gate', () => {
       numberTransferPath({ index, wheelAngle: spinAngle }),
       0.2,
     );
-    expect(Math.hypot(expected.x - fromSpinAngle.x, expected.y - fromSpinAngle.y)).toBeGreaterThan(
-      0.05,
-    );
+    expect(
+      Math.hypot(expected.x - fromSpinAngle.x, expected.y - fromSpinAngle.y),
+    ).toBeGreaterThan(0.05);
   });
 
   it('lets the rim envelope own the selected cup once the wheel has landed', async () => {
@@ -674,11 +733,16 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     // 0.5 + rim × 0.5 from the choreography, not the idle sine pulse.
     expect(rim.material.opacity).toBeCloseTo(1, 5);
 
-    // The untouched meter keeps its slow breathing.
+    // The untouched meter keeps its slow breathing around the brighter selected
+    // rim, so the landed cup still reads above the eleven quiet chambers.
     scene.setState({ phase: 'idle', choreography: { focus: 0, rim: 0 } });
     callbacks.onFrame({ elapsed: 1.5 });
-    expect(rim.material.opacity).toBeGreaterThan(0.29);
-    expect(rim.material.opacity).toBeLessThan(0.39);
+    expect(rim.material.opacity).toBeGreaterThan(0.51);
+    expect(rim.material.opacity).toBeLessThan(0.65);
+    const otherRim = surface.stage.scene.getObjectByName('chamber-rim-0');
+    expect(rim.material.opacity).toBeGreaterThan(
+      otherRim.material.opacity + 0.35,
+    );
   });
 
   it('lands the new colour with the rest of the scene under reduced motion', async () => {
@@ -691,9 +755,12 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     scene.setState({ colour: target.hex, vesselFill: 1, reducedMotion: true });
     callbacks.onFrame({ elapsed: 0.016 });
 
-    const liquidLight = surface.stage.scene.getObjectByName('bowl-liquid-light');
+    const liquidLight =
+      surface.stage.scene.getObjectByName('bowl-liquid-light');
     expect(liquidLight).toBeDefined();
-    expect(liquidLight.color.getHex()).toBe(new THREE.Color(target.hex).getHex());
+    expect(liquidLight.color.getHex()).toBe(
+      new THREE.Color(target.hex).getHex(),
+    );
   });
 
   it('carries every winter hue through the pour and crystal at both extreme tiers', async () => {
@@ -729,26 +796,48 @@ describe('Lucky Meter produced-frame reveal gate', () => {
         });
         callbacks.onFrame({ elapsed: 0.016 });
 
-        const expected = new THREE.Color(target.hex).getHSL({ h: 0, s: 0, l: 0 });
+        const expected = new THREE.Color(target.hex).getHSL({
+          h: 0,
+          s: 0,
+          l: 0,
+        });
         const sceneObjects = surface.stage.scene;
         const liquidActual = [
-          ['liquid body', sceneObjects.getObjectByName('vessel-liquid').material.uniforms.uColor.value],
+          [
+            'liquid body',
+            sceneObjects.getObjectByName('vessel-liquid').material.uniforms
+              .uColor.value,
+          ],
           [
             'liquid surface',
-            sceneObjects.getObjectByName('vessel-liquid-surface').material.color,
+            sceneObjects.getObjectByName('vessel-liquid-surface').material
+              .color,
           ],
           [
             'liquid meniscus',
-            sceneObjects.getObjectByName('vessel-liquid-meniscus').material.color,
+            sceneObjects.getObjectByName('vessel-liquid-meniscus').material
+              .color,
           ],
-          ['liquid sheen', sceneObjects.getObjectByName('vessel-liquid-sheen').material.color],
-          ['stream', sceneObjects.getObjectByName('vessel-stream').material.color],
+          [
+            'liquid sheen',
+            sceneObjects.getObjectByName('vessel-liquid-sheen').material.color,
+          ],
+          [
+            'stream',
+            sceneObjects.getObjectByName('vessel-stream').material.color,
+          ],
           [
             'stream glow',
             sceneObjects.getObjectByName('vessel-stream-glow').material.color,
           ],
-          ['droplet', sceneObjects.getObjectByName('vessel-droplet').material.color],
-          ['splash', sceneObjects.getObjectByName('vessel-splash').material.color],
+          [
+            'droplet',
+            sceneObjects.getObjectByName('vessel-droplet').material.color,
+          ],
+          [
+            'splash',
+            sceneObjects.getObjectByName('vessel-splash').material.color,
+          ],
           [
             'spout channel',
             sceneObjects.getObjectByName('spout-channel').material.color,
@@ -770,21 +859,27 @@ describe('Lucky Meter produced-frame reveal gate', () => {
         const crystalActual = [
           [
             'crystal tint',
-            sceneObjects.getObjectByName('vessel-glass').material.uniforms.uTint.value,
+            sceneObjects.getObjectByName('vessel-glass').material.uniforms.uTint
+              .value,
           ],
           [
             'crystal deep tint',
-            sceneObjects.getObjectByName('vessel-glass').material.uniforms.uTintDeep.value,
+            sceneObjects.getObjectByName('vessel-glass').material.uniforms
+              .uTintDeep.value,
           ],
           [
             'crystal rim tint',
-            sceneObjects.getObjectByName('vessel-rim').material.uniforms.uTint.value,
+            sceneObjects.getObjectByName('vessel-rim').material.uniforms.uTint
+              .value,
           ],
           [
             'crystal rim edge',
             sceneObjects.getObjectByName('vessel-glass-rim').material.color,
           ],
-          ['liquid light', sceneObjects.getObjectByName('bowl-liquid-light').color],
+          [
+            'liquid light',
+            sceneObjects.getObjectByName('bowl-liquid-light').color,
+          ],
         ];
         if (tier === 'high') {
           crystalActual.push([
@@ -818,9 +913,11 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     const scene = await createScene({ quality: HIGH_QUALITY });
     const glass = surface.stage.scene.getObjectByName('vessel-glass').material;
     const rim = surface.stage.scene.getObjectByName('vessel-rim').material;
-    const edge = surface.stage.scene.getObjectByName('vessel-glass-rim').material;
+    const edge =
+      surface.stage.scene.getObjectByName('vessel-glass-rim').material;
     const rimLight = surface.stage.scene.getObjectByName('vessel-rim-light');
-    const liquidLight = surface.stage.scene.getObjectByName('bowl-liquid-light');
+    const liquidLight =
+      surface.stage.scene.getObjectByName('bowl-liquid-light');
     const authored = {
       glassTint: glass.uniforms.uTint.value.getHex(),
       glassDeepTint: glass.uniforms.uTintDeep.value.getHex(),
@@ -844,9 +941,13 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     });
     callbacks.onFrame({ elapsed: 0.016 });
 
-    expect(surface.stage.scene.getObjectByName('vessel-liquid').visible).toBe(false);
+    expect(surface.stage.scene.getObjectByName('vessel-liquid').visible).toBe(
+      false,
+    );
     expect(glass.uniforms.uTint.value.getHex()).toBe(authored.glassTint);
-    expect(glass.uniforms.uTintDeep.value.getHex()).toBe(authored.glassDeepTint);
+    expect(glass.uniforms.uTintDeep.value.getHex()).toBe(
+      authored.glassDeepTint,
+    );
     expect(rim.uniforms.uTint.value.getHex()).toBe(authored.rimTint);
     expect(rim.uniforms.uTintDeep.value.getHex()).toBe(authored.rimDeepTint);
     expect(edge.color.getHex()).toBe(authored.edge);
@@ -865,9 +966,11 @@ describe('Lucky Meter produced-frame reveal gate', () => {
     const scene = await createScene({ quality: HIGH_QUALITY });
     const glass = surface.stage.scene.getObjectByName('vessel-glass').material;
     const rim = surface.stage.scene.getObjectByName('vessel-rim').material;
-    const edge = surface.stage.scene.getObjectByName('vessel-glass-rim').material;
+    const edge =
+      surface.stage.scene.getObjectByName('vessel-glass-rim').material;
     const rimLight = surface.stage.scene.getObjectByName('vessel-rim-light');
-    const liquidLight = surface.stage.scene.getObjectByName('bowl-liquid-light');
+    const liquidLight =
+      surface.stage.scene.getObjectByName('bowl-liquid-light');
     const authored = {
       glassTint: glass.uniforms.uTint.value.getHex(),
       glassDeepTint: glass.uniforms.uTintDeep.value.getHex(),
@@ -894,10 +997,17 @@ describe('Lucky Meter produced-frame reveal gate', () => {
 
     // Midnight clears the result. The empty READY vessel must not keep the
     // previous reading's tint on its crystal, edge or rim light.
-    scene.setState({ colour: null, phase: 'idle', vesselFill: 0, reducedMotion: true });
+    scene.setState({
+      colour: null,
+      phase: 'idle',
+      vesselFill: 0,
+      reducedMotion: true,
+    });
     callbacks.onFrame({ elapsed: 0.032 });
     expect(glass.uniforms.uTint.value.getHex()).toBe(authored.glassTint);
-    expect(glass.uniforms.uTintDeep.value.getHex()).toBe(authored.glassDeepTint);
+    expect(glass.uniforms.uTintDeep.value.getHex()).toBe(
+      authored.glassDeepTint,
+    );
     expect(rim.uniforms.uTint.value.getHex()).toBe(authored.rimTint);
     expect(rim.uniforms.uTintDeep.value.getHex()).toBe(authored.rimDeepTint);
     expect(edge.color.getHex()).toBe(authored.edge);
@@ -919,7 +1029,12 @@ describe('Lucky Meter produced-frame reveal gate', () => {
       reducedMotion: true,
     });
     callbacks.onFrame({ elapsed: 0.016 });
-    scene.setState({ colour: null, phase: 'idle', vesselFill: 0, reducedMotion: true });
+    scene.setState({
+      colour: null,
+      phase: 'idle',
+      vesselFill: 0,
+      reducedMotion: true,
+    });
     callbacks.onFrame({ elapsed: 0.032 });
 
     // Fill the bowl while it is still authored, so the next assertion observes
@@ -958,14 +1073,20 @@ function makeReactive() {
       const low = options.min ?? 0;
       const high = options.max ?? 1;
       fields.push((envelope) => {
-        const value = Math.min(1, Math.max(0, Number(envelope[options.band]) || 0));
+        const value = Math.min(
+          1,
+          Math.max(0, Number(envelope[options.band]) || 0),
+        );
         target[key] = low + (high - low) * value;
       });
       return release();
     },
     bindParticleField(field, options = {}) {
       fields.push((envelope) => {
-        field.setIntensity((options.base ?? 0.45) + (envelope.level ?? 0) * (options.range ?? 0.85));
+        field.setIntensity(
+          (options.base ?? 0.45) +
+            (envelope.level ?? 0) * (options.range ?? 0.85),
+        );
       });
       return release();
     },
@@ -981,8 +1102,14 @@ function makeReactive() {
 }
 
 const HIGH_QUALITY = Object.freeze({ tier: 'high', maxPixelRatio: 2 });
-const BALANCED_QUALITY = Object.freeze({ tier: 'balanced', maxPixelRatio: 1.6 });
-const CONSTRAINED_QUALITY = Object.freeze({ tier: 'constrained', maxPixelRatio: 1.2 });
+const BALANCED_QUALITY = Object.freeze({
+  tier: 'balanced',
+  maxPixelRatio: 1.6,
+});
+const CONSTRAINED_QUALITY = Object.freeze({
+  tier: 'constrained',
+  maxPixelRatio: 1.2,
+});
 
 describe('Lucky Meter high-tier sound response', () => {
   let callbacks;
@@ -1016,7 +1143,10 @@ describe('Lucky Meter high-tier sound response', () => {
   // stub does the same: the requested plan and the stage tier agree.
   async function createScene(options = {}) {
     if (options.quality) {
-      surface.stage.quality = { ...surface.stage.quality, tier: options.quality.tier };
+      surface.stage.quality = {
+        ...surface.stage.quality,
+        tier: options.quality.tier,
+      };
     }
     const scene = await createLuckyMeterScene({
       canvas: document.createElement('canvas'),
@@ -1027,21 +1157,32 @@ describe('Lucky Meter high-tier sound response', () => {
   }
 
   function pump(rig, level, transient = 0) {
-    const envelope = { level, bass: level, mids: level, highs: level, transient };
+    const envelope = {
+      level,
+      bass: level,
+      mids: level,
+      highs: level,
+      transient,
+    };
     for (const apply of rig.fields) apply(envelope);
   }
 
   function glow(name) {
-    return surface.stage.scene.getObjectByName(name).material.uniforms.uGlow.value;
-  }
-
-  function crystalBrightness() {
-    return surface.stage.scene.getObjectByName('vessel-glass').material.uniforms.uBrightness
+    return surface.stage.scene.getObjectByName(name).material.uniforms.uGlow
       .value;
   }
 
+  function crystalBrightness() {
+    return surface.stage.scene.getObjectByName('vessel-glass').material.uniforms
+      .uBrightness.value;
+  }
+
   it('binds the shared envelope on every 3D tier', async () => {
-    for (const quality of [HIGH_QUALITY, BALANCED_QUALITY, CONSTRAINED_QUALITY]) {
+    for (const quality of [
+      HIGH_QUALITY,
+      BALANCED_QUALITY,
+      CONSTRAINED_QUALITY,
+    ]) {
       // Each tier gets its own stage, so its named objects belong to the scene
       // under test rather than to a previously built one.
       surface.stage = makeStage();
@@ -1063,7 +1204,12 @@ describe('Lucky Meter high-tier sound response', () => {
       const rig = makeReactive();
       surface.reactive = rig.reactive;
       const scene = await createScene({ quality });
-      scene.setState({ colourIndex: 0, phase: 'revealed', drain: 1, vesselFill: 1 });
+      scene.setState({
+        colourIndex: 0,
+        phase: 'revealed',
+        drain: 1,
+        vesselFill: 1,
+      });
 
       pump(rig, 1);
       callbacks.onFrame({ elapsed: 0.016 });
@@ -1089,7 +1235,10 @@ describe('Lucky Meter high-tier sound response', () => {
   it('never binds the envelope when motion is reduced', async () => {
     const rig = makeReactive();
     surface.reactive = rig.reactive;
-    const scene = await createScene({ quality: HIGH_QUALITY, reducedMotion: true });
+    const scene = await createScene({
+      quality: HIGH_QUALITY,
+      reducedMotion: true,
+    });
 
     // The resolved plan turns reactivity off with the motion, so a still frame
     // is built without a single binding behind it.
@@ -1137,14 +1286,23 @@ describe('Lucky Meter high-tier sound response', () => {
   });
 
   it('keeps the authored brightness when an attached envelope is silent', async () => {
-    for (const quality of [HIGH_QUALITY, BALANCED_QUALITY, CONSTRAINED_QUALITY]) {
+    for (const quality of [
+      HIGH_QUALITY,
+      BALANCED_QUALITY,
+      CONSTRAINED_QUALITY,
+    ]) {
       // Each tier gets its own stage, so its named objects belong to the scene
       // under test rather than to a previously built one.
       surface.stage = makeStage();
       const rig = makeReactive();
       surface.reactive = rig.reactive;
       const scene = await createScene({ quality });
-      scene.setState({ colourIndex: 0, phase: 'revealed', drain: 1, vesselFill: 1 });
+      scene.setState({
+        colourIndex: 0,
+        phase: 'revealed',
+        drain: 1,
+        vesselFill: 1,
+      });
 
       pump(rig, 0);
       callbacks.onFrame({ elapsed: 0.016 });
@@ -1164,7 +1322,12 @@ describe('Lucky Meter high-tier sound response', () => {
     surface.reactive = rig.reactive;
     const scene = await createScene({ quality: HIGH_QUALITY });
     // The first cup is the selected one and has already been poured.
-    scene.setState({ colourIndex: 0, phase: 'revealed', drain: 1, vesselFill: 1 });
+    scene.setState({
+      colourIndex: 0,
+      phase: 'revealed',
+      drain: 1,
+      vesselFill: 1,
+    });
 
     pump(rig, 0);
     callbacks.onFrame({ elapsed: 0.016 });
@@ -1196,7 +1359,12 @@ describe('Lucky Meter high-tier sound response', () => {
     const rig = makeReactive();
     surface.reactive = rig.reactive;
     const scene = await createScene({ quality: HIGH_QUALITY });
-    scene.setState({ colourIndex: 0, phase: 'revealed', drain: 1, vesselFill: 1 });
+    scene.setState({
+      colourIndex: 0,
+      phase: 'revealed',
+      drain: 1,
+      vesselFill: 1,
+    });
 
     pump(rig, 1);
     callbacks.onFrame({ elapsed: 0.016 });
@@ -1204,7 +1372,9 @@ describe('Lucky Meter high-tier sound response', () => {
     expect(crystalBrightness()).toBeGreaterThan(1.08);
 
     // Tuning every band to zero returns exactly the authored response.
-    expect(scene.setAudioTuning({ level: 0, bass: 0, highs: 0, transient: 0 })).toEqual({
+    expect(
+      scene.setAudioTuning({ level: 0, bass: 0, highs: 0, transient: 0 }),
+    ).toEqual({
       level: 0,
       bass: 0,
       highs: 0,
@@ -1216,7 +1386,9 @@ describe('Lucky Meter high-tier sound response', () => {
     expect(crystalBrightness()).toBeCloseTo(1.08, 6);
 
     // An unknown band is ignored and the value is clamped to `0…1`.
-    expect(scene.setAudioTuning({ level: 5, wobble: 2 })).toMatchObject({ level: 1 });
+    expect(scene.setAudioTuning({ level: 5, wobble: 2 })).toMatchObject({
+      level: 1,
+    });
     callbacks.onFrame({ elapsed: 0.016 });
     expect(glow('chamber-liquid-1')).toBeGreaterThan(1);
 
@@ -1233,6 +1405,202 @@ describe('Lucky Meter high-tier sound response', () => {
     expect(rig.unbind).toHaveLength(6);
     for (const release of rig.unbind) expect(release).toHaveBeenCalledTimes(1);
     expect(surface.dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Lucky Meter fixed maple-leaf pointer', () => {
+  let callbacks;
+  let surface;
+
+  beforeEach(() => {
+    vi.stubGlobal('WebGLRenderingContext', function WebGLRenderingContext() {});
+    callbacks = null;
+    surface = {
+      kind: 'three',
+      stage: makeStage(),
+      start: vi.fn(),
+      stop: vi.fn(),
+      render: vi.fn(),
+      dispose: vi.fn(),
+    };
+    surfaceFactory.create.mockReset();
+    surfaceFactory.create.mockImplementation(async (options) => {
+      callbacks = options;
+      return surface;
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function createScene(tier) {
+    surface.stage = makeStage();
+    surface.stage.quality = { ...surface.stage.quality, tier };
+    const scene = await createLuckyMeterScene({
+      canvas: document.createElement('canvas'),
+      quality: {
+        tier,
+        maxPixelRatio: tier === 'high' ? 2 : tier === 'balanced' ? 1.6 : 1.2,
+      },
+      onReady: vi.fn(),
+      onUnavailable: vi.fn(),
+      onContextLost: vi.fn(),
+      onContextRestored: vi.fn(),
+    });
+    expect(scene).not.toBeNull();
+    expect(callbacks).not.toBeNull();
+    return scene;
+  }
+
+  it('builds the gold leaf, veins, shadow and curved arm outside the rotating wheel on every tier', async () => {
+    for (const tier of ['high', 'balanced', 'constrained']) {
+      const scene = await createScene(tier);
+      const root = surface.stage.scene;
+      const pointer = root.getObjectByName('lucky-meter-pointer');
+      const wheel = root.getObjectByName('lucky-meter-wheel');
+      const leafGroup = root.getObjectByName('pointer-leaf-group');
+      const leaf = root.getObjectByName('pointer-leaf');
+      const shadow = root.getObjectByName('pointer-shadow');
+      const arm = root.getObjectByName('pointer-arm');
+
+      expect(pointer, tier).toBeDefined();
+      // The pointer is an external fixed object beside the wheel group, never
+      // a child of the rotating wheel.
+      expect(pointer.parent, tier).not.toBe(wheel);
+      expect(pointer.parent, tier).toBe(wheel.parent);
+      let node = pointer.parent;
+      while (node && node !== root) node = node.parent;
+      expect(node, tier).toBe(root);
+      expect(wheel.getObjectByName('pointer-leaf'), tier).toBeUndefined();
+      expect(leafGroup.parent, tier).toBe(pointer);
+      expect(leaf, tier).toBeDefined();
+      expect(shadow, tier).toBeDefined();
+      expect(arm, tier).toBeDefined();
+      // The leaf and its shadow share the real extruded silhouette geometry.
+      expect(leaf.geometry, tier).toBe(shadow.geometry);
+      expect(
+        leaf.geometry.getAttribute('position').count,
+        tier,
+      ).toBeGreaterThan(30);
+      for (let index = 0; index < 6; index += 1) {
+        expect(
+          root.getObjectByName(`pointer-vein-${index}`),
+          tier,
+        ).toBeDefined();
+      }
+      // The curved arm is cast in the same gold as the fixed spout.
+      expect(arm.material, tier).toBe(
+        root.getObjectByName('spout-tube').material,
+      );
+      expect(root.getObjectByName('pointer-arm-finial'), tier).toBeDefined();
+      expect(root.getObjectByName('pointer-arm-collar'), tier).toBeDefined();
+
+      // The pose comes from the shared layout so the live leaf and the
+      // development replica cannot drift apart.
+      expect(leafGroup.position.toArray(), tier).toEqual([
+        ...METER_LAYOUT.pointer.leafPosition,
+      ]);
+      expect(leafGroup.scale.x, tier).toBeCloseTo(
+        METER_LAYOUT.pointer.leafScale,
+        6,
+      );
+      expect(leafGroup.rotation.z, tier).toBeCloseTo(
+        (METER_LAYOUT.pointer.leafRotationDegrees * Math.PI) / 180,
+        6,
+      );
+      expect(leafGroup.rotation.x, tier).toBeCloseTo(
+        METER_LAYOUT.pointer.leafTiltRadians,
+        6,
+      );
+
+      const dx = leafGroup.position.x - METER_LAYOUT.wheel.x;
+      const dy = leafGroup.position.y - METER_LAYOUT.wheel.y;
+      const ray = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+      expect(ray, tier).toBeCloseTo(METER_LAYOUT.pointer.angleDegrees, 5);
+      expect(Math.hypot(dx, dy), tier).toBeGreaterThan(
+        METER_LAYOUT.wheel.outerRadius,
+      );
+      scene.dispose();
+    }
+  });
+
+  it('keeps the pointer stationary while the selected chamber lands under 7:30', async () => {
+    for (const tier of ['high', 'balanced', 'constrained']) {
+      const scene = await createScene(tier);
+      const root = surface.stage.scene;
+      const pointer = root.getObjectByName('lucky-meter-pointer');
+      const wheel = root.getObjectByName('lucky-meter-wheel');
+      const leafGroup = root.getObjectByName('pointer-leaf-group');
+      const palette = getPaletteForDate();
+      const beforePosition = leafGroup.position.clone();
+      const beforeRotation = leafGroup.rotation.clone();
+
+      for (const index of [0, 4, 9]) {
+        const wheelAngle =
+          (((METER_LAYOUT.pointer.angleDegrees - index * CHAMBER_DEGREES) %
+            360) +
+            360) %
+          360;
+        scene.setState({
+          palette,
+          colourIndex: index,
+          wheelAngle,
+          phase: 'landed',
+          choreography: { focus: 1, rim: 1 },
+          reducedMotion: true,
+        });
+        callbacks.onFrame({ elapsed: 0.016 });
+
+        // The wheel turns; the pointer assembly and leaf pose never move.
+        expect(wheel.rotation.z, tier).toBeCloseTo(
+          (-wheelAngle * Math.PI) / 180,
+          5,
+        );
+        expect(pointer.position.toArray(), tier).toEqual([0, 0, 0]);
+        expect(pointer.rotation.toArray().slice(0, 3), tier).toEqual([0, 0, 0]);
+        expect(leafGroup.position.distanceTo(beforePosition), tier).toBe(0);
+        expect(leafGroup.rotation.z, tier).toBeCloseTo(beforeRotation.z, 6);
+        expect(leafGroup.rotation.x, tier).toBeCloseTo(beforeRotation.x, 6);
+
+        // The selected chamber's world centre sits on the 225° pointer ray.
+        root.updateMatrixWorld(true);
+        const liquid = root.getObjectByName(`chamber-liquid-${index}`);
+        const world = new THREE.Vector3();
+        liquid.getWorldPosition(world);
+        const dx = world.x - METER_LAYOUT.wheel.x;
+        const dy = world.y - METER_LAYOUT.wheel.y;
+        const angle = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+        expect(angle, `${tier} chamber ${index}`).toBeCloseTo(
+          METER_LAYOUT.pointer.angleDegrees,
+          4,
+        );
+
+        // Selection emphasis survives every tier, including reduced shaders.
+        const selectedRim = root.getObjectByName(`chamber-rim-${index}`);
+        const otherRim = root.getObjectByName(
+          `chamber-rim-${(index + 1) % 12}`,
+        );
+        expect(selectedRim.material.opacity, tier).toBeGreaterThan(
+          otherRim.material.opacity + 0.35,
+        );
+        const selectedGlass = root.getObjectByName(`chamber-glass-${index}`);
+        const otherGlass = root.getObjectByName(
+          `chamber-glass-${(index + 1) % 12}`,
+        );
+        expect(selectedGlass.material.uniforms.uOpacity.value, tier).toBe(1);
+        expect(otherGlass.material.uniforms.uOpacity.value, tier).toBeLessThan(
+          1,
+        );
+        if (tier === 'constrained') {
+          expect(selectedGlass.material.fragmentShader).toContain(
+            'LUCKY_METER_REDUCED_DETAIL',
+          );
+        }
+      }
+      scene.dispose();
+    }
   });
 });
 
@@ -1256,7 +1624,10 @@ describe('shared vessel colour reveal', () => {
 
     blendVesselColour(target, scratch, authored, selected, 0.5, 0.02, 0.14);
     for (const channel of ['r', 'g', 'b']) {
-      expect(target[channel]).toBeCloseTo((authored[channel] + tuned[channel]) / 2, 6);
+      expect(target[channel]).toBeCloseTo(
+        (authored[channel] + tuned[channel]) / 2,
+        6,
+      );
     }
 
     blendVesselColour(target, scratch, authored, selected, 1, 0.02, 0.14);
@@ -1268,7 +1639,9 @@ describe('shared vessel colour reveal', () => {
   it('keeps the authored deep tint at zero fill and applies the darkening scale at full fill', () => {
     const target = new THREE.Color();
     const scratch = new THREE.Color();
-    const deep = new THREE.Color('#b87333').offsetHSL(0, 0.08, 0).multiplyScalar(0.62);
+    const deep = new THREE.Color('#b87333')
+      .offsetHSL(0, 0.08, 0)
+      .multiplyScalar(0.62);
 
     blendVesselColour(target, scratch, authored, selected, 0, 0.08, 0, 0.62);
     for (const channel of ['r', 'g', 'b']) {

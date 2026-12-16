@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import React from 'react';
 
 const countdown = vi.hoisted(() => ({
@@ -35,7 +41,8 @@ const sceneControl = vi.hoisted(() => ({
 // in a live stage over a mocked WebGL renderer so the drawing buffer changes.
 vi.mock('../app/lib/lucky-meter/meter-scene', () => ({
   createLuckyMeterScene: vi.fn(async (options) => {
-    if (sceneControl.liveSceneFactory) return sceneControl.liveSceneFactory(options);
+    if (sceneControl.liveSceneFactory)
+      return sceneControl.liveSceneFactory(options);
     options.onUnavailable?.();
     return null;
   }),
@@ -45,7 +52,8 @@ vi.mock('../app/lib/graphics-capabilities.js', async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
-    supportsWebGL: () => Boolean(sceneControl.liveSceneFactory) || actual.supportsWebGL(),
+    supportsWebGL: () =>
+      Boolean(sceneControl.liveSceneFactory) || actual.supportsWebGL(),
     prefersReducedMotion: () =>
       sceneControl.liveSceneFactory ? false : actual.prefersReducedMotion(),
   };
@@ -134,7 +142,11 @@ vi.mock('../components/CosmicEventStage', () => ({
   default: ({ eventId, durationMs, onComplete }) => {
     stageControl.onComplete = onComplete;
     return (
-      <div data-testid="cosmic-event-stage" data-event={eventId} data-duration={durationMs} />
+      <div
+        data-testid="cosmic-event-stage"
+        data-event={eventId}
+        data-duration={durationMs}
+      />
     );
   },
 }));
@@ -144,8 +156,11 @@ vi.mock('../components/CosmicEventStage', () => ({
 // and asserts on the same tick, so resolve the two known loaders synchronously.
 // The CosmicEventStage mock above still wins because it is hoisted.
 vi.mock('next/dynamic', async () => {
-  const CosmicEventStage = (await import('../components/CosmicEventStage')).default;
-  const LuckyMeterSkyWriting = (await import('../components/LuckyMeterSkyWriting')).default;
+  const CosmicEventStage = (await import('../components/CosmicEventStage'))
+    .default;
+  const LuckyMeterSkyWriting = (
+    await import('../components/LuckyMeterSkyWriting')
+  ).default;
   return {
     default: (loader) => {
       const source = String(loader);
@@ -274,7 +289,8 @@ describe('Lucky Meter cinematic lifecycle', () => {
     window.requestAnimationFrame = originalRaf;
     window.cancelAnimationFrame = originalCancelRaf;
     window.matchMedia = originalMatchMedia;
-    if (originalDpr) Object.defineProperty(window, 'devicePixelRatio', originalDpr);
+    if (originalDpr)
+      Object.defineProperty(window, 'devicePixelRatio', originalDpr);
     else delete window.devicePixelRatio;
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -306,7 +322,9 @@ describe('Lucky Meter cinematic lifecycle', () => {
       result.spark.message.slice(0, revealed),
     ).filter((character) => !/\s/.test(character)).length;
     expect(
-      document.querySelectorAll('.lucky-sky-writing__char[data-resumed="true"]'),
+      document.querySelectorAll(
+        '.lucky-sky-writing__char[data-resumed="true"]',
+      ),
     ).toHaveLength(resumedGlyphs);
     expect(readStoredResult().sparkStartedAt).toBe(startedAt);
 
@@ -331,15 +349,27 @@ describe('Lucky Meter cinematic lifecycle', () => {
   it('shows the meter, Home and Start in the welcome state without a reading', () => {
     render(<DailyResonance />);
 
-    expect(screen.getAllByText(/Daily Resonance Ritual/i).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: /Start My Lucky Meter/i })).toBeInTheDocument();
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-phase', 'idle');
-    expect(screen.getByTestId('lucky-meter-start')).toHaveAttribute('data-ready', 'false');
+    expect(
+      screen.getAllByText(/Daily Resonance Ritual/i).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-phase',
+      'idle',
+    );
+    expect(screen.getByTestId('lucky-meter-start')).toHaveAttribute(
+      'data-ready',
+      'false',
+    );
 
     // Home is present from the first frame; the countdown belongs to the end
     // of the reading and must not be shown yet.
     expect(screen.getByTestId('lucky-meter-home')).toBeInTheDocument();
-    expect(screen.queryByTestId('lucky-meter-countdown')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('lucky-meter-countdown'),
+    ).not.toBeInTheDocument();
 
     // Nothing that could reveal or suggest today's reading.
     expect(screen.queryByTestId('lucky-meter-value')).not.toBeInTheDocument();
@@ -358,10 +388,9 @@ describe('Lucky Meter cinematic lifecycle', () => {
     render(<DailyResonance />);
     const start = screen.getByTestId('lucky-meter-start');
     expect(start).toHaveAttribute('data-ready', 'false');
-    expect(screen.getByRole('button', { name: /Start My Lucky Meter/i })).toHaveAttribute(
-      'tabindex',
-      '-1',
-    );
+    expect(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    ).toHaveAttribute('tabindex', '-1');
 
     // The complete scene must be ready before the introduction clock starts.
     // jsdom has no WebGL, so the stage reports the complete CSS meter as its
@@ -379,19 +408,23 @@ describe('Lucky Meter cinematic lifecycle', () => {
       await vi.advanceTimersByTimeAsync(6600);
     });
     expect(start).toHaveAttribute('data-ready', 'true');
-    expect(screen.getByRole('button', { name: /Start My Lucky Meter/i })).toHaveAttribute(
-      'tabindex',
-      '0',
-    );
+    expect(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    ).toHaveAttribute('tabindex', '0');
   });
 
   it('keeps Home and the countdown away until the Spark has finished, then docks both', async () => {
     render(<DailyResonance />);
-    fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
     const result = readStoredResult().result;
 
     expect(screen.queryByTestId('lucky-meter-home')).not.toBeInTheDocument();
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-phase', 'spin');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-phase',
+      'spin',
+    );
     expect(readStoredResult().revealCompleted).toBe(false);
 
     advanceToRevealed();
@@ -404,7 +437,9 @@ describe('Lucky Meter cinematic lifecycle', () => {
     advanceToCelebration(result.tier.message);
     expect(screen.getByTestId('cosmic-event-stage')).toBeInTheDocument();
     expect(screen.queryByTestId('lucky-meter-home')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('lucky-meter-countdown')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('lucky-meter-countdown'),
+    ).not.toBeInTheDocument();
     // The temporary tier line is gone before the celebration's first frame.
     expect(screen.queryByTestId('lucky-tier-message')).not.toBeInTheDocument();
 
@@ -419,10 +454,16 @@ describe('Lucky Meter cinematic lifecycle', () => {
     expect(readStoredResult().sparkCompleted).toBe(false);
 
     await advanceSparkStart();
-    expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute('data-state', 'writing');
+    expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute(
+      'data-state',
+      'writing',
+    );
 
     advance(getSparkWritingMs(result.spark.message) + 100);
-    expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute('data-state', 'written');
+    expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute(
+      'data-state',
+      'written',
+    );
     // The dock still waits for its own settle beat.
     expect(screen.queryByTestId('lucky-meter-home')).not.toBeInTheDocument();
 
@@ -437,7 +478,9 @@ describe('Lucky Meter cinematic lifecycle', () => {
 
   it('resumes the stored cinematic after a refresh mid-cinematic', async () => {
     const first = render(<DailyResonance />);
-    fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
     const result = readStoredResult().result;
     advanceToCelebration(result.tier.message);
     const originalDuration = screen
@@ -448,7 +491,9 @@ describe('Lucky Meter cinematic lifecycle', () => {
 
     render(<DailyResonance />);
 
-    expect(screen.queryByRole('button', { name: /Start My Lucky Meter/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Start My Lucky Meter/i }),
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId('lucky-meter-value')).toHaveAttribute(
       'data-value',
       String(result.percentage),
@@ -471,7 +516,9 @@ describe('Lucky Meter cinematic lifecycle', () => {
 
   it('replays the reveal motions after a refresh mid-reveal instead of skipping them', () => {
     const first = render(<DailyResonance />);
-    fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
     advance(PERCENTAGE_START_MS + 500);
     const before = readStoredResult();
     expect(before.revealCompleted).toBe(false);
@@ -479,9 +526,14 @@ describe('Lucky Meter cinematic lifecycle', () => {
 
     render(<DailyResonance />);
 
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-phase', 'spin');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-phase',
+      'spin',
+    );
     expect(screen.queryByTestId('cosmic-event-stage')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Start My Lucky Meter/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Start My Lucky Meter/i }),
+    ).not.toBeInTheDocument();
 
     advanceToCelebration(before.result.tier.message);
     expect(screen.getByTestId('cosmic-event-stage')).toBeInTheDocument();
@@ -492,12 +544,21 @@ describe('Lucky Meter cinematic lifecycle', () => {
   it('keeps the reveal clock and state across a mid-reveal live density change', async () => {
     vi.useRealTimers();
     vi.useFakeTimers({
-      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'Date',
+      ],
     });
     vi.setSystemTime(new Date('2026-11-18T12:00:00'));
     let now = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => now);
-    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1 });
+    Object.defineProperty(window, 'devicePixelRatio', {
+      configurable: true,
+      value: 1,
+    });
 
     let frameId = 0;
     let frames = [];
@@ -530,7 +591,11 @@ describe('Lucky Meter cinematic lifecycle', () => {
       }
     };
 
-    sceneControl.liveSceneFactory = async ({ canvas, onReady, onUnavailable }) => {
+    sceneControl.liveSceneFactory = async ({
+      canvas,
+      onReady,
+      onUnavailable,
+    }) => {
       const box = { width: 480, height: 632 };
       Object.defineProperty(canvas, 'getBoundingClientRect', {
         configurable: true,
@@ -556,7 +621,11 @@ describe('Lucky Meter cinematic lifecycle', () => {
       });
       const stage = await createThreeStage({
         canvas,
-        quality: { tier: 'high', maxPixelRatio: 3, surfaceBudgetPixels: 2_200_000 },
+        quality: {
+          tier: 'high',
+          maxPixelRatio: 3,
+          surfaceBudgetPixels: 2_200_000,
+        },
         onFrame: () => {},
       });
       if (!stage) {
@@ -581,7 +650,9 @@ describe('Lucky Meter cinematic lifecycle', () => {
     };
 
     render(<DailyResonance />);
-    fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
     const result = readStoredResult().result;
     pumpFrames(6000);
     for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -589,7 +660,9 @@ describe('Lucky Meter cinematic lifecycle', () => {
         await Promise.resolve();
       });
       if (
-        screen.getByTestId('lucky-meter-ring').getAttribute('data-meter-renderer') === 'three'
+        screen
+          .getByTestId('lucky-meter-ring')
+          .getAttribute('data-meter-renderer') === 'three'
       ) {
         break;
       }
@@ -599,7 +672,11 @@ describe('Lucky Meter cinematic lifecycle', () => {
     const value = screen.getByTestId('lucky-meter-value');
     const canvas = screen.getByTestId('lucky-meter-canvas');
     expect(ring).toHaveAttribute('data-meter-renderer', 'three');
-    expect(sceneControl.stage?.size).toEqual({ width: 480, height: 632, pixelRatio: 1 });
+    expect(sceneControl.stage?.size).toEqual({
+      width: 480,
+      height: 632,
+      pixelRatio: 1,
+    });
     expect(sceneControl.stage?.renderer.pixelRatios).toEqual([1]);
     const before = {
       phase: ring.getAttribute('data-phase'),
@@ -612,11 +689,18 @@ describe('Lucky Meter cinematic lifecycle', () => {
     expect(readStoredResult().revealCompleted).toBe(false);
 
     act(() => {
-      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 });
+      Object.defineProperty(window, 'devicePixelRatio', {
+        configurable: true,
+        value: 2,
+      });
       window.dispatchEvent(new Event('resize'));
     });
 
-    expect(sceneControl.stage?.size).toEqual({ width: 480, height: 632, pixelRatio: 2 });
+    expect(sceneControl.stage?.size).toEqual({
+      width: 480,
+      height: 632,
+      pixelRatio: 2,
+    });
     expect(sceneControl.stage?.renderer.pixelRatios).toEqual([1, 2]);
     expect(canvas.clientWidth).toBe(480);
     expect(canvas.clientHeight).toBe(632);
@@ -640,14 +724,20 @@ describe('Lucky Meter cinematic lifecycle', () => {
     expect(readStoredResult().revealCompleted).toBe(false);
 
     pumpFrames(5376);
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-phase', 'landed');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-phase',
+      'landed',
+    );
     expect(screen.getByTestId('lucky-meter-value')).toHaveAttribute(
       'data-value',
       String(result.percentage),
     );
 
     pumpFrames(REVEAL_COMPLETE_MS - now);
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-phase', 'revealed');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-phase',
+      'revealed',
+    );
     expect(screen.getByTestId('lucky-meter-value')).toHaveAttribute(
       'data-value',
       String(result.percentage),
@@ -663,7 +753,9 @@ describe('Lucky Meter cinematic lifecycle', () => {
     const dock = screen.getByTestId('lucky-meter-dock');
     expect(dock).toHaveClass('lucky-finish-controls');
     expect(dock).toContainElement(screen.getByTestId('lucky-meter-home'));
-    expect(screen.queryByTestId('lucky-meter-countdown')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('lucky-meter-countdown'),
+    ).not.toBeInTheDocument();
     // The corner overlay is independent of the results column.
     expect(dock).not.toContainElement(screen.getByTestId('lucky-meter-ring'));
   });
@@ -686,7 +778,10 @@ describe('Lucky Meter cinematic lifecycle', () => {
       'data-number-landing',
       'false',
     );
-    expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute('data-state', 'written');
+    expect(screen.getByTestId('lucky-spark-finale')).toHaveAttribute(
+      'data-state',
+      'written',
+    );
     expect(screen.getByTestId('lucky-meter-home')).toBeInTheDocument();
     expect(screen.getByTestId('lucky-meter-countdown')).toBeInTheDocument();
     expect(screen.queryByTestId('cosmic-event-stage')).not.toBeInTheDocument();
@@ -731,7 +826,10 @@ describe('Lucky Meter cinematic lifecycle', () => {
 
     // Without the newer fields the reveal is treated as unfinished, so the
     // motions play on the stored values before the stored cinematic resumes.
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-phase', 'spin');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-phase',
+      'spin',
+    );
     expect(screen.queryByTestId('cosmic-event-stage')).not.toBeInTheDocument();
     expect(screen.queryByTestId('lucky-meter-home')).not.toBeInTheDocument();
 
@@ -750,7 +848,9 @@ describe('Lucky Meter cinematic lifecycle', () => {
     }));
 
     render(<DailyResonance />);
-    fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
 
     const result = readStoredResult().result;
     expect(screen.getByTestId('lucky-meter-value')).toHaveAttribute(
@@ -797,7 +897,8 @@ describe('Lucky Meter cinematic lifecycle', () => {
     const message = screen.getByTestId('lucky-tier-message');
     expect(message).toHaveAttribute('data-state', 'writing');
     expect(message).toHaveAttribute('data-settled', 'false');
-    const visible = screen.getByTestId('lucky-tier-message-visible').textContent ?? '';
+    const visible =
+      screen.getByTestId('lucky-tier-message-visible').textContent ?? '';
     expect(visible.length).toBeGreaterThan(0);
     expect(visible.length).toBeLessThan(Array.from(result.tier.message).length);
     expect(result.tier.message.startsWith(visible)).toBe(true);
@@ -826,13 +927,17 @@ describe('Lucky Meter cinematic lifecycle', () => {
     const message = screen.getByTestId('lucky-tier-message');
     expect(message).toHaveAttribute('data-state', 'holding');
     expect(message).toHaveAttribute('data-settled', 'true');
-    expect(screen.getByTestId('lucky-tier-message-visible')).toHaveTextContent(result.tier.message);
+    expect(screen.getByTestId('lucky-tier-message-visible')).toHaveTextContent(
+      result.tier.message,
+    );
     expect(screen.getByTestId('lucky-meter-home')).toBeInTheDocument();
   });
 
   it('returns to the welcome state after local midnight', async () => {
     const view = render(<DailyResonance />);
-    fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
     const result = readStoredResult().result;
     advanceToCelebration(result.tier.message);
     act(() => {
@@ -850,15 +955,25 @@ describe('Lucky Meter cinematic lifecycle', () => {
       view.rerender(<DailyResonance />);
     });
 
-    expect(screen.getAllByText(/Daily Resonance Ritual/i).length).toBeGreaterThan(0);
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-phase', 'idle');
+    expect(
+      screen.getAllByText(/Daily Resonance Ritual/i).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-phase',
+      'idle',
+    );
     // Clearing yesterday's result must not restart the introduction behind the
     // already-visible Start control.
-    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute('data-arrival', 'false');
+    expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
+      'data-arrival',
+      'false',
+    );
     // A new day returns to the welcome state: Home is still available, but the
     // previous reading's countdown is gone with the reading itself.
     expect(screen.getByTestId('lucky-meter-home')).toBeInTheDocument();
-    expect(screen.queryByTestId('lucky-meter-countdown')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('lucky-meter-countdown'),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/Lucky Number/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId('lucky-spark-finale')).not.toBeInTheDocument();
   });
@@ -875,7 +990,10 @@ describe('Lucky Meter cinematic lifecycle', () => {
   });
 
   it('leaves the Milky Way picture, position and overlay unchanged', () => {
-    const source = readFileSync(join(process.cwd(), 'components/DailyResonance.tsx'), 'utf8');
+    const source = readFileSync(
+      join(process.cwd(), 'components/DailyResonance.tsx'),
+      'utf8',
+    );
 
     expect(source).toContain('/images/lucky-meter-night-sky-640w.avif 640w');
     expect(source).toContain('/images/lucky-meter-night-sky-1024w.avif 1024w');
@@ -884,11 +1002,18 @@ describe('Lucky Meter cinematic lifecycle', () => {
     expect(source).toContain('/images/lucky-meter-night-sky-1024w.webp 1024w');
     expect(source).toContain('/images/lucky-meter-night-sky.webp 1400w');
     expect(source).toContain('sizes="100vw"');
-    expect(source).toContain('style={{ objectPosition: "center 40%" }}');
-    expect(source).toContain('object-cover -z-20 pointer-events-none');
+    expect(source).toContain("style={{ objectPosition: 'center 40%' }}");
+    expect(source).toContain(
+      'pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover',
+    );
     expect(source).toContain('bg-slate-950/40');
-    const pictureBlock = source.slice(source.indexOf('<picture'), source.indexOf('</picture>'));
-    expect(pictureBlock).not.toMatch(/filter:|mix-blend|opacity-|brightness|saturate|contrast/);
+    const pictureBlock = source.slice(
+      source.indexOf('<picture'),
+      source.indexOf('</picture>'),
+    );
+    expect(pictureBlock).not.toMatch(
+      /filter:|mix-blend|opacity-|brightness|saturate|contrast/,
+    );
     expect(source).not.toMatch(/webgpu|WebGPU/);
   });
 });
