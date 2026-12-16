@@ -724,6 +724,14 @@ function luckyMeterJob(overrides = {}) {
   };
 }
 
+function setNextErrorDocument(present = false) {
+  document.body.replaceChildren();
+  if (!present) return;
+  const marker = document.createElement('div');
+  marker.id = '__next_error__';
+  document.body.append(marker);
+}
+
 describe('scanner navigation validation', () => {
   beforeEach(() => {
     scannerMocks.launch.mockReset();
@@ -731,12 +739,12 @@ describe('scanner navigation validation', () => {
     scannerMocks.tagsCalls = [];
     scannerMocks.excludeCalls = [];
     scannerMocks.analyzeResult = { violations: [] };
-    document.body.innerHTML = '';
+    setNextErrorDocument(false);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    document.body.innerHTML = '';
+    setNextErrorDocument(false);
   });
 
   it('scans a normal successful page and runs axe with the existing rules and exclusion', async () => {
@@ -832,7 +840,7 @@ describe('scanner navigation validation', () => {
   );
 
   it('fails a scan for a Next.js error document even when the HTTP status is 200', async () => {
-    document.body.innerHTML = '<div id="__next_error__"></div>';
+    setNextErrorDocument(true);
     const page = makeScannerPage({
       goto: vi.fn(async () => makeResponse(200)),
     });
@@ -935,9 +943,7 @@ describe('scanner navigation validation', () => {
     ];
 
     for (const { response, errorDocument } of failureCases) {
-      document.body.innerHTML = errorDocument
-        ? '<div id="__next_error__"></div>'
-        : '';
+      setNextErrorDocument(errorDocument);
       const page = makeScannerPage({ goto: vi.fn(async () => response) });
       installScannerBrowser(page);
 
