@@ -16,6 +16,7 @@ import { routeUrl, THIRD_PARTY_EXCLUSIONS, WCAG_22_AA_TAGS } from './pages.mjs';
 const NAVIGATION_TIMEOUT_MS = 45_000;
 const STEP_TIMEOUT_MS = 10_000;
 const SETTLE_MS = 250;
+const NEXT_ERROR_DOCUMENT_SELECTOR = '#__next_error__';
 
 function messageOf(error) {
   const message = error instanceof Error ? error.message : String(error);
@@ -24,8 +25,12 @@ function messageOf(error) {
 
 /** Loads a URL once, retrying once when the navigation itself was aborted. */
 async function navigate(page, url) {
+  let response;
   const attempt = async () => {
-    await page.goto(url, { waitUntil: 'load', timeout: NAVIGATION_TIMEOUT_MS });
+    response = await page.goto(url, {
+      waitUntil: 'load',
+      timeout: NAVIGATION_TIMEOUT_MS,
+    });
   };
   try {
     await attempt();
@@ -36,17 +41,35 @@ async function navigate(page, url) {
     await page.waitForLoadState('domcontentloaded').catch(() => {});
     await attempt();
   }
-  await page
-    .evaluate(() => document.fonts?.ready)
-    .catch(() => {});
+
+  const status = response?.status?.();
+  const finalUrl = response?.url?.() || url;
+  if (typeof status === 'number' && status >= 400) {
+    throw new Error(`Navigation returned HTTP ${status} for ${finalUrl}.`);
+  }
+
+  await page.evaluate(() => document.fonts?.ready).catch(() => {});
   await page.waitForTimeout(SETTLE_MS);
+
+  const hasErrorDocument = await page.evaluate(
+    (selector) => document.querySelector(selector) !== null,
+    NEXT_ERROR_DOCUMENT_SELECTOR,
+  );
+  if (hasErrorDocument) {
+    throw new Error(
+      `Navigation rendered the Next.js error document ${NEXT_ERROR_DOCUMENT_SELECTOR} for ${finalUrl}.`,
+    );
+  }
 }
 
 /** Applies one declared interactive state with ordinary visitor actions. */
 async function applyState(page, steps) {
   for (const step of steps) {
     if (step.action === 'click') {
-      await page.locator(step.selector).first().click({ timeout: STEP_TIMEOUT_MS });
+      await page
+        .locator(step.selector)
+        .first()
+        .click({ timeout: STEP_TIMEOUT_MS });
     } else if (step.action === 'waitFor') {
       await page.locator(step.selector).first().waitFor({
         state: 'visible',
@@ -97,7 +120,8 @@ async function scanJob(context, job, origin) {
     }
 
     let audit = new AxeBuilder({ page }).withTags(WCAG_22_AA_TAGS);
-    for (const selector of THIRD_PARTY_EXCLUSIONS) audit = audit.exclude(selector);
+    for (const selector of THIRD_PARTY_EXCLUSIONS)
+      audit = audit.exclude(selector);
     const results = await audit.analyze();
 
     return {
@@ -135,7 +159,10 @@ function scanIdentity(job) {
  * `onProgress` receives one line per finished scan so a local run and the
  * workflow log show the same progress.
  */
-export async function scanPageInventory(jobs, { origin, onProgress = () => {} } = {}) {
+export async function scanPageInventory(
+  jobs,
+  { origin, onProgress = () => {} } = {},
+) {
   const browser = await chromium.launch({ headless: true });
   const scans = [];
 
@@ -166,7 +193,8 @@ export async function scanPageInventory(jobs, { origin, onProgress = () => {} } 
       onProgress(`${scan.route} [${scan.state}, ${scan.viewport}] — ${detail}`);
     }
 
-    for (const context of contexts.values()) await context.close().catch(() => {});
+    for (const context of contexts.values())
+      await context.close().catch(() => {});
   } finally {
     await browser.close().catch(() => {});
   }
