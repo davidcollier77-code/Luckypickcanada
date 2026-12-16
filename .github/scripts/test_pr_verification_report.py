@@ -1266,9 +1266,21 @@ class GovernanceTests(unittest.TestCase):
         updater_files = file_records([
             ".specify/init-options.json",
             ".specify/integration.json",
-            ".specify/integrations/neon.manifest.json",
+            ".specify/integrations/generic.manifest.json",
+            ".specify/integrations/speckit.manifest.json",
+            ".specify/.gitignore",
+            ".specify/scripts/bash/setup-plan.sh",
+            ".specify/scripts/bash/resolve-template.sh",
+            ".specify/scripts/bash/check-prerequisites.sh",
+            ".specify/scripts/bash/create-new-feature.sh",
             ".specify/scripts/bash/common.sh",
+            ".specify/scripts/bash/setup-tasks.sh",
+            ".specify/scripts/bash/markdown_sections.py",
             ".specify/templates/spec-template.md",
+            ".specify/templates/plan-template.md",
+            ".specify/templates/checklist-template.md",
+            ".specify/templates/tasks-template.md",
+            ".specify/templates/constitution-template.md",
         ])
 
         result = category(
