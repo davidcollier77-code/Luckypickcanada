@@ -2364,3 +2364,314 @@ html[data-lucky-meter-scroll-locked='true'] body {
     filter: none;
   }
 }
+
+/* ── Resonance Card share dialog ────────────────────────────────────────────
+   Scoped to the on-demand preview so no global token or existing surface
+   changes. Desktop places the 4:5 preview beside the actions; phones stack
+   the full-width 44 px actions under a contained preview. */
+.resonance-share-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(34, 52, 78, 0.34), transparent 55%),
+    rgba(2, 6, 11, 0.86);
+  -webkit-backdrop-filter: blur(9px) saturate(105%);
+  backdrop-filter: blur(9px) saturate(105%);
+}
+
+.resonance-share-dialog {
+  position: relative;
+  width: min(1040px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(234, 190, 82, 0.4);
+  border-radius: 24px;
+  color: #f8f2e2;
+  background:
+    radial-gradient(circle at 78% 0%, rgba(126, 91, 41, 0.18), transparent 42%),
+    linear-gradient(158deg, rgba(17, 24, 36, 0.99), rgba(5, 9, 15, 0.99));
+  box-shadow:
+    0 34px 80px -28px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 238, 186, 0.12);
+}
+
+.resonance-share-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px 15px;
+  border-bottom: 1px solid rgba(234, 190, 82, 0.18);
+}
+
+.resonance-share-kicker {
+  margin: 0 0 4px;
+  color: #dfb86b;
+  font-family: var(--lpc-body, Manrope, sans-serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.resonance-share-title {
+  margin: 0;
+  color: #fbf4e3;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.resonance-share-close {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(234, 190, 82, 0.32);
+  border-radius: 999px;
+  color: #f3ddab;
+  background: rgba(255, 226, 160, 0.06);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+.resonance-share-close:hover,
+.resonance-share-close:focus-visible {
+  border-color: rgba(246, 214, 145, 0.72);
+  background: rgba(255, 226, 160, 0.14);
+}
+
+.resonance-share-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 286px;
+  gap: 24px;
+  align-items: start;
+  padding: 22px;
+}
+
+.resonance-share-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(234, 190, 82, 0.2);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 50% 24%, rgba(37, 57, 82, 0.36), transparent 62%),
+    rgba(3, 8, 14, 0.72);
+}
+
+.resonance-share-preview img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 190px);
+  aspect-ratio: 4 / 5;
+  object-fit: contain;
+  border-radius: 12px;
+  box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.75);
+}
+
+.resonance-share-loading {
+  display: flex;
+  width: min(100%, 440px);
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 0;
+  color: #dbc18c;
+  font-family: var(--lpc-body, Manrope, sans-serif);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+.resonance-share-loading__card {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  border: 1px solid rgba(234, 190, 82, 0.34);
+  border-radius: 14px;
+  background:
+    radial-gradient(
+      circle at 50% 35%,
+      rgba(221, 178, 95, 0.14),
+      transparent 48%
+    ),
+    linear-gradient(160deg, #0c1a2a, #04080e);
+  box-shadow: inset 0 0 0 8px rgba(4, 9, 15, 0.45);
+}
+
+.resonance-share-loading__star {
+  color: #efd18f;
+  font-size: 38px;
+  line-height: 1;
+  animation: resonanceCardPulse 1.5s ease-in-out infinite;
+}
+
+.resonance-share-loading__line {
+  width: 46%;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(242, 213, 150, 0.8),
+    transparent
+  );
+}
+.resonance-share-loading__line--short {
+  width: 28%;
+  opacity: 0.7;
+}
+
+@keyframes resonanceCardPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+.resonance-share-actions {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.resonance-share-help {
+  margin: 0;
+  color: rgba(214, 198, 170, 0.88);
+  font-family: var(--lpc-body, Manrope, sans-serif);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.resonance-share-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.resonance-share-action {
+  display: inline-flex;
+  min-height: 44px;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 10px 18px;
+  font-family: var(--lpc-body, Manrope, sans-serif);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    opacity 160ms ease;
+}
+.resonance-share-action:focus-visible {
+  outline: 2px solid #f0c86f;
+  outline-offset: 2px;
+}
+.resonance-share-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+.resonance-share-action--secondary {
+  border: 1px solid rgba(234, 190, 82, 0.36);
+  color: #f1dfb7;
+  background: rgba(255, 228, 166, 0.055);
+}
+.resonance-share-action--secondary:hover:not(:disabled),
+.resonance-share-action--secondary:focus-visible {
+  border-color: rgba(246, 214, 145, 0.72);
+  background: rgba(255, 228, 166, 0.12);
+}
+
+.resonance-share-status {
+  min-height: 20px;
+  margin: 0;
+  color: #e9cf99;
+  font-family: var(--lpc-body, Manrope, sans-serif);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+@media (max-width: 639px) {
+  .resonance-share-backdrop {
+    align-items: flex-start;
+    padding: 0;
+  }
+  .resonance-share-dialog {
+    width: 100%;
+    max-height: 100dvh;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+  .resonance-share-header {
+    padding: 12px 16px 10px;
+  }
+  .resonance-share-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 0 0 16px;
+  }
+  /* The phone preview spans the full viewport width so the baked card text
+     keeps its 390 CSS px readability thresholds (URL ~15.6 px, colour and
+     Spark >= 10.4 px, percentage >= 15.6 px, Lucky Number >= 31.2 px). */
+  .resonance-share-preview {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .resonance-share-preview img {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    margin: 0 auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .resonance-share-loading {
+    width: min(100%, 320px);
+    padding: 18px 16px;
+  }
+  .resonance-share-actions {
+    gap: 11px;
+    padding: 0 16px;
+  }
+  .resonance-share-action {
+    min-height: 44px;
+  }
+}

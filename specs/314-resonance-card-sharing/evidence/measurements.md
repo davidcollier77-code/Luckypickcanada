@@ -1,0 +1,195 @@
+# Resonance Card verification and measurements (Spec 314)
+
+Recorded 2026-12-17 from the production build served at `http://127.0.0.1:3000/lucky-meter`
+(Node v24.22.1, pnpm 10.30.3, headless Chromium with software WebGL/SwiftShader).
+
+## Evidence set
+
+The permanent evidence is six representative production-rendered cards, one 390 CSS px
+dialog preview and this record. Every card was downloaded from the real Save PNG action in
+the Playwright card spec, not drawn by a test fixture. No desktop preview screenshot is kept
+because the feature requires one phone preview capture.
+
+| File | Reading | Season | Palette | Dimensions | Bytes |
+| --- | --- | --- | --- | --- | ---: |
+| [card-summer-5.png](card-summer-5.png) | 5% / 5, Prairie Sunflower `#D4A31F`, Spark 1 | Summer edition, 15 July 2027, No. 196 | Summer | 1200 × 1500 | 2,166,541 |
+| [card-spring.png](card-spring.png) | 72% / 15, Blossom Blush `#D4809A`, Spark 30 | Spring edition, 15 April 2027, No. 105 | Spring | 1200 × 1500 | 2,164,818 |
+| [card-autumn.png](card-autumn.png) | 52% / 42, Maple Red `#A83232`, Spark 15 | Autumn edition, 15 October 2027, No. 288 | Autumn | 1200 × 1500 | 2,155,787 |
+| [card-winter.png](card-winter.png) | 24% / 12, retired Evergreen `#2C4A3B`, Spark 5 | Winter edition, 15 January 2026, No. 15 | Retired winter | 1200 × 1500 | 2,131,053 |
+| [card-high-100.png](card-high-100.png) | 100% / 50, Golden Citrine `#D6B85A`, Spark 1 | Summer edition, 15 July 2027, No. 196 | Summer | 1200 × 1500 | 2,160,643 |
+| [card-medium-31.png](card-medium-31.png) | 31% / 1, Lupine Violet `#6C58A4`, Spark 15 | Summer edition, 15 July 2027, No. 196 | Summer | 1200 × 1500 | 2,165,898 |
+| [preview-phone-390.png](preview-phone-390.png) | Summer 5% / 5 dialog at 390 × 844 | — | — | 390 × 844 | 237,091 |
+
+All six cards pass the PNG signature and IHDR checks (width 1200, height 1500, `image/png`).
+Frame, cosmic sky, red `LUCKY METER` banner, twelve-chamber wheel, central medallion with
+percentage and tier, fixed golden maple-leaf pointer at 7:30, curved spout, cut-crystal
+vessel on its turned gold foot, Little Spark, Left Lucky Colour / Right Lucky Number
+plaques, footer brand row, twelve-segment palette strip, `luckypickcanada.ca` and the
+entertainment-only notice were inspected visually on the final renders. The retired winter
+card keeps its retired twelve-colour palette and #2C4A3B vessel/swatch/plaque. The 100% / 50
+and 31% / 1 cards keep percentage and Lucky Number independent.
+
+## Instrument and chrome bounds
+
+Measured directly from the six PNGs with the same pixel predicates as
+`tests/visual/lucky-meter-resonance-card.spec.ts`:
+
+| Card | Banner top | Wheel lip diameter at y=410 | Vessel foot visible bottom | Wheel saturation ratio | Max palette-strip RGB distance |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| card-summer-5 | 153 | 420 | 770 | 0.620 | 12.2 |
+| card-spring | 153 | 420 | 770 | 0.703 | 9.4 |
+| card-autumn | 153 | 420 | 770 | 0.677 | 11.7 |
+| card-winter | 153 | 420 | 770 | 0.543 | 13.3 |
+| card-high-100 | 153 | 420 | 770 | 0.684 | 12.2 |
+| card-medium-31 | 153 | 420 | 770 | 0.617 | 12.2 |
+
+- Shared card camera target: wheel centre (600, 410), wheel outer-lip diameter 420 px,
+  banner projection ≈160 px and vessel foot projection ≈782 px (`getShareCardFraming` and
+  `projectCardPoint`; asserted by `__tests__/lucky-meter-share-card-layout.test.js`).
+- Rendered banner top is 153 px (within the 160 ± 8 px bound), lip diameter is 420 px
+  (within 420 ± 4 px) and the instrument is uncropped.
+- The visible gold foot base ends at y=770 px. The production vessel geometry sits slightly
+  in front of the Z = 0 projection plane, so this is 4 px above the nominal 774–790 px pixel
+  band derived from the 782 ± 8 px projection target. The Playwright guard for the actual
+  pixel bound is 755–795 px; the foot is fully visible with a clear gap above the Little
+  Spark divider and no clipping or collision. This pixel-level offset is recorded as a
+  measured limitation, not hidden.
+- Supporting pixel counts (Summer 5 / 5): medallion bright pixels 839, vessel bright pixels
+  17,972, plaque warm pixels 16,944, footer bright pixels 5,696, pointer warm pixels 4,140.
+  Every card asserted >150 medallion, >3,000 vessel, >3,000 plaque, >1,000 footer, >500
+  pointer and whole-instrument visibility.
+- Palette strip samples at y=1290 match every palette entry within 13.3 RGB distance
+  (assertion limit 40), including the retired winter palette.
+- Phone preview: at 390 CSS px the card is fully contained in the dialog, all three actions
+  are visible, touch targets are at least 44 px, and the preview has reading-summary alt text.
+
+## Real-font fit audit
+
+`tests/visual/lucky-meter-resonance-card-fit.spec.ts` loads `/lucky-meter` once per project
+with the production Cinzel / Playfair Display / Manrope stacks, records real browser text
+widths once and runs the production `auditCardTextFit` helpers without rendering the cross
+product.
+
+| Project | Result | Runtime |
+| --- | --- | ---: |
+| desktop (1440 × 900) | 1/1 passed | 10.7 s (final build); 10.2 s earlier |
+| mobile-390 (390 × 844) | 1/1 passed | 20.5 s |
+| mobile-412 (412 × 915) | 1/1 passed | 20.4 s |
+
+Covered content sets, all passing with `failures: []` and `passed: true`:
+
+- 30/30 Little Sparks: verbatim, at most 2 lines, size 32–38 px, width ≤ 940 px, height
+  ≤ Spark region 798–953 px.
+- 48/48 seasonal colour names: single line, size 32–42 px, width ≤ 304 px, no ellipsis.
+- 96/96 percentages 5–100: size 48–64 px, width ≤ 136 px, including the raised percent sign.
+- 3/3 tier labels: Low Resonance (5–30), Medium Resonance (31–65), High Resonance (66–100),
+  size 10–12 px, width ≤ 136 px, tracking floor respected.
+- 50/50 Lucky Numbers 1–50: size 64–96 px, width ≤ 210 px.
+- 4/4 season edition labels, deterministic date lines including `No. 366`, brand/footer
+  brand rows, URL `luckypickcanada.ca` (≥36 px backing store) and the full entertainment
+  notice.
+- 390 CSS px readability scaling (×390/1200): Spark ≥10 px, colour name ≥10 px, percentage
+  ≥15 px, Lucky Number ≥31 px, URL ≥15 px.
+
+## Model and layout coverage
+
+Focused Vitest (`lucky-meter-share-card-{model,layout,still,test}.test.js`,
+`resonance-card-share-dialog.test.jsx`, `lucky-meter-share.test.js`): 95/95 passed before the
+final CSS/test cleanup; the final full suite also passed (below).
+
+- Seasons and boundaries: 28 February, 29 February leap day, 1 March, 31 May, 1 June,
+  31 August, 1 September, 30 November, 1/31 December and year boundary resolve through
+  `getSeasonForDateKey`; deterministic date and ordinal edition labels.
+- Seasonal palettes: all 48 seasonal colours map to the expected chamber index and wheel
+  angle with the exact production palette; all four season palettes and palette strips are
+  asserted. Summer is not hard-coded.
+- Retired winter: `winter-evergreen` `#2C4A3B` resolves to the retired twelve-colour palette
+  and selected chamber; the newer `#145A32` is treated separately by
+  `getPaletteForStoredColour`.
+- Legacy colour: a stored colour outside the seasonal palette keeps its stored
+  name/hex/finish on the vessel, swatch and plaque, uses the reading date's active palette
+  with `selectedIndex = -1` and no highlighted/drained chamber, and never mutates a palette.
+- Independence: 5% / 50, 100% / 1 and other non-corresponding pairs render stored percentage
+  and stored Lucky Number with no derivation. Tier boundaries 5/30/31/65/66/100 and Lucky
+  Number 1/5/50 are covered.
+- Invalid date/result/palette input rejects with typed `ResonanceCardError`; no guessing.
+- Still scene contract: explicit 1200 × 1500 transparent surface, high-quality profile capped
+  at 1× pixel ratio, card camera framing, production environment/artwork reflection,
+  scene-native plaque/bar/transient effects hidden, complete banner/wheel/medallion/pointer/
+  spout/vessel kept, settled state applied immediately, single render, no live loop, no
+  resize/pointer/audio bindings, disposal of owned resources/host, and live path unchanged
+  when `still` is omitted.
+
+## Sharing branch matrix
+
+Verified in `__tests__/lucky-meter-share.test.js`,
+`__tests__/resonance-card-share-dialog.test.jsx` and the Playwright card spec on desktop,
+mobile-390 and mobile-412:
+
+| Branch | Observed result |
+| --- | --- |
+| `canShare({ files })` accepts PNG | Primary label `Share image`; one `navigator.share` call with `{ files: [File], title, text, url }`; file named `resonance-card-2027-07-15.png`, `image/png`, >10 KB; dialog closes only on `shared`. |
+| Native share cancelled (`AbortError`) | Dialog stays open with preview usable; empty status; no clipboard write; no failure message. |
+| File sharing unsupported (`canShare` missing/false/throws) | Primary label `Share as text`; text payload unchanged (`files` absent); Save PNG and Copy text remain. |
+| Native image share non-Abort failure | Existing text copied to clipboard; status `Image sharing unavailable — text copied instead.`; preview stays open. |
+| Native text failure / clipboard fallback failure | Truthful status (`Text copied.` / `Couldn't copy text.`); no false success. |
+| Save PNG | Browser downloads exact preview bytes named `resonance-card-YYYY-MM-DD.png`; 1200 × 1500 PNG signature/IHDR verified on all three projects. |
+| Copy text | Uses `buildShareText`; reports `Text copied.` or failure truthfully. |
+| Card generation fails (forced `toBlob` failure, WebGL/scene/timeout paths) | Dialog closes, existing text flow runs with existing `Copied ✓` / failure labels and 2400 ms timer; no generic or non-production card is shown. |
+| Close/Escape during preparation | AbortController cancels generation, late result ignored, offscreen host count 0, focus returns to opener, no object URL leak. |
+| Focus/scroll/accessibility | `role="dialog"`, `aria-modal="true"`, labelled title/description, focus trap and background inert, Escape/backdrop dismissal, status region, ≥44 px phone actions. |
+| Rapid repeat | Only the dialog starts generation; one active generation at a time; no second WebGL context or prewarm. |
+
+## Playwright projects and final runs
+
+Production build served on port 3000; commands run with `./scripts/playwright-cli.sh`.
+
+| Spec | desktop (1440 × 900) | mobile-390 (390 × 844) | mobile-412 (412 × 915) |
+| --- | --- | --- | --- |
+| `lucky-meter-resonance-card.spec.ts` | 5 passed (4.5 min, final build) | 4 passed, 1 skipped (2.2 min) | 4 passed, 1 skipped (2.2 min) |
+| `lucky-meter-resonance-card-fit.spec.ts` | 1 passed (10.7 s final build) | 1 passed (20.5 s) | 1 passed (20.4 s) |
+
+The seasonal multi-card test is desktop-only by design; the other card tests (preview/PNG,
+native share branches/cancellation/text share, forced generation failure fallback, close
+during preparation) run on all three projects. Screenshot evidence was regenerated from the
+final build; phone evidence comes from the `mobile-390` project.
+
+## Repository checks
+
+- Focused Vitest (6 card/share/dialog test files): 95/95 passed.
+- Full Vitest: 169 files / 2,129 tests passed (86.2 s).
+- `pnpm exec tsc --noEmit`: passed.
+- Prettier `--write` then `--check` on changed supported JS/JSX/TS/JSON files and
+  `tests/visual/shard-plan.json`: passed. `app/globals.css` is intentionally excluded from
+  whole-file Prettier formatting: the committed baseline is not Prettier-clean, and
+  reformatting existing rules breaks pre-existing CSS contract tests (`button-experience`,
+  `gold-cta-sheen`, `lucky-meter-sky-writing`). The appended `.resonance-share-*` block was
+  formatted by Prettier before being appended to the restored baseline.
+- Playwright impact map and shard plan updated: both new specs are selected for Lucky Meter /
+  DailyResonance / ResonanceCardShareDialog changes; `__tests__/playwright-smart-scheduling.test.js`
+  now expects 26 committed specs and verifies the two-shard balance.
+- Production build (`rm -rf .next/dev && pnpm build`): `.next` 458,706,334 B + `public`
+  38,557,795 B = **497,264,129 B (474.23 MiB)**, strictly below the 495 MiB limit.
+- `SPEC_KIT_BASE_REF=<base-HEAD> ./freebuff-verify.sh --pre-submit`: passed (exit 0):
+  whitespace check, Spec Kit task-artifact gate for Spec 314 and 445 Python QA-checker tests.
+  The advisory focused-test warning refers to a synthetic fixture inside the checker test
+  suite, not a repository test file.
+- Repository artifact measurement: `design-concepts/resonance-card/` 18 files / 43,982,819 B
+  (41.95 MiB, approved reference only, unchanged); `specs/314-resonance-card-sharing/` has
+  spec/plan/tasks/checklist, six cards, one phone preview and this file; `memory-bank/` has
+  four files / ~0.18 MiB. No superseded captures remain: the temporary desktop preview was
+  removed so the evidence set matches the task's six-cards-plus-phone-preview rule.
+
+## Limitations
+
+- Headless Chromium uses software WebGL (SwiftShader), not a physical GPU or phone. On this
+  host the still render plus PNG encode is typically about 8–13 s against the product's
+  15 s timeout; the final runs passed, but software-GL timing has little headroom.
+- No physical phone, camera roll, real OS share sheet or native Web Share API was available;
+  native image sharing, cancellation and text fallbacks were verified with injected browser
+  stubs and the existing unit/component/Playwright suites.
+- No subjective design review or print/color-managed display check was performed; the
+  approved cosmic backdrop, gold frame, typography, colour arrangement and instrument
+  materials were reviewed on the saved production renders only.
+- The visible vessel foot base ends 4 px above the nominal 774–790 px band from the Z = 0
+  projection target (770 px measured, 782 px projected); see Instrument and chrome bounds.

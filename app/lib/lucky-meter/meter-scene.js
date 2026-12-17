@@ -1656,12 +1656,19 @@ export async function createLuckyMeterScene({
   // decodes the artwork itself when this resolves; the TextureLoader path below
   // is the fallback.
   artwork = null,
+  // Opt-in still mode for the Resonance Card. When absent the live reveal is
+  // unchanged: its frame loop, pointer wake, resize observer and effects all
+  // stay exactly as they were. A still renders one explicit settled frame on a
+  // transparent fixed-size surface and never starts an animation loop.
+  still = null,
   onReady,
   onUnavailable,
   onContextLost,
   onContextRestored,
 } = {}) {
   if (!canvas || typeof window === 'undefined') return null;
+  const stillMode = still !== null && still !== undefined;
+  const stillFraming = stillMode ? still.framing || null : null;
   // A test environment without a WebGL constructor never reaches the runtime;
   // the CSS fallback is the correct result there and no context is requested.
   if (typeof WebGLRenderingContext === 'undefined') {
@@ -1703,6 +1710,10 @@ export async function createLuckyMeterScene({
   let readyFrame = 0;
   let readyHandoffFrame = 0;
   let resizeObserver = null;
+  let settleArtworkReady = () => {};
+  const artworkReady = new Promise((resolve) => {
+    settleArtworkReady = resolve;
+  });
 
   const surface = await createCreativeSurface({
     canvas,
@@ -1724,6 +1735,12 @@ export async function createLuckyMeterScene({
       reactiveAudio: soundReactive,
     },
     onFrame: ({ elapsed }) => {
+      if (stillMode) {
+        // A still is deterministic: the settled state is copied by setState and
+        // the authored glints sit at elapsed zero. No live readiness handshake.
+        update(0);
+        return;
+      }
       update(elapsed);
       noteProducedFrame();
     },
@@ -1798,13 +1815,25 @@ export async function createLuckyMeterScene({
     const width = canvas.clientWidth || 390;
     const height = canvas.clientHeight || width;
     canvasCssHeight = height;
+    if (stillMode) {
+      const framing = stillFraming || stageFraming(width, height);
+      const lookX = Number.isFinite(framing.lookX) ? framing.lookX : 0;
+      camera.aspect = Number.isFinite(framing.aspect)
+        ? framing.aspect
+        : width / height;
+      camera.fov = Number.isFinite(framing.fov) ? framing.fov : CAMERA_FOV;
+      camera.position.set(lookX, framing.lookY, framing.distance);
+      camera.lookAt(lookX, framing.lookY, 0);
+      camera.updateProjectionMatrix();
+      return;
+    }
     const framing = stageFraming(width, height);
     camera.position.set(0, framing.lookY, framing.distance);
     camera.lookAt(0, framing.lookY, 0);
     camera.updateProjectionMatrix();
   };
   applyFraming();
-  if (typeof ResizeObserver !== 'undefined') {
+  if (!stillMode && typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(applyFraming);
     resizeObserver.observe(canvas);
   }
@@ -1815,11 +1844,13 @@ export async function createLuckyMeterScene({
     scene.environmentIntensity = 1.0;
   }
   let artworkTexture = null;
+  let artworkRequested = false;
   if (!constrained && !reducedMotion) {
     // The artwork arrives after first paint; the procedural room lights the
     // instrument until it does, then the probe is rebuilt with it in place.
     // Reduced motion skips the request entirely: the procedural room is the
     // whole reflection source, so nothing moves in after the first frame.
+    artworkRequested = true;
     resolveArtworkTexture(THREE, artwork)
       .then((texture) => {
         if (disposed || !texture) {
@@ -1836,8 +1867,12 @@ export async function createLuckyMeterScene({
       })
       .catch(() => {
         // A missing reflection source only costs some highlight colour.
+      })
+      .finally(() => {
+        settleArtworkReady();
       });
   }
+  if (!artworkRequested) settleArtworkReady();
 
   // The rig and the face light share one resolved budget. Reserve one slot for
   // the face light on the tiers that use it; the constrained tier keeps the
@@ -3217,6 +3252,7 @@ export async function createLuckyMeterScene({
   };
 
   const bannerGroup = new THREE.Group();
+  bannerGroup.name = 'lucky-meter-banner';
   bannerGroup.position.set(
     METER_LAYOUT.banner.x,
     METER_LAYOUT.banner.y,
@@ -3436,6 +3472,7 @@ export async function createLuckyMeterScene({
   // The number's own destination: a gold-framed enamel display with an engraved
   // header and a recessed slot. It is deliberately separate from the bowl.
   const plaqueGroup = new THREE.Group();
+  plaqueGroup.name = 'lucky-meter-plaque';
   plaqueGroup.position.set(
     METER_LAYOUT.plaque.x,
     METER_LAYOUT.plaque.y,
@@ -3690,6 +3727,7 @@ export async function createLuckyMeterScene({
 
   // ── The gold colour bar beneath the bowl ───────────────────────────────
   const barGroup = new THREE.Group();
+  barGroup.name = 'lucky-meter-colour-bar';
   barGroup.position.set(
     METER_LAYOUT.colourBar.x,
     METER_LAYOUT.colourBar.y,
@@ -4245,6 +4283,7 @@ export async function createLuckyMeterScene({
     dust.points.material.needsUpdate = true;
   }
   if (dust.points) {
+    dust.points.name = 'lucky-meter-dust';
     dust.points.position.y = 0.2;
     root.add(dust.points);
   }
@@ -4992,13 +5031,21 @@ export async function createLuckyMeterScene({
     }
   };
 
-  if (typeof window !== 'undefined') {
+  if (stillMode) {
+    // The card composes its own plaques and colour bar in 2D. The scene's
+    // result panels and ambient dust are transient/live-only decoration.
+    plaqueGroup.visible = false;
+    barGroup.visible = false;
+    if (dust.points) dust.points.visible = false;
+  } else if (typeof window !== 'undefined') {
     window.addEventListener('pointermove', wake, { passive: true });
   }
 
   update(0);
-  surface.start();
-  mark('meter-started');
+  if (!stillMode) {
+    surface.start();
+    mark('meter-started');
+  }
 
   return {
     setState(next = {}) {
@@ -5091,7 +5138,7 @@ export async function createLuckyMeterScene({
 
       if (changed) {
         settleStart = null;
-        if (idleStopped) {
+        if (idleStopped && !stillMode) {
           idleStopped = false;
           surface.start();
         }
@@ -5120,8 +5167,25 @@ export async function createLuckyMeterScene({
         // land with every other scalar; the 0.16 lerp in `update` cannot close
         // the gap in a single pass and the bowl would render the old colour.
         state.colour.copy(state.targetColour);
-        surface.render();
+        if (!stillMode) surface.render();
       }
+    },
+    /**
+     * Renders one settled still frame. The caller reads the WebGL canvas in the
+     * same task before the browser composites it, then disposes the scene.
+     */
+    renderSettledFrame() {
+      if (!stillMode || failed || disposed) return false;
+      surface.render();
+      return true;
+    },
+    /** Resolves once the production reflection artwork has been applied (or skipped/failed). */
+    whenArtworkReady() {
+      return artworkReady;
+    },
+    /** True only for the opt-in card still instance. */
+    get isStill() {
+      return stillMode;
     },
     /**
      * Scales the four envelope bands live. It never restarts the scene: the

@@ -52,6 +52,7 @@ import {
   waitForSparkFont,
 } from '../app/lib/lucky-meter/font-readiness';
 import LuckyMeterStage from './LuckyMeterStage';
+import ResonanceCardShareDialog from './ResonanceCardShareDialog';
 import { playButtonClick } from '../app/lib/audio';
 import { beginActiveExperience } from '../app/lib/resource-readiness';
 import { useCreativeExperience } from '../app/lib/use-creative-experience';
@@ -266,6 +267,8 @@ export default function DailyResonance({
   // as the stage and leaves are ready, exactly as before.
   const arrivalVisible = isCompact || (arrivalReady && !entryCovering);
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
+  const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
+  const [shareOpener, setShareOpener] = useState<HTMLElement | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [reducedMotion, setReducedMotion] = useState(false);
   const [history, setHistory] = useState(emptyMeterHistory);
@@ -1971,9 +1974,8 @@ export default function DailyResonance({
     stopEventAudio,
   ]);
 
-  const handleShare = useCallback(async () => {
+  const performTextShare = useCallback(async () => {
     if (!result) return;
-    void playButtonClick().catch(() => {});
 
     const outcome = await shareDailyResult(result);
     if (!isMountedRef.current) return;
@@ -1993,6 +1995,27 @@ export default function DailyResonance({
       if (isMountedRef.current) setShareStatus('idle');
     }, 2400);
   }, [result]);
+
+  // Both Share controls open the Resonance Card preview. The existing text
+  // share flow stays intact as the fallback when card generation fails.
+  const handleShare = useCallback(
+    (event?: React.MouseEvent<HTMLButtonElement>) => {
+      if (!result) return;
+      void playButtonClick().catch(() => {});
+      setShareOpener(event?.currentTarget ?? null);
+      setSharePreviewOpen(true);
+    },
+    [result],
+  );
+
+  const handleCloseSharePreview = useCallback(() => {
+    setSharePreviewOpen(false);
+  }, []);
+
+  const handleTextShareFallback = useCallback(() => {
+    setSharePreviewOpen(false);
+    void performTextShare();
+  }, [performTextShare]);
 
   const shareLabel =
     shareStatus === 'copied'
@@ -2408,6 +2431,13 @@ export default function DailyResonance({
           </div>
         </div>
       </div>
+      <ResonanceCardShareDialog
+        open={sharePreviewOpen}
+        result={result}
+        openerElement={shareOpener}
+        onClose={handleCloseSharePreview}
+        onFallback={handleTextShareFallback}
+      />
     </div>
   );
 }

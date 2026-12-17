@@ -13,7 +13,9 @@
     "Local production run of lucky-meter-complete-entry.spec.ts (2026-12-13): four passing tests, one failure and three skips across the desktop and 390 px projects on one worker totalled 4.9 min; the spec is entered as 294,000 ms as an upper bound until a Visual QA run replaces it",
     "Local production run of lucky-meter-audio-mix.spec.ts (2026-12-15): the desktop-only audio-mix test took 3.0 s; the spec is entered as 10,000 ms as an upper bound until a Visual QA run replaces it",
     "Local next-dev run of lucky-meter-audio-mix.spec.ts (2026-12-16) after extending it to Meteor Shower, Lightning and Fireworks across the production cue map: three desktop-only tests took 3.3 s + 4.0 s + 2.9 s, so the spec is entered as 15,000 ms as an upper bound until a Visual QA run replaces it",
-    "Local next-dev run of lucky-meter-a17-render-quality.spec.ts (2026-12-16) after adding the constrained-phone identity test: three desktop-only tests took 50.5 s + 35.2 s + 32.1 s, so the spec is raised from the 30,000 ms estimate to 120,000 ms as an upper bound until a Visual QA run replaces it"
+    "Local next-dev run of lucky-meter-a17-render-quality.spec.ts (2026-12-16) after adding the constrained-phone identity test: three desktop-only tests took 50.5 s + 35.2 s + 32.1 s, so the spec is raised from the 30,000 ms estimate to 120,000 ms as an upper bound until a Visual QA run replaces it",
+    "Local production runs (2026-12-17) of lucky-meter-resonance-card.spec.ts: desktop 5 tests 4.5 min on the final build, mobile-390 4 passed/1 skipped 2.2 min and mobile-412 4 passed/1 skipped 2.2 min totalled about 8.9 min, so the spec is entered as 540,000 ms as an upper bound until a Visual QA run replaces it",
+    "Local production runs (2026-12-17) of lucky-meter-resonance-card-fit.spec.ts: desktop 10.2 s, mobile-390 20.5 s and mobile-412 20.4 s totalled 51.1 s, so the spec is entered as 55,000 ms as an upper bound until a Visual QA run replaces it"
   ],
   "note": "Weights are per-spec durations from a Visual QA run, summed across the projects that spec runs in. Refresh with .github/scripts/update-playwright-shard-plan.mjs from the run timings artifacts. The shard-2 sample for sitewide-gold-cta was excluded because the pre-fix substring filter also ran it there. The three lucky-meter entries are measured, not estimated: run 46726886715 reported 258.3+249.2+191.2 s for the cinematic file, 240.4+198.6+188.2 s for the stored-state file and 142.3+133.2+120.4 s for the composition file. The six specs in VIEWPORT_INDEPENDENT_SPECS now run on desktop only, so their entries were re-measured from run 46747551769's desktop-only durations (crystal-ball-daily-limit 57.2 s, crystal-ball-follow-up-outage 15.3 s, crystal-ball-greeting 21.0 s, crystal-ball-interactions 20.8 s, lucky-reveal-selection 65.0 s, security-headers 7.4 s). The cinematic entry is kept for reference only: lucky-meter-daily-resonance.spec.ts now runs in its own Visual QA (cinematic) job and both shards exclude it. The cinematic desktop duration includes one retry-pass, so that entry is an upper bound. The A17 render-quality entry is a 120 s desktop-only upper bound from the 2026-12-16 local run of its three contexts until a Visual QA run supplies its measured duration. The arrival-entry, evidence and audio-mix entries come from local runs and are upper bounds until a Visual QA run replaces them; with these, the committed two-shard ratio is about 1.000, well inside the scheduler test's 1.1 tolerance.",
   "weights_ms": {
@@ -33,6 +35,8 @@
     "lucky-meter-daily-resonance.spec.ts": 698700,
     "lucky-meter-evidence.spec.ts": 147500,
     "lucky-meter-daily-resonance-resume.spec.ts": 627200,
+    "lucky-meter-resonance-card-fit.spec.ts": 55000,
+    "lucky-meter-resonance-card.spec.ts": 540000,
     "lucky-meter-responsive-composition.spec.ts": 395900,
     "lucky-reveal-selection.spec.ts": 65000,
     "lucky-stories-pagination.spec.ts": 53599,
