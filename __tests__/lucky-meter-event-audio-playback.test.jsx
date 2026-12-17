@@ -639,6 +639,123 @@ describe('Lucky Meter event cue playback', () => {
     expect(tick.rate).toHaveBeenLastCalledWith(1.06, 1);
   });
 
+  it('cancels pending reading fade-stop timers when a replacement reading starts', async () => {
+    const view = render(<DailyResonance />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
+
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+
+    countdown.state = {
+      ...countdown.state,
+      dateKey: '2026-11-15',
+      formatted: '23:59:59',
+    };
+    act(() => {
+      view.rerender(<DailyResonance />);
+    });
+    expect(wheelTurn.fade).toHaveBeenCalledWith(0.44, 0, 120, 1);
+    expect(wheelTurn.stop).not.toHaveBeenCalled();
+
+    // Replace the stopped reading before its 180 ms fade-stop timer fires.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(wheelTurn.stop).not.toHaveBeenCalled();
+    expect(wheelTurn.play).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops active reading audio and suppresses overdue cues when the tab hides mid-reading', async () => {
+    const view = render(<DailyResonance />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
+    const wheelStop = soundFor('lucky-meter-wheel-stop.wav');
+    const tick = soundFor('lucky-meter-percentage-tick.wav');
+    const pour = soundFor('lucky-meter-colour-pour.wav');
+    const full = soundFor('lucky-meter-vessel-full.wav');
+    const arrival = soundFor('lucky-meter-number-arrival.wav');
+
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(wheelTurn.fade).toHaveBeenCalledWith(0.44, 0, 120, 1);
+    await act(async () => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(wheelTurn.stop).toHaveBeenCalledWith(1);
+
+    visibility.mockRestore();
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(18_000);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+    expect(wheelStop.play).not.toHaveBeenCalled();
+    expect(tick.play).not.toHaveBeenCalled();
+    expect(pour.play).not.toHaveBeenCalled();
+    expect(full.play).not.toHaveBeenCalled();
+    expect(arrival.play).not.toHaveBeenCalled();
+
+    // A later reading resets suppression and starts with fresh audio.
+    countdown.state = {
+      ...countdown.state,
+      dateKey: '2026-11-16',
+      formatted: '23:59:59',
+    };
+    act(() => {
+      view.rerender(<DailyResonance />);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(1900);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(2);
+  });
+
   it('fades reading audio and cancels all stale callbacks on unmount', async () => {
     const view = render(<DailyResonance />);
     fireEvent.click(

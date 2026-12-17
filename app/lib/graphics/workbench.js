@@ -17,7 +17,10 @@
  * development-only and returns 404 in production unless explicitly enabled.
  */
 
-import { LUCKY_METER_SOUND_KEYS } from '../lucky-meter/audio.js';
+import {
+  LUCKY_METER_SOUND_KEYS,
+  LUCKY_METER_SOUND_SOURCES,
+} from '../lucky-meter/audio.js';
 import { CHAMBER_COUNT } from '../lucky-meter/meter-layout.js';
 import { SEASONS_BY_KEY } from '../lucky-meter/sparks-and-seasonal-colours.js';
 import { selectGraphicsTechnologies } from './technologies.js';
@@ -218,8 +221,8 @@ export const WORKBENCH_SCENES = Object.freeze([
  * visitor route.
  */
 export const WORKBENCH_HTML5_CUES = Object.freeze({
-  colourPour: '/sounds/lucky-meter-colour-pour.wav',
-  dockChime: '/sounds/chime-sound.mp3',
+  colourPour: LUCKY_METER_SOUND_SOURCES.colourPour.src[0],
+  dockChime: LUCKY_METER_SOUND_SOURCES.dockChime.src[0],
 });
 
 /** @returns {string|null} The same-origin source for a catalogue cue. */

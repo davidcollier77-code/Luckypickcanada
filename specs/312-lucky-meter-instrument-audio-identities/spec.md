@@ -171,15 +171,17 @@ A reviewer can listen to the complete reading sequence rendered from the product
 
 **Implementation:** complete (2026-12-16). Six real Mixkit recordings rendered offline as mono 44.1 kHz 16-bit WAV derivatives are shipped in `public/sounds/` and documented in `public/sounds/lucky-meter-instrument-audio-sources.md`; the 20-key / 21-file sound set, derived percentage schedule, reading cue map, `DailyResonance` scheduling/lifecycle cleanup, workbench source and byte estimate are updated. Storyboard timings, visuals, leaves, arrival/dock/message cues, Meteor/Lightning/Fireworks audio, welcome voice and the old recordings used by other experiences are unchanged.
 
+**Reviewer repairs (post-PR review, 2026-12-16):** `stopReadingAudio` cancels prior `readingStopTimersRef` handles before each stop pass so rollover, replacement, hidden-tab cleanup and unmount cannot accumulate orphaned timers; tab-hiding now fades/stops active reading audio and suppresses reading layers for the rest of that run so throttled timers cannot replay overdue cues on return while the storyboard still completes, and the next reading resets suppression; `WORKBENCH_HTML5_CUES` derives `colourPour` and `dockChime` from `LUCKY_METER_SOUND_SOURCES` instead of duplicating paths. Three regression tests cover the timer cancellation, hidden-tab suppression and production-source lookup.
+
 **Local verification (2026-12-16, Linux headless VM, Node 26.15.0 / pnpm 10.30.3 / Playwright Chromium):**
 
-- Focused Vitest (9 files: changed audio/schedule/playback/entry suites plus new `__tests__/lucky-meter-instrument-audio.test.js`): 107 tests PASS.
-- Full Vitest: 164 files / 2,035 tests PASS (86.99 s).
+- Focused Vitest before review repairs (9 files: changed audio/schedule/playback/entry suites plus new `__tests__/lucky-meter-instrument-audio.test.js`): 107 tests PASS. Post-repair focused rerun (`graphics-creative-workbench.test.js`, `lucky-meter-event-audio-playback.test.jsx`): 45 tests PASS.
+- Full Vitest after review repairs: 164 files / 2,038 tests PASS (82.97 s).
 - `pnpm exec tsc --noEmit`: PASS.
 - Prettier `--write` then `--check` on all changed supported files: PASS.
 - Playwright `tests/visual/lucky-meter-audio-mix.spec.ts` (desktop, production build): 4/4 PASS (7.3 s): unchanged Meteor Shower, Lightning and Fireworks tests plus the new Reading test covering individual cues, wheel-only and percentage-only lifecycles, cancelled-reading fade model and the full 20.2 s production sequence.
 - Playwright `tests/visual/lucky-meter-arrival-entry.spec.ts` targeted desktop audio tests: `prepares the phone derivative, one artwork and the real audio from the press` PASS (audio readiness `ready` with the new opening files); `does not start the opening audio inside the direct visit load window` FAILED at the `waitForStart` 60 s gate timeout (`data-ready="false"`, before any audio assertion ran) in this software-WebGL VM. The changed request regex/count in that test was not reached; the shared regex/count path is exercised by the passing press-preparation test and the audio-mix/unit tests.
-- Production build (`pnpm build`): PASS. `.next` 402,672,480 B + `public` 37,726,574 B = 440,399,054 B (420.00 MiB including 343,875,443 B `.next/cache`; 92.05 MiB excluding cache), strictly below 495 MiB (519,045,120 B). `.next/dev` from local dev runs was removed before measuring.
+- Production build after review repairs (`pnpm build`): PASS. `.next` 452,876,166 B + `public` 37,726,574 B = 490,601,492 B (467.87 MiB including `.next/cache`), strictly below 495 MiB (519,045,120 B). `.next/dev` was removed before measuring.
 - Evidence previews: 8 WAVs (whole sequence plus seven individual/montage cues) and the measurement table in `specs/312-lucky-meter-instrument-audio-identities/evidence/measurements.md`.
 - `./freebuff-verify.sh --pre-submit` with `SPEC_KIT_BASE_REF=80267d0b561be62f8d34b9ee87602a82183fee44`: PASS (exit 0) — staged/unstaged whitespace check, Spec Kit task-artifact gate (spec, plan, tasks verified) and all Python QA-checker regression suites.
 

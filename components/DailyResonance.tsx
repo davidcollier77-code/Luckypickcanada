@@ -465,6 +465,7 @@ export default function DailyResonance({
   >({});
   const audioStopTimersRef = useRef<number[]>([]);
   const readingStopTimersRef = useRef<number[]>([]);
+  const readingAudioSuppressedRef = useRef(false);
   const sequenceGenerationRef = useRef(0);
   const revealProtectionRef = useRef<(() => void) | null>(null);
   const startRevealTimerRef = useRef<number | null>(null);
@@ -596,11 +597,15 @@ export default function DailyResonance({
 
   /**
    * Fades and stops the live instances of the reading's own layers. Called when
-   * a reading is cancelled, replaced, rolled over or unmounted; it is paired
-   * with the sequence token and the timer clears in `clearSequence` so a later
-   * reading can never overlap a stopped one or receive its stale callbacks.
+   * a reading is cancelled, replaced, hidden, rolled over or unmounted; it is
+   * paired with the sequence token and the timer clears in `clearSequence` so
+   * a later reading can never overlap a stopped one or receive stale callbacks.
+   * Previous fade-stop timers are cancelled first so repeated cleanup never
+   * accumulates orphaned timer handles.
    */
   const stopReadingAudio = useCallback((fadeMs = 120) => {
+    readingStopTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    readingStopTimersRef.current = [];
     const active = readingSoundInstancesRef.current;
     readingSoundInstancesRef.current = {};
     const sounds = getLuckyMeterAudio();
@@ -840,7 +845,13 @@ export default function DailyResonance({
       };
     }
 
-    getCueLayers(cue).forEach(scheduleLayer);
+    const suppressReadingAudio = readingAudioSuppressedRef.current;
+    getCueLayers(cue).forEach((layer) => {
+      if (suppressReadingAudio && REVEAL_CUE_SOUNDS.includes(layer.sound)) {
+        return;
+      }
+      scheduleLayer(layer);
+    });
   }, []);
 
   /**
@@ -1178,6 +1189,8 @@ export default function DailyResonance({
         setAnnouncement('Preparing today’s resonance.');
       }
 
+      // A new reading owns fresh audio even if the previous one was hidden.
+      readingAudioSuppressedRef.current = false;
       // Each run owns a sequence token. `clearSequence` increments it, so any
       // callback from a cancelled, replaced or rolled-over reading fails this
       // check even if its timer was already queued when the reading changed.
@@ -1673,16 +1686,21 @@ export default function DailyResonance({
   ]);
 
   // A hidden tab pauses the visual timeline; any sustained event audio stops
-  // with it instead of continuing unobserved behind the frozen scene.
+  // with it instead of continuing unobserved behind the frozen scene. A
+  // reading's own layers also fade out and stay suppressed for that run so
+  // throttled timers cannot replay overdue cues together when the tab returns.
   useEffect(() => {
-    if (!stageActive || typeof document === 'undefined') return undefined;
+    if (typeof document === 'undefined') return undefined;
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') stopEventAudio(120);
+      if (document.visibilityState !== 'hidden') return;
+      readingAudioSuppressedRef.current = true;
+      stopReadingAudio(120);
+      if (stageActive) stopEventAudio(120);
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () =>
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [stageActive, stopEventAudio]);
+  }, [stageActive, stopEventAudio, stopReadingAudio]);
 
   // Unload only the Howl instances this experience prepared.
   useEffect(() => {
