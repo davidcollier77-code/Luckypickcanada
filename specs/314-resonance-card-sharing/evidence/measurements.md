@@ -7,27 +7,72 @@ Recorded 2026-12-17 from the production build served at `http://127.0.0.1:3000/l
 
 The permanent evidence is six representative production-rendered cards, one 390 CSS px
 dialog preview and this record. Every card was downloaded from the real Save PNG action in
-the Playwright card spec, not drawn by a test fixture. No desktop preview screenshot is kept
-because the feature requires one phone preview capture.
+`tests/visual/lucky-meter-resonance-card.spec.ts`.
+
+- Four cards (`card-real-*.png`) come from the **real Start → finish → Share → Save PNG**
+  journey in fresh browser contexts with empty Local Storage. The production flow creates
+  the reading with `createDailyResult`, saves it, displays it, passes that `result` into
+  `ResonanceCardShareDialog`, and renders the card from `buildResonanceCardModel(result)`.
+  To make the evidence repeatable, the automated test supplies the four random draws per
+  visitor; there is no production test hook and no fixture result is seeded.
+- A separate real-random production run in four fresh browser contexts observed the same
+  four readings (Winter 73% / 16, Spring 71% / 45, Summer 15% / 26, Autumn 19% / 12) with
+  `beforeStorage: null` and distinct downloaded PNGs. The deterministic real-flow test
+  reproduces those readings so the committed evidence stays stable.
+- `card-winter.png` and `card-high-100.png` are seeded historical/boundary fixtures
+  (retired Winter 24% / 12 and High 100% / 50), not production defaults.
+- The 5% / Lucky Number 5 fixture remains only as an internal boundary test in the automated
+  suite. It is not a production default, not the primary preview, and no 5% card is stored
+  as product evidence.
+- `preview-phone-390.png` is captured from the real Start-to-Share Spring visitor in the
+  `mobile-390` project.
 
 | File | Reading | Season | Palette | Dimensions | Bytes |
 | --- | --- | --- | --- | --- | ---: |
-| [card-summer-5.png](card-summer-5.png) | 5% / 5, Prairie Sunflower `#D4A31F`, Spark 1 | Summer edition, 15 July 2027, No. 196 | Summer | 1200 × 1500 | 2,166,541 |
-| [card-spring.png](card-spring.png) | 72% / 15, Blossom Blush `#D4809A`, Spark 30 | Spring edition, 15 April 2027, No. 105 | Spring | 1200 × 1500 | 2,164,818 |
-| [card-autumn.png](card-autumn.png) | 52% / 42, Maple Red `#A83232`, Spark 15 | Autumn edition, 15 October 2027, No. 288 | Autumn | 1200 × 1500 | 2,155,787 |
-| [card-winter.png](card-winter.png) | 24% / 12, retired Evergreen `#2C4A3B`, Spark 5 | Winter edition, 15 January 2026, No. 15 | Retired winter | 1200 × 1500 | 2,131,053 |
-| [card-high-100.png](card-high-100.png) | 100% / 50, Golden Citrine `#D6B85A`, Spark 1 | Summer edition, 15 July 2027, No. 196 | Summer | 1200 × 1500 | 2,160,643 |
-| [card-medium-31.png](card-medium-31.png) | 31% / 1, Lupine Violet `#6C58A4`, Spark 15 | Summer edition, 15 July 2027, No. 196 | Summer | 1200 × 1500 | 2,165,898 |
-| [preview-phone-390.png](preview-phone-390.png) | Summer 5% / 5 dialog at 390 × 844 | — | — | 390 × 844 | 237,091 |
+| [card-real-winter.png](card-real-winter.png) | 73% / 16, Evergreen `#145A32`, Spark 8 | Winter edition, 15 January 2027, No. 15 | Winter | 1200 × 1500 | 2,138,945 |
+| [card-real-spring.png](card-real-spring.png) | 71% / 45, Blossom Blush `#D4809A`, Spark 23 | Spring edition, 15 April 2027, No. 105 | Spring | 1200 × 1500 | 2,166,089 |
+| [card-real-summer.png](card-real-summer.png) | 15% / 26, Wildflower Gold `#E0B23C`, Spark 9 | Summer edition, 15 July 2027, No. 196 | Summer | 1200 × 1500 | 2,173,771 |
+| [card-real-autumn.png](card-real-autumn.png) | 19% / 12, Maple Red `#A83232`, Spark 24 | Autumn edition, 15 October 2027, No. 288 | Autumn | 1200 × 1500 | 2,146,845 |
+| [card-winter.png](card-winter.png) | 24% / 12, retired Evergreen `#2C4A3B`, Spark 5 (fixture) | Winter edition, 15 January 2026, No. 15 | Retired winter | 1200 × 1500 | 2,131,053 |
+| [card-high-100.png](card-high-100.png) | 100% / 50, Golden Citrine `#D6B85A`, Spark 1 (boundary fixture) | Summer edition, 15 July 2027, No. 196 | Summer | 1200 × 1500 | 2,160,643 |
+| [preview-phone-390.png](preview-phone-390.png) | Spring 71% / 45 dialog from the real Start-to-Share visitor, 390 × 844 | — | — | 390 × 844 | 236,115 |
 
 All six cards pass the PNG signature and IHDR checks (width 1200, height 1500, `image/png`).
 Frame, cosmic sky, red `LUCKY METER` banner, twelve-chamber wheel, central medallion with
 percentage and tier, fixed golden maple-leaf pointer at 7:30, curved spout, cut-crystal
 vessel on its turned gold foot, Little Spark, Left Lucky Colour / Right Lucky Number
 plaques, footer brand row, twelve-segment palette strip, `luckypickcanada.ca` and the
-entertainment-only notice were inspected visually on the final renders. The retired winter
-card keeps its retired twelve-colour palette and #2C4A3B vessel/swatch/plaque. The 100% / 50
-and 31% / 1 cards keep percentage and Lucky Number independent.
+entertainment-only notice were inspected visually on the production renders. The retired
+winter card keeps its retired twelve-colour palette and #2C4A3B vessel/swatch/plaque. The
+100% / 50 card keeps percentage and Lucky Number independent.
+
+## Real Start-to-Share visitor evidence
+
+`tests/visual/lucky-meter-resonance-card.spec.ts` includes
+`generates each card from that fresh visitor’s completed reading`. Each visitor receives a
+new browser context with empty Local Storage, a fixed midday local date and no seeded result.
+The test clicks Start, waits for the revealed reading and Share, compares the stored
+`result` with the visible percentage/tier, opens Share, checks the preview image decodes at
+1200 × 1500 with alt text built from that exact result, saves the PNG and verifies its
+instrument bounds, palette strip and hash.
+
+| Visitor (fresh context) | Before Start | Stored result | Preview text and PNG |
+| --- | --- | --- | --- |
+| Winter, 2027-01-15 | `localStorage` null | 73%, High Resonance, Lucky Number 16, Evergreen `#145A32`, Spark 8 | Exact match; SHA-256 `b61373d166e2bc61…` |
+| Spring, 2027-04-15 | `localStorage` null | 71%, High Resonance, Lucky Number 45, Blossom Blush `#D4809A`, Spark 23 | Exact match; SHA-256 `d9f67492a68fb3fa…` |
+| Summer, 2027-07-15 | `localStorage` null | 15%, Low Resonance, Lucky Number 26, Wildflower Gold `#E0B23C`, Spark 9 | Exact match; SHA-256 `b0b787007062e7d3…` |
+| Autumn, 2027-10-15 | `localStorage` null | 19%, Low Resonance, Lucky Number 12, Maple Red `#A83232`, Spark 24 | Exact match; SHA-256 `f4bfb093e977fb6c…` |
+
+The desktop journey ran all four fresh visitors (1 passed, 1.4 min on the production build):
+the four stored readings had distinct percentages, Lucky Numbers, colours, Little Sparks,
+seasons and PNG hashes. `mobile-390` ran the Spring visitor and captured
+`preview-phone-390.png`; `mobile-412` ran the Summer visitor. Both mobile projects passed
+in 31.7 s combined. No reading-generation logic, percentage, palette, number or Spark data
+was changed for this correction.
+
+The dialog's preview `alt` text is exactly:
+`${seasonName} Resonance Card: ${percentage}% ${tierLabel}, ${colour.name} (${hex}), Lucky Number ${luckyNumber}. ${spark.message}`.
+The preview image is the actual generated PNG blob; Save PNG downloads those same bytes.
 
 ## Instrument and chrome bounds
 
@@ -36,12 +81,12 @@ Measured directly from the six PNGs with the same pixel predicates as
 
 | Card | Banner top | Wheel lip diameter at y=410 | Vessel foot visible bottom | Wheel saturation ratio | Max palette-strip RGB distance |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| card-summer-5 | 153 | 420 | 770 | 0.620 | 12.2 |
-| card-spring | 153 | 420 | 770 | 0.703 | 9.4 |
-| card-autumn | 153 | 420 | 770 | 0.677 | 11.7 |
+| card-real-winter | 153 | 420 | 770 | 0.648 | 13.8 |
+| card-real-spring | 153 | 420 | 770 | 0.703 | 9.4 |
+| card-real-summer | 153 | 420 | 770 | 0.632 | 12.2 |
+| card-real-autumn | 153 | 420 | 770 | 0.677 | 11.7 |
 | card-winter | 153 | 420 | 770 | 0.543 | 13.3 |
 | card-high-100 | 153 | 420 | 770 | 0.684 | 12.2 |
-| card-medium-31 | 153 | 420 | 770 | 0.617 | 12.2 |
 
 - Shared card camera target: wheel centre (600, 410), wheel outer-lip diameter 420 px,
   banner projection ≈160 px and vessel foot projection ≈782 px (`getShareCardFraming` and
@@ -54,14 +99,15 @@ Measured directly from the six PNGs with the same pixel predicates as
   pixel bound is 755–795 px; the foot is fully visible with a clear gap above the Little
   Spark divider and no clipping or collision. This pixel-level offset is recorded as a
   measured limitation, not hidden.
-- Supporting pixel counts (Summer 5 / 5): medallion bright pixels 839, vessel bright pixels
-  17,972, plaque warm pixels 16,944, footer bright pixels 5,696, pointer warm pixels 4,140.
-  Every card asserted >150 medallion, >3,000 vessel, >3,000 plaque, >1,000 footer, >500
-  pointer and whole-instrument visibility.
-- Palette strip samples at y=1290 match every palette entry within 13.3 RGB distance
+- Supporting pixel counts (real Spring 71% / 45): medallion bright pixels 1,174, vessel
+  bright pixels 18,067, plaque warm pixels 17,710, footer bright pixels 5,696, pointer warm
+  pixels 2,883. Every card asserted >150 medallion, >3,000 vessel, >3,000 plaque, >1,000
+  footer, >500 pointer and whole-instrument visibility.
+- Palette strip samples at y=1290 match every palette entry within 13.8 RGB distance
   (assertion limit 40), including the retired winter palette.
 - Phone preview: at 390 CSS px the card is fully contained in the dialog, all three actions
-  are visible, touch targets are at least 44 px, and the preview has reading-summary alt text.
+  are visible, touch targets are at least 44 px, and the preview has reading-summary alt text
+  matching the real Spring reading.
 
 ## Real-font fit audit
 
@@ -142,21 +188,29 @@ mobile-390 and mobile-412:
 
 ## Playwright projects and final runs
 
-Production build served on port 3000; commands run with `./scripts/playwright-cli.sh`.
+Production build served on port 3000; commands run with `pnpm exec playwright test` and
+`./scripts/playwright-cli.sh`.
 
 | Spec | desktop (1440 × 900) | mobile-390 (390 × 844) | mobile-412 (412 × 915) |
 | --- | --- | --- | --- |
-| `lucky-meter-resonance-card.spec.ts` | 5 passed (4.5 min, final build) | 4 passed, 1 skipped (2.2 min) | 4 passed, 1 skipped (2.2 min) |
+| `lucky-meter-resonance-card.spec.ts` — real Start-to-Share journey | 1 passed (1.4 min, fresh visitors ×4) | 1 passed (Spring visitor, preview captured) | 1 passed (Summer visitor) |
+| `lucky-meter-resonance-card.spec.ts` — full spec | 6 passed (6.0 min) | 5 passed, 1 skipped | 5 passed, 1 skipped |
 | `lucky-meter-resonance-card-fit.spec.ts` | 1 passed (10.7 s final build) | 1 passed (20.5 s) | 1 passed (20.4 s) |
 
-The seasonal multi-card test is desktop-only by design; the other card tests (preview/PNG,
-native share branches/cancellation/text share, forced generation failure fallback, close
-during preparation) run on all three projects. Screenshot evidence was regenerated from the
-final build; phone evidence comes from the `mobile-390` project.
+The full card-spec run on the production build (single worker) passed 16 tests with 2 expected
+skips in 10.8 min. The seasonal multi-card fixture test is desktop-only by design; the other card tests
+(preview/PNG, real Start-to-Share journey, native share branches/cancellation/text share,
+forced generation failure fallback, close during preparation) run on all three projects.
+Screenshot evidence was regenerated from the final build; phone evidence comes from the
+`mobile-390` project.
 
 ## Repository checks
 
-- Focused Vitest (6 card/share/dialog test files): 95/95 passed.
+- Focused real-flow Playwright after the owner correction: desktop 1 passed (1.4 min),
+  mobile-390 + mobile-412 2 passed (31.7 s); full card spec after the owner correction:
+  16 passed, 2 skipped in 10.8 min (desktop 6 passed in 6.0 min; mobile projects 5 passed /
+  1 skipped each).
+- Focused Vitest (6 card/share/dialog test files): 95/95 passed (unchanged runtime).
 - Full Vitest: 169 files / 2,129 tests passed (86.2 s).
 - `pnpm exec tsc --noEmit`: passed.
 - Prettier `--write` then `--check` on changed supported JS/JSX/TS/JSON files and
@@ -176,9 +230,8 @@ final build; phone evidence comes from the `mobile-390` project.
   suite, not a repository test file.
 - Repository artifact measurement: `design-concepts/resonance-card/` 18 files / 43,982,819 B
   (41.95 MiB, approved reference only, unchanged); `specs/314-resonance-card-sharing/` has
-  spec/plan/tasks/checklist, six cards, one phone preview and this file; `memory-bank/` has
-  four files / ~0.18 MiB. No superseded captures remain: the temporary desktop preview was
-  removed so the evidence set matches the task's six-cards-plus-phone-preview rule.
+  spec/plan/tasks/checklist, six cards (four real Start-to-Share visitors plus two fixtures),
+  one real-visitor phone preview and this file; `memory-bank/` has four files / ~0.18 MiB.
 
 ## Limitations
 

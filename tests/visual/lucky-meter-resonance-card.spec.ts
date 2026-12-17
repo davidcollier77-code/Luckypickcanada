@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import sharp from 'sharp';
 import {
@@ -40,6 +41,23 @@ type CardSeed = {
   evidenceFile?: string;
 };
 
+type RealVisitor = {
+  name: string;
+  dateKey: string;
+  season: 'winter' | 'spring' | 'summer' | 'autumn';
+  randomValues: [number, number, number, number];
+  expected: {
+    percentage: number;
+    tierLabel: string;
+    luckyNumber: number;
+    colourName: string;
+    colourHex: string;
+    sparkId: string;
+    sparkMessage: string;
+  };
+  evidenceFile: string;
+};
+
 const SUMMER_PALETTE = getPaletteForSeasonKey('summer');
 const SPRING_PALETTE = getPaletteForSeasonKey('spring');
 const AUTUMN_PALETTE = getPaletteForSeasonKey('autumn');
@@ -47,8 +65,10 @@ const RETIRED_EVERGREEN = RETIRED_WINTER_COLOURS.find(
   (colour) => colour.id === 'winter-evergreen',
 )!;
 
-const SUMMER_FIVE: CardSeed = {
-  name: 'summer-5',
+// Boundary fixture only: 5% / 5 is a valid reading, never a production
+// default, the primary preview, or saved evidence for the card experience.
+const BOUNDARY_FIVE: CardSeed = {
+  name: 'boundary-5',
   dateKey: '2027-07-15',
   season: 'summer',
   tierId: 'low',
@@ -57,7 +77,6 @@ const SUMMER_FIVE: CardSeed = {
   colour: SUMMER_PALETTE[3],
   spark: LITTLE_SPARKS[0],
   palette: SUMMER_PALETTE,
-  evidenceFile: 'card-summer-5.png',
 };
 
 const SEASONAL_SEEDS: CardSeed[] = [
@@ -71,7 +90,6 @@ const SEASONAL_SEEDS: CardSeed[] = [
     colour: SPRING_PALETTE[1],
     spark: LITTLE_SPARKS[29],
     palette: SPRING_PALETTE,
-    evidenceFile: 'card-spring.png',
   },
   {
     name: 'autumn',
@@ -83,7 +101,6 @@ const SEASONAL_SEEDS: CardSeed[] = [
     colour: AUTUMN_PALETTE[0],
     spark: LITTLE_SPARKS[14],
     palette: AUTUMN_PALETTE,
-    evidenceFile: 'card-autumn.png',
   },
   {
     name: 'winter-retired',
@@ -119,9 +136,87 @@ const SEASONAL_SEEDS: CardSeed[] = [
     colour: SUMMER_PALETTE[4],
     spark: LITTLE_SPARKS[14],
     palette: SUMMER_PALETTE,
-    evidenceFile: 'card-medium-31.png',
   },
 ];
+
+// Real Start-to-Share visitors. The four random draws are injected only for
+// deterministic repeatability; the production flow still creates, persists,
+// displays and shares the reading without any test hook in application code.
+// These values match the readings observed from a real-random production run.
+const REAL_VISITORS: RealVisitor[] = [
+  {
+    name: 'winter',
+    dateKey: '2027-01-15',
+    season: 'winter',
+    randomValues: [0.7135416666666666, 0.31, 0.04, 0.25],
+    expected: {
+      percentage: 73,
+      tierLabel: 'High Resonance',
+      luckyNumber: 16,
+      colourName: 'Evergreen',
+      colourHex: '#145A32',
+      sparkId: 'spark-08',
+      sparkMessage:
+        'You can be proud of a quiet, unglamorous kind of progress.',
+    },
+    evidenceFile: 'card-real-winter.png',
+  },
+  {
+    name: 'spring',
+    dateKey: '2027-04-15',
+    season: 'spring',
+    randomValues: [0.6927083333333334, 0.89, 0.125, 0.75],
+    expected: {
+      percentage: 71,
+      tierLabel: 'High Resonance',
+      luckyNumber: 45,
+      colourName: 'Blossom Blush',
+      colourHex: '#D4809A',
+      sparkId: 'spark-23',
+      sparkMessage:
+        'Say the appreciative thing out loud while the moment is here.',
+    },
+    evidenceFile: 'card-real-spring.png',
+  },
+  {
+    name: 'summer',
+    dateKey: '2027-07-15',
+    season: 'summer',
+    randomValues: [0.109375, 0.51, 0.20833333333333334, 0.2833333333333333],
+    expected: {
+      percentage: 15,
+      tierLabel: 'Low Resonance',
+      luckyNumber: 26,
+      colourName: 'Wildflower Gold',
+      colourHex: '#E0B23C',
+      sparkId: 'spark-09',
+      sparkMessage:
+        'One honest conversation can clear more space than a week of worrying.',
+    },
+    evidenceFile: 'card-real-summer.png',
+  },
+  {
+    name: 'autumn',
+    dateKey: '2027-10-15',
+    season: 'autumn',
+    randomValues: [0.15104166666666667, 0.23, 0.04, 0.7833333333333333],
+    expected: {
+      percentage: 19,
+      tierLabel: 'Low Resonance',
+      luckyNumber: 12,
+      colourName: 'Maple Red',
+      colourHex: '#A83232',
+      sparkId: 'spark-24',
+      sparkMessage: 'You are more than the list of things you did not finish.',
+    },
+    evidenceFile: 'card-real-autumn.png',
+  },
+];
+
+const MOBILE_REAL_VISITOR: Record<string, string> = {
+  'mobile-390': 'spring',
+  'mobile-412': 'summer',
+};
 
 function seedState(seedSpec: CardSeed) {
   const state = buildState({
@@ -437,6 +532,154 @@ async function measureCard(
   };
 }
 
+async function expectRealVisitorCard(
+  browser: import('@playwright/test').Browser,
+  visitor: RealVisitor,
+  projectName: string,
+  testInfo: import('@playwright/test').TestInfo,
+) {
+  const isPhone = projectName.startsWith('mobile');
+  const viewport =
+    projectName === 'desktop'
+      ? { width: 1440, height: 900 }
+      : projectName === 'mobile-390'
+        ? { width: 390, height: 844 }
+        : { width: 412, height: 915 };
+  const context = await browser.newContext({
+    baseURL: testInfo.project.use.baseURL,
+    viewport,
+    deviceScaleFactor: 1,
+    locale: 'en-CA',
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+    isMobile: isPhone,
+    hasTouch: isPhone,
+  });
+  const page = await context.newPage();
+  try {
+    await fixDate(page, visitor.dateKey);
+    await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
+    expect(
+      await page.evaluate(
+        (key) => window.localStorage.getItem(key),
+        STORAGE_KEY,
+      ),
+    ).toBeNull();
+
+    const start = page.getByTestId('lucky-meter-start');
+    await expect(start).toBeVisible({ timeout: 60_000 });
+    await expect(start).toHaveAttribute('data-ready', 'true', {
+      timeout: 60_000,
+    });
+
+    await page.evaluate((sequence) => {
+      const w = window as unknown as {
+        __cardRealRandom?: () => number;
+      };
+      let index = 0;
+      w.__cardRealRandom = Math.random;
+      Math.random = () => sequence[index++] ?? 0.5;
+    }, visitor.randomValues);
+    try {
+      await start
+        .getByRole('button', { name: /Start My Lucky Meter/i })
+        .click();
+    } finally {
+      await page.evaluate(() => {
+        const w = window as unknown as {
+          __cardRealRandom?: () => number;
+        };
+        if (w.__cardRealRandom) Math.random = w.__cardRealRandom;
+      });
+    }
+
+    const share = page.getByTestId('lucky-meter-share');
+    await expect(share).toBeVisible({ timeout: 60_000 });
+
+    const stored = await page.evaluate((key) => {
+      const raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    }, STORAGE_KEY);
+    expect(stored).not.toBeNull();
+    expect(stored.dateKey).toBe(visitor.dateKey);
+    const result = stored.result;
+    expect(result.dateKey).toBe(visitor.dateKey);
+    expect(result.season).toBe(visitor.season);
+    expect(result.percentage).toBe(visitor.expected.percentage);
+    expect(result.tier.label).toBe(visitor.expected.tierLabel);
+    expect(result.luckyNumber).toBe(visitor.expected.luckyNumber);
+    expect(result.colour.name).toBe(visitor.expected.colourName);
+    expect(result.colour.hex).toBe(visitor.expected.colourHex);
+    expect(result.spark.id).toBe(visitor.expected.sparkId);
+    expect(result.spark.message).toBe(visitor.expected.sparkMessage);
+
+    await expect
+      .poll(async () =>
+        page.getByTestId('lucky-meter-value').getAttribute('data-value'),
+      )
+      .toBe(String(result.percentage));
+    await expect(page.getByTestId('lucky-meter-plaque')).toContainText(
+      result.tier.label,
+    );
+
+    await share.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    const image = page.getByTestId('resonance-share-image');
+    await expect(image).toBeVisible({ timeout: 60_000 });
+    await expect
+      .poll(async () =>
+        image.evaluate((node: HTMLImageElement) => node.naturalWidth),
+      )
+      .toBe(1200);
+    await expect
+      .poll(async () =>
+        image.evaluate((node: HTMLImageElement) => node.naturalHeight),
+      )
+      .toBe(1500);
+    const expectedAlt = `${visitor.season[0].toUpperCase()}${visitor.season.slice(1)} Resonance Card: ${result.percentage}% ${result.tier.label}, ${result.colour.name} (${result.colour.hex}), Lucky Number ${result.luckyNumber}. ${result.spark.message}`;
+    expect(await image.getAttribute('alt')).toBe(expectedAlt);
+    expect(
+      await image.evaluate((node: HTMLImageElement) =>
+        String(node.getAttribute('src') || '').slice(0, 5),
+      ),
+    ).toBe('blob:');
+
+    if (projectName === 'mobile-390') {
+      await page.screenshot({ path: `${EVIDENCE}/preview-phone-390.png` });
+    }
+
+    const buffer = await savePng(
+      page,
+      visitor.dateKey,
+      projectName === 'desktop'
+        ? `${EVIDENCE}/${visitor.evidenceFile}`
+        : undefined,
+    );
+    const measurements = await measureCard(
+      buffer,
+      getPaletteForSeasonKey(visitor.season),
+    );
+    expectCompleteInstrument(measurements);
+    const hash = createHash('sha256').update(buffer).digest('hex');
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    return {
+      season: visitor.season,
+      percentage: result.percentage,
+      luckyNumber: result.luckyNumber,
+      colourName: result.colour.name,
+      sparkId: result.spark.id,
+      alt: expectedAlt,
+      hash,
+    };
+  } finally {
+    await context.close();
+  }
+}
+
 function expectCompleteInstrument(measurements: CardMeasurements) {
   expect(measurements.width).toBe(1200);
   expect(measurements.height).toBe(1500);
@@ -458,24 +701,54 @@ function expectCompleteInstrument(measurements: CardMeasurements) {
 }
 
 test.describe('Resonance Card', () => {
-  test('previews the complete Summer 5% / Lucky Number 5 card, saves the exact PNG and closes cleanly', async ({
+  test('generates each card from that fresh visitor’s completed reading', async ({
+    browser,
+  }, testInfo) => {
+    test.setTimeout(360_000);
+    const projectName = testInfo.project.name;
+    const mobileVisitor = MOBILE_REAL_VISITOR[projectName];
+    const visitors =
+      projectName === 'desktop'
+        ? REAL_VISITORS
+        : REAL_VISITORS.filter((visitor) => visitor.name === mobileVisitor);
+    expect(visitors.length).toBeGreaterThan(0);
+
+    const observed = [];
+    for (const visitor of visitors) {
+      observed.push(
+        await expectRealVisitorCard(browser, visitor, projectName, testInfo),
+      );
+    }
+
+    expect(new Set(observed.map((entry) => entry.hash)).size).toBe(
+      observed.length,
+    );
+    if (observed.length > 1) {
+      expect(new Set(observed.map((entry) => entry.percentage)).size).toBe(4);
+      expect(new Set(observed.map((entry) => entry.luckyNumber)).size).toBe(4);
+      expect(new Set(observed.map((entry) => entry.colourName)).size).toBe(4);
+      expect(new Set(observed.map((entry) => entry.sparkId)).size).toBe(4);
+      expect(new Set(observed.map((entry) => entry.season)).size).toBe(4);
+      for (const entry of observed) {
+        expect(entry.alt).toContain(`${entry.percentage}%`);
+        expect(entry.alt).toContain(`Lucky Number ${entry.luckyNumber}`);
+        expect(entry.alt).toContain(entry.colourName);
+      }
+    }
+  });
+
+  test('renders the 5% / 5 boundary fixture, saves the exact PNG and closes cleanly', async ({
     page,
   }, testInfo) => {
     test.setTimeout(180_000);
-    const { share, image } = await openShare(page, SUMMER_FIVE);
-    expectPreviewAlt(await image.getAttribute('alt'), SUMMER_FIVE);
+    const { share, image } = await openShare(page, BOUNDARY_FIVE);
+    expectPreviewAlt(await image.getAttribute('alt'), BOUNDARY_FIVE);
     await expect(page.getByTestId('resonance-share-preview')).toHaveAttribute(
       'aria-busy',
       'false',
     );
 
-    const isDesktop = testInfo.project.name === 'desktop';
-    const isPhone390 = testInfo.project.name === 'mobile-390';
     const isPhone = testInfo.project.name.startsWith('mobile');
-
-    if (isPhone390) {
-      await page.screenshot({ path: `${EVIDENCE}/preview-phone-390.png` });
-    }
 
     if (isPhone) {
       const viewport = page.viewportSize()!;
@@ -514,12 +787,8 @@ test.describe('Resonance Card', () => {
       expect(32 * scale).toBeGreaterThanOrEqual(10);
     }
 
-    const buffer = await savePng(
-      page,
-      SUMMER_FIVE.dateKey,
-      isDesktop ? `${EVIDENCE}/${SUMMER_FIVE.evidenceFile}` : undefined,
-    );
-    const measurements = await measureCard(buffer, SUMMER_FIVE.palette);
+    const buffer = await savePng(page, BOUNDARY_FIVE.dateKey);
+    const measurements = await measureCard(buffer, BOUNDARY_FIVE.palette);
     expectCompleteInstrument(measurements);
 
     await page.keyboard.press('Escape');
@@ -571,7 +840,9 @@ test.describe('Resonance Card', () => {
         const buffer = await savePng(
           page,
           seedSpec.dateKey,
-          `${EVIDENCE}/${seedSpec.evidenceFile}`,
+          seedSpec.evidenceFile
+            ? `${EVIDENCE}/${seedSpec.evidenceFile}`
+            : undefined,
         );
         const measurements = await measureCard(buffer, seedSpec.palette);
         expectCompleteInstrument(measurements);
@@ -588,8 +859,8 @@ test.describe('Resonance Card', () => {
     page,
   }, testInfo) => {
     test.setTimeout(240_000);
-    await fixDate(page, SUMMER_FIVE.dateKey);
-    await seed(page, seedState(SUMMER_FIVE));
+    await fixDate(page, BOUNDARY_FIVE.dateKey);
+    await seed(page, seedState(BOUNDARY_FIVE));
     await page.evaluate(() => {
       const w = window as any;
       w.__shareMode = 'resolve';
@@ -639,7 +910,7 @@ test.describe('Resonance Card', () => {
     });
 
     const { image } = await openShareOnSeededPage(page);
-    expectPreviewAlt(await image.getAttribute('alt'), SUMMER_FIVE);
+    expectPreviewAlt(await image.getAttribute('alt'), BOUNDARY_FIVE);
     await expect(page.getByTestId('resonance-share-primary')).toHaveText(
       /Share image/,
     );
@@ -666,7 +937,9 @@ test.describe('Resonance Card', () => {
     );
     expect(imageShare.title).toBe('My Daily Resonance');
     expect(imageShare.url).toBe(SHARE_URL);
-    expect(imageShare.text).toBe(buildShareText(seedState(SUMMER_FIVE).result));
+    expect(imageShare.text).toBe(
+      buildShareText(seedState(BOUNDARY_FIVE).result),
+    );
     expect(imageShare.files).toHaveLength(1);
     expect(imageShare.files[0].name).toBe('resonance-card-2027-07-15.png');
     expect(imageShare.files[0].type).toBe('image/png');
@@ -691,7 +964,9 @@ test.describe('Resonance Card', () => {
       (window as any).__shareCalls.at(-1),
     );
     expect(textShare.files).toEqual([]);
-    expect(textShare.text).toBe(buildShareText(seedState(SUMMER_FIVE).result));
+    expect(textShare.text).toBe(
+      buildShareText(seedState(BOUNDARY_FIVE).result),
+    );
     expect(textShare.url).toBe(SHARE_URL);
 
     // A non-Abort image-share failure copies the text and keeps the preview.
@@ -705,7 +980,7 @@ test.describe('Resonance Card', () => {
       'Image sharing unavailable — text copied instead.',
     );
     expect(await page.evaluate(() => (window as any).__copied)).toBe(
-      buildShareText(seedState(SUMMER_FIVE).result),
+      buildShareText(seedState(BOUNDARY_FIVE).result),
     );
     await expect(page.getByTestId('resonance-share-image')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -717,8 +992,8 @@ test.describe('Resonance Card', () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    await fixDate(page, SUMMER_FIVE.dateKey);
-    await seed(page, seedState(SUMMER_FIVE));
+    await fixDate(page, BOUNDARY_FIVE.dateKey);
+    await seed(page, seedState(BOUNDARY_FIVE));
     await page.evaluate(() => {
       const w = window as any;
       w.__copied = null;
@@ -770,8 +1045,8 @@ test.describe('Resonance Card', () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    await fixDate(page, SUMMER_FIVE.dateKey);
-    await seed(page, seedState(SUMMER_FIVE));
+    await fixDate(page, BOUNDARY_FIVE.dateKey);
+    await seed(page, seedState(BOUNDARY_FIVE));
     await page.evaluate(() => {
       const originalLoad = document.fonts.load.bind(document.fonts);
       Object.defineProperty(document.fonts, 'load', {

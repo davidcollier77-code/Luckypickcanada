@@ -4,9 +4,9 @@
   "generated_from": [
     "Visual QA runs 49931814683 (2026-12-16), 49937475519 and 49955377168 (2026-12-17): per-spec durations summed across the desktop, mobile-390 and mobile-412 projects from each run's timing summary",
     "Visual QA run 50111925779 of PR #2195 (2026-12-17): shard 2 per-spec sample; the shard 1 timed out before writing results.json, so specs that only ran in shard 1 have no sample from this run",
-    "Each weight is the median of the available samples across those four runs, rounded to whole milliseconds. The cinematic lucky-meter-daily-resonance entry (698,700 ms) is kept from the previous plan for reference only because the cinematic job excludes it from both shards. lucky-meter-resonance-card-fit (55,000 ms) keeps the local production upper bound because it did not complete in the timed-out shard 1 run. lucky-meter-resonance-card (550,700 ms) is the measured shard 2 sample from run 50111925779 (desktop 284.7 s, mobile-390 138.0 s, mobile-412 128.0 s)."
+    "Each weight is the median of the available samples across those four runs, rounded to whole milliseconds. The cinematic lucky-meter-daily-resonance entry (698,700 ms) is kept from the previous plan for reference only because the cinematic job excludes it from both shards. lucky-meter-resonance-card-fit (55,000 ms) keeps the local production upper bound because it did not complete in the timed-out shard 1 run. lucky-meter-resonance-card (680,000 ms) is the measured shard 2 sample from run 50111925779 (550,700 ms) plus the owner-correction real Start-to-Share journey measured locally on the production build on 2026-12-17 (desktop +84 s for four fresh visitors, mobile-390 + mobile-412 about +45 s combined), rounded conservatively to 680,000 ms."
   ],
-  "note": "Weights are per-spec durations from recent Visual QA runs, summed across the projects each spec runs in and combined by median. The previous shard-1 weights underestimated slow Lucky Meter specs such as lucky-meter-arrival-entry, lucky-meter-complete-entry and lucky-meter-responsive-composition, so shard 1 exceeded the 25-minute job budget. This refresh balances the two shard estimates at about 1.79 million ms each (about 14.9 minutes of wall time at two workers), well inside the scheduler test's 1.1 tolerance. The cinematic entry is kept for reference only; the scheduler excludes lucky-meter-daily-resonance.spec.ts from both shards. Refresh with .github/scripts/update-playwright-shard-plan.mjs when new run timing artifacts are available.",
+  "note": "Weights are per-spec durations from recent Visual QA runs, summed across the projects each spec runs in and combined by median. The previous shard-1 weights underestimated slow Lucky Meter specs such as lucky-meter-arrival-entry, lucky-meter-complete-entry and lucky-meter-responsive-composition, so shard 1 exceeded the 25-minute job budget. This refresh balances the two shard estimates at about 2.20 million ms each (about 18.3 minutes of wall time at two workers), well inside the scheduler test's 1.1 tolerance. The cinematic entry is kept for reference only; the scheduler excludes lucky-meter-daily-resonance.spec.ts from both shards. Refresh with .github/scripts/update-playwright-shard-plan.mjs when new run timing artifacts are available.",
   "weights_ms": {
     "button-experience.spec.ts": 94700,
     "crystal-ball-daily-limit.spec.ts": 27850,
@@ -25,7 +25,7 @@
     "lucky-meter-daily-resonance-resume.spec.ts": 572300,
     "lucky-meter-evidence.spec.ts": 150900,
     "lucky-meter-resonance-card-fit.spec.ts": 55000,
-    "lucky-meter-resonance-card.spec.ts": 550700,
+    "lucky-meter-resonance-card.spec.ts": 680000,
     "lucky-meter-responsive-composition.spec.ts": 280350,
     "lucky-reveal-selection.spec.ts": 26600,
     "lucky-stories-pagination.spec.ts": 18200,

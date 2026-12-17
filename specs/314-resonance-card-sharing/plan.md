@@ -10,7 +10,7 @@
 
 Extend the existing Lucky Meter Share button into an on-demand preview dialog that generates a 1200 × 1500 PNG Resonance Card. The instrument is rendered once by the production Three.js scene in a new optional still mode on a transparent 1200 × 1500 surface, so the twelve-chamber wheel, central medallion, fixed maple-leaf pointer, curved spout and actual cut-crystal vessel come from production geometry and materials. The existing Canvas 2D raster layer composes the approved card chrome around that still layer: cosmic sky, gold frame, masthead, production red `LUCKY METER` banner, medallion percentage/tier, Little Spark, established result plaques, footer, `luckypickcanada.ca` and the entertainment notice.
 
-The card model derives the reading's season from its `dateKey` through `sparks-and-seasonal-colours.js`, reuses the date's twelve exact colours and `getPaletteForStoredColour` for retired winter readings, and keeps the stored colour name, HEX, finish, Spark, percentage and Lucky Number authoritative. Canvas 2D measures every text block against fixed safe regions; a compact browser-font audit covers all 30 Sparks, 48 colours and both numeric ranges without a rendered cross product. Native image sharing is used when `navigator.canShare({ files: [file] })` accepts the PNG; Save PNG and Copy text are always available; the existing text share flow is the fallback on unsupported or failed generation, with cancellation semantics unchanged.
+The card model derives the reading's season from its `dateKey` through `sparks-and-seasonal-colours.js`, reuses the date's twelve exact colours and `getPaletteForStoredColour` for retired winter readings, and keeps the stored colour name, HEX, finish, Spark, percentage and Lucky Number authoritative. Every card is built from the visitor's actual saved completed reading; no sample or fixture is a production default or primary preview. Canvas 2D measures every text block against fixed safe regions; a compact browser-font audit covers all 30 Sparks, 48 colours and both numeric ranges without a rendered cross product. Native image sharing is used when `navigator.canShare({ files: [file] })` accepts the PNG; Save PNG and Copy text are always available; the existing text share flow is the fallback on unsupported or failed generation, with cancellation semantics unchanged. A real Start-to-Share Playwright journey in fresh browser contexts verifies that percentages, colours, numbers, Sparks and season palettes match each visitor's own reading and that distinct visitors receive distinct cards with no carryover.
 
 No new dependency, renderer, scene, asset pipeline, preloader or static seasonal wheel image is introduced. `design-concepts/` and the live reveal stay untouched.
 
@@ -47,13 +47,13 @@ specs/314-resonance-card-sharing/
 ├── checklists/
 │   └── requirements.md
 └── evidence/                         # created during implementation
-    ├── card-summer-5.png             # reference sample: 5% / Lucky Number 5
-    ├── card-spring.png
-    ├── card-autumn.png
-    ├── card-winter.png
-    ├── card-high-100.png
-    ├── card-medium-31.png
-    ├── preview-phone-390.png
+    ├── card-real-winter.png          # real Start-to-Share visitor: 73% / 16, Evergreen
+    ├── card-real-spring.png          # real Start-to-Share visitor: 71% / 45, Blossom Blush
+    ├── card-real-summer.png          # real Start-to-Share visitor: 15% / 26, Wildflower Gold
+    ├── card-real-autumn.png          # real Start-to-Share visitor: 19% / 12, Maple Red
+    ├── card-winter.png               # retired-winter fixture: 24% / 12, retired Evergreen
+    ├── card-high-100.png             # boundary fixture: 100% / 50, Golden Citrine
+    ├── preview-phone-390.png         # phone dialog from the real Start-to-Share Spring visitor
     └── measurements.md
 ```
 
@@ -131,7 +131,7 @@ Text fit is deterministic and shared between renderer and tests:
 6. Keep `percentage`, production tier label, `luckyNumber`, `spark` and `colour` untouched as independent values. Resolve URL host from `new URL(SHARE_URL).host` (`luckypickcanada.ca`), labels from `config.js`, and `ENTERTAINMENT_DISCLAIMER` from config.
 7. Return a frozen model with reading fields, season, palette array, palette label, colour (including `texture`), selected index, wheel angle, tier label, Spark, URL/notice and ambient colours (`season.accent` plus stored colour hex at low alpha).
 
-The sample card (5% / Lucky Number 5, Summer, Prairie Sunflower) is built from a test fixture only. No production default reads `5` or `Summer`.
+The production reading flow always derives the card from the visitor's saved completed reading: `DailyResonance` passes `result` to `ResonanceCardShareDialog`, which calls `createResonanceCard(result)` and `buildResonanceCardModel(result)`; the dialog does not re-randomise or substitute a fixture. The 5% / Lucky Number 5 / Summer concept is design direction only; it is used inside automated tests as a boundary fixture (5% is a valid real reading, never the default, fixed card, primary preview or saved evidence). No production default reads `5` or `Summer`.
 
 ### 3. Production still mode (`meter-scene.js`)
 
@@ -201,13 +201,14 @@ The browser fit audit uses a single page load on the meter route where productio
 - **All Lucky Numbers 1–50**: fit at 96 px in the right plaque (single/double digit).
 - **Masthead/footer/URL/notice**: season edition labels for all four seasons, longest deterministic date, `No. 366` (leap year), URL and disclaimer fit their regions.
 
-This covers the content sets in one compact audit without rendering 30 × 48 × 96 variants. Playwright rendering is limited to seeded representative readings: Summer 5% / 5, Spring, Autumn, Winter, High 100% / 50, Medium 31% / 1, and one long-Spark/longest-colour fixture if not already covered by those six. Phone preview answers the 390 CSS px readability requirement (URL ≈ 15.6 px, colour floor ≈ 10.4 px, percentage floor ≈ 15.6 px, number ≈ 31 px, Spark floor ≈ 10.4 px).
+This covers the content sets in one compact audit without rendering 30 × 48 × 96 variants. Playwright rendering is limited to a real Start-to-Share journey for fresh visitors across all four seasons (desktop; one visitor each on mobile projects) plus seeded deterministic seasonal/boundary fixtures: Spring, Autumn, Winter retired, High 100% / 50, Medium 31% / 1, and the 5% / 5 boundary fixture only as an internal test case. The primary phone preview and evidence cards come from the real Start-to-Share journey, never from a 5% fixture. Phone preview answers the 390 CSS px readability requirement (URL ≈ 15.6 px, colour floor ≈ 10.4 px, percentage floor ≈ 15.6 px, number ≈ 31 px, Spark floor ≈ 10.4 px).
 
 ### 7. Visual QA, evidence and measurements
 
 - Update `tests/visual/impact-map.json` only to route Lucky Meter changes to the new card spec alongside existing lucky-meter specs; update `tests/visual/shard-plan.json` only if the measured spec runtime makes the existing weight inaccurate. Preserve all existing visual baselines and selectors.
-- New Playwright spec runs on desktop, mobile-390 and mobile-412 against a production build (`CI=1` pattern used by existing visual specs). It seeds a result through existing visual helpers/clock controls (no test hooks in production code), opens Share, waits for preview, and checks:
-  - preview image decodes at 1200 × 1500; screenshot/export evidence;
+- New Playwright spec runs on desktop, mobile-390 and mobile-412 against a production build (`CI=1` pattern used by existing visual specs). It drives the real Start → finish → Share → Save PNG journey in fresh browser contexts with empty Local Storage (deterministic draw values only for repeatable evidence; no production test hooks), and also seeds boundary/historical fixtures through existing visual helpers/clock controls. It checks:
+  - stored reading, preview text and downloaded PNG match exactly for each fresh visitor, with four seasons producing four distinct cards on desktop and no carryover;
+  - preview image decodes at 1200 × 1500; screenshot/export evidence from the real Spring visitor;
   - selected seasonal card samples and boundary readings render correctly;
   - Save PNG emits `resonance-card-YYYY-MM-DD.png` with PNG signature and 1200 × 1500 IHDR dimensions;
   - stubbed native image share receives file/title/text/url and cancellation leaves clipboard untouched;
@@ -215,7 +216,7 @@ This covers the content sets in one compact audit without rendering 30 × 48 × 
   - forced WebGL/`toBlob` failure triggers text fallback;
   - close/Escape restores focus and leaves no open dialog/offscreen host;
   - layout bounds, medallion, plaques, footer URL/notice and phone readability are visible and unclipped.
-- Evidence under `specs/314-resonance-card-sharing/evidence/`: at most the six representative cards listed in Project Structure, `preview-phone-390.png`, and `measurements.md` recording card dimensions/bytes, measured instrument bounds, font-fit results, sharing branch coverage, Playwright projects, production build size, and explicit limitations (no physical phone/native OS share sheet, no subjective review).
+- Evidence under `specs/314-resonance-card-sharing/evidence/`: at most the six representative cards listed in Project Structure (four real Start-to-Share visitor cards plus retired-winter and 100% boundary fixtures), `preview-phone-390.png` from the real Spring visitor, and `measurements.md` recording stored-result/preview/PNG agreement, distinct cards, card dimensions/bytes, measured instrument bounds, font-fit results, sharing branch coverage, Playwright projects, production build size, and explicit limitations (no physical phone/native OS share sheet, no subjective review).
 
 ## Verification and QA Plan
 
