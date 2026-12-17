@@ -271,7 +271,7 @@ test('the story form shows the broader luck definition and requires one of the t
     .poll(
       async () => {
         if (await dialog.getByText(/Spam check is not configured/i).count()) return 'unconfigured';
-        if (await dialog.locator('input[name="cf-turnstile-response"]').count()) return 'protected';
+        if ((await dialog.locator('input[name="cf-turnstile-response"]').count()) > 0) return 'protected';
         if (await dialog.locator('#lucky-story-submit').isDisabled()) return 'disabled';
         return 'pending';
       },

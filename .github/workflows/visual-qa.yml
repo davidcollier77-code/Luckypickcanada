@@ -181,6 +181,15 @@ jobs:
                 node .github/scripts/select-visual-specs.mjs --files "$files" --mode subset \
              && grep -q '^mode=' "$selection" \
              && grep -q '^cinematic_required=' "$selection"; then
+            # The trusted audit forces visual_cinematic_required=unknown when
+            # this pull request changes a selection input. Keep the two in step
+            # by requiring the cinematic job here as well.
+            if grep -Fxq -e 'tests/visual/impact-map.json' \
+                 -e '.github/scripts/select-visual-specs.mjs' \
+                 -e '.github/scripts/plan-playwright-shards.mjs' "$files"; then
+              echo "::notice::Selection inputs changed; requiring the cinematic suite to match the trusted audit."
+              sed -i 's/^cinematic_required=.*/cinematic_required=true/' "$selection"
+            fi
             cat "$selection" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Visual spec selection failed; running every spec and requiring the cinematic suite (fail closed)."
