@@ -9,9 +9,11 @@
  */
 
 import {
+  CAMERA_FOV,
   CHAMBER_DEGREES,
   METER_LAYOUT,
   POINTER_ANGLE_DEGREES,
+  WELL_RADIUS,
   normalizeDegrees,
 } from './meter-layout';
 
@@ -20,15 +22,14 @@ export const SHARE_CARD_HEIGHT = 1500;
 export const SHARE_CARD_ASPECT = SHARE_CARD_WIDTH / SHARE_CARD_HEIGHT;
 
 /** Matches the live scene's CAMERA_FOV. */
-export const SHARE_CARD_FOV = 32;
+export const SHARE_CARD_FOV = CAMERA_FOV;
 export const SHARE_CARD_WHEEL_CENTER = Object.freeze({ x: 600, y: 410 });
 export const SHARE_CARD_WHEEL_LIP_DIAMETER = 420;
 
 /**
- * The inner reading well's world radius in `meter-scene.js`. Kept here so the
+ * The inner reading well's world radius comes from the production layout so the
  * medallion overlay projects from the same geometry the scene built.
  */
-const CARD_WELL_RADIUS = 0.475;
 
 export const CARD_REGIONS = Object.freeze({
   frameOuter: Object.freeze({
@@ -51,7 +52,7 @@ export const CARD_REGIONS = Object.freeze({
     x: SHARE_CARD_WHEEL_CENTER.x,
     y: SHARE_CARD_WHEEL_CENTER.y,
     radius:
-      0.475 *
+      WELL_RADIUS *
       (SHARE_CARD_WHEEL_LIP_DIAMETER / (2 * METER_LAYOUT.wheel.lipRadius)),
   }),
   spark: Object.freeze({ x: 130, y: 798, width: 940, height: 155 }),
@@ -203,7 +204,7 @@ export function getShareCardFraming() {
     wheelCenterY: SHARE_CARD_WHEEL_CENTER.y,
     wheelLipDiameter: SHARE_CARD_WHEEL_LIP_DIAMETER,
     wheelLipRadiusPx: SHARE_CARD_WHEEL_LIP_DIAMETER / 2,
-    wellRadiusPx: CARD_WELL_RADIUS * pixelsPerUnit,
+    wellRadiusPx: WELL_RADIUS * pixelsPerUnit,
   });
 }
 

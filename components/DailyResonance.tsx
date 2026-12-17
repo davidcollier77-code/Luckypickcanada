@@ -1692,6 +1692,8 @@ export default function DailyResonance({
       setDockReady(false);
       setLeavesCleared(true);
       setShareStatus('idle');
+      setSharePreviewOpen(false);
+      setShareOpener(null);
       setAnnouncement('');
       auroraRef.current?.setPhase('idle');
     }
@@ -1975,10 +1977,10 @@ export default function DailyResonance({
   ]);
 
   const performTextShare = useCallback(async () => {
-    if (!result) return;
+    if (!result) return null;
 
     const outcome = await shareDailyResult(result);
-    if (!isMountedRef.current) return;
+    if (!isMountedRef.current) return outcome;
 
     if (outcome.status === 'copied') {
       setShareStatus('copied');
@@ -1986,7 +1988,7 @@ export default function DailyResonance({
       setShareStatus('failed');
     } else {
       setShareStatus('idle');
-      return;
+      return outcome;
     }
 
     if (shareTimerRef.current !== null)
@@ -1994,6 +1996,7 @@ export default function DailyResonance({
     shareTimerRef.current = window.setTimeout(() => {
       if (isMountedRef.current) setShareStatus('idle');
     }, 2400);
+    return outcome;
   }, [result]);
 
   // Both Share controls open the Resonance Card preview. The existing text
@@ -2012,9 +2015,12 @@ export default function DailyResonance({
     setSharePreviewOpen(false);
   }, []);
 
-  const handleTextShareFallback = useCallback(() => {
+  const handleTextShareFallback = useCallback(async () => {
+    const outcome = await performTextShare();
+    if (!outcome) return true;
+    if (outcome.status === 'failed') return false;
     setSharePreviewOpen(false);
-    void performTextShare();
+    return true;
   }, [performTextShare]);
 
   const shareLabel =

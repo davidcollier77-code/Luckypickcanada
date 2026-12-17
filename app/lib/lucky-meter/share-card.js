@@ -1639,9 +1639,10 @@ function layoutCardText(measure, model) {
 /* ── Production still instrument ───────────────────────────────────────── */
 
 function cardStillQuality(baseQuality) {
+  // The shared resolver owns the visual tier for the measured 1200 × 1500
+  // surface; still mode only fixes the output density.
   return {
     ...(baseQuality || {}),
-    tier: 'high',
     maxPixelRatio: 1,
     particleScale: 1,
     surfaceBudgetPixels: null,

@@ -174,10 +174,10 @@ describe('Resonance Card renderer and orchestration', () => {
     failedImages = new Set();
     qualityFactory.get.mockReset();
     qualityFactory.get.mockReturnValue({
-      tier: 'balanced',
+      tier: 'high',
       maxPixelRatio: 2,
-      particleScale: 0.5,
-      surfaceBudgetPixels: 1000,
+      particleScale: 1,
+      surfaceBudgetPixels: 2400000,
     });
     sceneFactory.create.mockReset();
     sceneFactory.create.mockImplementation(async (options) => {
@@ -345,6 +345,9 @@ describe('Resonance Card renderer and orchestration', () => {
     expect(fonts.load).toHaveBeenCalledWith("600 13px 'Manrope'");
     expect(fonts.check).toHaveBeenCalledTimes(8);
 
+    expect(qualityFactory.get).toHaveBeenCalledWith({
+      renderSurface: { width: 1200, height: 1500 },
+    });
     expect(sceneFactory.create).toHaveBeenCalledTimes(1);
     const options = sceneOptions[0];
     expect(options.canvas).toBe(stillCanvas);

@@ -135,7 +135,7 @@ mobile-390 and mobile-412:
 | Native text failure / clipboard fallback failure | Truthful status (`Text copied.` / `Couldn't copy text.`); no false success. |
 | Save PNG | Browser downloads exact preview bytes named `resonance-card-YYYY-MM-DD.png`; 1200 × 1500 PNG signature/IHDR verified on all three projects. |
 | Copy text | Uses `buildShareText`; reports `Text copied.` or failure truthfully. |
-| Card generation fails (forced `toBlob` failure, WebGL/scene/timeout paths) | Dialog closes, existing text flow runs with existing `Copied ✓` / failure labels and 2400 ms timer; no generic or non-production card is shown. |
+| Card generation fails (forced `toBlob` failure, WebGL/scene/timeout paths) | Existing text flow runs with existing `Copied ✓` / failure labels and 2400 ms timer; the dialog closes after the flow completes. If automatic fallback cannot complete (for example after a slow timeout expires the click activation), the dialog stays open with a direct Share as text action that runs from a fresh activation. No generic or non-production card is shown. |
 | Close/Escape during preparation | AbortController cancels generation, late result ignored, offscreen host count 0, focus returns to opener, no object URL leak. |
 | Focus/scroll/accessibility | `role="dialog"`, `aria-modal="true"`, labelled title/description, focus trap and background inert, Escape/backdrop dismissal, status region, ≥44 px phone actions. |
 | Rapid repeat | Only the dialog starts generation; one active generation at a time; no second WebGL context or prewarm. |

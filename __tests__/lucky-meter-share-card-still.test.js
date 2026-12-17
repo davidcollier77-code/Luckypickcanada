@@ -128,6 +128,7 @@ describe('Lucky Meter still mode', () => {
       dimension: '3d',
       postProcessing: false,
       timeline: true,
+      reactiveAudio: false,
     });
 
     const camera = surface.stage.camera;
@@ -238,6 +239,14 @@ describe('Lucky Meter still mode', () => {
     expect(surface.start).not.toHaveBeenCalled();
   });
 
+  it('reports a failed still frame when the shared stage fails during render', async () => {
+    const { scene } = await buildStill();
+    surface.render.mockImplementationOnce(() => {
+      callbacks.onError?.(new Error('frame failed'));
+    });
+    expect(scene.renderSettledFrame()).toBe(false);
+  });
+
   it('disposes the surface and owned resources, and refuses frames after disposal', async () => {
     const { scene } = await buildStill();
     expect(scene.renderSettledFrame()).toBe(true);
@@ -298,6 +307,8 @@ describe('Lucky Meter still mode', () => {
     expect(scene).not.toBeNull();
     expect(scene.isStill).toBe(false);
     expect(scene.renderSettledFrame()).toBe(false);
+    const liveOptions = surfaceFactory.create.mock.calls.at(-1)[0];
+    expect(liveOptions.requirements.reactiveAudio).toBe(true);
     expect(surface.start).toHaveBeenCalledTimes(1);
     expect(globalThis.ResizeObserver).toHaveBeenCalledTimes(1);
     expect(resizeObserver.observe).toHaveBeenCalledTimes(1);

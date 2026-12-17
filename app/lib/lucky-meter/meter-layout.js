@@ -22,6 +22,12 @@ export const POINTER_ANGLE_DEGREES = 225;
 /** The stage's width-to-height ratio. The instrument is a portrait object. */
 export const STAGE_ASPECT = 0.76;
 
+/** The live camera's vertical field of view, in degrees. */
+export const CAMERA_FOV = 32;
+
+/** The reading well's world-space radius behind the central medallion. */
+export const WELL_RADIUS = 0.475;
+
 /** The cup window inside each gold spoke, in world units. */
 // The compartment fills the punched window rather than floating inside it, so
 // the ring of glass segments is the wheel's dominant surface, as in the

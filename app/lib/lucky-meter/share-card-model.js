@@ -129,6 +129,12 @@ export function buildResonanceCardModel(result) {
       : 0;
 
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match) {
+    throw new ResonanceCardError(
+      'invalid-date',
+      'The reading date is invalid.',
+    );
+  }
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);

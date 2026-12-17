@@ -36,7 +36,7 @@
 - [x] Still-mode requirements cover explicit 1200 × 1500 surface, 1× pixel ratio, production lighting/artwork reflection, settled state, one frame, no live loop, bounded readiness and full cleanup.
 - [x] On-demand generation is explicit: no hidden pre-warming, one active WebGL context, abort on dialog close, no late preview, no leaked object URLs or offscreen hosts.
 - [x] Preview dialog requirements cover loading, actual PNG preview, 4:5 phone/desktop layout, focus trap/inert/return focus, Escape/backdrop/Close, accessible names/alt text, status announcements and 44 px touch targets.
-- [x] Sharing covers native image share via `navigator.canShare({files})`, Save PNG with exact filename/bytes, Copy text via existing `buildShareText`, unsupported-file text path, non-cancellation native failure fallback, WebGL/encode/timeout fallback to existing text share, and truthful clipboard failure.
+- [x] Sharing covers native image share via `navigator.canShare({files})`, Save PNG with exact filename/bytes, Copy text via existing `buildShareText`, unsupported-file text path, non-cancellation native failure fallback, WebGL/encode/timeout fallback to existing text share with a direct Share as text recovery when automatic fallback cannot complete, and truthful clipboard failure.
 - [x] Cancellation preserves the existing rule: `AbortError` never copies text and never reports failure; the preview stays usable.
 - [x] Existing `share.js` text payload, statuses and `__tests__/lucky-meter-share.test.js` compatibility are explicitly protected.
 

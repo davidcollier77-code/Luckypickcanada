@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CAMERA_FOV,
   CHAMBER_DEGREES,
   METER_LAYOUT,
   POINTER_ANGLE_DEGREES,
+  WELL_RADIUS,
   normalizeDegrees,
 } from '../app/lib/lucky-meter/meter-layout';
 import { LITTLE_SPARKS } from '../app/lib/lucky-meter/sparks-and-seasonal-colours';
@@ -36,11 +38,17 @@ describe('Resonance Card framing and fixed regions', () => {
     expect(framing.height).toBe(1500);
     expect(framing.aspect).toBeCloseTo(0.8, 6);
     expect(framing.fov).toBe(32);
+    expect(framing.fov).toBe(CAMERA_FOV);
     expect(framing.wheelCenterX).toBe(600);
     expect(framing.wheelCenterY).toBe(410);
     expect(framing.wheelLipDiameter).toBe(420);
     expect(framing.wheelLipRadiusPx).toBe(210);
     expect(framing.wellRadiusPx).toBeCloseTo(89.4, 1);
+    expect(framing.wellRadiusPx).toBeCloseTo(
+      WELL_RADIUS * (420 / (2 * METER_LAYOUT.wheel.lipRadius)),
+      6,
+    );
+    expect(CARD_REGIONS.medallion.radius).toBeCloseTo(framing.wellRadiusPx, 6);
 
     const wheelCentre = projectCardPoint({
       x: METER_LAYOUT.wheel.x,

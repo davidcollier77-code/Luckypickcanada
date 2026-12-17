@@ -486,6 +486,80 @@ describe('Resonance Card share dialog', () => {
     },
   );
 
+  it('keeps the dialog open with a direct Share as text action when automatic fallback cannot complete', async () => {
+    cardFactory.create.mockRejectedValue(
+      Object.assign(new Error('timeout'), { code: 'timeout' }),
+    );
+    const onFallback = vi
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    function FallbackHarness() {
+      const [open, setOpen] = useState(true);
+      return (
+        <ResonanceCardShareDialog
+          open={open}
+          result={RESULT}
+          onClose={() => setOpen(false)}
+          onFallback={async () => {
+            const handled = await onFallback();
+            if (handled) setOpen(false);
+            return handled;
+          }}
+        />
+      );
+    }
+    render(<FallbackHarness />);
+
+    await waitFor(() => expect(onFallback).toHaveBeenCalledTimes(1));
+    const fallback = await screen.findByTestId('resonance-share-primary');
+    expect(fallback).toHaveTextContent('Share as text');
+    expect(screen.getByTestId('resonance-share-status')).toHaveTextContent(
+      "Couldn't share or copy the text.",
+    );
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(fallback);
+    });
+    expect(onFallback).toHaveBeenCalledTimes(2);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('starts a fresh preview when reopened after closing', async () => {
+    const first = deferred();
+    const second = deferred();
+    cardFactory.create
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    render(<Harness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open card' }));
+    await screen.findByRole('dialog');
+    await act(async () => {
+      first.resolve(makeCard());
+    });
+    await screen.findByTestId('resonance-share-image');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:card-1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open card' }));
+    await screen.findByRole('dialog');
+    expect(cardFactory.create).toHaveBeenCalledTimes(2);
+    expect(
+      screen.queryByTestId('resonance-share-image'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Preparing your Resonance Card…'),
+    ).toBeInTheDocument();
+  });
+
   it('aborts generation on close and ignores a late result', async () => {
     const pending = deferred();
     cardFactory.create.mockReturnValue(pending.promise);

@@ -39,6 +39,7 @@ import {
 } from './meter-scene.js';
 import { createParticleField } from '../graphics/particles.js';
 import {
+  CAMERA_FOV,
   CHAMBER_COUNT,
   CHAMBER_DEGREES,
   METER_LAYOUT,
@@ -59,7 +60,6 @@ import { colourPointerRotation } from './reveal.js';
 import { getPaletteForSeasonKey } from './sparks-and-seasonal-colours.js';
 
 const DEG2RAD = Math.PI / 180;
-const CAMERA_FOV = 32;
 
 // The responsive framing is shared with the production scene so the prototype
 // and the visitor experience cannot drift apart.

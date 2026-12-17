@@ -33,11 +33,13 @@ import {
 import { createLightRig } from '../graphics/lighting.js';
 import { createParticleField } from '../graphics/particles.js';
 import {
+  CAMERA_FOV,
   CHAMBER_COUNT,
   CHAMBER_CUP,
   CHAMBER_DEGREES,
   METER_LAYOUT,
   POINTER_ANGLE_DEGREES,
+  WELL_RADIUS,
   numberTransferPath,
   sampleNumberPath,
   stageFraming,
@@ -171,7 +173,6 @@ export function blendVesselIntensity(
 }
 
 const DEG2RAD = Math.PI / 180;
-const CAMERA_FOV = 32;
 // How far each sound response travels on its 3D tier: the high tier stays exact,
 // the balanced response is a little fuller and the constrained one smaller and
 // cheaper, with no extra node, binding or shader work on any tier.
@@ -1694,8 +1695,9 @@ export async function createLuckyMeterScene({
     ] ?? 0;
   // Reduced motion selects no sound response either: the resolved plan turns
   // reactivity off with the rest of the motion, so a still frame installs no
-  // binding behind it.
-  const soundReactive = reactiveScale > 0 && !reducedMotion;
+  // binding behind it. Still mode never creates audio bindings; the card
+  // overrides reduced motion only to keep its reflection artwork.
+  const soundReactive = !stillMode && reactiveScale > 0 && !reducedMotion;
   // The identity patch is exactly the production response; a visitor route
   // passes nothing, so only the development-only Workbench scales it.
   let tuning = normalizeTuning(audioTuning);
@@ -2062,7 +2064,7 @@ export async function createLuckyMeterScene({
   // Only the face of the well is ever seen: the plate's hole wall forms the
   // recess, so a disc is enough and a capped cylinder is wasted geometry.
   const wellGeometry = trackGeometry(
-    new THREE.CircleGeometry(0.475, high ? 80 : 48),
+    new THREE.CircleGeometry(WELL_RADIUS, high ? 80 : 48),
   );
   const well = new THREE.Mesh(wellGeometry, wellMaterial);
   well.name = 'wheel-well';
@@ -5177,7 +5179,7 @@ export async function createLuckyMeterScene({
     renderSettledFrame() {
       if (!stillMode || failed || disposed) return false;
       surface.render();
-      return true;
+      return !failed && !disposed;
     },
     /** Resolves once the production reflection artwork has been applied (or skipped/failed). */
     whenArtworkReady() {
