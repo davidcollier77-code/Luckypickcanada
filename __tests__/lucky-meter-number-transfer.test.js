@@ -92,6 +92,7 @@ describe('Choreography', () => {
     const schedule = getRevealCueSchedule();
     expect(schedule).toEqual([
       { cue: 'wheel-start', atMs: PERCENTAGE_START_MS },
+      { cue: 'percentage-motion', atMs: PERCENTAGE_START_MS },
       { cue: 'percentage-peak', atMs: 4720 },
       { cue: 'percentage-trough', atMs: 6224 },
       { cue: 'wheel-stop', atMs: WHEEL_END_MS },
@@ -106,13 +107,19 @@ describe('Choreography', () => {
     for (const { cue } of schedule) {
       expect(getCueLayers(cue, () => 0.5).length).toBeGreaterThan(0);
     }
-    // The schedule is chronological except the two cues that share the lock
-    // frame (landing tick then pour), whose order is fixed.
+    // Shared frames keep a fixed order: wheel-start then percentage-motion at
+    // generation start, and landing tick then pour at the lock frame.
     for (let index = 1; index < schedule.length; index += 1) {
       expect(schedule[index].atMs).toBeGreaterThanOrEqual(
         schedule[index - 1].atMs,
       );
     }
+    const motionCue = schedule.find(({ cue }) => cue === 'percentage-motion');
+    expect(motionCue?.atMs).toBe(PERCENTAGE_START_MS);
+    const [motionLayer] = getCueLayers('percentage-motion', () => 0.5);
+    expect(
+      motionCue.atMs + motionLayer.fadeOutAtMs + motionLayer.fadeOutMs + 60,
+    ).toBe(PERCENTAGE_END_MS);
   });
 
   it('derives the five percentage milestones from the sampled generation beats', () => {

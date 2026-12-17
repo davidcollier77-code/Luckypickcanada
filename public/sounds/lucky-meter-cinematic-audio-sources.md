@@ -88,18 +88,20 @@ effects. The full `standard_electrical_arc.mp3` is now the lightning strike
 itself: it starts at t=0 and peaks inside the first half second, so the strike
 lands with the flash instead of using the slow cinematic swell.
 
-## Current 20-key set and 21 files
+## Current 21-key set and 22 files
 
-The set has 20 keys backed by 21 files (`segmentOpen` has an MP3 and a WAV
-fallback). Ten keys are opening cues prepared before Start; ten are celebration
-cues fetched after activation. The reading cues use the real Mixkit
-derivatives documented in `lucky-meter-instrument-audio-sources.md`; the
-legacy `starship-rail-gun-charge` and magic-sparkle recordings remain in the
-repository for their other owners but are no longer in this set.
+The set has 21 keys backed by 22 files (`segmentOpen` has an MP3 and a WAV
+fallback). Eleven keys are opening cues prepared before Start; ten are
+celebration cues fetched after activation. The reading cues use the real
+Mixkit derivatives documented in `lucky-meter-instrument-audio-sources.md`,
+including the percentage motion bed processed offline from the shipped
+wine-glass tick; the legacy `starship-rail-gun-charge` and magic-sparkle
+recordings remain in the repository for their other owners but are no longer in
+this set.
 
-- Opening: `wheelTurn`, `wheelStop`, `percentageTick`, `segmentOpen` (2 files),
-  `colourPour`, `vesselFull`, `numberArrival`, `dockChime`, `arrivalWind`,
-  `arrivalRustle`.
+- Opening: `wheelTurn`, `wheelStop`, `percentageTick`, `percentageMotion`,
+  `segmentOpen` (2 files), `colourPour`, `vesselFull`, `numberArrival`,
+  `dockChime`, `arrivalWind`, `arrivalRustle`.
 - Celebration: `impactMeteor` → `lucky-meter-meteor-whoosh.wav`,
   `meteorSizzle` → `lucky-meter-meteor-sizzle.wav`,
   `meteorBurn` → `mixkit-meteor.mp3`,
@@ -168,6 +170,6 @@ subjective listening review.
 `components/DailyResonance.tsx` loads the set with the existing Howler pattern:
 opening cues before Start when allowed and the ten celebration files only after
 the visitor commits. The Welcome voice remains a separate locally bundled
-recording and is not part of the 20-key set. `components/cosmic-event-engine.js`
+recording and is not part of the 21-key set. `components/cosmic-event-engine.js`
 emits the action cues and the spark-timed crackle markers; `DailyResonance`
 maps each action to its layers and fades/stops live thunder and willow instances.

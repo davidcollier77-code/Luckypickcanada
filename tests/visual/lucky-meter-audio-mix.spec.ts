@@ -14,6 +14,8 @@ import {
   getFinaleCrackleSchedule,
 } from '../../app/lib/lucky-meter/firework-finale';
 import {
+  PERCENTAGE_END_MS,
+  PERCENTAGE_START_MS,
   getPercentageCueSchedule,
   getRevealCueSchedule,
 } from '../../app/lib/lucky-meter/choreography';
@@ -50,12 +52,20 @@ type Slices = {
   stepSeconds: number;
 };
 
+type GapProbe = {
+  startSeconds: number;
+  endSeconds: number;
+  thresholdRms: number;
+  stepSeconds?: number;
+};
+
 type Job = {
   layers: Layer[];
   seconds: number;
   tailStart?: number;
   windows?: Record<string, Window>;
   slices?: Slices;
+  gap?: GapProbe;
 };
 
 type WindowMeasurement = {
@@ -73,6 +83,15 @@ type Measurement = {
   tailRms?: number;
   windows?: Record<string, WindowMeasurement>;
   slices?: number[];
+  gap?: {
+    thresholdRms: number;
+    stepSeconds: number;
+    binCount: number;
+    belowThresholdBins: number;
+    longestSeconds: number;
+    longestStartSeconds: number;
+    longestEndSeconds: number;
+  };
 };
 
 function layersFor(cue: string, atSeconds = 0): Layer[] {
@@ -291,24 +310,57 @@ const READING_JOBS: Record<string, Job> = {
       afterStop: [6.72, 7.2],
     },
   },
-  // Percentage-only lifecycle at the production times: the display ticks five
-  // times and finishes on its own, with real gaps and no wheel layer at all.
+  // Continuous motion layer only, at production timing. The 0.003 RMS
+  // threshold is about -50.5 dBFS: clearly above browser noise and well below
+  // the measured motion body (~0.013 RMS), so it flags real dropouts rather
+  // than normal level evolution during the settle fade.
+  percentageMotionOnly: {
+    layers: layersFor('percentage-motion', PERCENTAGE_START_MS / 1000),
+    seconds: 11.8,
+    tailStart: 11.35,
+    gap: {
+      startSeconds: PERCENTAGE_START_MS / 1000,
+      endSeconds: PERCENTAGE_END_MS / 1000,
+      thresholdRms: 0.003,
+    },
+    windows: {
+      beforeStart: [0, 1.85],
+      earlyBody: [2.2, 4.0],
+      peakToTroughValley: [5.4, 6.2],
+      afterWheelStop: [6.72, 7.7],
+      betweenRiseSettle: [8.2, 9.9],
+      beforeSettle: [10.4, 10.75],
+      fadeOut: [11.05, 11.28],
+      afterSettle: [11.32, 11.8],
+    },
+  },
+  // Percentage-only lifecycle at the production times: the continuous motion
+  // bed runs through the full generation window, the five accents punctuate
+  // it, and both continue after the wheel stops. No wheel layer is present.
   percentageOnly: {
     layers: READING_SCHEDULE.filter(({ cue }) =>
       cue.startsWith('percentage-'),
     ).flatMap(({ cue, atMs }) => layersFor(cue, atMs / 1000)),
     seconds: 12,
     tailStart: 11.85,
+    gap: {
+      startSeconds: PERCENTAGE_START_MS / 1000,
+      endSeconds: PERCENTAGE_END_MS / 1000,
+      thresholdRms: 0.003,
+    },
     windows: {
-      beforeStart: [0, 4.7],
+      beforeStart: [0, 1.85],
+      earlyMotion: [2.4, 4.5],
       peak: [4.72, 5.08],
-      valley: [5.4, 6.2],
+      valleyAfterPeak: [5.4, 6.2],
       trough: [6.224, 6.65],
+      afterWheelStop: [6.72, 7.7],
       rise: [7.728, 8.1],
       betweenRiseSettle: [8.2, 9.9],
       settle: [9.984, 10.36],
       betweenSettleLand: [10.5, 11.25],
       land: [11.3, 11.78],
+      afterLanding: [11.85, 12],
     },
   },
   // Cancellation model: the live wheel fades and stops 120 ms after the
@@ -331,6 +383,11 @@ const READING_JOBS: Record<string, Job> = {
     layers: readingLayers,
     seconds: 20.2,
     tailStart: 19.96,
+    gap: {
+      startSeconds: PERCENTAGE_START_MS / 1000,
+      endSeconds: PERCENTAGE_END_MS / 1000,
+      thresholdRms: 0.003,
+    },
     windows: {
       beforeWheel: [0, 1.85],
       wheelBody: [2.4, 6.25],
@@ -521,6 +578,61 @@ async function measure(
           sliceRms.push(Number(Math.sqrt(sliceSum / step).toFixed(5)));
         }
       }
+      let gap: Measurement['gap'];
+      if (job.gap) {
+        const stepSeconds = job.gap.stepSeconds ?? 0.05;
+        const stepSamples = Math.max(1, Math.round(stepSeconds * SAMPLE_RATE));
+        const from = Math.max(
+          0,
+          Math.round(job.gap.startSeconds * SAMPLE_RATE),
+        );
+        const to = Math.min(
+          rendered.length,
+          Math.round(job.gap.endSeconds * SAMPLE_RATE),
+        );
+        let binCount = 0;
+        let belowThresholdBins = 0;
+        let run = 0;
+        let longest = 0;
+        let runStartSeconds = job.gap.startSeconds;
+        let longestStartSeconds = job.gap.startSeconds;
+        let longestEndSeconds = job.gap.startSeconds;
+        for (
+          let start = from;
+          start + stepSamples <= to;
+          start += stepSamples
+        ) {
+          let power = 0;
+          for (let sample = start; sample < start + stepSamples; sample += 1) {
+            const l = left[sample];
+            const r = right[sample];
+            power += (l * l + r * r) / 2;
+          }
+          const binRms = Math.sqrt(power / stepSamples);
+          binCount += 1;
+          if (binRms < job.gap.thresholdRms) {
+            belowThresholdBins += 1;
+            if (run === 0) runStartSeconds = start / SAMPLE_RATE;
+            run += 1;
+            if (run * stepSeconds > longest) {
+              longest = run * stepSeconds;
+              longestStartSeconds = runStartSeconds;
+              longestEndSeconds = (start + stepSamples) / SAMPLE_RATE;
+            }
+          } else {
+            run = 0;
+          }
+        }
+        gap = {
+          thresholdRms: job.gap.thresholdRms,
+          stepSeconds,
+          binCount,
+          belowThresholdBins,
+          longestSeconds: Number(longest.toFixed(2)),
+          longestStartSeconds: Number(longestStartSeconds.toFixed(2)),
+          longestEndSeconds: Number(longestEndSeconds.toFixed(2)),
+        };
+      }
       return {
         peak: Number(peak.toFixed(4)),
         rms2300: Number(Math.sqrt(rmsSum / rmsSamples).toFixed(4)),
@@ -535,6 +647,7 @@ async function measure(
           ? { windows: windowResults }
           : {}),
         ...(sliceRms ? { slices: sliceRms } : {}),
+        ...(gap ? { gap } : {}),
       };
     };
 
@@ -742,7 +855,7 @@ test.describe('Lucky Meter celebration audio mix', () => {
 });
 
 test.describe('Lucky Meter reading audio mix', () => {
-  test('Reading: wheel turns and settles, percentage ticks continue independently, pour fills the vessel and the number arrives as the culmination', async ({
+  test('Reading: wheel turns and settles, continuous percentage motion and ticks continue independently, pour fills the vessel and the number arrives as the culmination', async ({
     page,
   }, testInfo) => {
     test.skip(
@@ -751,15 +864,19 @@ test.describe('Lucky Meter reading audio mix', () => {
     );
     test.setTimeout(120_000);
 
-    // The reading map is exactly the production schedule and uses the six new
+    // The reading map is exactly the production schedule and uses the seven
     // reading identities, not the retired charge-up, twinkle or sparkle.
-    expect(READING_SCHEDULE).toHaveLength(11);
+    expect(READING_SCHEDULE).toHaveLength(12);
     expect(
       READING_SCHEDULE.filter(({ cue }) => cue.startsWith('percentage-')),
-    ).toEqual(getPercentageCueSchedule());
+    ).toEqual([
+      { cue: 'percentage-motion', atMs: PERCENTAGE_START_MS },
+      ...percentageSchedule,
+    ]);
     for (const [cue, source] of [
       ['wheel-start', 'wheelTurn'],
       ['wheel-stop', 'wheelStop'],
+      ['percentage-motion', 'percentageMotion'],
       ['percentage-peak', 'percentageTick'],
       ['colour-pour', 'colourPour'],
       ['bowl-full', 'vesselFull'],
@@ -779,12 +896,13 @@ test.describe('Lucky Meter reading audio mix', () => {
       getRevealCueSchedule().find(({ cue }) => cue === 'percentage-land')?.atMs,
     ).toBe(11300);
     // Every reading identity is in the core set, so constrained/entry phones
-    // prepare the same six recordings and therefore the same mix.
+    // prepare the same seven recordings and therefore the same mix.
     expect(LUCKY_METER_CORE_SOUND_KEYS).toEqual(
       expect.arrayContaining([
         'wheelTurn',
         'wheelStop',
         'percentageTick',
+        'percentageMotion',
         'colourPour',
         'vesselFull',
         'numberArrival',
@@ -901,25 +1019,80 @@ test.describe('Lucky Meter reading audio mix', () => {
     expect(w('wheelOnly', 'afterStop').rms).toBeLessThan(0.001);
     expect(measured.wheelOnly.tailRms ?? 1).toBeLessThan(0.001);
 
-    // Percentage-only lifecycle: five ticks on their own, with silence before
-    // the first, between every tick and after the landing.
+    // Continuous percentage motion layer on its own: present throughout the
+    // 1.9-11.3 s window including every valley and after wheel stop, dropping
+    // to silence before the cue and after the settle. The 0.003 RMS threshold
+    // is justified by the measured ~0.013 RMS body level above.
+    expect(measured.percentageMotionOnly.clipped).toBe(0);
+    expect(measured.percentageMotionOnly.peak).toBeGreaterThan(0.04);
+    expect(measured.percentageMotionOnly.peak).toBeLessThan(0.1);
+    expect(measured.percentageMotionOnly.onset).toBeGreaterThanOrEqual(1.85);
+    expect(measured.percentageMotionOnly.onset).toBeLessThanOrEqual(2.05);
+    expect(measured.percentageMotionOnly.activeEnd).toBeGreaterThanOrEqual(
+      10.8,
+    );
+    expect(measured.percentageMotionOnly.activeEnd).toBeLessThanOrEqual(11.3);
+    expect(measured.percentageMotionOnly.tailRms ?? 1).toBeLessThan(0.001);
+    expect(w('percentageMotionOnly', 'beforeStart').rms).toBeLessThan(0.001);
+    expect(w('percentageMotionOnly', 'earlyBody').rms).toBeGreaterThan(0.006);
+    for (const name of [
+      'earlyBody',
+      'peakToTroughValley',
+      'afterWheelStop',
+      'betweenRiseSettle',
+      'beforeSettle',
+    ]) {
+      expect(w('percentageMotionOnly', name).rms, name).toBeGreaterThan(0.003);
+    }
+    expect(w('percentageMotionOnly', 'afterWheelStop').rms).toBeGreaterThan(
+      0.003,
+    );
+    expect(w('percentageMotionOnly', 'fadeOut').rms).toBeLessThan(
+      w('percentageMotionOnly', 'earlyBody').rms * 0.75,
+    );
+    expect(w('percentageMotionOnly', 'afterSettle').rms).toBeLessThan(0.001);
+    expect(
+      measured.percentageMotionOnly.gap?.longestSeconds ?? 1,
+    ).toBeLessThanOrEqual(0.4);
+
+    // Percentage-only lifecycle: the continuous motion bed runs through the
+    // full generation window, the five milestone accents stay distinct above
+    // it, and the landing finishes before the tail. The old "silence between
+    // ticks" expectations were wrong for the visible movement experience.
     expect(measured.percentageOnly.clipped).toBe(0);
     expect(measured.percentageOnly.peak).toBeGreaterThan(0.1);
     expect(measured.percentageOnly.peak).toBeLessThan(0.25);
-    expect(measured.percentageOnly.onset).toBeGreaterThanOrEqual(4.65);
-    expect(measured.percentageOnly.onset).toBeLessThanOrEqual(4.8);
+    expect(measured.percentageOnly.onset).toBeGreaterThanOrEqual(1.85);
+    expect(measured.percentageOnly.onset).toBeLessThanOrEqual(2.05);
     expect(measured.percentageOnly.activeEnd).toBeGreaterThanOrEqual(11.6);
     expect(measured.percentageOnly.activeEnd).toBeLessThanOrEqual(11.8);
     expect(measured.percentageOnly.tailRms ?? 1).toBeLessThan(0.001);
     expect(w('percentageOnly', 'beforeStart').rms).toBeLessThan(0.001);
+    expect(w('percentageOnly', 'earlyMotion').rms).toBeGreaterThan(0.006);
+    expect(w('percentageOnly', 'afterLanding').rms).toBeLessThan(0.001);
+    for (const name of [
+      'valleyAfterPeak',
+      'afterWheelStop',
+      'betweenRiseSettle',
+      'betweenSettleLand',
+    ]) {
+      expect(w('percentageOnly', name).rms, name).toBeGreaterThan(0.003);
+    }
     for (const name of ['peak', 'trough', 'rise', 'settle', 'land']) {
-      expect(w('percentageOnly', name).rms, name).toBeGreaterThan(0.004);
-      expect(w('percentageOnly', name).peak, name).toBeGreaterThan(0.08);
-      expect(w('percentageOnly', name).peak, name).toBeLessThan(0.25);
+      const accent = w('percentageOnly', name);
+      expect(accent.rms, name).toBeGreaterThan(0.008);
+      expect(accent.peak, name).toBeGreaterThan(0.08);
+      expect(accent.peak, name).toBeLessThan(0.25);
+      expect(accent.peak, name).toBeGreaterThan(
+        measured.percentageMotionOnly.peak * 1.6,
+      );
+      expect(accent.rms, name).toBeGreaterThan(
+        w('percentageOnly', 'valleyAfterPeak').rms * 1.15,
+      );
     }
-    for (const name of ['valley', 'betweenRiseSettle', 'betweenSettleLand']) {
-      expect(w('percentageOnly', name).rms, name).toBeLessThan(0.001);
-    }
+    expect(
+      measured.percentageOnly.gap?.longestSeconds ?? 1,
+    ).toBeLessThanOrEqual(0.4);
 
     // Cancelled reading model: a live wheel fades out completely after the
     // 120 ms cancel hand-off; no stale tail reaches the end of the job.
@@ -939,19 +1112,42 @@ test.describe('Lucky Meter reading audio mix', () => {
     expect(measured.readingFull.activeEnd).toBeGreaterThanOrEqual(19.6);
     expect(measured.readingFull.activeEnd).toBeLessThanOrEqual(20.1);
     expect(measured.readingFull.tailRms ?? 1).toBeLessThan(0.001);
-    // No pre-reading leak and no wheel sound after its stop/gap.
+    // No pre-reading leak and no wheel sound after its stop; the percentage
+    // motion bed now carries the post-wheel valleys instead of dropping out.
     expect(w('readingFull', 'beforeWheel').rms).toBeLessThan(0.001);
     expect(w('readingFull', 'wheelBody').rms).toBeGreaterThan(0.03);
     expect(w('readingFull', 'detent').rms).toBeGreaterThan(0.015);
     expect(w('readingFull', 'detent').peak).toBeLessThan(0.5);
-    expect(w('readingFull', 'afterWheelGap').rms).toBeLessThan(0.001);
-    // The percentage continues after the wheel stops: two well-separated ticks
-    // after 6.3 s, a restrained level, and real gaps (not a busy stream).
+    expect(w('readingFull', 'afterWheelGap').rms).toBeGreaterThan(0.003);
+    // The percentage motion and its ticks continue after the wheel stops: the
+    // motion bed fills the valleys, the accents still stand clearly above it,
+    // and no below-threshold gap in the movement window exceeds 400 ms.
     expect(w('readingFull', 'tickRise').rms).toBeGreaterThan(0.006);
     expect(w('readingFull', 'tickRise').peak).toBeGreaterThan(0.1);
     expect(w('readingFull', 'tickSettle').rms).toBeGreaterThan(0.004);
     expect(w('readingFull', 'tickSettle').peak).toBeGreaterThan(0.08);
-    expect(w('readingFull', 'betweenTicks').rms).toBeLessThan(0.001);
+    expect(w('readingFull', 'betweenTicks').rms).toBeGreaterThan(0.003);
+    expect(measured.readingFull.gap?.longestSeconds ?? 1).toBeLessThanOrEqual(
+      0.4,
+    );
+    expect(w('readingFull', 'tickRise').peak).toBeGreaterThan(
+      measured.percentageMotionOnly.peak * 1.6,
+    );
+    expect(w('readingFull', 'tickSettle').peak).toBeGreaterThan(
+      measured.percentageMotionOnly.peak * 1.5,
+    );
+    expect(w('readingFull', 'tickRise').rms).toBeGreaterThan(
+      w('readingFull', 'afterWheelGap').rms * 1.35,
+    );
+    expect(w('readingFull', 'tickSettle').rms).toBeGreaterThan(
+      w('readingFull', 'betweenTicks').rms * 1.25,
+    );
+    expect(w('readingFull', 'afterWheelGap').rms).toBeLessThan(
+      w('readingFull', 'wheelBody').rms * 0.3,
+    );
+    expect(w('readingFull', 'betweenTicks').rms).toBeLessThan(
+      w('readingFull', 'pourBody').rms * 0.5,
+    );
     expect(w('readingFull', 'tickRise').peak).toBeLessThan(
       w('readingFull', 'wheelBody').peak * 0.8,
     );

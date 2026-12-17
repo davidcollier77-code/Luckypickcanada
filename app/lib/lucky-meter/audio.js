@@ -10,8 +10,8 @@
  * Preparation never unlocks or plays anything: the Start press still owns
  * playback.
  *
- * The reading's wheel, percentage, pour and number identities use real Mixkit
- * recordings rendered offline as compact WAV derivatives, documented in
+ * The reading's wheel, percentage motion and milestones, pour and number
+ * identities use compact real-recording WAV derivatives, documented in
  * `public/sounds/lucky-meter-instrument-audio-sources.md`. The arrival uses two
  * genuine Mixkit woodland recordings documented in
  * `public/sounds/lucky-meter-arrival-audio-sources.md`; the celebration uses
@@ -24,14 +24,20 @@ import { unlockAudioContext } from '../audio.js';
 import { invalidatePreparedResource } from '../resource-readiness.js';
 
 const SOUND_SOURCES = Object.freeze({
-  // The four reading identities: physical mechanical wheel turning and stop,
-  // restrained crystal percentage ticks, tangible liquid pour and vessel
-  // finish, and a weighted golden bell arrival. All six are mono 44.1 kHz
-  // 16-bit PCM derivatives of real Mixkit recordings.
+  // The reading identities: physical mechanical wheel turning and stop,
+  // restrained crystal percentage motion and milestone ticks, tangible liquid
+  // pour and vessel finish, and a weighted golden bell arrival. All are mono
+  // 44.1 kHz 16-bit PCM derivatives: six from real Mixkit recordings, and the
+  // percentage motion bed processed offline from the shipped wine-glass tick
+  // (Mixkit 2936).
   wheelTurn: { src: ['/sounds/lucky-meter-wheel-turn.wav'], volume: 0.8 },
   wheelStop: { src: ['/sounds/lucky-meter-wheel-stop.wav'], volume: 0.8 },
   percentageTick: {
     src: ['/sounds/lucky-meter-percentage-tick.wav'],
+    volume: 0.8,
+  },
+  percentageMotion: {
+    src: ['/sounds/lucky-meter-percentage-motion.wav'],
     volume: 0.8,
   },
   segmentOpen: {
@@ -93,6 +99,7 @@ const CORE_SOUND_KEYS = Object.freeze([
   'wheelTurn',
   'wheelStop',
   'percentageTick',
+  'percentageMotion',
   'segmentOpen',
   'colourPour',
   'vesselFull',
@@ -106,7 +113,7 @@ export const LUCKY_METER_CORE_SOUND_KEYS = CORE_SOUND_KEYS;
 
 /**
  * A cue that has not loaded inside this window is reported as failed instead of
- * leaving the readiness hub waiting forever. The opening set is about 1.7 MB;
+ * leaving the readiness hub waiting forever. The opening set is about 2.5 MB;
  * even a slow connection reaches it well inside the bound.
  */
 const CUE_LOAD_TIMEOUT_MS = 30_000;
@@ -126,7 +133,7 @@ const cueLoads = new Map();
  * The welcome voice is one locally bundled recording played once during the
  * homepage entry loading transition. It lives in this module so playback uses
  * the same gesture-unlocked Howler graph and the same release cleanup as every
- * Lucky Meter cue, but it stays outside the 20-cue set and the hub's awaited
+ * Lucky Meter cue, but it stays outside the 21-cue set and the hub's awaited
  * audio resource: a missing or slow welcome voice must never delay meter
  * readiness or fail the existing opening audio.
  */
@@ -332,9 +339,9 @@ export function prepareLuckyMeterAudio({
  * The cues the entry preparation requests for the current plan.
  *
  * A capable connection prepares the complete set, so every cue is decoded before
- * Start. A constrained device, Save-Data or a slow connection prepares the ten
- * opening cues plus both finale layers: every cue the visitor can reach before
- * and during the reading, and the exact pair the finale plays. The event-family
+ * Start. A constrained device, Save-Data or a slow connection prepares the
+ * eleven opening cues plus both finale layers: every cue the visitor can reach
+ * before and during the reading, and the exact pair the finale plays. The event-family
  * cues (meteor, lightning and firework impacts) keep their existing Start
  * activation. This is the memory and decode safeguard; it changes no source,
  * volume, rate, layer, delay, fade, order or playback owner.
