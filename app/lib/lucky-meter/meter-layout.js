@@ -22,6 +22,12 @@ export const POINTER_ANGLE_DEGREES = 225;
 /** The stage's width-to-height ratio. The instrument is a portrait object. */
 export const STAGE_ASPECT = 0.76;
 
+/** The live camera's vertical field of view, in degrees. */
+export const CAMERA_FOV = 32;
+
+/** The reading well's world-space radius behind the central medallion. */
+export const WELL_RADIUS = 0.475;
+
 /** The cup window inside each gold spoke, in world units. */
 // The compartment fills the punched window rather than floating inside it, so
 // the ring of glass segments is the wheel's dominant surface, as in the
@@ -165,7 +171,6 @@ export const PHONE_MAX_WIDTH = 500;
 // below rather than clipping the crown.
 const STAGE_VERTICAL_EXTENT = 4.1;
 const STAGE_LOOK_Y = 0.14;
-const FRAMING_FOV = 32;
 
 /**
  * Framing for the production visitor stage.
@@ -189,7 +194,7 @@ export function stageFraming(width, height) {
   const verticalExtent = STAGE_VERTICAL_EXTENT;
   const lookY = STAGE_LOOK_Y;
   const distance =
-    verticalExtent / (2 * Math.tan((FRAMING_FOV * Math.PI) / 360));
+    verticalExtent / (2 * Math.tan((CAMERA_FOV * Math.PI) / 360));
   return {
     phone: safeWidth <= PHONE_MAX_WIDTH,
     tabletPortrait: safeWidth / safeHeight < 1.05,

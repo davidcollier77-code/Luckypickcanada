@@ -15,13 +15,23 @@
  * actually wears.
  */
 
-import { CHAMBER_COUNT, CHAMBER_CUP, CHAMBER_DEGREES, METER_LAYOUT } from './meter-layout.js';
+import {
+  CAMERA_FOV,
+  CHAMBER_COUNT,
+  CHAMBER_CUP,
+  CHAMBER_DEGREES,
+  METER_LAYOUT,
+  WELL_RADIUS,
+} from './meter-layout.js';
 import {
   getPaletteForDate,
   getPaletteForSeasonKey,
 } from './sparks-and-seasonal-colours.js';
 import { createLightRig } from '../graphics/lighting.js';
-import { createMaterialLibrary, WHEEL_FINISHES } from '../graphics/materials.js';
+import {
+  createMaterialLibrary,
+  WHEEL_FINISHES,
+} from '../graphics/materials.js';
 
 const DEG2RAD = Math.PI / 180;
 
@@ -53,7 +63,8 @@ export const HOUSING_PROFILE = Object.freeze([
 export const WHEEL_STUDIES = Object.freeze({
   classic: Object.freeze({
     label: 'Classic',
-    description: 'The finish the wheel wore before this phase: warmer housing, softer polish, lighter bronze.',
+    description:
+      'The finish the wheel wore before this phase: warmer housing, softer polish, lighter bronze.',
     overrides: Object.freeze({
       housing: Object.freeze({ roughness: 0.16, envMapIntensity: 2.4 }),
       polished: Object.freeze({ roughness: 0.11, envMapIntensity: 2.4 }),
@@ -65,7 +76,8 @@ export const WHEEL_STUDIES = Object.freeze({
   }),
   polished: Object.freeze({
     label: 'Polished',
-    description: 'Brighter lip and frame bevels, a slightly deeper housing and a cooler bronze body.',
+    description:
+      'Brighter lip and frame bevels, a slightly deeper housing and a cooler bronze body.',
     overrides: Object.freeze({
       housing: Object.freeze({ roughness: 0.15, envMapIntensity: 2.55 }),
       polished: Object.freeze({ roughness: 0.1, envMapIntensity: 2.6 }),
@@ -77,7 +89,8 @@ export const WHEEL_STUDIES = Object.freeze({
   }),
   deep: Object.freeze({
     label: 'Deep',
-    description: 'A darker, cast look: rougher housing, near-black bronze and quieter reflections.',
+    description:
+      'A darker, cast look: rougher housing, near-black bronze and quieter reflections.',
     overrides: Object.freeze({
       housing: Object.freeze({ roughness: 0.21, envMapIntensity: 2.15 }),
       polished: Object.freeze({ roughness: 0.14, envMapIntensity: 2.2 }),
@@ -109,7 +122,10 @@ export function resolveWheelPalette(palette) {
 /** The finish record one study gives a role. */
 export function studyFinish(studyId, role) {
   const study = resolveWheelStudy(studyId);
-  return { ...(WHEEL_FINISHES[role] ?? WHEEL_FINISHES.housing), ...(study.overrides[role] ?? {}) };
+  return {
+    ...(WHEEL_FINISHES[role] ?? WHEEL_FINISHES.housing),
+    ...(study.overrides[role] ?? {}),
+  };
 }
 
 /**
@@ -118,7 +134,10 @@ export function studyFinish(studyId, role) {
  */
 function wedgeShape(THREE, { inner, outer, halfAngle }) {
   const shape = new THREE.Shape();
-  const point = (radius, angle) => [Math.sin(angle) * radius, Math.cos(angle) * radius];
+  const point = (radius, angle) => [
+    Math.sin(angle) * radius,
+    Math.cos(angle) * radius,
+  ];
   const corners = [
     point(inner, -halfAngle),
     point(outer, -halfAngle * 0.9),
@@ -236,7 +255,10 @@ export function buildWheelWorkbench({
     return resource;
   };
   const metal = (role, overrides = {}) => {
-    const material = materials.metal(role, { ...studyFinish(study, role), ...overrides });
+    const material = materials.metal(role, {
+      ...studyFinish(study, role),
+      ...overrides,
+    });
     materialSet.add(material);
     return material;
   };
@@ -257,7 +279,9 @@ export function buildWheelWorkbench({
   caseGeometry.rotateX(Math.PI / 2);
   addMesh(caseGeometry, metal('bronze'), [0, 0, -0.16]);
 
-  const housingPoints = HOUSING_PROFILE.map(([radius, height]) => new THREE.Vector2(radius, height));
+  const housingPoints = HOUSING_PROFILE.map(
+    ([radius, height]) => new THREE.Vector2(radius, height),
+  );
   const housingGeometry = new THREE.LatheGeometry(housingPoints, segments);
   // The lathe turns around Y; the wheel faces the camera along Z.
   housingGeometry.rotateX(Math.PI / 2);
@@ -275,8 +299,16 @@ export function buildWheelWorkbench({
   }
 
   // ── Bezel and its bead ring ───────────────────────────────────────────
-  addMesh(new THREE.TorusGeometry(0.532, 0.024, 8, segments), metal('housing'), [0, 0, 0.11]);
-  const beadGeometry = new THREE.SphereGeometry(0.0085, constrained ? 6 : 10, constrained ? 5 : 8);
+  addMesh(
+    new THREE.TorusGeometry(0.532, 0.024, 8, segments),
+    metal('housing'),
+    [0, 0, 0.11],
+  );
+  const beadGeometry = new THREE.SphereGeometry(
+    0.0085,
+    constrained ? 6 : 10,
+    constrained ? 5 : 8,
+  );
   const beads = new THREE.InstancedMesh(
     track(beadGeometry),
     metal('polished'),
@@ -287,7 +319,11 @@ export function buildWheelWorkbench({
     const count = beads.count;
     for (let index = 0; index < count; index += 1) {
       const angle = (index / count) * Math.PI * 2;
-      matrix.makeTranslation(Math.cos(angle) * 0.522, Math.sin(angle) * 0.522, 0.158);
+      matrix.makeTranslation(
+        Math.cos(angle) * 0.522,
+        Math.sin(angle) * 0.522,
+        0.158,
+      );
       beads.setMatrixAt(index, matrix);
     }
     beads.instanceMatrix.needsUpdate = true;
@@ -318,7 +354,11 @@ export function buildWheelWorkbench({
     bevelSegments: 2,
     curveSegments: constrained ? 16 : 28,
   });
-  const plate = new THREE.InstancedMesh(track(plateGeometry), metal('housing'), CHAMBER_COUNT);
+  const plate = new THREE.InstancedMesh(
+    track(plateGeometry),
+    metal('housing'),
+    CHAMBER_COUNT,
+  );
   {
     const matrix = new THREE.Matrix4();
     const rotation = new THREE.Matrix4();
@@ -332,11 +372,19 @@ export function buildWheelWorkbench({
     plate.instanceMatrix.needsUpdate = true;
   }
   wheelGroup.add(plate);
-  addMesh(new THREE.CircleGeometry(1.02, segments), metal('bronze'), [0, 0, -0.075]);
+  addMesh(
+    new THREE.CircleGeometry(1.02, segments),
+    metal('bronze'),
+    [0, 0, -0.075],
+  );
 
   // ── Spokes between the windows ────────────────────────────────────────
   const spokeGeometry = track(new THREE.BoxGeometry(0.055, 0.42, 0.13));
-  const spokes = new THREE.InstancedMesh(spokeGeometry, metal('polished'), CHAMBER_COUNT);
+  const spokes = new THREE.InstancedMesh(
+    spokeGeometry,
+    metal('polished'),
+    CHAMBER_COUNT,
+  );
   {
     const matrix = new THREE.Matrix4();
     const position = new THREE.Vector3();
@@ -344,7 +392,8 @@ export function buildWheelWorkbench({
     const euler = new THREE.Euler();
     const scale = new THREE.Vector3(1, 1, 1);
     for (let index = 0; index < CHAMBER_COUNT; index += 1) {
-      const angle = ((index * CHAMBER_DEGREES + CHAMBER_DEGREES / 2) - 90) * DEG2RAD;
+      const angle =
+        (index * CHAMBER_DEGREES + CHAMBER_DEGREES / 2 - 90) * DEG2RAD;
       position.set(
         Math.cos(angle) * (METER_LAYOUT.wheel.chamberOuterRadius - 0.25),
         Math.sin(angle) * (METER_LAYOUT.wheel.chamberOuterRadius - 0.25),
@@ -370,14 +419,17 @@ export function buildWheelWorkbench({
 
   const extrudeWedge = (inner, outer, depth, bevel, bevelSegments = 2) =>
     track(
-      new THREE.ExtrudeGeometry(wedgeShape(THREE, { inner, outer, halfAngle }), {
-        depth,
-        bevelEnabled: bevel > 0,
-        bevelThickness: bevel,
-        bevelSize: bevel,
-        bevelSegments,
-        curveSegments: constrained ? 6 : 12,
-      }),
+      new THREE.ExtrudeGeometry(
+        wedgeShape(THREE, { inner, outer, halfAngle }),
+        {
+          depth,
+          bevelEnabled: bevel > 0,
+          bevelThickness: bevel,
+          bevelSize: bevel,
+          bevelSegments,
+          curveSegments: constrained ? 6 : 12,
+        },
+      ),
     );
 
   const frameGeometry = extrudeWedge(
@@ -416,7 +468,8 @@ export function buildWheelWorkbench({
     for (let index = 0; index < cells.length; index += 1) {
       const hex = palette[index]?.hex ?? '#f5c451';
       cells[index].block.material.color.set(hex);
-      if (cells[index].block.material.emissive) cells[index].block.material.emissive.set(hex);
+      if (cells[index].block.material.emissive)
+        cells[index].block.material.emissive.set(hex);
       cells[index].glass.material.color.set(hex);
     }
   }
@@ -481,7 +534,7 @@ export function buildWheelWorkbench({
 
   // ── The reading well behind the medallion ─────────────────────────────
   const well = new THREE.Mesh(
-    track(new THREE.CircleGeometry(0.475, high ? 80 : 48)),
+    track(new THREE.CircleGeometry(WELL_RADIUS, high ? 80 : 48)),
     trackMaterialRecord(
       materialSet,
       materials.coated('well', { color: 0x141c28, map: null }),
@@ -489,7 +542,11 @@ export function buildWheelWorkbench({
   );
   well.position.z = 0.035;
   wheelGroup.add(well);
-  addMesh(new THREE.TorusGeometry(0.424, 0.014, 6, segments), metal('polished'), [0, 0, 0.12]);
+  addMesh(
+    new THREE.TorusGeometry(0.424, 0.014, 6, segments),
+    metal('polished'),
+    [0, 0, 0.12],
+  );
 
   // ── Pose and camera ──────────────────────────────────────────────────
   const camera = stage.camera;
@@ -497,15 +554,21 @@ export function buildWheelWorkbench({
     camera.position.set(0, 0.02, 4.3);
     if (typeof camera.lookAt === 'function') camera.lookAt(0, 0, 0);
     if (camera.isPerspectiveCamera) {
-      camera.fov = 32;
+      camera.fov = CAMERA_FOV;
       camera.updateProjectionMatrix();
     }
   }
 
   function applyLanding(index) {
-    const landed = Number.isInteger(index) && index >= 0 && index < CHAMBER_COUNT ? index : null;
+    const landed =
+      Number.isInteger(index) && index >= 0 && index < CHAMBER_COUNT
+        ? index
+        : null;
     wheelGroup.rotation.z =
-      landed == null ? 0 : -(METER_LAYOUT.pointer?.angleDegrees ?? 225) * DEG2RAD + landed * CHAMBER_DEGREES * DEG2RAD;
+      landed == null
+        ? 0
+        : -(METER_LAYOUT.pointer?.angleDegrees ?? 225) * DEG2RAD +
+          landed * CHAMBER_DEGREES * DEG2RAD;
   }
   applyLanding(landing);
 
