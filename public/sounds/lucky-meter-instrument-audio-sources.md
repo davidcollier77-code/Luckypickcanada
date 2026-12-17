@@ -1,10 +1,12 @@
 # Lucky Meter reading audio — sources, derivatives and measured edits
 
 The Lucky Meter reading (wheel, percentage display, colour pour and lucky-number
-arrival) uses six mono 44.1 kHz 16-bit PCM WAV derivatives rendered offline from
-real Mixkit recordings. No cue uses a sound generator, AI-generated audio,
-synthesis or a paid service. The files are integrated cues inside the Lucky
-Meter experience, not redistributed stock sounds.
+arrival) uses seven mono 44.1 kHz 16-bit PCM WAV derivatives: six rendered
+offline from real Mixkit recordings, and one percentage-motion bed processed
+offline from the already shipped wine-glass tick derivative (Mixkit 2936). No
+cue uses a sound generator, AI-generated audio, synthesis or a paid service.
+The files are integrated cues inside the Lucky Meter experience, not
+redistributed stock sounds.
 
 ## Why new recordings were needed
 
@@ -40,12 +42,15 @@ temporary storage and are not committed.
 
 ## Local derivatives
 
-The six WAVs are mono 16-bit PCM at 44.1 kHz. They were rendered with Chromium's
+The seven WAVs are mono 16-bit PCM at 44.1 kHz. They were rendered with Chromium's
 `OfflineAudioContext.decodeAudioData` / `OfflineAudioContext` graph (same
 offline-derivative method as Spec 310) and written by a local PCM WAV encoder.
 No DSP library, synthesis or new runtime dependency was added. Linear fades
 make every cue start and end cleanly. Peaks and RMS below were measured from the
-written files with the same browser decoder.
+written files with the same browser decoder. The motion derivative was rendered
+from the shipped `lucky-meter-percentage-tick.wav` (no new external download);
+that tick file itself is byte-identical to Spec 312 and its separate
+`number-depart` use is unchanged.
 
 | Local file                        | Source and edit                                                                                                                                                                                                                                                                                                               | Duration | Peak  | RMS   | Bytes   |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----- | ----- | ------- |
@@ -55,23 +60,34 @@ written files with the same browser decoder.
 | `lucky-meter-colour-pour.wav`     | Mixkit 1324, 0.80–2.80 s (2.000 s); 70 Hz high-pass; 25 ms fade-in, fade-out 1.68→2.00 s; peak-normalised to 0.78                                                                                                                                                                                                             | 2.000 s  | 0.780 | 0.086 | 176,444 |
 | `lucky-meter-vessel-full.wav`     | Mixkit 1317 droplet (0–0.42 s, gain 0.9) + Mixkit 2936 at rate 0.72 (from 15 ms, gain 0.34); 3 ms fade-in, fade-out 0.42→0.68 s; peak-normalised to 0.72                                                                                                                                                                      | 0.700 s  | 0.720 | 0.079 | 61,784  |
 | `lucky-meter-number-arrival.wav`  | Mixkit 930 from offset 0.55 s (warm bell, gain 0.9) + Mixkit 619 low-passed at 520 Hz (low weight, gain 0.4) + Mixkit 3109 at rate 0.90 (crystal sheen, gain 0.34); 4 ms fade-in, fade-out 1.78→2.20 s; peak-normalised to 0.86                                                                                               | 2.200 s  | 0.860 | 0.188 | 194,084 |
+| `lucky-meter-percentage-motion.wav` | Mixkit 2936 via shipped `lucky-meter-percentage-tick.wav`; deterministic (seed `0x5eed2936`) granular overlap-add at 44.1 kHz mono: warm bed grains 0.24–0.34 s at rates 0.48–0.72 every 74–104 ms through 190 Hz high-pass + 2.5 kHz low-pass with 0.17 Hz gain evolution, plus shimmer grains 0.13–0.23 s at rates 0.88–1.28 every 72–118 ms through 850 Hz high-pass + 4.3 kHz low-pass; shimmer gain tracks production `sampleGenerationPercentage` movement energy (finals 5/31/50/75/100, 25 ms steps) with a 42% floor; 220 ms fade-in, 540 ms fade-out; peak-normalised to 0.56 | 9.400 s | 0.560 | 0.101 | 829,124 |
 
 The wheel rotation is the only reading cue with an authored speed automation;
 it holds the exact 4.400 s wheel window so it ends at the visual stop at
 6,300 ms. The stop detent is a separate 0.34 s mechanical lock beginning at
-6,300 ms. Percentage ticks are played at five authored rates/volumes from the
-single glass-clink derivative (peak 1.06/volume 0.25, trough 0.86/0.19, rise
-0.98/0.22, settle 0.91/0.17, land 0.78/0.26), with no jitter. The number
-departure reuses the same glass tick at rate 1.34 and volume 0.16 as a soft
-release. The colour pour and vessel-full finish share the liquid/glass family
-while the number arrival uses the warm bell family, keeping each stage distinct.
+6,300 ms. The continuous motion bed plays from 1,900 ms at volume 0.13, fades
+in over 260 ms, starts its 300 ms fade-out 9,040 ms after cue start and is
+stopped by the component's existing 60 ms stop slack exactly on the 11,300 ms
+landing frame; its internal asset fade already begins 8.86 s into the 9.400 s
+file, so the combined settle is gradual and leaves no continuing sound.
+Percentage milestone accents are played at five authored rates/volumes from
+the single glass-clink derivative (peak 1.06/volume 0.25, trough 0.86/0.19,
+rise 0.98/0.22, settle 0.91/0.17, land 0.78/0.26), with no jitter; they stay
+short punctuation over the motion bed rather than the only percentage sound.
+The number departure reuses the same glass tick at rate 1.34 and volume 0.16
+as a soft release and is unaffected by the motion derivative. The colour pour
+and vessel-full finish share the liquid/glass family while the number arrival
+uses the warm bell family, keeping each stage distinct.
 
 ## Reading cue map and measured mix
 
 `app/lib/lucky-meter/event-audio.js` owns the layers; `choreography.js` derives
-the five percentage cue times from `GENERATION_BEATS` in `reveal.js`.
+the five percentage milestone times from `GENERATION_BEATS` in `reveal.js` and
+places the motion bed at `PERCENTAGE_START_MS` in `getRevealCueSchedule()`.
 
 - `wheel-start` (1,900 ms): `wheelTurn` rate 1, volume 0.44.
+- `percentage-motion` (1,900 ms): `percentageMotion` rate 1, volume 0.13,
+  fade-in 260 ms, fade-out from +9,040 ms over 300 ms (stopped at 11,300 ms).
 - `percentage-peak` (4,720 ms): `percentageTick` rate 1.06, volume 0.25.
 - `percentage-trough` (6,224 ms): `percentageTick` rate 0.86, volume 0.19.
 - `wheel-stop` (6,300 ms): `wheelStop` rate 1, volume 0.46.
@@ -84,8 +100,12 @@ the five percentage cue times from `GENERATION_BEATS` in `reveal.js`.
 - `number-reveal` (17,700 ms visual anchor; component finish hand-off +20 ms):
   `numberArrival` rate 1, volume 0.48.
 
-OfflineAudioContext measurements of the production map, whole-sequence preview
-details, device-profile coverage and listening limitations are recorded in
-`specs/312-lucky-meter-instrument-audio-identities/plan.md` and the preview WAVs
-in that feature's `evidence/` directory. Those are signal measurements rendered
-in headless Chromium, not a subjective listening review or physical-device test.
+OfflineAudioContext measurements of the production map, preview details,
+device-profile coverage and listening limitations for this follow-up are in
+`specs/313-lucky-meter-percentage-motion-audio/plan.md` and
+`specs/313-lucky-meter-percentage-motion-audio/evidence/measurements.md`, with
+`preview-percentage-motion.wav` and `preview-reading-sequence.wav` in that
+feature's `evidence/` directory. The preserved baseline measurements and
+previews are in `specs/312-lucky-meter-instrument-audio-identities/evidence/`.
+All are signal measurements rendered in headless Chromium, not a subjective
+listening review or physical-device test.

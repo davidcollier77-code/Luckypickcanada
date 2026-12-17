@@ -21,6 +21,10 @@ import {
   WILLOW_CRACKLE_FADE_MS as ENGINE_FADE_MS,
 } from '../app/lib/lucky-meter/firework-finale';
 import { LUCKY_METER_SOUND_SOURCES } from '../app/lib/lucky-meter/audio';
+import {
+  PERCENTAGE_END_MS,
+  PERCENTAGE_START_MS,
+} from '../app/lib/lucky-meter/choreography';
 
 const neutral = () => 0.5;
 
@@ -138,13 +142,14 @@ describe('event audio cue map', () => {
       expect(isEventCue(cue)).toBe(false);
       expect(getCueLayers(cue, neutral)).toEqual([]);
     }
-    // The five percentage milestone cues join the existing vocabulary; no
-    // lifecycle markers enter the playable map.
+    // The continuous percentage motion layer and its five milestone accents
+    // join the existing vocabulary; no lifecycle markers enter the playable map.
     expect(EVENT_CUE_NAMES).toHaveLength(Object.keys(EVENT_CUE_LAYERS).length);
-    expect(EVENT_CUE_NAMES).toHaveLength(31);
+    expect(EVENT_CUE_NAMES).toHaveLength(32);
     expect(EVENT_CUE_NAMES).toContain('firework-willow');
     expect(EVENT_CUE_NAMES).toContain('finale-boom');
     for (const cue of [
+      'percentage-motion',
       'percentage-peak',
       'percentage-trough',
       'percentage-rise',
@@ -188,6 +193,30 @@ describe('event audio cue map', () => {
       '/sounds/lucky-meter-percentage-tick.wav',
     ]);
 
+    // The continuous motion bed shares the generation window and settles
+    // exactly on 11,300 ms through its envelope and the 60 ms stop slack.
+    expect(getCueLayers('percentage-motion', neutral)).toEqual([
+      {
+        sound: 'percentageMotion',
+        rate: 1,
+        volume: 0.13,
+        fadeInMs: 260,
+        fadeOutAtMs: 9040,
+        fadeOutMs: 300,
+      },
+    ]);
+    expect(LUCKY_METER_SOUND_SOURCES.percentageMotion.src).toEqual([
+      '/sounds/lucky-meter-percentage-motion.wav',
+    ]);
+    const [motion] = getCueLayers('percentage-motion', neutral);
+    expect(PERCENTAGE_START_MS + motion.fadeInMs).toBeLessThan(
+      PERCENTAGE_END_MS,
+    );
+    expect(
+      PERCENTAGE_START_MS + motion.fadeOutAtMs + motion.fadeOutMs + 60,
+    ).toBe(PERCENTAGE_END_MS);
+    expect(motion.volume).toBeLessThan(0.17);
+
     expect(getCueLayers('colour-pour', neutral)).toEqual([
       { sound: 'colourPour', rate: 1, volume: 0.5 },
     ]);
@@ -229,6 +258,7 @@ describe('event audio cue map', () => {
     for (const cue of [
       'wheel-start',
       'wheel-stop',
+      'percentage-motion',
       'percentage-peak',
       'percentage-trough',
       'percentage-rise',
@@ -257,6 +287,7 @@ describe('event audio cue map', () => {
       'wheelTurn',
       'wheelStop',
       'percentageTick',
+      'percentageMotion',
       'colourPour',
       'vesselFull',
       'numberArrival',

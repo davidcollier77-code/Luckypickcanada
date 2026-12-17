@@ -850,7 +850,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       const isSky = (url: string) => /lucky-meter-night-sky/.test(url);
       const isArtwork = (url: string) => /lucky-meter-artwork/.test(url);
       const isAudio = (url: string) =>
-        /(lucky-meter-wheel-turn|lucky-meter-wheel-stop|lucky-meter-percentage-tick|lucky-meter-colour-pour|lucky-meter-vessel-full|lucky-meter-number-arrival|crystal-ball-leaf|chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|lucky-meter-welcome-voice|lucky-meter-meteor-whoosh|lucky-meter-meteor-sizzle|mixkit-meteor|electrical_arc|lucky-meter-firework-burst|lucky-meter-silver-burst|lucky-meter-willow-crackle|mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
+        /(lucky-meter-wheel-turn|lucky-meter-wheel-stop|lucky-meter-percentage-tick|lucky-meter-percentage-motion|lucky-meter-colour-pour|lucky-meter-vessel-full|lucky-meter-number-arrival|crystal-ball-leaf|chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|lucky-meter-welcome-voice|lucky-meter-meteor-whoosh|lucky-meter-meteor-sizzle|mixkit-meteor|electrical_arc|lucky-meter-firework-burst|lucky-meter-silver-burst|lucky-meter-willow-crackle|mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
           url,
         );
       const firstIndex = (predicate: (url: string) => boolean) =>
@@ -944,7 +944,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         window as Window & { __luckyMeterAudioRequests?: typeof records }
       ).__luckyMeterAudioRequests = records;
       const isAudio = (name: string) =>
-        /(lucky-meter-wheel-turn|lucky-meter-wheel-stop|lucky-meter-percentage-tick|lucky-meter-colour-pour|lucky-meter-vessel-full|lucky-meter-number-arrival|crystal-ball-leaf|chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|lucky-meter-welcome-voice|lucky-meter-meteor-whoosh|lucky-meter-meteor-sizzle|mixkit-meteor|electrical_arc|lucky-meter-firework-burst|lucky-meter-silver-burst|lucky-meter-willow-crackle|mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
+        /(lucky-meter-wheel-turn|lucky-meter-wheel-stop|lucky-meter-percentage-tick|lucky-meter-percentage-motion|lucky-meter-colour-pour|lucky-meter-vessel-full|lucky-meter-number-arrival|crystal-ball-leaf|chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|lucky-meter-welcome-voice|lucky-meter-meteor-whoosh|lucky-meter-meteor-sizzle|mixkit-meteor|electrical_arc|lucky-meter-firework-burst|lucky-meter-silver-burst|lucky-meter-willow-crackle|mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
           name,
         );
       new PerformanceObserver((list) => {
@@ -964,7 +964,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       // started during the load would still be in this recorded list.
       const start = await waitForStart(page);
       await start.click();
-      // Wait for all ten opening files, not the first record: a celebration
+      // Wait for all eleven opening files, not the first record: a celebration
       // cue can finish while an opening cue is still pending, and that pending
       // cue is exactly what this check must not miss.
       await expect
@@ -972,7 +972,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
           () =>
             page.evaluate(() => {
               const opening =
-                /(lucky-meter-wheel-turn|lucky-meter-wheel-stop|lucky-meter-percentage-tick|lucky-meter-colour-pour|lucky-meter-vessel-full|lucky-meter-number-arrival|crystal-ball-leaf|chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle)/;
+                /(lucky-meter-wheel-turn|lucky-meter-wheel-stop|lucky-meter-percentage-tick|lucky-meter-percentage-motion|lucky-meter-colour-pour|lucky-meter-vessel-full|lucky-meter-number-arrival|crystal-ball-leaf|chime-sound|lucky-meter-arrival-wind|lucky-meter-arrival-rustle)/;
               const names = (
                 (
                   window as Window & {
@@ -986,7 +986,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
             }),
           { timeout: 20_000 },
         )
-        .toBe(10);
+        .toBe(11);
 
       const measured = await page.evaluate(() => {
         const navigation = performance.getEntriesByType('navigation')[0] as

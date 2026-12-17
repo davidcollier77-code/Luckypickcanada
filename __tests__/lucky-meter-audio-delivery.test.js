@@ -61,6 +61,7 @@ const CORE_KEYS = [
   'wheelTurn',
   'wheelStop',
   'percentageTick',
+  'percentageMotion',
   'segmentOpen',
   'colourPour',
   'vesselFull',
@@ -104,7 +105,7 @@ describe('Lucky Meter audio delivery', () => {
     vi.resetModules();
   });
 
-  it('keeps the twenty cues, their sources, volumes and the file list', async () => {
+  it('keeps the twenty-one cues, their sources, volumes and the file list', async () => {
     const audio = await loadAudioModule();
     expect(audio.LUCKY_METER_SOUND_KEYS).toEqual([...CORE_KEYS, ...EVENT_KEYS]);
     expect(audio.LUCKY_METER_CORE_SOUND_KEYS).toEqual(CORE_KEYS);
@@ -113,6 +114,7 @@ describe('Lucky Meter audio delivery', () => {
       '/sounds/lucky-meter-wheel-turn.wav',
       '/sounds/lucky-meter-wheel-stop.wav',
       '/sounds/lucky-meter-percentage-tick.wav',
+      '/sounds/lucky-meter-percentage-motion.wav',
       '/sounds/crystal-ball-leaf.mp3',
       '/sounds/crystal-ball-leaf.wav',
       '/sounds/lucky-meter-colour-pour.wav',
@@ -132,8 +134,8 @@ describe('Lucky Meter audio delivery', () => {
       '/sounds/lucky-meter-finale-boom.wav',
       '/sounds/lucky-meter-thunder-rumble.wav',
     ]);
-    expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(20);
-    expect(audio.LUCKY_METER_AUDIO_FILES).toHaveLength(21);
+    expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(21);
+    expect(audio.LUCKY_METER_AUDIO_FILES).toHaveLength(22);
 
     // Constructing the set must not fetch anything: no cue is eager any more.
     await audio.prepareLuckyMeterAudio({ timeoutMs: 50 }).catch(() => {});
@@ -147,6 +149,9 @@ describe('Lucky Meter audio delivery', () => {
     ]);
     expect(set.percentageTick.options.src).toEqual([
       '/sounds/lucky-meter-percentage-tick.wav',
+    ]);
+    expect(set.percentageMotion.options.src).toEqual([
+      '/sounds/lucky-meter-percentage-motion.wav',
     ]);
     expect(set.colourPour.options.src).toEqual([
       '/sounds/lucky-meter-colour-pour.wav',
@@ -178,11 +183,11 @@ describe('Lucky Meter audio delivery', () => {
     expect(set.meteorBurn.options.src).toEqual(['/sounds/mixkit-meteor.mp3']);
   });
 
-  it('loads only the ten opening cues and resolves after they are loaded', async () => {
+  it('loads only the eleven opening cues and resolves after they are loaded', async () => {
     const audio = await loadAudioModule();
     const set = await audio.prepareLuckyMeterAudio();
     expect(set).not.toBeNull();
-    expect(howls).toHaveLength(20);
+    expect(howls).toHaveLength(21);
 
     const set_ = byKey(audio);
     for (const key of CORE_KEYS) {
@@ -222,7 +227,7 @@ describe('Lucky Meter audio delivery', () => {
     expect(
       audio.getLuckyMeterAudioReadiness({ loadEventCues: true }).ready,
     ).toBe(true);
-    expect(howls).toHaveLength(20);
+    expect(howls).toHaveLength(21);
   });
 
   it('does not reload a cue on a second preparation', async () => {
@@ -233,7 +238,7 @@ describe('Lucky Meter audio delivery', () => {
     const set = byKey(audio);
     await audio.prepareLuckyMeterAudio({ loadEventCues: true });
 
-    expect(howls).toHaveLength(20);
+    expect(howls).toHaveLength(21);
     for (const key of [...CORE_KEYS, ...EVENT_KEYS]) {
       expect(set[key].load, `${key} should load once`).toHaveBeenCalledTimes(1);
     }
@@ -268,6 +273,23 @@ describe('Lucky Meter audio delivery', () => {
     expect(readiness.errors.wheelTurn).toMatch(/failed to load/);
   });
 
+  it('reports a failed percentage motion cue without blocking the other reading cues', async () => {
+    behaviour.onLoad = (options) =>
+      options.src[0].includes('percentage-motion') ? 'error' : 'load';
+    const audio = await loadAudioModule();
+
+    await expect(audio.prepareLuckyMeterAudio()).rejects.toThrow(
+      /percentageMotion/,
+    );
+    const readiness = audio.getLuckyMeterAudioReadiness();
+    expect(readiness.ready).toBe(false);
+    expect(readiness.failed).toEqual(['percentageMotion']);
+    expect(readiness.loaded).toEqual(
+      CORE_KEYS.filter((key) => key !== 'percentageMotion'),
+    );
+    expect(readiness.errors.percentageMotion).toMatch(/failed to load/);
+  });
+
   it('rejects a cue that never settles instead of waiting forever', async () => {
     behaviour.onLoad = () => 'silent';
     const audio = await loadAudioModule();
@@ -287,7 +309,7 @@ describe('Lucky Meter audio delivery', () => {
     await audio.prepareLuckyMeterAudio({ loadEventCues: true });
     const recreated = howls.slice(before);
 
-    expect(recreated).toHaveLength(20);
+    expect(recreated).toHaveLength(21);
     expect(recreated.every((howl) => howl.options.preload === false)).toBe(
       true,
     );

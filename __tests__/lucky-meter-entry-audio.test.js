@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * Entry preparation depth for the Lucky Meter sound set.
  *
  * A capable connection prepares every cue; a constrained tier, Save-Data or a
- * slow connection prepares the ten opening cues (including every reading
+ * slow connection prepares the eleven opening cues (including every reading
  * identity) plus both finale layers. The cue set, its sources, volumes and
  * playback owner are unchanged.
  */
@@ -45,6 +45,7 @@ const CORE = [
   'wheelTurn',
   'wheelStop',
   'percentageTick',
+  'percentageMotion',
   'segmentOpen',
   'colourPour',
   'vesselFull',
@@ -80,12 +81,13 @@ describe('Lucky Meter entry audio scope', () => {
     expect(audio.getLuckyMeterEntrySoundKeys()).toEqual(
       audio.LUCKY_METER_SOUND_KEYS,
     );
-    expect(audio.getLuckyMeterEntrySoundKeys()).toHaveLength(20);
+    expect(audio.getLuckyMeterEntrySoundKeys()).toHaveLength(21);
     expect(audio.getLuckyMeterEntrySoundKeys()).toEqual(
       expect.arrayContaining([
         'wheelTurn',
         'wheelStop',
         'percentageTick',
+        'percentageMotion',
         'colourPour',
         'vesselFull',
         'numberArrival',
@@ -97,7 +99,7 @@ describe('Lucky Meter entry audio scope', () => {
     );
   });
 
-  it('prepares the ten opening cues and both finale layers when the plan is constrained', async () => {
+  it('prepares the eleven opening cues and both finale layers when the plan is constrained', async () => {
     const audio = await loadAudio();
     for (const constrained of [
       { tier: 'constrained', prefetch: 'full', audioPreload: 'speculative' },
@@ -113,17 +115,61 @@ describe('Lucky Meter entry audio scope', () => {
       plan.current = constrained;
       const keys = audio.getLuckyMeterEntrySoundKeys();
       expect(keys).toEqual([...CORE, 'finaleBoom', 'fireworkBurst']);
-      expect(keys).toHaveLength(12);
+      expect(keys).toHaveLength(13);
       // Every reading identity is ready before Start on every entry tier.
       for (const readingKey of [
         'wheelTurn',
         'wheelStop',
         'percentageTick',
+        'percentageMotion',
         'colourPour',
         'vesselFull',
         'numberArrival',
       ]) {
         expect(keys, constrained.tier).toContain(readingKey);
+      }
+    }
+  });
+
+  it('keeps the full reading mix present on constrained, balanced and high tiers', async () => {
+    const audio = await loadAudio();
+    const tiers = [
+      {
+        tier: 'constrained',
+        prefetch: 'none',
+        audioPreload: 'intent',
+        saveData: false,
+        expected: 13,
+      },
+      {
+        tier: 'balanced',
+        prefetch: 'strong-intent',
+        audioPreload: 'eager',
+        saveData: false,
+        expected: 21,
+      },
+      {
+        tier: 'high',
+        prefetch: 'intent',
+        audioPreload: 'eager',
+        saveData: false,
+        expected: 21,
+      },
+    ];
+    for (const tier of tiers) {
+      plan.current = tier;
+      const keys = audio.getLuckyMeterEntrySoundKeys();
+      expect(keys, tier.tier).toHaveLength(tier.expected);
+      for (const readingKey of [
+        'wheelTurn',
+        'wheelStop',
+        'percentageTick',
+        'percentageMotion',
+        'colourPour',
+        'vesselFull',
+        'numberArrival',
+      ]) {
+        expect(keys, `${tier.tier}:${readingKey}`).toContain(readingKey);
       }
     }
   });
@@ -138,12 +184,13 @@ describe('Lucky Meter entry audio scope', () => {
     await audio.prepareLuckyMeterEntryAudio({ trigger: 'entry:homepage-cta' });
 
     const loaded = howls.filter((howl) => howl.load.mock.calls.length > 0);
-    expect(loaded).toHaveLength(12);
+    expect(loaded).toHaveLength(13);
     const sources = loaded.map((howl) => howl.options.src[0]);
     expect(sources).toEqual([
       '/sounds/lucky-meter-wheel-turn.wav',
       '/sounds/lucky-meter-wheel-stop.wav',
       '/sounds/lucky-meter-percentage-tick.wav',
+      '/sounds/lucky-meter-percentage-motion.wav',
       '/sounds/crystal-ball-leaf.mp3',
       '/sounds/lucky-meter-colour-pour.wav',
       '/sounds/lucky-meter-vessel-full.wav',
@@ -167,12 +214,13 @@ describe('Lucky Meter entry audio scope', () => {
     await audio.prepareLuckyMeterEntryAudio({ trigger: 'route' });
 
     const loaded = howls.filter((howl) => howl.load.mock.calls.length > 0);
-    expect(loaded).toHaveLength(10);
+    expect(loaded).toHaveLength(11);
     const sources = loaded.map((howl) => howl.options.src[0]);
     expect(sources).toEqual([
       '/sounds/lucky-meter-wheel-turn.wav',
       '/sounds/lucky-meter-wheel-stop.wav',
       '/sounds/lucky-meter-percentage-tick.wav',
+      '/sounds/lucky-meter-percentage-motion.wav',
       '/sounds/crystal-ball-leaf.mp3',
       '/sounds/lucky-meter-colour-pour.wav',
       '/sounds/lucky-meter-vessel-full.wav',
@@ -214,13 +262,13 @@ describe('Lucky Meter entry audio scope', () => {
     await audio.prepareLuckyMeterEntryAudio({ trigger: 'creative-experience' });
     expect(
       howls.filter((howl) => howl.load.mock.calls.length > 0),
-    ).toHaveLength(10);
+    ).toHaveLength(11);
 
     // A manual request shares the already-loaded opening set and adds nothing.
     await audio.prepareLuckyMeterEntryAudio({ trigger: 'manual' });
     expect(
       howls.filter((howl) => howl.load.mock.calls.length > 0),
-    ).toHaveLength(10);
+    ).toHaveLength(11);
   });
 
   it('keeps the Start activation for the event cues', async () => {
@@ -231,13 +279,13 @@ describe('Lucky Meter entry audio scope', () => {
       audioPreload: 'speculative',
     };
     await audio.prepareLuckyMeterAudio({ loadEventCues: true });
-    expect(howls).toHaveLength(20);
+    expect(howls).toHaveLength(21);
     expect(howls.every((howl) => howl.load.mock.calls.length > 0)).toBe(true);
 
     // The entry scope is a real subset: the eight event-family cues beyond the
     // finale pair are left for activation on a constrained device.
     const entryKeys = audio.getLuckyMeterEntrySoundKeys();
-    expect(entryKeys.length).toBe(12);
+    expect(entryKeys.length).toBe(13);
     expect(entryKeys).not.toContain('impactMeteor');
     expect(entryKeys).not.toContain('thunderRumble');
   });

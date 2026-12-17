@@ -465,6 +465,7 @@ export default function DailyResonance({
   >({});
   const audioStopTimersRef = useRef<number[]>([]);
   const readingStopTimersRef = useRef<number[]>([]);
+  const readingEnvelopeTimersRef = useRef<number[]>([]);
   const readingAudioSuppressedRef = useRef(false);
   const sequenceGenerationRef = useRef(0);
   const revealProtectionRef = useRef<(() => void) | null>(null);
@@ -600,10 +601,15 @@ export default function DailyResonance({
    * a reading is cancelled, replaced, hidden, rolled over or unmounted; it is
    * paired with the sequence token and the timer clears in `clearSequence` so
    * a later reading can never overlap a stopped one or receive stale callbacks.
-   * Previous fade-stop timers are cancelled first so repeated cleanup never
-   * accumulates orphaned timer handles.
+   * Previous reading envelope and fade-stop timers are cancelled first so
+   * repeated cleanup or a hidden tab never accumulates orphaned timer handles
+   * or lets a stale layer envelope fire on a stopped instance.
    */
   const stopReadingAudio = useCallback((fadeMs = 120) => {
+    readingEnvelopeTimersRef.current.forEach((timer) =>
+      window.clearTimeout(timer),
+    );
+    readingEnvelopeTimersRef.current = [];
     readingStopTimersRef.current.forEach((timer) => window.clearTimeout(timer));
     readingStopTimersRef.current = [];
     const active = readingSoundInstancesRef.current;
@@ -796,6 +802,12 @@ export default function DailyResonance({
           layer.fadeOutMs > 0 &&
           typeof sound.fade === 'function'
         ) {
+          // Reading layers cancel their envelope timers when the reading is
+          // stopped or hidden; event layers keep the existing arrival/thunder
+          // timer ownership.
+          const envelopeTimers = REVEAL_CUE_SOUNDS.includes(layer.sound)
+            ? readingEnvelopeTimersRef
+            : audioStopTimersRef;
           const fadeTimer = window.setTimeout(() => {
             try {
               sound.fade(target, 0, layer.fadeOutMs, id);
@@ -809,9 +821,9 @@ export default function DailyResonance({
                 // Optional audio only.
               }
             }, layer.fadeOutMs + 60);
-            audioStopTimersRef.current.push(stopTimer);
+            envelopeTimers.current.push(stopTimer);
           }, layer.fadeOutAtMs);
-          audioStopTimersRef.current.push(fadeTimer);
+          envelopeTimers.current.push(fadeTimer);
         }
       } catch {
         // A failed cue never affects the visual sequence.
@@ -1263,10 +1275,14 @@ export default function DailyResonance({
       scheduleReading(() => {
         setStage('generating');
         playEventCue('wheel-start');
+        // The continuous percentage motion bed shares generation's start and
+        // ends on the 11,300 ms window close through its authored envelope.
+        playEventCue('percentage-motion');
       }, PERCENTAGE_START_MS);
       // The percentage display has its own independent clock: its restrained
-      // milestone ticks run inside the wheel window and continue after the
-      // wheel has stopped. The landing tick shares the lock frame with the pour.
+      // milestone accents punctuate the motion bed inside the wheel window and
+      // continue after the wheel has stopped. The landing tick shares the lock
+      // frame with the pour.
       for (const milestone of getPercentageCueSchedule()) {
         if (milestone.cue === 'percentage-land') continue;
         scheduleReading(() => playEventCue(milestone.cue), milestone.atMs);
@@ -1713,6 +1729,10 @@ export default function DailyResonance({
 
       audioStopTimersRef.current.forEach((timer) => window.clearTimeout(timer));
       audioStopTimersRef.current = [];
+      readingEnvelopeTimersRef.current.forEach((timer) =>
+        window.clearTimeout(timer),
+      );
+      readingEnvelopeTimersRef.current = [];
       readingStopTimersRef.current.forEach((timer) =>
         window.clearTimeout(timer),
       );

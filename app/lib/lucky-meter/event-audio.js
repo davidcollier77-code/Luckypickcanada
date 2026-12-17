@@ -45,9 +45,11 @@ export const EVENT_CUE_LAYERS = Object.freeze({
   // real recordings (see public/sounds/lucky-meter-instrument-audio-sources.md):
   //   wheel-start / wheel-stop   physical rotation and a short mechanical
   //                              lock detent, shaped to the approved spin curve
-  //   percentage-*               one restrained wine-glass tick per visual
-  //                              beat of the five-beat generation; it keeps
-  //                              going independently after the wheel stops
+  //   percentage-motion / ticks  a continuous, restrained glass/crystal motion
+  //                              bed for the full 9.4 s generation window, with
+  //                              one short wine-glass tick punctuating each of
+  //                              the five visual beats; both continue
+  //                              independently after the wheel stops
   //   colour-pour / bowl-full    a real 2 s liquid pour into glass and a
   //                              soft droplet-plus-glass vessel finish
   //   number-depart / number-reveal  a soft crystal release and a weighted
@@ -103,9 +105,25 @@ export const EVENT_CUE_LAYERS = Object.freeze({
   // the visual stop at 6,300 ms except the short mechanical detent.
   'wheel-start': [{ sound: 'wheelTurn', rate: 1, volume: 0.44 }],
   'wheel-stop': [{ sound: 'wheelStop', rate: 1, volume: 0.46 }],
-  // The percentage display's restrained crystal counter: one short glass tick
-  // per visual beat, in five different pitch/weight steps, never overlapping.
-  // The final landing tick is deliberately slightly lower and fuller.
+  // The percentage display's continuous glass/crystal motion bed: processed
+  // from the same wine-glass recording, it covers the full 9.4 s generation
+  // window at a quiet level. The fade starts 9,040 ms after cue start and runs
+  // 300 ms; the component's existing 60 ms stop slack ends it exactly on the
+  // 11,300 ms landing frame, leaving no motion sound under the pour.
+  'percentage-motion': [
+    {
+      sound: 'percentageMotion',
+      rate: 1,
+      volume: 0.13,
+      fadeInMs: 260,
+      fadeOutAtMs: 9040,
+      fadeOutMs: 300,
+    },
+  ],
+  // The percentage display's five restrained crystal accents: one short glass
+  // tick per visual beat, in five different pitch/weight steps, never
+  // overlapping. They punctuate the motion bed above, and the final landing
+  // tick is deliberately slightly lower and fuller.
   'percentage-peak': [{ sound: 'percentageTick', rate: 1.06, volume: 0.25 }],
   'percentage-trough': [{ sound: 'percentageTick', rate: 0.86, volume: 0.19 }],
   'percentage-rise': [{ sound: 'percentageTick', rate: 0.98, volume: 0.22 }],
@@ -254,6 +272,7 @@ export const REVEAL_CUE_SOUNDS = Object.freeze([
   'wheelTurn',
   'wheelStop',
   'percentageTick',
+  'percentageMotion',
   'colourPour',
   'vesselFull',
   'numberArrival',

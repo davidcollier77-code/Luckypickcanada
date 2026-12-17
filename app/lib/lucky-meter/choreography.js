@@ -140,7 +140,9 @@ export function getChoreography(elapsedMs) {
 }
 
 /**
- * The independent percentage display's five restrained milestone cues.
+ * The independent percentage display's five restrained milestone accents.
+ * The continuous `percentage-motion` bed that runs beneath them is listed in
+ * `getRevealCueSchedule()` at `PERCENTAGE_START_MS`.
  *
  * @returns {Array<{ cue: string, atMs: number }>}
  */
@@ -158,14 +160,16 @@ export function getPercentageCueSchedule() {
  * The cue names the sequence emits and the storyboard time each one lands on.
  * Used by the component and asserted by the unit suite so a cue can never fire
  * before its visual event. The wheel and percentage windows overlap only after
- * the wheel starts; the percentage ticks continue independently after the
- * wheel stops and land with the pour.
+ * the wheel starts; the continuous percentage motion bed begins with the wheel
+ * start, then continues independently after the wheel stops. The milestone
+ * ticks punctuate it and the landing tick shares the pour frame.
  *
  * @returns {Array<{ cue: string, atMs: number }>}
  */
 export function getRevealCueSchedule() {
   return [
     { cue: 'wheel-start', atMs: PERCENTAGE_START_MS },
+    { cue: 'percentage-motion', atMs: PERCENTAGE_START_MS },
     { cue: 'percentage-peak', atMs: PERCENTAGE_CUE_TIMES.peak },
     { cue: 'percentage-trough', atMs: PERCENTAGE_CUE_TIMES.trough },
     { cue: 'wheel-stop', atMs: WHEEL_END_MS },
