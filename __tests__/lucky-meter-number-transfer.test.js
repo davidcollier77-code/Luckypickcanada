@@ -10,15 +10,19 @@ import {
 } from '../app/lib/lucky-meter/meter-layout.js';
 import {
   NUMBER_PAUSE_END_MS,
+  PERCENTAGE_CUE_TIMES,
   PERCENTAGE_END_MS,
   PERCENTAGE_START_MS,
   POUR_END_MS,
   REVEAL_COMPLETE_MS,
   WHEEL_END_MS,
   getChoreography,
+  getPercentageCueSchedule,
   getRevealCueSchedule,
 } from '../app/lib/lucky-meter/choreography.js';
 import { getCueLayers } from '../app/lib/lucky-meter/event-audio.js';
+import { GENERATION_BEATS } from '../app/lib/lucky-meter/reveal.js';
+import { STORYBOARD_TIMING } from '../app/lib/lucky-meter/storyboard.js';
 
 /** The wheel angle that lands `index` under the fixed 7:30 spout. */
 function landedAngle(index) {
@@ -66,7 +70,9 @@ describe('Lucky Number transfer', () => {
     let previous = sampleNumberPath(path, 0);
     for (let step = 1; step <= 64; step += 1) {
       const point = sampleNumberPath(path, step / 64);
-      expect(Math.hypot(point.x - previous.x, point.y - previous.y)).toBeLessThan(0.25);
+      expect(
+        Math.hypot(point.x - previous.x, point.y - previous.y),
+      ).toBeLessThan(0.25);
       previous = point;
     }
   });
@@ -86,7 +92,12 @@ describe('Choreography', () => {
     const schedule = getRevealCueSchedule();
     expect(schedule).toEqual([
       { cue: 'wheel-start', atMs: PERCENTAGE_START_MS },
+      { cue: 'percentage-peak', atMs: 4720 },
+      { cue: 'percentage-trough', atMs: 6224 },
       { cue: 'wheel-stop', atMs: WHEEL_END_MS },
+      { cue: 'percentage-rise', atMs: 7728 },
+      { cue: 'percentage-settle', atMs: 9984 },
+      { cue: 'percentage-land', atMs: PERCENTAGE_END_MS },
       { cue: 'colour-pour', atMs: PERCENTAGE_END_MS },
       { cue: 'bowl-full', atMs: POUR_END_MS },
       { cue: 'number-depart', atMs: NUMBER_PAUSE_END_MS },
@@ -95,22 +106,83 @@ describe('Choreography', () => {
     for (const { cue } of schedule) {
       expect(getCueLayers(cue, () => 0.5).length).toBeGreaterThan(0);
     }
+    // The schedule is chronological except the two cues that share the lock
+    // frame (landing tick then pour), whose order is fixed.
+    for (let index = 1; index < schedule.length; index += 1) {
+      expect(schedule[index].atMs).toBeGreaterThanOrEqual(
+        schedule[index - 1].atMs,
+      );
+    }
+  });
+
+  it('derives the five percentage milestones from the sampled generation beats', () => {
+    const fractionTimes = Object.fromEntries(
+      Object.entries(GENERATION_BEATS).map(([key, fraction]) => [
+        key,
+        PERCENTAGE_START_MS +
+          Math.round(fraction * STORYBOARD_TIMING.percentageMs),
+      ]),
+    );
+    expect(PERCENTAGE_CUE_TIMES).toEqual({
+      peak: fractionTimes.peak,
+      trough: fractionTimes.trough,
+      rise: fractionTimes.rise,
+      settle: fractionTimes.erraticEnd,
+      land: PERCENTAGE_END_MS,
+    });
+    expect(PERCENTAGE_CUE_TIMES).toEqual({
+      peak: 4720,
+      trough: 6224,
+      rise: 7728,
+      settle: 9984,
+      land: 11300,
+    });
+    const percentage = getPercentageCueSchedule();
+    expect(percentage.map(({ cue }) => cue)).toEqual([
+      'percentage-peak',
+      'percentage-trough',
+      'percentage-rise',
+      'percentage-settle',
+      'percentage-land',
+    ]);
+    expect(percentage.map(({ atMs }) => atMs)).toEqual([
+      PERCENTAGE_CUE_TIMES.peak,
+      PERCENTAGE_CUE_TIMES.trough,
+      PERCENTAGE_CUE_TIMES.rise,
+      PERCENTAGE_CUE_TIMES.settle,
+      PERCENTAGE_CUE_TIMES.land,
+    ]);
+    // The first tick waits for the display window to start, the wheel stops
+    // after the trough tick, and three ticks continue independently after it.
+    expect(percentage[0].atMs).toBeGreaterThanOrEqual(PERCENTAGE_START_MS);
+    expect(percentage[percentage.length - 1].atMs).toBe(PERCENTAGE_END_MS);
+    const afterWheelStop = percentage.filter(({ atMs }) => atMs > WHEEL_END_MS);
+    expect(afterWheelStop.map(({ cue }) => cue)).toEqual([
+      'percentage-rise',
+      'percentage-settle',
+      'percentage-land',
+    ]);
+    expect(percentage.every(({ atMs }) => atMs <= PERCENTAGE_END_MS)).toBe(
+      true,
+    );
   });
 
   it('holds focus through the pour and releases it after the arrival', () => {
     expect(getChoreography(0).focus).toBe(0);
     expect(getChoreography(POUR_END_MS).focus).toBeGreaterThan(0.9);
     expect(getChoreography(REVEAL_COMPLETE_MS).focus).toBeLessThan(0.5);
-    expect(getChoreography((PERCENTAGE_END_MS + POUR_END_MS) / 2).pourGlow).toBeGreaterThan(0);
+    expect(
+      getChoreography((PERCENTAGE_END_MS + POUR_END_MS) / 2).pourGlow,
+    ).toBeGreaterThan(0);
     expect(getChoreography(POUR_END_MS + 1).pourGlow).toBe(0);
     expect(getChoreography(REVEAL_COMPLETE_MS).settle).toBe(1);
   });
 
   it('lights the number trail only inside its transfer window', () => {
     expect(getChoreography(NUMBER_PAUSE_END_MS - 1).flight).toBeLessThan(0.001);
-    expect(getChoreography((NUMBER_PAUSE_END_MS + REVEAL_COMPLETE_MS) / 2).flight).toBeGreaterThan(
-      0.8,
-    );
+    expect(
+      getChoreography((NUMBER_PAUSE_END_MS + REVEAL_COMPLETE_MS) / 2).flight,
+    ).toBeGreaterThan(0.8);
     expect(getChoreography(REVEAL_COMPLETE_MS + 1).flight).toBeLessThan(0.001);
   });
 });

@@ -80,7 +80,10 @@ import {
   getMessageTypingMs,
   getSparkWritingMs,
 } from '../app/lib/lucky-meter/storyboard';
-import { getChoreography } from '../app/lib/lucky-meter/choreography';
+import {
+  getChoreography,
+  getPercentageCueSchedule,
+} from '../app/lib/lucky-meter/choreography';
 import {
   buildColourSpin,
   colourPointerRotation,
@@ -104,6 +107,7 @@ import {
   WILLOW_CRACKLE_FADE_MS,
   getCueLayers,
   isEventCue,
+  REVEAL_CUE_SOUNDS,
   SUSTAINED_EVENT_SOUNDS,
 } from '../app/lib/lucky-meter/event-audio';
 import {
@@ -456,7 +460,13 @@ export default function DailyResonance({
   const eventSoundInstancesRef = useRef<
     Record<string, Array<{ id: number; volume: number }>>
   >({});
+  const readingSoundInstancesRef = useRef<
+    Record<string, Array<{ id: number; volume: number }>>
+  >({});
   const audioStopTimersRef = useRef<number[]>([]);
+  const readingStopTimersRef = useRef<number[]>([]);
+  const readingAudioSuppressedRef = useRef(false);
+  const sequenceGenerationRef = useRef(0);
   const revealProtectionRef = useRef<(() => void) | null>(null);
   const startRevealTimerRef = useRef<number | null>(null);
   const revealSafetyTimerRef = useRef<number | null>(null);
@@ -585,15 +595,72 @@ export default function DailyResonance({
   const showCountdown = !isCompact && dockReady && !stageActive;
   const showShare = !isCompact && dockReady && isRevealed && Boolean(result);
 
+  /**
+   * Fades and stops the live instances of the reading's own layers. Called when
+   * a reading is cancelled, replaced, hidden, rolled over or unmounted; it is
+   * paired with the sequence token and the timer clears in `clearSequence` so
+   * a later reading can never overlap a stopped one or receive stale callbacks.
+   * Previous fade-stop timers are cancelled first so repeated cleanup never
+   * accumulates orphaned timer handles.
+   */
+  const stopReadingAudio = useCallback((fadeMs = 120) => {
+    readingStopTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    readingStopTimersRef.current = [];
+    const active = readingSoundInstancesRef.current;
+    readingSoundInstancesRef.current = {};
+    const sounds = getLuckyMeterAudio();
+    if (!sounds) return;
+    REVEAL_CUE_SOUNDS.forEach((key) => {
+      const sound = sounds[key];
+      const instances = active[key] ?? [];
+      if (!sound || instances.length === 0) return;
+      instances.forEach(({ id, volume }) => {
+        let current = volume;
+        try {
+          const live =
+            typeof sound.volume === 'function' ? sound.volume(id) : undefined;
+          if (Number.isFinite(live)) current = live;
+        } catch {
+          // Keep the authored target if the getter is unavailable.
+        }
+        try {
+          if (typeof sound.fade === 'function') {
+            sound.fade(current, 0, fadeMs, id);
+            const timer = window.setTimeout(() => {
+              try {
+                sound.stop(id);
+              } catch {
+                // Optional audio only.
+              }
+            }, fadeMs + 60);
+            readingStopTimersRef.current.push(timer);
+          } else {
+            sound.stop(id);
+          }
+        } catch {
+          try {
+            sound.stop(id);
+          } catch {
+            // Optional audio only.
+          }
+        }
+      });
+    });
+  }, []);
+
   const clearSequence = useCallback(() => {
+    sequenceGenerationRef.current += 1;
     timersRef.current.forEach((timer) => window.clearTimeout(timer));
     timersRef.current = [];
+    audioStopTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    audioStopTimersRef.current = [];
+    stopReadingAudio();
     generationPaintedRef.current = false;
     if (rafRef.current !== null) {
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-  }, []);
+  }, [stopReadingAudio]);
 
   const schedule = useCallback((callback: () => void, delayMs: number) => {
     const timer = window.setTimeout(callback, Math.max(0, delayMs));
@@ -714,6 +781,11 @@ export default function DailyResonance({
           instances.push({ id, volume: target });
           eventSoundInstancesRef.current[layer.sound] = instances;
         }
+        if (REVEAL_CUE_SOUNDS.includes(layer.sound) && typeof id === 'number') {
+          const instances = readingSoundInstancesRef.current[layer.sound] ?? [];
+          instances.push({ id, volume: target });
+          readingSoundInstancesRef.current[layer.sound] = instances;
+        }
         // The arrival layers own their exit. The wind and both rustle accents
         // are silent before the Start gate; a stopped sound makes the timer a
         // harmless no-op.
@@ -773,7 +845,13 @@ export default function DailyResonance({
       };
     }
 
-    getCueLayers(cue).forEach(scheduleLayer);
+    const suppressReadingAudio = readingAudioSuppressedRef.current;
+    getCueLayers(cue).forEach((layer) => {
+      if (suppressReadingAudio && REVEAL_CUE_SOUNDS.includes(layer.sound)) {
+        return;
+      }
+      scheduleLayer(layer);
+    });
   }, []);
 
   /**
@@ -1111,13 +1189,27 @@ export default function DailyResonance({
         setAnnouncement('Preparing today’s resonance.');
       }
 
+      // A new reading owns fresh audio even if the previous one was hidden.
+      readingAudioSuppressedRef.current = false;
+      // Each run owns a sequence token. `clearSequence` increments it, so any
+      // callback from a cancelled, replaced or rolled-over reading fails this
+      // check even if its timer was already queued when the reading changed.
+      const sequenceId = ++sequenceGenerationRef.current;
+      const isCurrentSequence = () =>
+        isMountedRef.current && sequenceGenerationRef.current === sequenceId;
+      const scheduleReading = (callback: () => void, delayMs: number) =>
+        schedule(() => {
+          if (!isCurrentSequence()) return;
+          callback();
+        }, delayMs);
+
       const startedAt = performance.now();
       revealStartRef.current = startedAt;
       lastMotionPaintRef.current = -Infinity;
       let finished = false;
 
       const finish = () => {
-        if (finished || !isMountedRef.current) return;
+        if (finished || !isCurrentSequence()) return;
         finished = true;
         if (rafRef.current !== null) {
           window.cancelAnimationFrame(rafRef.current);
@@ -1168,19 +1260,26 @@ export default function DailyResonance({
 
       // Stage hand-offs and audio cues are timers, so a throttled frame clock
       // can never skip a cue. The frame loop only samples the live values.
-      schedule(() => {
-        if (!isMountedRef.current) return;
+      scheduleReading(() => {
         setStage('generating');
         playEventCue('wheel-start');
       }, PERCENTAGE_START_MS);
-      schedule(() => {
-        if (!isMountedRef.current) return;
+      // The percentage display has its own independent clock: its restrained
+      // milestone ticks run inside the wheel window and continue after the
+      // wheel has stopped. The landing tick shares the lock frame with the pour.
+      for (const milestone of getPercentageCueSchedule()) {
+        if (milestone.cue === 'percentage-land') continue;
+        scheduleReading(() => playEventCue(milestone.cue), milestone.atMs);
+      }
+      scheduleReading(() => {
         setIsFlashing(true);
         playEventCue('wheel-stop');
-        schedule(() => setIsFlashing(false), STORYBOARD_TIMING.flashMs + 40);
+        scheduleReading(
+          () => setIsFlashing(false),
+          STORYBOARD_TIMING.flashMs + 40,
+        );
       }, WHEEL_END_MS);
-      schedule(() => {
-        if (!isMountedRef.current) return;
+      scheduleReading(() => {
         // The stored result appears on the exact frame its own window closes,
         // even if a throttled frame clock has not sampled the last value.
         setMotion((previous) => ({
@@ -1190,6 +1289,7 @@ export default function DailyResonance({
         }));
         setStage('landed');
         setVesselPhase('filling');
+        playEventCue('percentage-land');
         playEventCue('colour-pour');
         setAnnouncement(
           `Today's resonance is ${next.percentage} percent. ${next.tier.label}.`,
@@ -1199,11 +1299,10 @@ export default function DailyResonance({
         // pours and the number travels. It is removed before the celebration.
         beginMessagePhase(next, duration);
       }, PERCENTAGE_END_MS);
-      schedule(() => {
-        if (isMountedRef.current) setStage('pouring');
+      scheduleReading(() => {
+        setStage('pouring');
       }, PERCENTAGE_END_MS + LANDED_BEAT_MS);
-      schedule(() => {
-        if (!isMountedRef.current) return;
+      scheduleReading(() => {
         // The pour ends full and drains only the selected chamber. A timer owns
         // this hand-off so a paused frame loop can never leave the vessel short.
         setMotion((previous) => ({
@@ -1215,16 +1314,15 @@ export default function DailyResonance({
         setVesselPhase('holding');
         playEventCue('bowl-full');
       }, POUR_END_MS);
-      schedule(() => {
-        if (!isMountedRef.current) return;
+      scheduleReading(() => {
         setVesselPhase('transferring');
         // The number leaves the cup here, not with the colour.
         playEventCue('number-depart');
       }, NUMBER_PAUSE_END_MS);
-      schedule(finish, REVEAL_COMPLETE_MS + 20);
+      scheduleReading(finish, REVEAL_COMPLETE_MS + 20);
 
       const step = (timestamp: number) => {
-        if (!isMountedRef.current) return;
+        if (!isCurrentSequence()) return;
         // The gate uses the vsync-aligned rAF timestamp; elapsed-time motion
         // values keep their existing performance.now() clock. Sampling the gate
         // with performance.now() would compare callback start latency instead of
@@ -1588,16 +1686,21 @@ export default function DailyResonance({
   ]);
 
   // A hidden tab pauses the visual timeline; any sustained event audio stops
-  // with it instead of continuing unobserved behind the frozen scene.
+  // with it instead of continuing unobserved behind the frozen scene. A
+  // reading's own layers also fade out and stay suppressed for that run so
+  // throttled timers cannot replay overdue cues together when the tab returns.
   useEffect(() => {
-    if (!stageActive || typeof document === 'undefined') return undefined;
+    if (typeof document === 'undefined') return undefined;
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') stopEventAudio(120);
+      if (document.visibilityState !== 'hidden') return;
+      readingAudioSuppressedRef.current = true;
+      stopReadingAudio(120);
+      if (stageActive) stopEventAudio(120);
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () =>
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [stageActive, stopEventAudio]);
+  }, [stageActive, stopEventAudio, stopReadingAudio]);
 
   // Unload only the Howl instances this experience prepared.
   useEffect(() => {
@@ -1610,7 +1713,12 @@ export default function DailyResonance({
 
       audioStopTimersRef.current.forEach((timer) => window.clearTimeout(timer));
       audioStopTimersRef.current = [];
+      readingStopTimersRef.current.forEach((timer) =>
+        window.clearTimeout(timer),
+      );
+      readingStopTimersRef.current = [];
       eventSoundInstancesRef.current = {};
+      readingSoundInstancesRef.current = {};
       releaseLuckyMeterAudio();
     };
   }, [clearSequence]);

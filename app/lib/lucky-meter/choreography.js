@@ -10,16 +10,42 @@
  * Nothing here selects a value, changes a duration or reorders a beat.
  */
 
+import { GENERATION_BEATS } from './reveal.js';
 import { STORYBOARD_TIMING } from './storyboard.js';
 
 export const PERCENTAGE_START_MS =
   STORYBOARD_TIMING.anticipationMs + STORYBOARD_TIMING.leafExitMs;
 export const WHEEL_END_MS = PERCENTAGE_START_MS + STORYBOARD_TIMING.wheelMs;
-export const PERCENTAGE_END_MS = PERCENTAGE_START_MS + STORYBOARD_TIMING.percentageMs;
+export const PERCENTAGE_END_MS =
+  PERCENTAGE_START_MS + STORYBOARD_TIMING.percentageMs;
 export const POUR_END_MS = PERCENTAGE_END_MS + STORYBOARD_TIMING.pourMs;
-export const NUMBER_PAUSE_END_MS = POUR_END_MS + STORYBOARD_TIMING.numberPauseMs;
-export const TRANSFER_END_MS = NUMBER_PAUSE_END_MS + STORYBOARD_TIMING.transferMs;
-export const REVEAL_COMPLETE_MS = TRANSFER_END_MS + STORYBOARD_TIMING.transferSettleMs;
+export const NUMBER_PAUSE_END_MS =
+  POUR_END_MS + STORYBOARD_TIMING.numberPauseMs;
+export const TRANSFER_END_MS =
+  NUMBER_PAUSE_END_MS + STORYBOARD_TIMING.transferMs;
+export const REVEAL_COMPLETE_MS =
+  TRANSFER_END_MS + STORYBOARD_TIMING.transferSettleMs;
+
+/**
+ * The five visual milestones of the independent percentage generation, in ms
+ * after Start. They are derived from the same beat fractions the readout
+ * samples in `reveal.js`, so audio can never drift from the display.
+ */
+export const PERCENTAGE_CUE_TIMES = Object.freeze({
+  peak:
+    PERCENTAGE_START_MS +
+    Math.round(GENERATION_BEATS.peak * STORYBOARD_TIMING.percentageMs),
+  trough:
+    PERCENTAGE_START_MS +
+    Math.round(GENERATION_BEATS.trough * STORYBOARD_TIMING.percentageMs),
+  rise:
+    PERCENTAGE_START_MS +
+    Math.round(GENERATION_BEATS.rise * STORYBOARD_TIMING.percentageMs),
+  settle:
+    PERCENTAGE_START_MS +
+    Math.round(GENERATION_BEATS.erraticEnd * STORYBOARD_TIMING.percentageMs),
+  land: PERCENTAGE_END_MS,
+});
 
 /** Every key the scene reads. Exported so a test can assert the vocabulary. */
 export const CHOREOGRAPHY_KEYS = Object.freeze([
@@ -80,7 +106,9 @@ export function getChoreography(elapsedMs) {
   const finished = time >= REVEAL_COMPLETE_MS;
 
   // Focus peaks on the landing beat and relaxes once the number has seated.
-  const focus = finished ? 0.42 : Math.max(spin, pour > 0 ? 1 : 0) * (1 - 0.25 * transfer);
+  const focus = finished
+    ? 0.42
+    : Math.max(spin, pour > 0 ? 1 : 0) * (1 - 0.25 * transfer);
 
   // The rim lights on the landing frame and stays lit through the reveal.
   const rim = time < WHEEL_END_MS ? 0 : finished ? 0.3 : 1;
@@ -96,25 +124,54 @@ export function getChoreography(elapsedMs) {
     banner: clamp01(0.18 + bannerFlare * 0.82),
     pourGlow:
       time >= PERCENTAGE_END_MS && time <= POUR_END_MS
-        ? clamp01(Math.sin(ramp(time, PERCENTAGE_END_MS, POUR_END_MS) * Math.PI) * 1.1)
+        ? clamp01(
+            Math.sin(ramp(time, PERCENTAGE_END_MS, POUR_END_MS) * Math.PI) *
+              1.1,
+          )
         : 0,
     flight: bell(time, NUMBER_PAUSE_END_MS, TRANSFER_END_MS),
-    dust: clamp01(0.32 + focus * 0.32 + bell(time, PERCENTAGE_END_MS, TRANSFER_END_MS) * 0.36),
+    dust: clamp01(
+      0.32 +
+        focus * 0.32 +
+        bell(time, PERCENTAGE_END_MS, TRANSFER_END_MS) * 0.36,
+    ),
     settle: finished ? 1 : 0,
   };
 }
 
 /**
+ * The independent percentage display's five restrained milestone cues.
+ *
+ * @returns {Array<{ cue: string, atMs: number }>}
+ */
+export function getPercentageCueSchedule() {
+  return [
+    { cue: 'percentage-peak', atMs: PERCENTAGE_CUE_TIMES.peak },
+    { cue: 'percentage-trough', atMs: PERCENTAGE_CUE_TIMES.trough },
+    { cue: 'percentage-rise', atMs: PERCENTAGE_CUE_TIMES.rise },
+    { cue: 'percentage-settle', atMs: PERCENTAGE_CUE_TIMES.settle },
+    { cue: 'percentage-land', atMs: PERCENTAGE_CUE_TIMES.land },
+  ];
+}
+
+/**
  * The cue names the sequence emits and the storyboard time each one lands on.
  * Used by the component and asserted by the unit suite so a cue can never fire
- * before its visual event.
+ * before its visual event. The wheel and percentage windows overlap only after
+ * the wheel starts; the percentage ticks continue independently after the
+ * wheel stops and land with the pour.
  *
  * @returns {Array<{ cue: string, atMs: number }>}
  */
 export function getRevealCueSchedule() {
   return [
     { cue: 'wheel-start', atMs: PERCENTAGE_START_MS },
+    { cue: 'percentage-peak', atMs: PERCENTAGE_CUE_TIMES.peak },
+    { cue: 'percentage-trough', atMs: PERCENTAGE_CUE_TIMES.trough },
     { cue: 'wheel-stop', atMs: WHEEL_END_MS },
+    { cue: 'percentage-rise', atMs: PERCENTAGE_CUE_TIMES.rise },
+    { cue: 'percentage-settle', atMs: PERCENTAGE_CUE_TIMES.settle },
+    { cue: 'percentage-land', atMs: PERCENTAGE_CUE_TIMES.land },
     { cue: 'colour-pour', atMs: PERCENTAGE_END_MS },
     { cue: 'bowl-full', atMs: POUR_END_MS },
     { cue: 'number-depart', atMs: NUMBER_PAUSE_END_MS },

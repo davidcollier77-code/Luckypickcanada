@@ -77,14 +77,18 @@ const EVENT_START_MS =
   getEventStartMs('Your luck is in the mid-range today.') + 200;
 
 const soundFor = (file) => howls.find((sound) => sound.src.endsWith(file));
-// These recordings belong to the arrival, wheel, pour, message and dock stages;
+// These recordings belong to the arrival, reading, message and dock stages;
 // they are not part of the celebration's cue vocabulary.
 const REVEAL_SOUNDS = [
   'lucky-meter-arrival-wind.wav',
   'lucky-meter-arrival-rustle.wav',
-  'starship-rail-gun-charge-35904.mp3',
+  'lucky-meter-wheel-turn.wav',
+  'lucky-meter-wheel-stop.wav',
+  'lucky-meter-percentage-tick.wav',
   'crystal-ball-leaf.mp3',
-  'mixkit-magic-sparkles.mp3',
+  'lucky-meter-colour-pour.wav',
+  'lucky-meter-vessel-full.wav',
+  'lucky-meter-number-arrival.wav',
   'chime-sound.mp3',
 ];
 const eventSounds = () =>
@@ -148,7 +152,8 @@ describe('Lucky Meter event cue playback', () => {
   it('plays no event cue before the cinematic starts', async () => {
     await startEvent();
     // The stage is mounted, but the engine has not emitted anything yet. Only
-    // the buildup cue has run, and that belongs to the reveal, not the event.
+    // the reading sequence has run, and that belongs to the reveal, not the
+    // event.
     for (const sound of eventSounds()) {
       expect(sound.play).not.toHaveBeenCalled();
     }
@@ -421,5 +426,367 @@ describe('Lucky Meter event cue playback', () => {
     for (const sound of howls) {
       expect(sound.unload).toHaveBeenCalled();
     }
+  });
+
+  it('schedules each reading identity on its storyboard beat and keeps percentage ticks independent after the wheel stops', async () => {
+    const advance = async (ms) => {
+      await act(async () => {
+        vi.advanceTimersByTime(ms);
+      });
+    };
+    render(<DailyResonance />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
+    const wheelStop = soundFor('lucky-meter-wheel-stop.wav');
+    const tick = soundFor('lucky-meter-percentage-tick.wav');
+    const pour = soundFor('lucky-meter-colour-pour.wav');
+    const full = soundFor('lucky-meter-vessel-full.wav');
+    const arrival = soundFor('lucky-meter-number-arrival.wav');
+    expect(wheelTurn).toBeTruthy();
+    expect(wheelStop).toBeTruthy();
+    expect(tick).toBeTruthy();
+    expect(pour).toBeTruthy();
+    expect(full).toBeTruthy();
+    expect(arrival).toBeTruthy();
+    // The retired charge and sparkle recordings are no longer in the set.
+    expect(soundFor('starship-rail-gun-charge-35904.mp3')).toBeUndefined();
+    expect(soundFor('mixkit-magic-sparkles.mp3')).toBeUndefined();
+
+    await advance(1899);
+    expect(wheelTurn.play).not.toHaveBeenCalled();
+    expect(tick.play).not.toHaveBeenCalled();
+
+    await advance(1);
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+    expect(wheelTurn.rate).toHaveBeenCalledWith(1, 1);
+    expect(wheelTurn.volume).toHaveBeenCalledWith(0.44, 1);
+    expect(wheelStop.play).not.toHaveBeenCalled();
+    expect(tick.play).not.toHaveBeenCalled();
+
+    await advance(2820);
+    expect(tick.play).toHaveBeenCalledTimes(1);
+    expect(tick.rate).toHaveBeenLastCalledWith(1.06, 1);
+    expect(tick.volume).toHaveBeenLastCalledWith(0.25, 1);
+    expect(wheelStop.play).not.toHaveBeenCalled();
+
+    await advance(1504);
+    expect(tick.play).toHaveBeenCalledTimes(2);
+    expect(tick.rate).toHaveBeenLastCalledWith(0.86, 1);
+    expect(tick.volume).toHaveBeenLastCalledWith(0.19, 1);
+
+    await advance(76);
+    expect(wheelStop.play).toHaveBeenCalledTimes(1);
+    expect(wheelStop.rate).toHaveBeenCalledWith(1, 1);
+    expect(wheelStop.volume).toHaveBeenCalledWith(0.46, 1);
+    expect(tick.play).toHaveBeenCalledTimes(2);
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+
+    // First percentage tick after the wheel has stopped (7,728 ms).
+    await advance(1428);
+    expect(tick.play).toHaveBeenCalledTimes(3);
+    expect(tick.rate).toHaveBeenLastCalledWith(0.98, 1);
+    expect(tick.volume).toHaveBeenLastCalledWith(0.22, 1);
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+    expect(wheelStop.play).toHaveBeenCalledTimes(1);
+
+    await advance(2256);
+    expect(tick.play).toHaveBeenCalledTimes(4);
+    expect(tick.rate).toHaveBeenLastCalledWith(0.91, 1);
+    expect(tick.volume).toHaveBeenLastCalledWith(0.17, 1);
+
+    // The landing tick and the pour share the lock frame (11,300 ms).
+    await advance(1316);
+    expect(tick.play).toHaveBeenCalledTimes(5);
+    expect(tick.rate).toHaveBeenLastCalledWith(0.78, 1);
+    expect(tick.volume).toHaveBeenLastCalledWith(0.26, 1);
+    expect(pour.play).toHaveBeenCalledTimes(1);
+    expect(pour.rate).toHaveBeenCalledWith(1, 1);
+    expect(pour.volume).toHaveBeenCalledWith(0.5, 1);
+    expect(full.play).not.toHaveBeenCalled();
+
+    await advance(2000);
+    expect(full.play).toHaveBeenCalledTimes(1);
+    expect(full.rate).toHaveBeenCalledWith(1, 1);
+    expect(full.volume).toHaveBeenCalledWith(0.26, 1);
+    expect(arrival.play).not.toHaveBeenCalled();
+
+    await advance(1500);
+    expect(tick.play).toHaveBeenCalledTimes(6);
+    expect(tick.rate).toHaveBeenLastCalledWith(1.34, 1);
+    expect(tick.volume).toHaveBeenLastCalledWith(0.16, 1);
+    expect(arrival.play).not.toHaveBeenCalled();
+
+    await advance(2919);
+    expect(arrival.play).not.toHaveBeenCalled();
+    await advance(1);
+    expect(arrival.play).toHaveBeenCalledTimes(1);
+    expect(arrival.rate).toHaveBeenCalledWith(1, 1);
+    expect(arrival.volume).toHaveBeenCalledWith(0.48, 1);
+    // The wheel never restarts or lingers as the percentage continues.
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+    expect(wheelStop.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips unloaded reading cues without playing them late and continues when a later cue is ready', async () => {
+    render(<DailyResonance />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
+    const wheelStop = soundFor('lucky-meter-wheel-stop.wav');
+    const tick = soundFor('lucky-meter-percentage-tick.wav');
+    expect(wheelTurn).toBeTruthy();
+
+    loadState.current = 'unloaded';
+    await act(async () => {
+      vi.advanceTimersByTime(4720);
+    });
+    expect(wheelTurn.play).not.toHaveBeenCalled();
+    expect(tick.play).not.toHaveBeenCalled();
+
+    // Cues that become ready later still play on their own scheduled beats; the
+    // missed wheel start and peak tick are never retried late.
+    loadState.current = 'loaded';
+    await act(async () => {
+      vi.advanceTimersByTime(1580);
+    });
+    expect(wheelTurn.play).not.toHaveBeenCalled();
+    expect(tick.play).toHaveBeenCalledTimes(1);
+    expect(tick.rate).toHaveBeenLastCalledWith(0.86, 1);
+    expect(wheelStop.play).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      vi.advanceTimersByTime(1428);
+    });
+    expect(tick.play).toHaveBeenCalledTimes(2);
+    expect(tick.rate).toHaveBeenLastCalledWith(0.98, 1);
+  });
+
+  it('cancels a reading at midnight rollover, stops its live sound and starts a clean new reading', async () => {
+    const view = render(<DailyResonance />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
+    const wheelStop = soundFor('lucky-meter-wheel-stop.wav');
+    const tick = soundFor('lucky-meter-percentage-tick.wav');
+    const pour = soundFor('lucky-meter-colour-pour.wav');
+    const arrival = soundFor('lucky-meter-number-arrival.wav');
+
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+
+    countdown.state = {
+      ...countdown.state,
+      dateKey: '2026-11-15',
+      formatted: '23:59:59',
+    };
+    act(() => {
+      view.rerender(<DailyResonance />);
+    });
+    // Live reading audio is faded and stopped, and no old timer survives.
+    expect(wheelTurn.fade).toHaveBeenCalledWith(0.44, 0, 120, 1);
+    await act(async () => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(wheelTurn.stop).toHaveBeenCalledWith(1);
+
+    await act(async () => {
+      vi.advanceTimersByTime(20_000);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+    expect(wheelStop.play).not.toHaveBeenCalled();
+    expect(tick.play).not.toHaveBeenCalled();
+    expect(pour.play).not.toHaveBeenCalled();
+    expect(arrival.play).not.toHaveBeenCalled();
+
+    // A new reading after rollover starts its own clean schedule.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(1900);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      vi.advanceTimersByTime(2820);
+    });
+    expect(tick.play).toHaveBeenCalledTimes(1);
+    expect(tick.rate).toHaveBeenLastCalledWith(1.06, 1);
+  });
+
+  it('cancels pending reading fade-stop timers when a replacement reading starts', async () => {
+    const view = render(<DailyResonance />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
+
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+
+    countdown.state = {
+      ...countdown.state,
+      dateKey: '2026-11-15',
+      formatted: '23:59:59',
+    };
+    act(() => {
+      view.rerender(<DailyResonance />);
+    });
+    expect(wheelTurn.fade).toHaveBeenCalledWith(0.44, 0, 120, 1);
+    expect(wheelTurn.stop).not.toHaveBeenCalled();
+
+    // Replace the stopped reading before its 180 ms fade-stop timer fires.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(wheelTurn.stop).not.toHaveBeenCalled();
+    expect(wheelTurn.play).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops active reading audio and suppresses overdue cues when the tab hides mid-reading', async () => {
+    const view = render(<DailyResonance />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
+    const wheelStop = soundFor('lucky-meter-wheel-stop.wav');
+    const tick = soundFor('lucky-meter-percentage-tick.wav');
+    const pour = soundFor('lucky-meter-colour-pour.wav');
+    const full = soundFor('lucky-meter-vessel-full.wav');
+    const arrival = soundFor('lucky-meter-number-arrival.wav');
+
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(wheelTurn.fade).toHaveBeenCalledWith(0.44, 0, 120, 1);
+    await act(async () => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(wheelTurn.stop).toHaveBeenCalledWith(1);
+
+    visibility.mockRestore();
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(18_000);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+    expect(wheelStop.play).not.toHaveBeenCalled();
+    expect(tick.play).not.toHaveBeenCalled();
+    expect(pour.play).not.toHaveBeenCalled();
+    expect(full.play).not.toHaveBeenCalled();
+    expect(arrival.play).not.toHaveBeenCalled();
+
+    // A later reading resets suppression and starts with fresh audio.
+    countdown.state = {
+      ...countdown.state,
+      dateKey: '2026-11-16',
+      formatted: '23:59:59',
+    };
+    act(() => {
+      view.rerender(<DailyResonance />);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(1900);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(2);
+  });
+
+  it('fades reading audio and cancels all stale callbacks on unmount', async () => {
+    const view = render(<DailyResonance />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /Start My Lucky Meter/i }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
+    const wheelStop = soundFor('lucky-meter-wheel-stop.wav');
+    const tick = soundFor('lucky-meter-percentage-tick.wav');
+    const pour = soundFor('lucky-meter-colour-pour.wav');
+    const arrival = soundFor('lucky-meter-number-arrival.wav');
+
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+
+    act(() => view.unmount());
+    expect(wheelTurn.fade).toHaveBeenCalledWith(0.44, 0, 120, 1);
+    expect(wheelTurn.unload).toHaveBeenCalled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(20_000);
+    });
+    expect(wheelTurn.play).toHaveBeenCalledTimes(1);
+    expect(wheelStop.play).not.toHaveBeenCalled();
+    expect(tick.play).not.toHaveBeenCalled();
+    expect(pour.play).not.toHaveBeenCalled();
+    expect(arrival.play).not.toHaveBeenCalled();
   });
 });

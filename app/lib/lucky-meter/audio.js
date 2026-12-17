@@ -10,27 +10,40 @@
  * Preparation never unlocks or plays anything: the Start press still owns
  * playback.
  *
- * The arrival uses two genuine Mixkit woodland recordings, documented in
- * `public/sounds/lucky-meter-arrival-audio-sources.md`. Every other cue is an
- * existing same-origin recording the site already ships. The cinematic whoosh
- * is no longer part of this set; it remains in `app/lucky-card-reveal.js`.
+ * The reading's wheel, percentage, pour and number identities use real Mixkit
+ * recordings rendered offline as compact WAV derivatives, documented in
+ * `public/sounds/lucky-meter-instrument-audio-sources.md`. The arrival uses two
+ * genuine Mixkit woodland recordings documented in
+ * `public/sounds/lucky-meter-arrival-audio-sources.md`; the celebration uses
+ * the existing trimmed derivatives and same-origin recordings documented in
+ * `public/sounds/lucky-meter-cinematic-audio-sources.md`. The cinematic whoosh
+ * is not part of this set; it remains in `app/lucky-card-reveal.js`.
  */
 import { getAdaptivePlan } from '../adaptive-performance.js';
 import { unlockAudioContext } from '../audio.js';
 import { invalidatePreparedResource } from '../resource-readiness.js';
 
 const SOUND_SOURCES = Object.freeze({
-  // These two legacy recordings ship from the web root, not /sounds/; keep
-  // their exact paths so the existing files continue to resolve.
-  buildup: {
-    src: ['/freesound_community-starship-rail-gun-charge-35904.mp3'],
+  // The four reading identities: physical mechanical wheel turning and stop,
+  // restrained crystal percentage ticks, tangible liquid pour and vessel
+  // finish, and a weighted golden bell arrival. All six are mono 44.1 kHz
+  // 16-bit PCM derivatives of real Mixkit recordings.
+  wheelTurn: { src: ['/sounds/lucky-meter-wheel-turn.wav'], volume: 0.8 },
+  wheelStop: { src: ['/sounds/lucky-meter-wheel-stop.wav'], volume: 0.8 },
+  percentageTick: {
+    src: ['/sounds/lucky-meter-percentage-tick.wav'],
     volume: 0.8,
   },
   segmentOpen: {
     src: ['/sounds/crystal-ball-leaf.mp3', '/sounds/crystal-ball-leaf.wav'],
     volume: 0.7,
   },
-  colourPour: { src: ['/sounds/mixkit-magic-sparkles.mp3'], volume: 0.7 },
+  colourPour: { src: ['/sounds/lucky-meter-colour-pour.wav'], volume: 0.8 },
+  vesselFull: { src: ['/sounds/lucky-meter-vessel-full.wav'], volume: 0.8 },
+  numberArrival: {
+    src: ['/sounds/lucky-meter-number-arrival.wav'],
+    volume: 0.8,
+  },
   dockChime: { src: ['/sounds/chime-sound.mp3'], volume: 0.7 },
   // The arrival's natural woodland bed and dry-leaf accent. These are the only
   // cues that can be heard before Start.
@@ -72,13 +85,18 @@ const SOUND_SOURCES = Object.freeze({
 
 /**
  * The cues needed to begin the ritual, including the natural arrival wind and
- * rustle that play before Start. They stay eager so the opening sound is ready
- * when it is due. The celebration set is fetched only after the visitor commits.
+ * rustle that play before Start and every reading cue that follows Start. They
+ * stay eager so the opening sound is ready when it is due. The celebration set
+ * is fetched only after the visitor commits.
  */
 const CORE_SOUND_KEYS = Object.freeze([
-  'buildup',
+  'wheelTurn',
+  'wheelStop',
+  'percentageTick',
   'segmentOpen',
   'colourPour',
+  'vesselFull',
+  'numberArrival',
   'dockChime',
   'arrivalWind',
   'arrivalRustle',
@@ -88,7 +106,7 @@ export const LUCKY_METER_CORE_SOUND_KEYS = CORE_SOUND_KEYS;
 
 /**
  * A cue that has not loaded inside this window is reported as failed instead of
- * leaving the readiness hub waiting forever. The opening set is about 1.2 MB;
+ * leaving the readiness hub waiting forever. The opening set is about 1.7 MB;
  * even a slow connection reaches it well inside the bound.
  */
 const CUE_LOAD_TIMEOUT_MS = 30_000;
@@ -108,7 +126,7 @@ const cueLoads = new Map();
  * The welcome voice is one locally bundled recording played once during the
  * homepage entry loading transition. It lives in this module so playback uses
  * the same gesture-unlocked Howler graph and the same release cleanup as every
- * Lucky Meter cue, but it stays outside the 16-cue set and the hub's awaited
+ * Lucky Meter cue, but it stays outside the 20-cue set and the hub's awaited
  * audio resource: a missing or slow welcome voice must never delay meter
  * readiness or fail the existing opening audio.
  */
@@ -314,12 +332,12 @@ export function prepareLuckyMeterAudio({
  * The cues the entry preparation requests for the current plan.
  *
  * A capable connection prepares the complete set, so every cue is decoded before
- * Start. A constrained device, Save-Data or a slow connection prepares the six
- * opening cues plus both finale layers: the cues the visitor can reach before
- * Start, and the exact pair the finale plays. The event-family cues (meteor,
- * lightning and firework impacts) keep their existing Start activation. This is
- * the memory and decode safeguard; it changes no source, volume, rate, layer,
- * delay, fade, order or playback owner.
+ * Start. A constrained device, Save-Data or a slow connection prepares the ten
+ * opening cues plus both finale layers: every cue the visitor can reach before
+ * and during the reading, and the exact pair the finale plays. The event-family
+ * cues (meteor, lightning and firework impacts) keep their existing Start
+ * activation. This is the memory and decode safeguard; it changes no source,
+ * volume, rate, layer, delay, fade, order or playback owner.
  *
  * @param {object} [plan]
  * @returns {ReadonlyArray<string>}

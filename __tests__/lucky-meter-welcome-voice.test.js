@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * The locally bundled Lucky Meter welcome voice.
  *
  * It is one prerecorded WAV owned by the existing Lucky Meter Howler module,
- * outside the 16-cue set and hub-readiness wait. Playback is requested only by
+ * outside the 20-cue set and hub-readiness wait. Playback is requested only by
  * a committed homepage entry, resumes the shared context synchronously, plays
  * once per call, and never rejects or throws when the asset or context fails.
  */
@@ -146,20 +146,20 @@ describe('Lucky Meter welcome voice playback', () => {
     expect(sound.play).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps the 16-cue opening set and readiness scope unchanged', async () => {
+  it('keeps the 20-cue set and readiness scope unchanged', async () => {
     const audio = await loadAudio();
-    expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(16);
+    expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(20);
     expect(audio.LUCKY_METER_AUDIO_FILES).not.toContain(VOICE_URL);
 
     await audio.prepareLuckyMeterAudio();
-    expect(howler.instances).toHaveLength(16);
+    expect(howler.instances).toHaveLength(20);
     expect(
       howler.instances.every((sound) => sound.options.src[0] !== VOICE_URL),
     ).toBe(true);
 
     await audio.playLuckyMeterWelcomeVoice();
-    expect(howler.instances).toHaveLength(17);
-    expect(howler.instances[16].options.src).toEqual([VOICE_URL]);
+    expect(howler.instances).toHaveLength(21);
+    expect(howler.instances[20].options.src).toEqual([VOICE_URL]);
     // The existing opening set is still loaded and ready; the voice is extra.
     expect(audio.getLuckyMeterAudioReadiness().ready).toBe(true);
   });

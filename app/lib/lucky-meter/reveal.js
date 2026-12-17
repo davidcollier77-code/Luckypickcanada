@@ -12,7 +12,10 @@
  * stored result. Nothing samples a random value during the animation, and no
  * angle can select or change a percentage, a number or a colour.
  */
-import { COLOURS_BY_ID, getPaletteForDate } from './sparks-and-seasonal-colours';
+import {
+  COLOURS_BY_ID,
+  getPaletteForDate,
+} from './sparks-and-seasonal-colours';
 import { PERCENTAGE_MAX, PERCENTAGE_MIN } from './config';
 import { STORYBOARD_TIMING } from './storyboard';
 
@@ -84,8 +87,7 @@ const DIAL_SPIN_UP = 0.1;
 const DIAL_RUN_DOWN = 0.38;
 
 /** The peak sweep velocity, normalised so the whole window covers one turn. */
-const DIAL_PEAK_VELOCITY =
-  1 / (1 - DIAL_SPIN_UP / 2 - DIAL_RUN_DOWN / 2);
+const DIAL_PEAK_VELOCITY = 1 / (1 - DIAL_SPIN_UP / 2 - DIAL_RUN_DOWN / 2);
 
 /** The fraction of the window at which deceleration begins. */
 const DIAL_CRUISE_END = 1 - DIAL_RUN_DOWN;
@@ -97,7 +99,8 @@ export function dialEase(progress) {
   if (t < DIAL_SPIN_UP) {
     return (DIAL_PEAK_VELOCITY * t * t) / (2 * DIAL_SPIN_UP);
   }
-  const cruising = (DIAL_PEAK_VELOCITY * DIAL_SPIN_UP) / 2 +
+  const cruising =
+    (DIAL_PEAK_VELOCITY * DIAL_SPIN_UP) / 2 +
     DIAL_PEAK_VELOCITY * (t - DIAL_SPIN_UP);
   if (t <= DIAL_CRUISE_END) return cruising;
   const remaining = 1 - t;
@@ -113,12 +116,18 @@ export function dialEase(progress) {
  *   4. erratic    it wobbles around the upper range
  *   5. settle     it comes to rest on the stored result
  */
-const GENERATION_BEATS = Object.freeze({
+export const GENERATION_BEATS = Object.freeze({
   peak: 0.3,
   trough: 0.46,
   rise: 0.62,
   erraticEnd: 0.86,
 });
+
+/**
+ * The goal fractions are the one source for both the readout sampling and the
+ * restrained milestone audio cues. `1` is the settle landing at the end of the
+ * generation window.
+ */
 
 function clampUnit(value) {
   const number = Number(value);
@@ -145,7 +154,8 @@ function easeInOutCubic(value) {
  */
 function erraticGenerationValue(progress) {
   const t = clampUnit(progress);
-  const wobble = Math.sin(t * Math.PI * 4) * 34 + Math.sin(t * Math.PI * 9) * 14;
+  const wobble =
+    Math.sin(t * Math.PI * 4) * 34 + Math.sin(t * Math.PI * 9) * 14;
   return 88 + wobble * (1 - 0.25 * t);
 }
 
@@ -162,9 +172,14 @@ function erraticGenerationValue(progress) {
  * @param {number} finalPercentage The already-selected result.
  * @returns {number} 0–100 while generating, the exact result at the end.
  */
-export function sampleGenerationPercentage(elapsedMs, durationMs, finalPercentage) {
+export function sampleGenerationPercentage(
+  elapsedMs,
+  durationMs,
+  finalPercentage,
+) {
   const final = clampPercentage(finalPercentage);
-  const duration = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 1;
+  const duration =
+    Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 1;
   const elapsed = Math.max(0, Math.min(duration, Number(elapsedMs) || 0));
   if (elapsed >= duration) return final;
 
@@ -177,14 +192,16 @@ export function sampleGenerationPercentage(elapsedMs, durationMs, finalPercentag
       100 -
       82 *
         easeInOutCubic(
-          (progress - GENERATION_BEATS.peak) / (GENERATION_BEATS.trough - GENERATION_BEATS.peak),
+          (progress - GENERATION_BEATS.peak) /
+            (GENERATION_BEATS.trough - GENERATION_BEATS.peak),
         );
   } else if (progress < GENERATION_BEATS.rise) {
     value =
       18 +
       70 *
         easeOutCubic(
-          (progress - GENERATION_BEATS.trough) / (GENERATION_BEATS.rise - GENERATION_BEATS.trough),
+          (progress - GENERATION_BEATS.trough) /
+            (GENERATION_BEATS.rise - GENERATION_BEATS.trough),
         );
   } else if (progress < GENERATION_BEATS.erraticEnd) {
     value = erraticGenerationValue(
@@ -197,7 +214,8 @@ export function sampleGenerationPercentage(elapsedMs, durationMs, finalPercentag
       settleFrom +
       (final - settleFrom) *
         easeInOutCubic(
-          (progress - GENERATION_BEATS.erraticEnd) / (1 - GENERATION_BEATS.erraticEnd),
+          (progress - GENERATION_BEATS.erraticEnd) /
+            (1 - GENERATION_BEATS.erraticEnd),
         );
   }
 
@@ -223,7 +241,8 @@ export function getColourIndex(colourId, palette = []) {
 /** The colour id at a segment index, wrapping the ring. */
 export function getColourIdAt(index, palette = []) {
   if (!Array.isArray(palette) || palette.length === 0) return null;
-  const step = ((Math.round(index) % palette.length) + palette.length) % palette.length;
+  const step =
+    ((Math.round(index) % palette.length) + palette.length) % palette.length;
   return palette[step].id;
 }
 
@@ -250,7 +269,11 @@ export function colourPointerRotation(colourId, palette = []) {
  * @param {() => number} [random] Injectable random source.
  * @param {ReadonlyArray<object>} [palette]
  */
-export function buildColourSpin(colourId, random = Math.random, palette = getPaletteForDate()) {
+export function buildColourSpin(
+  colourId,
+  random = Math.random,
+  palette = getPaletteForDate(),
+) {
   const endRotation = colourPointerRotation(colourId, palette);
   const turns = WHEEL_TURNS;
   const startRotation = clampRandom(random()) * 360;
@@ -270,9 +293,14 @@ export function buildColourSpin(colourId, random = Math.random, palette = getPal
  * @param {number} [paletteLength]
  */
 export function rotationToColourIndex(rotation, paletteLength = COLOUR_STEPS) {
-  const length = Number.isFinite(paletteLength) && paletteLength > 0 ? paletteLength : COLOUR_STEPS;
+  const length =
+    Number.isFinite(paletteLength) && paletteLength > 0
+      ? paletteLength
+      : COLOUR_STEPS;
   const step = 360 / length;
-  return Math.round(normalizeAngle(POINTER_ANGLE_DEGREES - rotation) / step) % length;
+  return (
+    Math.round(normalizeAngle(POINTER_ANGLE_DEGREES - rotation) / step) % length
+  );
 }
 
 /**
@@ -295,16 +323,24 @@ export function sampleColourSpin(
 ) {
   const finalIndex = Math.max(0, getColourIndex(finalColourId, palette));
   const safeSpin =
-    spin && Number.isFinite(spin.startRotation) && Number.isFinite(spin.totalSweep)
+    spin &&
+    Number.isFinite(spin.startRotation) &&
+    Number.isFinite(spin.totalSweep)
       ? spin
       : { startRotation: 0, totalSweep: 0 };
-  const duration = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 1;
+  const duration =
+    Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 1;
   const elapsed = Math.max(0, Math.min(duration, Number(elapsedMs) || 0));
   const eased = dialEase(elapsed / duration);
   const rotation = safeSpin.startRotation + eased * safeSpin.totalSweep;
   let index = rotationToColourIndex(rotation, palette.length);
-  if (elapsed < duration && index === finalIndex) index = (index + 1) % palette.length;
-  return { rotation, colourIndex: index, colourId: getColourIdAt(index, palette) };
+  if (elapsed < duration && index === finalIndex)
+    index = (index + 1) % palette.length;
+  return {
+    rotation,
+    colourIndex: index,
+    colourId: getColourIdAt(index, palette),
+  };
 }
 
 /** Resolves a seasonal colour record by id. */
@@ -325,4 +361,3 @@ export function getColourById(colourId) {
 export function chamberIndexForColour(colourId, palette = []) {
   return getColourIndex(colourId, palette);
 }
-

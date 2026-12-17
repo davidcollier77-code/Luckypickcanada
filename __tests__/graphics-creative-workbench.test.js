@@ -39,9 +39,13 @@ import {
   resolveWorkbenchPlan,
   resolveWorkbenchStage,
   workbenchCaptureName,
+  workbenchHtml5CueSource,
 } from '../app/lib/graphics/workbench.js';
 import { buildWorkbenchScene } from '../app/lib/graphics/workbench-runtime.js';
-import { LUCKY_METER_SOUND_KEYS } from '../app/lib/lucky-meter/audio.js';
+import {
+  LUCKY_METER_SOUND_KEYS,
+  LUCKY_METER_SOUND_SOURCES,
+} from '../app/lib/lucky-meter/audio.js';
 
 beforeEach(() => {
   probe.webgl = true;
@@ -340,8 +344,10 @@ describe('cue allowlist', () => {
     for (const key of LUCKY_METER_SOUND_KEYS) {
       expect(isWorkbenchCue(key)).toBe(true);
     }
-    expect(LUCKY_METER_SOUND_KEYS).toHaveLength(16);
+    expect(LUCKY_METER_SOUND_KEYS).toHaveLength(20);
     expect(isWorkbenchCue('colourPour')).toBe(true);
+    expect(isWorkbenchCue('wheelTurn')).toBe(true);
+    expect(isWorkbenchCue('numberArrival')).toBe(true);
     expect(isWorkbenchCue('segmentOpen')).toBe(true);
   });
 
@@ -353,6 +359,16 @@ describe('cue allowlist', () => {
     expect(isWorkbenchCue('__proto__')).toBe(false);
     expect(isWorkbenchCue('')).toBe(false);
     expect(isWorkbenchCue(undefined)).toBe(false);
+  });
+
+  it('reads HTML5 preview cues from the production sound sources', () => {
+    expect(workbenchHtml5CueSource('colourPour')).toBe(
+      LUCKY_METER_SOUND_SOURCES.colourPour.src[0],
+    );
+    expect(workbenchHtml5CueSource('dockChime')).toBe(
+      LUCKY_METER_SOUND_SOURCES.dockChime.src[0],
+    );
+    expect(workbenchHtml5CueSource('unknown')).toBeNull();
   });
 });
 
