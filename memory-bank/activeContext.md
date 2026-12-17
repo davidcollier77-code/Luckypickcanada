@@ -2,9 +2,19 @@
 
 **Updated:** 2026-12-17
 
-**Base:** main at `86ada63e652d9a4fe30a3fb29c56928ee0b7d192` (Spec 313 merged as PR #2194). Current task branch: `freebuff/0c1d47f2ed73830e1a46f8d3`.
+**Base:** main at `abf92d08676fe741f3fb4f1f713be87452171b51` (Spec 314 merged as PR #2195). Current task branch: `freebuff/fd3e98673d418a16c52f2336`.
 
-## Current task — Resonance Card sharing (Spec 314)
+## Current task — Community Stories first-name starters and wider luck copy (Spec 315)
+
+**Implemented:** `toLuckyStory` in `app/lucky-stories.js` now computes the existing first-name value once and uses it for both `firstName` and `displayName` on every row, so all twenty fixed starter IDs (1-4 and 6-21) and visitor submissions show first names only without exposing invented full display names. Starter provenance remains `STARTER_STORY_IDS.has(storyId)` only; `isStarterStory`, `isCreatorNote`, creator note ID 5, narratives, share metadata, UI cards and map behaviour are unchanged apart from one paragraph in `app/lucky-map-of-canada/lucky-map-of-canada.js`, which now welcomes kindness, an unexpected helping hand, funny coincidences, meaningful connections, second chances, fresh starts, close calls, life-changing moments and small everyday experiences and says a story does not need to involve winning money or receiving a prize. Form fields, thirteen province/territory options, validation, 40/20-600 limits, hidden honeypot, Turnstile and submission logic are untouched. Existing Spec 286 artifacts and all visual baselines are unchanged.
+
+**Verification (local, 2026-12-17, Node v24.22.1 / pnpm 10.30.3):** focused Vitest 6 files / 109 tests PASS; full Vitest 169 files / 2,135 tests PASS; `pnpm exec tsc --noEmit` PASS; Playwright `map-marker-interaction.spec.ts` and `lucky-stories-pagination.spec.ts` against the production build (desktop/mobile-390/mobile-412, `--workers=1 --retries=0`) 27 passed (1.3m); production build PASS with `.next` + `public` = 445,031,950 B (424.42 MiB including `.next/cache` 348,162,915 B, below 495 MiB); `SPEC_KIT_BASE_REF=abf92d08676fe741f3fb4f1f713be87452171b51 ./freebuff-verify.sh --pre-submit` PASS (exit 0; Spec Kit gate and 445 Python tests). Prettier: `.specify/feature.json` check PASS; the six changed existing JS/TS files fail Prettier at HEAD (whole-file formatting would add unrelated churn), so no whole-file `--write` was applied. Limitations: local Node is v24.22.1 while `package.json` asks for 26.x; form QA and Community Map Playwright tests use local fixtures with no live database or Turnstile challenge and do not submit a story; changes remain uncommitted in the working tree.
+
+**Spec Kit feature:** `specs/315-community-stories-luck-copy/`
+
+**Status:** Implementation and local verification complete; no commit or pull request created.
+
+## Recently completed — Resonance Card sharing (Spec 314; merged as PR #2195 at `abf92d0`)
 
 **Implemented:** the production Lucky Meter Share buttons now open an accessible on-demand `ResonanceCardShareDialog` that prepares the real 1200 × 1500 PNG card and offers native image sharing when `navigator.canShare({ files })` accepts it, Save PNG and Copy text, with the existing text flow as the generation-failure fallback. The instrument is rendered only by the production Three.js scene in opt-in `still` mode (`meter-scene.js`) on a transparent 1200 × 1500 surface with the shared card camera, high tier capped at 1× pixel ratio, production materials/environment/artwork reflection, scene plaque/bar/transient effects hidden, settled selected chamber drain and vessel fill applied immediately, one render, no live loop and full disposal; the live reveal path is unchanged when `still` is absent. Canvas 2D (`share-card.js`) draws only the cosmic backdrop, gold frame, masthead, medallion percentage/tier overlay, Little Spark, result plaques, footer, palette strip, URL and notice around that still. Pure `share-card-model.js` resolves `dateKey` season via `getSeasonForDateKey`, exact palettes, retired winter via `getPaletteForStoredColour`, stored colour/finish/Spark/percentage/number independence, deterministic edition/date and typed rejection; `share-card-layout.js` holds fixed regions and fit helpers with floors. Generation runs on demand only, reuses the live stage's prepared artwork bitmap via `prepareResource`/`leasePreparedResource` (cuts artwork wait from ~4.1 s to ~0.2–0.4 s on SwiftShader), runs fonts and assets in parallel, enforces the 15 s timeout/abort, and disposes scene/host/object URLs. `share.js` adds optional `imageFile` native payload, safe `canShareImageFile`, `copyShareText`, `saveShareFile`, and unchanged text payload/cancellation semantics. `DailyResonance.tsx` wires both Share buttons to the dialog and preserves the existing text status labels/timer as fallback. `app/globals.css` adds only scoped `.resonance-share-*` styles.
 
@@ -14,7 +24,7 @@
 
 **Spec Kit feature:** `specs/314-resonance-card-sharing/`
 
-**Status:** Implementation, local verification, owner-correction real-flow verification and evidence complete; PR #2195 description/approval refreshed for updated head.
+**Status:** merged on `main` as PR #2195 (commit `abf92d0`); local verification record retained above.
 
 ## Recently completed — Lucky Meter percentage-motion audio polish (Spec 313; merged as PR #2194)
 

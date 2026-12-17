@@ -1,5 +1,10 @@
 # Technical Context
 
+## Community Stories presentation (Spec 315; 2026-12-17)
+
+- `toLuckyStory` (`app/lucky-stories.js`) exposes the first token of the sanitized `display_name` as both `firstName` and `displayName` for every row, including all twenty fixed starter IDs (1-4 and 6-21). Starter provenance remains `STARTER_STORY_IDS.has(storyId)`; creator note ID 5 remains `isCreatorNote` only. `shareStory` titles, descriptions and canonical story URLs are unchanged.
+- The Community Stories submission-form paragraph in `app/lucky-map-of-canada/lucky-map-of-canada.js` lists the broader luck definition and states that winning money or receiving a prize is not required; form fields, thirteen options, limits, honeypot, Turnstile and POST behaviour are unchanged.
+
 ## Resonance Card sharing (Spec 314; 2026-12-17)
 
 - **Architecture:** one production Three.js renderer (`app/lib/lucky-meter/meter-scene.js`) in opt-in `still` mode and one Canvas 2D chrome layer (`app/lib/lucky-meter/share-card.js`). The still uses an explicit 1200 × 1500 transparent surface, `getShareCardFraming()` (aspect 0.8, fov 32, wheel centre target 600/410, lip diameter 420 px, `lookY` derived from `METER_LAYOUT.wheel`), high-quality profile capped at `maxPixelRatio: 1`, production materials/environment/artwork reflection (PMREM size unchanged), hides `plaqueGroup`/`barGroup` and transient dust/stream/token/beam/number, applies the settled palette/colour/drain 1/vessel fill 1 state immediately, renders once via `renderSettledFrame()` and disposes everything. The live path is unchanged when `still` is absent. Canvas 2D never redraws the instrument.

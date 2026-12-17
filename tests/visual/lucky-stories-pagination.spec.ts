@@ -12,16 +12,21 @@ const PROVINCE_ORDER = ['BC', 'AB', 'SK', 'MB', 'ON', 'QC', 'NB', 'NS', 'PE', 'N
 
 const onStories = Array.from({ length: 7 }, (_, index) => ({
   id: String(100 + index),
-  firstName: `Ontario${index + 1}`,
-  displayName: index === 0 ? 'Sarah MacLeod' : `Ontario${index + 1}`,
+  firstName: index === 0 ? 'Nora' : `Ontario${index + 1}`,
+  displayName: index === 0 ? 'Nora' : `Ontario${index + 1}`,
   province: 'ON',
   provinceName: 'Ontario',
   preview: `Ontario preview ${index + 1}.`,
   story: `Ontario story ${index + 1}.`,
   createdAt: new Date(Date.now() - (index + 1) * 3_600_000).toISOString(),
   reactionCount: 0,
-  isStarterStory: index === 0,
+  isStarterStory: false,
 }));
+
+const FORM_LUCK_COPY =
+  'Luck means something different to everyone. Share a lucky moment that matters to you. It might be kindness, an unexpected helping hand, funny coincidences, meaningful connections, second chances, fresh starts, close calls, life-changing moments, or small everyday experiences. Your story does not need to involve winning money or receiving a prize. Every story, big or small, has a place here.';
+const OLD_FORM_COPY =
+  'Share your lucky moments, funny experiences, memorable days, or little wins with the LuckyPickCanada community.';
 
 const bcStories = Array.from({ length: 2 }, (_, index) => ({
   id: String(200 + index),
@@ -118,6 +123,9 @@ async function openPagedMap(page: Page) {
   await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
   await expect(page.locator('.province-marker[data-province="ON"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.map-story-card')).toHaveCount(3);
+  await expect(page.locator('.map-community-intro')).toContainText(
+    'The starter stories are imagined examples to give the map something to explore. As people across Canada share their own lucky moments, their stories will join the collection too.',
+  );
 
   return requests;
 }
@@ -136,7 +144,8 @@ test('the first page is three province stories and scrolling loads the rest', as
 
   const cards = page.locator('.map-story-card');
   await expect(cards).toHaveCount(3);
-  await expect(cards.first()).toContainText('Sarah MacLeod');
+  await expect(cards.first()).toContainText('Nora');
+  await expect(cards.first()).not.toContainText('Nora Bennett');
   await expect(cards.first()).not.toContainText(/fictional|vignette|visitor submission/i);
 
   const sentinel = page.locator('.map-feed-sentinel');
@@ -191,13 +200,37 @@ test('switching province replaces the feed with that province only', async ({ pa
 });
 
 
-test('the story form requires one of the thirteen canonical provinces or territories', async ({ page }) => {
+test('the story form shows the broader luck definition and requires one of the thirteen canonical provinces or territories', async ({ page }) => {
   test.setTimeout(120_000);
+  const storyPosts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes('/api/lucky-stories')) {
+      storyPosts.push(request.url());
+    }
+  });
   await openPagedMap(page);
 
   await page.getByRole('button', { name: /share your lucky story/i }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Community Stories' });
+  await expect(dialog).toContainText(FORM_LUCK_COPY);
+  await expect(dialog).not.toContainText(OLD_FORM_COPY);
+
+  const nameInput = dialog.locator('input[name="name"]');
+  const storyInput = dialog.locator('textarea[name="story"]');
+  await expect(nameInput).toBeVisible();
+  await expect(nameInput).toHaveAttribute('required', '');
+  await expect(nameInput).toHaveAttribute('maxlength', '40');
+  await expect(storyInput).toHaveAttribute('required', '');
+  await expect(storyInput).toHaveAttribute('minlength', '20');
+  await expect(storyInput).toHaveAttribute('maxlength', '600');
+
+  const honeypot = dialog.locator('input[name="website"]');
+  await expect(honeypot).toBeAttached();
+  await expect(honeypot).toBeHidden();
+  await expect(honeypot).toHaveAttribute('tabindex', '-1');
+  await expect(honeypot).toHaveAttribute('autocomplete', 'off');
+
   const provinceSelect = dialog.getByRole('combobox', { name: 'Province or territory', exact: true });
   await expect(provinceSelect).toBeVisible();
   await expect(provinceSelect).toHaveAttribute('id', 'lucky-story-province');
@@ -222,12 +255,31 @@ test('the story form requires one of the thirteen canonical provinces or territo
     'Yukon',
   ]);
 
-  await dialog.locator('input[name="name"]').fill('Jane Doe');
-  await dialog.locator('textarea[name="story"]').fill('A memorable lucky moment shared with the Canadian community.');
+  const storyText = 'A memorable lucky moment shared with the Canadian community.';
+  await nameInput.fill('Jane Doe');
+  await storyInput.fill(storyText);
+  await expect(dialog.getByText(`${storyText.length}/600 characters`, { exact: true })).toBeVisible();
 
   const storyForm = dialog.locator('form[action="/api/lucky-stories"]');
-  // Check native required-field validation directly. CI intentionally has no
-  // Turnstile site key, so its submit button is disabled and should not be clicked.
+  await expect(storyForm).toHaveAttribute('method', 'post');
+  await expect(dialog.locator('#lucky-story-submit')).toContainText('Submit Story');
+
+  // CI intentionally has no Turnstile site key. The form either shows the
+  // existing not-configured notice or keeps submit disabled while its response
+  // field is present; QA never clicks submit or waits for a live challenge.
+  await expect
+    .poll(
+      async () => {
+        if (await dialog.getByText(/Spam check is not configured/i).count()) return 'unconfigured';
+        if (await dialog.locator('input[name="cf-turnstile-response"]').count()) return 'protected';
+        if (await dialog.locator('#lucky-story-submit').isDisabled()) return 'disabled';
+        return 'pending';
+      },
+      { timeout: 15_000 },
+    )
+    .not.toBe('pending');
+
+  // Check native required-field validation directly without submitting.
   await expect.poll(() => provinceSelect.evaluate((select) => (select as HTMLSelectElement).validity.valueMissing)).toBe(true);
   await expect.poll(() => storyForm.evaluate((form) => (form as HTMLFormElement).checkValidity())).toBe(false);
 
@@ -235,4 +287,5 @@ test('the story form requires one of the thirteen canonical provinces or territo
   await expect(provinceSelect).toHaveValue('Nova Scotia');
   await expect.poll(() => provinceSelect.evaluate((select) => (select as HTMLSelectElement).validity.valid)).toBe(true);
   await expect.poll(() => storyForm.evaluate((form) => (form as HTMLFormElement).checkValidity())).toBe(true);
+  expect(storyPosts).toEqual([]);
 });

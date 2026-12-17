@@ -256,12 +256,13 @@ export function toLuckyStory(row) {
 
   const storyId = String(row.id);
   const safeDisplayName = sanitizeSingleLine(row.display_name, 40);
+  const firstName = safeDisplayName.split(' ')[0];
   const isStarterStory = STARTER_STORY_IDS.has(storyId);
 
   return {
     id: storyId,
-    firstName: safeDisplayName.split(' ')[0],
-    displayName: isStarterStory ? safeDisplayName : safeDisplayName.split(' ')[0],
+    firstName,
+    displayName: firstName,
     isStarterStory,
     isCreatorNote: CREATOR_NOTE_STORY_IDS.has(storyId),
     province: province.code,
