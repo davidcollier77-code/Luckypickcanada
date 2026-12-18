@@ -858,6 +858,37 @@ describe('Resonance Card renderer and orchestration', () => {
     expect(removedHosts).toEqual(appendedHosts);
   });
 
+  it('keeps the production frame error as the cause when the scene reports a frame failure', async () => {
+    const frameFailure = new Error('production frame failed');
+    sceneFactory.create.mockImplementationOnce(async (options) => {
+      const scene = {
+        setState: vi.fn(),
+        renderSettledFrame: vi.fn(() => {
+          options.onError?.(frameFailure);
+          return false;
+        }),
+        whenArtworkReady: vi.fn(() => Promise.resolve()),
+        dispose: vi.fn(),
+      };
+      scenes.push(scene);
+      return scene;
+    });
+    let caught = null;
+    try {
+      await createResonanceCard(makeResult());
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(ResonanceCardError);
+    expect(caught).toMatchObject({
+      code: 'render-failed',
+      stage: 'render-failed',
+    });
+    expect(caught.cause).toBe(frameFailure);
+    expect(scenes[0].dispose).toHaveBeenCalledTimes(1);
+    expect(removedHosts).toEqual(appendedHosts);
+  });
+
   it('rejects with cause when the still render or state application throws', async () => {
     sceneFactory.create.mockImplementationOnce(async () => {
       const scene = {

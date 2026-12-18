@@ -137,19 +137,29 @@ describe('image file sharing', () => {
     },
   );
 
-  it('checks canShare safely and only accepts an explicit true', () => {
-    expect(canShareImageFile(file, { canShare: () => true })).toBe(true);
-    expect(canShareImageFile(file, { canShare: () => false })).toBe(false);
-    expect(canShareImageFile(file, { canShare: () => 'yes' })).toBe(false);
+  it('checks native share and canShare safely and only accepts an explicit true', () => {
+    const share = () => Promise.resolve();
+    expect(canShareImageFile(file, { share, canShare: () => true })).toBe(true);
+    expect(canShareImageFile(file, { canShare: () => true })).toBe(false);
+    expect(canShareImageFile(file, { share, canShare: () => false })).toBe(
+      false,
+    );
+    expect(canShareImageFile(file, { share, canShare: () => 'yes' })).toBe(
+      false,
+    );
     expect(
       canShareImageFile(file, {
+        share,
         canShare: () => {
           throw new Error('no');
         },
       }),
     ).toBe(false);
+    expect(canShareImageFile(file, { share })).toBe(false);
     expect(canShareImageFile(file, {})).toBe(false);
-    expect(canShareImageFile(null, { canShare: () => true })).toBe(false);
+    expect(canShareImageFile(null, { share, canShare: () => true })).toBe(
+      false,
+    );
   });
 
   it('sends the image file with the unchanged title, text and URL', async () => {
@@ -454,6 +464,89 @@ describe('preview image decoding', () => {
     await expect(
       decodePreviewImage('blob:card', { ImageCtor: ErrorImage }),
     ).rejects.toThrow('could not be decoded from its URL');
+  });
+
+  it('waits for decode() even when load fires first and rejects a late decode failure', async () => {
+    let rejectDecode;
+    class LoadThenDecodeImage {
+      constructor() {
+        this.naturalWidth = 1200;
+        this.naturalHeight = 1500;
+      }
+      set src(value) {
+        this._src = value;
+        queueMicrotask(() => this.onload?.());
+      }
+      get src() {
+        return this._src;
+      }
+      decode() {
+        return new Promise((resolve, reject) => {
+          rejectDecode = reject;
+        });
+      }
+    }
+
+    const pending = decodePreviewImage('blob:card', {
+      ImageCtor: LoadThenDecodeImage,
+      expectedWidth: 1200,
+      expectedHeight: 1500,
+    });
+    let settled = false;
+    pending.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    rejectDecode(new Error('decode failed after load'));
+    await expect(pending).rejects.toThrow('could not be decoded from its URL');
+    expect(settled).toBe(true);
+  });
+
+  it('resolves only after decode() succeeds even when load fires first', async () => {
+    let resolveDecode;
+    class LoadThenDecodeImage {
+      constructor() {
+        this.naturalWidth = 1200;
+        this.naturalHeight = 1500;
+      }
+      set src(value) {
+        this._src = value;
+        queueMicrotask(() => this.onload?.());
+      }
+      get src() {
+        return this._src;
+      }
+      decode() {
+        return new Promise((resolve) => {
+          resolveDecode = resolve;
+        });
+      }
+    }
+
+    const pending = decodePreviewImage('blob:card', {
+      ImageCtor: LoadThenDecodeImage,
+      expectedWidth: 1200,
+      expectedHeight: 1500,
+    });
+    let settled = false;
+    pending.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    resolveDecode();
+    await expect(pending).resolves.toMatchObject({ width: 1200, height: 1500 });
+    expect(settled).toBe(true);
   });
 
   it('rejects when decode fails, dimensions differ or the image is unavailable', async () => {

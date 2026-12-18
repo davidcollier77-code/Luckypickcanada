@@ -47,14 +47,21 @@ export function isShareCancellation(error) {
 }
 
 /**
- * True only when the browser explicitly accepts this exact image file.
- * Missing, false or throwing `canShare` means file sharing is unsupported.
+ * True only when the browser exposes native sharing and explicitly accepts
+ * this exact image file. Missing `share`, missing/false/throwing `canShare`
+ * means file sharing is unsupported.
  */
 export function canShareImageFile(file, navigatorObject) {
   if (!file) return false;
   const nav =
     navigatorObject || (typeof navigator !== 'undefined' ? navigator : null);
-  if (!nav || typeof nav.canShare !== 'function') return false;
+  if (
+    !nav ||
+    typeof nav.share !== 'function' ||
+    typeof nav.canShare !== 'function'
+  ) {
+    return false;
+  }
   try {
     return nav.canShare({ files: [file] }) === true;
   } catch {
@@ -191,9 +198,15 @@ export function decodePreviewImage(url, options = {}) {
       }
     };
 
-    image.onload = handleLoad;
+    // `decode()` is required before the preview is marked ready. The load
+    // event is only a fallback for browsers without `decode()`; a load that
+    // fires while decoding is pending must not bypass a later decode failure.
+    const usesDecode = typeof image.decode === 'function';
     image.onerror = () =>
       fail('The preview image could not be decoded from its URL.');
+    if (!usesDecode) {
+      image.onload = handleLoad;
+    }
     try {
       image.decoding = 'async';
       image.src = url;
@@ -202,7 +215,7 @@ export function decodePreviewImage(url, options = {}) {
       return;
     }
 
-    if (typeof image.decode === 'function') {
+    if (usesDecode) {
       Promise.resolve()
         .then(() => image.decode())
         .then(() => {

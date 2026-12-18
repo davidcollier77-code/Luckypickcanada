@@ -343,7 +343,7 @@ describe('Resonance Card share dialog', () => {
 
   it('offers Share image only after readiness when canShare accepts the file', async () => {
     const canShare = vi.fn(() => true);
-    setNavigator({ canShare });
+    setNavigator({ canShare, share: vi.fn() });
     const pending = deferred();
     cardFactory.create.mockReturnValue(pending.promise);
     render(<ResonanceCardShareDialog open result={RESULT} onClose={vi.fn()} />);
@@ -375,6 +375,26 @@ describe('Resonance Card share dialog', () => {
       document.getElementById('resonance-share-description'),
     ).toHaveTextContent(
       'Share the finished card image, save the PNG, or share the text.',
+    );
+  });
+
+  it('does not offer Share image when native share is missing even if canShare accepts', async () => {
+    const canShare = vi.fn(() => true);
+    setNavigator({ canShare });
+    cardFactory.create.mockResolvedValue(makeCard());
+    render(<ResonanceCardShareDialog open result={RESULT} onClose={vi.fn()} />);
+    await screen.findByTestId('resonance-share-image');
+
+    expect(canShare).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('resonance-share-primary')).toBeNull();
+    expect(screen.getByTestId('resonance-share-save')).toBeEnabled();
+    expect(screen.getByTestId('resonance-share-save').className).toContain(
+      'resonance-share-action--primary',
+    );
+    expect(
+      document.getElementById('resonance-share-description'),
+    ).toHaveTextContent(
+      'Image sharing is not supported here. Save the PNG or share the text.',
     );
   });
 

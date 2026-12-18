@@ -239,12 +239,16 @@ describe('Lucky Meter still mode', () => {
     expect(surface.start).not.toHaveBeenCalled();
   });
 
-  it('reports a failed still frame when the shared stage fails during render', async () => {
-    const { scene } = await buildStill();
+  it('forwards the frame error and reports a failed still frame when the shared stage fails during render', async () => {
+    const onError = vi.fn();
+    const { scene } = await buildStill({ onError });
+    const failure = new Error('frame failed');
     surface.render.mockImplementationOnce(() => {
-      callbacks.onError?.(new Error('frame failed'));
+      callbacks.onError?.(failure);
     });
     expect(scene.renderSettledFrame()).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(failure);
   });
 
   it('disposes the surface and owned resources, and refuses frames after disposal', async () => {

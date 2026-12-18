@@ -30,7 +30,7 @@
 ## Tests, evidence and boundaries
 
 - [x] Existing desktop, mobile-390 and mobile-412 Playwright coverage is retained; fresh-context Start → reading → Share → decoded preview → Save PNG journeys cover distinct visitors, empty Local Storage, byte-identical preview/download, complete instrument, colour name/swatch and absence of visible HEX.
-- [x] Coverage includes >15 s success within window, real timeout, all listed failure stages, native share supported/unsupported/capability-check failure/failure/cancel, explicit text sharing and PNG save, cancel during preparation, duplicate generation, stale previews and cleanup of WebGL contexts/hosts/listeners/object URLs.
+- [x] Coverage includes >15 s success within window, browser-exercised stage failures (fonts, missing WebGL, artwork assets, context loss, PNG encoding, File creation, preview decoding), native share supported/unsupported/capability-check failure/failure/cancel, explicit text sharing and PNG save, cancel during preparation, duplicate generation and cleanup of WebGL contexts/hosts/listeners/object URLs; real timeout, scene creation, still-frame error cause and stale/superseded results are covered by Vitest unit/component tests, not the browser spec.
 - [x] Production-font fit checks for all 30 Sparks, all 48 colour names, percentages, tiers and Lucky Numbers are retained; both Resonance Card specs remain registered in impact map and shard plan.
 - [x] Evidence is a small justified production-rendered set under Spec 316; merged Spec 314 artifacts are read-only.
 - [x] Audio, sound files/timing, celebration effects, percentage/Lucky Number generation, seasonal selection logic, normal reading experience, dependencies and unrelated features are explicitly excluded.

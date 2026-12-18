@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `specs/316-resonance-card-reliability/spec.md`
 
-**Status**: Implementation in progress
+**Status**: Implemented and verified locally (2026-12-18); PR #2197 open for owner review
 
 ## Summary
 
@@ -134,3 +134,9 @@ No new abstractions beyond typed stage errors and one preview decode helper; no 
 - Production Playwright passed: Resonance Card desktop 10/10 (6.0 m), mobile-390 + mobile-412 12 passed / 8 desktop-only skipped (4.4 m), production-font fit 3/3 (43.6 s). Scheduler test passed initially with the 680,000 ms weight retained. The 650,000 ms weight placed the Resonance Card spec in shard 2 after shard 1 hit the 25-minute limit on PR #2196 and PR #2197, but Visual QA run 50241630670 then cancelled shard 2 at 25m0s. A local two-worker production run of the full spec with the added slow-window, stage-failure and File/preview tests measured 965.5 s across the three projects (desktop 8.6 min; mobile-390 + mobile-412 7.5 min), so the weight is 970,000 ms; the card spec moves to shard 1 and the shard estimates balance at 1,995,100 ms / 1,992,250 ms. The cleanup test names its `webglcontextlost` handler and removes it with the same reference after assertions.
 - Small Spec 316 evidence set: `card-real-spring.png`, `card-real-autumn.png`, `preview-phone-390.png` and `evidence/measurements.md`; Spec 314 evidence and artifacts untouched; dependencies, audio, sound files/timing, celebration, selection logic and unrelated features unchanged.
 - Limitations: headless Chromium with software WebGL only; no physical phone/OS share sheet/hardware GPU; local Node v24.22.1 vs required 26.x; native file share support/failure/cancel paths use context mocks.
+
+## PR #2197 review fixes and conflict resolution (2026-12-18)
+
+- Merged `main` at `80858ea50316bf3fb7571c1639f7515346959a6a` and resolved the only conflict (`.specify/feature.json`) to keep the Spec 316 feature pointer.
+- Fixed valid review findings without changing card visuals or live-meter behavior: `decodePreviewImage` requires `decode()` when available and uses load/error only as the no-decode fallback; `createLuckyMeterScene` accepts an optional `onError` and forwards frame exceptions so `drawProductionStill` keeps the original renderer error as the `render-failed` cause; `canShareImageFile` additionally requires `navigator.share`; browser versus unit/component coverage is now attributed accurately in Spec 316 artifacts.
+- Re-verified: focused Vitest 7 files / 218 tests PASS; full Vitest 169 files / 2,186 tests PASS; `tsc --noEmit` PASS; Prettier check PASS; pre-submit gate PASS with `SPEC_KIT_BASE_REF=80858ea50316bf3fb7571c1639f7515346959a6a`.

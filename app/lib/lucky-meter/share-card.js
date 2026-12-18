@@ -1680,6 +1680,7 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
   let scenePromise = null;
   let releaseArtworkLease = () => {};
   let unavailable = false;
+  let frameError = null;
   let contextLost = false;
   let lateSceneDisposed = false;
   const disposeLateScene = (lateScene) => {
@@ -1769,8 +1770,9 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
         onUnavailable: () => {
           unavailable = true;
         },
-        onError: () => {
+        onError: (error) => {
           unavailable = true;
+          frameError = error;
         },
         onContextLost: () => {
           contextLost = true;
@@ -1862,6 +1864,7 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
       throw new ResonanceCardError(
         'render-failed',
         'The production Lucky Meter scene could not render the card still.',
+        frameError !== null ? { cause: frameError } : undefined,
       );
     }
     if (contextLost) throw contextLostError();
