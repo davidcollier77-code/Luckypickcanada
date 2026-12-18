@@ -4,7 +4,9 @@
 
 **Created**: 2026-12-18
 
-**Status**: Implemented and locally verified (2026-12-18) — PR to `main` pending
+**Status**: Implemented and locally verified (2026-12-18) — PR #2209 open to `main`
+
+**Reviewer repairs (post-PR review, 2026-12-18):** Removed the stale `playEventCue` dependency from `markSparkComplete` in `DailyResonance.tsx`; derived Workbench scene cues from `EVENT_CUE_LAYERS` and derived `WORKBENCH_HTML5_CUES` from every catalogue scene cue so `reactive-crystal` can play `wheelTurn` through the HTML5 preview path; split the writing playback test into message and Spark phase cases that assert `spark-write` playback and hidden-tab cleanup while Spark writing is active; corrected the contradictory fireworks peak ratios in `evidence/measurements.md`. File scope and paths are unchanged.
 
 **Input**: Owner direction (2026-12-18): refine the complete Lucky Meter audio experience (arrival, reading sequence and all three celebration tiers — Meteor Shower, Lightning and Fireworks) so it sounds crisp, natural, polished and professionally produced, using genuine recordings from properly licensed libraries. The owner noticed extra chimes and electronic-sounding beeps that feel out of place; investigate their actual sounds and triggers, remove or replace only what is unnecessary, artificial, duplicated or poorly timed, and keep sounds with a legitimate purpose. No AI-generated, synthesised, procedural, artificial electronic or computer-game-style audio. Modest editing of real recordings is fine. Verify and document provider, title, asset ID, source URL, licence and edits for every new or replacement recording. Keep percentage motion continuous after the wheel stops. Preserve all three celebration identities, wheel/percentage distinction, Welcome voice, visuals, storyboard timing and the existing audio architecture. Extend tests, render owner-auditionable previews from the production cue map with measurements, keep the production build below 495 MiB, follow the Spec Kit process and open a regular non-draft PR against `main`.
 

@@ -14,9 +14,11 @@
 
 **Verification (local, 2026-12-18, Node v24.22.1 / pnpm 10.30.3):** focused Vitest 9 files / 116 tests PASS; full Vitest 169 files / 2,201 tests PASS (78.51 s); `tsc --noEmit` PASS; Prettier checked (all changed files clean at `main` pass; three files already unformatted at `main` kept targeted to avoid unrelated churn); clean production build `.next` 418,157,530 B + `public` 38,703,841 B = 456,861,371 B (435.70 MiB < 495 MiB); Playwright `tests/visual/lucky-meter-audio-mix.spec.ts` desktop against production build 4/4 PASS (8.3 s); `SPEC_KIT_BASE_REF=ee89a1606f9348c33ed63029f62499835ead9f2e ./freebuff-verify.sh --pre-submit` PASS (exit 0; 445 Python tests; pre-existing unrelated `__tests__/hero.test.js` advisory).
 
+**PR #2209 follow-up (2026-12-18):** Addressed the valid post-PR review findings: removed the stale `playEventCue` dependency from `markSparkComplete`; derived Workbench scene cues from `EVENT_CUE_LAYERS` and derived `WORKBENCH_HTML5_CUES` from every catalogue scene cue so `reactive-crystal` resolves `wheelTurn` on the HTML5 preview path; split message and Spark playback tests so the Spark phase plays `spark-write` and cleans it up when the tab hides; corrected the contradictory fireworks peak/RMS wording in `evidence/measurements.md` (measured finale-to-silver 2.59× peak, 7.12× RMS). Re-verified: focused Vitest 2 files / 49 tests PASS; `tsc --noEmit` PASS; Prettier check PASS on the changed source/test files; pre-submit gate PASS (445 Python tests; same pre-existing unrelated `__tests__/hero.test.js` advisory).
+
 **Spec Kit feature:** `specs/320-lucky-meter-natural-audio/`
 
-**Status:** implemented, locally verified, awaiting PR submission on `freebuff/6d78ace00b6644be8b78ae04` targeting `main` `ee89a16`. Limitations: headless Chromium only, no physical speakers/headphones/real handsets; measurements and previews require the owner's listening approval; the owner's supplied video is unavailable; Node v24.22.1 vs 26.x.
+**Status:** PR #2209 open and unmerged on `freebuff/6d78ace00b6644be8b78ae04` targeting `main` `ee89a16`; post-review repairs verified locally and pushed for current-head checks. Limitations: headless Chromium only, no physical speakers/headphones/real handsets; measurements and previews require the owner's listening approval; the owner's supplied video is unavailable; Node v24.22.1 vs 26.x.
 
 ## Recently completed — Resonance Card worker rendering (Spec 318; merged as PR #2206 at `6b0c581`)
 

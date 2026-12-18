@@ -992,7 +992,7 @@ export default function DailyResonance({
     schedule(() => {
       if (isMountedRef.current) setDockReady(true);
     }, STORYBOARD_TIMING.dockDelayMs);
-  }, [persistLifecycle, playEventCue, schedule]);
+  }, [persistLifecycle, schedule]);
 
   /**
    * Fetches the finale chunk once a reading exists, never before Start. The

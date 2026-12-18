@@ -65,7 +65,10 @@ vi.mock('../components/CosmicEventStage', () => ({
 }));
 
 import DailyResonance from '../components/DailyResonance';
-import { getEventStartMs } from '../app/lib/lucky-meter/storyboard';
+import {
+  STORYBOARD_TIMING,
+  getEventStartMs,
+} from '../app/lib/lucky-meter/storyboard';
 import {
   FIREWORK_CRACKLE_FADE_CUE,
   FIREWORK_CRACKLE_STOP_CUE,
@@ -567,7 +570,7 @@ describe('Lucky Meter event cue playback', () => {
     expect(arrival.play).toHaveBeenCalledTimes(1);
   });
 
-  it('plays the Spark writing cue from its own recording and cleans up writing audio when the tab hides', async () => {
+  it('plays the message writing cue from its own recording and cleans up writing audio when the tab hides', async () => {
     render(<DailyResonance />);
     fireEvent.click(
       screen.getByRole('button', { name: /Start My Lucky Meter/i }),
@@ -599,6 +602,40 @@ describe('Lucky Meter event cue playback', () => {
       vi.advanceTimersByTime(200);
     });
     expect(messageWrite.stop).toHaveBeenCalledWith(1);
+    visibility.mockRestore();
+  });
+
+  it('plays the Spark writing cue from its own recording and cleans it up while Spark writing is active', async () => {
+    await startEvent();
+    const messageWrite = soundFor('lucky-meter-message-write.wav');
+    const sparkWrite = soundFor('lucky-meter-spark-write.wav');
+    expect(messageWrite).toBeTruthy();
+    expect(sparkWrite).toBeTruthy();
+    expect(messageWrite.play).toHaveBeenCalledTimes(1);
+    expect(sparkWrite.play).not.toHaveBeenCalled();
+
+    // Finishing the celebration starts Spark writing after the approved start
+    // delay and the preloaded finale chunk, not during the message phase.
+    act(() => stageControl.onComplete());
+    expect(sparkWrite.play).not.toHaveBeenCalled();
+    await act(async () => {
+      vi.advanceTimersByTime(STORYBOARD_TIMING.sparkStartDelayMs + 40);
+    });
+    expect(sparkWrite.play).toHaveBeenCalledTimes(1);
+    expect(sparkWrite.rate).toHaveBeenCalledWith(1, 1);
+    expect(sparkWrite.volume).toHaveBeenCalledWith(0.2, 1);
+
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(sparkWrite.fade).toHaveBeenCalledWith(0.2, 0, 120, 1);
+    await act(async () => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(sparkWrite.stop).toHaveBeenCalledWith(1);
     visibility.mockRestore();
   });
 

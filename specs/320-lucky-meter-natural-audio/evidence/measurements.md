@@ -136,7 +136,7 @@ Finale RMS is 1.33× the opening strike; thunder is always softer than its strik
 | `finaleWithCrackle` | 0.9245 | 0.1160 | 0 | 0 | 5.00 s | 0 |
 | `fireworksFull` | 0.9245 | 0.0680 | 0 | 0.05 s | 11.95 s | 0 |
 
-Silver pop is 2.60× quieter in peak and 1.43× in peak than the finale with crackle (finale ≥ 2.4× silver and ≥ 2× red; RMS ≥ 1.5× red and ≥ 3× silver); the complete 12 s tier peaks 2.08× its opening portion, has zero clipped samples, ends active by 11.95 s and is silent from the 12.05 s tail. The willow-crackle fade/stop markers are still derived by `getFinaleCrackleSchedule()` from the engine's actual last visible spark and stage end.
+The finale with crackle peaks 2.59× the silver pop and 2.66× the red pop, and its 2.3 s RMS is 7.12× the silver pop and 2.05× the red pop (finale ≥ 2.4× silver peak and ≥2× red peak; RMS ≥ 1.5× red and ≥3× silver); the complete 12 s tier peaks 2.08× its opening portion, has zero clipped samples, ends active by 11.95 s and is silent from the 12.05 s tail. The willow-crackle fade/stop markers are still derived by `getFinaleCrackleSchedule()` from the engine's actual last visible spark and stage end.
 
 ## Adaptive tiers and lifecycle coverage
 
