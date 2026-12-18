@@ -53,6 +53,10 @@ non_rendering_path() {
     # Repository automation, QA checkers and backend API route handlers.
     .specify/feature.json | .github/* | app/api/* | pages/api/*) return 0 ;;
 
+    # These two reviewed scripts validate Spec Kit task artifacts and their isolated regression fixtures;
+    # neither can change application rendering. Every other scripts/** path remains fail-closed.
+    scripts/verify-speckit-task.sh | scripts/test-verify-speckit-task.sh) return 0 ;;
+
     # OpenNext queue/cache runtime configuration does not change rendered output.
     open-next.config.ts) return 0 ;;
 

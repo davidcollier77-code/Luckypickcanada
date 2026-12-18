@@ -183,6 +183,31 @@ describe('visual QA change classification', () => {
     expect(classify(['scripts/measure-performance.mjs'])).toBe('visual_required=true');
   });
 
+  it('skips only the two reviewed Spec Kit verification scripts under scripts/', () => {
+    const specKitScripts = [
+      'scripts/verify-speckit-task.sh',
+      'scripts/test-verify-speckit-task.sh',
+    ];
+    for (const path of specKitScripts) {
+      expect(classify([path])).toBe('visual_required=false');
+    }
+    // Their task artifacts and ignored feature pointer remain non-rendering.
+    expect(
+      classify([...specKitScripts, '.specify/feature.json', 'specs/317-visual-qa-speckit-classification/spec.md']),
+    ).toBe('visual_required=false');
+    // The exception is exact, not a scripts/** exemption.
+    for (const path of [
+      'scripts/measure-performance.mjs',
+      'scripts/verify-another-task.sh',
+      'scripts/test-another-tool.mjs',
+    ]) {
+      expect(classify([path]), path).toBe('visual_required=true');
+    }
+    // A real rendering change still requires browser QA in the same PR.
+    expect(classify([...specKitScripts, 'components/Hero.jsx'])).toBe(
+      'visual_required=true',
+    );
+  });
   it('skips visual QA for standalone Playwright configurations but not the QA configuration', () => {
     expect(classify(['playwright.swiftshader.config.ts'])).toBe('visual_required=false');
     expect(classify(['playwright.experimental.config.ts'])).toBe('visual_required=false');

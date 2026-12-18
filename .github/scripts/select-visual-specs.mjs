@@ -55,6 +55,14 @@ export function isNonRenderingPath(path) {
   if (typeof path !== 'string' || !path) return false;
   // Root-level maintenance shell scripts only; scripts/** stays visual.
   if (!path.includes('/') && path.endsWith('.sh')) return true;
+  // These exact, reviewed Spec Kit scripts validate task artifacts or isolated temporary Git fixtures;
+  // they do not render the app. All other scripts/** paths remain fail-closed.
+  if (
+    path === 'scripts/verify-speckit-task.sh' ||
+    path === 'scripts/test-verify-speckit-task.sh'
+  ) {
+    return true;
+  }
   if (path.endsWith('.md')) return true;
   if (path.startsWith('specs/') || path.startsWith('memory-bank/') || path.startsWith('.docs/')) return true;
   if (path.startsWith('.agents/skills/')) return true;
