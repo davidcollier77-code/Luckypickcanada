@@ -193,7 +193,11 @@ describe('visual QA change classification', () => {
     }
     // Their task artifacts and ignored feature pointer remain non-rendering.
     expect(
-      classify([...specKitScripts, '.specify/feature.json', 'specs/317-visual-qa-speckit-classification/spec.md']),
+      classify([
+        ...specKitScripts,
+        '.specify/feature.json',
+        'specs/317-visual-qa-speckit-classification/spec.md',
+      ]),
     ).toBe('visual_required=false');
     // The exception is exact, not a scripts/** exemption.
     for (const path of [

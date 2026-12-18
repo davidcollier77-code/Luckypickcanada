@@ -26,7 +26,7 @@ Add an exact two-path non-rendering exception for the reviewed Spec Kit verifier
 
 **Constraints**: Exact-path allowlist only; no general `scripts/**` exemption; no weakening of the browser gate for application, visual test, stylesheet, asset or unknown script changes; no workflow or Playwright configuration edits.
 
-**Scale/Scope**: Two classifier files, two existing regression test files and three Spec Kit artifacts; no application runtime or production build output changes.
+**Scale/Scope**: Two classifier files, two existing regression test files, three Spec Kit feature artifacts and the active feature pointer; no application runtime or production build output changes.
 
 ## Constitution Check
 

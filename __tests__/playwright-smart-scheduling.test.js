@@ -547,6 +547,7 @@ describe('visual spec selection', () => {
     expect(selection.specs).toEqual([...discovered].sort());
     expect(selection.cinematic_required).toBe(true);
   });
+
   it('ignores known non-rendering paths when a mapped visual change is present', () => {
     const selection = selectSpecs(
       [

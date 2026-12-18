@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-18
 
-**Status**: Approved for implementation
+**Status**: Implemented; verification pending
 
 **Input**: User request: stop Visual QA from running for Spec Kit-only maintenance changes, without weakening browser coverage for application or unknown script changes.
 
