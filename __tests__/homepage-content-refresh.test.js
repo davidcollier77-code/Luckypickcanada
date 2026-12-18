@@ -157,7 +157,7 @@ describe('Lucky Community Stories and Community Map', () => {
       'small everyday experiences',
       'does not need to involve winning money or receiving a prize',
     ]) {
-      expect(MAP_FORM_LUCK_COPY.toLowerCase()).toContain(phrase);
+      expect(mapSource.toLowerCase()).toContain(phrase);
     }
   });
 

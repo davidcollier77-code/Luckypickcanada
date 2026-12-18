@@ -1,6 +1,6 @@
 # Active Context
 
-**Updated:** 2026-12-17
+**Updated:** 2026-12-18
 
 **Base:** main at `abf92d08676fe741f3fb4f1f713be87452171b51` (Spec 314 merged as PR #2195). Current task branch: `freebuff/fd3e98673d418a16c52f2336`.
 
@@ -12,9 +12,11 @@
 
 **Follow-up — Visual QA shard 1 timeout and review warning (2026-12-17):** PR #2196 is open and unmerged. The first Visual QA run selected all 26 specs because the fail-closed selector treated non-rendering docs/tests/spec/memory changes, changed visual specs, `app/lucky-stories.js` and the impact-map path as unmapped. The selector now ignores classifier-proven non-rendering paths only when a rendering path remains, self-selects changed visual specs, ignores the impact-map path when visual paths remain, and the workflow forces the cinematic job when selection inputs change so it matches the trusted audit. `app/lucky-stories.js` maps to both Community Map specs. On this PR's 18 changed paths the selector returns `mode=subset` with 6 specs (shard 1: 2 specs, ~276,000 ms; shard 2: 4 specs, ~253,200 ms), and the workflow forces the cinematic suite required. Focused Vitest `playwright-smart-scheduling.test.js` + `visual-qa-chromium-cache.test.js` 80/80 PASS; Playwright Community Map specs 27/27 PASS (2.8m); `tsc --noEmit` PASS. The changed-code warning at `lucky-stories-pagination.spec.ts:274` was a false positive in `review_pr_changes.py`: its bare-assignment regex matched `=` inside the quoted `name="cf-turnstile-response"` selector; the condition is now an explicit `count() > 0` comparison and produces no finding.
 
+**Review repairs (2026-12-18):** Addressed the valid PR #2196 review findings. `__tests__/homepage-content-refresh.test.js` now checks each required phrase against `mapSource` instead of the constant itself. `tests/visual/lucky-stories-pagination.spec.ts` requires the no-site-key Turnstile warning and independently asserts `#lucky-story-submit` is disabled. `.github/scripts/select-visual-specs.mjs` honors explicit impact-map rules for non-rendering paths (such as `app/api/oracle/**`) when a rendering path remains, while unmatched non-rendering paths stay ignored and an all-non-rendering change set still fails closed to all specs; regression tests cover the mixed Oracle case and the API-only fallback. The scope-manifest finding was already resolved by the updated PR description and owner approval. Re-verified under Node v26.15.1 / pnpm 10.30.3: focused Vitest 2 files / 60 tests PASS; full Vitest 169 files / 2,139 tests PASS; `tsc --noEmit` PASS; Playwright `lucky-stories-pagination.spec.ts` 9/9 PASS (50.8s); selector CLI mixed Oracle case selects 11 specs and API-only case selects all 26; pre-submit gate PASS (445 Python tests).
+
 **Spec Kit feature:** `specs/315-community-stories-luck-copy/`
 
-**Status:** Spec 315 implementation committed as `5d5440b`; PR #2196 open and unmerged. Follow-up verified locally and included in the PR branch; current-head report refresh is next.
+**Status:** Spec 315 implementation committed as `5d5440b`; PR #2196 open and unmerged. Follow-up and review repairs verified locally and included in the PR branch; current-head report refresh and owner scope approval are next.
 
 ## Recently completed — Resonance Card sharing (Spec 314; merged as PR #2195 at `abf92d0`)
 

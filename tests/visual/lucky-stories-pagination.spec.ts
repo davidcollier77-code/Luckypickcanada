@@ -264,20 +264,13 @@ test('the story form shows the broader luck definition and requires one of the t
   await expect(storyForm).toHaveAttribute('method', 'post');
   await expect(dialog.locator('#lucky-story-submit')).toContainText('Submit Story');
 
-  // CI intentionally has no Turnstile site key. The form either shows the
-  // existing not-configured notice or keeps submit disabled while its response
-  // field is present; QA never clicks submit or waits for a live challenge.
-  await expect
-    .poll(
-      async () => {
-        if (await dialog.getByText(/Spam check is not configured/i).count()) return 'unconfigured';
-        if ((await dialog.locator('input[name="cf-turnstile-response"]').count()) > 0) return 'protected';
-        if (await dialog.locator('#lucky-story-submit').isDisabled()) return 'disabled';
-        return 'pending';
-      },
-      { timeout: 15_000 },
-    )
-    .not.toBe('pending');
+  // CI intentionally has no Turnstile site key. Require the existing
+  // not-configured notice and prove the submit button stays disabled; QA never
+  // clicks submit or waits for a live challenge.
+  await expect(dialog.getByText(/Spam check is not configured/i)).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(dialog.locator('#lucky-story-submit')).toBeDisabled();
 
   // Check native required-field validation directly without submitting.
   await expect.poll(() => provinceSelect.evaluate((select) => (select as HTMLSelectElement).validity.valueMissing)).toBe(true);

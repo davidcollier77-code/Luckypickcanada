@@ -518,6 +518,7 @@ describe('visual spec selection', () => {
         '.github/workflows/visual-qa.yml',
         '.specify/feature.json',
         '__tests__/homepage-content-refresh.test.js',
+        'app/api/unmapped/route.js',
         'app/lucky-map-of-canada/lucky-map-of-canada.js',
         'app/lucky-stories.js',
         'freebuff-verify.sh',
@@ -539,6 +540,48 @@ describe('visual spec selection', () => {
       'mobile-accessibility.spec.ts',
     ]);
     expect(selection.cinematic_required).toBe(false);
+  });
+
+  it('honors explicit impact-map rules for non-rendering paths when a rendering path remains', () => {
+    const selection = selectSpecs(
+      [
+        'app/api/oracle/route.js',
+        'app/api/unmapped/route.js',
+        'app/lucky-map-of-canada/lucky-map-of-canada.js',
+      ],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    expect(selection.mode).toBe('subset');
+    for (const spec of [
+      'button-experience.spec.ts',
+      'crystal-ball.spec.ts',
+      'crystal-ball-interactions.spec.ts',
+      'crystal-ball-greeting.spec.ts',
+      'crystal-ball-daily-limit.spec.ts',
+      'crystal-ball-follow-up-outage.spec.ts',
+      'lucky-stories-pagination.spec.ts',
+      'map-marker-interaction.spec.ts',
+    ]) {
+      expect(selection.specs, spec).toContain(spec);
+    }
+    expect(selection.specs).not.toContain(
+      'lucky-meter-daily-resonance.spec.ts',
+    );
+    expect(selection.cinematic_required).toBe(false);
+  });
+
+  it('keeps the all-non-rendering fallback for an API-only change even when the impact map names it', () => {
+    const selection = selectSpecs(
+      ['app/api/oracle/route.js'],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    expect(selection.mode).toBe('all');
+    expect(selection.specs).toEqual([...discovered].sort());
+    expect(selection.cinematic_required).toBe(true);
   });
 
   it('selects a changed visual spec itself but keeps unknown visual helpers fail-closed', () => {

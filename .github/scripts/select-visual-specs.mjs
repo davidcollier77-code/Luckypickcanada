@@ -7,8 +7,9 @@
  *  - any discovered spec that is not reachable from a rule is reported and
  *    selects every spec (a new spec can never be silently excluded);
  *  - known non-rendering paths (the same paths the classifier proves cannot
- *    render) are ignored only when at least one rendering path remains; an
- *    all-non-rendering change set still selects every spec;
+ *    render) are ignored only when at least one rendering path remains and
+ *    they do not match an explicit impact-map rule (such as app/api/oracle/**);
+ *    an all-non-rendering change set still selects every spec;
  *  - the impact map itself is loaded from the current checkout, so its path is
  *    not treated as an unmapped source change; a map-only change set still
  *    selects every spec through the empty-set rule;
@@ -107,8 +108,11 @@ export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE
   if (!Array.isArray(changedPaths) || changedPaths.length === 0) {
     return everything('the change set is empty or unreadable; fail-closed');
   }
-  const renderingPaths = changedPaths.filter(
-    (path) => !isNonRenderingPath(path) && !SELECTION_CONFIG_PATHS.has(path),
+  const candidatePaths = changedPaths.filter(
+    (path) => !SELECTION_CONFIG_PATHS.has(path),
+  );
+  const renderingPaths = candidatePaths.filter(
+    (path) => !isNonRenderingPath(path),
   );
   if (renderingPaths.length === 0) {
     return everything('the change set contains only non-rendering paths; fail-closed');
@@ -135,14 +139,17 @@ export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE
   let unmatched = false;
   let selectAll = false;
 
-  for (const path of renderingPaths) {
+  for (const path of candidatePaths) {
+    const isRendering = !isNonRenderingPath(path);
     let matched = false;
-    const visualSpec = path.startsWith('tests/visual/')
-      ? path.slice('tests/visual/'.length)
-      : null;
-    if (visualSpec && all.includes(visualSpec)) {
-      matched = true;
-      selected.add(visualSpec);
+    if (isRendering) {
+      const visualSpec = path.startsWith('tests/visual/')
+        ? path.slice('tests/visual/'.length)
+        : null;
+      if (visualSpec && all.includes(visualSpec)) {
+        matched = true;
+        selected.add(visualSpec);
+      }
     }
     for (const rule of map.rules) {
       const patterns = Array.isArray(rule.match) ? rule.match : [];
@@ -156,7 +163,7 @@ export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE
         selected.add(spec);
       }
     }
-    if (!matched) unmatched = true;
+    if (isRendering && !matched) unmatched = true;
   }
 
   if (selectAll) return everything('a changed path affects shared chrome or global styling');

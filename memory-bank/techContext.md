@@ -4,6 +4,7 @@
 
 - `toLuckyStory` (`app/lucky-stories.js`) exposes the first token of the sanitized `display_name` as both `firstName` and `displayName` for every row, including all twenty fixed starter IDs (1-4 and 6-21). Starter provenance remains `STARTER_STORY_IDS.has(storyId)`; creator note ID 5 remains `isCreatorNote` only. `shareStory` titles, descriptions and canonical story URLs are unchanged.
 - The Community Stories submission-form paragraph in `app/lucky-map-of-canada/lucky-map-of-canada.js` lists the broader luck definition and states that winning money or receiving a prize is not required; form fields, thirteen options, limits, honeypot, Turnstile and POST behaviour are unchanged.
+- Visual QA spec selection (`select-visual-specs.mjs`) ignores classifier-proven non-rendering paths only when at least one rendering path remains and the path does not match an explicit impact-map rule; explicit rules such as `app/api/oracle/**` still select their specs in mixed changes, while an all-non-rendering change set fails closed to all specs.
 
 ## Resonance Card sharing (Spec 314; 2026-12-17)
 
