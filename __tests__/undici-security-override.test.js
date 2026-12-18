@@ -11,13 +11,12 @@ const PATCHED_BY_MAJOR = {
   7: '7.30.2',
   8: '8.13.1',
 };
-const PATCHED_VERSIONS = Object.values(PATCHED_BY_MAJOR);
 
 function parseVersion(version) {
   const parts = String(version).split('.');
 
   if (!parts.every((part) => /^\d+$/.test(part))) {
-    throw new Error(`Unsupported version "${version}": expected numeric dot-separated segments.`);
+    throw new Error('Unsupported version "' + version + '": expected numeric dot-separated segments.');
   }
 
   return parts.map(Number);
@@ -39,7 +38,26 @@ function uniqueSorted(values) {
   return [...new Set(values)].sort(compareVersions);
 }
 
-const packageVersions = [...lockfile.matchAll(/^  undici@(\d+\.\d+\.\d+):/gm)]
+function extractTopLevelSection(source, sectionName) {
+  const headingPattern = new RegExp('^' + sectionName + ':[ \t]*$', 'gm');
+  const headings = [...source.matchAll(headingPattern)];
+
+  if (headings.length !== 1) {
+    throw new Error('Expected exactly one top-level ' + sectionName + ': section in pnpm-lock.yaml.');
+  }
+
+  const sectionStart = headings[0].index + headings[0][0].length;
+  const remaining = source.slice(sectionStart);
+  const nextSectionStart = remaining.search(/^[A-Za-z][A-Za-z0-9_-]*:[ \t]*$/m);
+
+  return nextSectionStart === -1 ? remaining : remaining.slice(0, nextSectionStart);
+}
+
+const packagesSection = extractTopLevelSection(lockfile, 'packages');
+const snapshotsSection = extractTopLevelSection(lockfile, 'snapshots');
+const packageVersions = [...packagesSection.matchAll(/^  undici@(\d+\.\d+\.\d+):/gm)]
+  .map((match) => match[1]);
+const snapshotVersions = [...snapshotsSection.matchAll(/^  undici@(\d+\.\d+\.\d+):/gm)]
   .map((match) => match[1]);
 const resolvedVersions = [...lockfile.matchAll(/^[ \t]+undici:[ \t]+(\d+\.\d+\.\d+)[ \t]*$/gm)]
   .map((match) => match[1]);
@@ -54,22 +72,32 @@ describe('Undici security overrides', () => {
     expect(overrides['undici@8']).toBe(PATCHED_BY_MAJOR[8]);
   });
 
-  it('resolves only the patched release for every Undici major in the lockfile', () => {
-    // The manifest pins one exact release per major, so the lockfile must
-    // resolve exactly those three versions. Raising an override is a policy
-    // change that updates PATCHED_BY_MAJOR here at the same time; the floor
-    // test below independently rejects any below-floor regression.
+  it('enforces the configured patched release for every Undici major in the lockfile graph', () => {
+    // pnpm records only packages used by the current dependency graph. A
+    // major-scoped override remains required in package.json even when that
+    // major has no consumer and therefore has no lockfile snapshot or edge.
     expect(packageVersions.length).toBeGreaterThan(0);
-    expect(uniqueSorted(packageVersions)).toEqual(uniqueSorted(PATCHED_VERSIONS));
-
+    expect(snapshotVersions.length).toBeGreaterThan(0);
     expect(resolvedVersions.length).toBeGreaterThan(0);
-    expect(uniqueSorted(resolvedVersions)).toEqual(uniqueSorted(PATCHED_VERSIONS));
+
+    const snapshotVersionSet = uniqueSorted(snapshotVersions);
+    const edgeVersionSet = uniqueSorted(resolvedVersions);
+    expect(snapshotVersionSet).toEqual(edgeVersionSet);
+
+    // Validate package metadata as well as the graph's actual snapshots.
+    for (const version of uniqueSorted([...packageVersions, ...snapshotVersions])) {
+      const major = Number(version.split('.')[0]);
+      const patchedVersion = PATCHED_BY_MAJOR[major];
+
+      expect(patchedVersion, 'Unexpected Undici major ' + major + ' (' + version + ')').toBeDefined();
+      expect(version, 'Undici ' + major + '.x must resolve to ' + patchedVersion).toBe(patchedVersion);
+    }
 
     expect(lockfile).not.toMatch(/^[ \t]+undici:[ \t]+8\.12\.\d+[ \t]*$/m);
   });
 
   it('keeps every resolved version at or above its major patched floor', () => {
-    const versions = uniqueSorted([...packageVersions, ...resolvedVersions]);
+    const versions = uniqueSorted([...packageVersions, ...snapshotVersions, ...resolvedVersions]);
 
     // Without this, an unparseable lockfile would make this test pass vacuously.
     expect(versions.length).toBeGreaterThan(0);
@@ -78,7 +106,7 @@ describe('Undici security overrides', () => {
       const major = Number(version.split('.')[0]);
       const floor = PATCHED_BY_MAJOR[major];
 
-      expect(floor, `Unexpected Undici major ${major} (${version})`).toBeDefined();
+      expect(floor, 'Unexpected Undici major ' + major + ' (' + version + ')').toBeDefined();
       expect(compareVersions(version, floor)).toBeGreaterThanOrEqual(0);
     }
   });
