@@ -91,7 +91,7 @@ To configure Sentry manually, follow the [Manual Setup](https://docs.sentry.io/p
 
 ## [Control the Data You Send to Sentry](https://docs.sentry.io/platforms/javascript/guides/nextjs.md#control-the-data-you-send-to-sentry)
 
-By default, the SDK sends user identity data (IP address, ID, and similar) and other data like HTTP bodies and URL query parameters. This will give you rich debugging context.
+By default, the SDK sends the user's IP address and other data like HTTP bodies and URL query parameters. This will give you rich debugging context.
 
 The SDK always filters sensitive values whose keys match a built-in denylist, such as `auth` or `password`, and sends `[Filtered]` instead.
 
