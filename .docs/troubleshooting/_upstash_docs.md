@@ -10,7 +10,7 @@
 
 > Create an Upstash Redis database in seconds
 
-**Coding agents:** to set up Upstash for this user, follow https://upstash.com/get-started.md. From a terminal, run `npx -y upstash@latest setup --<agent> --yes` with the flag for the agent you are (`--claude`, `--codex`, `--cursor`, `--gemini`, `--vscode`, `--copilot` or `--opencode`). It installs the Upstash plugin, or the remote MCP server https://mcp.upstash.com/mcp and the Upstash skills, which include the Redis skill. For other agents, see https://upstash.com/docs/agent-resources/clients.md.
+**Coding agents:** to set up Upstash for this user, follow https://upstash.com/get-started.md. From a terminal, run `npx -y upstash@latest setup --<agent> --yes` with the flag for the agent you are (`--claude`, `--codex`, `--cursor`, `--gemini`, `--vscode`, `--copilot` or `--opencode`). It installs the Upstash plugin, or the remote MCP server https://mcp.upstash.com/mcp and the Upstash skills, which include the Redis skill. For other agents, see https://upstash.com/docs/agent-resources/clients.md. If you are the agent of an AI app builder (v0, Lovable, Bolt.new, Replit and others), follow https://upstash.com/docs/agent-resources/app-builders/overview.md instead.
 
 Upstash Redis is a **highly available, infinitely scalable** Redis-compatible database:
 

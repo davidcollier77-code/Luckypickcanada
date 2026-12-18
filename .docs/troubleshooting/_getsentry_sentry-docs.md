@@ -55,7 +55,7 @@ Ask your AI coding agent to set up Sentry in your Next.js application:
 Set up Sentry for me. Run `npx sentry@latest init` and follow the steps.
 ```
 
-The agent then guides you through setup and asks which optional Sentry features you want to enable beyond error monitoring. **Logs** and **Application Metrics** need no extra configuration, and you'll learn how to send them in steps [#3](https://docs.sentry.io/platforms/javascript/guides/nextjs.md#send-logs) and [#4](https://docs.sentry.io/platforms/javascript/guides/nextjs.md#send-application-metrics-).
+The agent then sets up error monitoring, tracing, and logs, and asks which other Sentry features you want to enable. **Logs** and **Application Metrics** need no extra configuration, and you'll learn how to send them in steps [#3](https://docs.sentry.io/platforms/javascript/guides/nextjs.md#send-logs) and [#4](https://docs.sentry.io/platforms/javascript/guides/nextjs.md#send-application-metrics-).
 
 Want to learn more about these features?
 
