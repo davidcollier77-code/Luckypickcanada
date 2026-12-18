@@ -11,7 +11,6 @@ const PATCHED_BY_MAJOR = {
   7: '7.30.2',
   8: '8.13.1',
 };
-const PATCHED_VERSIONS = Object.values(PATCHED_BY_MAJOR);
 
 function parseVersion(version) {
   const parts = String(version).split('.');
@@ -54,16 +53,24 @@ describe('Undici security overrides', () => {
     expect(overrides['undici@8']).toBe(PATCHED_BY_MAJOR[8]);
   });
 
-  it('resolves only the patched release for every Undici major in the lockfile', () => {
-    // The manifest pins one exact release per major, so the lockfile must
-    // resolve exactly those three versions. Raising an override is a policy
-    // change that updates PATCHED_BY_MAJOR here at the same time; the floor
-    // test below independently rejects any below-floor regression.
+  it('enforces the configured patched release for every Undici major in the lockfile graph', () => {
+    // pnpm records only packages used by the current dependency graph. A
+    // major-scoped override remains required in package.json even when that
+    // major has no consumer and therefore has no lockfile snapshot or edge.
     expect(packageVersions.length).toBeGreaterThan(0);
-    expect(uniqueSorted(packageVersions)).toEqual(uniqueSorted(PATCHED_VERSIONS));
-
     expect(resolvedVersions.length).toBeGreaterThan(0);
-    expect(uniqueSorted(resolvedVersions)).toEqual(uniqueSorted(PATCHED_VERSIONS));
+
+    const snapshotVersions = uniqueSorted(packageVersions);
+    const edgeVersions = uniqueSorted(resolvedVersions);
+    expect(snapshotVersions).toEqual(edgeVersions);
+
+    for (const version of snapshotVersions) {
+      const major = Number(version.split('.')[0]);
+      const patchedVersion = PATCHED_BY_MAJOR[major];
+
+      expect(patchedVersion, `Unexpected Undici major ${major} (${version})`).toBeDefined();
+      expect(version, `Undici ${major}.x must resolve to ${patchedVersion}`).toBe(patchedVersion);
+    }
 
     expect(lockfile).not.toMatch(/^[ \t]+undici:[ \t]+8\.12\.\d+[ \t]*$/m);
   });
