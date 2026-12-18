@@ -10,7 +10,6 @@
  * Nothing here selects a value, changes a duration or reorders a beat.
  */
 
-import { GENERATION_BEATS } from './reveal.js';
 import { STORYBOARD_TIMING } from './storyboard.js';
 
 export const PERCENTAGE_START_MS =
@@ -25,27 +24,6 @@ export const TRANSFER_END_MS =
   NUMBER_PAUSE_END_MS + STORYBOARD_TIMING.transferMs;
 export const REVEAL_COMPLETE_MS =
   TRANSFER_END_MS + STORYBOARD_TIMING.transferSettleMs;
-
-/**
- * The five visual milestones of the independent percentage generation, in ms
- * after Start. They are derived from the same beat fractions the readout
- * samples in `reveal.js`, so audio can never drift from the display.
- */
-export const PERCENTAGE_CUE_TIMES = Object.freeze({
-  peak:
-    PERCENTAGE_START_MS +
-    Math.round(GENERATION_BEATS.peak * STORYBOARD_TIMING.percentageMs),
-  trough:
-    PERCENTAGE_START_MS +
-    Math.round(GENERATION_BEATS.trough * STORYBOARD_TIMING.percentageMs),
-  rise:
-    PERCENTAGE_START_MS +
-    Math.round(GENERATION_BEATS.rise * STORYBOARD_TIMING.percentageMs),
-  settle:
-    PERCENTAGE_START_MS +
-    Math.round(GENERATION_BEATS.erraticEnd * STORYBOARD_TIMING.percentageMs),
-  land: PERCENTAGE_END_MS,
-});
 
 /** Every key the scene reads. Exported so a test can assert the vocabulary. */
 export const CHOREOGRAPHY_KEYS = Object.freeze([
@@ -140,29 +118,13 @@ export function getChoreography(elapsedMs) {
 }
 
 /**
- * The independent percentage display's five restrained milestone accents.
- * The continuous `percentage-motion` bed that runs beneath them is listed in
- * `getRevealCueSchedule()` at `PERCENTAGE_START_MS`.
- *
- * @returns {Array<{ cue: string, atMs: number }>}
- */
-export function getPercentageCueSchedule() {
-  return [
-    { cue: 'percentage-peak', atMs: PERCENTAGE_CUE_TIMES.peak },
-    { cue: 'percentage-trough', atMs: PERCENTAGE_CUE_TIMES.trough },
-    { cue: 'percentage-rise', atMs: PERCENTAGE_CUE_TIMES.rise },
-    { cue: 'percentage-settle', atMs: PERCENTAGE_CUE_TIMES.settle },
-    { cue: 'percentage-land', atMs: PERCENTAGE_CUE_TIMES.land },
-  ];
-}
-
-/**
  * The cue names the sequence emits and the storyboard time each one lands on.
  * Used by the component and asserted by the unit suite so a cue can never fire
  * before its visual event. The wheel and percentage windows overlap only after
  * the wheel starts; the continuous percentage motion bed begins with the wheel
- * start, then continues independently after the wheel stops. The milestone
- * ticks punctuate it and the landing tick shares the pour frame.
+ * start, then continues independently after the wheel stops to the landing
+ * frame. Message and Spark writing cues are triggered by their own visual
+ * phases rather than this schedule.
  *
  * @returns {Array<{ cue: string, atMs: number }>}
  */
@@ -170,15 +132,9 @@ export function getRevealCueSchedule() {
   return [
     { cue: 'wheel-start', atMs: PERCENTAGE_START_MS },
     { cue: 'percentage-motion', atMs: PERCENTAGE_START_MS },
-    { cue: 'percentage-peak', atMs: PERCENTAGE_CUE_TIMES.peak },
-    { cue: 'percentage-trough', atMs: PERCENTAGE_CUE_TIMES.trough },
     { cue: 'wheel-stop', atMs: WHEEL_END_MS },
-    { cue: 'percentage-rise', atMs: PERCENTAGE_CUE_TIMES.rise },
-    { cue: 'percentage-settle', atMs: PERCENTAGE_CUE_TIMES.settle },
-    { cue: 'percentage-land', atMs: PERCENTAGE_CUE_TIMES.land },
     { cue: 'colour-pour', atMs: PERCENTAGE_END_MS },
     { cue: 'bowl-full', atMs: POUR_END_MS },
-    { cue: 'number-depart', atMs: NUMBER_PAUSE_END_MS },
     { cue: 'number-reveal', atMs: REVEAL_COMPLETE_MS },
   ];
 }

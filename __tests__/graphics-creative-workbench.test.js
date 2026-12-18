@@ -46,6 +46,7 @@ import {
   LUCKY_METER_SOUND_KEYS,
   LUCKY_METER_SOUND_SOURCES,
 } from '../app/lib/lucky-meter/audio.js';
+import { EVENT_CUE_LAYERS } from '../app/lib/lucky-meter/event-audio.js';
 
 beforeEach(() => {
   probe.webgl = true;
@@ -96,13 +97,32 @@ describe('workbench catalogue', () => {
     const scene = getWorkbenchScene('sky-answers');
     expect(scene).not.toBeNull();
     expect(scene.preview).toBe('sky-writing');
-    expect(scene.cue).toBe('segmentOpen');
+    expect(scene.cue).toBe(EVENT_CUE_LAYERS['spark-write'][0].sound);
     expect(scene.duration).toBe(5);
     expect(scene.seed).toBe(270);
     // The workbench mounts the real component in a DOM frame, not a canvas
     // copy of it, and that frame never claims a capture surface.
     expect(scene.requirements.renderer).toBe('dom');
     expect(scene.requirements.reactiveAudio).toBe(true);
+  });
+
+  it('derives every scene cue from the production event layers', () => {
+    expect(getWorkbenchScene('golden-motes').cue).toBe(
+      EVENT_CUE_LAYERS['colour-pour'][0].sound,
+    );
+    expect(getWorkbenchScene('reactive-crystal').cue).toBe(
+      EVENT_CUE_LAYERS['wheel-start'][0].sound,
+    );
+    expect(getWorkbenchScene('sky-answers').cue).toBe(
+      EVENT_CUE_LAYERS['spark-write'][0].sound,
+    );
+    expect(new Set(WORKBENCH_SCENES.map((scene) => scene.cue))).toEqual(
+      new Set([
+        EVENT_CUE_LAYERS['colour-pour'][0].sound,
+        EVENT_CUE_LAYERS['wheel-start'][0].sound,
+        EVENT_CUE_LAYERS['spark-write'][0].sound,
+      ]),
+    );
   });
 
   it('mounts the production meter beside its Spec 218 prototype', () => {
@@ -338,18 +358,22 @@ describe('route gate', () => {
 
 describe('cue allowlist', () => {
   it('accepts every Lucky Meter cue, not only the four the scenes reference', () => {
-    // Regression: with the narrower list, `playCue('segmentOpen')` failed the
+    // Regression: with the narrower list, `playCue('wheelTurn')` failed the
     // check and silently fell back to the mounted scene's cue, so the audio
-    // panel measured colourPour while reporting segmentOpen.
+    // panel measured colourPour while reporting wheelTurn.
     for (const key of LUCKY_METER_SOUND_KEYS) {
       expect(isWorkbenchCue(key)).toBe(true);
     }
-    expect(LUCKY_METER_SOUND_KEYS).toHaveLength(21);
+    expect(LUCKY_METER_SOUND_KEYS).toHaveLength(20);
     expect(isWorkbenchCue('colourPour')).toBe(true);
     expect(isWorkbenchCue('wheelTurn')).toBe(true);
     expect(isWorkbenchCue('percentageMotion')).toBe(true);
     expect(isWorkbenchCue('numberArrival')).toBe(true);
-    expect(isWorkbenchCue('segmentOpen')).toBe(true);
+    expect(isWorkbenchCue('sparkWrite')).toBe(true);
+    expect(isWorkbenchCue('messageWrite')).toBe(true);
+    expect(isWorkbenchCue('segmentOpen')).toBe(false);
+    expect(isWorkbenchCue('dockChime')).toBe(false);
+    expect(isWorkbenchCue('percentageTick')).toBe(false);
   });
 
   it('accepts only the cue names the catalogue declares', () => {
@@ -363,12 +387,25 @@ describe('cue allowlist', () => {
   });
 
   it('reads HTML5 preview cues from the production sound sources', () => {
-    expect(workbenchHtml5CueSource('colourPour')).toBe(
-      LUCKY_METER_SOUND_SOURCES.colourPour.src[0],
+    const colourPour = EVENT_CUE_LAYERS['colour-pour'][0].sound;
+    const wheelTurn = EVENT_CUE_LAYERS['wheel-start'][0].sound;
+    const sparkWrite = EVENT_CUE_LAYERS['spark-write'][0].sound;
+    expect(workbenchHtml5CueSource(colourPour)).toBe(
+      LUCKY_METER_SOUND_SOURCES[colourPour].src[0],
     );
-    expect(workbenchHtml5CueSource('dockChime')).toBe(
-      LUCKY_METER_SOUND_SOURCES.dockChime.src[0],
+    expect(workbenchHtml5CueSource(wheelTurn)).toBe(
+      LUCKY_METER_SOUND_SOURCES[wheelTurn].src[0],
     );
+    expect(workbenchHtml5CueSource(sparkWrite)).toBe(
+      LUCKY_METER_SOUND_SOURCES[sparkWrite].src[0],
+    );
+    // Every catalogue scene recording, including wheelTurn for the Reactive
+    // crystal scene, is available through the HTML5 preview path.
+    for (const scene of WORKBENCH_SCENES) {
+      expect(workbenchHtml5CueSource(scene.cue), scene.id).toBe(
+        LUCKY_METER_SOUND_SOURCES[scene.cue].src[0],
+      );
+    }
     expect(workbenchHtml5CueSource('unknown')).toBeNull();
   });
 });

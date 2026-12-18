@@ -198,8 +198,8 @@ test.describe('Creative Workbench audio output quality', () => {
     );
 
     expect(capability.version).toBe(3);
-    expect(capability.cues).toBe(12);
-    expect(capability.cueNames).toHaveLength(12);
+    expect(capability.cues).toBe(20);
+    expect(capability.cueNames).toHaveLength(20);
     expect(capability.tolerances).toMatchObject({
       levelDb: 4,
       clippingShare: 0.001,
@@ -230,14 +230,14 @@ test.describe('Creative Workbench audio output quality', () => {
     const first = await page.evaluate(() =>
       window.__creativeWorkbench!.audioQuality!.report(),
     );
-    expect(first.cue).toBe('segmentOpen');
+    expect(first.cue).toBe('wheelTurn');
     expect(first.capability.measurement.fftSize === null || first.capability.measurement.fftSize === 2048).toBe(true);
 
     const capability = await page.evaluate(async () =>
       window.__creativeWorkbench!.audioQuality!.capabilities(),
     );
     const cueNames: string[] = capability.cueNames;
-    expect(cueNames).toHaveLength(12);
+    expect(cueNames).toHaveLength(20);
 
     // `report()` is the panel's summary, not a per-cue measure result, so it is
     // asserted above and kept out of the comparison set below. The loop collects
@@ -355,18 +355,18 @@ test.describe('Creative Workbench audio output quality', () => {
     await openWorkbench(page);
 
     const preview = await page.evaluate(() =>
-      window.__creativeWorkbench!.audioQuality!.preview('segmentOpen', { volume: 0.5, rate: 1.25 }),
+      window.__creativeWorkbench!.audioQuality!.preview('wheelTurn', { volume: 0.5, rate: 1.25 }),
     );
 
     expect(preview.ok).toBe(true);
-    expect(preview.cue).toBe('segmentOpen');
+    expect(preview.cue).toBe('wheelTurn');
     // The same Howl served the change: nothing re-created, reloaded or decoded.
     expect(preview.reused).toBe(true);
     expect(preview.reloaded).toBe(false);
     expect(preview.decoded).toBe(false);
     expect(preview.howlsAfter).toBe(preview.howlsBefore);
-    // segmentOpen is authored at 0.7; a 0.5 multiplier must land on 0.35.
-    expect(preview.volume).toBeCloseTo(0.35, 3);
+    // wheelTurn is authored at 0.8; a 0.5 multiplier must land on 0.4.
+    expect(preview.volume).toBeCloseTo(0.4, 3);
     expect(preview.rate).toBeCloseTo(1.25, 3);
     expect(preview.rateError).toBeNull();
 
@@ -375,8 +375,8 @@ test.describe('Creative Workbench audio output quality', () => {
     // 1.25x signal while claiming rate 1.
     const afterRateReset = await page.evaluate(async () => {
       const api = window.__creativeWorkbench!.audioQuality!;
-      await api.preview('segmentOpen', { volume: 0.5, rate: 1 });
-      return api.measure('segmentOpen', { volume: 0.5, rate: 1 });
+      await api.preview('wheelTurn', { volume: 0.5, rate: 1 });
+      return api.measure('wheelTurn', { volume: 0.5, rate: 1 });
     });
     expect(afterRateReset.tuning.rate).toBe(1);
     if (!afterRateReset.sample?.supported) {
@@ -389,8 +389,8 @@ test.describe('Creative Workbench audio output quality', () => {
       window.__creativeWorkbench!.audioQuality!.resetPreview(),
     );
     expect(reset.ok).toBe(true);
-    const restored = reset.restored.find((entry: any) => entry.cue === 'segmentOpen');
-    expect(restored?.volume).toBeCloseTo(0.7, 3);
+    const restored = reset.restored.find((entry: any) => entry.cue === 'wheelTurn');
+    expect(restored?.volume).toBeCloseTo(0.8, 3);
     expect(restored?.rate).toBe(1);
   });
 
@@ -408,7 +408,7 @@ test.describe('Creative Workbench audio output quality', () => {
 
     const b = await page.evaluate(async () => {
       const api = window.__creativeWorkbench!.audioQuality!;
-      const measured = await api.measure('segmentOpen', { volume: 0.5 });
+      const measured = await api.measure('wheelTurn', { volume: 0.5 });
       const snapshot = await api.captureSnapshot('B');
       const delta = await api.compareSnapshots();
       return { measured, snapshot, delta };
@@ -436,8 +436,8 @@ test.describe('Creative Workbench audio output quality', () => {
 
     const result = await page.evaluate(async () => {
       const api = window.__creativeWorkbench!.audioQuality!;
-      await api.preview('segmentOpen', { volume: 0.5, rate: 1.5 });
-      await api.measure('segmentOpen', { volume: 0.5, rate: 1 });
+      await api.preview('wheelTurn', { volume: 0.5, rate: 1.5 });
+      await api.measure('wheelTurn', { volume: 0.5, rate: 1 });
       const recovery = await api.recovery();
       const capability = await api.capabilities();
       const state = window.__creativeWorkbench!.getState();

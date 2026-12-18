@@ -81,10 +81,7 @@ import {
   getMessageTypingMs,
   getSparkWritingMs,
 } from '../app/lib/lucky-meter/storyboard';
-import {
-  getChoreography,
-  getPercentageCueSchedule,
-} from '../app/lib/lucky-meter/choreography';
+import { getChoreography } from '../app/lib/lucky-meter/choreography';
 import {
   buildColourSpin,
   colourPointerRotation,
@@ -993,12 +990,9 @@ export default function DailyResonance({
       stageDurationRef.current,
     );
     schedule(() => {
-      if (isMountedRef.current) {
-        setDockReady(true);
-        playEventCue('dock-arrive');
-      }
+      if (isMountedRef.current) setDockReady(true);
     }, STORYBOARD_TIMING.dockDelayMs);
-  }, [persistLifecycle, playEventCue, schedule]);
+  }, [persistLifecycle, schedule]);
 
   /**
    * Fetches the finale chunk once a reading exists, never before Start. The
@@ -1278,14 +1272,6 @@ export default function DailyResonance({
         // ends on the 11,300 ms window close through its authored envelope.
         playEventCue('percentage-motion');
       }, PERCENTAGE_START_MS);
-      // The percentage display has its own independent clock: its restrained
-      // milestone accents punctuate the motion bed inside the wheel window and
-      // continue after the wheel has stopped. The landing tick shares the lock
-      // frame with the pour.
-      for (const milestone of getPercentageCueSchedule()) {
-        if (milestone.cue === 'percentage-land') continue;
-        scheduleReading(() => playEventCue(milestone.cue), milestone.atMs);
-      }
       scheduleReading(() => {
         setIsFlashing(true);
         playEventCue('wheel-stop');
@@ -1304,7 +1290,6 @@ export default function DailyResonance({
         }));
         setStage('landed');
         setVesselPhase('filling');
-        playEventCue('percentage-land');
         playEventCue('colour-pour');
         setAnnouncement(
           `Today's resonance is ${next.percentage} percent. ${next.tier.label}.`,
@@ -1331,8 +1316,6 @@ export default function DailyResonance({
       }, POUR_END_MS);
       scheduleReading(() => {
         setVesselPhase('transferring');
-        // The number leaves the cup here, not with the colour.
-        playEventCue('number-depart');
       }, NUMBER_PAUSE_END_MS);
       scheduleReading(finish, REVEAL_COMPLETE_MS + 20);
 

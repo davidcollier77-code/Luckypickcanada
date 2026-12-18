@@ -79,7 +79,7 @@ const EVENT_CUE_FILES = [
   'lucky-meter-meteor-whoosh.wav',
   'lucky-meter-meteor-sizzle.wav',
   'mixkit-meteor.mp3',
-  'electrical_arc.mp3',
+  'lucky-meter-lightning-strike.wav',
   'lucky-meter-silver-burst.wav',
   'lucky-meter-willow-crackle.wav',
   'mixkit-firework-whistle.mp3',

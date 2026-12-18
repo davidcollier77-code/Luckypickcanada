@@ -133,11 +133,11 @@ export const VISUAL_EXPERIENCES = Object.freeze([
         // celebration cues for Start. Cue identity, mix and playback stay
         // exactly as they are.
         prepare: lazyAudioPrepare(meterAudio, 'prepareLuckyMeterEntryAudio'),
-        // The widest scope's real gzip-compressed transfer size (all 21 keys /
-        // 22 files, measured from public/sounds with zlib.gzipSync), so the
+        // The widest scope's real gzip-compressed transfer size (all 20 keys /
+        // 20 files, measured from public/sounds with zlib.gzipSync), so the
         // hub's weight budget accounts for audio honestly instead of the blind
         // kind estimate.
-        bytes: 4_313_415,
+        bytes: 4_249_008,
         background: false,
         // Audio is prepared by this same hub run, but it is not a gate for the
         // arrival: the welcome screen needs the visuals and the route's own

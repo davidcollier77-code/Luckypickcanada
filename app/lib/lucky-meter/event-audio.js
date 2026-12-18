@@ -41,23 +41,22 @@ export {
 
 /** Sound keys must exist in `DailyResonance`'s Howler set. */
 export const EVENT_CUE_LAYERS = Object.freeze({
-  // The reading's four instrument identities each have distinct, documented
-  // real recordings (see public/sounds/lucky-meter-instrument-audio-sources.md):
+  // The reading's instrument identities each have distinct, documented real
+  // recordings (see public/sounds/lucky-meter-instrument-audio-sources.md):
   //   wheel-start / wheel-stop   physical rotation and a short mechanical
   //                              lock detent, shaped to the approved spin curve
-  //   percentage-motion / ticks  a continuous, restrained glass/crystal motion
-  //                              bed for the full 9.4 s generation window, with
-  //                              one short wine-glass tick punctuating each of
-  //                              the five visual beats; both continue
-  //                              independently after the wheel stops
+  //   percentage-motion          a continuous natural water-flow motion bed
+  //                              for the full 9.4 s generation window; it begins
+  //                              with the wheel and continues independently
+  //                              after the wheel stops, ending on the landing
+  //                              frame with no milestone ticks or accents
   //   colour-pour / bowl-full    a real 2 s liquid pour into glass and a
-  //                              soft droplet-plus-glass vessel finish
-  //   number-depart / number-reveal  a soft crystal release and a weighted
-  //                              warm bell + low body + crystal sheen arrival
+  //                              soft droplet vessel finish
+  //   number-reveal              a weighted warm bell arrival
   //
-  // The non-reading instrument cues keep their existing owners:
-  //   segment-open the existing leaf recording, as a short metallic slide
-  //   message-write / spark-write  the leaf recording at two soft rates
+  // The writing cues use their own real recordings:
+  //   message-write  pen on paper, at the message's own quiet level
+  //   spark-write    paper scribble, for the Little Spark lines
   //
   // The arrival soundscape is the one cue that can play before Start. It is
   // two genuine Mixkit woodland recordings, not a slowed cinematic effect:
@@ -71,7 +70,6 @@ export const EVENT_CUE_LAYERS = Object.freeze({
   // Luck Generator unlocks the shared context before the client navigation, so
   // the cue can play on the arrival; a direct visit stays silent rather than
   // fighting the autoplay policy, and reduced motion skips the cue entirely.
-  //   dock-arrive  the existing chime
   'arrival-breeze': [
     {
       sound: 'arrivalWind',
@@ -105,48 +103,32 @@ export const EVENT_CUE_LAYERS = Object.freeze({
   // the visual stop at 6,300 ms except the short mechanical detent.
   'wheel-start': [{ sound: 'wheelTurn', rate: 1, volume: 0.44 }],
   'wheel-stop': [{ sound: 'wheelStop', rate: 1, volume: 0.46 }],
-  // The percentage display's continuous glass/crystal motion bed: processed
-  // from the same wine-glass recording, it covers the full 9.4 s generation
-  // window at a quiet level. The fade starts 9,040 ms after cue start and runs
-  // 300 ms; the component's existing 60 ms stop slack ends it exactly on the
-  // 11,300 ms landing frame, leaving no motion sound under the pour.
+  // The percentage display's continuous natural water-motion bed: it covers
+  // the full 9.4 s generation window at a quiet level. The fade starts
+  // 9,040 ms after cue start and runs 300 ms; the component's existing 60 ms
+  // stop slack ends it exactly on the 11,300 ms landing frame, leaving no
+  // motion sound under the pour.
   'percentage-motion': [
     {
       sound: 'percentageMotion',
       rate: 1,
-      volume: 0.13,
+      volume: 0.18,
       fadeInMs: 260,
       fadeOutAtMs: 9040,
       fadeOutMs: 300,
     },
   ],
-  // The percentage display's five restrained crystal accents: one short glass
-  // tick per visual beat, in five different pitch/weight steps, never
-  // overlapping. They punctuate the motion bed above, and the final landing
-  // tick is deliberately slightly lower and fuller.
-  'percentage-peak': [{ sound: 'percentageTick', rate: 1.06, volume: 0.25 }],
-  'percentage-trough': [{ sound: 'percentageTick', rate: 0.86, volume: 0.19 }],
-  'percentage-rise': [{ sound: 'percentageTick', rate: 0.98, volume: 0.22 }],
-  'percentage-settle': [{ sound: 'percentageTick', rate: 0.91, volume: 0.17 }],
-  'percentage-land': [{ sound: 'percentageTick', rate: 0.78, volume: 0.26 }],
-  'segment-open': [{ sound: 'segmentOpen', rate: 1.04, volume: 0.42 }],
-  // Two real seconds of liquid into the vessel, then a short droplet-and-glass
+  // Two real seconds of liquid into the vessel, then a short droplet
   // finish that is quieter than the pour.
   'colour-pour': [{ sound: 'colourPour', rate: 1, volume: 0.5 }],
   'bowl-full': [{ sound: 'vesselFull', rate: 1, volume: 0.26 }],
-  // The number detaches after the drain: a small crystal release tick, higher
-  // and much quieter than both the percentage ticks and the arrival.
-  'number-depart': [{ sound: 'percentageTick', rate: 1.34, volume: 0.16 }],
-  // The number lands with a warm bell body, low weight and crystal sheen; it is
-  // the clear reading culmination while staying well below the finale peak.
+  // The number lands on a real warm bell recording; it is the clear reading
+  // culmination while staying well below the finale peak.
   'number-reveal': [{ sound: 'numberArrival', rate: 1, volume: 0.48 }],
   'message-write': [
-    { sound: 'segmentOpen', rate: 1.3, volume: 0.2, jitter: 0.03 },
+    { sound: 'messageWrite', rate: 1, volume: 0.12, jitter: 0.03 },
   ],
-  'spark-write': [
-    { sound: 'segmentOpen', rate: 0.9, volume: 0.26, jitter: 0.03 },
-  ],
-  'dock-arrive': [{ sound: 'dockChime', rate: 1, volume: 0.24 }],
+  'spark-write': [{ sound: 'sparkWrite', rate: 1, volume: 0.2, jitter: 0.03 }],
 
   // Meteors: the whoosh belongs to the moment the head enters the frame, with
   // a quiet high-frequency sizzle over the pass. The burnout is a short burn
@@ -168,9 +150,10 @@ export const EVENT_CUE_LAYERS = Object.freeze({
     { sound: 'impactMeteor', rate: 0.9, volume: 0.3 },
   ],
 
-  // Lightning: the strike cracks immediately; thunder is queued by the engine
-  // at a distance-dependent delay. Each rumble fades in and is bounded by its
-  // own fade-out so overlapping strikes stay distinct and never clip.
+  // Lightning: the recorded thunder strike cracks immediately; a separate
+  // recorded deep rumble is queued by the engine at a distance-dependent
+  // delay. Each rumble fades in and is bounded by its own fade-out so
+  // overlapping strikes stay distinct and never clip.
   lightning: [{ sound: 'impactLightning', rate: 1, volume: 0.78 }],
   'lightning-finale': [{ sound: 'impactLightning', rate: 0.86, volume: 0.96 }],
   'thunder-near': [
@@ -205,8 +188,9 @@ export const EVENT_CUE_LAYERS = Object.freeze({
   ],
 
   // Fireworks: whistle on launch, a crisp pop on the burst. The burst and
-  // silver recordings are trimmed derivatives, so each pop starts immediately
-  // and ends with its visible shell instead of ringing under later bursts.
+  // silver recordings are trimmed derivatives of real Mixkit fireworks, so each
+  // pop starts immediately and ends with its visible shell instead of ringing
+  // under later bursts.
   'firework-launch': [
     { sound: 'fireworkLaunch', rate: 1, volume: 0.4, jitter: 0.04 },
   ],
@@ -271,8 +255,9 @@ export const SUSTAINED_EVENT_SOUNDS = Object.freeze([
 export const REVEAL_CUE_SOUNDS = Object.freeze([
   'wheelTurn',
   'wheelStop',
-  'percentageTick',
   'percentageMotion',
+  'messageWrite',
+  'sparkWrite',
   'colourPour',
   'vesselFull',
   'numberArrival',

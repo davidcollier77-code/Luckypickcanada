@@ -42,9 +42,7 @@ import {
   releaseLuckyMeterAudio,
 } from '../../app/lib/lucky-meter/audio.js';
 
-const DEFAULT_CUE = Object.prototype.hasOwnProperty.call(LUCKY_METER_SOUND_SOURCES, 'segmentOpen')
-  ? 'segmentOpen'
-  : LUCKY_METER_SOUND_KEYS[0];
+const DEFAULT_CUE = LUCKY_METER_SOUND_KEYS[0];
 
 function formatDb(value) {
   return Number.isFinite(value) ? `${value.toFixed(2)} dBFS` : '—';

@@ -10,8 +10,8 @@
  * Preparation never unlocks or plays anything: the Start press still owns
  * playback.
  *
- * The reading's wheel, percentage motion and milestones, pour and number
- * identities use compact real-recording WAV derivatives, documented in
+ * The reading's wheel, percentage motion, writing, pour and number identities
+ * use compact real-recording WAV derivatives, documented in
  * `public/sounds/lucky-meter-instrument-audio-sources.md`. The arrival uses two
  * genuine Mixkit woodland recordings documented in
  * `public/sounds/lucky-meter-arrival-audio-sources.md`; the celebration uses
@@ -24,25 +24,24 @@ import { unlockAudioContext } from '../audio.js';
 import { invalidatePreparedResource } from '../resource-readiness.js';
 
 const SOUND_SOURCES = Object.freeze({
-  // The reading identities: physical mechanical wheel turning and stop,
-  // restrained crystal percentage motion and milestone ticks, tangible liquid
-  // pour and vessel finish, and a weighted golden bell arrival. All are mono
-  // 44.1 kHz 16-bit PCM derivatives: six from real Mixkit recordings, and the
-  // percentage motion bed processed offline from the shipped wine-glass tick
-  // (Mixkit 2936).
+  // The reading identities: physical mechanical wheel turning and stop, a
+  // continuous natural water-motion bed for the percentage, real pen and
+  // scribble writing, tangible liquid pour and vessel finish, and a weighted
+  // golden bell arrival. All are mono 44.1 kHz 16-bit PCM derivatives of real
+  // Mixkit recordings (see the instrument sources document for each asset).
   wheelTurn: { src: ['/sounds/lucky-meter-wheel-turn.wav'], volume: 0.8 },
   wheelStop: { src: ['/sounds/lucky-meter-wheel-stop.wav'], volume: 0.8 },
-  percentageTick: {
-    src: ['/sounds/lucky-meter-percentage-tick.wav'],
-    volume: 0.8,
-  },
   percentageMotion: {
     src: ['/sounds/lucky-meter-percentage-motion.wav'],
     volume: 0.8,
   },
-  segmentOpen: {
-    src: ['/sounds/crystal-ball-leaf.mp3', '/sounds/crystal-ball-leaf.wav'],
-    volume: 0.7,
+  messageWrite: {
+    src: ['/sounds/lucky-meter-message-write.wav'],
+    volume: 0.8,
+  },
+  sparkWrite: {
+    src: ['/sounds/lucky-meter-spark-write.wav'],
+    volume: 0.8,
   },
   colourPour: { src: ['/sounds/lucky-meter-colour-pour.wav'], volume: 0.8 },
   vesselFull: { src: ['/sounds/lucky-meter-vessel-full.wav'], volume: 0.8 },
@@ -50,7 +49,6 @@ const SOUND_SOURCES = Object.freeze({
     src: ['/sounds/lucky-meter-number-arrival.wav'],
     volume: 0.8,
   },
-  dockChime: { src: ['/sounds/chime-sound.mp3'], volume: 0.7 },
   // The arrival's natural woodland bed and dry-leaf accent. These are the only
   // cues that can be heard before Start.
   arrivalWind: { src: ['/sounds/lucky-meter-arrival-wind.wav'], volume: 0.8 },
@@ -64,9 +62,13 @@ const SOUND_SOURCES = Object.freeze({
   impactMeteor: { src: ['/sounds/lucky-meter-meteor-whoosh.wav'], volume: 1.0 },
   meteorSizzle: { src: ['/sounds/lucky-meter-meteor-sizzle.wav'], volume: 1.0 },
   meteorBurn: { src: ['/sounds/mixkit-meteor.mp3'], volume: 1.0 },
-  // The electrical arc starts at t=0 and peaks inside the first half second,
-  // so the strike lands with the flash instead of swelling in seconds later.
-  impactLightning: { src: ['/sounds/electrical_arc.mp3'], volume: 1.0 },
+  // The recorded thunder strike starts at t=0 and peaks inside the first half
+  // second, so the strike lands with the flash instead of swelling in seconds
+  // later; the delayed rumble is a separate layer in event-audio.js.
+  impactLightning: {
+    src: ['/sounds/lucky-meter-lightning-strike.wav'],
+    volume: 1.0,
+  },
   // Trimmed derivatives keep each burst and the willow crackle from ringing
   // for seconds after its visible effect has ended.
   fireworkBurst: {
@@ -98,13 +100,12 @@ const SOUND_SOURCES = Object.freeze({
 const CORE_SOUND_KEYS = Object.freeze([
   'wheelTurn',
   'wheelStop',
-  'percentageTick',
   'percentageMotion',
-  'segmentOpen',
+  'messageWrite',
+  'sparkWrite',
   'colourPour',
   'vesselFull',
   'numberArrival',
-  'dockChime',
   'arrivalWind',
   'arrivalRustle',
 ]);
@@ -133,7 +134,7 @@ const cueLoads = new Map();
  * The welcome voice is one locally bundled recording played once during the
  * homepage entry loading transition. It lives in this module so playback uses
  * the same gesture-unlocked Howler graph and the same release cleanup as every
- * Lucky Meter cue, but it stays outside the 21-cue set and the hub's awaited
+ * Lucky Meter cue, but it stays outside the 20-cue set and the hub's awaited
  * audio resource: a missing or slow welcome voice must never delay meter
  * readiness or fail the existing opening audio.
  */
@@ -340,7 +341,7 @@ export function prepareLuckyMeterAudio({
  *
  * A capable connection prepares the complete set, so every cue is decoded before
  * Start. A constrained device, Save-Data or a slow connection prepares the
- * eleven opening cues plus both finale layers: every cue the visitor can reach
+ * ten opening cues plus both finale layers: every cue the visitor can reach
  * before and during the reading, and the exact pair the finale plays. The event-family
  * cues (meteor, lightning and firework impacts) keep their existing Start
  * activation. This is the memory and decode safeguard; it changes no source,

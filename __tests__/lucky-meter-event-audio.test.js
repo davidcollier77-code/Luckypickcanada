@@ -58,9 +58,10 @@ describe('event audio cue map', () => {
     expect(getCueLayers('lightning', neutral)).toEqual([
       { sound: 'impactLightning', rate: 1, volume: 0.78 },
     ]);
-    // The strike recording starts at t=0 and peaks inside the first half second.
+    // The recorded thunder strike starts at t=0 and peaks inside the first half
+    // second, replacing the old electrical arc.
     expect(LUCKY_METER_SOUND_SOURCES.impactLightning.src).toEqual([
-      '/sounds/electrical_arc.mp3',
+      '/sounds/lucky-meter-lightning-strike.wav',
     ]);
     expect(getCueLayers('firework-burst', neutral)).toEqual([
       { sound: 'fireworkBurst', rate: 1.08, volume: 0.55 },
@@ -142,21 +143,28 @@ describe('event audio cue map', () => {
       expect(isEventCue(cue)).toBe(false);
       expect(getCueLayers(cue, neutral)).toEqual([]);
     }
-    // The continuous percentage motion layer and its five milestone accents
-    // join the existing vocabulary; no lifecycle markers enter the playable map.
+    // The continuous natural percentage motion bed stays; the chime cues and
+    // lifecycle markers do not enter the playable map.
     expect(EVENT_CUE_NAMES).toHaveLength(Object.keys(EVENT_CUE_LAYERS).length);
-    expect(EVENT_CUE_NAMES).toHaveLength(32);
+    expect(EVENT_CUE_NAMES).toHaveLength(24);
     expect(EVENT_CUE_NAMES).toContain('firework-willow');
     expect(EVENT_CUE_NAMES).toContain('finale-boom');
+    expect(EVENT_CUE_NAMES).toContain('percentage-motion');
+    expect(EVENT_CUE_NAMES).toContain('message-write');
+    expect(EVENT_CUE_NAMES).toContain('spark-write');
     for (const cue of [
-      'percentage-motion',
       'percentage-peak',
       'percentage-trough',
       'percentage-rise',
       'percentage-settle',
       'percentage-land',
+      'number-depart',
+      'segment-open',
+      'dock-arrive',
     ]) {
-      expect(EVENT_CUE_NAMES).toContain(cue);
+      expect(EVENT_CUE_NAMES, cue).not.toContain(cue);
+      expect(isEventCue(cue), cue).toBe(false);
+      expect(getCueLayers(cue, neutral), cue).toEqual([]);
     }
   });
 
@@ -174,32 +182,25 @@ describe('event audio cue map', () => {
       '/sounds/lucky-meter-wheel-stop.wav',
     ]);
 
-    const milestones = [
-      ['percentage-peak', 1.06, 0.25],
-      ['percentage-trough', 0.86, 0.19],
-      ['percentage-rise', 0.98, 0.22],
-      ['percentage-settle', 0.91, 0.17],
-      ['percentage-land', 0.78, 0.26],
-    ];
-    const rates = new Set();
-    for (const [cue, rate, volume] of milestones) {
-      expect(getCueLayers(cue, neutral), cue).toEqual([
-        { sound: 'percentageTick', rate, volume },
-      ]);
-      rates.add(rate);
+    // The retired tick and chime keys are gone from the sound set.
+    for (const key of ['percentageTick', 'segmentOpen', 'dockChime']) {
+      expect(LUCKY_METER_SOUND_SOURCES[key], key).toBeUndefined();
     }
-    expect(rates.size).toBe(milestones.length);
-    expect(LUCKY_METER_SOUND_SOURCES.percentageTick.src).toEqual([
-      '/sounds/lucky-meter-percentage-tick.wav',
+    expect(LUCKY_METER_SOUND_SOURCES.messageWrite.src).toEqual([
+      '/sounds/lucky-meter-message-write.wav',
+    ]);
+    expect(LUCKY_METER_SOUND_SOURCES.sparkWrite.src).toEqual([
+      '/sounds/lucky-meter-spark-write.wav',
     ]);
 
-    // The continuous motion bed shares the generation window and settles
-    // exactly on 11,300 ms through its envelope and the 60 ms stop slack.
+    // The continuous natural motion bed shares the generation window and
+    // settles exactly on 11,300 ms through its envelope and the 60 ms stop
+    // slack.
     expect(getCueLayers('percentage-motion', neutral)).toEqual([
       {
         sound: 'percentageMotion',
         rate: 1,
-        volume: 0.13,
+        volume: 0.18,
         fadeInMs: 260,
         fadeOutAtMs: 9040,
         fadeOutMs: 300,
@@ -215,7 +216,8 @@ describe('event audio cue map', () => {
     expect(
       PERCENTAGE_START_MS + motion.fadeOutAtMs + motion.fadeOutMs + 60,
     ).toBe(PERCENTAGE_END_MS);
-    expect(motion.volume).toBeLessThan(0.17);
+    expect(motion.volume).toBeGreaterThan(0.13);
+    expect(motion.volume).toBeLessThan(0.22);
 
     expect(getCueLayers('colour-pour', neutral)).toEqual([
       { sound: 'colourPour', rate: 1, volume: 0.5 },
@@ -230,9 +232,6 @@ describe('event audio cue map', () => {
       '/sounds/lucky-meter-vessel-full.wav',
     ]);
 
-    expect(getCueLayers('number-depart', neutral)).toEqual([
-      { sound: 'percentageTick', rate: 1.34, volume: 0.16 },
-    ]);
     expect(getCueLayers('number-reveal', neutral)).toEqual([
       { sound: 'numberArrival', rate: 1, volume: 0.48 },
     ]);
@@ -240,54 +239,53 @@ describe('event audio cue map', () => {
       '/sounds/lucky-meter-number-arrival.wav',
     ]);
 
-    // Preserved non-reading cues keep their owners.
-    expect(getCueLayers('segment-open', neutral)).toEqual([
-      { sound: 'segmentOpen', rate: 1.04, volume: 0.42 },
-    ]);
+    // The writing cues use their own real pen/paper recordings.
     expect(getCueLayers('message-write', neutral)).toEqual([
-      { sound: 'segmentOpen', rate: 1.3, volume: 0.2 },
+      { sound: 'messageWrite', rate: 1, volume: 0.12 },
     ]);
     expect(getCueLayers('spark-write', neutral)).toEqual([
-      { sound: 'segmentOpen', rate: 0.9, volume: 0.26 },
-    ]);
-    expect(getCueLayers('dock-arrive', neutral)).toEqual([
-      { sound: 'dockChime', rate: 1, volume: 0.24 },
+      { sound: 'sparkWrite', rate: 1, volume: 0.2 },
     ]);
 
-    // None of the reading cues reuses the generic charge, twinkle or sparkle.
+    // None of the reading or writing cues reuses the generic charge, twinkle
+    // or sparkle, or the retired chime keys.
     for (const cue of [
       'wheel-start',
       'wheel-stop',
       'percentage-motion',
-      'percentage-peak',
-      'percentage-trough',
-      'percentage-rise',
-      'percentage-settle',
-      'percentage-land',
       'colour-pour',
       'bowl-full',
-      'number-depart',
       'number-reveal',
+      'message-write',
+      'spark-write',
     ]) {
       const sounds = getCueLayers(cue, neutral).map((layer) => layer.sound);
       expect(sounds, cue).not.toContain('buildup');
       expect(sounds, cue).not.toContain('segmentOpen');
+      expect(sounds, cue).not.toContain('percentageTick');
+      expect(sounds, cue).not.toContain('dockChime');
       expect(sounds, cue).not.toContain('impactMeteor');
     }
     // Authored layer gains stay inside the reading headroom; the offline mix
     // test measures the actual culmination hierarchy against the recordings.
     const reveal = getCueLayers('number-reveal', neutral);
-    const land = getCueLayers('percentage-land', neutral);
+    const vessel = getCueLayers('bowl-full', neutral);
+    const motionLayer = getCueLayers('percentage-motion', neutral)[0];
     expect(reveal[0].volume).toBeLessThanOrEqual(0.5);
-    expect(reveal[0].volume).toBeGreaterThan(land[0].volume);
+    expect(reveal[0].volume).toBeGreaterThan(vessel[0].volume);
+    expect(reveal[0].volume).toBeGreaterThan(motionLayer.volume);
+    expect(getCueLayers('message-write', neutral)[0].volume).toBeLessThan(
+      getCueLayers('colour-pour', neutral)[0].volume,
+    );
   });
 
   it('lists the reading sound keys that cancellation cleanup must stop', () => {
     expect(REVEAL_CUE_SOUNDS).toEqual([
       'wheelTurn',
       'wheelStop',
-      'percentageTick',
       'percentageMotion',
+      'messageWrite',
+      'sparkWrite',
       'colourPour',
       'vesselFull',
       'numberArrival',
@@ -323,6 +321,10 @@ describe('event audio cue map', () => {
     expect(LUCKY_METER_SOUND_SOURCES.meteorSizzle.src).toEqual([
       '/sounds/lucky-meter-meteor-sizzle.wav',
     ]);
+    // The sizzle is a real burning flyby derivative, never an electrical arc.
+    expect(LUCKY_METER_SOUND_SOURCES.impactLightning.src).not.toEqual(
+      LUCKY_METER_SOUND_SOURCES.meteorSizzle.src,
+    );
     // Burnout is its own short burn thud plus a fading rush, not a lightning
     // strike, cinematic impact or thunder rumble.
     expect(impact[0].sound).toBe('meteorBurn');

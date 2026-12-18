@@ -21,6 +21,7 @@ import {
   LUCKY_METER_SOUND_KEYS,
   LUCKY_METER_SOUND_SOURCES,
 } from '../lucky-meter/audio.js';
+import { EVENT_CUE_LAYERS } from '../lucky-meter/event-audio.js';
 import { CHAMBER_COUNT } from '../lucky-meter/meter-layout.js';
 import { SEASONS_BY_KEY } from '../lucky-meter/sparks-and-seasonal-colours.js';
 import { selectGraphicsTechnologies } from './technologies.js';
@@ -60,6 +61,18 @@ export const WORKBENCH_STAGES = Object.freeze({
 });
 
 /**
+ * The recording each catalogue scene uses, taken from the production event
+ * layers so a changed recording key follows the same source in the Workbench.
+ * The scenes only select existing Lucky Meter recordings; they do not define a
+ * second audio map.
+ */
+const SCENE_CUES = Object.freeze({
+  colourPour: EVENT_CUE_LAYERS['colour-pour'][0].sound,
+  wheelTurn: EVENT_CUE_LAYERS['wheel-start'][0].sound,
+  sparkWrite: EVENT_CUE_LAYERS['spark-write'][0].sound,
+});
+
+/**
  * The scenes an agent can mount. Each one is a description, not code: the
  * workbench builds it through the same `createCreativeSurface` entry point a
  * production feature uses, so what the sandbox shows is what the layer does.
@@ -75,7 +88,7 @@ export const WORKBENCH_SCENES = Object.freeze([
     description:
       'Three.js torus knot in gold, tiered light rig, bounded particles, bloom and ACES output.',
     duration: 8,
-    cue: 'colourPour',
+    cue: SCENE_CUES.colourPour,
     seed: 11,
     requirements: Object.freeze({
       renderer: 'three',
@@ -93,7 +106,7 @@ export const WORKBENCH_SCENES = Object.freeze([
     description:
       'Glass body, emissive glow, exposure and light pulses driven by the live audio envelope.',
     duration: 8,
-    cue: 'dockChime',
+    cue: SCENE_CUES.wheelTurn,
     seed: 23,
     requirements: Object.freeze({
       renderer: 'three',
@@ -110,7 +123,7 @@ export const WORKBENCH_SCENES = Object.freeze([
     description:
       'Canvas 2D ribbons and stars whose amplitude, hue and brightness follow the mix.',
     duration: 10,
-    cue: 'colourPour',
+    cue: SCENE_CUES.colourPour,
     seed: 37,
     requirements: Object.freeze({
       renderer: 'canvas2d',
@@ -126,7 +139,7 @@ export const WORKBENCH_SCENES = Object.freeze([
     description:
       'Spec 218 responsive prototype: twelve-chamber gold meter, flipping maple medallion and faceted crystal bowl at 78% High Resonance across mobile, tablet and desktop stages.',
     duration: 6,
-    cue: 'colourPour',
+    cue: SCENE_CUES.colourPour,
     seed: 218,
     // The workbench sizes this scene to a representative device frame. Other
     // scenes keep the standard 16:10 stage.
@@ -148,7 +161,7 @@ export const WORKBENCH_SCENES = Object.freeze([
     description:
       'The production meter itself, mounted in the workbench frame: the twelve cells, the settled vessel and the revealed plaque, so the high-tier sound response is judged on the scene the visitor receives.',
     duration: 6,
-    cue: 'colourPour',
+    cue: SCENE_CUES.colourPour,
     seed: 272,
     // This is the production component, not a second scene or a copy of its
     // markup. The page mounts it in its own stage frame.
@@ -172,7 +185,7 @@ export const WORKBENCH_SCENES = Object.freeze([
     description:
       'Spec 265 replica: the twelve-chamber wheel on its own — housing, case, bezel, plate, compartment band, cell glass and the reflections across them — with finish studies and seasonal palettes, so a material change is judged before the production wheel adopts it.',
     duration: 6,
-    cue: 'colourPour',
+    cue: SCENE_CUES.colourPour,
     seed: 265,
     stage: 'desktop',
     stages: Object.freeze(['mobile', 'tablet', 'desktop']),
@@ -197,7 +210,7 @@ export const WORKBENCH_SCENES = Object.freeze([
     description:
       'The production finale writing the Little Spark: the stars and horizon follow the existing mix, and four live controls scale its response.',
     duration: 5,
-    cue: 'segmentOpen',
+    cue: SCENE_CUES.sparkWrite,
     seed: 270,
     // This scene is the production finale itself, not a second scene or a copy
     // of its markup. The workbench mounts the real component in its own stage
@@ -216,14 +229,18 @@ export const WORKBENCH_SCENES = Object.freeze([
  * Same-origin recordings the sandbox can play through Howler's HTML5 path.
  *
  * This exists so an agent can verify that an `html5: true` cue drives the same
- * analyser as the Web Audio mix. It names the recordings the catalogue scenes
- * already use; it is not a second audio system and is never mounted by a
- * visitor route.
+ * analyser as the Web Audio mix. It derives one source per cue the catalogue
+ * scenes use from the production sound sources, so every scene's recording is
+ * available through the HTML5 path; it is not a second audio system and is
+ * never mounted by a visitor route.
  */
-export const WORKBENCH_HTML5_CUES = Object.freeze({
-  colourPour: LUCKY_METER_SOUND_SOURCES.colourPour.src[0],
-  dockChime: LUCKY_METER_SOUND_SOURCES.dockChime.src[0],
-});
+const sceneCueNames = [...new Set(WORKBENCH_SCENES.map((scene) => scene.cue))];
+
+export const WORKBENCH_HTML5_CUES = Object.freeze(
+  Object.fromEntries(
+    sceneCueNames.map((cue) => [cue, LUCKY_METER_SOUND_SOURCES[cue].src[0]]),
+  ),
+);
 
 /** @returns {string|null} The same-origin source for a catalogue cue. */
 export function workbenchHtml5CueSource(name) {
@@ -403,7 +420,7 @@ export function workbenchCaptureName(
  * The allowlist is the sound set's own key list rather than the four cues the
  * catalogue scenes happen to reference. Auditioning the audio-quality panel's
  * cue selector must play the cue that was asked for: with the narrower list,
- * `playCue('segmentOpen')` failed the check and fell back to the mounted
+ * `playCue('wheelTurn')` failed the check and fell back to the mounted
  * scene's cue, so every measurement was of the wrong recording.
  *
  * It stays an allowlist — an arbitrary caller-supplied string is still never
