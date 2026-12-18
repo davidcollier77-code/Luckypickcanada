@@ -16,7 +16,7 @@ function parseVersion(version) {
   const parts = String(version).split('.');
 
   if (!parts.every((part) => /^\d+$/.test(part))) {
-    throw new Error(\`Unsupported version "\${version}": expected numeric dot-separated segments.\`);
+    throw new Error('Unsupported version "' + version + '": expected numeric dot-separated segments.');
   }
 
   return parts.map(Number);
