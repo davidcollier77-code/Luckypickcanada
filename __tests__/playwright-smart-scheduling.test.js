@@ -512,6 +512,108 @@ describe('visual spec selection', () => {
     expect(stories.cinematic_required).toBe(false);
   });
 
+  it('ignores known non-rendering paths when a mapped visual change is present', () => {
+    const selection = selectSpecs(
+      [
+        '.github/workflows/visual-qa.yml',
+        '.specify/feature.json',
+        '__tests__/homepage-content-refresh.test.js',
+        'app/api/unmapped/route.js',
+        'app/lucky-map-of-canada/lucky-map-of-canada.js',
+        'app/lucky-stories.js',
+        'freebuff-verify.sh',
+        'memory-bank/activeContext.md',
+        'specs/315-community-stories-luck-copy/spec.md',
+        'tests/visual/impact-map.json',
+      ],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    expect(selection.mode).toBe('subset');
+    expect(selection.specs).toEqual([
+      'button-experience.spec.ts',
+      'homepage-content-refresh.spec.ts',
+      'homepage.spec.ts',
+      'lucky-stories-pagination.spec.ts',
+      'map-marker-interaction.spec.ts',
+      'mobile-accessibility.spec.ts',
+    ]);
+    expect(selection.cinematic_required).toBe(false);
+  });
+
+  it('honors explicit impact-map rules for non-rendering paths when a rendering path remains', () => {
+    const selection = selectSpecs(
+      [
+        'app/api/oracle/route.js',
+        'app/api/unmapped/route.js',
+        'app/lucky-map-of-canada/lucky-map-of-canada.js',
+      ],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    expect(selection.mode).toBe('subset');
+    for (const spec of [
+      'button-experience.spec.ts',
+      'crystal-ball.spec.ts',
+      'crystal-ball-interactions.spec.ts',
+      'crystal-ball-greeting.spec.ts',
+      'crystal-ball-daily-limit.spec.ts',
+      'crystal-ball-follow-up-outage.spec.ts',
+      'lucky-stories-pagination.spec.ts',
+      'map-marker-interaction.spec.ts',
+    ]) {
+      expect(selection.specs, spec).toContain(spec);
+    }
+    expect(selection.specs).not.toContain(
+      'lucky-meter-daily-resonance.spec.ts',
+    );
+    expect(selection.cinematic_required).toBe(false);
+  });
+
+  it('keeps the all-non-rendering fallback for an API-only change even when the impact map names it', () => {
+    const selection = selectSpecs(
+      ['app/api/oracle/route.js'],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    expect(selection.mode).toBe('all');
+    expect(selection.specs).toEqual([...discovered].sort());
+    expect(selection.cinematic_required).toBe(true);
+  });
+
+  it('selects a changed visual spec itself but keeps unknown visual helpers fail-closed', () => {
+    const changedSpecs = selectSpecs(
+      [
+        'tests/visual/lucky-stories-pagination.spec.ts',
+        'tests/visual/map-marker-interaction.spec.ts',
+      ],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    expect(changedSpecs.mode).toBe('subset');
+    expect(changedSpecs.specs).toEqual([
+      'homepage-content-refresh.spec.ts',
+      'homepage.spec.ts',
+      'lucky-stories-pagination.spec.ts',
+      'map-marker-interaction.spec.ts',
+      'mobile-accessibility.spec.ts',
+    ]);
+    expect(changedSpecs.cinematic_required).toBe(false);
+
+    const helper = selectSpecs(
+      ['tests/visual/global-setup.ts'],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    expect(helper.mode).toBe('all');
+    expect(helper.cinematic_required).toBe(true);
+  });
+
   it('sends a finale change to the finale specs and the cinematic suite', () => {
     // The finale and its daily-resonance wrappers are the components the four
     // specs exercise. They are not the isolated map experience and not the
@@ -622,6 +724,12 @@ describe('Playwright workflow wiring', () => {
     );
     expect(workflow).toContain('steps.shard-plan.outputs.filter');
     expect(workflow).toContain('shard: [1, 2]');
+    expect(workflow).toContain(
+      "if grep -Fxq -e 'tests/visual/impact-map.json'",
+    );
+    expect(workflow).toContain(
+      'Selection inputs changed; requiring the cinematic suite to match the trusted audit.',
+    );
   });
 
   it('runs the cinematic suite once, on its own single-worker job', () => {

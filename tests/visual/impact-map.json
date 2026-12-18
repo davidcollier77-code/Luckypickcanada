@@ -70,11 +70,15 @@
     },
     {
       "match": [
+        "app/lucky-stories.js",
         "app/lucky-stories/**",
         "components/lucky-stories/**",
         "components/LuckyStories*"
       ],
-      "specs": ["lucky-stories-pagination.spec.ts"]
+      "specs": [
+        "lucky-stories-pagination.spec.ts",
+        "map-marker-interaction.spec.ts"
+      ]
     },
     {
       "match": [

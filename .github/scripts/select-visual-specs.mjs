@@ -6,6 +6,14 @@
  *  - any unmapped changed path selects every spec;
  *  - any discovered spec that is not reachable from a rule is reported and
  *    selects every spec (a new spec can never be silently excluded);
+ *  - known non-rendering paths (the same paths the classifier proves cannot
+ *    render) are ignored only when at least one rendering path remains and
+ *    they do not match an explicit impact-map rule (such as app/api/oracle/**);
+ *    an all-non-rendering change set still selects every spec;
+ *  - the impact map itself is loaded from the current checkout, so its path is
+ *    not treated as an unmapped source change; a map-only change set still
+ *    selects every spec through the empty-set rule;
+ *  - a changed visual spec file selects itself;
  *  - an unrecognised mode selects every spec;
  *  - shadow mode (the library default) reports the affected specs and the job
  *    still runs every spec; subset mode is the decision CI uses;
@@ -20,6 +28,7 @@ import { discoverSpecFiles } from './plan-playwright-shards.mjs';
 
 export const DEFAULT_MAP_PATH = 'tests/visual/impact-map.json';
 export const DEFAULT_MODE = 'shadow';
+const SELECTION_CONFIG_PATHS = new Set([DEFAULT_MAP_PATH]);
 // The one spec that runs in its own dedicated job. The regular shards exclude
 // it, so the selection decides whether that job is required.
 export const CINEMATIC_SPEC = 'lucky-meter-daily-resonance.spec.ts';
@@ -40,6 +49,38 @@ export function loadImpactMap(path = DEFAULT_MAP_PATH) {
   } catch (error) {
     return { map: null, problem: `impact map is not valid JSON: ${error.message}` };
   }
+}
+
+export function isNonRenderingPath(path) {
+  if (typeof path !== 'string' || !path) return false;
+  // Root-level maintenance shell scripts only; scripts/** stays visual.
+  if (!path.includes('/') && path.endsWith('.sh')) return true;
+  if (path.endsWith('.md')) return true;
+  if (path.startsWith('specs/') || path.startsWith('memory-bank/') || path.startsWith('.docs/')) return true;
+  if (path.startsWith('.agents/skills/')) return true;
+  if (
+    path === '.specify/feature.json' ||
+    path.startsWith('.github/') ||
+    path.startsWith('app/api/') ||
+    path.startsWith('pages/api/') ||
+    path === 'open-next.config.ts'
+  ) {
+    return true;
+  }
+  if (
+    path.startsWith('__tests__/') &&
+    /\.test\.(?:js|jsx|ts|tsx)$/.test(path)
+  ) {
+    return true;
+  }
+  // Standalone Playwright configurations are not used by the CI visual job.
+  if (
+    /^playwright\..*\.config\.ts$/.test(path) ||
+    /^playwright-.*\.config\.ts$/.test(path)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function globToRegExp(pattern) {
@@ -67,6 +108,15 @@ export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE
   if (!Array.isArray(changedPaths) || changedPaths.length === 0) {
     return everything('the change set is empty or unreadable; fail-closed');
   }
+  const candidatePaths = changedPaths.filter(
+    (path) => !SELECTION_CONFIG_PATHS.has(path),
+  );
+  const renderingPaths = candidatePaths.filter(
+    (path) => !isNonRenderingPath(path),
+  );
+  if (renderingPaths.length === 0) {
+    return everything('the change set contains only non-rendering paths; fail-closed');
+  }
 
   const always = new Set(
     (map.always_run || []).filter((name) => typeof name === 'string'),
@@ -89,8 +139,18 @@ export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE
   let unmatched = false;
   let selectAll = false;
 
-  for (const path of changedPaths) {
+  for (const path of candidatePaths) {
+    const isRendering = !isNonRenderingPath(path);
     let matched = false;
+    if (isRendering) {
+      const visualSpec = path.startsWith('tests/visual/')
+        ? path.slice('tests/visual/'.length)
+        : null;
+      if (visualSpec && all.includes(visualSpec)) {
+        matched = true;
+        selected.add(visualSpec);
+      }
+    }
     for (const rule of map.rules) {
       const patterns = Array.isArray(rule.match) ? rule.match : [];
       if (!patterns.some((pattern) => globToRegExp(pattern).test(path))) continue;
@@ -103,7 +163,7 @@ export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE
         selected.add(spec);
       }
     }
-    if (!matched) unmatched = true;
+    if (isRendering && !matched) unmatched = true;
   }
 
   if (selectAll) return everything('a changed path affects shared chrome or global styling');

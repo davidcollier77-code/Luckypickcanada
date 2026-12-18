@@ -53,6 +53,9 @@ const MAP_INTRO_PARAGRAPHS = [
   'The starter stories are imagined examples to give the map something to explore. As people across Canada share their own lucky moments, their stories will join the collection too.',
 ];
 
+const MAP_FORM_LUCK_COPY =
+  'Luck means something different to everyone. Share a lucky moment that matters to you. It might be kindness, an unexpected helping hand, funny coincidences, meaningful connections, second chances, fresh starts, close calls, life-changing moments, or small everyday experiences. Your story does not need to involve winning money or receiving a prize. Every story, big or small, has a place here.';
+
 describe('Homepage section wording', () => {
   it.each([
     ['Luck Generator', LUCKY_METER_COPY],
@@ -135,6 +138,42 @@ describe('Lucky Community Stories and Community Map', () => {
     expect(mapSource).toContain(MAP_INTRO_PARAGRAPHS[1]);
     expect(mapSource).toContain('A starter story from ${story.provinceName}');
     expect(mapSource).not.toMatch(/Fictional vignette|Fictional character|Visitor submission/i);
+  });
+
+  it('uses the broader luck definition in the Community Stories submission form', () => {
+    expect(mapSource).toContain(MAP_FORM_LUCK_COPY);
+    expect(mapSource).not.toContain(
+      'Share your lucky moments, funny experiences, memorable days, or little wins with the LuckyPickCanada community.',
+    );
+    for (const phrase of [
+      'kindness',
+      'an unexpected helping hand',
+      'funny coincidences',
+      'meaningful connections',
+      'second chances',
+      'fresh starts',
+      'close calls',
+      'life-changing moments',
+      'small everyday experiences',
+      'does not need to involve winning money or receiving a prize',
+    ]) {
+      expect(mapSource.toLowerCase()).toContain(phrase);
+    }
+  });
+
+  it('preserves the Community Stories form fields, limits, anti-spam and Turnstile contract', () => {
+    expect(mapSource).toContain('action="/api/lucky-stories"');
+    expect(mapSource).toContain('method="post"');
+    expect(mapSource).toContain('name="website"');
+    expect(mapSource).toContain('tabIndex="-1"');
+    expect(mapSource).toContain('name="name"');
+    expect(mapSource).toContain('maxLength="40"');
+    expect(mapSource).toContain('name="location"');
+    expect(mapSource).toContain('name="story"');
+    expect(mapSource).toContain('minLength="20"');
+    expect(mapSource).toContain('maxLength="600"');
+    expect(mapSource).toContain('<TurnstileField submitButtonId="lucky-story-submit" action="lucky-story" />');
+    expect(mapSource).toContain('/600 characters');
   });
 
   it('aligns the homepage Lucky Community Stories card with the approved wording', () => {

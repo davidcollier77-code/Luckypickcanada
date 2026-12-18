@@ -171,33 +171,119 @@ describe('buildProvinceFilter', () => {
 });
 
 describe('toLuckyStory', () => {
+  const STARTER_IDS = ['1', '2', '3', '4', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21'];
+  const STARTER_FULL_NAMES = [
+    'Sarah MacLeod',
+    'Liam Tremblay',
+    'Olivia Chen',
+    'Noah Bennett',
+    'Emma Wilson',
+    'Lucas Martin',
+    'Ava Thompson',
+    'Ethan Roy',
+    'Maya Patel',
+    'Owen Fraser',
+    'Chloe Gagnon',
+    'Jack Morrison',
+    'Lily Nguyen',
+    'Caleb Scott',
+    'Zoe Bouchard',
+    'Henry Adams',
+    'Grace Lee',
+    'Nathan Brooks',
+    'Ruby Campbell',
+    'Leo Turner',
+  ];
+
   it('keeps the author first name and the story text exactly as stored', () => {
     const story = toLuckyStory(storyRow({ display_name: 'DevAvery' }));
     expect(story.firstName).toBe('DevAvery');
+    expect(story.displayName).toBe('DevAvery');
     expect(story.story).toBe('[dev-seed] A borrowed sled came back with a note.');
     expect(story.province).toBe('ON');
     expect(story.provinceName).toBe('Ontario');
   });
 
-  it('shows the full name for a known starter story', () => {
-    const story = toLuckyStory(storyRow({ id: '1', display_name: 'Sarah MacLeod' }));
-    expect(story.firstName).toBe('Sarah');
-    expect(story.displayName).toBe('Sarah MacLeod');
-    expect(story.isStarterStory).toBe(true);
+  it('shows only the first name for all twenty fixed starter story IDs', () => {
+    expect(STARTER_IDS).toHaveLength(20);
+
+    STARTER_IDS.forEach((id, index) => {
+      const fullName = STARTER_FULL_NAMES[index];
+      const [firstName, ...otherNames] = fullName.split(' ');
+      const starterStory = toLuckyStory(
+        storyRow({
+          id,
+          display_name: fullName,
+          location: 'Toronto, Ontario',
+          story: 'A starter narrative that stays exactly as stored.',
+          created_at: '2026-11-01T12:00:00.000Z',
+          reaction_count: '4',
+        }),
+      );
+
+      expect(starterStory.id).toBe(id);
+      expect(starterStory.firstName).toBe(firstName);
+      expect(starterStory.displayName).toBe(firstName);
+      expect(starterStory.displayName).not.toBe(fullName);
+      expect(JSON.stringify(starterStory)).not.toContain(otherNames.join(' '));
+      expect(starterStory.isStarterStory).toBe(true);
+      expect(starterStory.isCreatorNote).toBe(false);
+      expect(starterStory.province).toBe('ON');
+      expect(starterStory.provinceName).toBe('Ontario');
+      expect(starterStory.story).toBe('A starter narrative that stays exactly as stored.');
+      expect(starterStory.preview).toBe('A starter narrative that stays exactly as stored.');
+      expect(starterStory.createdAt).toBe('2026-11-01T12:00:00.000Z');
+      expect(starterStory.reactionCount).toBe(4);
+    });
   });
 
-  it('keeps the creator note distinct and shows future visitor names first-name-only', () => {
-    const creatorNote = toLuckyStory(storyRow({ id: '5', display_name: 'David' }));
+  it('keeps the creator note exact and distinct from starter stories', () => {
+    const creatorNoteText = 'A personal note from the creator of Lucky Pick Canada, kept exactly as stored.';
+    const creatorNote = toLuckyStory(
+      storyRow({
+        id: '5',
+        display_name: 'David',
+        location: 'Alberta',
+        story: creatorNoteText,
+      }),
+    );
+
     expect(creatorNote.firstName).toBe('David');
     expect(creatorNote.displayName).toBe('David');
+    expect(creatorNote.story).toBe(creatorNoteText);
+    expect(creatorNote.preview).toBe(creatorNoteText);
+    expect(creatorNote.province).toBe('AB');
+    expect(creatorNote.provinceName).toBe('Alberta');
     expect(creatorNote.isStarterStory).toBe(false);
     expect(creatorNote.isCreatorNote).toBe(true);
+  });
 
-    const laterVisitor = toLuckyStory(storyRow({ id: '22', display_name: 'Nora Bennett' }));
+  it('keeps visitor submissions first-name-only and ties provenance to fixed IDs', () => {
+    const laterVisitor = toLuckyStory(
+      storyRow({
+        id: '22',
+        display_name: 'Nora Bennett',
+        story: 'The starter stories are imagined examples, but this is a visitor submission.',
+      }),
+    );
     expect(laterVisitor.firstName).toBe('Nora');
     expect(laterVisitor.displayName).toBe('Nora');
+    expect(laterVisitor.displayName).not.toBe('Nora Bennett');
     expect(laterVisitor.isStarterStory).toBe(false);
     expect(laterVisitor.isCreatorNote).toBe(false);
+
+    const starterWithVisitorName = toLuckyStory(
+      storyRow({ id: '21', display_name: 'Nora Bennett' }),
+    );
+    expect(starterWithVisitorName.firstName).toBe('Nora');
+    expect(starterWithVisitorName.displayName).toBe('Nora');
+    expect(starterWithVisitorName.isStarterStory).toBe(true);
+
+    const visitorWithCreatorName = toLuckyStory(
+      storyRow({ id: '23', display_name: 'David' }),
+    );
+    expect(visitorWithCreatorName.isStarterStory).toBe(false);
+    expect(visitorWithCreatorName.isCreatorNote).toBe(false);
   });
 
   it('returns null for a location that is not a Canadian province', () => {
