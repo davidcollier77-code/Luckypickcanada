@@ -1649,11 +1649,23 @@ test.describe('Resonance Card', () => {
           !(this as any).__lpcCardTracked
         ) {
           (this as any).__lpcCardTracked = true;
-          const entry = { lost: false, ctx: context };
-          w.__cardWebgl.push(entry);
-          this.addEventListener('webglcontextlost', () => {
+          const entry: {
+            lost: boolean;
+            ctx: any;
+            canvas: HTMLCanvasElement | null;
+            onLost: (() => void) | null;
+          } = {
+            lost: false,
+            ctx: context,
+            canvas: this,
+            onLost: null,
+          };
+          const onLost = () => {
             entry.lost = true;
-          });
+          };
+          entry.onLost = onLost;
+          w.__cardWebgl.push(entry);
+          this.addEventListener('webglcontextlost', onLost);
         }
         return context;
       };
@@ -1726,5 +1738,13 @@ test.describe('Resonance Card', () => {
         created: 1,
         unrevoked: 0,
       });
+    await page.evaluate(() => {
+      const w = window as any;
+      for (const entry of w.__cardWebgl || []) {
+        entry.canvas?.removeEventListener('webglcontextlost', entry.onLost);
+        entry.canvas = null;
+        entry.onLost = null;
+      }
+    });
   });
 });
