@@ -14,7 +14,7 @@ import {
 import { buildShareText } from '../../app/lib/lucky-meter/share';
 import { STORAGE_KEY, buildState, seed } from './helpers/lucky-meter-state';
 
-const EVIDENCE = 'specs/316-resonance-card-reliability/evidence';
+const EVIDENCE = 'specs/318-resonance-card-worker-rendering/evidence';
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 type CardSeed = {
@@ -356,6 +356,297 @@ function verifyPng(buffer: Buffer, label: string) {
   expect(buffer.readUInt32BE(16), `${label} IHDR width`).toBe(1200);
   expect(buffer.readUInt32BE(20), `${label} IHDR height`).toBe(1500);
   expect(buffer.length, `${label} bytes`).toBeGreaterThan(10_000);
+}
+
+type CardWorkerRecord = {
+  url: string;
+  stages: string[];
+  stageTimes: Record<string, number>;
+  messages: string[];
+  terminated: boolean;
+  terminatedAt: number | null;
+  error: { code?: string; message?: string; detail?: string } | null;
+  timings: any;
+};
+
+async function installCardWorkerTracker(
+  page: import('@playwright/test').Page,
+  options: { query?: string } = {},
+) {
+  await page.evaluate((query) => {
+    const w = window as any;
+    w.__cardWorkers = [];
+    const NativeWorker = w.Worker;
+    w.__cardNativeWorker = NativeWorker;
+    w.Worker = class TrackedCardWorker extends NativeWorker {
+      constructor(url: string | URL, config?: WorkerOptions) {
+        const raw = String(url);
+        const target = query
+          ? `${raw}${raw.includes('?') ? '&' : '?'}${query}`
+          : raw;
+        super(target, config);
+        const record = {
+          url: target,
+          stages: [] as string[],
+          stageTimes: {} as Record<string, number>,
+          messages: [] as string[],
+          terminated: false,
+          terminatedAt: null as number | null,
+          error: null as any,
+          timings: null as any,
+        };
+        w.__cardWorkers.push(record);
+        const onMessage = (event: MessageEvent) => {
+          const data = event.data || {};
+          record.messages.push(String(data.type));
+          if (data.type === 'stage') {
+            const stage = String(data.stage);
+            record.stages.push(stage);
+            record.stageTimes[stage] = performance.now();
+          }
+          if (data.type === 'done') record.timings = data.timings || null;
+          if (data.type === 'error') {
+            record.error = {
+              code: data.code,
+              message: data.message,
+              detail: data.detail,
+            };
+          }
+        };
+        const onError = (event: ErrorEvent) => {
+          record.error = { message: String(event.message || 'worker error') };
+        };
+        this.addEventListener('message', onMessage);
+        this.addEventListener('error', onError);
+        const nativeTerminate = this.terminate.bind(this);
+        this.terminate = () => {
+          record.terminated = true;
+          record.terminatedAt = performance.now();
+          this.removeEventListener('message', onMessage);
+          this.removeEventListener('error', onError);
+          return nativeTerminate();
+        };
+      }
+    };
+  }, options.query ?? '');
+}
+
+async function readCardWorkers(
+  page: import('@playwright/test').Page,
+): Promise<CardWorkerRecord[]> {
+  return page.evaluate(() =>
+    JSON.parse(JSON.stringify((window as any).__cardWorkers || [])),
+  );
+}
+
+async function waitForWorkerStage(
+  page: import('@playwright/test').Page,
+  stage: string,
+  timeout = 30_000,
+) {
+  await expect
+    .poll(
+      async () =>
+        page.evaluate((wanted) => {
+          const workers = (window as any).__cardWorkers || [];
+          const worker = workers[workers.length - 1];
+          return Boolean(worker?.stages?.includes(wanted));
+        }, stage),
+      { timeout },
+    )
+    .toBe(true);
+}
+
+async function beginMainThreadProbe(page: import('@playwright/test').Page) {
+  await page.evaluate(() => {
+    const w = window as any;
+    const probe = {
+      startedAt: performance.now(),
+      running: true,
+      longtasks: [] as { start: number; duration: number }[],
+      maxGap: 0,
+      gaps: [] as { t: number; gap: number }[],
+      observer: null as PerformanceObserver | null,
+      frame: 0,
+    };
+    w.__cardProbe = probe;
+    try {
+      probe.observer = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          if (entry.startTime >= probe.startedAt) {
+            probe.longtasks.push({
+              start: entry.startTime,
+              duration: entry.duration,
+            });
+          }
+        }
+      });
+      probe.observer.observe({ entryTypes: ['longtask'] });
+    } catch {
+      // Long Task observation is diagnostic; the rAF heartbeat runs anyway.
+    }
+    let last = performance.now();
+    let frames = 0;
+    const heartbeat = () => {
+      if (!probe.running) return;
+      const now = performance.now();
+      frames += 1;
+      if (frames > 1) {
+        const gap = now - last;
+        if (gap > probe.maxGap) probe.maxGap = gap;
+        if (gap > 80) probe.gaps.push({ t: last, gap });
+      }
+      last = now;
+      probe.frame = requestAnimationFrame(heartbeat);
+    };
+    probe.frame = requestAnimationFrame(heartbeat);
+  });
+}
+
+async function readMainThreadProbe(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const probe = (window as any).__cardProbe;
+    if (!probe) return null;
+    probe.running = false;
+    try {
+      probe.observer?.disconnect();
+    } catch {
+      // The observer may already be gone.
+    }
+    if (probe.frame) cancelAnimationFrame(probe.frame);
+    return {
+      longtasks: probe.longtasks,
+      maxLongtask: probe.longtasks.reduce(
+        (max: number, entry: { duration: number }) =>
+          Math.max(max, entry.duration),
+        0,
+      ),
+      maxGap: probe.maxGap,
+      gaps: probe.gaps,
+      startedAt: probe.startedAt,
+    };
+  });
+}
+
+const CONTEXT_LOSS_WORKER_QUERY = 'card-context-loss=1';
+const CONTEXT_LOSS_ROUTE = /card-context-loss=1/;
+
+async function installWorkerContextLossRoute(
+  page: import('@playwright/test').Page,
+) {
+  let injected = false;
+  await page.route(CONTEXT_LOSS_ROUTE, async (route) => {
+    if (injected) {
+      await route.continue();
+      return;
+    }
+    injected = true;
+    const response = await route.fetch();
+    const body = await response.text();
+    const injection = `(() => {
+      const NativeOffscreenCanvas = self.OffscreenCanvas;
+      if (typeof NativeOffscreenCanvas !== 'function') return;
+      class ContextLossOffscreenCanvas extends NativeOffscreenCanvas {
+        constructor(...args) {
+          super(...args);
+          if (args[0] !== 1200 || args[1] !== 1500) return;
+          const nativeGetContext = this.getContext.bind(this);
+          this.getContext = (type, ...rest) => {
+            const context = nativeGetContext(type, ...rest);
+            if (context && /^webgl/.test(String(type)) && !this.__cardContextLossScheduled) {
+              this.__cardContextLossScheduled = true;
+              // The worker builds the scene and renders its still back-to-back
+              // after the dynamic import, so a timer never gets a turn. A
+              // microtask runs after the stage attaches its context-loss
+              // listener and before the worker renders.
+              queueMicrotask(() => {
+                try {
+                  context
+                    .getExtension('WEBGL_lose_context')
+                    ?.loseContext?.();
+                } catch (error) {
+                  console.warn(
+                    'Resonance Card test route could not lose the worker context',
+                    error,
+                  );
+                }
+                try {
+                  this.dispatchEvent(
+                    new Event('webglcontextlost', { cancelable: true }),
+                  );
+                } catch (error) {
+                  console.warn(
+                    'Resonance Card test route could not dispatch worker context loss',
+                    error,
+                  );
+                }
+              });
+            }
+            return context;
+          };
+        }
+      }
+      try {
+        self.OffscreenCanvas = ContextLossOffscreenCanvas;
+      } catch {
+        Object.defineProperty(self, 'OffscreenCanvas', {
+          value: ContextLossOffscreenCanvas,
+          configurable: true,
+          writable: true,
+        });
+      }
+    })();\n`;
+    await route.fulfill({ response, body: injection + body });
+  });
+}
+
+const EXPENSIVE_WORKER_QUERY = 'card-expensive-readback=1';
+const EXPENSIVE_ROUTE = /card-expensive-readback=1/;
+
+async function installWorkerExpensiveReadbackRoute(
+  page: import('@playwright/test').Page,
+) {
+  await page.route(EXPENSIVE_ROUTE, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    // Keep the production worker code unchanged, but make its readback
+    // deliberately expensive inside the worker. This reproduces a heavy
+    // software-GL readback on any machine while the main thread stays free.
+    const injection = `(() => {
+      const proto = self.OffscreenCanvas && self.OffscreenCanvas.prototype;
+      if (!proto || typeof proto.transferToImageBitmap !== 'function') return;
+      const nativeTransfer = proto.transferToImageBitmap;
+      proto.transferToImageBitmap = function (...args) {
+        const before = performance.now() + 2500;
+        while (performance.now() < before) {}
+        const bitmap = nativeTransfer.apply(this, args);
+        const after = performance.now() + 2500;
+        while (performance.now() < after) {}
+        return bitmap;
+      };
+    })();\n`;
+    await route.fulfill({ response, body: injection + body });
+  });
+}
+
+async function expectHomeNavigationWithoutReload(
+  page: import('@playwright/test').Page,
+) {
+  await page.evaluate(() => {
+    (window as any).__homeNavigationMarker = 'preserved';
+  });
+  const startedAt = Date.now();
+  await page
+    .getByRole('link', { name: 'Home', exact: true })
+    .first()
+    .click({ timeout: 10_000 });
+  await expect
+    .poll(() => new URL(page.url()).pathname, { timeout: 15_000 })
+    .toBe('/');
+  expect(
+    await page.evaluate(() => (window as any).__homeNavigationMarker ?? null),
+  ).toBe('preserved');
+  return Date.now() - startedAt;
 }
 
 async function savePng(
@@ -1472,47 +1763,55 @@ test.describe('Resonance Card', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
-    await page.evaluate(() => {
-      const w = window as any;
-      const originalAdd = EventTarget.prototype.addEventListener;
-      w.__originalAddEventListener = originalAdd;
-      w.__contextLossPatched = false;
-      (EventTarget.prototype as any).addEventListener = function (
-        this: EventTarget,
-        type: string,
-        listener: any,
-        options?: any,
-      ) {
-        const result = (originalAdd as any).call(this, type, listener, options);
-        if (
-          !w.__contextLossPatched &&
-          type === 'webglcontextlost' &&
-          this instanceof HTMLCanvasElement &&
-          this.parentElement?.dataset?.resonanceCardHost === 'true'
-        ) {
-          w.__contextLossPatched = true;
-          const canvas = this;
-          queueMicrotask(() => {
-            canvas.dispatchEvent(new Event('webglcontextlost'));
-          });
-        }
-        return result;
-      };
+    // Lose the real worker OffscreenCanvas WebGL context once, then confirm a
+    // fresh worker and a clean Retry recover the card, and Home still works.
+    await installCardWorkerTracker(page, {
+      query: CONTEXT_LOSS_WORKER_QUERY,
     });
+    await installWorkerContextLossRoute(page);
     await share.click();
-    await expect(error).toBeVisible({ timeout: 20_000 });
+    await expect(error).toBeVisible({ timeout: 30_000 });
     await expect(error).toHaveAttribute('data-error-code', 'context-lost');
     await expect(error).toContainText(
       'The 3D card renderer lost its graphics context.',
     );
     await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
-    await page.evaluate(() => {
-      const w = window as any;
-      (EventTarget.prototype as any).addEventListener =
-        w.__originalAddEventListener;
-    });
+    await page.unroute(CONTEXT_LOSS_ROUTE);
+    await expect
+      .poll(async () => {
+        const workers = await readCardWorkers(page);
+        return {
+          count: workers.length,
+          terminated: workers[0]?.terminated === true,
+        };
+      })
+      .toEqual({ count: 1, terminated: true });
+    await page.getByTestId('resonance-share-retry').click();
+    await expect(image).toBeVisible({ timeout: 60_000 });
+    await expect
+      .poll(async () =>
+        image.evaluate((node: HTMLImageElement) => node.naturalWidth),
+      )
+      .toBe(1200);
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        const workers = await readCardWorkers(page);
+        return {
+          count: workers.length,
+          allTerminated: workers.every((worker) => worker.terminated),
+          stages: workers.at(-1)?.stages || [],
+        };
+      })
+      .toMatchObject({
+        count: 2,
+        allTerminated: true,
+        stages: expect.arrayContaining(['scene', 'render', 'readback']),
+      });
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    const homeMs = await expectHomeNavigationWithoutReload(page);
+    expect(homeMs).toBeLessThan(10_000);
   });
 
   test('reports File creation and preview decoding failures and revokes preview URLs', async ({
@@ -1622,10 +1921,167 @@ test.describe('Resonance Card', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('generates once on repeated Share activation and cleans up hosts, WebGL contexts and object URLs', async ({
+  test('keeps Close, Cancel and Home responsive while an expensive worker render is running', async ({
     page,
   }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(180_000);
+    // The live decorative Lucky Meter scene is intentionally outside the card
+    // render path. Under software WebGL its ambient animation wakes on pointer
+    // movement and emits its own multi-second main-thread frames, which would
+    // mask the card's responsiveness. Reduced motion keeps that scene static
+    // while the production card still renders with a deliberately expensive
+    // worker readback.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await fixDate(page, BOUNDARY_FIVE.dateKey);
+    await seed(page, seedState(BOUNDARY_FIVE));
+    const share = page.getByTestId('lucky-meter-share');
+    await expect(share).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(3000);
+    await installCardWorkerTracker(page, {
+      query: EXPENSIVE_WORKER_QUERY,
+    });
+    await installWorkerExpensiveReadbackRoute(page);
+    await beginMainThreadProbe(page);
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__cardOpenMark = null;
+      const observer = new MutationObserver(() => {
+        if (
+          w.__cardOpenMark === null &&
+          document.querySelector('[role="dialog"]')
+        ) {
+          w.__cardOpenMark = performance.now();
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+      });
+    });
+    const openStartedAt = await page.evaluate(() => {
+      const button = document.querySelector(
+        '[data-testid="lucky-meter-share"]',
+      ) as HTMLButtonElement | null;
+      const startedAt = performance.now();
+      button?.click();
+      return startedAt;
+    });
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 3_000 });
+    const openMs = await page.evaluate(
+      (startedAt) =>
+        ((window as any).__cardOpenMark ?? performance.now()) - startedAt,
+      openStartedAt,
+    );
+    expect(openMs).toBeLessThan(1_000);
+
+    await waitForWorkerStage(page, 'render', 60_000);
+    const closeStartedAt = Date.now();
+    await page.getByRole('button', { name: 'Close Resonance Card' }).click({
+      timeout: 2_000,
+    });
+    await expect(dialog).toBeHidden({ timeout: 2_000 });
+    const closeMs = Date.now() - closeStartedAt;
+    expect(closeMs).toBeLessThan(1_000);
+    await expect
+      .poll(
+        async () => {
+          const workers = await readCardWorkers(page);
+          const worker = workers[0];
+          return {
+            count: workers.length,
+            terminated: worker?.terminated === true,
+            done: worker?.messages?.includes('done') ?? false,
+            stages: worker?.stages || [],
+          };
+        },
+        { timeout: 5_000 },
+      )
+      .toMatchObject({
+        count: 1,
+        terminated: true,
+        done: false,
+        stages: expect.arrayContaining(['render']),
+      });
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await expect(page.getByTestId('resonance-share-image')).toHaveCount(0);
+
+    await page.evaluate(() => {
+      (
+        document.querySelector(
+          '[data-testid="lucky-meter-share"]',
+        ) as HTMLButtonElement | null
+      )?.click();
+    });
+    await expect(dialog).toBeVisible({ timeout: 3_000 });
+    await expect
+      .poll(async () => (await readCardWorkers(page)).length, {
+        timeout: 10_000,
+      })
+      .toBe(2);
+    await waitForWorkerStage(page, 'render', 60_000);
+    const cancelStartedAt = Date.now();
+    await page.getByTestId('resonance-share-cancel').click({
+      timeout: 2_000,
+    });
+    await expect(dialog).toBeHidden({ timeout: 2_000 });
+    const cancelMs = Date.now() - cancelStartedAt;
+    expect(cancelMs).toBeLessThan(1_000);
+    await expect
+      .poll(
+        async () => {
+          const workers = await readCardWorkers(page);
+          const worker = workers.at(-1);
+          return {
+            count: workers.length,
+            allTerminated: workers.every((entry) => entry.terminated),
+            done: worker?.messages?.includes('done') ?? false,
+            stages: worker?.stages || [],
+          };
+        },
+        { timeout: 5_000 },
+      )
+      .toMatchObject({
+        count: 2,
+        allTerminated: true,
+        done: false,
+        stages: expect.arrayContaining(['render']),
+      });
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await expect(page.getByTestId('resonance-share-error')).toHaveCount(0);
+
+    const probe = await readMainThreadProbe(page);
+    const finishedWorkers = await readCardWorkers(page);
+    const renderWindowStart = Math.min(
+      ...finishedWorkers.map((worker) => worker.stageTimes.scene),
+    );
+    const renderWindowEnd = Math.max(
+      ...finishedWorkers.map(
+        (worker) => worker.terminatedAt ?? Number.MAX_SAFE_INTEGER,
+      ),
+    );
+    const renderGaps = probe!.gaps.filter(
+      (gap) => gap.t >= renderWindowStart && gap.t <= renderWindowEnd,
+    );
+    const maxRenderGap = renderGaps.reduce(
+      (max, gap) => Math.max(max, gap.gap),
+      0,
+    );
+    expect(probe).not.toBeNull();
+    expect(probe!.maxLongtask).toBeLessThan(500);
+    expect(maxRenderGap).toBeLessThan(500);
+    expect(probe!.startedAt).toBeLessThanOrEqual(renderWindowStart);
+
+    const homeMs = await expectHomeNavigationWithoutReload(page);
+    expect(homeMs).toBeLessThan(5_000);
+  });
+
+  test('generates once on repeated Share activation and cleans up workers, hosts and object URLs across reopen', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
     await fixDate(page, BOUNDARY_FIVE.dateKey);
     await seed(page, seedState(BOUNDARY_FIVE));
     const share = page.getByTestId('lucky-meter-share');
@@ -1633,6 +2089,167 @@ test.describe('Resonance Card', () => {
     await page.waitForTimeout(3000);
     await page.evaluate(() => {
       const w = window as any;
+      w.__cardMainWebgl = [] as any[];
+      w.__cardUrls = { created: [] as string[], revoked: [] as string[] };
+      const originalGetContext = HTMLCanvasElement.prototype.getContext;
+      (HTMLCanvasElement.prototype as any).getContext = function (
+        this: HTMLCanvasElement,
+        type: string,
+        ...args: any[]
+      ) {
+        const context = (originalGetContext as any).call(this, type, ...args);
+        if (
+          String(type).startsWith('webgl') &&
+          context &&
+          this.parentElement?.dataset?.resonanceCardHost === 'true' &&
+          !(this as any).__lpcCardTracked
+        ) {
+          (this as any).__lpcCardTracked = true;
+          w.__cardMainWebgl.push(context);
+        }
+        return context;
+      };
+      const originalCreate = URL.createObjectURL.bind(URL);
+      const originalRevoke = URL.revokeObjectURL.bind(URL);
+      URL.createObjectURL = ((value: any) => {
+        const url = originalCreate(value);
+        if (value instanceof Blob && value.type === 'image/png') {
+          w.__cardUrls.created.push(url);
+        }
+        return url;
+      }) as any;
+      URL.revokeObjectURL = ((url: string) => {
+        w.__cardUrls.revoked.push(url);
+        return originalRevoke(url);
+      }) as any;
+    });
+    await installCardWorkerTracker(page);
+    await page.evaluate(() => {
+      const button = document.querySelector(
+        '[data-testid="lucky-meter-share"]',
+      ) as HTMLButtonElement | null;
+      button?.click();
+      button?.click();
+    });
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    await expect(dialog).toHaveCount(1);
+    const image = page.getByTestId('resonance-share-image');
+    await expect(image).toBeVisible({ timeout: 60_000 });
+    await expect
+      .poll(async () =>
+        image.evaluate((node: HTMLImageElement) => node.naturalWidth),
+      )
+      .toBe(1200);
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const w = window as any;
+          return {
+            created: w.__cardUrls.created.length,
+            mainContexts: w.__cardMainWebgl.length,
+          };
+        }),
+      )
+      .toEqual({ created: 1, mainContexts: 0 });
+    const urlState = () =>
+      page.evaluate(() => {
+        const w = window as any;
+        return {
+          created: w.__cardUrls.created.length,
+          revoked: w.__cardUrls.revoked.length,
+          unrevoked: w.__cardUrls.created.filter(
+            (url: string) => !w.__cardUrls.revoked.includes(url),
+          ).length,
+        };
+      });
+    await expect
+      .poll(async () => {
+        const workers = await readCardWorkers(page);
+        const worker = workers[0];
+        return {
+          count: workers.length,
+          terminated: workers.every((entry) => entry.terminated),
+          error: worker?.error ?? null,
+          stages: worker?.stages || [],
+        };
+      })
+      .toMatchObject({
+        count: 1,
+        terminated: true,
+        error: null,
+        stages: expect.arrayContaining([
+          'scene',
+          'artwork',
+          'render',
+          'readback',
+        ]),
+      });
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect.poll(urlState, { timeout: 15_000 }).toEqual({
+      created: 1,
+      revoked: 1,
+      unrevoked: 0,
+    });
+
+    await share.click();
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    await expect(image).toBeVisible({ timeout: 60_000 });
+    await expect
+      .poll(async () =>
+        image.evaluate((node: HTMLImageElement) => node.naturalWidth),
+      )
+      .toBe(1200);
+    await expect
+      .poll(async () => {
+        const workers = await readCardWorkers(page);
+        return {
+          count: workers.length,
+          allTerminated: workers.every((entry) => entry.terminated),
+          stages: workers[1]?.stages || [],
+        };
+      })
+      .toMatchObject({
+        count: 2,
+        allTerminated: true,
+        stages: expect.arrayContaining(['render', 'readback']),
+      });
+    await expect.poll(urlState, { timeout: 15_000 }).toEqual({
+      created: 2,
+      revoked: 1,
+      unrevoked: 1,
+    });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await expect.poll(urlState, { timeout: 15_000 }).toEqual({
+      created: 2,
+      revoked: 2,
+      unrevoked: 0,
+    });
+    expect(
+      await page.evaluate(() => (window as any).__cardMainWebgl.length),
+    ).toBe(0);
+  });
+
+  test('uses the main-thread still fallback when OffscreenCanvas WebGL is unavailable and releases its canvas context', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop',
+      'Main-thread fallback compatibility runs on desktop.',
+    );
+    test.setTimeout(180_000);
+    await fixDate(page, BOUNDARY_FIVE.dateKey);
+    await seed(page, seedState(BOUNDARY_FIVE));
+    const share = page.getByTestId('lucky-meter-share');
+    await expect(share).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(3000);
+    await page.evaluate(() => {
+      const w = window as any;
+      w.OffscreenCanvas = undefined;
       w.__cardWebgl = [] as any[];
       w.__cardUrls = { created: [] as string[], revoked: [] as string[] };
       const originalGetContext = HTMLCanvasElement.prototype.getContext;
@@ -1660,12 +2277,11 @@ test.describe('Resonance Card', () => {
             canvas: this,
             onLost: null,
           };
-          const onLost = () => {
+          entry.onLost = () => {
             entry.lost = true;
           };
-          entry.onLost = onLost;
           w.__cardWebgl.push(entry);
-          this.addEventListener('webglcontextlost', onLost);
+          this.addEventListener('webglcontextlost', entry.onLost);
         }
         return context;
       };
@@ -1683,16 +2299,10 @@ test.describe('Resonance Card', () => {
         return originalRevoke(url);
       }) as any;
     });
-    await page.evaluate(() => {
-      const button = document.querySelector(
-        '[data-testid="lucky-meter-share"]',
-      ) as HTMLButtonElement | null;
-      button?.click();
-      button?.click();
-    });
+    await installCardWorkerTracker(page);
+    await share.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 10_000 });
-    await expect(dialog).toHaveCount(1);
     const image = page.getByTestId('resonance-share-image');
     await expect(image).toBeVisible({ timeout: 60_000 });
     await expect
@@ -1700,20 +2310,10 @@ test.describe('Resonance Card', () => {
         image.evaluate((node: HTMLImageElement) => node.naturalWidth),
       )
       .toBe(1200);
-    await expect
-      .poll(async () =>
-        page.evaluate(() => {
-          const w = window as any;
-          return {
-            created: w.__cardUrls.created.length,
-            contexts: w.__cardWebgl.length,
-          };
-        }),
-      )
-      .toEqual({ created: 1, contexts: 1 });
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    expect((await readCardWorkers(page)).length).toBe(0);
     await expect
       .poll(
         async () =>

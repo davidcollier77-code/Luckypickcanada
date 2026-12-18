@@ -98,7 +98,7 @@ describe('Lucky Meter still mode', () => {
     vi.restoreAllMocks();
   });
 
-  async function buildStill(extra = {}) {
+  async function buildStill(extra = {}, stillExtra = {}) {
     const framing = getShareCardFraming();
     const scene = await createLuckyMeterScene({
       canvas: document.createElement('canvas'),
@@ -108,6 +108,7 @@ describe('Lucky Meter still mode', () => {
         height: 1500,
         framing,
         hideResultPanels: true,
+        ...stillExtra,
       },
       ...extra,
     });
@@ -157,12 +158,14 @@ describe('Lucky Meter still mode', () => {
     const { scene } = await buildStill();
     const stageScene = surface.stage.scene;
 
-    expect(stageScene.getObjectByName('lucky-meter-plaque').visible).toBe(
-      false,
-    );
-    expect(stageScene.getObjectByName('lucky-meter-colour-bar').visible).toBe(
-      false,
-    );
+    const plaque = stageScene.getObjectByName('lucky-meter-plaque');
+    const colourBar = stageScene.getObjectByName('lucky-meter-colour-bar');
+    expect(plaque.visible).toBe(false);
+    expect(colourBar.visible).toBe(false);
+    // Hidden result panels keep their named scene-graph contract without
+    // paying for geometry, materials or engraving textures in still mode.
+    expect(plaque.children).toHaveLength(0);
+    expect(colourBar.children).toHaveLength(0);
     expect(stageScene.getObjectByName('lucky-meter-dust').visible).toBe(false);
 
     for (const name of [
@@ -237,6 +240,107 @@ describe('Lucky Meter still mode', () => {
     expect(scene.renderSettledFrame()).toBe(true);
     expect(surface.render).toHaveBeenCalledTimes(2);
     expect(surface.start).not.toHaveBeenCalled();
+  });
+
+  it('uses the transferred production banner bitmap in still mode without flipping it twice', async () => {
+    const bannerBitmap = { width: 1024, height: 200 };
+    const { scene } = await buildStill({}, { bannerText: bannerBitmap });
+    const stageScene = surface.stage.scene;
+    const maps = [];
+    stageScene.traverse((object) => {
+      const materials = Array.isArray(object.material)
+        ? object.material
+        : object.material
+          ? [object.material]
+          : [];
+      for (const material of materials) {
+        if (material?.map) maps.push(material.map);
+      }
+    });
+    const bannerMap = maps.find((map) => map.image === bannerBitmap);
+    expect(bannerMap).toBeDefined();
+    expect(bannerMap.flipY).toBe(false);
+    expect(bannerMap.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(scene.renderSettledFrame()).toBe(true);
+  });
+
+  it('uses the prepared flip-y artwork bitmap for the single still reflection environment', async () => {
+    const artworkBitmap = { width: 1024, height: 1024 };
+    const envTexture = new THREE.Texture();
+    let environmentScene = null;
+    const fromScene = vi
+      .spyOn(THREE.PMREMGenerator.prototype, 'fromScene')
+      .mockImplementation((scene) => {
+        environmentScene = scene;
+        return { texture: envTexture, dispose: vi.fn() };
+      });
+    const generatorDispose = vi
+      .spyOn(THREE.PMREMGenerator.prototype, 'dispose')
+      .mockImplementation(() => {});
+    try {
+      const { scene } = await buildStill({
+        artwork: Promise.resolve({
+          bitmap: artworkBitmap,
+          orientation: 'flip-y',
+        }),
+      });
+      await scene.whenArtworkReady();
+
+      expect(fromScene).toHaveBeenCalledTimes(1);
+      expect(surface.stage.scene.environment).toBe(envTexture);
+      const maps = [];
+      environmentScene.traverse((object) => {
+        const materials = Array.isArray(object.material)
+          ? object.material
+          : object.material
+            ? [object.material]
+            : [];
+        for (const material of materials) {
+          if (material?.map) maps.push(material.map);
+        }
+      });
+      const artworkMap = maps.find((map) => map.image === artworkBitmap);
+      expect(artworkMap).toBeDefined();
+      expect(artworkMap.flipY).toBe(false);
+      expect(scene.renderSettledFrame()).toBe(true);
+      expect(fromScene).toHaveBeenCalledTimes(1);
+      scene.dispose();
+    } finally {
+      fromScene.mockRestore();
+      generatorDispose.mockRestore();
+    }
+  });
+
+  it('builds the procedural reflection room before a settled frame while artwork is still pending', async () => {
+    let resolveArtwork;
+    const pendingArtwork = new Promise((resolve) => {
+      resolveArtwork = resolve;
+    });
+    const envTexture = new THREE.Texture();
+    const fromScene = vi
+      .spyOn(THREE.PMREMGenerator.prototype, 'fromScene')
+      .mockImplementation(() => ({ texture: envTexture, dispose: vi.fn() }));
+    const generatorDispose = vi
+      .spyOn(THREE.PMREMGenerator.prototype, 'dispose')
+      .mockImplementation(() => {});
+    try {
+      const { scene } = await buildStill({ artwork: pendingArtwork });
+      expect(surface.stage.scene.environment).toBeNull();
+      expect(fromScene).not.toHaveBeenCalled();
+
+      expect(scene.renderSettledFrame()).toBe(true);
+      expect(fromScene).toHaveBeenCalledTimes(1);
+      expect(surface.stage.scene.environment).toBe(envTexture);
+
+      resolveArtwork(null);
+      await scene.whenArtworkReady();
+      expect(fromScene).toHaveBeenCalledTimes(1);
+      expect(surface.stage.scene.environment).toBe(envTexture);
+      scene.dispose();
+    } finally {
+      fromScene.mockRestore();
+      generatorDispose.mockRestore();
+    }
   });
 
   it('forwards the frame error and reports a failed still frame when the shared stage fails during render', async () => {

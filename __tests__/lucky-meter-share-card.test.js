@@ -17,13 +17,26 @@ import {
 import { ResonanceCardError } from '../app/lib/lucky-meter/share-card-model';
 import { getShareCardFraming } from '../app/lib/lucky-meter/share-card-layout';
 
-const sceneFactory = vi.hoisted(() => ({ create: vi.fn() }));
-const qualityFactory = vi.hoisted(() => ({ get: vi.fn() }));
+const sceneFactory = vi.hoisted(() => ({
+  create: vi.fn(),
+  createBanner: vi.fn(() => null),
+}));
+const qualityFactory = vi.hoisted(() => ({
+  get: vi.fn(),
+  supportsOffscreenWebGL: vi.fn(() => false),
+}));
+const resourceFactory = vi.hoisted(() => ({
+  prepareResource: vi.fn(),
+  leasePreparedResource: vi.fn(),
+}));
+vi.mock('../app/lib/resource-readiness', () => resourceFactory);
 vi.mock('../app/lib/lucky-meter/meter-scene', () => ({
   createLuckyMeterScene: sceneFactory.create,
+  createBannerEngravingCanvas: sceneFactory.createBanner,
 }));
 vi.mock('../app/lib/graphics-capabilities', () => ({
   getRenderQuality: qualityFactory.get,
+  supportsOffscreenWebGL: qualityFactory.supportsOffscreenWebGL,
 }));
 
 function makeResult({
@@ -182,6 +195,14 @@ describe('Resonance Card renderer and orchestration', () => {
       particleScale: 1,
       surfaceBudgetPixels: 2400000,
     });
+    qualityFactory.supportsOffscreenWebGL.mockReset();
+    qualityFactory.supportsOffscreenWebGL.mockReturnValue(false);
+    resourceFactory.prepareResource.mockReset();
+    resourceFactory.prepareResource.mockResolvedValue(null);
+    resourceFactory.leasePreparedResource.mockReset();
+    resourceFactory.leasePreparedResource.mockReturnValue(() => {});
+    sceneFactory.createBanner.mockReset();
+    sceneFactory.createBanner.mockReturnValue(null);
     sceneFactory.create.mockReset();
     sceneFactory.create.mockImplementation(async (options) => {
       sceneOptions.push(options);
@@ -296,6 +317,44 @@ describe('Resonance Card renderer and orchestration', () => {
 
   async function generate(result, options = {}) {
     return createResonanceCard(result, options);
+  }
+
+  function stubWorkerEnvironment({
+    onPost = null,
+    throwOnConstruct = null,
+    bannerBitmap = { width: 1024, height: 200, close: vi.fn() },
+    artworkSource = null,
+    artworkBitmap = null,
+  } = {}) {
+    const workers = [];
+    const createImageBitmap = vi.fn(async (source) =>
+      artworkBitmap && source === artworkSource ? artworkBitmap : bannerBitmap,
+    );
+    sceneFactory.createBanner.mockReturnValue({ width: 1024, height: 200 });
+    qualityFactory.supportsOffscreenWebGL.mockReturnValue(true);
+    vi.stubGlobal('WebGLRenderingContext', function WebGLRenderingContext() {});
+    vi.stubGlobal('OffscreenCanvas', function OffscreenCanvas() {});
+    vi.stubGlobal('createImageBitmap', createImageBitmap);
+    vi.stubGlobal(
+      'Worker',
+      class MockWorker {
+        constructor(url) {
+          if (throwOnConstruct) throw throwOnConstruct;
+          this.url = String(url);
+          this.terminate = vi.fn();
+          this.onmessage = null;
+          this.onerror = null;
+          this.onmessageerror = null;
+          this.postMessage = vi.fn((message, transfer) => {
+            this.message = message;
+            this.transfer = transfer;
+            workers.push(this);
+            onPost?.(this, message, transfer);
+          });
+        }
+      },
+    );
+    return { bannerBitmap, artworkBitmap, workers, createImageBitmap };
   }
 
   function fillTexts(canvas) {
@@ -1147,6 +1206,269 @@ describe('Resonance Card renderer and orchestration', () => {
     );
     expect(appendedHosts).toHaveLength(2);
     expect(removedHosts).toEqual(appendedHosts);
+  });
+
+  it('renders the still through the dedicated worker, transfers bitmaps, and cleans up', async () => {
+    const resultBitmap = { width: 1200, height: 1500, close: vi.fn() };
+    const { bannerBitmap, workers } = stubWorkerEnvironment({
+      onPost(worker) {
+        queueMicrotask(() => {
+          worker.onmessage?.({ data: { type: 'stage', stage: 'render' } });
+          worker.onmessage?.({
+            data: {
+              type: 'done',
+              bitmap: resultBitmap,
+              timings: { sceneCreateMs: 12, renderMs: 34 },
+            },
+          });
+        });
+      },
+    });
+
+    const card = await generate(makeResult());
+
+    expect(workers).toHaveLength(1);
+    const [worker] = workers;
+    expect(worker.url).toContain('resonance-still-worker');
+    const [message, transfer] = worker.postMessage.mock.calls[0];
+    expect(message).toMatchObject({
+      type: 'render',
+      width: 1200,
+      height: 1500,
+      artwork: null,
+      state: {
+        phase: 'revealed',
+        numberReveal: 1,
+        numberSettled: true,
+        vesselFill: 1,
+      },
+    });
+    expect(message.still).toMatchObject({
+      framing: getShareCardFraming(),
+      hideResultPanels: true,
+      bannerText: bannerBitmap,
+    });
+    expect(transfer).toContain(bannerBitmap);
+    expect(worker.terminate).toHaveBeenCalledTimes(1);
+    expect(resultBitmap.close).toHaveBeenCalledTimes(1);
+    expect(bannerBitmap.close).not.toHaveBeenCalled();
+    expect(sceneFactory.create).not.toHaveBeenCalled();
+    expect(appendedHosts).toHaveLength(0);
+    expect(
+      createdCanvases[0].__calls.drawImage.some(
+        (call) => call.image === resultBitmap,
+      ),
+    ).toBe(true);
+    expect(card.timings).toMatchObject({
+      stillMode: 'worker',
+      worker: { sceneCreateMs: 12, renderMs: 34 },
+    });
+  });
+
+  it('transfers a copy of the hub’s flipped artwork bitmap without detaching the shared resource', async () => {
+    const hubBitmap = { width: 1024, height: 1024, close: vi.fn() };
+    const artworkCopy = { width: 1024, height: 1024, close: vi.fn() };
+    const dispose = vi.fn();
+    resourceFactory.prepareResource.mockResolvedValue({
+      state: 'ready',
+      result: {
+        bitmap: hubBitmap,
+        orientation: 'flip-y',
+        dispose,
+      },
+    });
+    const resultBitmap = { width: 1200, height: 1500, close: vi.fn() };
+    const { bannerBitmap, workers, createImageBitmap } = stubWorkerEnvironment({
+      artworkSource: hubBitmap,
+      artworkBitmap: artworkCopy,
+      onPost(worker) {
+        queueMicrotask(() => {
+          worker.onmessage?.({ data: { type: 'done', bitmap: resultBitmap } });
+        });
+      },
+    });
+
+    const card = await generate(makeResult());
+
+    expect(card.timings.stillMode).toBe('worker');
+    const bitmapCall = createImageBitmap.mock.calls.find(
+      ([source]) => source === hubBitmap,
+    );
+    expect(bitmapCall).toEqual([hubBitmap, { premultiplyAlpha: 'none' }]);
+    const [message, transfer] = workers[0].postMessage.mock.calls[0];
+    expect(message.artwork).toEqual({
+      bitmap: artworkCopy,
+      orientation: 'flip-y',
+    });
+    expect(transfer).toEqual([bannerBitmap, artworkCopy]);
+    expect(transfer).not.toContain(hubBitmap);
+    expect(hubBitmap.close).not.toHaveBeenCalled();
+    expect(dispose).not.toHaveBeenCalled();
+  });
+
+  it('creates a flipped artwork bitmap from the prepared image fallback for the worker', async () => {
+    const image = { naturalWidth: 1024, naturalHeight: 1024 };
+    const artworkCopy = { width: 1024, height: 1024, close: vi.fn() };
+    const dispose = vi.fn();
+    resourceFactory.prepareResource.mockResolvedValue({
+      state: 'ready',
+      result: { image, orientation: 'image-element', dispose },
+    });
+    const resultBitmap = { width: 1200, height: 1500, close: vi.fn() };
+    const { bannerBitmap, workers, createImageBitmap } = stubWorkerEnvironment({
+      artworkSource: image,
+      artworkBitmap: artworkCopy,
+      onPost(worker) {
+        queueMicrotask(() => {
+          worker.onmessage?.({ data: { type: 'done', bitmap: resultBitmap } });
+        });
+      },
+    });
+
+    const card = await generate(makeResult());
+
+    expect(card.timings.stillMode).toBe('worker');
+    expect(createImageBitmap).toHaveBeenCalledWith(image, {
+      imageOrientation: 'flipY',
+      premultiplyAlpha: 'none',
+    });
+    const [message, transfer] = workers[0].postMessage.mock.calls[0];
+    expect(message.artwork).toEqual({
+      bitmap: artworkCopy,
+      orientation: 'flip-y',
+    });
+    expect(transfer).toEqual([bannerBitmap, artworkCopy]);
+    expect(image.src).toBeUndefined();
+    expect(dispose).not.toHaveBeenCalled();
+  });
+
+  it('maps a worker render error to a typed failure, terminates the worker, and records no host', async () => {
+    const { workers } = stubWorkerEnvironment({
+      onPost(worker) {
+        queueMicrotask(() => {
+          worker.onmessage?.({ data: { type: 'stage', stage: 'render' } });
+          worker.onmessage?.({
+            data: {
+              type: 'error',
+              code: 'render-failed',
+              message:
+                'The production Lucky Meter scene could not render the card still.',
+              detail: 'gpu boom',
+            },
+          });
+        });
+      },
+    });
+
+    let caught = null;
+    try {
+      await generate(makeResult());
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(ResonanceCardError);
+    expect(caught).toMatchObject({
+      code: 'render-failed',
+      stage: 'render-failed',
+    });
+    expect(caught.cause?.message).toBe('gpu boom');
+    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+    expect(sceneFactory.create).not.toHaveBeenCalled();
+    expect(appendedHosts).toHaveLength(0);
+  });
+
+  it('maps an unexpected worker crash to the active render stage and terminates once', async () => {
+    const { workers } = stubWorkerEnvironment({
+      onPost(worker) {
+        queueMicrotask(() => {
+          worker.onmessage?.({ data: { type: 'stage', stage: 'readback' } });
+          worker.onerror?.({ message: 'worker crashed' });
+        });
+      },
+    });
+
+    let caught = null;
+    try {
+      await generate(makeResult());
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({
+      code: 'compose-failed',
+      stage: 'compose-failed',
+    });
+    expect(caught.cause?.message).toBe('worker crashed');
+    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+    expect(appendedHosts).toHaveLength(0);
+  });
+
+  it('aborts during worker rendering, terminates the worker, and closes a late transferred bitmap', async () => {
+    const { workers } = stubWorkerEnvironment();
+    const controller = new AbortController();
+    const promise = createResonanceCard(makeResult(), {
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(workers).toHaveLength(1));
+    const [worker] = workers;
+    controller.abort();
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+    expect(worker.terminate).toHaveBeenCalledTimes(1);
+    const lateBitmap = { width: 1200, height: 1500, close: vi.fn() };
+    worker.onmessage?.({
+      data: { type: 'done', bitmap: lateBitmap, timings: {} },
+    });
+    expect(lateBitmap.close).toHaveBeenCalledTimes(1);
+    expect(appendedHosts).toHaveLength(0);
+  });
+
+  it('times out while the worker is rendering, terminates it, and closes a late bitmap', async () => {
+    const { workers } = stubWorkerEnvironment();
+    const promise = createResonanceCard(makeResult(), { timeoutMs: 300 });
+    await vi.waitFor(() => expect(workers).toHaveLength(1));
+    await expect(promise).rejects.toMatchObject({
+      code: 'timeout',
+      stage: 'timeout',
+    });
+    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+    const lateBitmap = { width: 1200, height: 1500, close: vi.fn() };
+    workers[0].onmessage?.({
+      data: { type: 'done', bitmap: lateBitmap, timings: {} },
+    });
+    expect(lateBitmap.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the main-thread still when the worker cannot start and closes its transfer bitmap', async () => {
+    const { bannerBitmap } = stubWorkerEnvironment({
+      throwOnConstruct: new Error('worker blocked'),
+    });
+
+    const card = await generate(makeResult());
+
+    expect(bannerBitmap.close).toHaveBeenCalledTimes(1);
+    expect(sceneFactory.create).toHaveBeenCalledTimes(1);
+    expect(scenes[0].dispose).toHaveBeenCalledTimes(1);
+    expect(appendedHosts).toHaveLength(1);
+    expect(removedHosts).toEqual(appendedHosts);
+    expect(card.timings.stillMode).toBe('main-thread');
+  });
+
+  it('falls back to the main-thread still when the worker script fails to load', async () => {
+    const { workers } = stubWorkerEnvironment({
+      onPost(worker) {
+        queueMicrotask(() => {
+          worker.onerror?.({ message: 'worker script failed to load' });
+        });
+      },
+    });
+
+    const card = await generate(makeResult());
+
+    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+    expect(sceneFactory.create).toHaveBeenCalledTimes(1);
+    expect(scenes[0].dispose).toHaveBeenCalledTimes(1);
+    expect(appendedHosts).toHaveLength(1);
+    expect(removedHosts).toEqual(appendedHosts);
+    expect(card.timings.stillMode).toBe('main-thread');
   });
 
   it('rejects invalid results with a typed error before touching the DOM', async () => {

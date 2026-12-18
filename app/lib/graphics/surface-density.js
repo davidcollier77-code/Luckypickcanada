@@ -80,8 +80,8 @@ function removeListener(target, type, handler, options) {
  * @returns {() => void} Idempotent stop function.
  */
 export function watchSurfaceDensity({
-  windowObject = typeof window !== 'undefined' ? window : null,
-  documentObject = typeof document !== 'undefined' ? document : null,
+  windowObject = globalThis.window || null,
+  documentObject = globalThis.document || null,
   target = null,
   onMeasure = null,
 } = {}) {

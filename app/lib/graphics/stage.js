@@ -143,7 +143,9 @@ function createTimeSource(THREE) {
 export function resolveStageBudget(quality) {
   const tier = quality?.tier;
   const profile =
-    tier === 'high' || tier === 'constrained' ? STAGE_BUDGETS[tier] : STAGE_BUDGETS.balanced;
+    tier === 'high' || tier === 'constrained'
+      ? STAGE_BUDGETS[tier]
+      : STAGE_BUDGETS.balanced;
   const maxPixelRatio =
     Number.isFinite(quality?.maxPixelRatio) && quality.maxPixelRatio > 0
       ? quality.maxPixelRatio
@@ -161,13 +163,38 @@ export function resolveStageBudget(quality) {
  * @param {number|null} [budgetPixels] Refit density to this measured-surface budget.
  * @returns {{ width: number, height: number, pixelRatio: number }}
  */
+function isOffscreenCanvasSurface(canvas) {
+  return (
+    Boolean(canvas) &&
+    typeof canvas.getBoundingClientRect !== 'function' &&
+    typeof canvas.transferToImageBitmap === 'function'
+  );
+}
+
 function measureCanvas(canvas, cap, budgetPixels = null) {
-  const rect = typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : null;
+  if (isOffscreenCanvasSurface(canvas)) {
+    // An OffscreenCanvas is an explicit pixel buffer, not a CSS box: its
+    // backing store already is the target size and it has no device density.
+    return {
+      width: Math.max(1, Math.round(canvas.width || 1)),
+      height: Math.max(1, Math.round(canvas.height || 1)),
+      pixelRatio: 1,
+    };
+  }
+  const rect =
+    typeof canvas.getBoundingClientRect === 'function'
+      ? canvas.getBoundingClientRect()
+      : null;
   const width = Math.max(1, Math.round(rect?.width || canvas.clientWidth || 1));
-  const height = Math.max(1, Math.round(rect?.height || canvas.clientHeight || 1));
+  const height = Math.max(
+    1,
+    Math.round(rect?.height || canvas.clientHeight || 1),
+  );
+  const hostWindow = globalThis.window;
   const devicePixelRatio =
-    typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
-      ? window.devicePixelRatio
+    Number.isFinite(hostWindow?.devicePixelRatio) &&
+    hostWindow.devicePixelRatio > 0
+      ? hostWindow.devicePixelRatio
       : 1;
 
   // A measured surface passes its pixel budget so a resize refits density to
@@ -175,12 +202,20 @@ function measureCanvas(canvas, cap, budgetPixels = null) {
   // other caller keeps the fixed tier cap unchanged.
   const fitted =
     Number.isFinite(budgetPixels) && budgetPixels > 0
-      ? resolveSurfacePixelRatio({ width, height, devicePixelRatio, budgetPixels })
+      ? resolveSurfacePixelRatio({
+          width,
+          height,
+          devicePixelRatio,
+          budgetPixels,
+        })
       : null;
   return {
     width,
     height,
-    pixelRatio: Math.max(1, Math.min(devicePixelRatio, fitted ?? (cap > 0 ? cap : 1))),
+    pixelRatio: Math.max(
+      1,
+      Math.min(devicePixelRatio, fitted ?? (cap > 0 ? cap : 1)),
+    ),
   };
 }
 
@@ -194,8 +229,13 @@ function measureCanvas(canvas, cap, budgetPixels = null) {
  */
 function hasMeasurableCanvasBox(canvas) {
   if (!canvas) return false;
+  if (isOffscreenCanvasSurface(canvas)) {
+    return canvas.width > 0 && canvas.height > 0;
+  }
   const rect =
-    typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : null;
+    typeof canvas.getBoundingClientRect === 'function'
+      ? canvas.getBoundingClientRect()
+      : null;
   const width = rect?.width ?? canvas.clientWidth ?? 0;
   const height = rect?.height ?? canvas.clientHeight ?? 0;
   return width > 0 && height > 0;
@@ -256,13 +296,21 @@ export async function createThreeStage({
   onDispose,
 } = {}) {
   // Fail before touching the DOM or downloading Three.js.
-  if (!canvas || typeof canvas.getBoundingClientRect !== 'function') return null;
+  if (
+    !canvas ||
+    (typeof canvas.getBoundingClientRect !== 'function' &&
+      !isOffscreenCanvasSurface(canvas))
+  ) {
+    return null;
+  }
   if (!supportsWebGL()) return null;
 
   const resolvedQuality = quality ?? getRenderQuality();
   const budget = resolveStageBudget(resolvedQuality);
   const pixelRatioCap =
-    Number.isFinite(maxPixelRatio) && maxPixelRatio > 0 ? maxPixelRatio : budget.maxPixelRatio;
+    Number.isFinite(maxPixelRatio) && maxPixelRatio > 0
+      ? maxPixelRatio
+      : budget.maxPixelRatio;
 
   let THREE;
   try {
@@ -298,7 +346,9 @@ export async function createThreeStage({
 
   try {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = useACES ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    renderer.toneMapping = useACES
+      ? THREE.ACESFilmicToneMapping
+      : THREE.NoToneMapping;
     renderer.toneMappingExposure = 1;
     renderer.shadowMap.enabled = useShadows;
     if (useShadows) renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -313,7 +363,9 @@ export async function createThreeStage({
     return null;
   }
 
-  const surfaceBudgetPixels = Number.isFinite(resolvedQuality?.surfaceBudgetPixels)
+  const surfaceBudgetPixels = Number.isFinite(
+    resolvedQuality?.surfaceBudgetPixels,
+  )
     ? resolvedQuality.surfaceBudgetPixels
     : null;
   const size = measureCanvas(canvas, pixelRatioCap, surfaceBudgetPixels);
@@ -401,7 +453,10 @@ export async function createThreeStage({
   // CSS box untouched. The watcher adds the device-pixel box where supported,
   // the always-registered window resize, the re-armed resolution query and the
   // lifecycle re-checks. Every signal reaches the same idempotent measurement.
-  const stopResize = watchSurfaceDensity({ target: canvas, onMeasure: handleResize });
+  const stopResize = watchSurfaceDensity({
+    target: canvas,
+    onMeasure: handleResize,
+  });
 
   const stopMotionWatch = onReducedMotionChange((reduced) => {
     if (disposed) return;
