@@ -14,6 +14,7 @@ import {
 import { summarize } from '../.github/scripts/summarize-playwright-timings.mjs';
 import {
   CINEMATIC_SPEC,
+  isNonRenderingPath,
   loadImpactMap,
   renderSummary,
   selectSpecs,
@@ -512,10 +513,47 @@ describe('visual spec selection', () => {
     expect(stories.cinematic_required).toBe(false);
   });
 
+  it('recognizes only the exact Spec Kit verifier scripts as non-rendering under scripts/', () => {
+    for (const path of [
+      'scripts/verify-speckit-task.sh',
+      'scripts/test-verify-speckit-task.sh',
+    ]) {
+      expect(isNonRenderingPath(path), path).toBe(true);
+    }
+    for (const path of [
+      'scripts/measure-performance.mjs',
+      'scripts/verify-another-task.sh',
+      'scripts/test-another-tool.mjs',
+    ]) {
+      expect(isNonRenderingPath(path), path).toBe(false);
+    }
+  });
+
+  it('keeps the selector fail-closed when only non-rendering paths are supplied', () => {
+    const selection = selectSpecs(
+      [
+        'scripts/verify-speckit-task.sh',
+        'scripts/test-verify-speckit-task.sh',
+        '.specify/feature.json',
+        'specs/317-visual-qa-speckit-classification/spec.md',
+      ],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    // The workflow classifier skips the browser job for this exact all-non-rendering PR.
+    // If the selector is invoked anyway, its existing fail-closed fallback remains intact.
+    expect(selection.mode).toBe('all');
+    expect(selection.specs).toEqual([...discovered].sort());
+    expect(selection.cinematic_required).toBe(true);
+  });
+
   it('ignores known non-rendering paths when a mapped visual change is present', () => {
     const selection = selectSpecs(
       [
         '.github/workflows/visual-qa.yml',
+        'scripts/verify-speckit-task.sh',
+        'scripts/test-verify-speckit-task.sh',
         '.specify/feature.json',
         '__tests__/homepage-content-refresh.test.js',
         'app/api/unmapped/route.js',
