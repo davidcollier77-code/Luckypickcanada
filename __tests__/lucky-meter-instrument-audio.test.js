@@ -26,18 +26,25 @@ const READING_ASSETS = [
     title: 'Gear metallic lock sound',
   },
   {
-    file: 'lucky-meter-percentage-tick.wav',
-    duration: 0.36,
-    bytes: 31_796,
-    mixkit: '2936',
-    title: 'Wine glass clink',
-  },
-  {
     file: 'lucky-meter-percentage-motion.wav',
     duration: 9.4,
     bytes: 829_124,
-    mixkit: '2936',
-    title: 'Wine glass clink',
+    mixkit: '3126',
+    title: 'Water flowing ambience loop',
+  },
+  {
+    file: 'lucky-meter-message-write.wav',
+    duration: 0.8,
+    bytes: 70_604,
+    mixkit: '2367',
+    title: 'Writing with a pen on paper',
+  },
+  {
+    file: 'lucky-meter-spark-write.wav',
+    duration: 0.68,
+    bytes: 60_022,
+    mixkit: '2369',
+    title: 'Writing scribble on paper',
   },
   {
     file: 'lucky-meter-colour-pour.wav',
@@ -48,15 +55,15 @@ const READING_ASSETS = [
   },
   {
     file: 'lucky-meter-vessel-full.wav',
-    duration: 0.7,
-    bytes: 61_784,
+    duration: 0.46,
+    bytes: 40_616,
     mixkit: '1317',
     title: 'Water bubble',
   },
   {
     file: 'lucky-meter-number-arrival.wav',
     duration: 2.2,
-    bytes: 194_084,
+    bytes: 194_086,
     mixkit: '930',
     title: 'Bell of promise',
   },
@@ -99,7 +106,7 @@ function readWav(file) {
 }
 
 describe('Lucky Meter reading audio assets', () => {
-  it('ships seven valid mono 44.1 kHz 16-bit WAVs with bounded peaks and no clipping', () => {
+  it('ships eight valid mono 44.1 kHz 16-bit WAVs with bounded peaks and no clipping', () => {
     for (const asset of READING_ASSETS) {
       const path = join(process.cwd(), 'public/sounds', asset.file);
       expect(existsSync(path), asset.file).toBe(true);
@@ -111,6 +118,12 @@ describe('Lucky Meter reading audio assets', () => {
       expect(measured.rms, asset.file).toBeGreaterThan(0.02);
       expect(measured.clipped, asset.file).toBe(0);
     }
+    // The retired wine-glass tick is gone from the shipped set.
+    expect(
+      existsSync(
+        join(process.cwd(), 'public/sounds/lucky-meter-percentage-tick.wav'),
+      ),
+    ).toBe(false);
   });
 
   it('keeps the wheel rotation long enough for the whole 4,400 ms window and the stop detent short', () => {
@@ -139,12 +152,12 @@ describe('Lucky Meter reading audio assets', () => {
     expect(lastWindowEnergy(3.0)).toBeGreaterThan(0.05);
   });
 
-  it('keeps the percentage motion bed continuous, faded and long enough for the 9,400 ms generation window', () => {
+  it('keeps the natural percentage motion bed continuous, faded and long enough for the 9,400 ms generation window', () => {
     const motion = readWav('lucky-meter-percentage-motion.wav');
     expect(motion.duration).toBeCloseTo(9.4, 6);
-    expect(motion.peak).toBeCloseTo(0.56, 2);
-    expect(motion.rms).toBeGreaterThan(0.08);
-    expect(motion.rms).toBeLessThan(0.13);
+    expect(motion.peak).toBeCloseTo(0.86, 2);
+    expect(motion.rms).toBeGreaterThan(0.04);
+    expect(motion.rms).toBeLessThan(0.08);
     expect(motion.clipped).toBe(0);
 
     const samples = motion.wav;
@@ -164,14 +177,15 @@ describe('Lucky Meter reading audio assets', () => {
       return Math.sqrt(sum / Math.max(1, count));
     };
 
-    // The body is continuously available: no 50 ms slice from 0.3 s to 8.8 s
-    // drops below 0.02 RMS, and no slice spikes like a loud transient.
+    // The real water recording is continuously available: no 50 ms slice from
+    // 0.3 s to 8.8 s drops below 0.025 RMS, and no slice spikes like a loud
+    // transient.
     const bodyBins = [];
     for (let start = 0.3; start + 0.05 <= 8.8; start += 0.05) {
       const rms = windowRms(start, start + 0.05);
       bodyBins.push(rms);
-      expect(rms, `motion slice ${start.toFixed(2)} s`).toBeGreaterThan(0.02);
-      expect(rms, `motion slice ${start.toFixed(2)} s`).toBeLessThan(0.25);
+      expect(rms, `motion slice ${start.toFixed(2)} s`).toBeGreaterThan(0.025);
+      expect(rms, `motion slice ${start.toFixed(2)} s`).toBeLessThan(0.2);
     }
     expect(bodyBins.length).toBeGreaterThan(150);
     expect(Math.max(...bodyBins) / Math.min(...bodyBins)).toBeLessThan(5);
@@ -180,8 +194,29 @@ describe('Lucky Meter reading audio assets', () => {
     // final 540 ms; the component envelope finishes the last settle at 11.3 s.
     expect(windowRms(0, 0.02)).toBeLessThan(0.005);
     expect(windowRms(9.38, 9.4)).toBeLessThan(0.005);
-    expect(windowRms(9.1, 9.4)).toBeLessThan(windowRms(4, 6) * 0.6);
+    expect(windowRms(9.1, 9.4)).toBeLessThan(windowRms(4, 6) * 0.7);
     expect(windowRms(8.8, 8.86)).toBeGreaterThan(windowRms(9.38, 9.4) * 10);
+  });
+
+  it('isolates the natural droplet and single-bell arrival without secondary chimes', () => {
+    const vessel = readWav('lucky-meter-vessel-full.wav');
+    expect(vessel.duration).toBeCloseTo(0.46, 3);
+    expect(vessel.peak).toBeCloseTo(0.72, 2);
+    expect(vessel.rms).toBeGreaterThan(0.07);
+    expect(vessel.rms).toBeLessThan(0.11);
+
+    const arrival = readWav('lucky-meter-number-arrival.wav');
+    expect(arrival.duration).toBeCloseTo(2.2, 2);
+    expect(arrival.peak).toBeCloseTo(0.86, 2);
+    expect(arrival.rms).toBeGreaterThan(0.14);
+    expect(arrival.rms).toBeLessThan(0.2);
+
+    const message = readWav('lucky-meter-message-write.wav');
+    expect(message.duration).toBeCloseTo(0.8, 2);
+    expect(message.peak).toBeCloseTo(0.7, 2);
+    const spark = readWav('lucky-meter-spark-write.wav');
+    expect(spark.duration).toBeCloseTo(0.68, 2);
+    expect(spark.peak).toBeCloseTo(0.7, 2);
   });
 
   it('documents every Mixkit source, licence and derivative in the sources doc', () => {
@@ -198,10 +233,16 @@ describe('Lucky Meter reading audio assets', () => {
       expect(doc, asset.mixkit).toContain(asset.mixkit);
       expect(doc, asset.title).toContain(asset.title);
     }
-    // A second recording is layered into the vessel-full and arrival files.
-    for (const extra of ['1317', '2936', '619', '3109']) {
-      expect(doc).toContain(extra);
-    }
+    // The old granular motion bed and layered chimes are no longer sources.
+    expect(doc).not.toContain('0x5eed2936');
+    expect(doc).not.toContain('granular overlap-add');
+    expect(doc).not.toContain('Wine glass clink');
+    expect(doc).not.toContain('Cinematic church bell hit');
+    expect(doc).not.toContain('Relaxing bell chime');
+    expect(doc).toContain('percentage-motion');
+    expect(doc).toContain(
+      'specs/320-lucky-meter-natural-audio/evidence/measurements.md',
+    );
 
     const cinematic = readFileSync(
       join(
@@ -210,19 +251,27 @@ describe('Lucky Meter reading audio assets', () => {
       ),
       'utf8',
     );
-    expect(doc).toContain('granular overlap-add');
-    expect(doc).toContain('0x5eed2936');
-    expect(doc).toContain('percentage-motion');
-    expect(doc).toContain('preview-percentage-motion.wav');
-    expect(doc).toContain('number-depart');
     expect(cinematic).toContain('lucky-meter-instrument-audio-sources.md');
-    expect(cinematic).toContain('21-key set and 22 files');
-    expect(cinematic).not.toContain('20-key set and 21 files');
-    expect(cinematic).not.toContain('16-key set and 17 files');
+    expect(cinematic).toContain('20-key set and 20 files');
+    expect(cinematic).not.toContain('21-key set and 22 files');
+    for (const [id, title] of [
+      ['3023', 'Burning asteroide flyby'],
+      ['2405', 'Thunder strike in storm'],
+      ['2989', 'Fireworks bang in sky'],
+    ]) {
+      expect(cinematic).toContain(id);
+      expect(cinematic).toContain(title);
+    }
     // The old recordings remain available for their other owners.
     for (const retained of [
       'freesound_community-starship-rail-gun-charge-35904.mp3',
       'mixkit-magic-sparkles.mp3',
+      'crystal-ball-leaf.mp3',
+      'crystal-ball-leaf.wav',
+      'chime-sound.mp3',
+      'electrical_arc.mp3',
+      'standard_electrical_arc.mp3',
+      'mixkit-magical-impact.mp3',
     ]) {
       expect(
         existsSync(join(process.cwd(), 'public/sounds', retained)) ||

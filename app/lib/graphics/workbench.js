@@ -93,7 +93,7 @@ export const WORKBENCH_SCENES = Object.freeze([
     description:
       'Glass body, emissive glow, exposure and light pulses driven by the live audio envelope.',
     duration: 8,
-    cue: 'dockChime',
+    cue: 'wheelTurn',
     seed: 23,
     requirements: Object.freeze({
       renderer: 'three',
@@ -197,7 +197,7 @@ export const WORKBENCH_SCENES = Object.freeze([
     description:
       'The production finale writing the Little Spark: the stars and horizon follow the existing mix, and four live controls scale its response.',
     duration: 5,
-    cue: 'segmentOpen',
+    cue: 'sparkWrite',
     seed: 270,
     // This scene is the production finale itself, not a second scene or a copy
     // of its markup. The workbench mounts the real component in its own stage
@@ -222,7 +222,7 @@ export const WORKBENCH_SCENES = Object.freeze([
  */
 export const WORKBENCH_HTML5_CUES = Object.freeze({
   colourPour: LUCKY_METER_SOUND_SOURCES.colourPour.src[0],
-  dockChime: LUCKY_METER_SOUND_SOURCES.dockChime.src[0],
+  sparkWrite: LUCKY_METER_SOUND_SOURCES.sparkWrite.src[0],
 });
 
 /** @returns {string|null} The same-origin source for a catalogue cue. */
@@ -403,7 +403,7 @@ export function workbenchCaptureName(
  * The allowlist is the sound set's own key list rather than the four cues the
  * catalogue scenes happen to reference. Auditioning the audio-quality panel's
  * cue selector must play the cue that was asked for: with the narrower list,
- * `playCue('segmentOpen')` failed the check and fell back to the mounted
+ * `playCue('wheelTurn')` failed the check and fell back to the mounted
  * scene's cue, so every measurement was of the wrong recording.
  *
  * It stays an allowlist — an arbitrary caller-supplied string is still never

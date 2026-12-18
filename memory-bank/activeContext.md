@@ -2,9 +2,23 @@
 
 **Updated:** 2026-12-18
 
-**Base:** main at `6e669e20887d27d619f2f83a20565277545bb0da` (Spec 316 merged as PR #2197). Current task branch: `freebuff/dece1c60dd1c3fc86749913d`.
+**Base:** main at `ee89a1606f9348c33ed63029f62499835ead9f2e` (Spec 318 merged as PR #2206; Spec 319 merged as PR #2207). Current task branch: `freebuff/6d78ace00b6644be8b78ae04`.
 
-## Current task — Resonance Card worker rendering (Spec 318)
+## Current task — Lucky Meter natural recorded audio refinement (Spec 320)
+
+**Owner request:** refine the complete Lucky Meter audio experience (arrival, reading sequence and all three celebration tiers: Meteor Shower, Lightning, Fireworks) with genuine licensed recordings; remove artificial/electronic chimes and beeps without removing legitimate cues; preserve visuals, timing, Welcome voice and existing audio architecture; produce production-map previews, evidence, tests, build <495 MiB and a regular PR.
+
+**Implemented:** Lucky Meter sound set is now **20 keys / 20 files** (10 core, 10 celebration), **24 playable cues**, **8 reveal cleanup keys**, **6-entry `getRevealCueSchedule()`**. Removed `percentageTick` (five milestone cues + tick WAV), `number-depart`, `segment-open`/`segmentOpen` (`crystal-ball-leaf`) and `dock-arrive`/`dockChime`; removed the milestone schedule loop from `DailyResonance.tsx` while leaving all visual timers/guards and storyboard timings unchanged; legacy shared files remain on disk for other owners. Replaced with real Mixkit recordings under Mixkit Sound Effects Free License: `percentageMotion` = 3126 flowing water loop (20.00–29.40 s excerpt, 9.400 s, 70 Hz HP, fades, peak 0.86; cue volume 0.18); `messageWrite` = 2367 pen on paper (0.80 s, 160 Hz HP, volume 0.12); `sparkWrite` = 2369 scribble on paper (0.68 s, 160 Hz HP, volume 0.20); `vesselFull` = 1317 water droplet alone (0.42 s + 40 ms tail); `numberArrival` = 930 warm bell alone (2.2 s from 0.55 s); `meteorSizzle` = 3023 burning asteroid flyby (1.2 s); new `lightningStrike` = 2405 thunder strike (1.6 s) replacing the electrical arc source for `impactLightning`; `silverBurst` = 2989 firework bang in sky (0.85 s). Wheel rotation/stop, colour pour, arrival wind/rustle, meteor whoosh/thump/finale, red firework pop, launch whistle, willow crackle, finale boom and delayed Mixkit 1296 thunder rumble are retained. Percentage motion stays continuous through the full 1,900–11,300 ms window including after wheel stop at 6,300 ms. Workbench defaults/allowlists and visual helpers updated; `experiences.js` gzip-compressed widest-scope estimate is **4,249,008 B**. Source docs `public/sounds/lucky-meter-instrument-audio-sources.md`, `lucky-meter-cinematic-audio-sources.md` and `lucky-meter-arrival-audio-sources.md` document provider/title/ID/URL/licence/edits.
+
+**Evidence:** 13 production-map preview WAVs (48 kHz stereo 16-bit) and `specs/320-lucky-meter-natural-audio/evidence/measurements.md` (peaks, RMS, clipping, timing, durations, tails, before/after comparison, adaptive/lifecycle coverage, explicit subjective-listening limitation). Key measures: full reading peak 0.4159 / RMS 0.0445 / 0 clipped / active end 19.9 s / tail 0; motion-only peak 0.1407 / RMS 0.0089, longest below-threshold gap 0.25 s (final fade only); Meteor finale 0.7956 peak / 0.0853 RMS / 1.65 s; Lightning opening 0.6705 / 0.1318 and finale 0.8252 / 0.1749 (sequence peak 0.8632 / RMS 0.1836 / 11.8 s / tail 0); Fireworks opening 0.4442 / 0.0680 / 5.6 s and finale with crackle 0.9245 / 0.1160, full tier peak 0.9245 / RMS 0.0680 / 11.95 s / tail 0.
+
+**Verification (local, 2026-12-18, Node v24.22.1 / pnpm 10.30.3):** focused Vitest 9 files / 116 tests PASS; full Vitest 169 files / 2,201 tests PASS (78.51 s); `tsc --noEmit` PASS; Prettier checked (all changed files clean at `main` pass; three files already unformatted at `main` kept targeted to avoid unrelated churn); clean production build `.next` 418,157,530 B + `public` 38,703,841 B = 456,861,371 B (435.70 MiB < 495 MiB); Playwright `tests/visual/lucky-meter-audio-mix.spec.ts` desktop against production build 4/4 PASS (8.3 s); `SPEC_KIT_BASE_REF=ee89a1606f9348c33ed63029f62499835ead9f2e ./freebuff-verify.sh --pre-submit` PASS (exit 0; 445 Python tests; pre-existing unrelated `__tests__/hero.test.js` advisory).
+
+**Spec Kit feature:** `specs/320-lucky-meter-natural-audio/`
+
+**Status:** implemented, locally verified, awaiting PR submission on `freebuff/6d78ace00b6644be8b78ae04` targeting `main` `ee89a16`. Limitations: headless Chromium only, no physical speakers/headphones/real handsets; measurements and previews require the owner's listening approval; the owner's supplied video is unavailable; Node v24.22.1 vs 26.x.
+
+## Recently completed — Resonance Card worker rendering (Spec 318; merged as PR #2206 at `6b0c581`)
 
 **Confirmed root cause:** Spec 316's still path rendered Three.js and read back WebGL→2D synchronously on the main thread. Local production seeded Share task 6.76 s with `drawImage` readback 6.00 s; production 8.2 s standard, 19–23 s under SwiftShader/CPU throttle. The 60 s timeout/AbortController could not run until the synchronous task ended, so Cancel/Close/Home were blocked.
 
@@ -16,7 +30,7 @@
 
 **Spec Kit feature:** `specs/318-resonance-card-worker-rendering/`
 
-**Status:** Spec 318 implemented, verified locally, ready for PR submission on `freebuff/dece1c60dd1c3fc86749913d` targeting `main` `6e669e2`. Limitations: headless Chromium/software WebGL only, no physical device/hardware GPU/OS share sheet; native share branches use Playwright context mocks; local Node v24.22.1 vs required 26.x. Under explicit `playwright.swiftshader.config.ts`, fresh visitor and boundary rendering pass, but the expensive-readback test's 500 ms main-thread threshold fails due to pre-existing live-scene frames (~4.1–4.5 s) under that software configuration, unrelated to Share; default-config responsiveness passes all three projects.
+**Status:** Spec 318 merged as PR #2206 at `6b0c581`; historical details retained below. Limitations: headless Chromium/software WebGL only, no physical device/hardware GPU/OS share sheet; native share branches use Playwright context mocks; local Node v24.22.1 vs required 26.x. Under explicit `playwright.swiftshader.config.ts`, fresh visitor and boundary rendering pass, but the expensive-readback test's 500 ms main-thread threshold fails due to pre-existing live-scene frames (~4.1–4.5 s) under that software configuration, unrelated to Share; default-config responsiveness passes all three projects.
 
 ## Recently completed — Resonance Card reliability, preview and sharing (Spec 316; merged as PR #2197 at `6e669e2`)
 

@@ -10,19 +10,15 @@ import {
 } from '../app/lib/lucky-meter/meter-layout.js';
 import {
   NUMBER_PAUSE_END_MS,
-  PERCENTAGE_CUE_TIMES,
   PERCENTAGE_END_MS,
   PERCENTAGE_START_MS,
   POUR_END_MS,
   REVEAL_COMPLETE_MS,
   WHEEL_END_MS,
   getChoreography,
-  getPercentageCueSchedule,
   getRevealCueSchedule,
 } from '../app/lib/lucky-meter/choreography.js';
 import { getCueLayers } from '../app/lib/lucky-meter/event-audio.js';
-import { GENERATION_BEATS } from '../app/lib/lucky-meter/reveal.js';
-import { STORYBOARD_TIMING } from '../app/lib/lucky-meter/storyboard.js';
 
 /** The wheel angle that lands `index` under the fixed 7:30 spout. */
 function landedAngle(index) {
@@ -88,27 +84,22 @@ describe('Choreography', () => {
     expect(REVEAL_COMPLETE_MS).toBe(17700);
   });
 
-  it('schedules every cue on its visual event and has a layer for each', () => {
+  it('schedules every surviving cue on its visual event and has a layer for each', () => {
     const schedule = getRevealCueSchedule();
     expect(schedule).toEqual([
       { cue: 'wheel-start', atMs: PERCENTAGE_START_MS },
       { cue: 'percentage-motion', atMs: PERCENTAGE_START_MS },
-      { cue: 'percentage-peak', atMs: 4720 },
-      { cue: 'percentage-trough', atMs: 6224 },
       { cue: 'wheel-stop', atMs: WHEEL_END_MS },
-      { cue: 'percentage-rise', atMs: 7728 },
-      { cue: 'percentage-settle', atMs: 9984 },
-      { cue: 'percentage-land', atMs: PERCENTAGE_END_MS },
       { cue: 'colour-pour', atMs: PERCENTAGE_END_MS },
       { cue: 'bowl-full', atMs: POUR_END_MS },
-      { cue: 'number-depart', atMs: NUMBER_PAUSE_END_MS },
       { cue: 'number-reveal', atMs: REVEAL_COMPLETE_MS },
     ]);
     for (const { cue } of schedule) {
-      expect(getCueLayers(cue, () => 0.5).length).toBeGreaterThan(0);
+      expect(getCueLayers(cue, () => 0.5).length, cue).toBeGreaterThan(0);
     }
     // Shared frames keep a fixed order: wheel-start then percentage-motion at
-    // generation start, and landing tick then pour at the lock frame.
+    // generation start, and the continuous motion bed runs through the wheel
+    // stop to the landing frame with no milestone accents.
     for (let index = 1; index < schedule.length; index += 1) {
       expect(schedule[index].atMs).toBeGreaterThanOrEqual(
         schedule[index - 1].atMs,
@@ -120,58 +111,45 @@ describe('Choreography', () => {
     expect(
       motionCue.atMs + motionLayer.fadeOutAtMs + motionLayer.fadeOutMs + 60,
     ).toBe(PERCENTAGE_END_MS);
-  });
-
-  it('derives the five percentage milestones from the sampled generation beats', () => {
-    const fractionTimes = Object.fromEntries(
-      Object.entries(GENERATION_BEATS).map(([key, fraction]) => [
-        key,
-        PERCENTAGE_START_MS +
-          Math.round(fraction * STORYBOARD_TIMING.percentageMs),
-      ]),
-    );
-    expect(PERCENTAGE_CUE_TIMES).toEqual({
-      peak: fractionTimes.peak,
-      trough: fractionTimes.trough,
-      rise: fractionTimes.rise,
-      settle: fractionTimes.erraticEnd,
-      land: PERCENTAGE_END_MS,
-    });
-    expect(PERCENTAGE_CUE_TIMES).toEqual({
-      peak: 4720,
-      trough: 6224,
-      rise: 7728,
-      settle: 9984,
-      land: 11300,
-    });
-    const percentage = getPercentageCueSchedule();
-    expect(percentage.map(({ cue }) => cue)).toEqual([
+    expect(motionCue.atMs).toBeLessThan(WHEEL_END_MS);
+    // Every retired accent and chime cue is absent from both the schedule and
+    // the playable cue map.
+    const scheduled = schedule.map(({ cue }) => cue);
+    for (const removed of [
       'percentage-peak',
       'percentage-trough',
       'percentage-rise',
       'percentage-settle',
       'percentage-land',
-    ]);
-    expect(percentage.map(({ atMs }) => atMs)).toEqual([
-      PERCENTAGE_CUE_TIMES.peak,
-      PERCENTAGE_CUE_TIMES.trough,
-      PERCENTAGE_CUE_TIMES.rise,
-      PERCENTAGE_CUE_TIMES.settle,
-      PERCENTAGE_CUE_TIMES.land,
-    ]);
-    // The first tick waits for the display window to start, the wheel stops
-    // after the trough tick, and three ticks continue independently after it.
-    expect(percentage[0].atMs).toBeGreaterThanOrEqual(PERCENTAGE_START_MS);
-    expect(percentage[percentage.length - 1].atMs).toBe(PERCENTAGE_END_MS);
-    const afterWheelStop = percentage.filter(({ atMs }) => atMs > WHEEL_END_MS);
-    expect(afterWheelStop.map(({ cue }) => cue)).toEqual([
-      'percentage-rise',
-      'percentage-settle',
-      'percentage-land',
-    ]);
-    expect(percentage.every(({ atMs }) => atMs <= PERCENTAGE_END_MS)).toBe(
-      true,
+      'number-depart',
+      'segment-open',
+      'dock-arrive',
+    ]) {
+      expect(scheduled, removed).not.toContain(removed);
+      expect(
+        getCueLayers(removed, () => 0.5),
+        removed,
+      ).toEqual([]);
+    }
+    expect(scheduled).not.toContain('spark-write');
+    expect(scheduled).not.toContain('message-write');
+  });
+
+  it('keeps the percentage motion bed continuous after the wheel stops', () => {
+    const schedule = getRevealCueSchedule();
+    const motionCue = schedule.find(({ cue }) => cue === 'percentage-motion');
+    const wheelStop = schedule.find(({ cue }) => cue === 'wheel-stop');
+    const pour = schedule.find(({ cue }) => cue === 'colour-pour');
+    const [motion] = getCueLayers('percentage-motion', () => 0.5);
+    // The bed is still sounding at the wheel stop and fades only at landing.
+    expect(
+      motionCue.atMs + motion.fadeOutAtMs + motion.fadeOutMs,
+    ).toBeGreaterThan(wheelStop.atMs + 1000);
+    expect(motionCue.atMs + motion.fadeOutAtMs + motion.fadeOutMs + 60).toBe(
+      pour.atMs,
     );
+    expect(motion.volume).toBeGreaterThan(0.13);
+    expect(WHEEL_END_MS).toBe(6300);
   });
 
   it('holds focus through the pour and releases it after the arrival', () => {

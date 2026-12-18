@@ -54,23 +54,21 @@ export type TierId = keyof typeof TIERS;
 
 /**
  * The opening files needed to begin the ritual and complete the reading; these
- * may load before Start. They include the seven reading derivatives (six real
- * Mixkit recordings plus the percentage motion bed processed from the tick),
- * the preserved segment/dock clicks and the two natural arrival recordings.
- * The cinematic whoosh is no longer part of the Lucky Meter; it remains in the
+ * may load before Start. They include the eight reading derivatives (all real
+ * Mixkit recordings, including the natural water percentage motion and the pen
+ * and scribble writing cues) and the two natural arrival recordings. The
+ * cinematic whoosh is no longer part of the Lucky Meter; it remains in the
  * other reveal.
  */
 export const OPENING_AUDIO = [
   '/sounds/lucky-meter-wheel-turn.wav',
   '/sounds/lucky-meter-wheel-stop.wav',
-  '/sounds/lucky-meter-percentage-tick.wav',
   '/sounds/lucky-meter-percentage-motion.wav',
-  '/sounds/crystal-ball-leaf.mp3',
-  '/sounds/crystal-ball-leaf.wav',
+  '/sounds/lucky-meter-message-write.wav',
+  '/sounds/lucky-meter-spark-write.wav',
   '/sounds/lucky-meter-colour-pour.wav',
   '/sounds/lucky-meter-vessel-full.wav',
   '/sounds/lucky-meter-number-arrival.wav',
-  '/sounds/chime-sound.mp3',
   '/sounds/lucky-meter-arrival-wind.wav',
   '/sounds/lucky-meter-arrival-rustle.wav',
 ];
@@ -80,7 +78,7 @@ export const CELEBRATION_AUDIO = [
   '/sounds/lucky-meter-meteor-whoosh.wav',
   '/sounds/lucky-meter-meteor-sizzle.wav',
   '/sounds/mixkit-meteor.mp3',
-  '/sounds/electrical_arc.mp3',
+  '/sounds/lucky-meter-lightning-strike.wav',
   '/sounds/lucky-meter-firework-burst.wav',
   '/sounds/lucky-meter-silver-burst.wav',
   '/sounds/lucky-meter-willow-crackle.wav',

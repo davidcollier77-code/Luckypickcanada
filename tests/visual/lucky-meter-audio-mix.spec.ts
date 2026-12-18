@@ -16,9 +16,9 @@ import {
 import {
   PERCENTAGE_END_MS,
   PERCENTAGE_START_MS,
-  getPercentageCueSchedule,
   getRevealCueSchedule,
 } from '../../app/lib/lucky-meter/choreography';
+import { STORYBOARD_TIMING } from '../../app/lib/lucky-meter/storyboard';
 
 /**
  * Measures all three celebration tiers against the real shipped recordings
@@ -233,13 +233,14 @@ const FIREWORKS_JOBS: Record<string, Job> = {
 };
 
 // The production reading map, placed at the exact storyboard times reported by
-// getRevealCueSchedule(). No free-form timing: the same helper the component
-// uses drives every layer here.
+// getRevealCueSchedule(). The message write follows the component's own
+// messageDelayMs hand-off from the 11,300 ms lock frame.
 const READING_SCHEDULE = getRevealCueSchedule();
-const percentageSchedule = getPercentageCueSchedule();
-const readingLayers: Layer[] = READING_SCHEDULE.flatMap(({ cue, atMs }) =>
-  layersFor(cue, atMs / 1000),
-);
+const MESSAGE_WRITE_MS = PERCENTAGE_END_MS + STORYBOARD_TIMING.messageDelayMs;
+const readingLayers: Layer[] = [
+  ...READING_SCHEDULE.flatMap(({ cue, atMs }) => layersFor(cue, atMs / 1000)),
+  ...layersFor('message-write', MESSAGE_WRITE_MS / 1000),
+];
 
 const READING_JOBS: Record<string, Job> = {
   wheelTurn: {
@@ -252,31 +253,6 @@ const READING_JOBS: Record<string, Job> = {
     seconds: 0.8,
     windows: { detent: [0, 0.34], tail: [0.38, 0.8] },
   },
-  tickPeak: {
-    layers: layersFor('percentage-peak', 0),
-    seconds: 0.8,
-    windows: { body: [0, 0.38], tail: [0.45, 0.8] },
-  },
-  tickTrough: {
-    layers: layersFor('percentage-trough', 0),
-    seconds: 0.8,
-    windows: { body: [0, 0.42], tail: [0.45, 0.8] },
-  },
-  tickRise: {
-    layers: layersFor('percentage-rise', 0),
-    seconds: 0.8,
-    windows: { body: [0, 0.38], tail: [0.45, 0.8] },
-  },
-  tickSettle: {
-    layers: layersFor('percentage-settle', 0),
-    seconds: 0.8,
-    windows: { body: [0, 0.42], tail: [0.45, 0.8] },
-  },
-  tickLand: {
-    layers: layersFor('percentage-land', 0),
-    seconds: 0.8,
-    windows: { body: [0, 0.5], tail: [0.52, 0.8] },
-  },
   colourPour: {
     layers: layersFor('colour-pour', 0),
     seconds: 2.4,
@@ -285,18 +261,23 @@ const READING_JOBS: Record<string, Job> = {
   },
   vesselFull: {
     layers: layersFor('bowl-full', 0),
-    seconds: 1.1,
-    windows: { body: [0.02, 0.55], tail: [0.72, 1.1] },
-  },
-  numberDepart: {
-    layers: layersFor('number-depart', 0),
-    seconds: 0.6,
-    windows: { body: [0, 0.28], tail: [0.32, 0.6] },
+    seconds: 1.0,
+    windows: { body: [0.02, 0.35], tail: [0.4, 1.0] },
   },
   numberArrival: {
     layers: layersFor('number-reveal', 0),
     seconds: 2.6,
     windows: { body: [0.08, 2.1], tail: [2.25, 2.6] },
+  },
+  messageWrite: {
+    layers: layersFor('message-write', 0),
+    seconds: 1.2,
+    windows: { body: [0.02, 0.6], tail: [0.82, 1.2] },
+  },
+  sparkWrite: {
+    layers: layersFor('spark-write', 0),
+    seconds: 1.0,
+    windows: { body: [0.02, 0.5], tail: [0.7, 1.0] },
   },
   // Wheel-only lifecycle at the production times: rotation, detent and silence.
   wheelOnly: {
@@ -310,10 +291,10 @@ const READING_JOBS: Record<string, Job> = {
       afterStop: [6.72, 7.2],
     },
   },
-  // Continuous motion layer only, at production timing. The 0.003 RMS
+  // Continuous natural motion layer only, at production timing. The 0.003 RMS
   // threshold is about -50.5 dBFS: clearly above browser noise and well below
-  // the measured motion body (~0.013 RMS), so it flags real dropouts rather
-  // than normal level evolution during the settle fade.
+  // the measured motion body, so it flags real dropouts rather than normal
+  // level evolution during the settle fade.
   percentageMotionOnly: {
     layers: layersFor('percentage-motion', PERCENTAGE_START_MS / 1000),
     seconds: 11.8,
@@ -326,17 +307,15 @@ const READING_JOBS: Record<string, Job> = {
     windows: {
       beforeStart: [0, 1.85],
       earlyBody: [2.2, 4.0],
-      peakToTroughValley: [5.4, 6.2],
       afterWheelStop: [6.72, 7.7],
-      betweenRiseSettle: [8.2, 9.9],
       beforeSettle: [10.4, 10.75],
       fadeOut: [11.05, 11.28],
       afterSettle: [11.32, 11.8],
     },
   },
-  // Percentage-only lifecycle at the production times: the continuous motion
-  // bed runs through the full generation window, the five accents punctuate
-  // it, and both continue after the wheel stops. No wheel layer is present.
+  // Percentage-only lifecycle at the production times: the continuous natural
+  // motion bed runs through the full generation window and continues after
+  // the wheel stops. No wheel layer and no accent ticks are present.
   percentageOnly: {
     layers: READING_SCHEDULE.filter(({ cue }) =>
       cue.startsWith('percentage-'),
@@ -351,15 +330,9 @@ const READING_JOBS: Record<string, Job> = {
     windows: {
       beforeStart: [0, 1.85],
       earlyMotion: [2.4, 4.5],
-      peak: [4.72, 5.08],
-      valleyAfterPeak: [5.4, 6.2],
-      trough: [6.224, 6.65],
       afterWheelStop: [6.72, 7.7],
-      rise: [7.728, 8.1],
       betweenRiseSettle: [8.2, 9.9],
-      settle: [9.984, 10.36],
-      betweenSettleLand: [10.5, 11.25],
-      land: [11.3, 11.78],
+      beforeSettle: [10.4, 10.75],
       afterLanding: [11.85, 12],
     },
   },
@@ -393,14 +366,12 @@ const READING_JOBS: Record<string, Job> = {
       wheelBody: [2.4, 6.25],
       detent: [6.3, 6.66],
       afterWheelGap: [6.72, 7.7],
-      tickRise: [7.728, 8.1],
-      betweenTicks: [8.2, 9.9],
-      tickSettle: [9.984, 10.36],
+      afterWheelMotion: [8.2, 9.9],
       landingAndPour: [11.3, 11.66],
       pourBody: [11.4, 13.25],
+      messageWrite: [12.1, 12.78],
       vesselFull: [13.3, 14.0],
       afterVesselGap: [14.15, 14.8],
-      numberDepart: [14.8, 15.08],
       beforeArrival: [15.2, 17.7],
       arrivalBody: [17.7, 19.9],
     },
@@ -669,9 +640,10 @@ test.describe('Lucky Meter celebration audio mix', () => {
     );
     test.setTimeout(120_000);
     // The production cue map never borrows the lightning strike or thunder for
-    // meteor effects; the strike itself is the immediate electrical arc.
+    // meteor effects; the strike itself is the recorded thunder strike and the
+    // sizzle is a natural burning flyby, never an electrical arc.
     expect(LUCKY_METER_SOUND_SOURCES.impactLightning.src).toEqual([
-      '/sounds/electrical_arc.mp3',
+      '/sounds/lucky-meter-lightning-strike.wav',
     ]);
     expect(LUCKY_METER_SOUND_SOURCES.impactMeteor.src).toEqual([
       '/sounds/lucky-meter-meteor-whoosh.wav',
@@ -727,7 +699,7 @@ test.describe('Lucky Meter celebration audio mix', () => {
     );
     test.setTimeout(120_000);
     expect(LUCKY_METER_SOUND_SOURCES.impactLightning.src).toEqual([
-      '/sounds/electrical_arc.mp3',
+      '/sounds/lucky-meter-lightning-strike.wav',
     ]);
     expect(EVENT_CUE_LAYERS.lightning.map((layer) => layer.sound)).toEqual([
       'impactLightning',
@@ -798,6 +770,12 @@ test.describe('Lucky Meter celebration audio mix', () => {
     expect(LUCKY_METER_SOUND_SOURCES.willowCrackle.src).toEqual([
       '/sounds/lucky-meter-willow-crackle.wav',
     ]);
+    expect(LUCKY_METER_SOUND_SOURCES.willowCrackle.src).not.toEqual(
+      LUCKY_METER_SOUND_SOURCES.fireworkBurstAlt.src,
+    );
+    for (const retired of ['percentageTick', 'segmentOpen', 'dockChime']) {
+      expect(LUCKY_METER_SOUND_SOURCES[retired], retired).toBeUndefined();
+    }
     // The engine's crackle schedule ends its fade at the visible last spark
     // and never runs past the stage's own duration.
     expect(fullFireworksSchedule.stopAtMs).toBe(12_000);
@@ -828,7 +806,7 @@ test.describe('Lucky Meter celebration audio mix', () => {
       measured.openingRed.peak * 2,
     );
     expect(measured.finaleWithCrackle.peak).toBeGreaterThan(
-      measured.openingSilver.peak * 3,
+      measured.openingSilver.peak * 2.4,
     );
     expect(measured.finaleWithCrackle.rms2300).toBeGreaterThan(
       measured.openingRed.rms2300 * 1.5,
@@ -855,7 +833,7 @@ test.describe('Lucky Meter celebration audio mix', () => {
 });
 
 test.describe('Lucky Meter reading audio mix', () => {
-  test('Reading: wheel turns and settles, continuous percentage motion and ticks continue independently, pour fills the vessel and the number arrives as the culmination', async ({
+  test('Reading: wheel turns and settles, continuous natural percentage motion carries past the wheel stop, writing uses pen and paper, pour fills the vessel and the number arrives as the culmination', async ({
     page,
   }, testInfo) => {
     test.skip(
@@ -864,23 +842,44 @@ test.describe('Lucky Meter reading audio mix', () => {
     );
     test.setTimeout(120_000);
 
-    // The reading map is exactly the production schedule and uses the seven
-    // reading identities, not the retired charge-up, twinkle or sparkle.
-    expect(READING_SCHEDULE).toHaveLength(12);
-    expect(
-      READING_SCHEDULE.filter(({ cue }) => cue.startsWith('percentage-')),
-    ).toEqual([
+    // The reading map is exactly the production six-cue schedule plus the
+    // component's message writing cue. No retired chime or tick cue exists.
+    expect(READING_SCHEDULE).toHaveLength(6);
+    expect(READING_SCHEDULE).toEqual([
+      { cue: 'wheel-start', atMs: PERCENTAGE_START_MS },
       { cue: 'percentage-motion', atMs: PERCENTAGE_START_MS },
-      ...percentageSchedule,
+      { cue: 'wheel-stop', atMs: 6300 },
+      { cue: 'colour-pour', atMs: PERCENTAGE_END_MS },
+      { cue: 'bowl-full', atMs: 13300 },
+      { cue: 'number-reveal', atMs: 17700 },
     ]);
+    expect(MESSAGE_WRITE_MS).toBe(12_100);
+    expect(Object.keys(EVENT_CUE_LAYERS)).toHaveLength(24);
+    for (const removed of [
+      'percentage-peak',
+      'percentage-trough',
+      'percentage-rise',
+      'percentage-settle',
+      'percentage-land',
+      'number-depart',
+      'segment-open',
+      'dock-arrive',
+    ]) {
+      expect(EVENT_CUE_LAYERS[removed], removed).toBeUndefined();
+      expect(
+        getCueLayers(removed, () => 0.5),
+        removed,
+      ).toEqual([]);
+    }
     for (const [cue, source] of [
       ['wheel-start', 'wheelTurn'],
       ['wheel-stop', 'wheelStop'],
       ['percentage-motion', 'percentageMotion'],
-      ['percentage-peak', 'percentageTick'],
       ['colour-pour', 'colourPour'],
       ['bowl-full', 'vesselFull'],
       ['number-reveal', 'numberArrival'],
+      ['message-write', 'messageWrite'],
+      ['spark-write', 'sparkWrite'],
     ] as const) {
       const sounds = getCueLayers(cue, () => 0.5).map((layer) => layer.sound);
       expect(sounds, cue).toContain(source);
@@ -888,26 +887,52 @@ test.describe('Lucky Meter reading audio mix', () => {
         /^\/sounds\/lucky-meter-[a-z-]+\.wav$/,
       );
       expect(sounds, cue).not.toContain('buildup');
+      expect(sounds, cue).not.toContain('percentageTick');
+      expect(sounds, cue).not.toContain('segmentOpen');
+      expect(sounds, cue).not.toContain('dockChime');
     }
-    expect(
-      getRevealCueSchedule().find(({ cue }) => cue === 'wheel-stop')?.atMs,
-    ).toBe(6300);
-    expect(
-      getRevealCueSchedule().find(({ cue }) => cue === 'percentage-land')?.atMs,
-    ).toBe(11300);
-    // Every reading identity is in the core set, so constrained/entry phones
-    // prepare the same seven recordings and therefore the same mix.
-    expect(LUCKY_METER_CORE_SOUND_KEYS).toEqual(
-      expect.arrayContaining([
-        'wheelTurn',
-        'wheelStop',
-        'percentageTick',
-        'percentageMotion',
-        'colourPour',
-        'vesselFull',
-        'numberArrival',
-      ]),
+    for (const retiredFile of [
+      '/sounds/lucky-meter-percentage-tick.wav',
+      '/sounds/crystal-ball-leaf.mp3',
+      '/sounds/crystal-ball-leaf.wav',
+      '/sounds/chime-sound.mp3',
+      '/sounds/electrical_arc.mp3',
+    ]) {
+      expect(
+        LUCKY_METER_SOUND_SOURCES[retiredFile],
+        retiredFile,
+      ).toBeUndefined();
+    }
+    const sourceFiles = Object.values(LUCKY_METER_SOUND_SOURCES).flatMap(
+      (source) => source.src,
     );
+    for (const retired of [
+      'percentage-tick.wav',
+      'crystal-ball-leaf',
+      'chime-sound.mp3',
+      'electrical_arc.mp3',
+      'mixkit-magical-impact.mp3',
+      'standard_electrical_arc.mp3',
+    ]) {
+      expect(
+        sourceFiles.some((file: string) => file.includes(retired)),
+        retired,
+      ).toBe(false);
+    }
+    // Every reading and writing identity is in the ten-key core set, so
+    // constrained/entry phones prepare the same recordings and mix.
+    expect(LUCKY_METER_CORE_SOUND_KEYS).toEqual([
+      'wheelTurn',
+      'wheelStop',
+      'percentageMotion',
+      'messageWrite',
+      'sparkWrite',
+      'colourPour',
+      'vesselFull',
+      'numberArrival',
+      'arrivalWind',
+      'arrivalRustle',
+    ]);
 
     const measured = await measure(page, READING_JOBS);
     const w = (name: string, windowName: string) => {
@@ -934,35 +959,6 @@ test.describe('Lucky Meter reading audio mix', () => {
     expect(w('wheelStop', 'detent').rms).toBeGreaterThan(0.015);
     expect(w('wheelStop', 'tail').rms).toBeLessThan(0.001);
 
-    // Percentage ticks: restrained glass ticks with distinct weights, quick
-    // clear attacks and no lingering tail. The landing tick is the fullest.
-    const tickNames = [
-      'tickPeak',
-      'tickTrough',
-      'tickRise',
-      'tickSettle',
-      'tickLand',
-    ];
-    const maxActiveEnd: Record<string, number> = {
-      tickPeak: 0.36,
-      tickTrough: 0.44,
-      tickRise: 0.38,
-      tickSettle: 0.41,
-      tickLand: 0.5,
-    };
-    for (const name of tickNames) {
-      expect(measured[name].onset, name).toBeLessThanOrEqual(0.05);
-      expect(measured[name].peak, name).toBeGreaterThan(0.1);
-      expect(measured[name].peak, name).toBeLessThan(0.25);
-      expect(measured[name].activeEnd, name).toBeLessThanOrEqual(
-        maxActiveEnd[name],
-      );
-      expect(w(name, 'body').rms, name).toBeGreaterThan(0.008);
-      expect(w(name, 'tail').rms, name).toBeLessThan(0.001);
-    }
-    expect(measured.tickLand.peak).toBeGreaterThan(measured.tickSettle.peak);
-    expect(measured.tickPeak.peak).toBeGreaterThan(measured.tickSettle.peak);
-
     // Colour pour: tangible liquid with a clear body, ending at 2.0 s.
     expect(measured.colourPour.onset).toBeLessThanOrEqual(0.05);
     expect(measured.colourPour.peak).toBeGreaterThan(0.3);
@@ -979,23 +975,17 @@ test.describe('Lucky Meter reading audio mix', () => {
       expect(rms, `pour slice ${index}`).toBeGreaterThan(0.008);
     }
 
-    // Vessel full: short glass/droplet finish, softer than the pour.
+    // Vessel full: the single real water droplet, short and softer than the
+    // pour, with no added glass ping.
     expect(measured.vesselFull.onset).toBeLessThanOrEqual(0.05);
     expect(measured.vesselFull.peak).toBeGreaterThan(0.1);
     expect(measured.vesselFull.peak).toBeLessThan(0.25);
-    expect(measured.vesselFull.activeEnd).toBeLessThanOrEqual(0.72);
+    expect(measured.vesselFull.activeEnd).toBeLessThanOrEqual(0.5);
     expect(w('vesselFull', 'body').rms).toBeGreaterThan(0.012);
     expect(w('vesselFull', 'tail').rms).toBeLessThan(0.001);
 
-    // Number departure: the quietest release tick in the reading.
-    expect(measured.numberDepart.onset).toBeLessThanOrEqual(0.05);
-    expect(measured.numberDepart.peak).toBeGreaterThan(0.05);
-    expect(measured.numberDepart.peak).toBeLessThan(0.16);
-    expect(measured.numberDepart.activeEnd).toBeLessThanOrEqual(0.32);
-    expect(w('numberDepart', 'body').rms).toBeGreaterThan(0.008);
-    expect(w('numberDepart', 'tail').rms).toBeLessThan(0.001);
-
-    // Lucky-number arrival: warm weight, clear body and a natural finish.
+    // Lucky-number arrival: one warm real bell with weight, clear body and a
+    // natural finish.
     expect(measured.numberArrival.onset).toBeLessThanOrEqual(0.05);
     expect(measured.numberArrival.peak).toBeGreaterThan(0.35);
     expect(measured.numberArrival.peak).toBeLessThan(0.55);
@@ -1003,6 +993,30 @@ test.describe('Lucky Meter reading audio mix', () => {
     expect(measured.numberArrival.activeEnd).toBeLessThanOrEqual(2.25);
     expect(w('numberArrival', 'body').rms).toBeGreaterThan(0.05);
     expect(w('numberArrival', 'tail').rms).toBeLessThan(0.001);
+
+    // Message writing: a real pen-on-paper recording, quiet and short, with a
+    // clean onset and silent tail.
+    expect(measured.messageWrite.onset).toBeLessThanOrEqual(0.05);
+    expect(measured.messageWrite.peak).toBeGreaterThan(0.06);
+    expect(measured.messageWrite.peak).toBeLessThan(0.11);
+    expect(measured.messageWrite.activeEnd).toBeLessThanOrEqual(0.82);
+    expect(w('messageWrite', 'body').rms).toBeGreaterThan(0.008);
+    expect(w('messageWrite', 'tail').rms).toBeLessThan(0.001);
+    expect(w('messageWrite', 'body').rms).toBeLessThan(
+      w('messageWrite', 'body').peak * 0.5,
+    );
+
+    // Spark writing: a distinct real scribble recording, clearly above the
+    // message level but still below the pour.
+    expect(measured.sparkWrite.onset).toBeLessThanOrEqual(0.05);
+    expect(measured.sparkWrite.peak).toBeGreaterThan(0.1);
+    expect(measured.sparkWrite.peak).toBeLessThan(0.18);
+    expect(measured.sparkWrite.activeEnd).toBeLessThanOrEqual(0.7);
+    expect(w('sparkWrite', 'body').rms).toBeGreaterThan(0.008);
+    expect(w('sparkWrite', 'tail').rms).toBeLessThan(0.001);
+    expect(measured.sparkWrite.peak).toBeGreaterThan(
+      measured.messageWrite.peak * 1.3,
+    );
 
     // Wheel-only lifecycle: rotation and detent end by 6.7 s and the rest is
     // silent, with no percentage or other cue in this job.
@@ -1019,13 +1033,12 @@ test.describe('Lucky Meter reading audio mix', () => {
     expect(w('wheelOnly', 'afterStop').rms).toBeLessThan(0.001);
     expect(measured.wheelOnly.tailRms ?? 1).toBeLessThan(0.001);
 
-    // Continuous percentage motion layer on its own: present throughout the
-    // 1.9-11.3 s window including every valley and after wheel stop, dropping
-    // to silence before the cue and after the settle. The 0.003 RMS threshold
-    // is justified by the measured ~0.013 RMS body level above.
+    // Continuous natural percentage motion on its own: present throughout the
+    // 1.9-11.3 s window including after wheel stop, dropping to silence before
+    // the cue and after the settle.
     expect(measured.percentageMotionOnly.clipped).toBe(0);
-    expect(measured.percentageMotionOnly.peak).toBeGreaterThan(0.04);
-    expect(measured.percentageMotionOnly.peak).toBeLessThan(0.1);
+    expect(measured.percentageMotionOnly.peak).toBeGreaterThan(0.1);
+    expect(measured.percentageMotionOnly.peak).toBeLessThan(0.22);
     expect(measured.percentageMotionOnly.onset).toBeGreaterThanOrEqual(1.85);
     expect(measured.percentageMotionOnly.onset).toBeLessThanOrEqual(2.05);
     expect(measured.percentageMotionOnly.activeEnd).toBeGreaterThanOrEqual(
@@ -1035,14 +1048,8 @@ test.describe('Lucky Meter reading audio mix', () => {
     expect(measured.percentageMotionOnly.tailRms ?? 1).toBeLessThan(0.001);
     expect(w('percentageMotionOnly', 'beforeStart').rms).toBeLessThan(0.001);
     expect(w('percentageMotionOnly', 'earlyBody').rms).toBeGreaterThan(0.006);
-    for (const name of [
-      'earlyBody',
-      'peakToTroughValley',
-      'afterWheelStop',
-      'betweenRiseSettle',
-      'beforeSettle',
-    ]) {
-      expect(w('percentageMotionOnly', name).rms, name).toBeGreaterThan(0.003);
+    for (const name of ['earlyBody', 'afterWheelStop', 'beforeSettle']) {
+      expect(w('percentageMotionOnly', name).rms, name).toBeGreaterThan(0.005);
     }
     expect(w('percentageMotionOnly', 'afterWheelStop').rms).toBeGreaterThan(
       0.003,
@@ -1056,40 +1063,26 @@ test.describe('Lucky Meter reading audio mix', () => {
     ).toBeLessThanOrEqual(0.4);
 
     // Percentage-only lifecycle: the continuous motion bed runs through the
-    // full generation window, the five milestone accents stay distinct above
-    // it, and the landing finishes before the tail. The old "silence between
-    // ticks" expectations were wrong for the visible movement experience.
+    // full generation window with no accent ticks, continues after the wheel
+    // stops, and ends in silence on the landing frame.
     expect(measured.percentageOnly.clipped).toBe(0);
     expect(measured.percentageOnly.peak).toBeGreaterThan(0.1);
-    expect(measured.percentageOnly.peak).toBeLessThan(0.25);
+    expect(measured.percentageOnly.peak).toBeLessThan(0.22);
     expect(measured.percentageOnly.onset).toBeGreaterThanOrEqual(1.85);
     expect(measured.percentageOnly.onset).toBeLessThanOrEqual(2.05);
-    expect(measured.percentageOnly.activeEnd).toBeGreaterThanOrEqual(11.6);
-    expect(measured.percentageOnly.activeEnd).toBeLessThanOrEqual(11.8);
+    expect(measured.percentageOnly.activeEnd).toBeGreaterThanOrEqual(10.8);
+    expect(measured.percentageOnly.activeEnd).toBeLessThanOrEqual(11.4);
     expect(measured.percentageOnly.tailRms ?? 1).toBeLessThan(0.001);
     expect(w('percentageOnly', 'beforeStart').rms).toBeLessThan(0.001);
     expect(w('percentageOnly', 'earlyMotion').rms).toBeGreaterThan(0.006);
-    expect(w('percentageOnly', 'afterLanding').rms).toBeLessThan(0.001);
     for (const name of [
-      'valleyAfterPeak',
       'afterWheelStop',
       'betweenRiseSettle',
-      'betweenSettleLand',
+      'beforeSettle',
     ]) {
-      expect(w('percentageOnly', name).rms, name).toBeGreaterThan(0.003);
+      expect(w('percentageOnly', name).rms, name).toBeGreaterThan(0.005);
     }
-    for (const name of ['peak', 'trough', 'rise', 'settle', 'land']) {
-      const accent = w('percentageOnly', name);
-      expect(accent.rms, name).toBeGreaterThan(0.008);
-      expect(accent.peak, name).toBeGreaterThan(0.08);
-      expect(accent.peak, name).toBeLessThan(0.25);
-      expect(accent.peak, name).toBeGreaterThan(
-        measured.percentageMotionOnly.peak * 1.6,
-      );
-      expect(accent.rms, name).toBeGreaterThan(
-        w('percentageOnly', 'valleyAfterPeak').rms * 1.15,
-      );
-    }
+    expect(w('percentageOnly', 'afterLanding').rms).toBeLessThan(0.001);
     expect(
       measured.percentageOnly.gap?.longestSeconds ?? 1,
     ).toBeLessThanOrEqual(0.4);
@@ -1103,7 +1096,8 @@ test.describe('Lucky Meter reading audio mix', () => {
     expect(measured.cancelledAtWheel.activeEnd).toBeLessThanOrEqual(2.7);
     expect(measured.cancelledAtWheel.tailRms ?? 1).toBeLessThan(0.001);
 
-    // Complete 20.2 s reading sequence at production timings.
+    // Complete 20.2 s reading sequence at production timings, including the
+    // message writing layer at 12.1 s.
     expect(measured.readingFull.clipped).toBe(0);
     expect(measured.readingFull.peak).toBeGreaterThan(0.35);
     expect(measured.readingFull.peak).toBeLessThan(0.5);
@@ -1112,55 +1106,30 @@ test.describe('Lucky Meter reading audio mix', () => {
     expect(measured.readingFull.activeEnd).toBeGreaterThanOrEqual(19.6);
     expect(measured.readingFull.activeEnd).toBeLessThanOrEqual(20.1);
     expect(measured.readingFull.tailRms ?? 1).toBeLessThan(0.001);
-    // No pre-reading leak and no wheel sound after its stop; the percentage
-    // motion bed now carries the post-wheel valleys instead of dropping out.
     expect(w('readingFull', 'beforeWheel').rms).toBeLessThan(0.001);
     expect(w('readingFull', 'wheelBody').rms).toBeGreaterThan(0.03);
     expect(w('readingFull', 'detent').rms).toBeGreaterThan(0.015);
     expect(w('readingFull', 'detent').peak).toBeLessThan(0.5);
-    expect(w('readingFull', 'afterWheelGap').rms).toBeGreaterThan(0.003);
-    // The percentage motion and its ticks continue after the wheel stops: the
-    // motion bed fills the valleys, the accents still stand clearly above it,
-    // and no below-threshold gap in the movement window exceeds 400 ms.
-    expect(w('readingFull', 'tickRise').rms).toBeGreaterThan(0.006);
-    expect(w('readingFull', 'tickRise').peak).toBeGreaterThan(0.1);
-    expect(w('readingFull', 'tickSettle').rms).toBeGreaterThan(0.004);
-    expect(w('readingFull', 'tickSettle').peak).toBeGreaterThan(0.08);
-    expect(w('readingFull', 'betweenTicks').rms).toBeGreaterThan(0.003);
+    // The natural motion bed carries the post-wheel valleys with no accents.
+    expect(w('readingFull', 'afterWheelGap').rms).toBeGreaterThan(0.004);
+    expect(w('readingFull', 'afterWheelMotion').rms).toBeGreaterThan(0.004);
+    expect(w('readingFull', 'afterWheelGap').rms).toBeLessThan(
+      w('readingFull', 'wheelBody').rms * 0.35,
+    );
+    expect(w('readingFull', 'afterWheelMotion').rms).toBeLessThan(
+      w('readingFull', 'pourBody').rms * 0.6,
+    );
     expect(measured.readingFull.gap?.longestSeconds ?? 1).toBeLessThanOrEqual(
       0.4,
     );
-    expect(w('readingFull', 'tickRise').peak).toBeGreaterThan(
-      measured.percentageMotionOnly.peak * 1.6,
-    );
-    expect(w('readingFull', 'tickSettle').peak).toBeGreaterThan(
-      measured.percentageMotionOnly.peak * 1.5,
-    );
-    expect(w('readingFull', 'tickRise').rms).toBeGreaterThan(
-      w('readingFull', 'afterWheelGap').rms * 1.35,
-    );
-    expect(w('readingFull', 'tickSettle').rms).toBeGreaterThan(
-      w('readingFull', 'betweenTicks').rms * 1.25,
-    );
-    expect(w('readingFull', 'afterWheelGap').rms).toBeLessThan(
-      w('readingFull', 'wheelBody').rms * 0.3,
-    );
-    expect(w('readingFull', 'betweenTicks').rms).toBeLessThan(
-      w('readingFull', 'pourBody').rms * 0.5,
-    );
-    expect(w('readingFull', 'tickRise').peak).toBeLessThan(
-      w('readingFull', 'wheelBody').peak * 0.8,
-    );
-    // The landing tick and pour share the 11.3 s lock frame without clipping;
-    // pour body is full but lighter than the wheel, and there is a gap before
-    // the number departure and arrival.
+    // Pour, message writing and vessel finish share their windows cleanly with
+    // no clipped peaks; the writing stays below the pour.
     expect(w('readingFull', 'landingAndPour').peak).toBeLessThan(0.65);
     expect(w('readingFull', 'pourBody').rms).toBeGreaterThan(0.02);
+    expect(w('readingFull', 'messageWrite').rms).toBeGreaterThan(0.02);
+    expect(w('readingFull', 'messageWrite').peak).toBeLessThan(0.5);
     expect(w('readingFull', 'vesselFull').rms).toBeGreaterThan(0.008);
     expect(w('readingFull', 'afterVesselGap').rms).toBeLessThan(0.001);
-    expect(w('readingFull', 'numberDepart').rms).toBeGreaterThan(0.004);
-    expect(w('readingFull', 'numberDepart').peak).toBeGreaterThan(0.04);
-    expect(w('readingFull', 'numberDepart').peak).toBeLessThan(0.16);
     expect(w('readingFull', 'beforeArrival').rms).toBeLessThan(0.001);
     // Arrival is the clear reading culmination: fuller than the pour and wheel,
     // still well below the celebration finale and never clipped.

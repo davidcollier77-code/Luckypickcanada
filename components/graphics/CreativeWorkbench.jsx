@@ -1138,7 +1138,7 @@ __creativeWorkbench.setReducedMotion(true)
 __creativeWorkbench.setTime(2.5)
 __creativeWorkbench.playCue('colourPour')
 await __creativeWorkbench.capture()
-await __creativeWorkbench.audioQuality.measure('segmentOpen')
+await __creativeWorkbench.audioQuality.measure('wheelTurn')
 __creativeWorkbench.audioQuality.report()`}
             </pre>
           </div>
