@@ -264,6 +264,85 @@ describe('Lucky Meter still mode', () => {
     expect(scene.renderSettledFrame()).toBe(true);
   });
 
+  it('uses the prepared flip-y artwork bitmap for the single still reflection environment', async () => {
+    const artworkBitmap = { width: 1024, height: 1024 };
+    const envTexture = new THREE.Texture();
+    let environmentScene = null;
+    const fromScene = vi
+      .spyOn(THREE.PMREMGenerator.prototype, 'fromScene')
+      .mockImplementation((scene) => {
+        environmentScene = scene;
+        return { texture: envTexture, dispose: vi.fn() };
+      });
+    const generatorDispose = vi
+      .spyOn(THREE.PMREMGenerator.prototype, 'dispose')
+      .mockImplementation(() => {});
+    try {
+      const { scene } = await buildStill({
+        artwork: Promise.resolve({
+          bitmap: artworkBitmap,
+          orientation: 'flip-y',
+        }),
+      });
+      await scene.whenArtworkReady();
+
+      expect(fromScene).toHaveBeenCalledTimes(1);
+      expect(surface.stage.scene.environment).toBe(envTexture);
+      const maps = [];
+      environmentScene.traverse((object) => {
+        const materials = Array.isArray(object.material)
+          ? object.material
+          : object.material
+            ? [object.material]
+            : [];
+        for (const material of materials) {
+          if (material?.map) maps.push(material.map);
+        }
+      });
+      const artworkMap = maps.find((map) => map.image === artworkBitmap);
+      expect(artworkMap).toBeDefined();
+      expect(artworkMap.flipY).toBe(false);
+      expect(scene.renderSettledFrame()).toBe(true);
+      expect(fromScene).toHaveBeenCalledTimes(1);
+      scene.dispose();
+    } finally {
+      fromScene.mockRestore();
+      generatorDispose.mockRestore();
+    }
+  });
+
+  it('builds the procedural reflection room before a settled frame while artwork is still pending', async () => {
+    let resolveArtwork;
+    const pendingArtwork = new Promise((resolve) => {
+      resolveArtwork = resolve;
+    });
+    const envTexture = new THREE.Texture();
+    const fromScene = vi
+      .spyOn(THREE.PMREMGenerator.prototype, 'fromScene')
+      .mockImplementation(() => ({ texture: envTexture, dispose: vi.fn() }));
+    const generatorDispose = vi
+      .spyOn(THREE.PMREMGenerator.prototype, 'dispose')
+      .mockImplementation(() => {});
+    try {
+      const { scene } = await buildStill({ artwork: pendingArtwork });
+      expect(surface.stage.scene.environment).toBeNull();
+      expect(fromScene).not.toHaveBeenCalled();
+
+      expect(scene.renderSettledFrame()).toBe(true);
+      expect(fromScene).toHaveBeenCalledTimes(1);
+      expect(surface.stage.scene.environment).toBe(envTexture);
+
+      resolveArtwork(null);
+      await scene.whenArtworkReady();
+      expect(fromScene).toHaveBeenCalledTimes(1);
+      expect(surface.stage.scene.environment).toBe(envTexture);
+      scene.dispose();
+    } finally {
+      fromScene.mockRestore();
+      generatorDispose.mockRestore();
+    }
+  });
+
   it('forwards the frame error and reports a failed still frame when the shared stage fails during render', async () => {
     const onError = vi.fn();
     const { scene } = await buildStill({ onError });

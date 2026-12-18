@@ -5301,6 +5301,10 @@ export async function createLuckyMeterScene({
      */
     renderSettledFrame() {
       if (!stillMode || failed || disposed) return false;
+      // The caller's artwork deadline can win while the reflection request is
+      // still pending. In that case keep the procedural reflection room rather
+      // than rendering the settled frame with no environment map at all.
+      if (!environment) installEnvironment();
       surface.render();
       return !failed && !disposed;
     },

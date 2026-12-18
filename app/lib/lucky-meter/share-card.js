@@ -1795,6 +1795,7 @@ async function renderStillWithWorker({
   };
   let bannerBitmap = null;
   let artworkBitmap = null;
+  let artworkOrientation = 'flip-y';
   let worker = null;
   let transferred = false;
   try {
@@ -1813,7 +1814,17 @@ async function renderStillWithWorker({
         ]),
         signal,
       );
-      if (prepared?.image) {
+      if (prepared?.bitmap) {
+        // The readiness hub already decoded, flipped and unpremultiplied this
+        // bitmap. Copy it without flipping again so the shared live resource
+        // is never detached, and keep its orientation metadata for the worker.
+        artworkBitmap = await createCardBitmap(
+          prepared.bitmap,
+          { premultiplyAlpha: 'none' },
+          signal,
+        );
+        artworkOrientation = prepared.orientation;
+      } else if (prepared?.image) {
         artworkBitmap = await createCardBitmap(
           prepared.image,
           bitmapOptions,
@@ -1969,7 +1980,7 @@ async function renderStillWithWorker({
               bannerText: bannerBitmap,
             },
             artwork: artworkBitmap
-              ? { bitmap: artworkBitmap, orientation: 'flip-y' }
+              ? { bitmap: artworkBitmap, orientation: artworkOrientation }
               : null,
             state: buildStillState(model),
           },

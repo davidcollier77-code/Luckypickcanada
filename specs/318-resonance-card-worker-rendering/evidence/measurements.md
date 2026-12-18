@@ -76,13 +76,13 @@ The regression emulates `reducedMotion: 'reduce'` for the live meter because nor
 
 ## Personalization and visual preservation evidence
 
-Fresh-context production journeys (real Start → reading → Share → preview → Save PNG; no seeded storage) generate the saved cards under `specs/318-resonance-card-worker-rendering/evidence/` via the worker path. Both readings match the existing Spec 316 fresh readings but are newly produced by the worker renderer; hashes differ from the Spec 316 main-thread outputs while all pixel/geometry assertions pass.
+Fresh-context production journeys (real Start → reading → Share → preview → Save PNG; no seeded storage) generate the saved cards under `specs/318-resonance-card-worker-rendering/evidence/` via the worker path. Both readings match the existing Spec 316 fresh readings but are newly produced by the worker renderer; hashes differ from the Spec 316 main-thread outputs while all pixel/geometry assertions pass. The evidence files were regenerated on 2026-12-18 after the follow-up artwork-handoff fix so the saved cards include the prepared reflection artwork in the worker environment.
 
 | File | Source | Reading | Dimensions | Bytes | SHA-256 |
 | --- | --- | --- | --- | --- | --- |
-| `card-real-spring.png` | Real fresh visitor, Start → Share → Save PNG, 2027-04-15 (No. 105) | 71% High Resonance, Blossom Blush (internal `#D4809A` not displayed), Lucky Number 45, Spark `spark-23` | 1200 × 1500 | 2,164,720 | `3ff0a884ea825b1eeb35a0f3ccf44cf6242c8b9d4d8eb49e54ecfb96ec2b81f2` |
-| `card-real-autumn.png` | Real fresh visitor, Start → Share → Save PNG, 2027-10-15 | 19% Low Resonance, Maple Red (internal `#A83232` not displayed), Lucky Number 12, Spark `spark-24` | 1200 × 1500 | 2,145,640 | `cfa74ec08964b9e6540090e0af70eaaf7f953588a7b801fb2445a330fd884ddf` |
-| `preview-phone-390.png` | Real Spring visitor on 390 × 844 mobile viewport | Dialog preview with Save PNG primary and Share as text (headless Chromium reports file sharing unsupported) | 390 × 844 | 227,076 | `e8ba4097868c3810b7c976a86dabe3d9e707154ca23a5d2c4da72d271ac5e430` |
+| `card-real-spring.png` | Real fresh visitor, Start → Share → Save PNG, 2027-04-15 (No. 105) | 71% High Resonance, Blossom Blush (internal `#D4809A` not displayed), Lucky Number 45, Spark `spark-23` | 1200 × 1500 | 2,164,767 | `c18e912036fb5b2f7e404afbfbb99e61eebf777d22335290a844dc2fb8bfd7aa` |
+| `card-real-autumn.png` | Real fresh visitor, Start → Share → Save PNG, 2027-10-15 | 19% Low Resonance, Maple Red (internal `#A83232` not displayed), Lucky Number 12, Spark `spark-24` | 1200 × 1500 | 2,145,378 | `b55441d45e8a1d4a9bd57f08356644d68ecfad265ed941c9d81dccd2beae35a0` |
+| `preview-phone-390.png` | Real Spring visitor on 390 × 844 mobile viewport | Dialog preview with Save PNG primary and Share as text (headless Chromium reports file sharing unsupported) | 390 × 844 | 231,231 | `a7da0db8ef72ef816e193affdb999d912fe9f39e12bbbda5956efef4f74a1fc3` |
 
 Existing production assertions passed for the worker-rendered cards: valid PNG, 1200 × 1500 IHDR, banner top 145–170 px, wheel lip diameter 405–435 px, vessel foot base 755–795 px, wheel saturation ratio > 0.35, medallion/vessel/plaque/footer/pointer detail thresholds, palette strip RGB distance < 40, swatch-to-stored-colour distance < 60, preview blob SHA-256 equal to downloaded PNG, stored reading matching preview text/alt, and no HEX text drawn on the finished card. The two cards differ in percentage, tier, lucky colour, Lucky Number, Spark, season/date and pixel content.
 
@@ -101,6 +101,34 @@ Existing production assertions passed for the worker-rendered cards: valid PNG, 
 | Fit audit, desktop + mobile-390 + mobile-412 | 3 passed (43.1 s) |
 | Explicit SwiftShader config, mobile-390 fresh visitor + boundary | 2 passed (1.2 m) |
 | Explicit SwiftShader config, mobile-390 expensive-readback regression | failed `maxLongtask < 500` with 4483 ms; probe showed two ~4.1–4.5 s pre-existing live-meter frames under explicit SwiftShader (before worker creation and after a real pointer click); dialog open / Close / Cancel latency assertions passed before that check. Default headless Chromium software WebGL expensive regression passes all 3 projects (desktop latest 47/71/80 ms open/close/cancel, maxLongtask 97 ms, maxRenderGap 130.5 ms) |
+| `SPEC_KIT_BASE_REF=6e669e20887d27d619f2f83a20565277545bb0da ./freebuff-verify.sh --pre-submit` | passed (exit 0; Spec Kit gate, `git diff --check`, 445 Python checker tests; one pre-existing unrelated advisory in `__tests__/hero.test.js`) |
+
+## Owner-authorized follow-up (PR #2206, 2026-12-18)
+
+### Visual QA shard 2/2 cancellation root cause and shortening
+
+- Visual QA run `50339145585` on head `10c3b75e9d976aa92c2060894ea5906ef4ba572a` had shard 2 job `155286957205` cancelled at 25m0s with check annotation `The job has exceeded the maximum execution time of 25m0s` and no `results.json` timing summary.
+- The Resonance Card spec was not in shard 2: `tests/visual/shard-plan.json` assigned `lucky-meter-resonance-card.spec.ts` to shard 1 (job `155286957351`), whose Playwright step completed in 18m28s. Shard 2 ran 13 non-card spec files whose measured weights total **2,602,100 ms** (largest: `lucky-meter-arrival-entry` 844,100 ms, `lucky-meter-daily-resonance-resume` 645,000 ms and `lucky-meter-responsive-composition` 355,000 ms). With two workers its theoretical minimum was ~21.7 min; the Playwright step started at 16:34:24 and was cancelled at 16:58:19 (23m55s) after paying ~1 min of setup/build inside the 25-minute job limit.
+- The shard plan had inflated the measured **1,151,200 ms** Resonance Card weight to **1,600,000 ms** as a scheduling allowance. That moved roughly 450,000 ms of real work from shard 1 (which finished with about 5 minutes to spare) onto shard 2 (which had no card spec), overfilling the 2-worker shard beyond its 25-minute budget. Restoring the measured 1,151,200 ms weight in `tests/visual/shard-plan.json` balances the two recorded-weight estimates at **2,376,100 ms** each (12 specs / 13 specs, ratio 1.0000, inside the scheduler test's 1.1 tolerance), expected ~19.8 min per shard before small setup overhead. Full coverage is preserved: no spec, test, project, timeout or assertion was removed or weakened.
+
+### External review and QA advisory verification
+
+- **HeyDeer finding 1 (valid, fixed):** the readiness hub's primary `prepareTextureResource` payload is `{ bitmap, orientation: 'flip-y', dispose }`, but `renderStillWithWorker` only accepted `prepared.image`, so the worker normally rendered with the procedural environment only. `share-card.js` now copies `prepared.bitmap` via `createImageBitmap(bitmap, { premultiplyAlpha: 'none' })` without a second flip and without detaching the hub-owned bitmap, and preserves its orientation metadata; the `prepared.image` fallback still bakes the flip as before. Unit tests cover both payloads and non-detachment. A production browser probe confirmed the worker `render` message carried `{ hasArtwork: true, orientation: 'flip-y', artworkWidth: 880, artworkHeight: 1184, transferCount: 2 }`.
+- **HeyDeer finding 2 (valid, fixed):** on the main-thread compatibility still path, if the 4 s artwork deadline won while artwork was pending, `renderSettledFrame()` rendered with no environment map. It now installs the procedural reflection room first when no environment is installed, while keeping the single artwork environment build when artwork resolves in time. A unit test covers the pending-artwork timeout path and confirms the procedural environment is installed once without a later rebuild.
+- **Amazon Q Developer review:** no merge-blocking defects found. **Pullfrog review:** no actionable issues found.
+- **QA advisories:** the two empty catch blocks in the spec's test-only worker context-loss injection now log diagnostics with `console.warn`; the worker tracker removes its message/error listeners on `terminate`. The `meter-scene.js` pointermove listener and ready-watch animation frame flagged by the advisory were verified already removed/cancelled in `dispose()`/`clearReadyWatch()` (false positive from the patch-local scan). The `test-without-assertion` flag on the expensive-readback test is a false positive: the test asserts opened/close/cancel latency, worker cleanup, max long task, max rAF gap and Home navigation.
+
+### Follow-up verification (2026-12-18, after the fixes)
+
+| Check | Result |
+| --- | --- |
+| Focused Vitest (`lucky-meter-share-card`, `lucky-meter-share-card-still`, `graphics-capabilities`, `playwright-smart-scheduling`, `lucky-meter-share`, `resonance-card-share-dialog`) | 6 files / 204 tests passed, including copied hub bitmap, image fallback and pending-artwork procedural environment tests |
+| `pnpm exec tsc --noEmit` | passed |
+| Clean production build (`.next` + `public`, after clearing `.next/cache`) | 454,813,539 B (433.74 MiB, strictly below 495 MiB) |
+| Desktop Resonance Card Playwright spec on fixed production build | 12/12 passed (7.2 m), including fresh visitors, four seasons, context loss, expensive readback, cleanup and fallback; evidence cards regenerated |
+| Mobile-390 real-visitor evidence test | 1/1 passed (13.8 s); `preview-phone-390.png` regenerated |
+| Follow-up worker timeline probe (desktop, `reducedMotion: 'reduce'`, seeded Summer 15% reading) | artwork handoff true (880 × 1184, flip-y, 2 transferred bitmaps); worker timings: scene create 213.1 ms, artwork ready 79.0 ms, settled render 380.2 ms, readback 3226.1 ms, total 3899.0 ms; no post-click main-thread long task observed in the probe |
+| Full Vitest | 169 files / 2,199 tests passed (71.84 s) |
 | `SPEC_KIT_BASE_REF=6e669e20887d27d619f2f83a20565277545bb0da ./freebuff-verify.sh --pre-submit` | passed (exit 0; Spec Kit gate, `git diff --check`, 445 Python checker tests; one pre-existing unrelated advisory in `__tests__/hero.test.js`) |
 
 ## Limitations

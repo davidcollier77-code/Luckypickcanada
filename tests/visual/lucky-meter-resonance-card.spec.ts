@@ -396,7 +396,7 @@ async function installCardWorkerTracker(
           timings: null as any,
         };
         w.__cardWorkers.push(record);
-        this.addEventListener('message', (event: MessageEvent) => {
+        const onMessage = (event: MessageEvent) => {
           const data = event.data || {};
           record.messages.push(String(data.type));
           if (data.type === 'stage') {
@@ -412,14 +412,18 @@ async function installCardWorkerTracker(
               detail: data.detail,
             };
           }
-        });
-        this.addEventListener('error', (event: ErrorEvent) => {
+        };
+        const onError = (event: ErrorEvent) => {
           record.error = { message: String(event.message || 'worker error') };
-        });
+        };
+        this.addEventListener('message', onMessage);
+        this.addEventListener('error', onError);
         const nativeTerminate = this.terminate.bind(this);
         this.terminate = () => {
           record.terminated = true;
           record.terminatedAt = performance.now();
+          this.removeEventListener('message', onMessage);
+          this.removeEventListener('error', onError);
           return nativeTerminate();
         };
       }
@@ -560,12 +564,22 @@ async function installWorkerContextLossRoute(
                   context
                     .getExtension('WEBGL_lose_context')
                     ?.loseContext?.();
-                } catch {}
+                } catch (error) {
+                  console.warn(
+                    'Resonance Card test route could not lose the worker context',
+                    error,
+                  );
+                }
                 try {
                   this.dispatchEvent(
                     new Event('webglcontextlost', { cancelable: true }),
                   );
-                } catch {}
+                } catch (error) {
+                  console.warn(
+                    'Resonance Card test route could not dispatch worker context loss',
+                    error,
+                  );
+                }
               });
             }
             return context;
