@@ -142,6 +142,7 @@ let cachedProfile = null;
 let cachedDeviceAssessment = null;
 let cachedGraphicsFeatures = null;
 let cachedWebGLFeatures = null;
+let offscreenWebGLSupport;
 let canvas2DSupport;
 let path2DSupport;
 
@@ -150,11 +151,12 @@ function getNavigator() {
 }
 
 function getWindow() {
-  return typeof window === 'undefined' ? null : window;
+  return globalThis.window || null;
 }
 
 function getMediaQuery(query, windowObject = getWindow()) {
-  if (!windowObject || typeof windowObject.matchMedia !== 'function') return null;
+  if (!windowObject || typeof windowObject.matchMedia !== 'function')
+    return null;
   try {
     return windowObject.matchMedia(query);
   } catch {
@@ -163,7 +165,9 @@ function getMediaQuery(query, windowObject = getWindow()) {
 }
 
 function normalizePositiveNumber(value) {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : null;
 }
 
 function readSaveData(navigatorObject = getNavigator()) {
@@ -208,7 +212,10 @@ export function readDeviceSignals({ navigatorObject = getNavigator() } = {}) {
  *   reasons: string[],
  * }}
  */
-export function assessDeviceCapabilities({ memoryGb = null, cores = null } = {}) {
+export function assessDeviceCapabilities({
+  memoryGb = null,
+  cores = null,
+} = {}) {
   const memory = normalizePositiveNumber(memoryGb);
   const coreCount = normalizePositiveNumber(cores);
   const unknownSignals = [];
@@ -223,9 +230,12 @@ export function assessDeviceCapabilities({ memoryGb = null, cores = null } = {})
   if (lowMemory || lowCores) {
     capabilityTier = CAPABILITY_TIER.CONSTRAINED;
   } else if (knownCount > 0) {
-    const memoryPlentiful = memory === null || memory >= CAPABILITY_PLENTIFUL_VALUE;
-    const coresPlentiful = coreCount === null || coreCount >= CAPABILITY_PLENTIFUL_VALUE;
-    if (memoryPlentiful && coresPlentiful) capabilityTier = CAPABILITY_TIER.HIGH;
+    const memoryPlentiful =
+      memory === null || memory >= CAPABILITY_PLENTIFUL_VALUE;
+    const coresPlentiful =
+      coreCount === null || coreCount >= CAPABILITY_PLENTIFUL_VALUE;
+    if (memoryPlentiful && coresPlentiful)
+      capabilityTier = CAPABILITY_TIER.HIGH;
   }
 
   const confidence =
@@ -266,7 +276,9 @@ export function getDeviceAssessment({ navigatorObject } = {}) {
   if (!injected && cachedDeviceAssessment) return cachedDeviceAssessment;
 
   const assessment = assessDeviceCapabilities(
-    readDeviceSignals({ navigatorObject: injected ? navigatorObject : getNavigator() }),
+    readDeviceSignals({
+      navigatorObject: injected ? navigatorObject : getNavigator(),
+    }),
   );
   if (!injected) cachedDeviceAssessment = assessment;
   return assessment;
@@ -292,10 +304,14 @@ export function refreshDeviceAssessment() {
  * @returns {'light'|'moderate'|'heavy'|'extreme'}
  */
 export function classifyDisplayDemand(backingPixels) {
-  if (!Number.isFinite(backingPixels) || backingPixels <= DISPLAY_DEMAND_BANDS.light) {
+  if (
+    !Number.isFinite(backingPixels) ||
+    backingPixels <= DISPLAY_DEMAND_BANDS.light
+  ) {
     return DISPLAY_DEMAND.LIGHT;
   }
-  if (backingPixels <= DISPLAY_DEMAND_BANDS.moderate) return DISPLAY_DEMAND.MODERATE;
+  if (backingPixels <= DISPLAY_DEMAND_BANDS.moderate)
+    return DISPLAY_DEMAND.MODERATE;
   if (backingPixels <= DISPLAY_DEMAND_BANDS.heavy) return DISPLAY_DEMAND.HEAVY;
   return DISPLAY_DEMAND.EXTREME;
 }
@@ -347,16 +363,49 @@ export function getDisplayDemand({
   });
 }
 
-function createProbeCanvas() {
-  if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1;
-    canvas.height = 1;
-    return canvas;
-  } catch {
-    return null;
+function createProbeCanvas(preferOffscreen = false) {
+  if (
+    !preferOffscreen &&
+    typeof document !== 'undefined' &&
+    typeof document.createElement === 'function'
+  ) {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      return canvas;
+    } catch {
+      return null;
+    }
   }
+  if (typeof OffscreenCanvas === 'function') {
+    try {
+      return new OffscreenCanvas(1, 1);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function createWebGLProbeContext(canvas) {
+  let context = null;
+  let webgl2 = false;
+  try {
+    context = canvas.getContext('webgl2');
+    webgl2 = Boolean(context);
+  } catch {
+    context = null;
+  }
+  if (!context) {
+    try {
+      context =
+        canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    } catch {
+      context = null;
+    }
+  }
+  return { context, webgl2 };
 }
 
 function releaseProbeContext(context) {
@@ -381,7 +430,11 @@ export function resolveGraphicsTier({
   hardwareConcurrency = null,
 } = {}) {
   if (saveData) return CONSTRAINED_TIER;
-  if (typeof deviceMemory === 'number' && deviceMemory > 0 && deviceMemory <= 2) {
+  if (
+    typeof deviceMemory === 'number' &&
+    deviceMemory > 0 &&
+    deviceMemory <= 2
+  ) {
     return CONSTRAINED_TIER;
   }
   if (
@@ -460,7 +513,8 @@ export function resolveSurfacePixelRatio({
 
   const ratio = normalizePositiveNumber(devicePixelRatio) ?? 1;
   const ceiling = Math.max(1, Math.min(ratio, SURFACE_GATES.maxPixelRatio));
-  const budget = normalizePositiveNumber(budgetPixels) ?? SURFACE_GATES.cinematic3dPixels;
+  const budget =
+    normalizePositiveNumber(budgetPixels) ?? SURFACE_GATES.cinematic3dPixels;
 
   let chosen = 1;
   for (const step of PIXEL_RATIO_STEPS) {
@@ -516,8 +570,12 @@ export function resolveRenderQuality({
   coarsePointer = false,
   renderSurface = null,
 } = {}) {
-  const width = Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1280;
-  const height = Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 800;
+  const width =
+    Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1280;
+  const height =
+    Number.isFinite(viewportHeight) && viewportHeight > 0
+      ? viewportHeight
+      : 800;
   const ratio = Number.isFinite(pixelRatio) && pixelRatio > 0 ? pixelRatio : 1;
   // Physical pixels actually rasterized, not the CSS footprint alone.
   const backingPixels = width * height * ratio * ratio;
@@ -540,11 +598,15 @@ export function resolveRenderQuality({
     // constrained device answer the same cue more strongly; `reactiveTier` is
     // the separate, device-based gate the scene reads for its response scale.
     const nativeSurfacePixels =
-      surface.width * surface.height * Math.min(ratio, SURFACE_GATES.maxPixelRatio) ** 2;
+      surface.width *
+      surface.height *
+      Math.min(ratio, SURFACE_GATES.maxPixelRatio) ** 2;
     const constrainedResponse =
       profileTier === CONSTRAINED_TIER ||
       saveData ||
-      (typeof deviceMemory === 'number' && deviceMemory > 0 && deviceMemory <= 2) ||
+      (typeof deviceMemory === 'number' &&
+        deviceMemory > 0 &&
+        deviceMemory <= 2) ||
       (typeof hardwareConcurrency === 'number' &&
         hardwareConcurrency > 0 &&
         hardwareConcurrency <= 2);
@@ -567,7 +629,9 @@ export function resolveRenderQuality({
   const constrained =
     profileTier === CONSTRAINED_TIER ||
     saveData ||
-    (typeof deviceMemory === 'number' && deviceMemory > 0 && deviceMemory <= 2) ||
+    (typeof deviceMemory === 'number' &&
+      deviceMemory > 0 &&
+      deviceMemory <= 2) ||
     (typeof hardwareConcurrency === 'number' &&
       hardwareConcurrency > 0 &&
       hardwareConcurrency <= 2);
@@ -576,10 +640,10 @@ export function resolveRenderQuality({
 
   const plentifulCores =
     typeof hardwareConcurrency !== 'number' || hardwareConcurrency >= 6;
-  const plentifulMemory =
-    typeof deviceMemory !== 'number' || deviceMemory >= 6;
+  const plentifulMemory = typeof deviceMemory !== 'number' || deviceMemory >= 6;
   const modestBackingStore = backingPixels <= RENDER_GATES.backingStorePixels;
-  const touchHighDensity = coarsePointer && ratio >= RENDER_GATES.coarsePointerPixelRatio;
+  const touchHighDensity =
+    coarsePointer && ratio >= RENDER_GATES.coarsePointerPixelRatio;
 
   if (
     plentifulCores &&
@@ -601,7 +665,7 @@ export function resolveRenderQuality({
  * @returns {{ tier: 'high'|'balanced'|'constrained', maxPixelRatio: number, particleScale: number, foreground: boolean, haze: boolean, sparkBudget: number }}
  */
 export function getRenderQuality({ renderSurface } = {}) {
-  if (typeof window === 'undefined') return RENDER_QUALITY_PROFILES.balanced;
+  if (!getWindow()) return RENDER_QUALITY_PROFILES.balanced;
 
   const assessment = getDeviceAssessment();
   const display = getDisplayDemand();
@@ -659,7 +723,8 @@ export function describeRenderBudget({
   const resolvedQuality = quality ?? getRenderQuality({ renderSurface });
   const resolvedAssessment = assessment ?? getDeviceAssessment();
   const resolvedDisplay = display ?? getDisplayDemand();
-  const resolvedSaveData = typeof saveData === 'boolean' ? saveData : readSaveData();
+  const resolvedSaveData =
+    typeof saveData === 'boolean' ? saveData : readSaveData();
   const resolvedCoarsePointer =
     typeof coarsePointer === 'boolean' ? coarsePointer : readCoarsePointer();
 
@@ -681,7 +746,8 @@ export function describeRenderBudget({
     ? Math.round(
         resolvedSurface.width *
           resolvedSurface.height *
-          Math.min(resolvedDisplay.pixelRatio, SURFACE_GATES.maxPixelRatio) ** 2,
+          Math.min(resolvedDisplay.pixelRatio, SURFACE_GATES.maxPixelRatio) **
+            2,
       )
     : null;
   const canvasSurface =
@@ -739,11 +805,13 @@ export function describeRenderBudget({
  * @param {number} [maxPixelRatio]
  * @returns {number}
  */
-export function getCanvasPixelRatio(maxPixelRatio = getGraphicsProfile().maxPixelRatio) {
-  const devicePixelRatio =
-    typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio)
-      ? window.devicePixelRatio
-      : 1;
+export function getCanvasPixelRatio(
+  maxPixelRatio = getGraphicsProfile().maxPixelRatio,
+) {
+  const hostWindow = getWindow();
+  const devicePixelRatio = Number.isFinite(hostWindow?.devicePixelRatio)
+    ? hostWindow.devicePixelRatio
+    : 1;
   const cap =
     Number.isFinite(maxPixelRatio) && maxPixelRatio > 0
       ? maxPixelRatio
@@ -770,7 +838,9 @@ export function onReducedMotionChange(listener) {
 
   const handler = (event) => {
     listener(
-      event && typeof event.matches === 'boolean' ? event.matches : mediaQuery.matches,
+      event && typeof event.matches === 'boolean'
+        ? event.matches
+        : mediaQuery.matches,
     );
   };
 
@@ -804,7 +874,9 @@ export function onReducedMotionChange(listener) {
 
 /** @returns {boolean} Whether the document is currently visible. */
 export function isPageVisible() {
-  return typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  return (
+    typeof document === 'undefined' || document.visibilityState !== 'hidden'
+  );
 }
 
 /**
@@ -814,7 +886,8 @@ export function isPageVisible() {
  * @returns {() => void}
  */
 export function onVisibilityChange(listener) {
-  if (typeof document === 'undefined' || typeof listener !== 'function') return () => {};
+  if (typeof document === 'undefined' || typeof listener !== 'function')
+    return () => {};
   const handler = () => listener(isPageVisible());
   try {
     document.addEventListener('visibilitychange', handler);
@@ -854,8 +927,8 @@ export function supportsCanvas2D() {
 
   canvas2DSupport = Boolean(
     context &&
-      typeof context.fillRect === 'function' &&
-      typeof context.createLinearGradient === 'function',
+    typeof context.fillRect === 'function' &&
+    typeof context.createLinearGradient === 'function',
   );
   return canvas2DSupport;
 }
@@ -909,26 +982,15 @@ function probeWebGLFeatures() {
 
   const canvas = createProbeCanvas();
   if (!canvas) {
-    cachedWebGLFeatures = Object.freeze({ webgl: false, webgl2: false, limits: null });
+    cachedWebGLFeatures = Object.freeze({
+      webgl: false,
+      webgl2: false,
+      limits: null,
+    });
     return cachedWebGLFeatures;
   }
 
-  let context = null;
-  let webgl2 = false;
-  try {
-    context = canvas.getContext('webgl2');
-    webgl2 = Boolean(context);
-  } catch {
-    context = null;
-  }
-
-  if (!context) {
-    try {
-      context = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-    } catch {
-      context = null;
-    }
-  }
+  const { context, webgl2 } = createWebGLProbeContext(canvas);
 
   const features = Object.freeze({
     webgl: Boolean(context),
@@ -980,6 +1042,32 @@ export function supportsWebGL() {
   return probeWebGLFeatures().webgl;
 }
 
+/**
+ * Lazily checks whether an OffscreenCanvas can create a WebGL context. The
+ * Resonance Card still renderer runs the production Three.js scene in a Web
+ * Worker on an OffscreenCanvas, so this capability selects that path without
+ * assuming it from the DOM canvas probe. The probe is cached for the page
+ * lifetime and its context is released immediately.
+ *
+ * @returns {boolean}
+ */
+export function supportsOffscreenWebGL() {
+  if (offscreenWebGLSupport !== undefined) return offscreenWebGLSupport;
+  if (typeof OffscreenCanvas !== 'function') {
+    offscreenWebGLSupport = false;
+    return offscreenWebGLSupport;
+  }
+  const canvas = createProbeCanvas(true);
+  if (!canvas) {
+    offscreenWebGLSupport = false;
+    return offscreenWebGLSupport;
+  }
+  const { context } = createWebGLProbeContext(canvas);
+  offscreenWebGLSupport = Boolean(context);
+  if (context) releaseProbeContext(context);
+  return offscreenWebGLSupport;
+}
+
 /** @returns {boolean} Whether the browser exposes a WebGL2 context. */
 export function supportsWebGL2() {
   return probeWebGLFeatures().webgl2;
@@ -1003,7 +1091,11 @@ export function supportsPath2D() {
 export function getCanvas2DContext(canvas, options) {
   if (!canvas || typeof canvas.getContext !== 'function') return null;
   try {
-    return (options === undefined ? canvas.getContext('2d') : canvas.getContext('2d', options)) ?? null;
+    return (
+      (options === undefined
+        ? canvas.getContext('2d')
+        : canvas.getContext('2d', options)) ?? null
+    );
   } catch {
     return null;
   }
@@ -1057,7 +1149,10 @@ export function watchContextLoss(canvas, { onLost, onRestored } = {}) {
   const handleLost = (event) => {
     if (lost) return;
     lost = true;
-    if (event?.type === 'webglcontextlost' && typeof event.preventDefault === 'function') {
+    if (
+      event?.type === 'webglcontextlost' &&
+      typeof event.preventDefault === 'function'
+    ) {
       // Required for the browser to be allowed to restore a WebGL context.
       event.preventDefault();
     }

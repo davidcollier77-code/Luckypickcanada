@@ -5,8 +5,14 @@ import { PointBatch } from '../app/lib/gpu-particles.js';
 
 const originalGetContext = HTMLCanvasElement.prototype.getContext;
 const originalMatchMedia = window.matchMedia;
-const originalDevicePixelRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-const originalDeviceMemory = Object.getOwnPropertyDescriptor(navigator, 'deviceMemory');
+const originalDevicePixelRatio = Object.getOwnPropertyDescriptor(
+  window,
+  'devicePixelRatio',
+);
+const originalDeviceMemory = Object.getOwnPropertyDescriptor(
+  navigator,
+  'deviceMemory',
+);
 const originalHardwareConcurrency = Object.getOwnPropertyDescriptor(
   navigator,
   'hardwareConcurrency',
@@ -73,7 +79,11 @@ afterEach(() => {
     delete navigator.deviceMemory;
   }
   if (originalHardwareConcurrency) {
-    Object.defineProperty(navigator, 'hardwareConcurrency', originalHardwareConcurrency);
+    Object.defineProperty(
+      navigator,
+      'hardwareConcurrency',
+      originalHardwareConcurrency,
+    );
   } else {
     delete navigator.hardwareConcurrency;
   }
@@ -96,17 +106,29 @@ describe('graphics capability profile', () => {
     const graphics = await loadModule();
 
     expect(graphics.resolveGraphicsTier({})).toBe('standard');
-    expect(graphics.resolveGraphicsTier({ saveData: true })).toBe('constrained');
-    expect(graphics.resolveGraphicsTier({ deviceMemory: 2 })).toBe('constrained');
-    expect(graphics.resolveGraphicsTier({ hardwareConcurrency: 2 })).toBe('constrained');
+    expect(graphics.resolveGraphicsTier({ saveData: true })).toBe(
+      'constrained',
+    );
+    expect(graphics.resolveGraphicsTier({ deviceMemory: 2 })).toBe(
+      'constrained',
+    );
+    expect(graphics.resolveGraphicsTier({ hardwareConcurrency: 2 })).toBe(
+      'constrained',
+    );
     expect(
       graphics.resolveGraphicsTier({ deviceMemory: 8, hardwareConcurrency: 8 }),
     ).toBe('standard');
   });
 
   it('applies the constrained caps without changing a capable device', async () => {
-    Object.defineProperty(navigator, 'deviceMemory', { value: 1, configurable: true });
-    Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8, configurable: true });
+    Object.defineProperty(navigator, 'deviceMemory', {
+      value: 1,
+      configurable: true,
+    });
+    Object.defineProperty(navigator, 'hardwareConcurrency', {
+      value: 8,
+      configurable: true,
+    });
 
     const constrained = await loadModule();
     expect(constrained.getGraphicsProfile()).toMatchObject({
@@ -115,7 +137,10 @@ describe('graphics capability profile', () => {
       particleScale: 0.7,
     });
 
-    Object.defineProperty(navigator, 'deviceMemory', { value: 8, configurable: true });
+    Object.defineProperty(navigator, 'deviceMemory', {
+      value: 8,
+      configurable: true,
+    });
     const standard = await loadModule();
     expect(standard.getGraphicsProfile()).toMatchObject({
       tier: 'standard',
@@ -125,14 +150,20 @@ describe('graphics capability profile', () => {
   });
 
   it('clamps the canvas backing ratio to the profile cap', async () => {
-    Object.defineProperty(window, 'devicePixelRatio', { value: 3, configurable: true });
+    Object.defineProperty(window, 'devicePixelRatio', {
+      value: 3,
+      configurable: true,
+    });
     const graphics = await loadModule();
 
     expect(graphics.getCanvasPixelRatio()).toBe(2);
     expect(graphics.getCanvasPixelRatio(1.5)).toBe(1.5);
     expect(graphics.getCanvasPixelRatio(4)).toBe(3);
 
-    Object.defineProperty(window, 'devicePixelRatio', { value: 0.5, configurable: true });
+    Object.defineProperty(window, 'devicePixelRatio', {
+      value: 0.5,
+      configurable: true,
+    });
     expect(graphics.getCanvasPixelRatio()).toBe(1);
   });
 });
@@ -171,10 +202,15 @@ describe('safe context acquisition', () => {
     });
 
     expect(context).toBe(gl);
-    expect(calls.map((call) => call.name)).toEqual(['webgl', 'experimental-webgl']);
+    expect(calls.map((call) => call.name)).toEqual([
+      'webgl',
+      'experimental-webgl',
+    ]);
     for (const call of calls) {
       expect(call.attributes).not.toHaveProperty('powerPreference');
-      expect(call.attributes).not.toHaveProperty('failIfMajorPerformanceCaveat');
+      expect(call.attributes).not.toHaveProperty(
+        'failIfMajorPerformanceCaveat',
+      );
       expect(call.attributes.alpha).toBe(true);
     }
   });
@@ -200,8 +236,44 @@ describe('safe context acquisition', () => {
     // One 2D probe, then WebGL2 (absent) and WebGL1 (present); repeated
     // questions and the shared feature report reuse the cached results.
     expect(getContext).toHaveBeenCalledTimes(3);
-    expect(getContext.mock.calls.map(([name]) => name)).toEqual(['2d', 'webgl2', 'webgl']);
+    expect(getContext.mock.calls.map(([name]) => name)).toEqual([
+      '2d',
+      'webgl2',
+      'webgl',
+    ]);
     expect(gl.__loseContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('probes OffscreenCanvas WebGL once, releases its context, and reports absence', async () => {
+    const gl = fakeWebGLContext();
+    const getContext = vi.fn((name) => (name === 'webgl2' ? gl : null));
+    const instances = [];
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class OffscreenCanvas {
+        constructor(width, height) {
+          this.width = width;
+          this.height = height;
+          instances.push(this);
+        }
+        getContext(name) {
+          return getContext(name);
+        }
+      },
+    );
+
+    const graphics = await loadModule();
+    expect(graphics.supportsOffscreenWebGL()).toBe(true);
+    expect(graphics.supportsOffscreenWebGL()).toBe(true);
+    expect(instances).toHaveLength(1);
+    expect(instances[0]).toMatchObject({ width: 1, height: 1 });
+    expect(getContext).toHaveBeenCalledTimes(1);
+    expect(getContext).toHaveBeenCalledWith('webgl2');
+    expect(gl.__loseContext).toHaveBeenCalledTimes(1);
+
+    vi.stubGlobal('OffscreenCanvas', undefined);
+    const withoutOffscreen = await loadModule();
+    expect(withoutOffscreen.supportsOffscreenWebGL()).toBe(false);
   });
 
   it('detects Path2D without requiring a rendering context', async () => {
@@ -229,9 +301,15 @@ describe('motion and visibility', () => {
     const listener = vi.fn();
     const cleanup = graphics.onReducedMotionChange(listener);
 
-    expect(addEventListener).toHaveBeenCalledWith('change', expect.any(Function));
+    expect(addEventListener).toHaveBeenCalledWith(
+      'change',
+      expect.any(Function),
+    );
     cleanup();
-    expect(removeEventListener).toHaveBeenCalledWith('change', expect.any(Function));
+    expect(removeEventListener).toHaveBeenCalledWith(
+      'change',
+      expect.any(Function),
+    );
   });
 
   it('falls back to the legacy media-query listener and reports the initial state', async () => {
@@ -264,7 +342,10 @@ describe('motion and visibility', () => {
     expect(listener).toHaveBeenCalledWith(true);
 
     cleanup();
-    expect(removeEventListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+    expect(removeEventListener).toHaveBeenCalledWith(
+      'visibilitychange',
+      expect.any(Function),
+    );
   });
 });
 
@@ -332,16 +413,27 @@ describe('device assessment and display demand', () => {
   });
 
   it('refreshes the shared assessment only at the explicit adaptive boundary', async () => {
-    Object.defineProperty(navigator, 'deviceMemory', { value: 8, configurable: true });
-    Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8, configurable: true });
+    Object.defineProperty(navigator, 'deviceMemory', {
+      value: 8,
+      configurable: true,
+    });
+    Object.defineProperty(navigator, 'hardwareConcurrency', {
+      value: 8,
+      configurable: true,
+    });
 
     const graphics = await loadModule();
     expect(graphics.getDeviceAssessment().capabilityTier).toBe('high');
 
-    Object.defineProperty(navigator, 'deviceMemory', { value: 1, configurable: true });
+    Object.defineProperty(navigator, 'deviceMemory', {
+      value: 1,
+      configurable: true,
+    });
     // A normal read stays cached; the plan boundary is what refreshes it.
     expect(graphics.getDeviceAssessment().capabilityTier).toBe('high');
-    expect(graphics.refreshDeviceAssessment().capabilityTier).toBe('constrained');
+    expect(graphics.refreshDeviceAssessment().capabilityTier).toBe(
+      'constrained',
+    );
     expect(graphics.getDeviceAssessment().capabilityTier).toBe('constrained');
   });
 
@@ -368,19 +460,24 @@ describe('device assessment and display demand', () => {
     expect(
       graphics.assessDeviceCapabilities({ memoryGb: 4, cores: 8 }),
     ).toMatchObject({ capabilityTier: 'balanced', confidence: 'high' });
-    expect(
-      graphics.assessDeviceCapabilities({ memoryGb: 8 }),
-    ).toMatchObject({ capabilityTier: 'high', confidence: 'partial' });
-    expect(
-      graphics.assessDeviceCapabilities({ cores: 8 }),
-    ).toMatchObject({ capabilityTier: 'high', confidence: 'partial' });
+    expect(graphics.assessDeviceCapabilities({ memoryGb: 8 })).toMatchObject({
+      capabilityTier: 'high',
+      confidence: 'partial',
+    });
+    expect(graphics.assessDeviceCapabilities({ cores: 8 })).toMatchObject({
+      capabilityTier: 'high',
+      confidence: 'partial',
+    });
   });
 
   it('separates display demand from capability', async () => {
     const graphics = await loadModule();
     const cases = [
       [{ viewportWidth: 1024, viewportHeight: 768, pixelRatio: 1 }, 'light'],
-      [{ viewportWidth: 1920, viewportHeight: 1080, pixelRatio: 1 }, 'moderate'],
+      [
+        { viewportWidth: 1920, viewportHeight: 1080, pixelRatio: 1 },
+        'moderate',
+      ],
       [{ viewportWidth: 2560, viewportHeight: 1440, pixelRatio: 1 }, 'heavy'],
       [{ viewportWidth: 3840, viewportHeight: 2160, pixelRatio: 1 }, 'extreme'],
       [{ viewportWidth: 360, viewportHeight: 780, pixelRatio: 3 }, 'moderate'],
@@ -444,7 +541,15 @@ describe('graphics feature report', () => {
 });
 
 describe('render budget diagnostics', () => {
-  function budgetFor({ width, height, ratio, memory = 8, cores = 8, coarsePointer = false, saveData = false }) {
+  function budgetFor({
+    width,
+    height,
+    ratio,
+    memory = 8,
+    cores = 8,
+    coarsePointer = false,
+    saveData = false,
+  }) {
     const graphicsPromise = loadModule();
     return graphicsPromise.then((graphics) => {
       const display = graphics.getDisplayDemand({
@@ -464,7 +569,10 @@ describe('render budget diagnostics', () => {
       });
       return graphics.describeRenderBudget({
         quality,
-        assessment: graphics.assessDeviceCapabilities({ memoryGb: memory, cores }),
+        assessment: graphics.assessDeviceCapabilities({
+          memoryGb: memory,
+          cores,
+        }),
         display,
         saveData,
         coarsePointer,
@@ -765,7 +873,13 @@ describe('surface-aware render quality', () => {
     ]) {
       // Policy, memory and core hints are not a licence to drop geometry,
       // lights, shadows, materials or effects from this one bounded canvas.
-      expect(graphics.resolveRenderQuality({ ...a17, ...options, renderSurface: surface })).toMatchObject({
+      expect(
+        graphics.resolveRenderQuality({
+          ...a17,
+          ...options,
+          renderSurface: surface,
+        }),
+      ).toMatchObject({
         tier: 'high',
         maxPixelRatio: 3,
         foreground: true,
@@ -782,29 +896,50 @@ describe('surface-aware render quality', () => {
     const graphics = await loadModule();
 
     expect(
-      graphics.resolveRenderQuality({ ...a17, renderSurface: { width: 0, height: 0 } }),
+      graphics.resolveRenderQuality({
+        ...a17,
+        renderSurface: { width: 0, height: 0 },
+      }),
     ).toMatchObject({ tier: 'balanced', maxPixelRatio: 1.6 });
     expect(
       graphics.resolveRenderQuality({ ...a17, renderSurface: null }).tier,
     ).toBe('balanced');
-    expect(graphics.resolveSurfacePixelRatio({ width: 0, height: 436 })).toBeNull();
+    expect(
+      graphics.resolveSurfacePixelRatio({ width: 0, height: 436 }),
+    ).toBeNull();
   });
 
   it('selects the highest density step that fits the surface budget', async () => {
     const graphics = await loadModule();
 
     expect(
-      graphics.resolveSurfacePixelRatio({ width: 331, height: 436, devicePixelRatio: 3 }),
+      graphics.resolveSurfacePixelRatio({
+        width: 331,
+        height: 436,
+        devicePixelRatio: 3,
+      }),
     ).toBe(3);
     expect(
-      graphics.resolveSurfacePixelRatio({ width: 331, height: 436, devicePixelRatio: 2 }),
+      graphics.resolveSurfacePixelRatio({
+        width: 331,
+        height: 436,
+        devicePixelRatio: 2,
+      }),
     ).toBe(2);
     expect(
-      graphics.resolveSurfacePixelRatio({ width: 331, height: 436, devicePixelRatio: 1 }),
+      graphics.resolveSurfacePixelRatio({
+        width: 331,
+        height: 436,
+        devicePixelRatio: 1,
+      }),
     ).toBe(1);
     // 1 MP at 1.25x is 1.56 MP; at 1.6x it is 2.56 MP, over the budget.
     expect(
-      graphics.resolveSurfacePixelRatio({ width: 1000, height: 1000, devicePixelRatio: 3 }),
+      graphics.resolveSurfacePixelRatio({
+        width: 1000,
+        height: 1000,
+        devicePixelRatio: 3,
+      }),
     ).toBe(1.25);
   });
 
@@ -815,7 +950,10 @@ describe('surface-aware render quality', () => {
       viewportHeight: 780,
       pixelRatio: 3,
     });
-    const assessment = graphics.assessDeviceCapabilities({ memoryGb: 4, cores: 8 });
+    const assessment = graphics.assessDeviceCapabilities({
+      memoryGb: 4,
+      cores: 8,
+    });
     const renderSurface = { width: 544, height: 716 };
 
     const budget = graphics.describeRenderBudget({
@@ -896,7 +1034,9 @@ describe('renderer source guards', () => {
   const engineSource = readSource('components/cosmic-event-engine.js');
   const meterSource = readSource('app/lib/lucky-meter/meter-scene.js');
   const meterStageSource = readSource('components/LuckyMeterStage.jsx');
-  const ornamentSource = readSource('components/lucky-meter-ornament-engine.js');
+  const ornamentSource = readSource(
+    'components/lucky-meter-ornament-engine.js',
+  );
   const particleSource = readSource('app/lib/gpu-particles.js');
   const stageSource = readSource('components/CosmicEventStage.jsx');
   const homePageSource = readSource('app/homepage/HomePage.js');
@@ -905,7 +1045,13 @@ describe('renderer source guards', () => {
   const confettiSource = readSource('app/lib/mapleLeafConfetti.mjs');
 
   it('never identifies a browser or forces a renderer', () => {
-    for (const source of [sharedSource, engineSource, meterSource, meterStageSource, ornamentSource]) {
+    for (const source of [
+      sharedSource,
+      engineSource,
+      meterSource,
+      meterStageSource,
+      ornamentSource,
+    ]) {
       expect(source).not.toMatch(/navigator\.userAgent/);
       expect(source).not.toMatch(/--use-gl|--use-angle/);
       expect(source).not.toMatch(/failIfMajorPerformanceCaveat\s*:/);

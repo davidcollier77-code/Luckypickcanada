@@ -98,7 +98,7 @@ describe('Lucky Meter still mode', () => {
     vi.restoreAllMocks();
   });
 
-  async function buildStill(extra = {}) {
+  async function buildStill(extra = {}, stillExtra = {}) {
     const framing = getShareCardFraming();
     const scene = await createLuckyMeterScene({
       canvas: document.createElement('canvas'),
@@ -108,6 +108,7 @@ describe('Lucky Meter still mode', () => {
         height: 1500,
         framing,
         hideResultPanels: true,
+        ...stillExtra,
       },
       ...extra,
     });
@@ -157,12 +158,14 @@ describe('Lucky Meter still mode', () => {
     const { scene } = await buildStill();
     const stageScene = surface.stage.scene;
 
-    expect(stageScene.getObjectByName('lucky-meter-plaque').visible).toBe(
-      false,
-    );
-    expect(stageScene.getObjectByName('lucky-meter-colour-bar').visible).toBe(
-      false,
-    );
+    const plaque = stageScene.getObjectByName('lucky-meter-plaque');
+    const colourBar = stageScene.getObjectByName('lucky-meter-colour-bar');
+    expect(plaque.visible).toBe(false);
+    expect(colourBar.visible).toBe(false);
+    // Hidden result panels keep their named scene-graph contract without
+    // paying for geometry, materials or engraving textures in still mode.
+    expect(plaque.children).toHaveLength(0);
+    expect(colourBar.children).toHaveLength(0);
     expect(stageScene.getObjectByName('lucky-meter-dust').visible).toBe(false);
 
     for (const name of [
@@ -237,6 +240,28 @@ describe('Lucky Meter still mode', () => {
     expect(scene.renderSettledFrame()).toBe(true);
     expect(surface.render).toHaveBeenCalledTimes(2);
     expect(surface.start).not.toHaveBeenCalled();
+  });
+
+  it('uses the transferred production banner bitmap in still mode without flipping it twice', async () => {
+    const bannerBitmap = { width: 1024, height: 200 };
+    const { scene } = await buildStill({}, { bannerText: bannerBitmap });
+    const stageScene = surface.stage.scene;
+    const maps = [];
+    stageScene.traverse((object) => {
+      const materials = Array.isArray(object.material)
+        ? object.material
+        : object.material
+          ? [object.material]
+          : [];
+      for (const material of materials) {
+        if (material?.map) maps.push(material.map);
+      }
+    });
+    const bannerMap = maps.find((map) => map.image === bannerBitmap);
+    expect(bannerMap).toBeDefined();
+    expect(bannerMap.flipY).toBe(false);
+    expect(bannerMap.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(scene.renderSettledFrame()).toBe(true);
   });
 
   it('forwards the frame error and reports a failed still frame when the shared stage fails during render', async () => {

@@ -63,6 +63,11 @@ import {
 import { TRANSFER_BEAM, transferBeamPresence } from './transfer-beam.js';
 import { dampPerFrame, frameDelta } from './motion-time.js';
 
+// Read the host window through globalThis: bundlers may fold a free
+// `typeof window` in browser-targeted worker chunks, but this worker has no
+// window and must take the worker-safe path.
+const hostWindow = globalThis.window || null;
+
 /**
  * The selected-hue vessel tuning, shared with the Creative Workbench replica.
  * The values are HSL offsets from the reading's colour; the deep crystal tints
@@ -375,18 +380,38 @@ function chamberWedgePath(
 }
 
 /**
- * A gold-on-transparent lettering texture, used for the banner, the plaque
- * header and the colour bar. One canvas per string, cached by the caller.
+ * The small procedural textures need a 2D canvas. On the page they use a DOM
+ * canvas, exactly as before; in the card's OffscreenCanvas worker there is no
+ * DOM, so the same drawing runs on an OffscreenCanvas instead.
  */
-function makeEngravingTexture(THREE, text, options = {}) {
-  if (typeof document === 'undefined') return null;
-  const width = options.width ?? 512;
-  const height = options.height ?? 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+function createTextureCanvas(width, height) {
+  if (
+    typeof document !== 'undefined' &&
+    typeof document.createElement === 'function'
+  ) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+  }
+  if (typeof OffscreenCanvas === 'function') {
+    return new OffscreenCanvas(width, height);
+  }
+  return null;
+}
+
+const BANNER_TEXT_OPTIONS = Object.freeze({
+  width: 1024,
+  height: 200,
+  fontSize: 138,
+  spacing: 2,
+});
+
+function drawEngravingCanvas(canvas, text, options = {}) {
+  const width = canvas.width;
+  const height = canvas.height;
   const context = canvas.getContext('2d');
-  if (!context) return null;
+  if (!context) return false;
   context.clearRect(0, 0, width, height);
   context.textAlign = 'center';
   context.textBaseline = 'middle';
@@ -421,6 +446,24 @@ function makeEngravingTexture(THREE, text, options = {}) {
       cursor += widths[index] + spacing;
     }
   }
+  return true;
+}
+
+function createEngravingCanvas(text, options = {}) {
+  const width = options.width ?? 512;
+  const height = options.height ?? 128;
+  const canvas = createTextureCanvas(width, height);
+  if (!canvas) return null;
+  return drawEngravingCanvas(canvas, text, options) ? canvas : null;
+}
+
+/**
+ * A gold-on-transparent lettering texture, used for the banner, the plaque
+ * header and the colour bar. One canvas per string, cached by the caller.
+ */
+function makeEngravingTexture(THREE, text, options = {}) {
+  const canvas = createEngravingCanvas(text, options);
+  if (!canvas) return null;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -428,12 +471,43 @@ function makeEngravingTexture(THREE, text, options = {}) {
   return texture;
 }
 
+/**
+ * Renders the production "Lucky Meter" banner lettering on a DOM canvas with
+ * the already-loaded production font. The card's worker path transfers this
+ * drawing as a bitmap so the worker needs neither the DOM nor a second font
+ * load, while the lettering stays identical to the live scene's banner.
+ *
+ * @returns {HTMLCanvasElement|null}
+ */
+export function createBannerEngravingCanvas() {
+  if (
+    typeof document === 'undefined' ||
+    typeof document.createElement !== 'function'
+  ) {
+    return null;
+  }
+  return createEngravingCanvas('Lucky Meter', BANNER_TEXT_OPTIONS);
+}
+
+/**
+ * Builds the banner's texture from the transferred production lettering
+ * bitmap. The bitmap is baked upright for WebGL (imageOrientation flipY), so
+ * Three.js must not flip it again.
+ */
+function makeBannerBitmapTexture(THREE, bitmap) {
+  if (!bitmap) return null;
+  const texture = new THREE.Texture(bitmap);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.flipY = false;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** A tiny 2D canvas gradient for contact shadows and glows. */
 function radialTexture(THREE, stops) {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
+  const canvas = createTextureCanvas(256, 256);
+  if (!canvas) return null;
   const context = canvas.getContext('2d');
   if (!context) return null;
   const gradient = context.createRadialGradient(128, 128, 2, 128, 128, 128);
@@ -451,10 +525,8 @@ function radialTexture(THREE, stops) {
  * transparent at both edges, so the light path has no hard cut-out.
  */
 function beamRibbonTexture(THREE) {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 8;
+  const canvas = createTextureCanvas(64, 8);
+  if (!canvas) return null;
   const context = canvas.getContext('2d');
   if (!context) return null;
   const gradient = context.createLinearGradient(0, 0, 64, 0);
@@ -1275,11 +1347,9 @@ function createChamberGlassMaterial(THREE, colourHex, detail = 'full') {
  * crafted surface instead of a flat dark disc, at the cost of a single texture.
  */
 function makeWellTexture(THREE) {
-  if (typeof document === 'undefined') return null;
   const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  const canvas = createTextureCanvas(size, size);
+  if (!canvas) return null;
   const context = canvas.getContext('2d');
   if (!context) return null;
   const centre = size / 2;
@@ -1559,11 +1629,9 @@ function loadArtworkTexture(THREE) {
  * font is fitted to the canvas so one to three digits all fill the plane.
  */
 function makeNumberTexture(THREE, value) {
-  if (typeof document === 'undefined') return null;
   const size = NUMBER_GLYPH_LAYOUT.canvas;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  const canvas = createTextureCanvas(size, size);
+  if (!canvas) return null;
   const context = canvas.getContext('2d');
   if (!context) return null;
 
@@ -1669,12 +1737,15 @@ export async function createLuckyMeterScene({
   onContextLost,
   onContextRestored,
 } = {}) {
-  if (!canvas || typeof window === 'undefined') return null;
   const stillMode = still !== null && still !== undefined;
+  if (!canvas || (!stillMode && !hostWindow)) return null;
   const stillFraming = stillMode ? still.framing || null : null;
   // A test environment without a WebGL constructor never reaches the runtime;
   // the CSS fallback is the correct result there and no context is requested.
-  if (typeof WebGLRenderingContext === 'undefined') {
+  // The still worker has no window but owns an OffscreenCanvas WebGL surface.
+  const workerStillMode =
+    stillMode && !hostWindow && typeof OffscreenCanvas !== 'undefined';
+  if (typeof WebGLRenderingContext === 'undefined' && !workerStillMode) {
     onUnavailable?.();
     return null;
   }
@@ -1843,11 +1914,20 @@ export async function createLuckyMeterScene({
     resizeObserver.observe(canvas);
   }
 
-  let environment = createEnvironment(THREE, renderer);
-  if (environment) {
-    scene.environment = environment.texture;
+  let environment = null;
+  const installEnvironment = (source = null) => {
+    const next = createEnvironment(THREE, renderer, source);
+    if (!next) return;
+    scene.environment = next.texture;
     scene.environmentIntensity = 1.0;
-  }
+    const previous = environment;
+    environment = next;
+    previous?.dispose();
+  };
+  // The live reveal keeps its procedural-first room while the artwork loads.
+  // A still waits for its artwork before rendering, so it builds the final
+  // environment once instead of generating and discarding a PMREM probe.
+  if (!stillMode) installEnvironment();
   let artworkTexture = null;
   let artworkRequested = false;
   if (!constrained && !reducedMotion) {
@@ -1858,26 +1938,29 @@ export async function createLuckyMeterScene({
     artworkRequested = true;
     resolveArtworkTexture(THREE, artwork)
       .then((texture) => {
-        if (disposed || !texture) {
+        if (disposed) {
           texture?.dispose();
           return;
         }
+        if (!texture) {
+          if (stillMode && !environment) installEnvironment();
+          return;
+        }
         artworkTexture = texture;
-        const rebuilt = createEnvironment(THREE, renderer, texture);
-        if (!rebuilt) return;
-        scene.environment = rebuilt.texture;
-        const previous = environment;
-        environment = rebuilt;
-        previous?.dispose();
+        installEnvironment(texture);
       })
       .catch(() => {
         // A missing reflection source only costs some highlight colour.
+        if (stillMode && !environment && !disposed) installEnvironment();
       })
       .finally(() => {
         settleArtworkReady();
       });
   }
-  if (!artworkRequested) settleArtworkReady();
+  if (!artworkRequested) {
+    if (stillMode) installEnvironment();
+    settleArtworkReady();
+  }
 
   // The rig and the face light share one resolved budget. Reserve one slot for
   // the face light on the tiers that use it; the constrained tier keeps the
@@ -3251,7 +3334,10 @@ export async function createLuckyMeterScene({
   // ── The arched "Lucky Meter" banner ───────────────────────────────────
   const engravingTextures = new Set();
   const engraving = (text, options) => {
-    const texture = makeEngravingTexture(THREE, text, options);
+    const texture =
+      stillMode && text === 'Lucky Meter' && still.bannerText
+        ? makeBannerBitmapTexture(THREE, still.bannerText)
+        : makeEngravingTexture(THREE, text, options);
     if (texture) engravingTextures.add(texture);
     return texture;
   };
@@ -3413,12 +3499,7 @@ export async function createLuckyMeterScene({
     new THREE.MeshBasicMaterial({
       // The plate is wide, so the lettering has to fill it: a small title in
       // a large arch is what made the banner read as a printed sticker.
-      map: engraving('Lucky Meter', {
-        width: 1024,
-        height: 200,
-        fontSize: 138,
-        spacing: 2,
-      }),
+      map: engraving('Lucky Meter', BANNER_TEXT_OPTIONS),
       transparent: true,
       depthWrite: false,
       toneMapped: false,
@@ -3488,249 +3569,7 @@ export async function createLuckyMeterScene({
   plaqueGroup.scale.setScalar(1.14);
   root.add(plaqueGroup);
 
-  const plaqueWidth = METER_LAYOUT.plaque.width;
-  const plaqueHeight = METER_LAYOUT.plaque.height;
-  // The plate is a real gilded frame rather than a slab: one extruded ring
-  // with a bevelled face around an actual opening, over a deep case, with a
-  // black well set back inside it and its own internal light.
-  const plaqueFrameShape = roundedRectShape(
-    THREE,
-    plaqueWidth,
-    plaqueHeight,
-    0.085,
-  );
-  const plaqueOpening = roundedRectShape(
-    THREE,
-    plaqueWidth - 0.128,
-    plaqueHeight - 0.128,
-    0.048,
-  );
-  plaqueFrameShape.holes.push(new THREE.Path(plaqueOpening.getPoints(28)));
-
-  const plaqueFrame = new THREE.Mesh(
-    trackGeometry(
-      new THREE.ExtrudeGeometry(plaqueFrameShape, {
-        depth: 0.062,
-        bevelEnabled: true,
-        bevelThickness: 0.022,
-        bevelSize: 0.02,
-        bevelSegments: 2,
-        curveSegments: 10,
-      }),
-    ),
-    polishedGold,
-  );
-  plaqueFrame.position.z = 0.014;
-  plaqueGroup.add(plaqueFrame);
-
-  // The case behind the frame, seen as the plate's depth at every edge.
-  const plaqueCase = new THREE.Mesh(
-    trackGeometry(
-      new THREE.BoxGeometry(plaqueWidth - 0.05, plaqueHeight - 0.05, 0.17),
-    ),
-    trackMaterial(
-      new THREE.MeshPhysicalMaterial({
-        color: 0x150f07,
-        metalness: 0.62,
-        roughness: 0.32,
-        clearcoat: 0.7,
-        clearcoatRoughness: 0.2,
-        envMapIntensity: 0.8,
-      }),
-    ),
-  );
-  plaqueCase.position.z = -0.062;
-  plaqueGroup.add(plaqueCase);
-
-  // The interior light: a warm wash inside the recess that lifts with the
-  // number's arrival. It is the plaque's own illumination, not a page glow.
-  const plaqueGlowMaterial = trackMaterial(
-    new THREE.MeshBasicMaterial({
-      map: haloTexture,
-      color: 0xffd9a0,
-      transparent: true,
-      opacity: 0.46,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }),
-  );
-  const plaqueGlow = new THREE.Mesh(
-    trackGeometry(
-      new THREE.PlaneGeometry(plaqueWidth * 0.96, plaqueHeight * 0.8),
-    ),
-    plaqueGlowMaterial,
-  );
-  plaqueGlow.position.z = -0.018;
-  plaqueGroup.add(plaqueGlow);
-
-  // The arrival flare: one contained bloom inside the recess as the number
-  // reaches it. It is the plaque receiving the light, not a second number.
-  const plaqueFlareMaterial = trackMaterial(
-    new THREE.MeshBasicMaterial({
-      map: haloTexture,
-      color: 0xffe3b0,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false,
-    }),
-  );
-  const plaqueFlare = new THREE.Mesh(
-    trackGeometry(
-      new THREE.PlaneGeometry(plaqueWidth * 1.05, plaqueHeight * 0.86),
-    ),
-    plaqueFlareMaterial,
-  );
-  plaqueFlare.position.z = 0.024;
-  plaqueFlare.visible = false;
-  plaqueGroup.add(plaqueFlare);
-
-  // Screw heads at the corners and a small maple finial beneath the frame.
-  const plaqueCornerGeometry = trackGeometry(
-    new THREE.SphereGeometry(0.024, 10, 8),
-  );
-  for (const x of [-1, 1]) {
-    for (const y of [-1, 1]) {
-      const corner = new THREE.Mesh(plaqueCornerGeometry, polishedGold);
-      corner.position.set(
-        x * (plaqueWidth / 2 - 0.034),
-        y * (plaqueHeight / 2 - 0.034),
-        0.088,
-      );
-      plaqueGroup.add(corner);
-    }
-  }
-  const plaqueCrest = new THREE.Mesh(
-    trackGeometry(buildPointerLeafGeometry(THREE)),
-    gold,
-  );
-  plaqueCrest.scale.setScalar(0.075);
-  plaqueCrest.position.set(0, -plaqueHeight / 2 + 0.012, 0.09);
-  plaqueCrest.rotation.z = Math.PI;
-  plaqueGroup.add(plaqueCrest);
-
-  const plaqueHeaderMaterial = trackMaterial(
-    new THREE.MeshBasicMaterial({
-      map: engraving('YOUR LUCKY NUMBER', {
-        width: 512,
-        height: 96,
-        fontSize: 40,
-        spacing: 1.6,
-        outline: 4,
-      }),
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-    }),
-  );
-  const plaqueHeader = new THREE.Mesh(
-    trackGeometry(new THREE.PlaneGeometry(0.78, 0.17)),
-    plaqueHeaderMaterial,
-  );
-  plaqueHeader.position.set(0, plaqueHeight / 2 - 0.145, 0.085);
-  plaqueGroup.add(plaqueHeader);
-
-  // The black interior itself: a deep, glossy, near-black field set back
-  // behind the frame's face so the number reads as recessed into the plate.
-  const plaqueInsetMaterial = trackMaterial(
-    new THREE.MeshPhysicalMaterial({
-      color: 0x020408,
-      metalness: 0.7,
-      roughness: 0.14,
-      clearcoat: 1,
-      clearcoatRoughness: 0.06,
-      emissive: 0x030508,
-      emissiveIntensity: 0.6,
-      envMapIntensity: 1.2,
-    }),
-  );
-  const plaqueInset = new THREE.Mesh(
-    trackGeometry(
-      new THREE.PlaneGeometry(plaqueWidth - 0.13, plaqueHeight - 0.13),
-    ),
-    plaqueInsetMaterial,
-  );
-  plaqueInset.position.set(0, 0, -0.006);
-  plaqueGroup.add(plaqueInset);
-
-  // The empty slot is two real gold bars sitting proud of the black well, not
-  // a painted dash: they catch the plaque's own light like the reference's.
-  const dashGeometry = trackGeometry(
-    new THREE.ExtrudeGeometry(roundedRectShape(THREE, 0.09, 0.03, 0.014), {
-      depth: 0.016,
-      bevelEnabled: true,
-      bevelThickness: 0.006,
-      bevelSize: 0.005,
-      bevelSegments: 2,
-      curveSegments: 6,
-    }),
-  );
-  const plaqueSlotMaterial = trackMaterial(
-    new THREE.MeshPhysicalMaterial({
-      color: 0xffd489,
-      metalness: 0.86,
-      roughness: 0.18,
-      emissive: 0x5a3407,
-      emissiveIntensity: 0.5,
-      transparent: true,
-      // The bars fade to zero opacity when the number lands. Without this they
-      // would still write depth and punch an invisible hole in the plaque well.
-      depthWrite: false,
-      envMapIntensity: 1.8,
-    }),
-  );
-  for (const side of [-1, 1]) {
-    const dash = new THREE.Mesh(dashGeometry, plaqueSlotMaterial);
-    dash.position.set(side * 0.072, -0.088, 0.078);
-    plaqueGroup.add(dash);
-  }
-
-  // Laurel sprigs frame the slot: a slender stem with paired leaves, as in the
-  // reference, instead of a pair of medallions.
-  const laurelLeafGeometry = trackGeometry(new THREE.SphereGeometry(1, 8, 6));
-  const laurelStemGeometry = trackGeometry(
-    new THREE.CylinderGeometry(0.006, 0.0035, 0.4, 8),
-  );
-  for (const side of [-1, 1]) {
-    const sprig = new THREE.Group();
-    sprig.position.set(side * 0.226, -0.062, 0.068);
-    sprig.rotation.z = side * -0.16;
-    sprig.add(new THREE.Mesh(laurelStemGeometry, warmGold));
-
-    const leafCount = high ? 14 : 9;
-    const leaves = new THREE.InstancedMesh(
-      laurelLeafGeometry,
-      warmGold,
-      leafCount,
-    );
-    leaves.frustumCulled = false;
-    const matrix = new THREE.Matrix4();
-    const position = new THREE.Vector3();
-    const quaternion = new THREE.Quaternion();
-    const euler = new THREE.Euler();
-    const scale = new THREE.Vector3();
-    for (let index = 0; index < leafCount; index += 1) {
-      const t = leafCount > 1 ? index / (leafCount - 1) : 0;
-      const outward = index % 2 === 0 ? 1 : -1;
-      position.set(
-        side * outward * (0.024 + 0.014 * Math.sin(t * Math.PI)),
-        -0.19 + t * 0.38,
-        0.004,
-      );
-      euler.set(0, 0, side * outward * (0.95 - 0.55 * t));
-      quaternion.setFromEuler(euler);
-      const size = 0.037 - 0.011 * t;
-      scale.set(size * 0.5, size, 0.006);
-      matrix.compose(position, quaternion, scale);
-      leaves.setMatrixAt(index, matrix);
-    }
-    leaves.instanceMatrix.needsUpdate = true;
-    sprig.add(leaves);
-    plaqueGroup.add(sprig);
-  }
-
-  // ── The gold colour bar beneath the bowl ───────────────────────────────
+  // The gold colour bar beneath the bowl.
   const barGroup = new THREE.Group();
   barGroup.name = 'lucky-meter-colour-bar';
   barGroup.position.set(
@@ -3740,87 +3579,344 @@ export async function createLuckyMeterScene({
   );
   root.add(barGroup);
 
-  const barBody = new THREE.Mesh(
-    trackGeometry(
-      new THREE.ExtrudeGeometry(
-        roundedRectShape(
-          THREE,
-          METER_LAYOUT.colourBar.width,
-          METER_LAYOUT.colourBar.height,
-          0.08,
-        ),
-        {
-          depth: 0.05,
+  // The card composes its own result panels in 2D and hides both groups in
+  // still mode. An empty named group keeps the scene graph contract while
+  // skipping the hidden geometry, materials and engraving textures entirely.
+  let plaqueGlowMaterial = null;
+  let plaqueGlow = null;
+  let plaqueFlareMaterial = null;
+  let plaqueFlare = null;
+  let plaqueSlotMaterial = null;
+  if (!stillMode) {
+    const plaqueWidth = METER_LAYOUT.plaque.width;
+    const plaqueHeight = METER_LAYOUT.plaque.height;
+    // The plate is a real gilded frame rather than a slab: one extruded ring
+    // with a bevelled face around an actual opening, over a deep case, with a
+    // black well set back inside it and its own internal light.
+    const plaqueFrameShape = roundedRectShape(
+      THREE,
+      plaqueWidth,
+      plaqueHeight,
+      0.085,
+    );
+    const plaqueOpening = roundedRectShape(
+      THREE,
+      plaqueWidth - 0.128,
+      plaqueHeight - 0.128,
+      0.048,
+    );
+    plaqueFrameShape.holes.push(new THREE.Path(plaqueOpening.getPoints(28)));
+
+    const plaqueFrame = new THREE.Mesh(
+      trackGeometry(
+        new THREE.ExtrudeGeometry(plaqueFrameShape, {
+          depth: 0.062,
           bevelEnabled: true,
-          bevelThickness: 0.016,
-          bevelSize: 0.014,
+          bevelThickness: 0.022,
+          bevelSize: 0.02,
           bevelSegments: 2,
-          curveSegments: 8,
-        },
+          curveSegments: 10,
+        }),
       ),
-    ),
-    gold,
-  );
-  barGroup.add(barBody);
+      polishedGold,
+    );
+    plaqueFrame.position.z = 0.014;
+    plaqueGroup.add(plaqueFrame);
 
-  // A recessed bronze field inside the gilt frame, with turned end caps: the
-  // bar reads as a cast nameplate rather than a printed strip.
-  const barField = new THREE.Mesh(
-    trackGeometry(
-      new THREE.ExtrudeGeometry(
-        roundedRectShape(
-          THREE,
-          METER_LAYOUT.colourBar.width * 0.9,
-          METER_LAYOUT.colourBar.height * 0.7,
-          0.05,
-        ),
-        {
-          depth: 0.012,
-          bevelEnabled: true,
-          bevelThickness: 0.006,
-          bevelSize: 0.008,
-          bevelSegments: 1,
-          curveSegments: 8,
-        },
+    // The case behind the frame, seen as the plate's depth at every edge.
+    const plaqueCase = new THREE.Mesh(
+      trackGeometry(
+        new THREE.BoxGeometry(plaqueWidth - 0.05, plaqueHeight - 0.05, 0.17),
       ),
-    ),
-    bronze,
-  );
-  barField.position.set(0, -0.008, 0.052);
-  barGroup.add(barField);
+      trackMaterial(
+        new THREE.MeshPhysicalMaterial({
+          color: 0x150f07,
+          metalness: 0.62,
+          roughness: 0.32,
+          clearcoat: 0.7,
+          clearcoatRoughness: 0.2,
+          envMapIntensity: 0.8,
+        }),
+      ),
+    );
+    plaqueCase.position.z = -0.062;
+    plaqueGroup.add(plaqueCase);
 
-  const barCapGeometry = trackGeometry(
-    new THREE.CylinderGeometry(0.034, 0.042, 0.06, 12),
-  );
-  barCapGeometry.rotateX(Math.PI / 2);
-  for (const side of [-1, 1]) {
-    const cap = new THREE.Mesh(barCapGeometry, polishedGold);
-    cap.position.set(side * (METER_LAYOUT.colourBar.width / 2 - 0.02), 0, 0.03);
-    barGroup.add(cap);
-  }
-
-  const barLabelMaterial = trackMaterial(
-    new THREE.MeshBasicMaterial({
-      map: engraving('YOUR LUCKY COLOUR', {
-        width: 512,
-        height: 96,
-        fontSize: 36,
-        spacing: 1.4,
-        outline: 4,
+    // The interior light: a warm wash inside the recess that lifts with the
+    // number's arrival. It is the plaque's own illumination, not a page glow.
+    plaqueGlowMaterial = trackMaterial(
+      new THREE.MeshBasicMaterial({
+        map: haloTexture,
+        color: 0xffd9a0,
+        transparent: true,
+        opacity: 0.46,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
       }),
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-    }),
-  );
-  const barLabel = new THREE.Mesh(
-    trackGeometry(new THREE.PlaneGeometry(0.9, 0.13)),
-    barLabelMaterial,
-  );
-  // The caption owns the taller frame's upper band; the visitor's reading sits
-  // in the body below it as DOM text.
-  barLabel.position.set(0, METER_LAYOUT.colourBar.labelY, 0.078);
-  barGroup.add(barLabel);
+    );
+    plaqueGlow = new THREE.Mesh(
+      trackGeometry(
+        new THREE.PlaneGeometry(plaqueWidth * 0.96, plaqueHeight * 0.8),
+      ),
+      plaqueGlowMaterial,
+    );
+    plaqueGlow.position.z = -0.018;
+    plaqueGroup.add(plaqueGlow);
+
+    // The arrival flare: one contained bloom inside the recess as the number
+    // reaches it. It is the plaque receiving the light, not a second number.
+    plaqueFlareMaterial = trackMaterial(
+      new THREE.MeshBasicMaterial({
+        map: haloTexture,
+        color: 0xffe3b0,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      }),
+    );
+    plaqueFlare = new THREE.Mesh(
+      trackGeometry(
+        new THREE.PlaneGeometry(plaqueWidth * 1.05, plaqueHeight * 0.86),
+      ),
+      plaqueFlareMaterial,
+    );
+    plaqueFlare.position.z = 0.024;
+    plaqueFlare.visible = false;
+    plaqueGroup.add(plaqueFlare);
+
+    // Screw heads at the corners and a small maple finial beneath the frame.
+    const plaqueCornerGeometry = trackGeometry(
+      new THREE.SphereGeometry(0.024, 10, 8),
+    );
+    for (const x of [-1, 1]) {
+      for (const y of [-1, 1]) {
+        const corner = new THREE.Mesh(plaqueCornerGeometry, polishedGold);
+        corner.position.set(
+          x * (plaqueWidth / 2 - 0.034),
+          y * (plaqueHeight / 2 - 0.034),
+          0.088,
+        );
+        plaqueGroup.add(corner);
+      }
+    }
+    const plaqueCrest = new THREE.Mesh(
+      trackGeometry(buildPointerLeafGeometry(THREE)),
+      gold,
+    );
+    plaqueCrest.scale.setScalar(0.075);
+    plaqueCrest.position.set(0, -plaqueHeight / 2 + 0.012, 0.09);
+    plaqueCrest.rotation.z = Math.PI;
+    plaqueGroup.add(plaqueCrest);
+
+    const plaqueHeaderMaterial = trackMaterial(
+      new THREE.MeshBasicMaterial({
+        map: engraving('YOUR LUCKY NUMBER', {
+          width: 512,
+          height: 96,
+          fontSize: 40,
+          spacing: 1.6,
+          outline: 4,
+        }),
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    const plaqueHeader = new THREE.Mesh(
+      trackGeometry(new THREE.PlaneGeometry(0.78, 0.17)),
+      plaqueHeaderMaterial,
+    );
+    plaqueHeader.position.set(0, plaqueHeight / 2 - 0.145, 0.085);
+    plaqueGroup.add(plaqueHeader);
+
+    // The black interior itself: a deep, glossy, near-black field set back
+    // behind the frame's face so the number reads as recessed into the plate.
+    const plaqueInsetMaterial = trackMaterial(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x020408,
+        metalness: 0.7,
+        roughness: 0.14,
+        clearcoat: 1,
+        clearcoatRoughness: 0.06,
+        emissive: 0x030508,
+        emissiveIntensity: 0.6,
+        envMapIntensity: 1.2,
+      }),
+    );
+    const plaqueInset = new THREE.Mesh(
+      trackGeometry(
+        new THREE.PlaneGeometry(plaqueWidth - 0.13, plaqueHeight - 0.13),
+      ),
+      plaqueInsetMaterial,
+    );
+    plaqueInset.position.set(0, 0, -0.006);
+    plaqueGroup.add(plaqueInset);
+
+    // The empty slot is two real gold bars sitting proud of the black well, not
+    // a painted dash: they catch the plaque's own light like the reference's.
+    const dashGeometry = trackGeometry(
+      new THREE.ExtrudeGeometry(roundedRectShape(THREE, 0.09, 0.03, 0.014), {
+        depth: 0.016,
+        bevelEnabled: true,
+        bevelThickness: 0.006,
+        bevelSize: 0.005,
+        bevelSegments: 2,
+        curveSegments: 6,
+      }),
+    );
+    plaqueSlotMaterial = trackMaterial(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xffd489,
+        metalness: 0.86,
+        roughness: 0.18,
+        emissive: 0x5a3407,
+        emissiveIntensity: 0.5,
+        transparent: true,
+        // The bars fade to zero opacity when the number lands. Without this they
+        // would still write depth and punch an invisible hole in the plaque well.
+        depthWrite: false,
+        envMapIntensity: 1.8,
+      }),
+    );
+    for (const side of [-1, 1]) {
+      const dash = new THREE.Mesh(dashGeometry, plaqueSlotMaterial);
+      dash.position.set(side * 0.072, -0.088, 0.078);
+      plaqueGroup.add(dash);
+    }
+
+    // Laurel sprigs frame the slot: a slender stem with paired leaves, as in the
+    // reference, instead of a pair of medallions.
+    const laurelLeafGeometry = trackGeometry(new THREE.SphereGeometry(1, 8, 6));
+    const laurelStemGeometry = trackGeometry(
+      new THREE.CylinderGeometry(0.006, 0.0035, 0.4, 8),
+    );
+    for (const side of [-1, 1]) {
+      const sprig = new THREE.Group();
+      sprig.position.set(side * 0.226, -0.062, 0.068);
+      sprig.rotation.z = side * -0.16;
+      sprig.add(new THREE.Mesh(laurelStemGeometry, warmGold));
+
+      const leafCount = high ? 14 : 9;
+      const leaves = new THREE.InstancedMesh(
+        laurelLeafGeometry,
+        warmGold,
+        leafCount,
+      );
+      leaves.frustumCulled = false;
+      const matrix = new THREE.Matrix4();
+      const position = new THREE.Vector3();
+      const quaternion = new THREE.Quaternion();
+      const euler = new THREE.Euler();
+      const scale = new THREE.Vector3();
+      for (let index = 0; index < leafCount; index += 1) {
+        const t = leafCount > 1 ? index / (leafCount - 1) : 0;
+        const outward = index % 2 === 0 ? 1 : -1;
+        position.set(
+          side * outward * (0.024 + 0.014 * Math.sin(t * Math.PI)),
+          -0.19 + t * 0.38,
+          0.004,
+        );
+        euler.set(0, 0, side * outward * (0.95 - 0.55 * t));
+        quaternion.setFromEuler(euler);
+        const size = 0.037 - 0.011 * t;
+        scale.set(size * 0.5, size, 0.006);
+        matrix.compose(position, quaternion, scale);
+        leaves.setMatrixAt(index, matrix);
+      }
+      leaves.instanceMatrix.needsUpdate = true;
+      sprig.add(leaves);
+      plaqueGroup.add(sprig);
+    }
+
+    // ── The gold colour bar beneath the bowl ───────────────────────────────
+    const barBody = new THREE.Mesh(
+      trackGeometry(
+        new THREE.ExtrudeGeometry(
+          roundedRectShape(
+            THREE,
+            METER_LAYOUT.colourBar.width,
+            METER_LAYOUT.colourBar.height,
+            0.08,
+          ),
+          {
+            depth: 0.05,
+            bevelEnabled: true,
+            bevelThickness: 0.016,
+            bevelSize: 0.014,
+            bevelSegments: 2,
+            curveSegments: 8,
+          },
+        ),
+      ),
+      gold,
+    );
+    barGroup.add(barBody);
+
+    // A recessed bronze field inside the gilt frame, with turned end caps: the
+    // bar reads as a cast nameplate rather than a printed strip.
+    const barField = new THREE.Mesh(
+      trackGeometry(
+        new THREE.ExtrudeGeometry(
+          roundedRectShape(
+            THREE,
+            METER_LAYOUT.colourBar.width * 0.9,
+            METER_LAYOUT.colourBar.height * 0.7,
+            0.05,
+          ),
+          {
+            depth: 0.012,
+            bevelEnabled: true,
+            bevelThickness: 0.006,
+            bevelSize: 0.008,
+            bevelSegments: 1,
+            curveSegments: 8,
+          },
+        ),
+      ),
+      bronze,
+    );
+    barField.position.set(0, -0.008, 0.052);
+    barGroup.add(barField);
+
+    const barCapGeometry = trackGeometry(
+      new THREE.CylinderGeometry(0.034, 0.042, 0.06, 12),
+    );
+    barCapGeometry.rotateX(Math.PI / 2);
+    for (const side of [-1, 1]) {
+      const cap = new THREE.Mesh(barCapGeometry, polishedGold);
+      cap.position.set(
+        side * (METER_LAYOUT.colourBar.width / 2 - 0.02),
+        0,
+        0.03,
+      );
+      barGroup.add(cap);
+    }
+
+    const barLabelMaterial = trackMaterial(
+      new THREE.MeshBasicMaterial({
+        map: engraving('YOUR LUCKY COLOUR', {
+          width: 512,
+          height: 96,
+          fontSize: 36,
+          spacing: 1.4,
+          outline: 4,
+        }),
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    const barLabel = new THREE.Mesh(
+      trackGeometry(new THREE.PlaneGeometry(0.9, 0.13)),
+      barLabelMaterial,
+    );
+    // The caption owns the taller frame's upper band; the visitor's reading sits
+    // in the body below it as DOM text.
+    barLabel.position.set(0, METER_LAYOUT.colourBar.labelY, 0.078);
+    barGroup.add(barLabel);
+  }
 
   // ── Lucky Number inside the selected chamber ───────────────────────────
   const numberCentreRadius =
@@ -4614,22 +4710,31 @@ export async function createLuckyMeterScene({
     tintSelected(spoutChannelMaterial.color, -0.05, 0.08);
     // The empty slot stays readable through the flight and yields only as the
     // token actually reaches the recess.
-    const slotFade = clamp01((clamp01(state.numberReveal) - 0.7) / 0.2);
-    plaqueSlotMaterial.opacity = 1 - slotFade * slotFade * (3 - 2 * slotFade);
+    if (plaqueSlotMaterial) {
+      const slotFade = clamp01((clamp01(state.numberReveal) - 0.7) / 0.2);
+      plaqueSlotMaterial.opacity = 1 - slotFade * slotFade * (3 - 2 * slotFade);
+    }
 
     // The plaque's interior warms as the number approaches, receives one
     // contained flare on arrival, and settles into the finished reading.
-    const arrivalFlare = Math.sin(
-      clamp01((clamp01(state.numberReveal) - 0.78) / 0.22) * Math.PI,
-    );
-    plaqueGlowMaterial.opacity =
-      (state.phase === 'idle' ? 0.08 : 0.22) +
-      clamp01(state.numberReveal) * 0.34 +
-      clamp01(choreo.plaque ?? 0) * 0.24 +
-      arrivalFlare * 0.16;
-    plaqueGlow.scale.setScalar(1 + arrivalFlare * 0.08);
-    plaqueFlareMaterial.opacity = arrivalFlare * 0.46;
-    plaqueFlare.visible = plaqueFlareMaterial.opacity > 0.004;
+    if (
+      plaqueGlowMaterial &&
+      plaqueGlow &&
+      plaqueFlareMaterial &&
+      plaqueFlare
+    ) {
+      const arrivalFlare = Math.sin(
+        clamp01((clamp01(state.numberReveal) - 0.78) / 0.22) * Math.PI,
+      );
+      plaqueGlowMaterial.opacity =
+        (state.phase === 'idle' ? 0.08 : 0.22) +
+        clamp01(state.numberReveal) * 0.34 +
+        clamp01(choreo.plaque ?? 0) * 0.24 +
+        arrivalFlare * 0.16;
+      plaqueGlow.scale.setScalar(1 + arrivalFlare * 0.08);
+      plaqueFlareMaterial.opacity = arrivalFlare * 0.46;
+      plaqueFlare.visible = plaqueFlareMaterial.opacity > 0.004;
+    }
 
     // Crystal glints ride the bowl continuously and quicken as it fills. The
     // glass itself is lit by the same choreography, so the highlights and the
@@ -4990,12 +5095,17 @@ export async function createLuckyMeterScene({
   }
 
   function clearReadyWatch() {
+    if (!hostWindow) {
+      readyFrame = 0;
+      readyHandoffFrame = 0;
+      return;
+    }
     if (readyFrame) {
-      window.cancelAnimationFrame(readyFrame);
+      hostWindow.cancelAnimationFrame?.(readyFrame);
       readyFrame = 0;
     }
     if (readyHandoffFrame) {
-      window.cancelAnimationFrame(readyHandoffFrame);
+      hostWindow.cancelAnimationFrame?.(readyHandoffFrame);
       readyHandoffFrame = 0;
     }
   }
@@ -5006,11 +5116,21 @@ export async function createLuckyMeterScene({
    * been presented; only then may the stage hand over.
    */
   function noteProducedFrame() {
-    if (announced || failed || readyFrame || readyHandoffFrame) return;
-    readyFrame = window.requestAnimationFrame(() => {
+    if (
+      stillMode ||
+      announced ||
+      failed ||
+      readyFrame ||
+      readyHandoffFrame ||
+      !hostWindow ||
+      typeof hostWindow.requestAnimationFrame !== 'function'
+    ) {
+      return;
+    }
+    readyFrame = hostWindow.requestAnimationFrame(() => {
       readyFrame = 0;
       if (announced || failed) return;
-      readyHandoffFrame = window.requestAnimationFrame(() => {
+      readyHandoffFrame = hostWindow.requestAnimationFrame(() => {
         readyHandoffFrame = 0;
         announceReady();
       });
@@ -5042,8 +5162,8 @@ export async function createLuckyMeterScene({
     plaqueGroup.visible = false;
     barGroup.visible = false;
     if (dust.points) dust.points.visible = false;
-  } else if (typeof window !== 'undefined') {
-    window.addEventListener('pointermove', wake, { passive: true });
+  } else if (hostWindow) {
+    hostWindow.addEventListener('pointermove', wake, { passive: true });
   }
 
   update(0);
@@ -5255,7 +5375,7 @@ export async function createLuckyMeterScene({
       clearReadyWatch();
       failed = true;
       announced = true;
-      window.removeEventListener('pointermove', wake);
+      hostWindow?.removeEventListener?.('pointermove', wake);
       resizeObserver?.disconnect();
       resizeObserver = null;
       numberTexture?.dispose();

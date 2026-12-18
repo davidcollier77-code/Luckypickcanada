@@ -90,6 +90,12 @@ function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function yieldToMain() {
+  // A macrotask yield lets input, Cancel/Close clicks and a paint run between
+  // bounded Canvas 2D sections; card rendering itself runs in the still worker.
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 function withTimeout(promise, ms, code, message) {
   let timer = null;
   const timeout = new Promise((_, reject) => {
@@ -1652,6 +1658,373 @@ function cardStillQuality(baseQuality) {
   };
 }
 
+function buildStillState(model) {
+  const choreography = getChoreography(REVEAL_COMPLETE_MS);
+  return {
+    phase: 'revealed',
+    wheelAngle: model.wheelAngleDeg,
+    palette: model.palette,
+    colour: model.colour.hex,
+    colourIndex: model.hasChamber ? model.colourIndex : -1,
+    chamberDrain: model.hasChamber ? 1 : 0,
+    vesselFill: 1,
+    pour: 0,
+    beam: 0,
+    leafExit: 1,
+    numberReveal: 1,
+    numberSettled: true,
+    choreography: { ...choreography, bowl: 0.25 },
+    instant: true,
+    reducedMotion: false,
+  };
+}
+
+/**
+ * Creates one off-main-thread image source as an ImageBitmap. The card still
+ * worker needs flipped, unpremultiplied bitmaps because it receives no DOM
+ * images; aborting rejects with the existing abort/timeout reason and closes
+ * a bitmap that arrives late.
+ */
+function createCardBitmap(source, options, signal) {
+  return new Promise((resolve, reject) => {
+    if (typeof createImageBitmap !== 'function' || !source) {
+      resolve(null);
+      return;
+    }
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      reject(abortReason(signal));
+    };
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
+    let pending;
+    try {
+      pending = createImageBitmap(source, options);
+    } catch {
+      signal?.removeEventListener('abort', onAbort);
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+      return;
+    }
+    Promise.resolve(pending).then(
+      (bitmap) => {
+        signal?.removeEventListener('abort', onAbort);
+        if (settled || signal?.aborted) {
+          bitmap?.close?.();
+          if (!settled) {
+            settled = true;
+            reject(abortReason(signal));
+          }
+          return;
+        }
+        settled = true;
+        resolve(bitmap || null);
+      },
+      () => {
+        signal?.removeEventListener('abort', onAbort);
+        if (settled) return;
+        settled = true;
+        resolve(null);
+      },
+    );
+  });
+}
+
+const CARD_WORKER_ERROR_CODES = new Set([
+  'webgl-unavailable',
+  'scene-create-failed',
+  'context-lost',
+  'render-failed',
+  'compose-failed',
+]);
+
+function workerCardError(data) {
+  const code = CARD_WORKER_ERROR_CODES.has(data?.code)
+    ? data.code
+    : 'render-failed';
+  const message =
+    typeof data?.message === 'string' && data.message
+      ? data.message
+      : 'The production Lucky Meter scene could not render the card still.';
+  const detail = typeof data?.detail === 'string' ? data.detail : '';
+  return new ResonanceCardError(
+    code,
+    message,
+    detail ? { cause: new Error(detail) } : undefined,
+  );
+}
+
+/**
+ * Renders the production still in the dedicated OffscreenCanvas worker. Returns
+ * null when the browser lacks the required worker/bitmap capability so the
+ * caller keeps the existing main-thread still path; every worker failure is a
+ * typed ResonanceCardError. The worker is terminated on success, failure or
+ * abort and any late bitmap is closed by the message handler.
+ */
+async function renderStillWithWorker({
+  ctx,
+  model,
+  quality,
+  artwork,
+  signal,
+  checkCancelled,
+  createBannerEngravingCanvas,
+}) {
+  if (
+    typeof Worker !== 'function' ||
+    typeof OffscreenCanvas !== 'function' ||
+    typeof createImageBitmap !== 'function' ||
+    typeof createBannerEngravingCanvas !== 'function'
+  ) {
+    return null;
+  }
+  checkCancelled();
+  const bannerCanvas = createBannerEngravingCanvas();
+  if (!bannerCanvas) return null;
+
+  const bitmapOptions = {
+    imageOrientation: 'flipY',
+    premultiplyAlpha: 'none',
+  };
+  let bannerBitmap = null;
+  let artworkBitmap = null;
+  let worker = null;
+  let transferred = false;
+  try {
+    bannerBitmap = await createCardBitmap(bannerCanvas, bitmapOptions, signal);
+    if (!bannerBitmap) return null;
+    checkCancelled();
+
+    // Reuse the reflection artwork the live stage already fetched and decoded;
+    // if it cannot be transferred, the worker still renders with the procedural
+    // room exactly like a missing reflection source on the main-thread path.
+    try {
+      const prepared = await raceAbort(
+        Promise.race([
+          Promise.resolve(artwork).catch(() => null),
+          wait(ARTWORK_TIMEOUT_MS),
+        ]),
+        signal,
+      );
+      if (prepared?.image) {
+        artworkBitmap = await createCardBitmap(
+          prepared.image,
+          bitmapOptions,
+          signal,
+        );
+      }
+    } catch (error) {
+      if (error instanceof ResonanceCardError || error?.name === 'AbortError') {
+        throw error;
+      }
+      artworkBitmap = null;
+    }
+    checkCancelled();
+
+    try {
+      worker = new Worker(
+        new URL('./resonance-still-worker.js', import.meta.url),
+      );
+    } catch {
+      return null;
+    }
+
+    let lastStage = 'scene';
+    let sawMessage = false;
+    const outcomePromise = new Promise((resolve, reject) => {
+      let settled = false;
+      const discardLateMessage = (event) => {
+        const data = event?.data;
+        if (data?.type !== 'done') return;
+        try {
+          data.bitmap?.close?.();
+        } catch {
+          // A discarded late bitmap needs no further release.
+        }
+      };
+      const cleanup = () => {
+        signal?.removeEventListener('abort', onAbort);
+        if (worker) {
+          // Keep discarding any message already queued behind the abort/result
+          // so a late transferred bitmap is closed instead of left dangling.
+          worker.onmessage = discardLateMessage;
+          worker.onerror = null;
+          worker.onmessageerror = null;
+        }
+      };
+      const terminate = () => {
+        try {
+          worker?.terminate();
+        } catch {
+          // A worker that already stopped needs no further teardown.
+        }
+      };
+      const resolveOnce = (value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        terminate();
+        resolve(value);
+      };
+      const rejectOnce = (error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        terminate();
+        reject(error);
+      };
+      const onAbort = () => rejectOnce(abortReason(signal));
+      if (signal?.aborted) {
+        onAbort();
+        return;
+      }
+      signal?.addEventListener('abort', onAbort, { once: true });
+      worker.onmessage = (event) => {
+        sawMessage = true;
+        const data = event?.data;
+        if (!data || typeof data !== 'object') return;
+        if (data.type === 'stage') {
+          if (typeof data.stage === 'string') lastStage = data.stage;
+          return;
+        }
+        if (data.type === 'error') {
+          rejectOnce(workerCardError(data));
+          return;
+        }
+        if (data.type !== 'done') return;
+        if (settled) {
+          data.bitmap?.close?.();
+          return;
+        }
+        if (
+          !data.bitmap ||
+          typeof data.bitmap.width !== 'number' ||
+          typeof data.bitmap.height !== 'number'
+        ) {
+          rejectOnce(
+            new ResonanceCardError(
+              'render-failed',
+              'The production Lucky Meter scene could not render the card still.',
+            ),
+          );
+          return;
+        }
+        resolveOnce({ bitmap: data.bitmap, timings: data.timings || null });
+      };
+      worker.onerror = (event) => {
+        if (settled) return;
+        // A worker whose script never starts has not attempted a render. Let
+        // the caller keep the compatibility main-thread still path instead of
+        // turning a load failure into a render error.
+        if (!sawMessage) {
+          resolveOnce({ fallback: true });
+          return;
+        }
+        const detail = event?.message || 'The card render worker failed.';
+        const code =
+          lastStage === 'readback'
+            ? 'compose-failed'
+            : lastStage === 'render'
+              ? 'render-failed'
+              : 'scene-create-failed';
+        const message =
+          code === 'compose-failed'
+            ? 'The rendered Lucky Meter still could not be added to the card.'
+            : code === 'render-failed'
+              ? 'The production Lucky Meter scene could not render the card still.'
+              : 'The production Lucky Meter scene could not be created.';
+        rejectOnce(
+          new ResonanceCardError(code, message, {
+            cause: new Error(detail),
+          }),
+        );
+      };
+      worker.onmessageerror = () => {
+        rejectOnce(
+          new ResonanceCardError(
+            'render-failed',
+            'The production Lucky Meter scene could not render the card still.',
+          ),
+        );
+      };
+      const transfer = [bannerBitmap];
+      if (artworkBitmap) transfer.push(artworkBitmap);
+      try {
+        worker.postMessage(
+          {
+            type: 'render',
+            width: SHARE_CARD_WIDTH,
+            height: SHARE_CARD_HEIGHT,
+            quality,
+            still: {
+              framing: getShareCardFraming(),
+              hideResultPanels: true,
+              bannerText: bannerBitmap,
+            },
+            artwork: artworkBitmap
+              ? { bitmap: artworkBitmap, orientation: 'flip-y' }
+              : null,
+            state: buildStillState(model),
+          },
+          transfer,
+        );
+        transferred = true;
+      } catch (error) {
+        rejectOnce(
+          new ResonanceCardError(
+            'scene-create-failed',
+            'The production Lucky Meter scene could not be created.',
+            { cause: error },
+          ),
+        );
+      }
+    });
+
+    const outcome = await outcomePromise;
+    if (!outcome || outcome.fallback) return null;
+    const bitmap = outcome.bitmap;
+    try {
+      checkCancelled();
+      try {
+        ctx.drawImage(bitmap, 0, 0, SHARE_CARD_WIDTH, SHARE_CARD_HEIGHT);
+      } catch (error) {
+        throw new ResonanceCardError(
+          'compose-failed',
+          'The rendered Lucky Meter still could not be added to the card.',
+          { cause: error },
+        );
+      }
+    } finally {
+      try {
+        bitmap.close?.();
+      } catch {
+        // A bitmap already closed by the browser needs no release.
+      }
+    }
+    return { mode: 'worker', timings: outcome.timings || null };
+  } finally {
+    if (!transferred) {
+      try {
+        bannerBitmap?.close?.();
+      } catch {
+        // No bitmap to release.
+      }
+      try {
+        artworkBitmap?.close?.();
+      } catch {
+        // No bitmap to release.
+      }
+    }
+  }
+}
+
 async function drawProductionStill(ctx, model, signal, isTimedOut) {
   const checkCancelled = () =>
     throwIfCancelled(signal, Boolean(isTimedOut?.()));
@@ -1662,20 +2035,7 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
     );
   }
 
-  const host = document.createElement('div');
-  host.dataset.resonanceCardHost = 'true';
-  host.setAttribute('aria-hidden', 'true');
-  host.style.cssText =
-    'position:fixed;left:-20000px;top:0;width:1200px;height:1500px;pointer-events:none;';
-  const canvas = document.createElement('canvas');
-  canvas.width = SHARE_CARD_WIDTH;
-  canvas.height = SHARE_CARD_HEIGHT;
-  canvas.style.width = `${SHARE_CARD_WIDTH}px`;
-  canvas.style.height = `${SHARE_CARD_HEIGHT}px`;
-  canvas.setAttribute('aria-hidden', 'true');
-  host.appendChild(canvas);
-  document.body.appendChild(host);
-
+  let host = null;
   let scene = null;
   let scenePromise = null;
   let releaseArtworkLease = () => {};
@@ -1699,7 +2059,9 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
     );
   try {
     let getRenderQuality;
+    let supportsOffscreenWebGL;
     let createLuckyMeterScene;
+    let createBannerEngravingCanvas;
     try {
       const graphics = await raceAbort(
         Promise.all([
@@ -1708,7 +2070,10 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
         ]),
         signal,
       );
-      [{ getRenderQuality }, { createLuckyMeterScene }] = graphics;
+      [
+        { getRenderQuality, supportsOffscreenWebGL },
+        { createLuckyMeterScene, createBannerEngravingCanvas },
+      ] = graphics;
     } catch (error) {
       if (error instanceof ResonanceCardError || error?.name === 'AbortError') {
         throw error;
@@ -1754,6 +2119,54 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
         { cause: error },
       );
     }
+
+    // Prefer the dedicated worker so the expensive WebGL render/readback never
+    // blocks the main thread. Unsupported browsers keep the main-thread still.
+    if (
+      typeof WebGLRenderingContext !== 'undefined' &&
+      typeof supportsOffscreenWebGL === 'function' &&
+      supportsOffscreenWebGL()
+    ) {
+      try {
+        const workerOutcome = await renderStillWithWorker({
+          ctx,
+          model,
+          quality,
+          artwork,
+          signal,
+          checkCancelled,
+          createBannerEngravingCanvas,
+        });
+        if (workerOutcome) return workerOutcome;
+      } catch (error) {
+        if (
+          error instanceof ResonanceCardError ||
+          error?.name === 'AbortError'
+        ) {
+          throw error;
+        }
+        throw new ResonanceCardError(
+          'scene-create-failed',
+          'The production Lucky Meter scene could not be created.',
+          { cause: error },
+        );
+      }
+      checkCancelled();
+    }
+
+    host = document.createElement('div');
+    host.dataset.resonanceCardHost = 'true';
+    host.setAttribute('aria-hidden', 'true');
+    host.style.cssText =
+      'position:fixed;left:-20000px;top:0;width:1200px;height:1500px;pointer-events:none;';
+    const canvas = document.createElement('canvas');
+    canvas.width = SHARE_CARD_WIDTH;
+    canvas.height = SHARE_CARD_HEIGHT;
+    canvas.style.width = `${SHARE_CARD_WIDTH}px`;
+    canvas.style.height = `${SHARE_CARD_HEIGHT}px`;
+    canvas.setAttribute('aria-hidden', 'true');
+    host.appendChild(canvas);
+    document.body.appendChild(host);
 
     scenePromise = Promise.resolve().then(() =>
       createLuckyMeterScene({
@@ -1817,25 +2230,8 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
     checkCancelled();
     if (contextLost) throw contextLostError();
 
-    const choreography = getChoreography(REVEAL_COMPLETE_MS);
     try {
-      scene.setState({
-        phase: 'revealed',
-        wheelAngle: model.wheelAngleDeg,
-        palette: model.palette,
-        colour: model.colour.hex,
-        colourIndex: model.hasChamber ? model.colourIndex : -1,
-        chamberDrain: model.hasChamber ? 1 : 0,
-        vesselFill: 1,
-        pour: 0,
-        beam: 0,
-        leafExit: 1,
-        numberReveal: 1,
-        numberSettled: true,
-        choreography: { ...choreography, bowl: 0.25 },
-        instant: true,
-        reducedMotion: false,
-      });
+      scene.setState(buildStillState(model));
     } catch (error) {
       if (contextLost) throw contextLostError();
       throw new ResonanceCardError(
@@ -1879,6 +2275,7 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
         { cause: error },
       );
     }
+    return { mode: 'main-thread', timings: null };
   } finally {
     try {
       scene?.dispose?.();
@@ -1894,7 +2291,7 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
       // Releasing the shared artwork lease is best effort.
     }
     try {
-      host.remove();
+      host?.remove?.();
     } catch {
       // The host may already be detached.
     }
@@ -1957,6 +2354,12 @@ export async function createResonanceCard(result, options = {}) {
     );
   }
   const model = buildResonanceCardModel(result);
+  const clock = () =>
+    typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : Date.now();
+  const timings = {};
+  let stageStartedAt = clock();
   const timeoutMs = Number.isFinite(options.timeoutMs)
     ? Math.max(1, options.timeoutMs)
     : RESONANCE_CARD_TIMEOUT_MS;
@@ -2001,6 +2404,8 @@ export async function createResonanceCard(result, options = {}) {
     );
     throwIfCancelled(controller.signal, timedOut);
     const assets = { sky, seal, leaf };
+    timings.setupMs = Math.round(clock() - stageStartedAt);
+    stageStartedAt = clock();
 
     let canvas;
     let ctx;
@@ -2036,6 +2441,8 @@ export async function createResonanceCard(result, options = {}) {
         { cause: error },
       );
     }
+    timings.layoutMs = Math.round(clock() - stageStartedAt);
+    stageStartedAt = clock();
 
     try {
       drawBackdrop(ctx, model, assets);
@@ -2049,24 +2456,50 @@ export async function createResonanceCard(result, options = {}) {
         { cause: error },
       );
     }
+    timings.chromeMs = Math.round(clock() - stageStartedAt);
+    stageStartedAt = clock();
 
-    await drawProductionStill(ctx, model, controller.signal, () => timedOut);
+    await yieldToMain();
     throwIfCancelled(controller.signal, timedOut);
+    const stillOutcome = await drawProductionStill(
+      ctx,
+      model,
+      controller.signal,
+      () => timedOut,
+    );
+    throwIfCancelled(controller.signal, timedOut);
+    timings.stillMs = Math.round(clock() - stageStartedAt);
+    timings.stillMode = stillOutcome?.mode || 'main-thread';
+    timings.worker = stillOutcome?.timings || null;
+    stageStartedAt = clock();
 
     try {
+      await yieldToMain();
+      throwIfCancelled(controller.signal, timedOut);
       drawMedallion(ctx, model, layout, families);
+      await yieldToMain();
+      throwIfCancelled(controller.signal, timedOut);
       drawSpark(ctx, model, layout, families);
+      await yieldToMain();
+      throwIfCancelled(controller.signal, timedOut);
       drawPlaques(ctx, model, layout, families);
+      await yieldToMain();
+      throwIfCancelled(controller.signal, timedOut);
       drawFooter(ctx, model, layout, assets, families);
     } catch (error) {
-      if (error instanceof ResonanceCardError) throw error;
+      if (error instanceof ResonanceCardError || error?.name === 'AbortError') {
+        throw error;
+      }
       throw new ResonanceCardError(
         'compose-failed',
         'The card artwork could not be composed.',
         { cause: error },
       );
     }
+    timings.overlayMs = Math.round(clock() - stageStartedAt);
+    stageStartedAt = clock();
 
+    await yieldToMain();
     throwIfCancelled(controller.signal, timedOut);
     let blob;
     try {
@@ -2081,6 +2514,8 @@ export async function createResonanceCard(result, options = {}) {
         { cause: error },
       );
     }
+    timings.encodeMs = Math.round(clock() - stageStartedAt);
+    stageStartedAt = clock();
     throwIfCancelled(controller.signal, timedOut);
     if (!blob || !blob.size) {
       throw new ResonanceCardError(
@@ -2106,6 +2541,8 @@ export async function createResonanceCard(result, options = {}) {
       );
     }
 
+    timings.fileMs = Math.round(clock() - stageStartedAt);
+
     return {
       file,
       blob,
@@ -2113,6 +2550,7 @@ export async function createResonanceCard(result, options = {}) {
       width: SHARE_CARD_WIDTH,
       height: SHARE_CARD_HEIGHT,
       filename,
+      timings,
     };
   } finally {
     clearTimeout(timer);
