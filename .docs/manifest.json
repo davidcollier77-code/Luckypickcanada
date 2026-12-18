@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-18T06:22:20-04:00",
+  "lastUpdated": "2026-12-18T15:25:05-04:00",
   "groups": {
     "creation": [
       "/github/docs",
@@ -497,7 +497,7 @@
     "/numpy/numpy"
   ],
   "githubShas": {
-    "/github/docs": "39be701b04a1ad5054fcecf0a2e81b229f135997",
+    "/github/docs": "8d1beed62fa6821b8013fce4db540a0ca673f152",
     "/vercel/next.js": "0755a3810e1bc63a5632f2b236e1b936d8d40477",
     "/reactjs/react.dev": "2e6dca162985d438d7a834b339d89177cf0a92b9",
     "/microsoft/typescript": "6aa91ad4015c3e6d0a8dc00ada77bbe842c1dc18",
@@ -506,17 +506,17 @@
     "/react-hook-form/resolvers": "a9f7f91dc7e6961bf01e7a271832ba261a9a7095",
     "/emilkowalski/sonner": "54696217303eb4ba3b14ff6abd9aa7d69e3a38ec",
     "/bvaughn/react-error-boundary": "175249cc5beaa66ae7febef803f883876b05cffd",
-    "/cloudflare/cloudflare-docs/turnstile": "3dbe36395799300f986a3b1228290bc6d6239786",
-    "/cloudflare/cloudflare-docs/pages": "3dbe36395799300f986a3b1228290bc6d6239786",
+    "/cloudflare/cloudflare-docs/turnstile": "aae5b8e77a46e1c1d27ef56a94bec2495a02ecbb",
+    "/cloudflare/cloudflare-docs/pages": "aae5b8e77a46e1c1d27ef56a94bec2495a02ecbb",
     "/dequelabs/axe-core": "a2d21d2becd4d3c6fe391b5b54f48b71119e744d",
     "/testing-library/react-testing-library": "20ce75f2907ca0e5c5a8ae595c0e9a4e368c7800",
-    "/microsoft/playwright": "41a99d723a042d28b14f413bf5c13fea2d487f71",
+    "/microsoft/playwright": "cf55fb55de0fd7bfab5d663892a4676229857f9e",
     "/vitest-dev/vitest": "f21f224bad11e738840bda1f4b6d64dd7de4a425",
     "/colinhacks/zod": "19c40d2072288b4cafec851e9d056a72a88e5973",
     "/cure53/dompurify": "c94ccaa959f7bf37c56b54b7694ad86108234357",
     "/stripe/stripe-js": "e03ec565455178cd2b236f6b495ddc952397c3f0",
     "/coreyhaines31/marketingskills": "90606af73c0848bc7d86e011a2e305c83961e0b3",
-    "/opennextjs/opennextjs-cloudflare": "42781ffa43345cac0d0f78e470e47e030f9b3685",
+    "/opennextjs/opennextjs-cloudflare": "9b00e2ce96c1d02fa52b6ed7346995bd48a8f71f",
     "/opennextjs/docs": "c50ac62fcb2aec0904d6b58cdd523e2050c8de69",
     "/cloudflare/workers-sdk": "56459a561b7b133a9152b993336e1e5470b1d290",
     "/neondatabase/neon": "fa504217c61bbcaf5c512d75830564541f917f8f",
@@ -524,7 +524,7 @@
     "/getsentry/sentry-docs": "c363ae896db4672454ba646266e7611458385d21",
     "/marsidev/react-turnstile": "559e7f871b3c4be3ee7291173cd993dbfd6806d0",
     "/dropbox/zxcvbn": "67c4ece9efc40c9d0a1d7d995b2b22a91be500c2",
-    "/resend/resend-node": "2676499cb130894d58bca64f407af4a3b9a1dbfa",
+    "/resend/resend-node": "b82748b19f8a31d0886e1576c3bbffc0a4110f5c",
     "/numpy/numpy": "c60f172b3330f76d6592362137f34c4a3030a001",
     "/lovell/sharp": "249971a743ebf1044a1a7b0d709e610e8b74fa02",
     "/google/eng-practices": "3bb3ec25b3b0199f4940b1aa75f0ac5c5753301c",
