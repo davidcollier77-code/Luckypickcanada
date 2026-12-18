@@ -284,6 +284,16 @@ describe('Lucky Meter still mode', () => {
     expect(onUnavailable).toHaveBeenCalledTimes(2);
   });
 
+  it('forwards still-mode context loss through the shared surface', async () => {
+    const onContextLost = vi.fn();
+    await buildStill({ onContextLost });
+    expect(surfaceFactory.create.mock.calls[0][0].onContextLost).toEqual(
+      expect.any(Function),
+    );
+    surfaceFactory.create.mock.calls[0][0].onContextLost();
+    expect(onContextLost).toHaveBeenCalledTimes(1);
+  });
+
   it('returns null and reports unavailable when WebGL is missing', async () => {
     vi.stubGlobal('WebGLRenderingContext', undefined);
     const onUnavailable = vi.fn();

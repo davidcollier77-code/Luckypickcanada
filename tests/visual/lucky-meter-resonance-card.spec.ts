@@ -14,7 +14,7 @@ import {
 import { buildShareText } from '../../app/lib/lucky-meter/share';
 import { STORAGE_KEY, buildState, seed } from './helpers/lucky-meter-state';
 
-const EVIDENCE = 'specs/314-resonance-card-sharing/evidence';
+const EVIDENCE = 'specs/316-resonance-card-reliability/evidence';
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 type CardSeed = {
@@ -55,7 +55,7 @@ type RealVisitor = {
     sparkId: string;
     sparkMessage: string;
   };
-  evidenceFile: string;
+  evidenceFile?: string;
 };
 
 const SUMMER_PALETTE = getPaletteForSeasonKey('summer');
@@ -112,7 +112,6 @@ const SEASONAL_SEEDS: CardSeed[] = [
     colour: RETIRED_EVERGREEN,
     spark: LITTLE_SPARKS[4],
     palette: RETIRED_WINTER_COLOURS,
-    evidenceFile: 'card-winter.png',
   },
   {
     name: 'high-100',
@@ -124,7 +123,6 @@ const SEASONAL_SEEDS: CardSeed[] = [
     colour: SUMMER_PALETTE[11],
     spark: LITTLE_SPARKS[0],
     palette: SUMMER_PALETTE,
-    evidenceFile: 'card-high-100.png',
   },
   {
     name: 'medium-31',
@@ -159,7 +157,6 @@ const REAL_VISITORS: RealVisitor[] = [
       sparkMessage:
         'You can be proud of a quiet, unglamorous kind of progress.',
     },
-    evidenceFile: 'card-real-winter.png',
   },
   {
     name: 'spring',
@@ -193,7 +190,6 @@ const REAL_VISITORS: RealVisitor[] = [
       sparkMessage:
         'One honest conversation can clear more space than a week of worrying.',
     },
-    evidenceFile: 'card-real-summer.png',
   },
   {
     name: 'autumn',
@@ -346,7 +342,8 @@ function expectPreviewAlt(alt: string | null, seedSpec: CardSeed) {
   );
   expect(alt).toContain(`${seedSpec.percentage}%`);
   expect(alt).toContain(seedSpec.colour.name);
-  expect(alt).toContain(`#${seedSpec.colour.hex.replace('#', '')}`);
+  expect(alt).not.toMatch(/#[0-9a-f]{6}/i);
+  expect(alt).not.toContain(seedSpec.colour.hex);
   expect(alt).toContain(`Lucky Number ${seedSpec.luckyNumber}`);
   expect(alt).toContain(seedSpec.spark.message);
 }
@@ -396,11 +393,57 @@ type CardMeasurements = {
   footerBrightPixels: number;
   pointerWarmPixels: number;
   stripDistances: number[];
+  swatchDistance: number;
 };
+
+async function readPreviewDigest(image: import('@playwright/test').Locator) {
+  return image.evaluate(async (node: HTMLImageElement) => {
+    await node.decode();
+    const src = node.getAttribute('src') || '';
+    // The page CSP excludes blob: from connect-src, so fetch() cannot read the
+    // preview object URL. Read the exact Blob handed to URL.createObjectURL.
+    const blob = (window as any).__cardPreviewBlobs?.get(src) as
+      Blob | undefined;
+    if (!blob) throw new Error(`No captured preview Blob for ${src}`);
+    const buffer = await blob.arrayBuffer();
+    const digest = await crypto.subtle.digest('SHA-256', buffer);
+    const hash = Array.from(new Uint8Array(digest))
+      .map((byte) => byte.toString(16).padStart(2, '0'))
+      .join('');
+    return {
+      src,
+      complete: node.complete,
+      width: node.naturalWidth,
+      height: node.naturalHeight,
+      type: blob.type,
+      size: buffer.byteLength,
+      hash,
+    };
+  });
+}
+
+async function startCardTextCapture(page: import('@playwright/test').Page) {
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__cardTexts = [];
+    const proto = CanvasRenderingContext2D.prototype as any;
+    if (proto.__lpcCardTextPatched) return;
+    const original = proto.fillText;
+    proto.fillText = function patchedFillText(text: any, ...args: any[]) {
+      const store = (window as any).__cardTexts;
+      if (Array.isArray(store)) {
+        store.push({ text: String(text), y: Number(args[1]) });
+      }
+      return original.call(this, text, ...args);
+    };
+    proto.__lpcCardTextPatched = true;
+  });
+}
 
 async function measureCard(
   buffer: Buffer,
   palette: readonly { hex: string }[],
+  colourHex: string,
 ): Promise<CardMeasurements> {
   const { data, info } = await sharp(buffer)
     .raw()
@@ -485,6 +528,17 @@ async function measureCard(
     ];
     return Math.hypot(r - expected[0], g - expected[1], b - expected[2]);
   });
+  const swatch = px(184, 1082);
+  const swatchExpected = [
+    parseInt(colourHex.slice(1, 3), 16),
+    parseInt(colourHex.slice(3, 5), 16),
+    parseInt(colourHex.slice(5, 7), 16),
+  ];
+  const swatchDistance = Math.hypot(
+    swatch[0] - swatchExpected[0],
+    swatch[1] - swatchExpected[1],
+    swatch[2] - swatchExpected[2],
+  );
 
   return {
     width,
@@ -529,6 +583,7 @@ async function measureCard(
       (r, g, b) => r > 110 && g > 80 && r > b * 1.15,
     ),
     stripDistances,
+    swatchDistance,
   };
 }
 
@@ -554,6 +609,16 @@ async function expectRealVisitorCard(
     reducedMotion: 'reduce',
     isMobile: isPhone,
     hasTouch: isPhone,
+  });
+  await context.addInitScript(() => {
+    const w = window as any;
+    w.__cardPreviewBlobs = new Map<string, Blob>();
+    const originalCreate = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = ((value: any) => {
+      const url = originalCreate(value);
+      if (value instanceof Blob) w.__cardPreviewBlobs.set(url, value);
+      return url;
+    }) as any;
   });
   const page = await context.newPage();
   try {
@@ -622,6 +687,7 @@ async function expectRealVisitorCard(
       result.tier.label,
     );
 
+    await startCardTextCapture(page);
     await share.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 10_000 });
@@ -637,31 +703,66 @@ async function expectRealVisitorCard(
         image.evaluate((node: HTMLImageElement) => node.naturalHeight),
       )
       .toBe(1500);
-    const expectedAlt = `${visitor.season[0].toUpperCase()}${visitor.season.slice(1)} Resonance Card: ${result.percentage}% ${result.tier.label}, ${result.colour.name} (${result.colour.hex}), Lucky Number ${result.luckyNumber}. ${result.spark.message}`;
+    const preview = await readPreviewDigest(image);
+    expect(preview.complete).toBe(true);
+    expect(preview.width).toBe(1200);
+    expect(preview.height).toBe(1500);
+    expect(preview.src.startsWith('blob:')).toBe(true);
+    expect(preview.type).toContain('image/png');
+    const expectedAlt = `${visitor.season[0].toUpperCase()}${visitor.season.slice(1)} Resonance Card: ${result.percentage}% ${result.tier.label}, ${result.colour.name}, Lucky Number ${result.luckyNumber}. ${result.spark.message}`;
     expect(await image.getAttribute('alt')).toBe(expectedAlt);
-    expect(
-      await image.evaluate((node: HTMLImageElement) =>
-        String(node.getAttribute('src') || '').slice(0, 5),
-      ),
-    ).toBe('blob:');
+    expect(expectedAlt).not.toMatch(/#[0-9a-f]{6}/i);
+    expect(expectedAlt).not.toContain(result.colour.hex);
+    const cardText = await page.evaluate(() => {
+      const calls =
+        (
+          window as unknown as {
+            __cardTexts?: { text: string; y: number }[];
+          }
+        ).__cardTexts || [];
+      const lines: string[] = [];
+      let current = '';
+      let currentY: number | null = null;
+      for (const call of calls) {
+        const y = Math.round(call.y * 2) / 2;
+        if (currentY === null || Math.abs(y - currentY) <= 1) {
+          current += call.text;
+          currentY = y;
+        } else {
+          lines.push(current);
+          current = call.text;
+          currentY = y;
+        }
+      }
+      if (current) lines.push(current);
+      return lines.join(' ').replace(/\s+/g, ' ');
+    });
+    expect(cardText).toContain(result.colour.name);
+    expect(cardText).toContain(`${result.season.toUpperCase()} PALETTE`);
+    expect(cardText).toContain(result.tier.label.toUpperCase());
+    expect(cardText).toContain(String(result.luckyNumber));
+    expect(cardText).toContain(result.spark.message);
+    expect(cardText).not.toMatch(/#[0-9a-f]{6}/i);
+    expect(cardText).not.toContain(result.colour.hex);
 
     if (projectName === 'mobile-390') {
       await page.screenshot({ path: `${EVIDENCE}/preview-phone-390.png` });
     }
 
-    const buffer = await savePng(
-      page,
-      visitor.dateKey,
-      projectName === 'desktop'
+    const evidencePath =
+      projectName === 'desktop' && visitor.evidenceFile
         ? `${EVIDENCE}/${visitor.evidenceFile}`
-        : undefined,
-    );
+        : undefined;
+    const buffer = await savePng(page, visitor.dateKey, evidencePath);
     const measurements = await measureCard(
       buffer,
       getPaletteForSeasonKey(visitor.season),
+      result.colour.hex,
     );
     expectCompleteInstrument(measurements);
     const hash = createHash('sha256').update(buffer).digest('hex');
+    expect(preview.hash).toBe(hash);
+    expect(preview.size).toBe(buffer.length);
 
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
@@ -674,6 +775,7 @@ async function expectRealVisitorCard(
       sparkId: result.spark.id,
       alt: expectedAlt,
       hash,
+      previewHash: preview.hash,
     };
   } finally {
     await context.close();
@@ -698,6 +800,7 @@ function expectCompleteInstrument(measurements: CardMeasurements) {
   for (const distance of measurements.stripDistances) {
     expect(distance).toBeLessThan(40);
   }
+  expect(measurements.swatchDistance).toBeLessThan(60);
 }
 
 test.describe('Resonance Card', () => {
@@ -733,6 +836,8 @@ test.describe('Resonance Card', () => {
         expect(entry.alt).toContain(`${entry.percentage}%`);
         expect(entry.alt).toContain(`Lucky Number ${entry.luckyNumber}`);
         expect(entry.alt).toContain(entry.colourName);
+        expect(entry.alt).not.toMatch(/#[0-9a-f]{6}/i);
+        expect(entry.previewHash).toBe(entry.hash);
       }
     }
   });
@@ -764,11 +869,11 @@ test.describe('Resonance Card', () => {
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
       expect(overflow).toBeLessThanOrEqual(1);
-      for (const testId of [
-        'resonance-share-primary',
-        'resonance-share-save',
-        'resonance-share-copy',
-      ]) {
+      const actionTestIds = ['resonance-share-save', 'resonance-share-text'];
+      if ((await page.getByTestId('resonance-share-primary').count()) > 0) {
+        actionTestIds.unshift('resonance-share-primary');
+      }
+      for (const testId of actionTestIds) {
         const box = await page.getByTestId(testId).boundingBox();
         expect(box).not.toBeNull();
         expect(box!.height).toBeGreaterThanOrEqual(44);
@@ -788,7 +893,11 @@ test.describe('Resonance Card', () => {
     }
 
     const buffer = await savePng(page, BOUNDARY_FIVE.dateKey);
-    const measurements = await measureCard(buffer, BOUNDARY_FIVE.palette);
+    const measurements = await measureCard(
+      buffer,
+      BOUNDARY_FIVE.palette,
+      BOUNDARY_FIVE.colour.hex,
+    );
     expectCompleteInstrument(measurements);
 
     await page.keyboard.press('Escape');
@@ -837,14 +946,12 @@ test.describe('Resonance Card', () => {
           )
           .toBe(1500);
         expectPreviewAlt(await image.getAttribute('alt'), seedSpec);
-        const buffer = await savePng(
-          page,
-          seedSpec.dateKey,
-          seedSpec.evidenceFile
-            ? `${EVIDENCE}/${seedSpec.evidenceFile}`
-            : undefined,
+        const buffer = await savePng(page, seedSpec.dateKey);
+        const measurements = await measureCard(
+          buffer,
+          seedSpec.palette,
+          seedSpec.colour.hex,
         );
-        const measurements = await measureCard(buffer, seedSpec.palette);
         expectCompleteInstrument(measurements);
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog')).toBeHidden();
@@ -875,6 +982,7 @@ test.describe('Resonance Card', () => {
             hasFiles: Array.isArray(data?.files),
             count: data?.files?.length || 0,
           });
+          if (w.__canShare === 'throw') throw new Error('canShare failed');
           return w.__canShare === true;
         },
       });
@@ -914,16 +1022,42 @@ test.describe('Resonance Card', () => {
     await expect(page.getByTestId('resonance-share-primary')).toHaveText(
       /Share image/,
     );
+    await expect(page.getByTestId('resonance-share-save')).toBeEnabled();
+    await expect(page.getByTestId('resonance-share-text')).toHaveText(
+      'Share as text',
+    );
+    for (const testId of [
+      'resonance-share-primary',
+      'resonance-share-save',
+      'resonance-share-text',
+    ]) {
+      const box = await page.getByTestId(testId).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
 
     // Cancellation keeps the preview open, with no error and no clipboard write.
     await page.evaluate(() => {
       (window as any).__shareMode = 'cancel';
     });
+    const callsBeforeCancel = (await page.evaluate(
+      () => (window as any).__shareCalls.length,
+    )) as number;
     await page.getByTestId('resonance-share-primary').click();
+    await expect
+      .poll(async () =>
+        page.evaluate(() => (window as any).__shareCalls.length),
+      )
+      .toBe(callsBeforeCancel + 1);
+    await expect(page.getByTestId('resonance-share-primary')).toBeEnabled();
     await expect(page.getByTestId('resonance-share-status')).toHaveText('');
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByTestId('resonance-share-image')).toBeVisible();
     expect(await page.evaluate(() => (window as any).__copied)).toBeNull();
+    const cancelledShare = await page.evaluate(() =>
+      (window as any).__shareCalls.at(-1),
+    );
+    expect(cancelledShare.files).toHaveLength(1);
 
     // A confirmed native image share receives the exact file and closes.
     await page.evaluate(() => {
@@ -949,17 +1083,31 @@ test.describe('Resonance Card', () => {
     );
     expect(canShareCalls.at(-1)).toEqual({ hasFiles: true, count: 1 });
 
-    // Unsupported file sharing offers Share as text and uses the text payload.
+    // Unsupported file sharing offers Save PNG and a separately labelled
+    // Share as text action without auto-switching or copying.
     await page.evaluate(() => {
       (window as any).__canShare = false;
       (window as any).__shareMode = 'resolve';
+      (window as any).__copied = null;
     });
     await openShareOnSeededPage(page);
-    await expect(page.getByTestId('resonance-share-primary')).toHaveText(
-      /Share as text/,
+    await expect(page.getByTestId('resonance-share-primary')).toHaveCount(0);
+    await expect(page.getByTestId('resonance-share-save')).toBeEnabled();
+    await expect(page.getByTestId('resonance-share-save')).toHaveClass(
+      /resonance-share-action--primary/,
     );
-    await page.getByTestId('resonance-share-primary').click();
+    const textAction = page.getByTestId('resonance-share-text');
+    await expect(textAction).toHaveText('Share as text');
+    await expect(page.getByTestId('resonance-share-status')).toHaveText('');
+    expect(await page.evaluate(() => (window as any).__copied)).toBeNull();
+    const callsBeforeText = (await page.evaluate(
+      () => (window as any).__shareCalls.length,
+    )) as number;
+    await textAction.click();
     await expect(page.getByRole('dialog')).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__shareCalls.length)).toBe(
+      callsBeforeText + 1,
+    );
     const textShare = await page.evaluate(() =>
       (window as any).__shareCalls.at(-1),
     );
@@ -968,30 +1116,61 @@ test.describe('Resonance Card', () => {
       buildShareText(seedState(BOUNDARY_FIVE).result),
     );
     expect(textShare.url).toBe(SHARE_URL);
+    expect(await page.evaluate(() => (window as any).__copied)).toBeNull();
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
 
-    // A non-Abort image-share failure copies the text and keeps the preview.
+    // A throwing capability check is treated as unsupported image sharing.
+    await page.evaluate(() => {
+      (window as any).__canShare = 'throw';
+    });
+    await openShareOnSeededPage(page);
+    await expect(page.getByTestId('resonance-share-primary')).toHaveCount(0);
+    await expect(page.getByTestId('resonance-share-save')).toBeEnabled();
+    await expect(page.getByTestId('resonance-share-text')).toHaveText(
+      'Share as text',
+    );
+    await expect(page.getByTestId('resonance-share-status')).toHaveText('');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+
+    // A non-Abort image-share failure reports the outcome, keeps the preview
+    // usable and never copies or switches to text sharing automatically.
     await page.evaluate(() => {
       (window as any).__canShare = true;
       (window as any).__shareMode = 'fail';
+      (window as any).__copied = null;
     });
     await openShareOnSeededPage(page);
+    const callsBeforeFailure = (await page.evaluate(
+      () => (window as any).__shareCalls.length,
+    )) as number;
     await page.getByTestId('resonance-share-primary').click();
     await expect(page.getByTestId('resonance-share-status')).toHaveText(
-      'Image sharing unavailable — text copied instead.',
+      "Couldn't share the image. Save the PNG or share the text instead.",
     );
-    expect(await page.evaluate(() => (window as any).__copied)).toBe(
-      buildShareText(seedState(BOUNDARY_FIVE).result),
+    expect(await page.evaluate(() => (window as any).__copied)).toBeNull();
+    expect(await page.evaluate(() => (window as any).__shareCalls.length)).toBe(
+      callsBeforeFailure + 1,
     );
+    const failedShare = await page.evaluate(() =>
+      (window as any).__shareCalls.at(-1),
+    );
+    expect(failedShare.files).toHaveLength(1);
+    expect(await page.evaluate(() => (window as any).__copied)).toBeNull();
     await expect(page.getByTestId('resonance-share-image')).toBeVisible();
+    await expect(page.getByTestId('resonance-share-save')).toBeEnabled();
+    await expect(page.getByTestId('resonance-share-text')).toBeEnabled();
+    await expect(page.getByTestId('resonance-share-primary')).toBeEnabled();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
   });
 
-  test('falls back to the existing text flow when card generation fails', async ({
+  test('shows an actionable stage-specific error with Retry and explicit Share as text when card generation fails', async ({
     page,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(150_000);
     await fixDate(page, BOUNDARY_FIVE.dateKey);
     await seed(page, seedState(BOUNDARY_FIVE));
     await page.evaluate(() => {
@@ -1029,19 +1208,45 @@ test.describe('Resonance Card', () => {
 
     const share = page.getByTestId('lucky-meter-share');
     await expect(share).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(3000);
     await share.click();
-    await expect(page.getByRole('dialog')).toBeHidden({ timeout: 30_000 });
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    const error = page.getByTestId('resonance-share-error');
+    await expect(error).toBeVisible({ timeout: 60_000 });
+    await expect(error).toHaveAttribute('data-error-code', 'encode-failed');
+    await expect(error).toHaveAttribute('data-error-stage', 'encode-failed');
+    await expect(error).toHaveAttribute(
+      'data-error-detail',
+      /PNG encoder returned no data/,
+    );
+    await expect(error).toContainText("We couldn't prepare the card preview.");
+    await expect(error).toContainText('The card PNG could not be encoded.');
+    await expect(page.getByTestId('resonance-share-retry')).toBeEnabled();
+    await expect(page.getByTestId('resonance-share-text')).toHaveText(
+      'Share as text',
+    );
+    await expect(page.getByTestId('resonance-share-image')).toHaveCount(0);
     await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
-    await expect(share).toContainText('Copied ✓');
+    expect(await page.evaluate(() => (window as any).__copied)).toBeNull();
+    await expect(dialog).toBeVisible();
+    await expect(page.getByTestId('resonance-share-status')).toHaveText('');
+
+    await page.getByTestId('resonance-share-text').click();
+    await expect(page.getByTestId('resonance-share-status')).toHaveText(
+      'Text copied.',
+    );
     const copied = await page.evaluate(() => (window as any).__copied);
     expect(copied).toContain('My Daily Resonance is 5%');
     expect(copied).toContain('Lucky Number: 5');
     expect(copied).toContain(SHARE_URL);
     expect(copied).toContain(ENTERTAINMENT_DISCLAIMER);
-    await expect(share).toContainText('Share', { timeout: 6_000 });
+    await expect(error).toBeVisible();
+    await expect(page.getByTestId('resonance-share-image')).toHaveCount(0);
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
   });
 
-  test('closes during preparation, aborts generation and leaves no offscreen host', async ({
+  test('cancels during preparation, aborts generation and leaves no offscreen host', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -1062,13 +1267,464 @@ test.describe('Resonance Card', () => {
     });
     const share = page.getByTestId('lucky-meter-share');
     await expect(share).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(3000);
     await share.click();
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
-    await page.getByRole('button', { name: 'Close Resonance Card' }).click();
+    await expect(page.getByTestId('resonance-share-cancel')).toBeEnabled();
+    await page.getByTestId('resonance-share-cancel').click();
     await expect(page.getByRole('dialog')).toBeHidden();
     await page.waitForTimeout(3300);
     await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
     await expect(page.getByTestId('resonance-share-image')).toHaveCount(0);
     await expect(share).toBeFocused();
+  });
+
+  test('keeps preparing past 15 seconds and succeeds within the 60 second window', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop',
+      'Slow-window timing runs once on desktop.',
+    );
+    test.setTimeout(150_000);
+    await fixDate(page, BOUNDARY_FIVE.dateKey);
+    await seed(page, seedState(BOUNDARY_FIVE));
+    await page.evaluate(() => {
+      const originalToBlob = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function delayedToBlob(
+        this: HTMLCanvasElement,
+        callback: BlobCallback,
+        type?: string,
+        quality?: any,
+      ) {
+        if (this.width === 1200 && this.height === 1500) {
+          window.setTimeout(
+            () => originalToBlob.call(this, callback, type, quality),
+            12000,
+          );
+          return;
+        }
+        return originalToBlob.call(this, callback, type, quality);
+      };
+    });
+    const share = page.getByTestId('lucky-meter-share');
+    await expect(share).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(3000);
+    const startedAt = Date.now();
+    await share.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    const loading = page.getByTestId('resonance-share-loading');
+    await expect(loading).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('resonance-share-cancel')).toBeEnabled();
+    await expect(loading).toContainText(
+      'Still preparing your Resonance Card…',
+      { timeout: 40_000 },
+    );
+    expect(await loading.innerText()).not.toMatch(/\d+\s*%/);
+    const image = page.getByTestId('resonance-share-image');
+    await expect(image).toBeVisible({ timeout: 60_000 });
+    const elapsedMs = Date.now() - startedAt;
+    expect(elapsedMs).toBeGreaterThanOrEqual(15_000);
+    expect(elapsedMs).toBeLessThan(60_000);
+    await expect
+      .poll(async () =>
+        image.evaluate((node: HTMLImageElement) => node.naturalWidth),
+      )
+      .toBe(1200);
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  test('reports fonts, WebGL, asset and context-loss failures and recovers with Retry', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop',
+      'Stage-failure matrix runs on desktop.',
+    );
+    test.setTimeout(240_000);
+    await fixDate(page, BOUNDARY_FIVE.dateKey);
+    await seed(page, seedState(BOUNDARY_FIVE));
+    const share = page.getByTestId('lucky-meter-share');
+    await expect(share).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(3000);
+    const dialog = page.getByRole('dialog');
+    const error = page.getByTestId('resonance-share-error');
+    const image = page.getByTestId('resonance-share-image');
+
+    await page.evaluate(() => {
+      const fonts = document.fonts as any;
+      const w = window as any;
+      w.__originalFontLoad = fonts.load.bind(fonts);
+      Object.defineProperty(fonts, 'load', {
+        configurable: true,
+        value: async () => {
+          throw new Error('font blocked');
+        },
+      });
+    });
+    await share.click();
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    await expect(error).toBeVisible({ timeout: 15_000 });
+    await expect(error).toHaveAttribute('data-error-code', 'fonts-unavailable');
+    await expect(error).toHaveAttribute('data-error-detail', /font blocked/);
+    await expect(error).toContainText('The card fonts could not be loaded.');
+    await expect(page.getByTestId('resonance-share-retry')).toBeEnabled();
+    await expect(page.getByTestId('resonance-share-text')).toHaveText(
+      'Share as text',
+    );
+    await expect(image).toHaveCount(0);
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await page.evaluate(() => {
+      const fonts = document.fonts as any;
+      Object.defineProperty(fonts, 'load', {
+        configurable: true,
+        value: (window as any).__originalFontLoad,
+      });
+    });
+    await page.getByTestId('resonance-share-retry').click();
+    await expect(image).toBeVisible({ timeout: 60_000 });
+    await expect
+      .poll(async () =>
+        image.evaluate((node: HTMLImageElement) => node.naturalWidth),
+      )
+      .toBe(1200);
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(share).toBeFocused();
+
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__NativeWebGLRenderingContext = window.WebGLRenderingContext;
+      Object.defineProperty(window, 'WebGLRenderingContext', {
+        configurable: true,
+        writable: true,
+        value: undefined,
+      });
+    });
+    await share.click();
+    await expect(error).toBeVisible({ timeout: 15_000 });
+    await expect(error).toHaveAttribute('data-error-code', 'webgl-unavailable');
+    await expect(error).toContainText(
+      'The 3D card renderer is not available on this device.',
+    );
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await page.evaluate(() => {
+      const w = window as any;
+      Object.defineProperty(window, 'WebGLRenderingContext', {
+        configurable: true,
+        writable: true,
+        value: w.__NativeWebGLRenderingContext,
+      });
+    });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    await page.evaluate(() => {
+      const w = window as any;
+      const proto = HTMLImageElement.prototype;
+      const original = Object.getOwnPropertyDescriptor(proto, 'src');
+      w.__originalImageSrc = original;
+      if (!original?.get || !original?.set) return;
+      Object.defineProperty(proto, 'src', {
+        configurable: true,
+        get() {
+          return original.get!.call(this);
+        },
+        set(value: string) {
+          const text = String(value);
+          if (
+            text.includes('/images/lucky-meter-night-sky.webp') ||
+            text.includes('/logo-official.svg') ||
+            text.includes('/assets/golden-maple-leaf.svg')
+          ) {
+            window.setTimeout(() => {
+              this.onerror?.(new Event('error'));
+            }, 0);
+            return;
+          }
+          original.set!.call(this, value);
+        },
+      });
+    });
+    await share.click();
+    await expect(error).toBeVisible({ timeout: 15_000 });
+    await expect(error).toHaveAttribute(
+      'data-error-code',
+      'assets-unavailable',
+    );
+    await expect(error).toHaveAttribute('data-error-detail', /Image failed/);
+    await expect(error).toContainText('The card artwork could not be loaded.');
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await page.evaluate(() => {
+      const w = window as any;
+      if (w.__originalImageSrc) {
+        Object.defineProperty(
+          HTMLImageElement.prototype,
+          'src',
+          w.__originalImageSrc,
+        );
+      }
+    });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    await page.evaluate(() => {
+      const w = window as any;
+      const originalAdd = EventTarget.prototype.addEventListener;
+      w.__originalAddEventListener = originalAdd;
+      w.__contextLossPatched = false;
+      (EventTarget.prototype as any).addEventListener = function (
+        this: EventTarget,
+        type: string,
+        listener: any,
+        options?: any,
+      ) {
+        const result = (originalAdd as any).call(this, type, listener, options);
+        if (
+          !w.__contextLossPatched &&
+          type === 'webglcontextlost' &&
+          this instanceof HTMLCanvasElement &&
+          this.parentElement?.dataset?.resonanceCardHost === 'true'
+        ) {
+          w.__contextLossPatched = true;
+          const canvas = this;
+          queueMicrotask(() => {
+            canvas.dispatchEvent(new Event('webglcontextlost'));
+          });
+        }
+        return result;
+      };
+    });
+    await share.click();
+    await expect(error).toBeVisible({ timeout: 20_000 });
+    await expect(error).toHaveAttribute('data-error-code', 'context-lost');
+    await expect(error).toContainText(
+      'The 3D card renderer lost its graphics context.',
+    );
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await page.evaluate(() => {
+      const w = window as any;
+      (EventTarget.prototype as any).addEventListener =
+        w.__originalAddEventListener;
+    });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  test('reports File creation and preview decoding failures and revokes preview URLs', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop',
+      'File and preview failure stages run on desktop.',
+    );
+    test.setTimeout(240_000);
+    await fixDate(page, BOUNDARY_FIVE.dateKey);
+    await seed(page, seedState(BOUNDARY_FIVE));
+    const share = page.getByTestId('lucky-meter-share');
+    await expect(share).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(3000);
+    const dialog = page.getByRole('dialog');
+    const error = page.getByTestId('resonance-share-error');
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__NativeFile = window.File;
+      (window as any).File = class ThrowingFile {
+        constructor() {
+          throw new Error('File blocked');
+        }
+      };
+      w.__cardUrls = { created: [] as string[], revoked: [] as string[] };
+      const originalCreate = URL.createObjectURL.bind(URL);
+      const originalRevoke = URL.revokeObjectURL.bind(URL);
+      URL.createObjectURL = ((value: any) => {
+        const url = originalCreate(value);
+        if (value instanceof Blob && value.type === 'image/png') {
+          w.__cardUrls.created.push(url);
+        }
+        return url;
+      }) as any;
+      URL.revokeObjectURL = ((url: string) => {
+        w.__cardUrls.revoked.push(url);
+        return originalRevoke(url);
+      }) as any;
+    });
+    await share.click();
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    await expect(error).toBeVisible({ timeout: 60_000 });
+    await expect(error).toHaveAttribute(
+      'data-error-code',
+      'file-create-failed',
+    );
+    await expect(error).toHaveAttribute('data-error-detail', /File blocked/);
+    await expect(error).toContainText('The card file could not be created.');
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    expect(
+      await page.evaluate(() => (window as any).__cardUrls.created.length),
+    ).toBe(0);
+    await page.evaluate(() => {
+      (window as any).File = (window as any).__NativeFile;
+    });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__originalDecode = HTMLImageElement.prototype.decode;
+      (HTMLImageElement.prototype as any).decode = function (
+        this: HTMLImageElement,
+      ) {
+        if (String(this.src).startsWith('blob:')) {
+          return Promise.reject(new Error('preview decode blocked'));
+        }
+        return w.__originalDecode.call(this);
+      };
+    });
+    await share.click();
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    await expect(error).toBeVisible({ timeout: 60_000 });
+    await expect(error).toHaveAttribute(
+      'data-error-code',
+      'preview-decode-failed',
+    );
+    await expect(error).toHaveAttribute(
+      'data-error-detail',
+      /preview decode blocked/,
+    );
+    await expect(error).toContainText(
+      'The generated card PNG could not be decoded for preview.',
+    );
+    await expect(page.getByTestId('resonance-share-retry')).toBeEnabled();
+    await expect(page.getByTestId('resonance-share-text')).toBeEnabled();
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const w = window as any;
+          return {
+            created: w.__cardUrls.created.length,
+            revoked: w.__cardUrls.revoked.length,
+            unrevoked: w.__cardUrls.created.filter(
+              (url: string) => !w.__cardUrls.revoked.includes(url),
+            ).length,
+          };
+        }),
+      )
+      .toMatchObject({ created: 1, revoked: 1, unrevoked: 0 });
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await page.evaluate(() => {
+      HTMLImageElement.prototype.decode = (window as any).__originalDecode;
+    });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  test('generates once on repeated Share activation and cleans up hosts, WebGL contexts and object URLs', async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    await fixDate(page, BOUNDARY_FIVE.dateKey);
+    await seed(page, seedState(BOUNDARY_FIVE));
+    const share = page.getByTestId('lucky-meter-share');
+    await expect(share).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(3000);
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__cardWebgl = [] as any[];
+      w.__cardUrls = { created: [] as string[], revoked: [] as string[] };
+      const originalGetContext = HTMLCanvasElement.prototype.getContext;
+      (HTMLCanvasElement.prototype as any).getContext = function (
+        this: HTMLCanvasElement,
+        type: string,
+        ...args: any[]
+      ) {
+        const context = (originalGetContext as any).call(this, type, ...args);
+        if (
+          String(type).startsWith('webgl') &&
+          context &&
+          this.parentElement?.dataset?.resonanceCardHost === 'true' &&
+          !(this as any).__lpcCardTracked
+        ) {
+          (this as any).__lpcCardTracked = true;
+          const entry = { lost: false, ctx: context };
+          w.__cardWebgl.push(entry);
+          this.addEventListener('webglcontextlost', () => {
+            entry.lost = true;
+          });
+        }
+        return context;
+      };
+      const originalCreate = URL.createObjectURL.bind(URL);
+      const originalRevoke = URL.revokeObjectURL.bind(URL);
+      URL.createObjectURL = ((value: any) => {
+        const url = originalCreate(value);
+        if (value instanceof Blob && value.type === 'image/png') {
+          w.__cardUrls.created.push(url);
+        }
+        return url;
+      }) as any;
+      URL.revokeObjectURL = ((url: string) => {
+        w.__cardUrls.revoked.push(url);
+        return originalRevoke(url);
+      }) as any;
+    });
+    await page.evaluate(() => {
+      const button = document.querySelector(
+        '[data-testid="lucky-meter-share"]',
+      ) as HTMLButtonElement | null;
+      button?.click();
+      button?.click();
+    });
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    await expect(dialog).toHaveCount(1);
+    const image = page.getByTestId('resonance-share-image');
+    await expect(image).toBeVisible({ timeout: 60_000 });
+    await expect
+      .poll(async () =>
+        image.evaluate((node: HTMLImageElement) => node.naturalWidth),
+      )
+      .toBe(1200);
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const w = window as any;
+          return {
+            created: w.__cardUrls.created.length,
+            contexts: w.__cardWebgl.length,
+          };
+        }),
+      )
+      .toEqual({ created: 1, contexts: 1 });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('[data-resonance-card-host]')).toHaveCount(0);
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() => {
+            const w = window as any;
+            return {
+              contexts: w.__cardWebgl.length,
+              allReleased: w.__cardWebgl.every((entry: any) =>
+                Boolean(entry.lost || entry.ctx?.isContextLost?.()),
+              ),
+              created: w.__cardUrls.created.length,
+              unrevoked: w.__cardUrls.created.filter(
+                (url: string) => !w.__cardUrls.revoked.includes(url),
+              ).length,
+            };
+          }),
+        { timeout: 15_000 },
+      )
+      .toMatchObject({
+        contexts: 1,
+        allReleased: true,
+        created: 1,
+        unrevoked: 0,
+      });
   });
 });

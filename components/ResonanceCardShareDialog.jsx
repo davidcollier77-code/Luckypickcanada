@@ -5,29 +5,60 @@ import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../app/lib/focus-trap';
 import {
   canShareImageFile,
-  copyShareText,
+  decodePreviewImage,
   saveShareFile,
   shareDailyResult,
 } from '../app/lib/lucky-meter/share';
 import { createResonanceCard } from '../app/lib/lucky-meter/share-card';
+import {
+  ResonanceCardError,
+  describeResonanceCardError,
+} from '../app/lib/lucky-meter/share-card-model';
+
+const SLOW_PREPARATION_MS = 15000;
+const PREVIEW_DECODE_TIMEOUT_MS = 15000;
+const IMAGE_SHARE_FAILED_MESSAGE =
+  "Couldn't share the image. Save the PNG or share the text instead.";
+const IMAGE_SHARE_UNSUPPORTED_MESSAGE =
+  'Image sharing is not supported here. Save the PNG or share the text instead.';
+
+function errorDetail(error) {
+  const cause = error?.cause;
+  if (cause instanceof Error && cause.message) {
+    return `${cause.name || 'Error'}: ${cause.message}`;
+  }
+  if (typeof cause === 'string' && cause) return cause;
+  if (typeof error?.message === 'string' && error.message) return error.message;
+  return String(error ?? '');
+}
+
+function captureError(error) {
+  const code =
+    typeof error?.code === 'string' && error.code ? error.code : 'unknown';
+  return {
+    code,
+    stage: typeof error?.stage === 'string' && error.stage ? error.stage : code,
+    reason: describeResonanceCardError(error),
+    detail: errorDetail(error),
+  };
+}
 
 /**
  * On-demand Resonance Card preview and sharing dialog.
  *
  * The inner session mounts fresh for each open, so no preview or object URL
- * from a previous open can survive. Generation starts on open and is aborted
- * on close or unmount. The preview is always the actual generated PNG. If
- * generation fails, the existing text-share flow is tried immediately; when
- * that cannot complete (for example after a slow timeout has expired the
- * click's activation), this dialog stays open with a directly clickable
- * Share as text action.
+ * from a previous open can survive. Generation starts on open, shows a
+ * truthful slow status after 15 seconds and is aborted on close or unmount.
+ * The preview is always the actual generated PNG, decoded before it is marked
+ * ready. Failures keep the dialog actionable with the exact failing stage,
+ * Retry and an explicit Share as text action; image sharing never silently
+ * falls back to text or clipboard.
  */
 export default function ResonanceCardShareDialog({
   open = false,
   result = null,
   openerElement = null,
   onClose,
-  onFallback,
 }) {
   if (!open || !result) return null;
   return (
@@ -35,30 +66,25 @@ export default function ResonanceCardShareDialog({
       result={result}
       openerElement={openerElement}
       onClose={onClose}
-      onFallback={onFallback}
     />
   );
 }
 
-function ResonanceCardShareDialogContent({
-  result,
-  openerElement,
-  onClose,
-  onFallback,
-}) {
+function ResonanceCardShareDialogContent({ result, openerElement, onClose }) {
+  const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState('preparing');
   const [card, setCard] = useState(null);
+  const [error, setError] = useState(null);
   const [action, setAction] = useState('idle');
   const [message, setMessage] = useState('');
   const [canShareImage, setCanShareImage] = useState(false);
-  const [fallbackFailed, setFallbackFailed] = useState(false);
+  const [slow, setSlow] = useState(false);
 
   const dialogRef = useRef(null);
   const closeRef = useRef(null);
   const onCloseRef = useRef(onClose);
-  const onFallbackRef = useRef(onFallback);
+  const retryingRef = useRef(false);
   onCloseRef.current = onClose;
-  onFallbackRef.current = onFallback;
 
   const handleClose = useCallback(() => {
     setMessage('');
@@ -66,10 +92,8 @@ function ResonanceCardShareDialogContent({
     onCloseRef.current?.();
   }, []);
 
-  const dialogVisible = status !== 'failed' || fallbackFailed;
-
   useFocusTrap({
-    active: Boolean(result) && dialogVisible,
+    active: Boolean(result),
     containerRef: dialogRef,
     initialFocusRef: closeRef,
     returnFocusElement: openerElement,
@@ -86,52 +110,93 @@ function ResonanceCardShareDialogContent({
   }, [result]);
 
   useEffect(() => {
+    retryingRef.current = false;
+  }, [attempt]);
+
+  useEffect(() => {
     if (!result) return undefined;
     let cancelled = false;
     let objectUrl = null;
+    let slowTimer = null;
     const controller = new AbortController();
 
     setStatus('preparing');
     setCard(null);
+    setError(null);
     setAction('idle');
     setMessage('');
     setCanShareImage(false);
-    setFallbackFailed(false);
+    setSlow(false);
 
-    createResonanceCard(result, { signal: controller.signal })
-      .then((generated) => {
-        if (cancelled) return;
-        objectUrl = URL.createObjectURL(generated.file);
-        setCard({ ...generated, objectUrl });
+    slowTimer = setTimeout(() => {
+      if (!cancelled) setSlow(true);
+    }, SLOW_PREPARATION_MS);
+
+    async function prepare() {
+      try {
+        const generated = await createResonanceCard(result, {
+          signal: controller.signal,
+        });
+        if (cancelled || controller.signal.aborted) return;
+
+        let url;
+        try {
+          url = URL.createObjectURL(generated.file);
+          if (typeof url !== 'string' || !url) {
+            throw new Error('The browser returned no preview URL.');
+          }
+        } catch (cause) {
+          throw new ResonanceCardError(
+            'preview-url-failed',
+            'The card preview link could not be created.',
+            { cause },
+          );
+        }
+        objectUrl = url;
+        await decodePreviewImage(url, {
+          signal: controller.signal,
+          expectedWidth: generated.width || 1200,
+          expectedHeight: generated.height || 1500,
+          timeoutMs: PREVIEW_DECODE_TIMEOUT_MS,
+          createError: (messageText, cause) =>
+            new ResonanceCardError(
+              'preview-decode-failed',
+              messageText,
+              cause !== undefined ? { cause } : undefined,
+            ),
+        });
+        if (cancelled || controller.signal.aborted) return;
+
+        setCard({ ...generated, objectUrl: url });
         setCanShareImage(canShareImageFile(generated.file));
         setStatus('ready');
-      })
-      .catch((error) => {
-        if (cancelled || error?.name === 'AbortError') return;
-        setStatus('failed');
+      } catch (caught) {
+        if (cancelled || caught?.name === 'AbortError') return;
+        if (objectUrl) {
+          try {
+            URL.revokeObjectURL(objectUrl);
+          } catch {
+            // The URL may already be revoked by page teardown.
+          }
+          objectUrl = null;
+        }
         setCard(null);
-        // Try the existing text flow straight away. If the click's activation
-        // is still valid this preserves the immediate fallback. If both native
-        // share and clipboard are blocked (for example after the 15 s timeout),
-        // keep this dialog available with a fresh Share as text action.
-        Promise.resolve()
-          .then(() => onFallbackRef.current?.())
-          .then((handled) => {
-            if (cancelled) return;
-            if (handled === false) {
-              setFallbackFailed(true);
-              setMessage("Couldn't share or copy the text.");
-            }
-          })
-          .catch(() => {
-            if (cancelled) return;
-            setFallbackFailed(true);
-            setMessage("Couldn't share or copy the text.");
-          });
-      });
+        setCanShareImage(false);
+        setError(captureError(caught));
+        setStatus('failed');
+      } finally {
+        if (slowTimer) {
+          clearTimeout(slowTimer);
+          slowTimer = null;
+        }
+      }
+    }
+
+    void prepare();
 
     return () => {
       cancelled = true;
+      clearTimeout(slowTimer);
       controller.abort();
       if (objectUrl) {
         try {
@@ -139,78 +204,78 @@ function ResonanceCardShareDialogContent({
         } catch {
           // The URL may already be revoked by page teardown.
         }
+        objectUrl = null;
       }
     };
-  }, [result]);
+  }, [result, attempt]);
 
-  if (typeof document === 'undefined' || !dialogVisible) {
+  if (typeof document === 'undefined') {
     return null;
   }
 
   const failed = status === 'failed';
-  const ready = !failed && status === 'ready' && Boolean(card);
+  const ready = status === 'ready' && Boolean(card);
+  const preparing = !failed && !ready;
   const busy = action !== 'idle';
-  const primaryLabel = failed
-    ? action === 'sharing'
-      ? 'Sharing…'
-      : 'Share as text'
-    : ready
-      ? canShareImage
-        ? 'Share image'
-        : 'Share as text'
-      : 'Preparing card…';
   const previewAlt = ready
-    ? `${card.model.seasonName} Resonance Card: ${card.model.percentage}% ${card.model.tierLabel}, ${card.model.colour.name} (#${card.model.colour.hex.replace('#', '')}), Lucky Number ${card.model.luckyNumber}. ${card.model.sparkMessage}`
+    ? `${card.model.seasonName} Resonance Card: ${card.model.percentage}% ${card.model.tierLabel}, ${card.model.colour.name}, Lucky Number ${card.model.luckyNumber}. ${card.model.sparkMessage}`
     : '';
 
-  async function handlePrimary() {
+  function handleRetry() {
+    if (retryingRef.current || status !== 'failed') return;
+    retryingRef.current = true;
+    setStatus('preparing');
+    setCard(null);
+    setError(null);
+    setAction('idle');
+    setMessage('');
+    setCanShareImage(false);
+    setSlow(false);
+    setAttempt((current) => current + 1);
+  }
+
+  async function handleShareImage() {
     if (!card || action !== 'idle') return;
-    setAction('sharing');
+    setAction('image');
     setMessage('');
     try {
-      if (canShareImage) {
-        const outcome = await shareDailyResult(result, {
-          imageFile: card.file,
-        });
-        if (outcome.status === 'shared') {
-          onCloseRef.current?.();
-          return;
-        }
-        if (outcome.status === 'cancelled') return;
-        if (outcome.status === 'copied') {
-          setMessage('Image sharing unavailable — text copied instead.');
-          return;
-        }
-        setMessage("Couldn't share. Save the PNG or copy the text.");
-      } else {
-        const outcome = await shareDailyResult(result);
-        if (outcome.status === 'shared') {
-          onCloseRef.current?.();
-          return;
-        }
-        if (outcome.status === 'cancelled') return;
-        if (outcome.status === 'copied') {
-          setMessage('Text copied.');
-          return;
-        }
-        setMessage("Couldn't share or copy the text.");
+      const outcome = await shareDailyResult(result, {
+        imageFile: card.file,
+      });
+      if (outcome.status === 'shared') {
+        onCloseRef.current?.();
+        return;
       }
+      if (outcome.status === 'cancelled') return;
+      if (outcome.reason === 'unsupported') {
+        setCanShareImage(false);
+        setMessage(IMAGE_SHARE_UNSUPPORTED_MESSAGE);
+        return;
+      }
+      setMessage(IMAGE_SHARE_FAILED_MESSAGE);
     } catch {
-      setMessage("Couldn't share. Save the PNG or copy the text.");
+      setMessage(IMAGE_SHARE_FAILED_MESSAGE);
     } finally {
       setAction('idle');
     }
   }
 
-  async function handleTextFallback() {
+  async function handleShareText() {
     if (action !== 'idle') return;
-    setAction('sharing');
+    setAction('text');
     setMessage('');
     try {
-      const handled = await onFallbackRef.current?.();
-      if (handled === false) {
-        setMessage("Couldn't share or copy the text.");
+      const outcome = await shareDailyResult(result);
+      if (outcome.status === 'shared') {
+        onCloseRef.current?.();
+        return;
       }
+      if (outcome.status === 'cancelled') return;
+      if (outcome.status === 'copied') {
+        setMessage('Text copied.');
+        return;
+      }
+      setMessage("Couldn't share or copy the text.");
     } catch {
       setMessage("Couldn't share or copy the text.");
     } finally {
@@ -221,27 +286,17 @@ function ResonanceCardShareDialogContent({
   function handleSave() {
     if (!card || action !== 'idle') return;
     setAction('saving');
-    const saved = saveShareFile(card.file);
+    setMessage('');
+    let saved = false;
+    try {
+      saved = saveShareFile(card.file);
+    } catch {
+      saved = false;
+    }
     setMessage(
       saved ? `Downloaded ${card.filename}` : "Couldn't save the PNG.",
     );
     setAction('idle');
-  }
-
-  async function handleCopy() {
-    if (!card || action !== 'idle') return;
-    setAction('copying');
-    setMessage('');
-    try {
-      const outcome = await copyShareText(result);
-      setMessage(
-        outcome.status === 'copied' ? 'Text copied.' : "Couldn't copy text.",
-      );
-    } catch {
-      setMessage("Couldn't copy text.");
-    } finally {
-      setAction('idle');
-    }
   }
 
   const portal = (
@@ -284,11 +339,23 @@ function ResonanceCardShareDialogContent({
           <div
             className="resonance-share-preview"
             data-testid="resonance-share-preview"
-            aria-busy={ready || failed ? 'false' : 'true'}
+            aria-busy={preparing ? 'true' : 'false'}
           >
             {failed ? (
-              <div className="resonance-share-loading" role="status">
-                <p>We couldn't prepare the card preview.</p>
+              <div
+                className="resonance-share-loading resonance-share-error"
+                role="alert"
+                data-testid="resonance-share-error"
+                data-error-code={error?.code || 'unknown'}
+                data-error-stage={error?.stage || 'unknown'}
+                data-error-detail={error?.detail || ''}
+              >
+                <p className="resonance-share-error__title">
+                  We couldn't prepare the card preview.
+                </p>
+                <p className="resonance-share-error__reason">
+                  {error?.reason || describeResonanceCardError(error)}
+                </p>
               </div>
             ) : ready ? (
               <img
@@ -299,7 +366,13 @@ function ResonanceCardShareDialogContent({
                 data-testid="resonance-share-image"
               />
             ) : (
-              <div className="resonance-share-loading" role="status">
+              <div
+                className="resonance-share-loading"
+                role="status"
+                aria-live="polite"
+                data-testid="resonance-share-loading"
+                data-slow={slow ? 'true' : 'false'}
+              >
                 <div
                   className="resonance-share-loading__card"
                   aria-hidden="true"
@@ -310,7 +383,11 @@ function ResonanceCardShareDialogContent({
                   <span className="resonance-share-loading__line" />
                   <span className="resonance-share-loading__line resonance-share-loading__line--short" />
                 </div>
-                <p>Preparing your Resonance Card…</p>
+                <p>
+                  {slow
+                    ? 'Still preparing your Resonance Card…'
+                    : 'Preparing your Resonance Card…'}
+                </p>
               </div>
             )}
           </div>
@@ -321,62 +398,96 @@ function ResonanceCardShareDialogContent({
               className="resonance-share-help"
             >
               {failed
-                ? 'The card preview is unavailable. Share your reading as text instead.'
+                ? 'The card preview is unavailable. Retry, or share your reading as text.'
                 : ready
                   ? canShareImage
-                    ? 'Share the finished card image, save the PNG, or copy the text.'
-                    : 'Image sharing is not supported here. Share the text, save the PNG, or copy the text.'
+                    ? 'Share the finished card image, save the PNG, or share the text.'
+                    : 'Image sharing is not supported here. Save the PNG or share the text.'
                   : 'Rendering the complete Lucky Meter as a 1200 × 1500 keepsake card.'}
             </p>
             <div className="resonance-share-action-list">
               {failed ? (
-                <button
-                  type="button"
-                  className="gold-3d-btn gold-sheen resonance-share-action resonance-share-action--primary"
-                  onClick={handleTextFallback}
-                  disabled={busy}
-                  data-testid="resonance-share-primary"
-                >
-                  <span className="gold-cta-emoji" aria-hidden="true">
-                    ✦
-                  </span>
-                  {primaryLabel}
-                  <span className="gold-sheen__clip" aria-hidden="true" />
-                </button>
-              ) : (
                 <>
                   <button
                     type="button"
                     className="gold-3d-btn gold-sheen resonance-share-action resonance-share-action--primary"
-                    onClick={handlePrimary}
-                    disabled={!ready || busy}
-                    data-testid="resonance-share-primary"
+                    onClick={handleRetry}
+                    disabled={busy}
+                    data-testid="resonance-share-retry"
                   >
                     <span className="gold-cta-emoji" aria-hidden="true">
                       ✦
                     </span>
-                    {primaryLabel}
+                    Retry
                     <span className="gold-sheen__clip" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     className="resonance-share-action resonance-share-action--secondary"
+                    onClick={handleShareText}
+                    disabled={busy}
+                    data-testid="resonance-share-text"
+                  >
+                    {action === 'text' ? 'Sharing…' : 'Share as text'}
+                  </button>
+                </>
+              ) : ready ? (
+                <>
+                  {canShareImage && (
+                    <button
+                      type="button"
+                      className="gold-3d-btn gold-sheen resonance-share-action resonance-share-action--primary"
+                      onClick={handleShareImage}
+                      disabled={busy}
+                      data-testid="resonance-share-primary"
+                    >
+                      <span className="gold-cta-emoji" aria-hidden="true">
+                        ✦
+                      </span>
+                      {action === 'image' ? 'Sharing…' : 'Share image'}
+                      <span className="gold-sheen__clip" aria-hidden="true" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={
+                      canShareImage
+                        ? 'resonance-share-action resonance-share-action--secondary'
+                        : 'gold-3d-btn gold-sheen resonance-share-action resonance-share-action--primary'
+                    }
                     onClick={handleSave}
-                    disabled={!ready || busy}
+                    disabled={busy}
                     data-testid="resonance-share-save"
                   >
+                    {!canShareImage && (
+                      <span className="gold-cta-emoji" aria-hidden="true">
+                        ✦
+                      </span>
+                    )}
                     Save PNG
+                    {!canShareImage && (
+                      <span className="gold-sheen__clip" aria-hidden="true" />
+                    )}
                   </button>
                   <button
                     type="button"
                     className="resonance-share-action resonance-share-action--secondary"
-                    onClick={handleCopy}
-                    disabled={!ready || busy}
-                    data-testid="resonance-share-copy"
+                    onClick={handleShareText}
+                    disabled={busy}
+                    data-testid="resonance-share-text"
                   >
-                    {action === 'copying' ? 'Copying…' : 'Copy text'}
+                    {action === 'text' ? 'Sharing…' : 'Share as text'}
                   </button>
                 </>
+              ) : (
+                <button
+                  type="button"
+                  className="resonance-share-action resonance-share-action--secondary"
+                  onClick={handleClose}
+                  data-testid="resonance-share-cancel"
+                >
+                  Cancel
+                </button>
               )}
             </div>
             <p

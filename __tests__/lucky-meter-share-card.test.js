@@ -10,7 +10,10 @@ import {
   getPaletteForSeasonKey,
   getSeasonForDateKey,
 } from '../app/lib/lucky-meter/sparks-and-seasonal-colours';
-import { createResonanceCard } from '../app/lib/lucky-meter/share-card';
+import {
+  RESONANCE_CARD_TIMEOUT_MS,
+  createResonanceCard,
+} from '../app/lib/lucky-meter/share-card';
 import { ResonanceCardError } from '../app/lib/lucky-meter/share-card-model';
 import { getShareCardFraming } from '../app/lib/lucky-meter/share-card-layout';
 
@@ -422,7 +425,7 @@ describe('Resonance Card renderer and orchestration', () => {
       'YOUR LUCKY COLOUR',
       'YOUR LUCKY NUMBER',
       'Lake Huron',
-      'SUMMER PALETTE · #2E6F8E',
+      'SUMMER PALETTE',
       '1 – 50',
       'luckypickcanada.ca',
       ENTERTAINMENT_DISCLAIMER.toUpperCase(),
@@ -438,9 +441,11 @@ describe('Resonance Card renderer and orchestration', () => {
     expect(quoteLines.join(' ')).toBe(`“${LITTLE_SPARKS[0].message}”`);
     expect(allText).not.toContain('WINTER EDITION');
     expect(allText).not.toContain('SPRING EDITION');
+    expect(allText).not.toMatch(/#[0-9a-f]{6}/i);
+    expect(allText).not.toContain('#2E6F8E');
   });
 
-  it('renders a retired winter reading with the historical palette and stored HEX', async () => {
+  it('renders a retired winter reading with its historical palette and no visible HEX', async () => {
     const oldEvergreen = RETIRED_WINTER_COLOURS.find(
       (colour) => colour.id === 'winter-evergreen',
     );
@@ -465,11 +470,13 @@ describe('Resonance Card renderer and orchestration', () => {
       'WINTER EDITION',
       'JANUARY 15, 2026 · No. 15',
       'Evergreen',
-      'WINTER PALETTE · #2C4A3B',
+      'WINTER PALETTE',
       'HIGH RESONANCE',
     ]) {
       expect(allText).toContain(expected);
     }
+    expect(allText).not.toMatch(/#[0-9a-f]{6}/i);
+    expect(allText).not.toContain('#2C4A3B');
     expect(textCallsAtSize(cardCanvas, 64)).toContain('72');
     expect(textCallsAtSize(cardCanvas, 96)).toContain('15');
     expect(allText).not.toContain('SUMMER EDITION');
@@ -508,8 +515,11 @@ describe('Resonance Card renderer and orchestration', () => {
     expect(state.colourIndex).toBe(-1);
     expect(state.chamberDrain).toBe(0);
     expect(state.wheelAngle).toBe(0);
-    expect(drawnText(cardCanvas)).toContain('Navy Blue');
-    expect(drawnText(cardCanvas)).toContain('SUMMER PALETTE · #1B2A4A');
+    const allText = drawnText(cardCanvas);
+    expect(allText).toContain('Navy Blue');
+    expect(allText).toContain('SUMMER PALETTE');
+    expect(allText).not.toMatch(/#[0-9a-f]{6}/i);
+    expect(allText).not.toContain('#1B2A4A');
   });
 
   it('renders non-summer seasons from the date without hard-coded Summer values', async () => {
@@ -535,8 +545,11 @@ describe('Resonance Card renderer and orchestration', () => {
       expect(state.colourIndex).toBe(colourIndex);
       const allText = drawnText(createdCanvases[0]);
       expect(allText).toContain(`${seasonKey.toUpperCase()} EDITION`);
+      expect(allText).toContain(`${seasonKey.toUpperCase()} PALETTE`);
       expect(allText).not.toContain('SUMMER EDITION');
       expect(allText).toContain('MEDIUM RESONANCE');
+      expect(allText).not.toMatch(/#[0-9a-f]{6}/i);
+      expect(allText).not.toContain(palette[colourIndex].hex);
     }
   });
 
@@ -585,17 +598,30 @@ describe('Resonance Card renderer and orchestration', () => {
     expect(Math.max(...glossySheen)).toBeGreaterThan(Math.max(...matteSheen));
   });
 
-  it('falls back to the authored gradient when the sky image cannot load', async () => {
-    failedImages.add('/images/lucky-meter-night-sky.webp');
-    const card = await generate(makeResult());
-    const [cardCanvas, stillCanvas] = createdCanvases;
-    expect(card.file.name).toBe('resonance-card-2027-07-15.png');
-    const drawnImages = cardCanvas.__calls.drawImage.map((call) => call.image);
-    expect(drawnImages).toContain(stillCanvas);
-    expect(drawnImages).not.toContain(null);
-    // The seal and leaf still load; only the sky is missing.
-    expect(cardCanvas.__calls.drawImage.length).toBeGreaterThanOrEqual(3);
-  });
+  it.each([
+    '/images/lucky-meter-night-sky.webp',
+    '/logo-official.svg',
+    '/assets/golden-maple-leaf.svg',
+  ])(
+    'rejects with a typed assets error with cause when %s cannot load',
+    async (asset) => {
+      failedImages.add(asset);
+      let caught = null;
+      try {
+        await generate(makeResult());
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(ResonanceCardError);
+      expect(caught).toMatchObject({
+        code: 'assets-unavailable',
+        stage: 'assets-unavailable',
+      });
+      expect(caught.cause?.message).toContain('Image failed');
+      expect(sceneFactory.create).not.toHaveBeenCalled();
+      expect(appendedHosts).toHaveLength(0);
+    },
+  );
 
   it('rejects before any work when already aborted', async () => {
     const controller = new AbortController();
@@ -628,7 +654,36 @@ describe('Resonance Card renderer and orchestration', () => {
     expect(appendedHosts).toHaveLength(0);
   });
 
-  it('rejects with a typed timeout when preparation exceeds the guard', async () => {
+  it('uses a 60 second default bounded window and times out at the limit', async () => {
+    expect(RESONANCE_CARD_TIMEOUT_MS).toBe(60000);
+    vi.useFakeTimers();
+    try {
+      sceneFactory.create.mockImplementationOnce(() => new Promise(() => {}));
+      const promise = createResonanceCard(makeResult());
+      let settled = false;
+      promise.then(
+        () => {
+          settled = true;
+        },
+        () => {
+          settled = true;
+        },
+      );
+      await vi.advanceTimersByTimeAsync(59999);
+      expect(settled).toBe(false);
+      expect(sceneFactory.create).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(promise).rejects.toMatchObject({
+        code: 'timeout',
+        stage: 'timeout',
+      });
+      expect(removedHosts).toEqual(appendedHosts);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rejects with a typed timeout when preparation exceeds a custom guard', async () => {
     fonts.load.mockImplementation(() => new Promise(() => {}));
     await expect(
       createResonanceCard(makeResult(), { timeoutMs: 15 }),
@@ -637,11 +692,50 @@ describe('Resonance Card renderer and orchestration', () => {
     expect(appendedHosts).toHaveLength(0);
   });
 
-  it('rejects when production fonts are unavailable', async () => {
-    fonts.load.mockRejectedValue(new Error('network'));
-    await expect(createResonanceCard(makeResult())).rejects.toMatchObject({
-      code: 'fonts-unavailable',
+  it('rejects and cleans up when timeout fires during PNG encoding', async () => {
+    createElementSpy.mockImplementation((tag) => {
+      if (tag === 'canvas') {
+        const { ctx } = createMockContext();
+        const canvas = {
+          width: 0,
+          height: 0,
+          style: {},
+          setAttribute: vi.fn(),
+          getContext: vi.fn(() => ctx),
+          toBlob: vi.fn(() => {}),
+        };
+        createdCanvases.push(canvas);
+        return canvas;
+      }
+      const host = {
+        dataset: {},
+        style: { cssText: '' },
+        setAttribute: vi.fn(),
+        appendChild: vi.fn(),
+        remove: vi.fn(() => removedHosts.push(host)),
+      };
+      return host;
     });
+    await expect(
+      createResonanceCard(makeResult(), { timeoutMs: 30 }),
+    ).rejects.toMatchObject({ code: 'timeout' });
+    expect(scenes[0].dispose).toHaveBeenCalledTimes(1);
+    expect(removedHosts).toEqual(appendedHosts);
+  });
+
+  it('rejects with cause when production fonts are unavailable', async () => {
+    fonts.load.mockRejectedValue(new Error('network'));
+    let caught = null;
+    try {
+      await createResonanceCard(makeResult());
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({
+      code: 'fonts-unavailable',
+      stage: 'fonts-unavailable',
+    });
+    expect(caught.cause?.message).toBe('network');
     expect(sceneFactory.create).not.toHaveBeenCalled();
     expect(appendedHosts).toHaveLength(0);
 
@@ -651,14 +745,99 @@ describe('Resonance Card renderer and orchestration', () => {
     });
   });
 
+  it('rejects and cleans up when the 2D canvas is unavailable', async () => {
+    createElementSpy.mockImplementation((tag) => {
+      if (tag === 'canvas') {
+        const canvas = {
+          width: 0,
+          height: 0,
+          style: {},
+          setAttribute: vi.fn(),
+          getContext: vi.fn(() => null),
+          toBlob: vi.fn(),
+        };
+        createdCanvases.push(canvas);
+        return canvas;
+      }
+      return {
+        dataset: {},
+        style: { cssText: '' },
+        setAttribute: vi.fn(),
+        appendChild: vi.fn(),
+        remove: vi.fn(),
+      };
+    });
+    await expect(createResonanceCard(makeResult())).rejects.toMatchObject({
+      code: 'canvas-unavailable',
+      stage: 'canvas-unavailable',
+    });
+    expect(sceneFactory.create).not.toHaveBeenCalled();
+    expect(appendedHosts).toHaveLength(0);
+  });
+
   it('rejects and cleans up when the production scene is unavailable', async () => {
     sceneFactory.create.mockResolvedValueOnce(null);
     await expect(createResonanceCard(makeResult())).rejects.toMatchObject({
       code: 'webgl-unavailable',
+      stage: 'webgl-unavailable',
     });
     expect(appendedHosts).toHaveLength(1);
     expect(removedHosts).toEqual(appendedHosts);
   });
+
+  it('rejects as webgl-unavailable when the scene reports unavailable', async () => {
+    sceneFactory.create.mockImplementationOnce(async (options) => {
+      options.onUnavailable?.();
+      return null;
+    });
+    await expect(createResonanceCard(makeResult())).rejects.toMatchObject({
+      code: 'webgl-unavailable',
+    });
+    expect(removedHosts).toEqual(appendedHosts);
+  });
+
+  it('rejects with a typed scene creation error and cause when the scene throws', async () => {
+    sceneFactory.create.mockRejectedValueOnce(new Error('three exploded'));
+    let caught = null;
+    try {
+      await createResonanceCard(makeResult());
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(ResonanceCardError);
+    expect(caught).toMatchObject({
+      code: 'scene-create-failed',
+      stage: 'scene-create-failed',
+    });
+    expect(caught.cause?.message).toBe('three exploded');
+    expect(removedHosts).toEqual(appendedHosts);
+  });
+
+  it.each(['before-render', 'during-render'])(
+    'rejects as context-lost, disposes the scene and removes the host when context loss occurs %s',
+    async (moment) => {
+      sceneFactory.create.mockImplementationOnce(async (options) => {
+        if (moment === 'before-render') options.onContextLost?.();
+        const scene = {
+          setState: vi.fn(),
+          renderSettledFrame: vi.fn(() => {
+            if (moment === 'during-render') options.onContextLost?.();
+            return true;
+          }),
+          whenArtworkReady: vi.fn(() => Promise.resolve()),
+          dispose: vi.fn(),
+        };
+        scenes.push(scene);
+        return scene;
+      });
+      await expect(createResonanceCard(makeResult())).rejects.toMatchObject({
+        code: 'context-lost',
+        stage: 'context-lost',
+      });
+      expect(scenes[0].dispose).toHaveBeenCalledTimes(1);
+      expect(removedHosts).toEqual(appendedHosts);
+    },
+  );
 
   it('rejects and cleans up when the still frame cannot render', async () => {
     sceneFactory.create.mockImplementationOnce(async () => {
@@ -673,6 +852,188 @@ describe('Resonance Card renderer and orchestration', () => {
     });
     await expect(createResonanceCard(makeResult())).rejects.toMatchObject({
       code: 'render-failed',
+      stage: 'render-failed',
+    });
+    expect(scenes[0].dispose).toHaveBeenCalledTimes(1);
+    expect(removedHosts).toEqual(appendedHosts);
+  });
+
+  it('rejects with cause when the still render or state application throws', async () => {
+    sceneFactory.create.mockImplementationOnce(async () => {
+      const scene = {
+        setState: vi.fn(() => {
+          throw new Error('state broken');
+        }),
+        renderSettledFrame: vi.fn(() => true),
+        whenArtworkReady: vi.fn(() => Promise.resolve()),
+        dispose: vi.fn(),
+      };
+      scenes.push(scene);
+      return scene;
+    });
+    let caught = null;
+    try {
+      await createResonanceCard(makeResult());
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({ code: 'render-failed' });
+    expect(caught.cause?.message).toBe('state broken');
+    expect(scenes[0].dispose).toHaveBeenCalledTimes(1);
+    expect(removedHosts).toEqual(appendedHosts);
+
+    scenes.length = 0;
+    createdCanvases.length = 0;
+    appendedHosts.length = 0;
+    removedHosts.length = 0;
+    sceneFactory.create.mockImplementationOnce(async () => {
+      const scene = {
+        setState: vi.fn(),
+        renderSettledFrame: vi.fn(() => {
+          throw new Error('render broken');
+        }),
+        whenArtworkReady: vi.fn(() => Promise.resolve()),
+        dispose: vi.fn(),
+      };
+      scenes.push(scene);
+      return scene;
+    });
+    caught = null;
+    try {
+      await createResonanceCard(makeResult());
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({ code: 'render-failed' });
+    expect(caught.cause?.message).toBe('render broken');
+    expect(scenes[0].dispose).toHaveBeenCalledTimes(1);
+    expect(removedHosts).toEqual(appendedHosts);
+  });
+
+  it('rejects with a typed compose error and cause when copying the still into the card fails', async () => {
+    const baseCreate = createElementSpy.getMockImplementation();
+    createElementSpy.mockImplementation((tag) => {
+      const node = baseCreate(tag);
+      if (tag === 'canvas' && createdCanvases.length === 1) {
+        const originalDrawImage = node.__ctx.drawImage.bind(node.__ctx);
+        node.__ctx.drawImage = (image, ...args) => {
+          if (image?.__isStill) throw new Error('copy failed');
+          return originalDrawImage(image, ...args);
+        };
+      }
+      return node;
+    });
+    sceneFactory.create.mockImplementationOnce(async (options) => {
+      options.canvas.__isStill = true;
+      const scene = {
+        setState: vi.fn(),
+        renderSettledFrame: vi.fn(() => true),
+        whenArtworkReady: vi.fn(() => Promise.resolve()),
+        dispose: vi.fn(),
+      };
+      scenes.push(scene);
+      return scene;
+    });
+    let caught = null;
+    try {
+      await createResonanceCard(makeResult());
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(ResonanceCardError);
+    expect(caught).toMatchObject({
+      code: 'compose-failed',
+      stage: 'compose-failed',
+    });
+    expect(caught.cause?.message).toBe('copy failed');
+    expect(scenes[0].dispose).toHaveBeenCalledTimes(1);
+    expect(removedHosts).toEqual(appendedHosts);
+  });
+
+  it('aborts during scene creation, cleans up the host and disposes a late scene once', async () => {
+    let resolveScene;
+    sceneFactory.create.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveScene = resolve;
+        }),
+    );
+    const controller = new AbortController();
+    const promise = createResonanceCard(makeResult(), {
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(sceneFactory.create).toHaveBeenCalled());
+    controller.abort();
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+    expect(removedHosts).toEqual(appendedHosts);
+    const lateScene = {
+      dispose: vi.fn(),
+      setState: vi.fn(),
+      renderSettledFrame: vi.fn(() => true),
+      whenArtworkReady: vi.fn(() => Promise.resolve()),
+    };
+    resolveScene(lateScene);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(lateScene.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects with a typed File creation error and cause', async () => {
+    const NativeFile = globalThis.File;
+    vi.stubGlobal(
+      'File',
+      class ThrowingFile {
+        constructor() {
+          throw new Error('File blocked');
+        }
+      },
+    );
+    let caught = null;
+    try {
+      await createResonanceCard(makeResult());
+    } catch (error) {
+      caught = error;
+    }
+    vi.stubGlobal('File', NativeFile);
+    expect(caught).toBeInstanceOf(ResonanceCardError);
+    expect(caught).toMatchObject({
+      code: 'file-create-failed',
+      stage: 'file-create-failed',
+    });
+    expect(caught.cause?.message).toBe('File blocked');
+    expect(scenes[0].dispose).toHaveBeenCalledTimes(1);
+    expect(removedHosts).toEqual(appendedHosts);
+  });
+
+  it('rejects when PNG encoding returns a non-PNG blob', async () => {
+    createElementSpy.mockImplementation((tag) => {
+      if (tag === 'canvas') {
+        const { ctx } = createMockContext();
+        const canvas = {
+          width: 0,
+          height: 0,
+          style: {},
+          setAttribute: vi.fn(),
+          getContext: vi.fn(() => ctx),
+          toBlob: vi.fn((callback) =>
+            callback(new Blob([new Uint8Array([1])], { type: 'image/jpeg' })),
+          ),
+        };
+        createdCanvases.push(canvas);
+        return canvas;
+      }
+      const host = {
+        dataset: {},
+        style: { cssText: '' },
+        setAttribute: vi.fn(),
+        appendChild: vi.fn(),
+        remove: vi.fn(() => removedHosts.push(host)),
+      };
+      return host;
+    });
+    await expect(createResonanceCard(makeResult())).rejects.toMatchObject({
+      code: 'encode-failed',
+      stage: 'encode-failed',
     });
     expect(scenes[0].dispose).toHaveBeenCalledTimes(1);
     expect(removedHosts).toEqual(appendedHosts);

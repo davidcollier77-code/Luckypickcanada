@@ -2543,6 +2543,29 @@ html[data-lucky-meter-scroll-locked='true'] body {
   opacity: 0.7;
 }
 
+.resonance-share-error {
+  gap: 8px;
+  padding: 18px 0;
+  text-align: center;
+}
+.resonance-share-error__title {
+  margin: 0;
+  color: #f7e3b8;
+  font-family: var(--lpc-body, Manrope, sans-serif);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+.resonance-share-error__reason {
+  margin: 0;
+  color: rgba(232, 211, 173, 0.9);
+  font-family: var(--lpc-body, Manrope, sans-serif);
+  font-size: 12.5px;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
 @keyframes resonanceCardPulse {
   0%,
   100% {

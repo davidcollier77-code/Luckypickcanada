@@ -35,12 +35,52 @@ export class ResonanceCardError extends Error {
   /**
    * @param {string} code Stable machine-readable reason.
    * @param {string} message Human-readable explanation for logs/tests.
+   * @param {{ stage?: string, cause?: unknown }} [options]
    */
-  constructor(code, message) {
+  constructor(code, message, options = {}) {
     super(message);
     this.name = 'ResonanceCardError';
     this.code = code;
+    this.stage = options.stage || code;
+    if (options.cause !== undefined) this.cause = options.cause;
   }
+}
+
+const CARD_ERROR_REASONS = Object.freeze({
+  'invalid-result': 'The saved reading is incomplete or could not be read.',
+  'invalid-date': 'The saved reading date is not valid.',
+  'invalid-season': 'The saved reading season is not valid.',
+  'invalid-palette': 'The saved seasonal palette is not available.',
+  'text-overflow': 'The saved reading does not fit the card layout.',
+  'environment-unavailable': 'The card needs a browser page to prepare.',
+  'fonts-unavailable': 'The card fonts could not be loaded.',
+  'assets-unavailable': 'The card artwork could not be loaded.',
+  'canvas-unavailable': 'The card canvas is not available on this device.',
+  'webgl-unavailable': 'The 3D card renderer is not available on this device.',
+  'scene-create-failed': 'The 3D card scene could not be created.',
+  'context-lost': 'The 3D card renderer lost its graphics context.',
+  'render-failed': 'The Lucky Meter scene could not finish drawing.',
+  'compose-failed': 'The card artwork could not be composed.',
+  'encode-failed': 'The card PNG could not be encoded.',
+  'file-create-failed': 'The card file could not be created.',
+  'preview-url-failed': 'The card preview link could not be created.',
+  'preview-decode-failed':
+    'The generated card PNG could not be decoded for preview.',
+  timeout: 'Preparing the card took too long and was stopped.',
+});
+
+/**
+ * Human-readable reason for one typed card error code.
+ *
+ * @param {{ code?: string } | string | null | undefined} error
+ * @returns {string}
+ */
+export function describeResonanceCardError(error) {
+  const code = typeof error === 'string' ? error : error?.code;
+  return (
+    CARD_ERROR_REASONS[code] ||
+    'An unexpected error stopped the card from being prepared.'
+  );
 }
 
 function rejectInvalid(message = 'The saved resonance reading is incomplete.') {
