@@ -22,7 +22,7 @@ Add an exact two-path non-rendering exception for the reviewed Spec Kit verifier
 
 **Project Type**: CI classification and test-maintenance change.
 
-**Performance Goals**: A proven Spec Kit-only change must be classified before the browser matrix is scheduled; no Chromium install, production build or Playwright job should be launched for that change set.
+**Performance Goals**: A proven Spec Kit-only change must be classified before the browser matrix is scheduled. Visual QA must skip Chromium installation, its browser-suite production build and Playwright jobs. Independent OpenNext build validation remains unchanged and continues to follow its own trusted build-applicability rules.
 
 **Constraints**: Exact-path allowlist only; no general `scripts/**` exemption; no weakening of the browser gate for application, visual test, stylesheet, asset or unknown script changes; no workflow or Playwright configuration edits.
 
