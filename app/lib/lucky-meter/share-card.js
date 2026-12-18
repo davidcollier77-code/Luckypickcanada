@@ -29,7 +29,7 @@ import {
 } from './share-card-model';
 import { leasePreparedResource, prepareResource } from '../resource-readiness';
 
-const GENERATION_TIMEOUT_MS = 15000;
+export const RESONANCE_CARD_TIMEOUT_MS = 60000;
 const ASSET_TIMEOUT_MS = 4000;
 const FONT_TIMEOUT_MS = 5000;
 const ARTWORK_TIMEOUT_MS = 4000;
@@ -393,6 +393,7 @@ async function waitForProductionFonts(families) {
     throw new ResonanceCardError(
       'fonts-unavailable',
       'The production card fonts could not be loaded.',
+      { cause: error },
     );
   }
   const missing = checks.filter(
@@ -1312,7 +1313,9 @@ function drawPlaques(ctx, model, layout, families) {
     families,
     { fill: colourFill, shadowBlur: 4, shadowOffsetY: 2 },
   );
-  const meta = `${model.paletteLabel.toUpperCase()} · ${model.colour.hex.toUpperCase()}`;
+  // The owner correction keeps HEX internal for colour matching and artwork;
+  // the finished card shows the palette name and colour name only.
+  const meta = model.paletteLabel.toUpperCase();
   const metaFit = fitSingleLine(createMeasure(ctx, families), meta, {
     maxWidth: 298,
     maxSize: 12,
@@ -1674,12 +1677,48 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
   document.body.appendChild(host);
 
   let scene = null;
+  let scenePromise = null;
   let releaseArtworkLease = () => {};
-  try {
-    let unavailable = false;
-    const [{ getRenderQuality }, { createLuckyMeterScene }] = await Promise.all(
-      [import('../graphics-capabilities'), import('./meter-scene')],
+  let unavailable = false;
+  let frameError = null;
+  let contextLost = false;
+  let lateSceneDisposed = false;
+  const disposeLateScene = (lateScene) => {
+    if (!lateScene || lateSceneDisposed) return;
+    lateSceneDisposed = true;
+    try {
+      lateScene.dispose?.();
+    } catch {
+      // Teardown is best effort; the card already failed or was cancelled.
+    }
+  };
+  const contextLostError = () =>
+    new ResonanceCardError(
+      'context-lost',
+      'The production Lucky Meter scene lost its graphics context.',
     );
+  try {
+    let getRenderQuality;
+    let createLuckyMeterScene;
+    try {
+      const graphics = await raceAbort(
+        Promise.all([
+          import('../graphics-capabilities'),
+          import('./meter-scene'),
+        ]),
+        signal,
+      );
+      [{ getRenderQuality }, { createLuckyMeterScene }] = graphics;
+    } catch (error) {
+      if (error instanceof ResonanceCardError || error?.name === 'AbortError') {
+        throw error;
+      }
+      throw new ResonanceCardError(
+        'scene-create-failed',
+        'The production Lucky Meter scene module could not be loaded.',
+        { cause: error },
+      );
+    }
     checkCancelled();
 
     // Reuse the reflection artwork the live stage already fetched and decoded;
@@ -1698,39 +1737,65 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
       artwork = null;
     }
 
-    const quality = cardStillQuality(
-      getRenderQuality({
-        renderSurface: { width: SHARE_CARD_WIDTH, height: SHARE_CARD_HEIGHT },
+    let quality;
+    try {
+      quality = cardStillQuality(
+        getRenderQuality({
+          renderSurface: {
+            width: SHARE_CARD_WIDTH,
+            height: SHARE_CARD_HEIGHT,
+          },
+        }),
+      );
+    } catch (error) {
+      throw new ResonanceCardError(
+        'scene-create-failed',
+        'The card render quality could not be resolved.',
+        { cause: error },
+      );
+    }
+
+    scenePromise = Promise.resolve().then(() =>
+      createLuckyMeterScene({
+        canvas,
+        artwork,
+        quality,
+        reducedMotion: false,
+        still: {
+          width: SHARE_CARD_WIDTH,
+          height: SHARE_CARD_HEIGHT,
+          framing: getShareCardFraming(),
+          hideResultPanels: true,
+        },
+        onUnavailable: () => {
+          unavailable = true;
+        },
+        onError: (error) => {
+          unavailable = true;
+          frameError = error;
+        },
+        onContextLost: () => {
+          contextLost = true;
+        },
       }),
     );
-
-    const scenePromise = createLuckyMeterScene({
-      canvas,
-      artwork,
-      quality,
-      reducedMotion: false,
-      still: {
-        width: SHARE_CARD_WIDTH,
-        height: SHARE_CARD_HEIGHT,
-        framing: getShareCardFraming(),
-        hideResultPanels: true,
-      },
-      onUnavailable: () => {
-        unavailable = true;
-      },
-      onError: () => {
-        unavailable = true;
-      },
-    });
     try {
       scene = await raceAbort(scenePromise, signal);
     } catch (error) {
       // If the scene finishes after the card was cancelled or timed out, it
       // must not leak a WebGL context behind the closed dialog.
-      scenePromise.then((lateScene) => lateScene?.dispose?.()).catch(() => {});
-      throw error;
+      scenePromise.then(disposeLateScene).catch(() => {});
+      if (error instanceof ResonanceCardError || error?.name === 'AbortError') {
+        throw error;
+      }
+      throw new ResonanceCardError(
+        'scene-create-failed',
+        'The production Lucky Meter scene could not be created.',
+        { cause: error },
+      );
     }
     checkCancelled();
+    if (contextLost) throw contextLostError();
     if (!scene || unavailable) {
       throw new ResonanceCardError(
         'webgl-unavailable',
@@ -1743,48 +1808,85 @@ async function drawProductionStill(ctx, model, signal, isTimedOut) {
         ? scene.whenArtworkReady()
         : Promise.resolve();
     await raceAbort(
-      Promise.race([artworkReady.catch(() => {}), wait(ARTWORK_TIMEOUT_MS)]),
+      Promise.race([
+        Promise.resolve(artworkReady).catch(() => {}),
+        wait(ARTWORK_TIMEOUT_MS),
+      ]),
       signal,
     );
     checkCancelled();
+    if (contextLost) throw contextLostError();
 
     const choreography = getChoreography(REVEAL_COMPLETE_MS);
-    scene.setState({
-      phase: 'revealed',
-      wheelAngle: model.wheelAngleDeg,
-      palette: model.palette,
-      colour: model.colour.hex,
-      colourIndex: model.hasChamber ? model.colourIndex : -1,
-      chamberDrain: model.hasChamber ? 1 : 0,
-      vesselFill: 1,
-      pour: 0,
-      beam: 0,
-      leafExit: 1,
-      numberReveal: 1,
-      numberSettled: true,
-      choreography: { ...choreography, bowl: 0.25 },
-      instant: true,
-      reducedMotion: false,
-    });
+    try {
+      scene.setState({
+        phase: 'revealed',
+        wheelAngle: model.wheelAngleDeg,
+        palette: model.palette,
+        colour: model.colour.hex,
+        colourIndex: model.hasChamber ? model.colourIndex : -1,
+        chamberDrain: model.hasChamber ? 1 : 0,
+        vesselFill: 1,
+        pour: 0,
+        beam: 0,
+        leafExit: 1,
+        numberReveal: 1,
+        numberSettled: true,
+        choreography: { ...choreography, bowl: 0.25 },
+        instant: true,
+        reducedMotion: false,
+      });
+    } catch (error) {
+      if (contextLost) throw contextLostError();
+      throw new ResonanceCardError(
+        'render-failed',
+        'The production Lucky Meter scene could not apply the card state.',
+        { cause: error },
+      );
+    }
 
-    const rendered =
-      typeof scene.renderSettledFrame === 'function'
-        ? scene.renderSettledFrame()
-        : false;
+    let rendered = false;
+    try {
+      rendered =
+        typeof scene.renderSettledFrame === 'function'
+          ? scene.renderSettledFrame()
+          : false;
+    } catch (error) {
+      if (contextLost) throw contextLostError();
+      throw new ResonanceCardError(
+        'render-failed',
+        'The production Lucky Meter scene could not render the card still.',
+        { cause: error },
+      );
+    }
+    if (contextLost) throw contextLostError();
     if (!rendered) {
       throw new ResonanceCardError(
         'render-failed',
         'The production Lucky Meter scene could not render the card still.',
+        frameError !== null ? { cause: frameError } : undefined,
       );
     }
+    if (contextLost) throw contextLostError();
     // Read the WebGL canvas in this same task, before the browser composites
     // and clears the default drawing buffer.
-    ctx.drawImage(canvas, 0, 0, SHARE_CARD_WIDTH, SHARE_CARD_HEIGHT);
+    try {
+      ctx.drawImage(canvas, 0, 0, SHARE_CARD_WIDTH, SHARE_CARD_HEIGHT);
+    } catch (error) {
+      throw new ResonanceCardError(
+        'compose-failed',
+        'The rendered Lucky Meter still could not be added to the card.',
+        { cause: error },
+      );
+    }
   } finally {
     try {
       scene?.dispose?.();
     } catch {
       // Teardown is best effort; the card already has its pixels or failed.
+    }
+    if (!scene && scenePromise) {
+      scenePromise.then(disposeLateScene).catch(() => {});
     }
     try {
       releaseArtworkLease?.();
@@ -1832,6 +1934,7 @@ function canvasToPngBlob(canvas) {
           : new ResonanceCardError(
               'encode-failed',
               'The card could not be encoded.',
+              { cause: error },
             ),
       );
     }
@@ -1856,7 +1959,7 @@ export async function createResonanceCard(result, options = {}) {
   const model = buildResonanceCardModel(result);
   const timeoutMs = Number.isFinite(options.timeoutMs)
     ? Math.max(1, options.timeoutMs)
-    : GENERATION_TIMEOUT_MS;
+    : RESONANCE_CARD_TIMEOUT_MS;
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -1879,26 +1982,40 @@ export async function createResonanceCard(result, options = {}) {
   try {
     throwIfCancelled(controller.signal, timedOut);
     const families = resolveFontFamilies();
+    const assetsPromise = Promise.all([
+      loadImageSource('/images/lucky-meter-night-sky.webp'),
+      loadImageSource('/logo-official.svg'),
+      loadImageSource('/assets/golden-maple-leaf.svg'),
+    ]).catch((error) => {
+      throw error instanceof ResonanceCardError
+        ? error
+        : new ResonanceCardError(
+            'assets-unavailable',
+            'The card artwork could not be loaded.',
+            { cause: error },
+          );
+    });
     const [, [sky, seal, leaf]] = await raceAbort(
-      Promise.all([
-        waitForProductionFonts(families),
-        Promise.all([
-          loadImageSource('/images/lucky-meter-night-sky.webp').catch(
-            () => null,
-          ),
-          loadImageSource('/logo-official.svg').catch(() => null),
-          loadImageSource('/assets/golden-maple-leaf.svg').catch(() => null),
-        ]),
-      ]),
+      Promise.all([waitForProductionFonts(families), assetsPromise]),
       controller.signal,
     );
     throwIfCancelled(controller.signal, timedOut);
     const assets = { sky, seal, leaf };
 
-    const canvas = document.createElement('canvas');
-    canvas.width = SHARE_CARD_WIDTH;
-    canvas.height = SHARE_CARD_HEIGHT;
-    const ctx = canvas.getContext('2d', { alpha: false });
+    let canvas;
+    let ctx;
+    try {
+      canvas = document.createElement('canvas');
+      canvas.width = SHARE_CARD_WIDTH;
+      canvas.height = SHARE_CARD_HEIGHT;
+      ctx = canvas.getContext('2d', { alpha: false });
+    } catch (error) {
+      throw new ResonanceCardError(
+        'canvas-unavailable',
+        'A 2D canvas is unavailable on this device.',
+        { cause: error },
+      );
+    }
     if (!ctx) {
       throw new ResonanceCardError(
         'canvas-unavailable',
@@ -1908,23 +2025,62 @@ export async function createResonanceCard(result, options = {}) {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    const measure = createMeasure(ctx, families);
-    const layout = layoutCardText(measure, model);
+    let layout;
+    try {
+      layout = layoutCardText(createMeasure(ctx, families), model);
+    } catch (error) {
+      if (error instanceof ResonanceCardError) throw error;
+      throw new ResonanceCardError(
+        'compose-failed',
+        'The card text could not be composed.',
+        { cause: error },
+      );
+    }
 
-    drawBackdrop(ctx, model, assets);
-    drawFrame(ctx);
-    drawMasthead(ctx, model, layout, assets, families);
+    try {
+      drawBackdrop(ctx, model, assets);
+      drawFrame(ctx);
+      drawMasthead(ctx, model, layout, assets, families);
+    } catch (error) {
+      if (error instanceof ResonanceCardError) throw error;
+      throw new ResonanceCardError(
+        'compose-failed',
+        'The card artwork could not be composed.',
+        { cause: error },
+      );
+    }
 
     await drawProductionStill(ctx, model, controller.signal, () => timedOut);
     throwIfCancelled(controller.signal, timedOut);
 
-    drawMedallion(ctx, model, layout, families);
-    drawSpark(ctx, model, layout, families);
-    drawPlaques(ctx, model, layout, families);
-    drawFooter(ctx, model, layout, assets, families);
+    try {
+      drawMedallion(ctx, model, layout, families);
+      drawSpark(ctx, model, layout, families);
+      drawPlaques(ctx, model, layout, families);
+      drawFooter(ctx, model, layout, assets, families);
+    } catch (error) {
+      if (error instanceof ResonanceCardError) throw error;
+      throw new ResonanceCardError(
+        'compose-failed',
+        'The card artwork could not be composed.',
+        { cause: error },
+      );
+    }
 
     throwIfCancelled(controller.signal, timedOut);
-    const blob = await raceAbort(canvasToPngBlob(canvas), controller.signal);
+    let blob;
+    try {
+      blob = await raceAbort(canvasToPngBlob(canvas), controller.signal);
+    } catch (error) {
+      if (error instanceof ResonanceCardError || error?.name === 'AbortError') {
+        throw error;
+      }
+      throw new ResonanceCardError(
+        'encode-failed',
+        'The card could not be encoded.',
+        { cause: error },
+      );
+    }
     throwIfCancelled(controller.signal, timedOut);
     if (!blob || !blob.size) {
       throw new ResonanceCardError(
@@ -1933,7 +2089,22 @@ export async function createResonanceCard(result, options = {}) {
       );
     }
     const filename = `resonance-card-${model.dateKey}.png`;
-    const file = new File([blob], filename, { type: 'image/png' });
+    let file;
+    try {
+      if (typeof File !== 'function') {
+        throw new Error('File construction is unavailable.');
+      }
+      file = new File([blob], filename, { type: 'image/png' });
+      if (!file || !file.size) {
+        throw new Error('The card file was empty.');
+      }
+    } catch (error) {
+      throw new ResonanceCardError(
+        'file-create-failed',
+        'The card file could not be created.',
+        { cause: error },
+      );
+    }
 
     return {
       file,

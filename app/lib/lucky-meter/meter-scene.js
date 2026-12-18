@@ -1633,6 +1633,7 @@ function measureRenderSurface(canvas) {
  *   artwork?: Promise<{ bitmap?: ImageBitmap, image?: HTMLImageElement, orientation?: string }|null> | null,
  *   onReady?: () => void,
  *   onUnavailable?: () => void,
+ *   onError?: (error: unknown) => void,
  *   onContextLost?: () => void,
  *   onContextRestored?: () => void,
  * }} options
@@ -1664,6 +1665,7 @@ export async function createLuckyMeterScene({
   still = null,
   onReady,
   onUnavailable,
+  onError,
   onContextLost,
   onContextRestored,
 } = {}) {
@@ -1773,6 +1775,7 @@ export async function createLuckyMeterScene({
         error,
       );
       onUnavailable?.();
+      onError?.(error);
     },
   });
 

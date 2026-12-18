@@ -96,7 +96,6 @@ import {
   getPaletteForStoredColour,
   getSeasonForDateKey,
 } from '../app/lib/lucky-meter/sparks-and-seasonal-colours';
-import { shareDailyResult } from '../app/lib/lucky-meter/share';
 import {
   ENTERTAINMENT_DISCLAIMER,
   LUCKY_NUMBER_MAX,
@@ -151,7 +150,6 @@ interface DailyResonanceProps {
   isCompact?: boolean;
 }
 
-type ShareStatus = 'idle' | 'copied' | 'failed';
 type Stage =
   'idle' | 'anticipating' | 'generating' | 'landed' | 'pouring' | 'revealed';
 type VesselPhase = 'idle' | 'filling' | 'holding' | 'transferring' | 'settled';
@@ -266,7 +264,6 @@ export default function DailyResonance({
   // still covers the page. A direct visit has no entry, so this is true as soon
   // as the stage and leaves are ready, exactly as before.
   const arrivalVisible = isCompact || (arrivalReady && !entryCovering);
-  const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
   const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
   const [shareOpener, setShareOpener] = useState<HTMLElement | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -421,7 +418,6 @@ export default function DailyResonance({
   // The storyboard values are computed from elapsed time; this gate only limits
   // how often they are committed to React, matching the scene's paint cadence.
   const lastMotionPaintRef = useRef(-Infinity);
-  const shareTimerRef = useRef<number | null>(null);
   const wheelSpinRef = useRef<ReturnType<typeof buildColourSpin> | null>(null);
   const revealStartRef = useRef(0);
   // True once the generating stage has painted, so its first visible frame is
@@ -1535,7 +1531,6 @@ export default function DailyResonance({
       setVesselPhase('settled');
       setStageDuration(duration);
       setEventCompleted(eventDone);
-      setShareStatus('idle');
       setAnnouncement(
         `Today's resonance is ${saved.percentage} percent. ${saved.tier.label}. ${saved.tier.message} Lucky Number ${saved.luckyNumber}. Lucky Colour ${saved.colour.name}.`,
       );
@@ -1691,7 +1686,6 @@ export default function DailyResonance({
       sparkWritingStartedRef.current = false;
       setDockReady(false);
       setLeavesCleared(true);
-      setShareStatus('idle');
       setSharePreviewOpen(false);
       setShareOpener(null);
       setAnnouncement('');
@@ -1729,8 +1723,6 @@ export default function DailyResonance({
       clearSequence();
       visitsAbortRef.current?.abort();
       visitsAbortRef.current = null;
-      if (shareTimerRef.current !== null)
-        window.clearTimeout(shareTimerRef.current);
 
       audioStopTimersRef.current.forEach((timer) => window.clearTimeout(timer));
       audioStopTimersRef.current = [];
@@ -1866,7 +1858,6 @@ export default function DailyResonance({
     });
 
     setResult(next);
-    setShareStatus('idle');
     setEventCompleted(false);
     setSparkWriting(false);
     setSparkComplete(false);
@@ -1976,31 +1967,8 @@ export default function DailyResonance({
     stopEventAudio,
   ]);
 
-  const performTextShare = useCallback(async () => {
-    if (!result) return null;
-
-    const outcome = await shareDailyResult(result);
-    if (!isMountedRef.current) return outcome;
-
-    if (outcome.status === 'copied') {
-      setShareStatus('copied');
-    } else if (outcome.status === 'failed') {
-      setShareStatus('failed');
-    } else {
-      setShareStatus('idle');
-      return outcome;
-    }
-
-    if (shareTimerRef.current !== null)
-      window.clearTimeout(shareTimerRef.current);
-    shareTimerRef.current = window.setTimeout(() => {
-      if (isMountedRef.current) setShareStatus('idle');
-    }, 2400);
-    return outcome;
-  }, [result]);
-
-  // Both Share controls open the Resonance Card preview. The existing text
-  // share flow stays intact as the fallback when card generation fails.
+  // Both Share controls open the Resonance Card preview. The dialog owns
+  // explicit image sharing, PNG saving and Share as text.
   const handleShare = useCallback(
     (event?: React.MouseEvent<HTMLButtonElement>) => {
       if (!result) return;
@@ -2014,29 +1982,6 @@ export default function DailyResonance({
   const handleCloseSharePreview = useCallback(() => {
     setSharePreviewOpen(false);
   }, []);
-
-  const handleTextShareFallback = useCallback(async () => {
-    const outcome = await performTextShare();
-    if (!outcome) return true;
-    if (outcome.status === 'failed') return false;
-    setSharePreviewOpen(false);
-    return true;
-  }, [performTextShare]);
-
-  const shareLabel =
-    shareStatus === 'copied'
-      ? 'Copied ✓'
-      : shareStatus === 'failed'
-        ? 'Sharing unavailable'
-        : 'Share My Resonance';
-  // The corner control is deliberately small; its accessible name stays the
-  // full action so the visible label can be one short word.
-  const dockShareLabel =
-    shareStatus === 'copied'
-      ? 'Copied ✓'
-      : shareStatus === 'failed'
-        ? 'Unavailable'
-        : 'Share';
 
   const showSparkWriting = (sparkWriting || sparkComplete) && Boolean(result);
   const arrivalPending =
@@ -2175,7 +2120,7 @@ export default function DailyResonance({
                 <span className="gold-cta-emoji" aria-hidden="true">
                   ✦
                 </span>
-                {dockShareLabel}
+                Share
                 <span className="gold-sheen__clip" aria-hidden="true" />
               </button>
             )}
@@ -2425,7 +2370,7 @@ export default function DailyResonance({
                 <span className="gold-cta-emoji" aria-hidden="true">
                   ✦
                 </span>
-                {shareLabel}
+                Share My Resonance
                 <span className="gold-sheen__clip" aria-hidden="true" />
               </button>
               {sparkComplete && <div className="mt-2">{countdownBlock}</div>}
@@ -2442,7 +2387,6 @@ export default function DailyResonance({
         result={result}
         openerElement={shareOpener}
         onClose={handleCloseSharePreview}
-        onFallback={handleTextShareFallback}
       />
     </div>
   );

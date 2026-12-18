@@ -239,12 +239,16 @@ describe('Lucky Meter still mode', () => {
     expect(surface.start).not.toHaveBeenCalled();
   });
 
-  it('reports a failed still frame when the shared stage fails during render', async () => {
-    const { scene } = await buildStill();
+  it('forwards the frame error and reports a failed still frame when the shared stage fails during render', async () => {
+    const onError = vi.fn();
+    const { scene } = await buildStill({ onError });
+    const failure = new Error('frame failed');
     surface.render.mockImplementationOnce(() => {
-      callbacks.onError?.(new Error('frame failed'));
+      callbacks.onError?.(failure);
     });
     expect(scene.renderSettledFrame()).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(failure);
   });
 
   it('disposes the surface and owned resources, and refuses frames after disposal', async () => {
@@ -282,6 +286,16 @@ describe('Lucky Meter still mode', () => {
     expect(second).toBeNull();
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(onUnavailable).toHaveBeenCalledTimes(2);
+  });
+
+  it('forwards still-mode context loss through the shared surface', async () => {
+    const onContextLost = vi.fn();
+    await buildStill({ onContextLost });
+    expect(surfaceFactory.create.mock.calls[0][0].onContextLost).toEqual(
+      expect.any(Function),
+    );
+    surfaceFactory.create.mock.calls[0][0].onContextLost();
+    expect(onContextLost).toHaveBeenCalledTimes(1);
   });
 
   it('returns null and reports unavailable when WebGL is missing', async () => {

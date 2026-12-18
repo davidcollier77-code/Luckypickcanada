@@ -23,6 +23,7 @@ import {
 import {
   ResonanceCardError,
   buildResonanceCardModel,
+  describeResonanceCardError,
 } from '../app/lib/lucky-meter/share-card-model';
 
 function makeResult({
@@ -333,5 +334,26 @@ describe('Resonance Card model — validation and immutability', () => {
     expect(model.colour.hex).not.toBe('#000000');
     expect(model.colour.texture.grain).not.toBe(0.99);
     expect(model.sparkMessage).not.toBe('Changed');
+  });
+
+  it('exposes stage, cause and human reasons for typed card errors', () => {
+    const cause = new Error('network down');
+    const error = new ResonanceCardError('fonts-unavailable', 'Fonts failed.', {
+      stage: 'fonts',
+      cause,
+    });
+    expect(error.name).toBe('ResonanceCardError');
+    expect(error.code).toBe('fonts-unavailable');
+    expect(error.stage).toBe('fonts');
+    expect(error.cause).toBe(cause);
+    expect(describeResonanceCardError(error)).toBe(
+      'The card fonts could not be loaded.',
+    );
+    expect(describeResonanceCardError({ code: 'preview-decode-failed' })).toBe(
+      'The generated card PNG could not be decoded for preview.',
+    );
+    expect(describeResonanceCardError({ code: 'unknown-code' })).toBe(
+      'An unexpected error stopped the card from being prepared.',
+    );
   });
 });

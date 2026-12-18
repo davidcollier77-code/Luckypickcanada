@@ -1,11 +1,12 @@
 /**
  * Sharing for the Daily Resonance result.
  *
- * Native sharing is always preferred. On a device that accepts the generated
- * Resonance Card PNG, the native sheet receives the image file with the same
- * title, share text and URL. A cancelled share sheet is a deliberate user
- * action, so it never falls through to the clipboard. The clipboard is used
- * only when native sharing is unavailable or actually fails.
+ * Native sharing is always preferred. On a device that confirms acceptance of
+ * the generated Resonance Card PNG, the native sheet receives the image file
+ * with the same title, share text and URL. Image sharing never falls through
+ * to clipboard or text sharing: a cancelled share sheet is a deliberate user
+ * action, and a failure is reported so the visitor can save the PNG or choose
+ * Share as text explicitly. The text-only flow keeps its clipboard fallback.
  */
 import {
   ENTERTAINMENT_DISCLAIMER,
@@ -46,14 +47,21 @@ export function isShareCancellation(error) {
 }
 
 /**
- * True only when the browser explicitly accepts this exact image file.
- * Missing, false or throwing `canShare` means file sharing is unsupported.
+ * True only when the browser exposes native sharing and explicitly accepts
+ * this exact image file. Missing `share`, missing/false/throwing `canShare`
+ * means file sharing is unsupported.
  */
 export function canShareImageFile(file, navigatorObject) {
   if (!file) return false;
   const nav =
     navigatorObject || (typeof navigator !== 'undefined' ? navigator : null);
-  if (!nav || typeof nav.canShare !== 'function') return false;
+  if (
+    !nav ||
+    typeof nav.share !== 'function' ||
+    typeof nav.canShare !== 'function'
+  ) {
+    return false;
+  }
   try {
     return nav.canShare({ files: [file] }) === true;
   } catch {
@@ -65,6 +73,161 @@ function resolveNavigator(options) {
   return (
     options?.navigator || (typeof navigator !== 'undefined' ? navigator : null)
   );
+}
+
+function previewAbortError(reason) {
+  if (reason instanceof Error) return reason;
+  try {
+    return new DOMException(
+      'The Resonance Card preview was cancelled.',
+      'AbortError',
+    );
+  } catch {
+    const error = new Error('The Resonance Card preview was cancelled.');
+    error.name = 'AbortError';
+    return error;
+  }
+}
+
+/**
+ * Decodes one generated PNG preview URL before it is shown as ready.
+ *
+ * @param {string} url Object URL for the generated PNG file.
+ * @param {{
+ *   ImageCtor?: typeof Image,
+ *   expectedWidth?: number,
+ *   expectedHeight?: number,
+ *   timeoutMs?: number,
+ *   signal?: AbortSignal,
+ *   createError?: (message: string, cause?: unknown) => Error,
+ * }} [options]
+ * @returns {Promise<{ image: HTMLImageElement, width: number, height: number }>}
+ */
+export function decodePreviewImage(url, options = {}) {
+  const ImageCtor = Object.prototype.hasOwnProperty.call(options, 'ImageCtor')
+    ? options.ImageCtor
+    : typeof Image !== 'undefined'
+      ? Image
+      : null;
+  const expectedWidth = Number.isFinite(options.expectedWidth)
+    ? options.expectedWidth
+    : 0;
+  const expectedHeight = Number.isFinite(options.expectedHeight)
+    ? options.expectedHeight
+    : 0;
+  const timeoutMs = Number.isFinite(options.timeoutMs)
+    ? Math.max(1, options.timeoutMs)
+    : 15000;
+  const signal = options.signal || null;
+  const createError =
+    options.createError ||
+    ((message, cause) => {
+      const error = new Error(message);
+      error.name = 'PreviewDecodeError';
+      if (cause !== undefined) error.cause = cause;
+      return error;
+    });
+
+  return new Promise((resolve, reject) => {
+    if (!url || typeof url !== 'string') {
+      reject(createError('No card preview URL was created.'));
+      return;
+    }
+    if (!ImageCtor) {
+      reject(createError('Preview image decoding is unavailable.'));
+      return;
+    }
+    if (signal?.aborted) {
+      reject(previewAbortError(signal.reason));
+      return;
+    }
+
+    let image;
+    try {
+      image = new ImageCtor();
+    } catch (error) {
+      reject(createError('The preview image could not be created.', error));
+      return;
+    }
+
+    let settled = false;
+    let timer = null;
+    const cleanup = () => {
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener?.('abort', onAbort);
+      try {
+        image.onload = null;
+        image.onerror = null;
+      } catch {
+        // The image may already be detached.
+      }
+    };
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      callback(value);
+    };
+    const fail = (message, cause) =>
+      finish(reject, createError(message, cause));
+    const onAbort = () => finish(reject, previewAbortError(signal?.reason));
+    signal?.addEventListener?.('abort', onAbort, { once: true });
+    timer = setTimeout(() => {
+      fail('The preview image did not decode in time.');
+    }, timeoutMs);
+
+    const readDimensions = () => ({
+      width: Number(image.naturalWidth ?? image.width ?? 0),
+      height: Number(image.naturalHeight ?? image.height ?? 0),
+    });
+    const handleLoad = () => {
+      try {
+        if (settled) return;
+        const { width, height } = readDimensions();
+        if (expectedWidth && width !== expectedWidth) {
+          fail(`The preview decoded at an unexpected width of ${width}px.`);
+          return;
+        }
+        if (expectedHeight && height !== expectedHeight) {
+          fail(`The preview decoded at an unexpected height of ${height}px.`);
+          return;
+        }
+        finish(resolve, { image, width, height });
+      } catch (error) {
+        fail('The preview image could not be decoded.', error);
+      }
+    };
+
+    // `decode()` is required before the preview is marked ready. The load
+    // event is only a fallback for browsers without `decode()`; a load that
+    // fires while decoding is pending must not bypass a later decode failure.
+    const usesDecode = typeof image.decode === 'function';
+    image.onerror = () =>
+      fail('The preview image could not be decoded from its URL.');
+    if (!usesDecode) {
+      image.onload = handleLoad;
+    }
+    try {
+      image.decoding = 'async';
+      image.src = url;
+    } catch (error) {
+      fail('The preview image could not be loaded.', error);
+      return;
+    }
+
+    if (usesDecode) {
+      Promise.resolve()
+        .then(() => image.decode())
+        .then(() => {
+          if (!settled) handleLoad();
+        })
+        .catch((error) => {
+          if (!settled) {
+            fail('The preview image could not be decoded from its URL.', error);
+          }
+        });
+    }
+  });
 }
 
 /**
@@ -104,13 +267,13 @@ export async function shareDailyResult(result, options = {}) {
   if (!text) return { method: 'none', status: 'failed' };
 
   const imageFile = options.imageFile || null;
-  let attemptedFileShare = false;
-  if (
-    imageFile &&
-    typeof navigatorObject?.share === 'function' &&
-    canShareImageFile(imageFile, navigatorObject)
-  ) {
-    attemptedFileShare = true;
+  if (imageFile) {
+    if (
+      typeof navigatorObject?.share !== 'function' ||
+      !canShareImageFile(imageFile, navigatorObject)
+    ) {
+      return { method: 'none', status: 'failed', reason: 'unsupported' };
+    }
     try {
       await navigatorObject.share({
         files: [imageFile],
@@ -123,15 +286,16 @@ export async function shareDailyResult(result, options = {}) {
       if (isShareCancellation(error)) {
         return { method: 'native', status: 'cancelled' };
       }
-      // A real image-share failure falls through to the clipboard.
+      return {
+        method: 'native',
+        status: 'failed',
+        reason: 'share-failed',
+        error,
+      };
     }
   }
 
-  if (
-    !attemptedFileShare &&
-    navigatorObject &&
-    typeof navigatorObject.share === 'function'
-  ) {
+  if (navigatorObject && typeof navigatorObject.share === 'function') {
     try {
       await navigatorObject.share({ title: SHARE_TITLE, text, url: SHARE_URL });
       return { method: 'native', status: 'shared' };

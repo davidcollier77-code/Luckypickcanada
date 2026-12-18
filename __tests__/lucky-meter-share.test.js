@@ -9,6 +9,7 @@ import {
   buildShareText,
   canShareImageFile,
   copyShareText,
+  decodePreviewImage,
   isShareCancellation,
   saveShareFile,
   shareDailyResult,
@@ -136,19 +137,29 @@ describe('image file sharing', () => {
     },
   );
 
-  it('checks canShare safely and only accepts an explicit true', () => {
-    expect(canShareImageFile(file, { canShare: () => true })).toBe(true);
-    expect(canShareImageFile(file, { canShare: () => false })).toBe(false);
-    expect(canShareImageFile(file, { canShare: () => 'yes' })).toBe(false);
+  it('checks native share and canShare safely and only accepts an explicit true', () => {
+    const share = () => Promise.resolve();
+    expect(canShareImageFile(file, { share, canShare: () => true })).toBe(true);
+    expect(canShareImageFile(file, { canShare: () => true })).toBe(false);
+    expect(canShareImageFile(file, { share, canShare: () => false })).toBe(
+      false,
+    );
+    expect(canShareImageFile(file, { share, canShare: () => 'yes' })).toBe(
+      false,
+    );
     expect(
       canShareImageFile(file, {
+        share,
         canShare: () => {
           throw new Error('no');
         },
       }),
     ).toBe(false);
+    expect(canShareImageFile(file, { share })).toBe(false);
     expect(canShareImageFile(file, {})).toBe(false);
-    expect(canShareImageFile(null, { canShare: () => true })).toBe(false);
+    expect(canShareImageFile(null, { share, canShare: () => true })).toBe(
+      false,
+    );
   });
 
   it('sends the image file with the unchanged title, text and URL', async () => {
@@ -175,6 +186,7 @@ describe('image file sharing', () => {
   it.each([
     ['missing', undefined],
     ['false', () => false],
+    ['non-boolean truthy', () => 'yes'],
     [
       'throwing',
       () => {
@@ -182,7 +194,7 @@ describe('image file sharing', () => {
       },
     ],
   ])(
-    'uses the existing text share when canShare is %s',
+    'does not fall back to text or clipboard when canShare is %s for an image',
     async (_label, canShare) => {
       const share = vi.fn().mockResolvedValue(undefined);
       const writeText = vi.fn();
@@ -193,17 +205,29 @@ describe('image file sharing', () => {
         navigator: navigatorObject,
       });
 
-      expect(share).toHaveBeenCalledTimes(1);
-      expect(share).toHaveBeenCalledWith({
-        title: 'My Daily Resonance',
-        text: buildShareText(result),
-        url: SHARE_URL,
-      });
-      expect(share.mock.calls[0][0]).not.toHaveProperty('files');
+      expect(share).not.toHaveBeenCalled();
       expect(writeText).not.toHaveBeenCalled();
-      expect(outcome).toEqual({ method: 'native', status: 'shared' });
+      expect(outcome).toEqual({
+        method: 'none',
+        status: 'failed',
+        reason: 'unsupported',
+      });
     },
   );
+
+  it('reports unsupported image sharing when share is missing even if canShare accepts', async () => {
+    const writeText = vi.fn();
+    const outcome = await shareDailyResult(result, {
+      imageFile: file,
+      navigator: { canShare: () => true, clipboard: { writeText } },
+    });
+    expect(writeText).not.toHaveBeenCalled();
+    expect(outcome).toEqual({
+      method: 'none',
+      status: 'failed',
+      reason: 'unsupported',
+    });
+  });
 
   it('does not copy when an image share is cancelled', async () => {
     const cancelled = Object.assign(new Error('Share canceled'), {
@@ -221,8 +245,9 @@ describe('image file sharing', () => {
     expect(outcome).toEqual({ method: 'native', status: 'cancelled' });
   });
 
-  it('copies the text when an image share fails for a non-cancellation reason', async () => {
-    const share = vi.fn().mockRejectedValue(new Error('No share target'));
+  it('reports a non-cancellation image failure without copying or sharing text', async () => {
+    const failure = new Error('No share target');
+    const share = vi.fn().mockRejectedValue(failure);
     const writeText = vi.fn().mockResolvedValue(undefined);
     const outcome = await shareDailyResult(result, {
       imageFile: file,
@@ -230,18 +255,14 @@ describe('image file sharing', () => {
     });
 
     expect(share).toHaveBeenCalledTimes(1);
-    expect(writeText).toHaveBeenCalledWith(buildShareText(result));
-    expect(outcome).toEqual({ method: 'clipboard', status: 'copied' });
-  });
-
-  it('reports a truthful failure when image share and clipboard both fail', async () => {
-    const share = vi.fn().mockRejectedValue(new Error('No share target'));
-    const writeText = vi.fn().mockRejectedValue(new Error('Denied'));
-    const outcome = await shareDailyResult(result, {
-      imageFile: file,
-      navigator: { canShare: () => true, share, clipboard: { writeText } },
+    expect(share.mock.calls[0][0].files).toEqual([file]);
+    expect(writeText).not.toHaveBeenCalled();
+    expect(outcome).toMatchObject({
+      method: 'native',
+      status: 'failed',
+      reason: 'share-failed',
+      error: failure,
     });
-    expect(outcome).toEqual({ method: 'clipboard', status: 'failed' });
   });
 });
 
@@ -368,5 +389,246 @@ describe('explicit copy and PNG download helpers', () => {
         schedule: vi.fn(),
       }),
     ).toBe(false);
+  });
+});
+
+describe('preview image decoding', () => {
+  function createImage({ decode, width = 1200, height = 1500 } = {}) {
+    return class MockImage {
+      constructor() {
+        this.onload = null;
+        this.onerror = null;
+        this.decoding = 'auto';
+        this.width = width;
+        this.height = height;
+      }
+      set src(value) {
+        this._src = value;
+      }
+      get src() {
+        return this._src;
+      }
+      decode() {
+        if (decode) return decode(this);
+        return Promise.resolve();
+      }
+    };
+  }
+
+  it('decodes a 1200 × 1500 preview URL and removes its handlers', async () => {
+    const ImageCtor = createImage();
+    let instance = null;
+    class TrackingImage extends ImageCtor {
+      constructor() {
+        super();
+        instance = this;
+      }
+    }
+    const decoded = await decodePreviewImage('blob:card', {
+      ImageCtor: TrackingImage,
+      expectedWidth: 1200,
+      expectedHeight: 1500,
+    });
+    expect(decoded).toMatchObject({ width: 1200, height: 1500 });
+    expect(decoded.image).toBe(instance);
+    expect(instance.decoding).toBe('async');
+    expect(instance.src).toBe('blob:card');
+    expect(instance.onload).toBeNull();
+    expect(instance.onerror).toBeNull();
+  });
+
+  it('falls back to load/error events when decode() is unavailable', async () => {
+    class LoadImage {
+      constructor() {
+        this.naturalWidth = 1200;
+        this.naturalHeight = 1500;
+      }
+      set src(value) {
+        this._src = value;
+        queueMicrotask(() => this.onload?.());
+      }
+      get src() {
+        return this._src;
+      }
+    }
+    await expect(
+      decodePreviewImage('blob:card', { ImageCtor: LoadImage }),
+    ).resolves.toMatchObject({ width: 1200, height: 1500 });
+
+    class ErrorImage {
+      set src(value) {
+        this._src = value;
+        queueMicrotask(() => this.onerror?.());
+      }
+    }
+    await expect(
+      decodePreviewImage('blob:card', { ImageCtor: ErrorImage }),
+    ).rejects.toThrow('could not be decoded from its URL');
+  });
+
+  it('waits for decode() even when load fires first and rejects a late decode failure', async () => {
+    let rejectDecode;
+    class LoadThenDecodeImage {
+      constructor() {
+        this.naturalWidth = 1200;
+        this.naturalHeight = 1500;
+      }
+      set src(value) {
+        this._src = value;
+        queueMicrotask(() => this.onload?.());
+      }
+      get src() {
+        return this._src;
+      }
+      decode() {
+        return new Promise((resolve, reject) => {
+          rejectDecode = reject;
+        });
+      }
+    }
+
+    const pending = decodePreviewImage('blob:card', {
+      ImageCtor: LoadThenDecodeImage,
+      expectedWidth: 1200,
+      expectedHeight: 1500,
+    });
+    let settled = false;
+    pending.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    rejectDecode(new Error('decode failed after load'));
+    await expect(pending).rejects.toThrow('could not be decoded from its URL');
+    expect(settled).toBe(true);
+  });
+
+  it('resolves only after decode() succeeds even when load fires first', async () => {
+    let resolveDecode;
+    class LoadThenDecodeImage {
+      constructor() {
+        this.naturalWidth = 1200;
+        this.naturalHeight = 1500;
+      }
+      set src(value) {
+        this._src = value;
+        queueMicrotask(() => this.onload?.());
+      }
+      get src() {
+        return this._src;
+      }
+      decode() {
+        return new Promise((resolve) => {
+          resolveDecode = resolve;
+        });
+      }
+    }
+
+    const pending = decodePreviewImage('blob:card', {
+      ImageCtor: LoadThenDecodeImage,
+      expectedWidth: 1200,
+      expectedHeight: 1500,
+    });
+    let settled = false;
+    pending.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    resolveDecode();
+    await expect(pending).resolves.toMatchObject({ width: 1200, height: 1500 });
+    expect(settled).toBe(true);
+  });
+
+  it('rejects when decode fails, dimensions differ or the image is unavailable', async () => {
+    const failure = new Error('bad png');
+    const customErrors = [];
+    await expect(
+      decodePreviewImage('blob:card', {
+        ImageCtor: createImage({ decode: () => Promise.reject(failure) }),
+        createError: (message, cause) => {
+          const error = Object.assign(new Error(message), {
+            code: 'preview-decode-failed',
+          });
+          error.cause = cause;
+          customErrors.push(error);
+          return error;
+        },
+      }),
+    ).rejects.toMatchObject({
+      code: 'preview-decode-failed',
+      message: 'The preview image could not be decoded from its URL.',
+    });
+    expect(customErrors[0].cause).toBe(failure);
+
+    await expect(
+      decodePreviewImage('blob:card', {
+        ImageCtor: createImage({ width: 600, height: 1500 }),
+        expectedWidth: 1200,
+      }),
+    ).rejects.toThrow('unexpected width of 600px');
+    await expect(
+      decodePreviewImage('blob:card', {
+        ImageCtor: createImage({ width: 1200, height: 900 }),
+        expectedHeight: 1500,
+      }),
+    ).rejects.toThrow('unexpected height of 900px');
+    await expect(
+      decodePreviewImage('blob:card', { ImageCtor: null }),
+    ).rejects.toThrow('decoding is unavailable');
+    await expect(
+      decodePreviewImage('', { ImageCtor: createImage() }),
+    ).rejects.toThrow('No card preview URL');
+  });
+
+  it('rejects with a timeout when the preview never decodes', async () => {
+    await expect(
+      decodePreviewImage('blob:card', {
+        ImageCtor: createImage({ decode: () => new Promise(() => {}) }),
+        timeoutMs: 10,
+      }),
+    ).rejects.toThrow('did not decode in time');
+  });
+
+  it('rejects with AbortError before and during decoding and cleans up', async () => {
+    const aborted = new AbortController();
+    aborted.abort();
+    await expect(
+      decodePreviewImage('blob:card', {
+        ImageCtor: createImage(),
+        signal: aborted.signal,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    const controller = new AbortController();
+    let instance = null;
+    class PendingImage extends createImage() {
+      constructor() {
+        super();
+        instance = this;
+      }
+      decode() {
+        return new Promise(() => {});
+      }
+    }
+    const pending = decodePreviewImage('blob:card', {
+      ImageCtor: PendingImage,
+      signal: controller.signal,
+      timeoutMs: 60000,
+    });
+    expect(instance).not.toBeNull();
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(instance.onload).toBeNull();
+    expect(instance.onerror).toBeNull();
   });
 });
