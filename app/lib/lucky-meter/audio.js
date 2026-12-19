@@ -25,10 +25,11 @@ import { invalidatePreparedResource } from '../resource-readiness.js';
 
 const SOUND_SOURCES = Object.freeze({
   // The reading identities: physical mechanical wheel turning and stop, a
-  // continuous natural water-motion bed for the percentage, real pen and
-  // scribble writing, tangible liquid pour and vessel finish, and a weighted
-  // golden bell arrival. All are mono 44.1 kHz 16-bit PCM derivatives of real
-  // Mixkit recordings (see the instrument sources document for each asset).
+  // natural slowed mechanical-counter texture for the percentage (no water
+  // bed), real pen and scribble writing, tangible liquid pour and vessel
+  // finish, and a weighted golden bell arrival. All are mono 44.1 kHz 16-bit
+  // PCM derivatives of real Mixkit recordings (see the instrument sources
+  // document for each asset).
   wheelTurn: { src: ['/sounds/lucky-meter-wheel-turn.wav'], volume: 0.8 },
   wheelStop: { src: ['/sounds/lucky-meter-wheel-stop.wav'], volume: 0.8 },
   percentageMotion: {
@@ -58,10 +59,14 @@ const SOUND_SOURCES = Object.freeze({
   },
   // The meteor pass is the trimmed whoosh (leading silence removed) with a
   // short high-frequency sizzle layered over it; the burnout is a separate
-  // short burn thud, never the lightning strike recording.
+  // natural fire-ignition thud (Mixkit 1326), never the lightning strike
+  // recording or the legacy resonant MP3.
   impactMeteor: { src: ['/sounds/lucky-meter-meteor-whoosh.wav'], volume: 1.0 },
   meteorSizzle: { src: ['/sounds/lucky-meter-meteor-sizzle.wav'], volume: 1.0 },
-  meteorBurn: { src: ['/sounds/mixkit-meteor.mp3'], volume: 1.0 },
+  meteorBurn: {
+    src: ['/sounds/lucky-meter-meteor-burn.wav'],
+    volume: 1.0,
+  },
   // The recorded thunder strike starts at t=0 and peaks inside the first half
   // second, so the strike lands with the flash instead of swelling in seconds
   // later; the delayed rumble is a separate layer in event-audio.js.

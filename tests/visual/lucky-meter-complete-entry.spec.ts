@@ -78,7 +78,7 @@ const CONSTRAINED_PROFILE = () => {
 const EVENT_CUE_FILES = [
   'lucky-meter-meteor-whoosh.wav',
   'lucky-meter-meteor-sizzle.wav',
-  'mixkit-meteor.mp3',
+  'lucky-meter-meteor-burn.wav',
   'lucky-meter-lightning-strike.wav',
   'lucky-meter-silver-burst.wav',
   'lucky-meter-willow-crackle.wav',

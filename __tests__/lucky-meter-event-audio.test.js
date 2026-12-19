@@ -143,8 +143,8 @@ describe('event audio cue map', () => {
       expect(isEventCue(cue)).toBe(false);
       expect(getCueLayers(cue, neutral)).toEqual([]);
     }
-    // The continuous natural percentage motion bed stays; the chime cues and
-    // lifecycle markers do not enter the playable map.
+    // The natural percentage counter cue stays; the chime cues and lifecycle
+    // markers do not enter the playable map.
     expect(EVENT_CUE_NAMES).toHaveLength(Object.keys(EVENT_CUE_LAYERS).length);
     expect(EVENT_CUE_NAMES).toHaveLength(24);
     expect(EVENT_CUE_NAMES).toContain('firework-willow');
@@ -193,14 +193,14 @@ describe('event audio cue map', () => {
       '/sounds/lucky-meter-spark-write.wav',
     ]);
 
-    // The continuous natural motion bed shares the generation window and
-    // settles exactly on 11,300 ms through its envelope and the 60 ms stop
-    // slack.
+    // The natural slowed-counter cue shares the generation window (no water
+    // bed) and settles exactly on 11,300 ms through its envelope and the 60 ms
+    // stop slack.
     expect(getCueLayers('percentage-motion', neutral)).toEqual([
       {
         sound: 'percentageMotion',
         rate: 1,
-        volume: 0.18,
+        volume: 0.22,
         fadeInMs: 260,
         fadeOutAtMs: 9040,
         fadeOutMs: 300,
@@ -216,8 +216,8 @@ describe('event audio cue map', () => {
     expect(
       PERCENTAGE_START_MS + motion.fadeOutAtMs + motion.fadeOutMs + 60,
     ).toBe(PERCENTAGE_END_MS);
-    expect(motion.volume).toBeGreaterThan(0.13);
-    expect(motion.volume).toBeLessThan(0.22);
+    expect(motion.volume).toBeGreaterThan(0.18);
+    expect(motion.volume).toBeLessThanOrEqual(0.22);
 
     expect(getCueLayers('colour-pour', neutral)).toEqual([
       { sound: 'colourPour', rate: 1, volume: 0.5 },
@@ -334,8 +334,11 @@ describe('event audio cue map', () => {
       'impactLightning',
     );
     expect(LUCKY_METER_SOUND_SOURCES.meteorBurn.src).toEqual([
-      '/sounds/mixkit-meteor.mp3',
+      '/sounds/lucky-meter-meteor-burn.wav',
     ]);
+    expect(LUCKY_METER_SOUND_SOURCES.meteorBurn.src).not.toContain(
+      '/sounds/mixkit-meteor.mp3',
+    );
     for (const layers of [entry, impact, finale, finaleImpact]) {
       expect(layers.map((layer) => layer.sound)).not.toContain(
         'impactLightning',

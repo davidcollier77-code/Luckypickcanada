@@ -45,11 +45,12 @@ export const EVENT_CUE_LAYERS = Object.freeze({
   // recordings (see public/sounds/lucky-meter-instrument-audio-sources.md):
   //   wheel-start / wheel-stop   physical rotation and a short mechanical
   //                              lock detent, shaped to the approved spin curve
-  //   percentage-motion          a continuous natural water-flow motion bed
-  //                              for the full 9.4 s generation window; it begins
-  //                              with the wheel and continues independently
-  //                              after the wheel stops, ending on the landing
-  //                              frame with no milestone ticks or accents
+  //   percentage-motion          a natural slowed mechanical-counter texture
+  //                              (Mixkit 1053) for the full 9.4 s generation
+  //                              window, with no water bed; it begins with the
+  //                              wheel and continues independently after the
+  //                              wheel stops, ending on the landing frame with
+  //                              no milestone accents
   //   colour-pour / bowl-full    a real 2 s liquid pour into glass and a
   //                              soft droplet vessel finish
   //   number-reveal              a weighted warm bell arrival
@@ -103,16 +104,17 @@ export const EVENT_CUE_LAYERS = Object.freeze({
   // the visual stop at 6,300 ms except the short mechanical detent.
   'wheel-start': [{ sound: 'wheelTurn', rate: 1, volume: 0.44 }],
   'wheel-stop': [{ sound: 'wheelStop', rate: 1, volume: 0.46 }],
-  // The percentage display's continuous natural water-motion bed: it covers
-  // the full 9.4 s generation window at a quiet level. The fade starts
+  // The percentage display's natural slowed mechanical counter (a recorded
+  // ticking counter, not water): it covers the full 9.4 s generation window
+  // at a quiet level with short natural spaces between ticks. The fade starts
   // 9,040 ms after cue start and runs 300 ms; the component's existing 60 ms
   // stop slack ends it exactly on the 11,300 ms landing frame, leaving no
-  // motion sound under the pour.
+  // percentage sound under the pour.
   'percentage-motion': [
     {
       sound: 'percentageMotion',
       rate: 1,
-      volume: 0.18,
+      volume: 0.22,
       fadeInMs: 260,
       fadeOutAtMs: 9040,
       fadeOutMs: 300,

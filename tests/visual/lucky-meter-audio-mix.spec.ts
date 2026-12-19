@@ -291,10 +291,12 @@ const READING_JOBS: Record<string, Job> = {
       afterStop: [6.72, 7.2],
     },
   },
-  // Continuous natural motion layer only, at production timing. The 0.003 RMS
-  // threshold is about -50.5 dBFS: clearly above browser noise and well below
-  // the measured motion body, so it flags real dropouts rather than normal
-  // level evolution during the settle fade.
+  // Natural slowed-counter percentage layer only, at production timing. The
+  // 0.003 RMS threshold is about -50.5 dBFS: above browser noise and below the
+  // measured counter body (0.0063 RMS at volume 0.22). The recorded ticks leave
+  // natural spaces of at most about 0.25 s, so a longer run flags a real
+  // dropout; the final settle coincides with the cue's 300 ms fade and stop
+  // slack and stays within that same space.
   percentageMotionOnly: {
     layers: layersFor('percentage-motion', PERCENTAGE_START_MS / 1000),
     seconds: 11.8,
@@ -313,9 +315,9 @@ const READING_JOBS: Record<string, Job> = {
       afterSettle: [11.32, 11.8],
     },
   },
-  // Percentage-only lifecycle at the production times: the continuous natural
-  // motion bed runs through the full generation window and continues after
-  // the wheel stops. No wheel layer and no accent ticks are present.
+  // Percentage-only lifecycle at the production times: the natural slowed
+  // counter runs through the full generation window and continues after the
+  // wheel stops. No water bed, wheel layer or milestone accents are present.
   percentageOnly: {
     layers: READING_SCHEDULE.filter(({ cue }) =>
       cue.startsWith('percentage-'),
@@ -652,7 +654,16 @@ test.describe('Lucky Meter celebration audio mix', () => {
       '/sounds/lucky-meter-meteor-sizzle.wav',
     ]);
     expect(LUCKY_METER_SOUND_SOURCES.meteorBurn.src).toEqual([
-      '/sounds/mixkit-meteor.mp3',
+      '/sounds/lucky-meter-meteor-burn.wav',
+    ]);
+    // The legacy resonant MP3 is no longer any production source.
+    const allSources = Object.values(LUCKY_METER_SOUND_SOURCES).flatMap(
+      (source) => source.src,
+    );
+    expect(allSources).not.toContain('/sounds/mixkit-meteor.mp3');
+    expect(allSources).toContain('/sounds/lucky-meter-meteor-burn.wav');
+    expect(LUCKY_METER_SOUND_SOURCES.percentageMotion.src).toEqual([
+      '/sounds/lucky-meter-percentage-motion.wav',
     ]);
     for (const cue of [
       'meteor-enter',
@@ -833,7 +844,7 @@ test.describe('Lucky Meter celebration audio mix', () => {
 });
 
 test.describe('Lucky Meter reading audio mix', () => {
-  test('Reading: wheel turns and settles, continuous natural percentage motion carries past the wheel stop, writing uses pen and paper, pour fills the vessel and the number arrives as the culmination', async ({
+  test('Reading: wheel turns and settles, the natural percentage counter carries past the wheel stop, writing uses pen and paper, pour fills the vessel and the number arrives as the culmination', async ({
     page,
   }, testInfo) => {
     test.skip(
@@ -1033,9 +1044,10 @@ test.describe('Lucky Meter reading audio mix', () => {
     expect(w('wheelOnly', 'afterStop').rms).toBeLessThan(0.001);
     expect(measured.wheelOnly.tailRms ?? 1).toBeLessThan(0.001);
 
-    // Continuous natural percentage motion on its own: present throughout the
+    // Natural percentage counter on its own: present throughout the
     // 1.9-11.3 s window including after wheel stop, dropping to silence before
-    // the cue and after the settle.
+    // the cue and after the settle. The source is the Mixkit 1053 counter, not
+    // the retired water bed.
     expect(measured.percentageMotionOnly.clipped).toBe(0);
     expect(measured.percentageMotionOnly.peak).toBeGreaterThan(0.1);
     expect(measured.percentageMotionOnly.peak).toBeLessThan(0.22);
@@ -1062,9 +1074,9 @@ test.describe('Lucky Meter reading audio mix', () => {
       measured.percentageMotionOnly.gap?.longestSeconds ?? 1,
     ).toBeLessThanOrEqual(0.4);
 
-    // Percentage-only lifecycle: the continuous motion bed runs through the
-    // full generation window with no accent ticks, continues after the wheel
-    // stops, and ends in silence on the landing frame.
+    // Percentage-only lifecycle: the natural counter runs through the full
+    // generation window with no water bed or milestone accents, continues after
+    // the wheel stops, and ends in silence on the landing frame.
     expect(measured.percentageOnly.clipped).toBe(0);
     expect(measured.percentageOnly.peak).toBeGreaterThan(0.1);
     expect(measured.percentageOnly.peak).toBeLessThan(0.22);
@@ -1110,7 +1122,8 @@ test.describe('Lucky Meter reading audio mix', () => {
     expect(w('readingFull', 'wheelBody').rms).toBeGreaterThan(0.03);
     expect(w('readingFull', 'detent').rms).toBeGreaterThan(0.015);
     expect(w('readingFull', 'detent').peak).toBeLessThan(0.5);
-    // The natural motion bed carries the post-wheel valleys with no accents.
+    // The natural percentage counter carries the post-wheel valleys with no
+    // water bed or milestone accents.
     expect(w('readingFull', 'afterWheelGap').rms).toBeGreaterThan(0.004);
     expect(w('readingFull', 'afterWheelMotion').rms).toBeGreaterThan(0.004);
     expect(w('readingFull', 'afterWheelGap').rms).toBeLessThan(

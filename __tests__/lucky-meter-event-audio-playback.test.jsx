@@ -321,8 +321,8 @@ describe('Lucky Meter event cue playback', () => {
     for (const sound of eventSounds()) {
       expect(sound.play).not.toHaveBeenCalled();
     }
-    // The reading and writing layers, including the continuous percentage
-    // motion bed, also never start under reduced motion.
+    // The reading and writing layers, including the natural percentage
+    // counter cue, also never start under reduced motion.
     const motion = soundFor('lucky-meter-percentage-motion.wav');
     const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
     const messageWrite = soundFor('lucky-meter-message-write.wav');
@@ -458,7 +458,7 @@ describe('Lucky Meter event cue playback', () => {
     }
   });
 
-  it('schedules each reading identity on its storyboard beat and keeps natural percentage motion running after the wheel stops', async () => {
+  it('schedules each reading identity on its storyboard beat and keeps the natural percentage counter running after the wheel stops', async () => {
     const advance = async (ms) => {
       await act(async () => {
         vi.advanceTimersByTime(ms);
@@ -507,30 +507,30 @@ describe('Lucky Meter event cue playback', () => {
     expect(motion.play).toHaveBeenCalledTimes(1);
     expect(motion.rate).toHaveBeenCalledWith(1, 1);
     expect(motion.volume).toHaveBeenCalledWith(0, 1);
-    expect(motion.fade).toHaveBeenCalledWith(0, 0.18, 260, 1);
+    expect(motion.fade).toHaveBeenCalledWith(0, 0.22, 260, 1);
     expect(wheelStop.play).not.toHaveBeenCalled();
     expect(pour.play).not.toHaveBeenCalled();
     expect(full.play).not.toHaveBeenCalled();
     expect(messageWrite.play).not.toHaveBeenCalled();
 
-    // The wheel stops at 6,300 ms; the natural motion bed keeps playing.
+    // The wheel stops at 6,300 ms; the natural percentage counter keeps playing.
     await advance(4400);
     expect(wheelStop.play).toHaveBeenCalledTimes(1);
     expect(wheelStop.rate).toHaveBeenCalledWith(1, 1);
     expect(wheelStop.volume).toHaveBeenCalledWith(0.46, 1);
     expect(wheelTurn.play).toHaveBeenCalledTimes(1);
     expect(motion.play).toHaveBeenCalledTimes(1);
-    expect(motion.fade).not.toHaveBeenCalledWith(0.18, 0, 300, 1);
+    expect(motion.fade).not.toHaveBeenCalledWith(0.22, 0, 300, 1);
     expect(motion.stop).not.toHaveBeenCalled();
     expect(pour.play).not.toHaveBeenCalled();
 
     // The motion envelope begins its 300 ms fade at 10,940 ms.
     await advance(4640);
-    expect(motion.fade).toHaveBeenCalledWith(0.18, 0, 300, 1);
+    expect(motion.fade).toHaveBeenCalledWith(0.22, 0, 300, 1);
     expect(motion.stop).not.toHaveBeenCalled();
     expect(pour.play).not.toHaveBeenCalled();
 
-    // The motion bed fades out and stops exactly on the 11,300 ms pour frame.
+    // The percentage counter fades out and stops exactly on the 11,300 ms pour frame.
     await advance(360);
     expect(motion.stop).toHaveBeenCalledWith(1);
     expect(pour.play).toHaveBeenCalledTimes(1);
@@ -759,7 +759,7 @@ describe('Lucky Meter event cue playback', () => {
     });
     // Live reading audio is faded and stopped, and no old timer survives.
     expect(wheelTurn.fade).toHaveBeenCalledWith(0.44, 0, 120, 1);
-    expect(motion.fade).toHaveBeenCalledWith(0.18, 0, 120, 1);
+    expect(motion.fade).toHaveBeenCalledWith(0.22, 0, 120, 1);
     await act(async () => {
       vi.advanceTimersByTime(200);
     });
@@ -828,7 +828,7 @@ describe('Lucky Meter event cue playback', () => {
       view.rerender(<DailyResonance />);
     });
     expect(wheelTurn.fade).toHaveBeenCalledWith(0.44, 0, 120, 1);
-    expect(motion.fade).toHaveBeenCalledWith(0.18, 0, 120, 1);
+    expect(motion.fade).toHaveBeenCalledWith(0.22, 0, 120, 1);
     expect(wheelTurn.stop).not.toHaveBeenCalled();
     expect(motion.stop).not.toHaveBeenCalled();
 
@@ -883,7 +883,7 @@ describe('Lucky Meter event cue playback', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     expect(wheelTurn.fade).toHaveBeenCalledWith(0.44, 0, 120, 1);
-    expect(motion.fade).toHaveBeenCalledWith(0.18, 0, 120, 1);
+    expect(motion.fade).toHaveBeenCalledWith(0.22, 0, 120, 1);
     await act(async () => {
       vi.advanceTimersByTime(200);
     });
@@ -902,7 +902,7 @@ describe('Lucky Meter event cue playback', () => {
     // Hidden cleanup cancels the motion envelope timer, so the stopped instance
     // never receives a late fade/stop after the 11.3 s window has passed.
     expect(motion.stop).toHaveBeenCalledTimes(1);
-    expect(motion.fade).not.toHaveBeenCalledWith(0.18, 0, 300, 1);
+    expect(motion.fade).not.toHaveBeenCalledWith(0.22, 0, 300, 1);
     expect(wheelStop.play).not.toHaveBeenCalled();
     expect(pour.play).not.toHaveBeenCalled();
     expect(full.play).not.toHaveBeenCalled();
@@ -961,7 +961,7 @@ describe('Lucky Meter event cue playback', () => {
 
     act(() => view.unmount());
     expect(wheelTurn.fade).toHaveBeenCalledWith(0.44, 0, 120, 1);
-    expect(motion.fade).toHaveBeenCalledWith(0.18, 0, 120, 1);
+    expect(motion.fade).toHaveBeenCalledWith(0.22, 0, 120, 1);
     expect(wheelTurn.unload).toHaveBeenCalled();
     expect(motion.unload).toHaveBeenCalled();
 

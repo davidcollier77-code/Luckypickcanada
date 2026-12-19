@@ -122,7 +122,7 @@ describe('Lucky Meter audio delivery', () => {
       '/sounds/lucky-meter-arrival-rustle.wav',
       '/sounds/lucky-meter-meteor-whoosh.wav',
       '/sounds/lucky-meter-meteor-sizzle.wav',
-      '/sounds/mixkit-meteor.mp3',
+      '/sounds/lucky-meter-meteor-burn.wav',
       '/sounds/lucky-meter-lightning-strike.wav',
       '/sounds/lucky-meter-firework-burst.wav',
       '/sounds/lucky-meter-silver-burst.wav',
@@ -133,6 +133,9 @@ describe('Lucky Meter audio delivery', () => {
     ]);
     expect(audio.LUCKY_METER_SOUND_KEYS).toHaveLength(20);
     expect(audio.LUCKY_METER_AUDIO_FILES).toHaveLength(20);
+    expect(audio.LUCKY_METER_AUDIO_FILES).not.toContain(
+      '/sounds/mixkit-meteor.mp3',
+    );
     for (const removed of ['percentageTick', 'segmentOpen', 'dockChime']) {
       expect(audio.LUCKY_METER_SOUND_KEYS, removed).not.toContain(removed);
     }
@@ -184,7 +187,9 @@ describe('Lucky Meter audio delivery', () => {
     expect(set.meteorSizzle.options.src).toEqual([
       '/sounds/lucky-meter-meteor-sizzle.wav',
     ]);
-    expect(set.meteorBurn.options.src).toEqual(['/sounds/mixkit-meteor.mp3']);
+    expect(set.meteorBurn.options.src).toEqual([
+      '/sounds/lucky-meter-meteor-burn.wav',
+    ]);
   });
 
   it('loads only the ten opening cues and resolves after they are loaded', async () => {

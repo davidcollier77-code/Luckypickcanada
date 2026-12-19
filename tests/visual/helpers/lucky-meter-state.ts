@@ -77,7 +77,7 @@ export const OPENING_AUDIO = [
 export const CELEBRATION_AUDIO = [
   '/sounds/lucky-meter-meteor-whoosh.wav',
   '/sounds/lucky-meter-meteor-sizzle.wav',
-  '/sounds/mixkit-meteor.mp3',
+  '/sounds/lucky-meter-meteor-burn.wav',
   '/sounds/lucky-meter-lightning-strike.wav',
   '/sounds/lucky-meter-firework-burst.wav',
   '/sounds/lucky-meter-silver-burst.wav',
