@@ -308,5 +308,13 @@ describe('Lucky Card reveal VFX and lifecycle contract', () => {
     expect(source).toMatch(
       /executeRevealState\(currentTransactionId\);\s+finishReveal\(currentTransactionId\);/,
     );
+    // Foreground-only context failure, delayed audio preparation and post-flip
+    // geometry stay on the same guarded path.
+    expect(source).toContain('if (!bgCtx || !fgCtx) {');
+    expect(source).toContain(
+      'scheduleRevealDeadlineTimers(performance.now());',
+    );
+    expect(source).toContain('function readCardMetrics(cardElement) {');
+    expect(source).toContain('readCardMetrics(cardRef.current)');
   });
 });

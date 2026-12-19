@@ -39,9 +39,20 @@ declare global {
   interface Window {
     __revealStorageWrites?: RevealWrite[];
     __revealCollectionEvents?: number;
-    __revealConsoleErrors?: string[];
+    __revealProbesCleanup?: () => void;
+    __revealRandomnessCleanup?: () => void;
+    __revealCleanups?: Array<() => void>;
   }
 }
+
+test.afterEach(async ({ page }) => {
+  await page
+    .evaluate(() => {
+      window.__revealCleanups?.forEach((cleanup) => cleanup());
+      window.__revealCleanups = [];
+    })
+    .catch(() => {});
+});
 
 async function openReveal(page: Page) {
   await page.goto('/reveal', {
@@ -55,6 +66,8 @@ async function openReveal(page: Page) {
 
 async function installProbes(page: Page) {
   await page.evaluate(() => {
+    // Re-running the probe must not stack patches or listeners.
+    window.__revealProbesCleanup?.();
     window.__revealStorageWrites = [];
     window.__revealCollectionEvents = 0;
     const originalSetItem = Storage.prototype.setItem;
@@ -74,15 +87,25 @@ async function installProbes(page: Page) {
       }
       return originalSetItem.call(this, key, value);
     };
-    window.addEventListener('unlockedCardsUpdated', () => {
+    const onCollectionUpdated = () => {
       window.__revealCollectionEvents =
         (window.__revealCollectionEvents ?? 0) + 1;
-    });
+    };
+    window.addEventListener('unlockedCardsUpdated', onCollectionUpdated);
+    window.__revealProbesCleanup = () => {
+      Storage.prototype.setItem = originalSetItem;
+      window.removeEventListener('unlockedCardsUpdated', onCollectionUpdated);
+      window.__revealProbesCleanup = undefined;
+    };
+    window.__revealCleanups ??= [];
+    window.__revealCleanups.push(() => window.__revealProbesCleanup?.());
   });
 }
 
 async function stubRevealRandomness(page: Page, roll: number) {
   await page.evaluate((tierRoll) => {
+    window.__revealRandomnessCleanup?.();
+    const originalGetRandomValues = crypto.getRandomValues;
     let firstCall = true;
     crypto.getRandomValues = ((array: ArrayBufferView) => {
       const values = array as unknown as {
@@ -96,6 +119,12 @@ async function stubRevealRandomness(page: Page, roll: number) {
       firstCall = false;
       return array;
     }) as typeof crypto.getRandomValues;
+    window.__revealRandomnessCleanup = () => {
+      crypto.getRandomValues = originalGetRandomValues;
+      window.__revealRandomnessCleanup = undefined;
+    };
+    window.__revealCleanups ??= [];
+    window.__revealCleanups.push(() => window.__revealRandomnessCleanup?.());
   }, roll);
 }
 
@@ -327,6 +356,17 @@ for (const tier of TIERS) {
     page,
   }) => {
     test.setTimeout(50_000);
+    let releaseAudio: () => void = () => {};
+    const holdStandardAudio = tier.tier === 'standard';
+    if (holdStandardAudio) {
+      const audioGate = new Promise<void>((resolve) => {
+        releaseAudio = resolve;
+      });
+      await page.route('**/sounds/standard_*.mp3', async (route) => {
+        await audioGate;
+        await route.continue();
+      });
+    }
     const button = await openReveal(page);
     await installProbes(page);
     await stubRevealRandomness(page, tier.roll);
@@ -339,6 +379,17 @@ for (const tier of TIERS) {
       { timeout: 4_000 },
     );
     await expect.poll(() => page.locator('canvas').count()).toBe(2);
+
+    if (holdStandardAudio) {
+      // Hold the preload behind the click, then release it 2 s later. The
+      // click-time timers stay bounded, but the normal reveal deadline must
+      // follow the delayed animation start instead of revealing before the flip.
+      const chargingAt = Date.now();
+      await page.waitForTimeout(2_000);
+      releaseAudio();
+      await page.waitForTimeout(Math.max(0, chargingAt + 5_700 - Date.now()));
+      await expect(page.locator('[data-reveal-stage]')).toHaveCount(0);
+    }
 
     await assertPostFlipVisuals(page, tier);
 
@@ -411,11 +462,17 @@ test('unavailable Canvas 2D fails open at the flip boundary without sticking in 
       contextId: string,
       ...args: unknown[]
     ) {
-      if (contextId === '2d') return null;
+      // Only the foreground canvas loses its 2D context; the background pass
+      // still works, so the partial failure must take the same fallback.
+      if (contextId === '2d' && this.className.includes('z-[30]')) return null;
       return originalGetContext.apply(this, [contextId, ...args] as Parameters<
         typeof originalGetContext
       >);
     } as typeof HTMLCanvasElement.prototype.getContext;
+    window.__revealCleanups ??= [];
+    window.__revealCleanups.push(() => {
+      HTMLCanvasElement.prototype.getContext = originalGetContext;
+    });
   });
   await stubRevealRandomness(page, TIERS[0].roll);
 
@@ -449,10 +506,17 @@ test('a canvas rendering exception fails open at the flip boundary without stick
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await page.evaluate(() => {
+    const originalCreateRadialGradient =
+      CanvasRenderingContext2D.prototype.createRadialGradient;
     CanvasRenderingContext2D.prototype.createRadialGradient =
       function failingGradient() {
         throw new Error('simulated canvas rendering failure');
       };
+    window.__revealCleanups ??= [];
+    window.__revealCleanups.push(() => {
+      CanvasRenderingContext2D.prototype.createRadialGradient =
+        originalCreateRadialGradient;
+    });
   });
   await stubRevealRandomness(page, TIERS[0].roll);
 

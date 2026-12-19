@@ -40,7 +40,7 @@ Temporary frame captures, contact sheets and debug scripts were kept in the loca
 ### Lifecycle guarantees
 
 - `executeRevealState(transactionId)` and `finishReveal(transactionId)` are idempotent and transaction-guarded (`completedTransactionRef`, `isRevealedRef`, mounted/current-transaction checks). Daily record and collection writes plus the `unlockedCardsUpdated` event occur once; duplicate completion calls return `false` without writing or restarting.
-- Reveal and completion deadline timers are created at click time before any audio await (tier flip-end + 150 ms and sequence-end + 350 ms; 0 under reduced motion). `reconcileRevealDeadlines` checks them on visibility return.
+- Reveal and completion deadline timers are created at click time before any audio await (tier flip-end + 150 ms and sequence-end + 350 ms; 0 under reduced motion) as a bounded stall fallback. Once audio preparation finishes, the normal path re-anchors these timers and deadline refs to the actual animation start; if the click-time fallback already revealed the card, the late continuation calls `finishReveal` and returns. `reconcileRevealDeadlines` checks them on visibility return.
 - Missing background/foreground contexts, draw exceptions, context loss on either canvas and other render failures fail open through `handleRevealFailure`: before reveal it cancels RAF and reveals + finishes at the flip-end deadline; after reveal it finishes immediately. Late `contextrestored` events cannot restart a completed draw. `watchContextLoss` listeners are attached to both canvases only while generating and removed on cleanup.
 - Reduced motion reveals and finishes synchronously with zero-delay deadlines, no RAF loop, no canvases and no active-experience hold.
 - Strict Mode: mount setup restores `isMountedRef.current = true` and keeps a usable motion sequence; superseded sequence disposal is deferred with `queueMicrotask` guarded by a pending ref so the real unmount still disposes. `stopAll` cancels RAF and all reveal/failure/fallback/audio timers and stops Howl/Web Audio nodes. Audio files, cue mappings, scheduling, volumes and timing expressions are unchanged.
@@ -68,6 +68,30 @@ Frames from the production build were captured and inspected for all six viewpor
 | Adjacent reveal Playwright specs | PASS | `lucky-reveal-selection.spec.ts` + `crystal-ball-daily-limit.spec.ts`: 13/13 passed (27.9 s) |
 | Dev Strict Mode smoke | PASS | `pnpm dev --webpack --hostname 127.0.0.1 --port 3000`; real click revealed the Standard stage at 5,499 ms, removed both canvases at 9,458 ms, phase `presented`, exactly one daily write and one collection write, no generating text and no page errors. |
 | Pre-submit verification gate | PASS | `SPEC_KIT_BASE_REF=3b1f9b75caa688a362ab75a54c86b25832b14810 ./freebuff-verify.sh --pre-submit` exit 0: whitespace checks, Spec Kit task gate and all Python QA-checker regression tests passed; the only advisory is the pre-existing unrelated `__tests__/hero.test.js` focused-test warning. |
+
+## PR #2212 review follow-up (2026-12-19)
+
+External review comments and inline findings were re-verified against the code at head `60638b724ead049fd255df17e9742e54a1d43981` before editing:
+
+- **Copilot — `crypto.getRandomValues` stub, `Storage.prototype.setItem` patch and listener not restored (valid test hygiene):** Playwright creates a fresh context per test, so cross-test reuse was not occurring, but in-page cleanup and double-patch protection were missing. `tests/visual/lucky-card-reveal-vfx.spec.ts` now restores both globals, removes the named `unlockedCardsUpdated` listener, restores the canvas prototype patches, and runs registered cleanups in `test.afterEach`; repeated probe installation first tears down its previous patch. The unused `__revealConsoleErrors` declaration was removed.
+- **HeyDeer — reveal deadlines not synchronized with the actual flip when audio preparation is slow (valid):** Click-time timers stay as a bounded stall fallback, but after audio preparation the normal path now re-anchors reveal and completion timers/deadline refs to the actual animation start. If the click-time fallback already revealed the card, the late continuation calls `finishReveal` and returns instead of starting an animation that could reset the card. The Standard tier Playwright test holds the standard audio preload for 2 s, asserts the stage is still hidden 5.7 s after charging, then passes the full color/completion assertions after release.
+- **HeyDeer — molten runoff not anchored to the card's current position (valid):** `renderCanvas` now refreshes `cardMetricsRef` from `readCardMetrics(cardRef.current)` each post-flip frame and passes the same metrics to both canvas passes, so the effect follows the card when the revealed countdown inserts and when the page scrolls, without changing pre-flip aim or the seeded material progression. A temporary probe measured 2,983 foreground bronze pixels at the current card bottom band before a 90 px scroll and 2,950 after the card moved up 90 px (card bottom shifted from 594 to 618 px at reveal, +24 px countdown insertion; probe removed before commit).
+- **HeyDeer — foreground-only 2D context failure bypassed the fallback (valid):** `renderCanvas` now treats `!bgCtx || !fgCtx` as a rendering failure and calls `handleRevealFailure`. The unavailable-Canvas-2D Playwright test now makes only the foreground (`z-[30]`) context return null while the background context still works, verifying the flip-boundary fallback, canvas removal and single storage write.
+- **CI advisory — listener without cleanup (valid):** fixed with the named listener and `removeEventListener` cleanup above.
+- **Pullfrog — no confirmed issues; note about reduced-motion post-audio setup:** verified not a defect. The existing early-return guard excludes reduced motion on purpose so reduced-motion draws still schedule the preserved audio cues; completion remains idempotent and no canvas/RAF work runs. No change made.
+- **Structural guard:** `__tests__/lucky-card-reveal-presentation.test.js` now pins the foreground-context check, deadline re-anchor call, metric helper and per-frame metric read.
+
+Follow-up verification (2026-12-19, Node v24.22.1 / pnpm 10.30.3):
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Prettier write + check on changed supported files | PASS | `app/lucky-card-reveal.js`, `tests/visual/lucky-card-reveal-vfx.spec.ts`, `__tests__/lucky-card-reveal-presentation.test.js` |
+| Focused Vitest (presentation, reveal audio delivery, feature image social sharing, smart scheduling) | PASS | 4 files / 65 tests |
+| TypeScript | PASS | `pnpm exec tsc --noEmit` exit 0 |
+| Clean production build | PASS | `.next` 420,111,043 B + `public` 38,768,173 B = 458,879,216 B (**437.62 MiB**, strictly below 495 MiB) |
+| Updated production Playwright real-flow spec, all projects | PASS | 24/24 (2.3 m, no retries); Standard tier ran with 2 s held preload; Canvas fallback ran foreground-only |
+| Playwright JSON timing run | PASS | stats.duration 139,499 ms, 24 expected / 0 unexpected / 0 flaky; shard-plan weight updated to 139,499 ms; shard estimates 2,794,800 / 2,795,599 ms (ratio 1.0003 < 1.1) |
+| Temporary review probes (removed before commit) | PASS | Geometry probe: foreground metal pixels at the current card-bottom band 2,983 before scroll / 2,950 after a 90 px scroll. Held-audio late-continuation probe: card revealed with 2 canvases while preload stayed held, then 0 canvases after release with stage/heading intact, single storage keys and no page errors. |
 
 ## Limitations
 

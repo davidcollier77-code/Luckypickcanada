@@ -39,6 +39,18 @@ function localDateKey(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
+function readCardMetrics(cardElement) {
+  if (!cardElement) return null;
+  const rect = cardElement.getBoundingClientRect();
+  if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+  return {
+    cx: rect.left + rect.width / 2,
+    cy: rect.top + rect.height / 2,
+    w: rect.width,
+    h: rect.height,
+  };
+}
+
 const TIER_HITS = {
   standard: 3,
   premium: 4,
@@ -2174,7 +2186,9 @@ export default function LuckyCardReveal() {
     const fgCtx = fgCanvasRef.current
       ? getCanvas2DContext(fgCanvasRef.current)
       : null;
-    if (!bgCtx) {
+    // Both passes are required for the complete reveal; fail open if either
+    // 2D context cannot be created.
+    if (!bgCtx || !fgCtx) {
       handleRevealFailure(transactionId);
       return;
     }
@@ -2433,9 +2447,16 @@ export default function LuckyCardReveal() {
               const afterglowTime = hitLocalTime - F_AFTERGLOW_START;
               if (afterglowTime >= 0 && afterglowTime < POST_FLIP_DISSIPATION) {
                 const linearT = clamp01(afterglowTime / POST_FLIP_DISSIPATION);
+                // The countdown above the card and page scroll move the card
+                // while the canvases stay fixed. Re-anchor both post-flip
+                // passes to its current viewport box without changing the
+                // pre-flip strike aim or the seeded material progression.
+                const postFlipMetrics =
+                  readCardMetrics(cardRef.current) ?? cardMetricsRef.current;
+                cardMetricsRef.current = postFlipMetrics;
                 drawMoltenBurnout(
                   bgCtx,
-                  cardMetricsRef.current,
+                  postFlipMetrics,
                   tier,
                   linearT,
                   particlesRef.current,
@@ -2444,7 +2465,7 @@ export default function LuckyCardReveal() {
                 if (fgCtx) {
                   drawMoltenBurnout(
                     fgCtx,
-                    cardMetricsRef.current,
+                    postFlipMetrics,
                     tier,
                     linearT,
                     particlesRef.current,
@@ -2507,8 +2528,10 @@ export default function LuckyCardReveal() {
       }
     }
 
-    // Deadlines are anchored to the click, before any audio await, so a stalled
-    // decode or rendering failure can never leave the reveal generating forever.
+    // Click-time deadlines guarantee that a stalled audio decode or rendering
+    // failure can never leave the reveal generating forever. Once audio
+    // preparation finishes, the normal path re-anchors these timers to the
+    // actual animation start so the flip and the 4.2 s aftermath stay aligned.
     const deadlineHits = Object.hasOwn(TIER_HITS, card.tier)
       ? TIER_HITS[card.tier]
       : 3;
@@ -2519,27 +2542,37 @@ export default function LuckyCardReveal() {
     const completionDelayMs = shouldReduceMotion
       ? 0
       : Math.round((deadlineFinalHitStart + FINAL_HIT_DISSIPATE) * 1000 + 350);
-    revealDeadlineAtRef.current = performance.now() + revealDelayMs;
-    completionDeadlineAtRef.current = performance.now() + completionDelayMs;
-
-    revealTimerRef.current = setTimeout(() => {
-      revealTimerRef.current = null;
-      if (
-        !isMountedRef.current ||
-        audioTransactionIdRef.current !== currentTransactionId
-      )
-        return;
-      executeRevealState(currentTransactionId);
-    }, revealDelayMs);
-    fallbackTimerRef.current = setTimeout(() => {
-      fallbackTimerRef.current = null;
-      if (
-        !isMountedRef.current ||
-        audioTransactionIdRef.current !== currentTransactionId
-      )
-        return;
-      finishReveal(currentTransactionId);
-    }, completionDelayMs);
+    const scheduleRevealDeadlineTimers = (referenceAt) => {
+      if (revealTimerRef.current) {
+        clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
+      }
+      if (fallbackTimerRef.current) {
+        clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+      revealDeadlineAtRef.current = referenceAt + revealDelayMs;
+      completionDeadlineAtRef.current = referenceAt + completionDelayMs;
+      revealTimerRef.current = setTimeout(() => {
+        revealTimerRef.current = null;
+        if (
+          !isMountedRef.current ||
+          audioTransactionIdRef.current !== currentTransactionId
+        )
+          return;
+        executeRevealState(currentTransactionId);
+      }, revealDelayMs);
+      fallbackTimerRef.current = setTimeout(() => {
+        fallbackTimerRef.current = null;
+        if (
+          !isMountedRef.current ||
+          audioTransactionIdRef.current !== currentTransactionId
+        )
+          return;
+        finishReveal(currentTransactionId);
+      }, completionDelayMs);
+    };
+    scheduleRevealDeadlineTimers(performance.now());
 
     let webAudioReady = false;
 
@@ -2640,28 +2673,28 @@ export default function LuckyCardReveal() {
       }
     }
 
-    if (
-      completedTransactionRef.current === currentTransactionId &&
-      !shouldReduceMotion
-    ) {
-      return;
+    if (!shouldReduceMotion) {
+      if (
+        isRevealedRef.current ||
+        completedTransactionRef.current === currentTransactionId
+      ) {
+        // A stalled audio preparation already hit the click-time fallback.
+        // Complete instead of starting a late animation that could restart an
+        // already revealed card.
+        finishReveal(currentTransactionId);
+        return;
+      }
+      if (revealFailureRef.current) return;
+      // Audio preparation can outlast the click. Re-anchor the normal reveal
+      // and completion deadlines to the actual animation start; the click-time
+      // timers remain the bounded fallback while audio is still pending.
+      scheduleRevealDeadlineTimers(performance.now());
     }
 
     const innerWidth = window.innerWidth;
     const innerHeight = window.innerHeight;
 
-    let initialMetrics = null;
-    if (cardRef.current) {
-      const rect = cardRef.current.getBoundingClientRect();
-      if (rect && rect.width > 0 && rect.height > 0) {
-        initialMetrics = {
-          cx: rect.left + rect.width / 2,
-          cy: rect.top + rect.height / 2,
-          w: rect.width,
-          h: rect.height,
-        };
-      }
-    }
+    const initialMetrics = readCardMetrics(cardRef.current);
 
     requestAnimationFrame(() => {
       if (
