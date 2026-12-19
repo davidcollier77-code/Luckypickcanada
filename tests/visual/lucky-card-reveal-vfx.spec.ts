@@ -42,6 +42,7 @@ declare global {
     __revealProbesCleanup?: () => void;
     __revealRandomnessCleanup?: () => void;
     __revealCleanups?: Array<() => void>;
+    __revealTestSetVisibility?: (hidden: boolean, offsetMs?: number) => void;
   }
 }
 
@@ -279,6 +280,103 @@ async function sampleRevealCanvases(
   }, tier);
 }
 
+type MetalAttachmentSample = {
+  card: {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    width: number;
+    height: number;
+  };
+  scrollY: number;
+  count: number;
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  centroidY: number;
+};
+
+async function sampleForegroundMetalAttachment(
+  page: Page,
+  tier: TierConfig['tier'],
+): Promise<MetalAttachmentSample | null> {
+  return page.evaluate((activeTier) => {
+    const cardElement = document.querySelector('.card-container');
+    const canvas = Array.from(document.querySelectorAll('canvas')).find(
+      (element) => getComputedStyle(element).zIndex === '30',
+    );
+    if (!cardElement || !canvas) return null;
+    const rect = cardElement.getBoundingClientRect();
+    const context = canvas.getContext('2d');
+    if (!context || canvas.width === 0 || canvas.height === 0) return null;
+    const scaleX = canvas.width / window.innerWidth;
+    const scaleY = canvas.height / window.innerHeight;
+    const isMetal = (red: number, green: number, blue: number) => {
+      if (activeTier === 'standard') {
+        return (
+          red > 130 &&
+          red > blue + 42 &&
+          green > 52 &&
+          green < red - 12 &&
+          blue < 178
+        );
+      }
+      if (activeTier === 'flagship') {
+        return red > 150 && red > blue + 62 && green > 78 && green > blue + 22;
+      }
+      return (
+        red > 130 &&
+        green > 135 &&
+        blue > 140 &&
+        Math.abs(red - green) < 28 &&
+        Math.abs(green - blue) < 28 &&
+        blue - red < 34
+      );
+    };
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    let count = 0;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let sumY = 0;
+    for (let y = 0; y < canvas.height; y += 2) {
+      for (let x = 0; x < canvas.width; x += 2) {
+        const index = (y * canvas.width + x) * 4;
+        if (data[index + 3] < 24) continue;
+        if (!isMetal(data[index], data[index + 1], data[index + 2])) continue;
+        const cssX = x / scaleX;
+        const cssY = y / scaleY;
+        count += 1;
+        sumY += cssY;
+        if (cssX < minX) minX = cssX;
+        if (cssX > maxX) maxX = cssX;
+        if (cssY < minY) minY = cssY;
+        if (cssY > maxY) maxY = cssY;
+      }
+    }
+    return {
+      card: {
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
+        width: rect.width,
+        height: rect.height,
+      },
+      scrollY: window.scrollY,
+      count,
+      minX,
+      minY,
+      maxX,
+      maxY,
+      centroidY: count > 0 ? sumY / count : 0,
+    };
+  }, tier);
+}
+
 async function assertPostFlipVisuals(page: Page, tier: TierConfig) {
   const stage = page.locator(`[data-reveal-stage="${tier.tier}"]`);
   await expect(stage).toBeVisible({ timeout: 18_000 });
@@ -412,6 +510,253 @@ for (const tier of TIERS) {
     expect(pageErrors).toEqual([]);
   });
 }
+
+test('slow Standard audio outlasting the reveal fallback finishes once without restarting', async ({
+  page,
+}) => {
+  test.setTimeout(30_000);
+  let releaseAudio: () => void = () => {};
+  const audioGate = new Promise<void>((resolve) => {
+    releaseAudio = resolve;
+  });
+  let audioReleased = false;
+  let heldAudioRequests = 0;
+  await page.route('**/sounds/standard_*.mp3', async (route) => {
+    heldAudioRequests += 1;
+    await audioGate;
+    await route.continue();
+  });
+  const button = await openReveal(page);
+  await installProbes(page);
+  await stubRevealRandomness(page, TIERS[0].roll);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  const clickedAt = Date.now();
+  await clickReveal(page, button, true);
+  await expect(page.locator('[data-motion-phase="charging"]')).toHaveCount(1, {
+    timeout: 4_000,
+  });
+  await expect.poll(() => page.locator('canvas').count()).toBe(2);
+
+  // The click-time reveal fallback reveals the card while the audio preload
+  // is still held; generating and both canvases remain until completion.
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible({
+    timeout: 7_000,
+  });
+  expect(Date.now() - clickedAt).toBeLessThan(8_000);
+  expect(audioReleased).toBe(false);
+  expect(heldAudioRequests).toBeGreaterThan(0);
+  await expect(page.locator('canvas')).toHaveCount(2);
+
+  // Release the audio after the fallback reveal. The late continuation must
+  // finish the existing transaction instead of starting a second animation.
+  const releasedAt = Date.now();
+  audioReleased = true;
+  releaseAudio();
+  await expect(page.locator('canvas')).toHaveCount(0, { timeout: 2_000 });
+  expect(Date.now() - releasedAt).toBeLessThan(2_000);
+  await expect(page.locator('[data-motion-phase="presented"]')).toHaveCount(1);
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: TIERS[0].title }),
+  ).toBeVisible();
+  await expectSingleRevealStorage(page, TIERS[0].cardId);
+
+  await page.waitForTimeout(700);
+  expect(await page.locator('canvas').count()).toBe(0);
+  await expect(page.locator('[data-motion-phase="presented"]')).toHaveCount(1);
+  const { writes, collectionEvents } = await readWrites(page);
+  expect(writes.filter((write) => write.key === STORAGE_KEY)).toHaveLength(1);
+  expect(writes.filter((write) => write.key === COLLECTION_KEY)).toHaveLength(
+    1,
+  );
+  expect(collectionEvents).toBe(1);
+  expect(pageErrors).toEqual([]);
+});
+
+test('post-flip molten metal stays attached to the card after the countdown appears and after a scroll', async ({
+  page,
+}) => {
+  test.setTimeout(35_000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const button = await openReveal(page);
+  await installProbes(page);
+  await stubRevealRandomness(page, TIERS[0].roll);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  await clickReveal(page, button, true);
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible({
+    timeout: 18_000,
+  });
+  await expect(page.getByText('Resets in:')).toBeVisible();
+  await expect(page.locator('canvas')).toHaveCount(2);
+
+  await page.waitForTimeout(1_900);
+  const beforeScroll = await sampleForegroundMetalAttachment(page, 'standard');
+  expect(beforeScroll).not.toBeNull();
+  const before = beforeScroll!;
+  expect(before.count, 'foreground molten metal pixels').toBeGreaterThan(300);
+  // The countdown replaces the pre-reveal button block and moves the card, so
+  // the metal must be anchored to the card's current viewport box.
+  expect(before.minY).toBeGreaterThanOrEqual(before.card.top - 60);
+  expect(before.minY).toBeLessThanOrEqual(before.card.top + 48);
+  expect(before.minX).toBeGreaterThanOrEqual(before.card.left - 80);
+  expect(before.minX).toBeLessThanOrEqual(before.card.left + 48);
+  expect(before.maxX).toBeGreaterThanOrEqual(before.card.right - 48);
+  expect(before.maxX).toBeLessThanOrEqual(before.card.right + 80);
+  expect(before.maxY).toBeGreaterThanOrEqual(before.card.bottom - 20);
+
+  await page.evaluate(() => window.scrollBy(0, 120));
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThanOrEqual(100);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let secondFrame = 0;
+        const firstFrame = requestAnimationFrame(() => {
+          cancelAnimationFrame(firstFrame);
+          secondFrame = requestAnimationFrame(() => {
+            cancelAnimationFrame(secondFrame);
+            resolve();
+          });
+        });
+      }),
+  );
+  const afterScroll = await sampleForegroundMetalAttachment(page, 'standard');
+  expect(afterScroll).not.toBeNull();
+  const after = afterScroll!;
+  expect(
+    after.count,
+    'foreground molten metal pixels after scroll',
+  ).toBeGreaterThan(300);
+  const cardShift = before.card.top - after.card.top;
+  const scrollShift = after.scrollY - before.scrollY;
+  expect(cardShift).toBeGreaterThan(80);
+  expect(Math.abs(cardShift - scrollShift)).toBeLessThanOrEqual(12);
+  // The metal moved with the card instead of staying at the old viewport position.
+  expect(after.minY).toBeGreaterThanOrEqual(after.card.top - 60);
+  expect(after.minY).toBeLessThanOrEqual(after.card.top + 48);
+  expect(Math.abs(before.minY - after.minY - cardShift)).toBeLessThanOrEqual(
+    30,
+  );
+  expect(
+    Math.abs(before.centroidY - after.centroidY - cardShift),
+  ).toBeLessThanOrEqual(40);
+  expect(after.minX).toBeGreaterThanOrEqual(after.card.left - 80);
+  expect(after.minX).toBeLessThanOrEqual(after.card.left + 48);
+  expect(after.maxX).toBeGreaterThanOrEqual(after.card.right - 48);
+  expect(after.maxX).toBeLessThanOrEqual(after.card.right + 80);
+  expect(after.maxY).toBeGreaterThanOrEqual(after.card.bottom - 20);
+  await expect(page.getByText('Resets in:')).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
+test('tab hide/show reconciles reveal and completion deadlines once', async ({
+  page,
+}) => {
+  test.setTimeout(25_000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const button = await openReveal(page);
+  await installProbes(page);
+  await stubRevealRandomness(page, TIERS[0].roll);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  await page.evaluate(() => {
+    const documentVisibilityDescriptor = Object.getOwnPropertyDescriptor(
+      document,
+      'visibilityState',
+    );
+    const performanceNowDescriptor = Object.getOwnPropertyDescriptor(
+      performance,
+      'now',
+    );
+    const originalPerformanceNow = performance.now.bind(performance);
+    let hidden = false;
+    let offsetMs = 0;
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => (hidden ? 'hidden' : 'visible'),
+    });
+    Object.defineProperty(performance, 'now', {
+      configurable: true,
+      value: () => originalPerformanceNow() + offsetMs,
+    });
+    window.__revealTestSetVisibility = (
+      nextHidden,
+      nextOffsetMs = offsetMs,
+    ) => {
+      hidden = nextHidden;
+      offsetMs = nextOffsetMs;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    window.__revealCleanups ??= [];
+    window.__revealCleanups.push(() => {
+      if (documentVisibilityDescriptor) {
+        Object.defineProperty(
+          document,
+          'visibilityState',
+          documentVisibilityDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(document, 'visibilityState');
+      }
+      if (performanceNowDescriptor) {
+        Object.defineProperty(performance, 'now', performanceNowDescriptor);
+      } else {
+        Reflect.deleteProperty(performance, 'now');
+      }
+      window.__revealTestSetVisibility = undefined;
+    });
+  });
+
+  await clickReveal(page, button, true);
+  await expect(page.locator('[data-motion-phase="charging"]')).toHaveCount(1, {
+    timeout: 4_000,
+  });
+  await expect.poll(() => page.locator('canvas').count()).toBe(2);
+
+  // Hide while charging and move virtual time past the reveal deadline. No
+  // reconciliation may happen until the document becomes visible again.
+  await page.evaluate(() => window.__revealTestSetVisibility?.(true, 8_000));
+  await expect(page.locator('[data-reveal-stage]')).toHaveCount(0);
+  await expect(page.locator('canvas')).toHaveCount(2);
+
+  // Returning after only the reveal deadline reveals once and keeps the
+  // generating state and canvases until the completion deadline.
+  await page.evaluate(() => window.__revealTestSetVisibility?.(false, 8_000));
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible({
+    timeout: 1_500,
+  });
+  await expect(page.locator('canvas')).toHaveCount(2);
+  await expect(page.locator('[data-reveal-charge="standard"]')).toHaveCount(1);
+  await expectSingleRevealStorage(page, TIERS[0].cardId);
+
+  // Returning after the completion deadline finishes the same transaction
+  // once without another storage write.
+  await page.evaluate(() => window.__revealTestSetVisibility?.(true, 14_000));
+  await page.evaluate(() => window.__revealTestSetVisibility?.(false, 14_000));
+  await expect(page.locator('canvas')).toHaveCount(0, { timeout: 1_500 });
+  await expect(page.locator('[data-reveal-charge="standard"]')).toHaveCount(0);
+  await expect(page.locator('[data-motion-phase="presented"]')).toHaveCount(1);
+  await expect(
+    page.getByRole('heading', { name: TIERS[0].title }),
+  ).toBeVisible();
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible();
+
+  await page.waitForTimeout(500);
+  expect(await page.locator('canvas').count()).toBe(0);
+  const { writes, collectionEvents } = await readWrites(page);
+  expect(writes.filter((write) => write.key === STORAGE_KEY)).toHaveLength(1);
+  expect(writes.filter((write) => write.key === COLLECTION_KEY)).toHaveLength(
+    1,
+  );
+  expect(collectionEvents).toBe(1);
+  expect(pageErrors).toEqual([]);
+});
 
 test('reduced motion reveals the card immediately, clears generating state and writes once', async ({
   page,
