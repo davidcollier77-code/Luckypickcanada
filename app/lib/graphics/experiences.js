@@ -137,7 +137,7 @@ export const VISUAL_EXPERIENCES = Object.freeze([
         // 20 files, measured from public/sounds with zlib.gzipSync), so the
         // hub's weight budget accounts for audio honestly instead of the blind
         // kind estimate.
-        bytes: 4_249_008,
+        bytes: 3_927_277,
         background: false,
         // Audio is prepared by this same hub run, but it is not a gate for the
         // arrival: the welcome screen needs the visuals and the route's own

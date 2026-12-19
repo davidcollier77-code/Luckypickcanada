@@ -26,11 +26,11 @@ const READING_ASSETS = [
     title: 'Gear metallic lock sound',
   },
   {
-    file: 'lucky-meter-percentage-motion.wav',
+    file: 'lucky-meter-percentage-counter.wav',
     duration: 9.4,
     bytes: 829_124,
-    mixkit: '3126',
-    title: 'Water flowing ambience loop',
+    mixkit: '1053',
+    title: 'Ticking counter',
   },
   {
     file: 'lucky-meter-message-write.wav',
@@ -118,12 +118,16 @@ describe('Lucky Meter reading audio assets', () => {
       expect(measured.rms, asset.file).toBeGreaterThan(0.02);
       expect(measured.clipped, asset.file).toBe(0);
     }
-    // The retired wine-glass tick is gone from the shipped set.
-    expect(
-      existsSync(
-        join(process.cwd(), 'public/sounds/lucky-meter-percentage-tick.wav'),
-      ),
-    ).toBe(false);
+    // The retired wine-glass tick and the old immutable-URL water/counter
+    // filename are gone from the shipped set.
+    for (const retired of [
+      'lucky-meter-percentage-tick.wav',
+      'lucky-meter-percentage-motion.wav',
+    ]) {
+      expect(existsSync(join(process.cwd(), 'public/sounds', retired))).toBe(
+        false,
+      );
+    }
   });
 
   it('keeps the wheel rotation long enough for the whole 4,400 ms window and the stop detent short', () => {
@@ -152,12 +156,12 @@ describe('Lucky Meter reading audio assets', () => {
     expect(lastWindowEnergy(3.0)).toBeGreaterThan(0.05);
   });
 
-  it('keeps the natural percentage motion bed continuous, faded and long enough for the 9,400 ms generation window', () => {
-    const motion = readWav('lucky-meter-percentage-motion.wav');
+  it('ships the slowed natural counter for percentage generation with short mechanical spaces and a clean fade', () => {
+    const motion = readWav('lucky-meter-percentage-counter.wav');
     expect(motion.duration).toBeCloseTo(9.4, 6);
     expect(motion.peak).toBeCloseTo(0.86, 2);
-    expect(motion.rms).toBeGreaterThan(0.04);
-    expect(motion.rms).toBeLessThan(0.08);
+    expect(motion.rms).toBeGreaterThan(0.025);
+    expect(motion.rms).toBeLessThan(0.035);
     expect(motion.clipped).toBe(0);
 
     const samples = motion.wav;
@@ -177,25 +181,81 @@ describe('Lucky Meter reading audio assets', () => {
       return Math.sqrt(sum / Math.max(1, count));
     };
 
-    // The real water recording is continuously available: no 50 ms slice from
-    // 0.3 s to 8.8 s drops below 0.025 RMS, and no slice spikes like a loud
-    // transient.
+    // The real mechanical counter has a regular pulse train with brief natural
+    // spaces, not a continuous noise floor: every half-second window of the
+    // active body carries real ticks, without any sustained loud bed.
     const bodyBins = [];
-    for (let start = 0.3; start + 0.05 <= 8.8; start += 0.05) {
-      const rms = windowRms(start, start + 0.05);
+    for (let start = 0.3; start + 0.5 <= 8.8; start += 0.05) {
+      const rms = windowRms(start, start + 0.5);
       bodyBins.push(rms);
-      expect(rms, `motion slice ${start.toFixed(2)} s`).toBeGreaterThan(0.025);
-      expect(rms, `motion slice ${start.toFixed(2)} s`).toBeLessThan(0.2);
+      expect(rms, `motion window ${start.toFixed(2)} s`).toBeGreaterThan(0.02);
+      expect(rms, `motion window ${start.toFixed(2)} s`).toBeLessThan(0.06);
     }
     expect(bodyBins.length).toBeGreaterThan(150);
-    expect(Math.max(...bodyBins) / Math.min(...bodyBins)).toBeLessThan(5);
+    expect(Math.max(...bodyBins) / Math.min(...bodyBins)).toBeLessThan(2);
 
-    // The asset starts and ends at silence with a gradual fade-out inside the
-    // final 540 ms; the component envelope finishes the last settle at 11.3 s.
+    // The natural inter-tick spaces stay short at asset level; no 50 ms run
+    // drops below 0.002 RMS for longer than 0.15 s in the active body.
+    let quietRun = 0;
+    let longestQuietRun = 0;
+    for (let start = 0.3; start + 0.05 <= 8.8; start += 0.05) {
+      if (windowRms(start, start + 0.05) < 0.002) {
+        quietRun += 1;
+        longestQuietRun = Math.max(longestQuietRun, quietRun * 0.05);
+      } else {
+        quietRun = 0;
+      }
+    }
+    expect(longestQuietRun).toBeLessThanOrEqual(0.15);
+
+    // The asset starts and ends at silence, its own 280 ms fade starts at
+    // 9.12 s inside the cue's 300 ms fade, and the component stop slack ends
+    // it at 11.3 s.
     expect(windowRms(0, 0.02)).toBeLessThan(0.005);
     expect(windowRms(9.38, 9.4)).toBeLessThan(0.005);
+    expect(windowRms(9.04, 9.12)).toBeLessThan(windowRms(8.8, 9.04));
     expect(windowRms(9.1, 9.4)).toBeLessThan(windowRms(4, 6) * 0.7);
     expect(windowRms(8.8, 8.86)).toBeGreaterThan(windowRms(9.38, 9.4) * 10);
+  });
+
+  it('ships the natural Meteor burn replacement with immediate ignition and no legacy ring-out', () => {
+    const burn = readWav('lucky-meter-meteor-burn.wav');
+    expect(
+      statSync(
+        join(process.cwd(), 'public/sounds', 'lucky-meter-meteor-burn.wav'),
+      ).size,
+    ).toBe(60_020);
+    expect(burn.duration).toBeCloseTo(0.68, 3);
+    expect(burn.peak).toBeCloseTo(0.72, 2);
+    expect(burn.rms).toBeGreaterThan(0.11);
+    expect(burn.rms).toBeLessThan(0.14);
+    expect(burn.clipped).toBe(0);
+
+    const samples = burn.wav;
+    const windowRms = (fromSeconds, toSeconds) => {
+      let sum = 0;
+      let count = 0;
+      const from = Math.max(0, Math.round(fromSeconds * 44_100));
+      const to = Math.min(
+        Math.floor(samples.byteLength - 44) / 2,
+        Math.round(toSeconds * 44_100),
+      );
+      for (let sample = from; sample < to; sample += 1) {
+        const value = samples.readInt16LE(44 + sample * 2) / 32_768;
+        sum += value * value;
+        count += 1;
+      }
+      return Math.sqrt(sum / Math.max(1, count));
+    };
+    expect(windowRms(0, 0.12)).toBeGreaterThan(0.08);
+    expect(windowRms(0.1, 0.46)).toBeGreaterThan(0.05);
+    expect(windowRms(0.46, 0.68)).toBeLessThan(0.01);
+    expect(windowRms(0.66, 0.68)).toBeLessThan(0.005);
+    // The legacy ringing MP3 stays on disk for traceability but is replaced by
+    // the new WAV derivative in the Lucky Meter mapping.
+    expect(
+      existsSync(join(process.cwd(), 'public/sounds', 'mixkit-meteor.mp3')),
+    ).toBe(true);
   });
 
   it('isolates the natural droplet and single-bell arrival without secondary chimes', () => {
@@ -240,8 +300,13 @@ describe('Lucky Meter reading audio assets', () => {
     expect(doc).not.toContain('Cinematic church bell hit');
     expect(doc).not.toContain('Relaxing bell chime');
     expect(doc).toContain('percentage-motion');
+    expect(doc).toContain('Spec 322');
+    expect(doc).not.toMatch(/percentage-motion\.wav`\s*\|\s*Mixkit 3126/);
     expect(doc).toContain(
       'specs/320-lucky-meter-natural-audio/evidence/measurements.md',
+    );
+    expect(doc).toContain(
+      'specs/322-lucky-meter-audio-refinement/evidence/measurements.md',
     );
 
     const cinematic = readFileSync(
@@ -254,10 +319,17 @@ describe('Lucky Meter reading audio assets', () => {
     expect(cinematic).toContain('lucky-meter-instrument-audio-sources.md');
     expect(cinematic).toContain('20-key set and 20 files');
     expect(cinematic).not.toContain('21-key set and 22 files');
+    expect(cinematic).toContain('lucky-meter-meteor-burn.wav');
+    expect(cinematic).toContain('Mixkit 1326');
+    expect(cinematic).toContain(
+      'specs/322-lucky-meter-audio-refinement/evidence/measurements.md',
+    );
+    expect(cinematic).not.toContain('`meteorBurn` → `mixkit-meteor.mp3`');
     for (const [id, title] of [
       ['3023', 'Burning asteroide flyby'],
       ['2405', 'Thunder strike in storm'],
       ['2989', 'Fireworks bang in sky'],
+      ['1326', 'Fast ignition fire'],
     ]) {
       expect(cinematic).toContain(id);
       expect(cinematic).toContain(title);
@@ -272,6 +344,7 @@ describe('Lucky Meter reading audio assets', () => {
       'electrical_arc.mp3',
       'standard_electrical_arc.mp3',
       'mixkit-magical-impact.mp3',
+      'mixkit-meteor.mp3',
     ]) {
       expect(
         existsSync(join(process.cwd(), 'public/sounds', retained)) ||

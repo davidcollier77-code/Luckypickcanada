@@ -98,8 +98,8 @@ describe('Choreography', () => {
       expect(getCueLayers(cue, () => 0.5).length, cue).toBeGreaterThan(0);
     }
     // Shared frames keep a fixed order: wheel-start then percentage-motion at
-    // generation start, and the continuous motion bed runs through the wheel
-    // stop to the landing frame with no milestone accents.
+    // generation start, and the continuous counter envelope runs through the
+    // wheel stop to the landing frame with no milestone accents.
     for (let index = 1; index < schedule.length; index += 1) {
       expect(schedule[index].atMs).toBeGreaterThanOrEqual(
         schedule[index - 1].atMs,
@@ -135,20 +135,20 @@ describe('Choreography', () => {
     expect(scheduled).not.toContain('message-write');
   });
 
-  it('keeps the percentage motion bed continuous after the wheel stops', () => {
+  it('keeps the percentage counter envelope running after the wheel stops', () => {
     const schedule = getRevealCueSchedule();
     const motionCue = schedule.find(({ cue }) => cue === 'percentage-motion');
     const wheelStop = schedule.find(({ cue }) => cue === 'wheel-stop');
     const pour = schedule.find(({ cue }) => cue === 'colour-pour');
     const [motion] = getCueLayers('percentage-motion', () => 0.5);
-    // The bed is still sounding at the wheel stop and fades only at landing.
+    // The cue is still active at the wheel stop and fades only at landing.
     expect(
       motionCue.atMs + motion.fadeOutAtMs + motion.fadeOutMs,
     ).toBeGreaterThan(wheelStop.atMs + 1000);
     expect(motionCue.atMs + motion.fadeOutAtMs + motion.fadeOutMs + 60).toBe(
       pour.atMs,
     );
-    expect(motion.volume).toBeGreaterThan(0.13);
+    expect(motion.volume).toBeCloseTo(0.22, 5);
     expect(WHEEL_END_MS).toBe(6300);
   });
 

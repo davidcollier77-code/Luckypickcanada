@@ -2,6 +2,22 @@
 
 **Date:** 2026-12-18
 
+> **Spec 322 supersession (2026-12-19):** This file is the historical Spec 320
+> baseline and its numbers are preserved unchanged below. Spec 322 later
+> replaced the water-flow percentage source (Mixkit 3126) with the slowed real
+> mechanical counter Mixkit 1053 “Ticking counter” under the versioned filename
+> `lucky-meter-percentage-counter.wav` (the old immutable-cache URL
+> `lucky-meter-percentage-motion.wav` was removed) at `percentage-motion`
+> volume **0.22** (same 1,900–11,300 ms window and cue envelope; the asset
+> fade now starts at 9.12 s over 280 ms) and replaced the Meteor burn source
+> `mixkit-meteor.mp3` with `lucky-meter-meteor-burn.wav` derived from Mixkit
+> 1326 “Fast ignition fire” (Meteor layer rates/volumes unchanged). All other
+> recordings and layers, including Lightning and Fireworks, remain unchanged.
+> Spec 322 links to this directory's unchanged `preview-colour-pour.wav`
+> rather than duplicating it. Current assets, cue map, previews and
+> measurements are in
+> `specs/322-lucky-meter-audio-refinement/evidence/measurements.md`.
+
 **Scope:** Automated offline signal measurements of the production Lucky Meter cue map and rendered previews. No physical speakers, headphones, microphones, real handsets or subjective listening were available in this environment; see [Limitations](#limitations). The owner's video was unavailable; the audit uses the owner's written observations, repository assets, actual cue mappings and technical measurements.
 
 ## What changed

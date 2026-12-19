@@ -81,6 +81,29 @@ License — https://mixkit.co/license/modal/sfxFree/.
   (3.002 s, stereo, 44.1 kHz, 16-bit PCM WAV)
 - **Acquired:** 2026-12-18
 
+## Recording sourced for the Spec 322 meteor-burn refinement
+
+One real Mixkit recording was sourced on 2026-12-19 to replace the legacy
+`mixkit-meteor.mp3` burn layer. Spectral inspection identified that MP3's
+high-Q resonant ringing at about 1.22 kHz and 0.88 kHz as the artificial
+Meteor Shower ping; the whoosh and sizzle layers had no comparable ringing and
+are unchanged. The replacement is covered by the Mixkit Sound Effects Free
+License — https://mixkit.co/license/modal/sfxFree/.
+
+### 6. Meteor burn
+
+- **Title:** Fast ignition fire
+- **Asset ID:** Mixkit 1326
+- **Provider / creator:** Mixkit, by Envato. The listing credits the Mixkit
+  library rather than an individual recordist.
+- **Sound page:** https://mixkit.co/free-sound-effects/fire/ (item
+  “Fast ignition fire”)
+- **Original audio file:** https://assets.mixkit.co/active_storage/sfx/1326/1326.wav
+  (1.089 s, stereo, 44.1 kHz 24-bit PCM WAV, 191,912 bytes)
+- **Licence:** Mixkit Sound Effects Free License —
+  https://mixkit.co/license/modal/sfxFree/
+- **Acquired:** 2026-12-19
+
 ### Mixkit licence verification
 
 The Mixkit Sound Effects Free License page states that items “can be used in
@@ -98,17 +121,17 @@ experience, which is an end product; the source is recorded here regardless.
 The celebration mix also uses recordings that already shipped with the site.
 They have existing non-Lucky-Meter uses and are not removed from those owners:
 
-| Recording                                   | Existing location | Role in the Lucky Meter                                                               |
-| ------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------- |
-| `dragon-studio-whoosh-cinematic-376875.mp3` | web root          | Source of the trimmed meteor rush derivative                                          |
-| `mixkit-meteor.mp3`                         | `/sounds/`        | Short burn thump at meteor burnout                                                    |
-| `freesound_community-fireworks-1-94483.mp3` | web root          | Source of the trimmed red burst derivative                                            |
-| `mixkit-firework-crackle.mp3`               | `/sounds/`        | Source of the trimmed willow crackle derivative                                       |
-| `mixkit-firework-whistle.mp3`               | `/sounds/`        | Rocket launch whistle                                                                 |
-| `standard_electrical_arc.mp3`               | `/sounds/`        | **No longer used by the Lucky Meter**; kept for other owners (old meteor sizzle)      |
-| `electrical_arc.mp3`                        | `/sounds/`        | **No longer used by the Lucky Meter**; kept for other owners (old lightning strike)   |
-| `mixkit-magical-impact.mp3`                 | `/sounds/`        | **No longer used by the Lucky Meter**; kept for other owners (old silver burst)       |
-| `mixkit-cinematic-impact.mp3`               | `/sounds/`        | **No longer used by the Lucky Meter**; kept for other owners                          |
+| Recording                                   | Existing location | Role in the Lucky Meter                                                                   |
+| ------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------- |
+| `dragon-studio-whoosh-cinematic-376875.mp3` | web root          | Source of the trimmed meteor rush derivative                                              |
+| `mixkit-meteor.mp3`                         | `/sounds/`        | **No longer used by the Lucky Meter**; kept on disk (old burn thump replaced in Spec 322) |
+| `freesound_community-fireworks-1-94483.mp3` | web root          | Source of the trimmed red burst derivative                                                |
+| `mixkit-firework-crackle.mp3`               | `/sounds/`        | Source of the trimmed willow crackle derivative                                           |
+| `mixkit-firework-whistle.mp3`               | `/sounds/`        | Rocket launch whistle                                                                     |
+| `standard_electrical_arc.mp3`               | `/sounds/`        | **No longer used by the Lucky Meter**; kept for other owners (old meteor sizzle)          |
+| `electrical_arc.mp3`                        | `/sounds/`        | **No longer used by the Lucky Meter**; kept for other owners (old lightning strike)       |
+| `mixkit-magical-impact.mp3`                 | `/sounds/`        | **No longer used by the Lucky Meter**; kept for other owners (old silver burst)           |
+| `mixkit-cinematic-impact.mp3`               | `/sounds/`        | **No longer used by the Lucky Meter**; kept for other owners                              |
 
 ## Derivatives
 
@@ -117,24 +140,29 @@ they start and end cleanly. They were rendered from the source recordings with
 Chromium's `OfflineAudioContext.decodeAudioData` / `OfflineAudioContext` and
 written as PCM WAV by a small local script (no DSP library, no synthesis, no
 new runtime dependency). Spec 320 re-derived the three rows marked with Mixkit
-3023 / 2405 / 2989; the other rows are unchanged from the earlier cinematic.
+3023 / 2405 / 2989; Spec 322 added the Mixkit 1326 meteor-burn row; the other
+rows are unchanged from the earlier cinematic.
 
-| Local file                        | Source and edit                                                                                                                  | Duration | Peak  | RMS   | Clipped | Bytes   |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- | ----- | ----- | ------- | ------- |
-| `lucky-meter-meteor-whoosh.wav`   | `dragon-studio-whoosh-cinematic-376875.mp3`, 0.50–1.70 s, 8 ms fade-in, 180 ms fade-out                                        | 1.200 s  | 0.855 | 0.098 | 0       | 105,884 |
-| `lucky-meter-meteor-sizzle.wav`   | Mixkit 3023 "Burning asteroide flyby", 0.95–2.15 s, 90 Hz high-pass, 12 ms fade-in, 240 ms fade-out from 0.96 s, peak 0.80      | 1.200 s  | 0.800 | 0.1031 | 0      | 105,884 |
-| `lucky-meter-lightning-strike.wav` | Mixkit 2405 "Thunder strike in storm", 0.00–1.60 s, 4 ms fade-in, 500 ms fade-out from 1.10 s, peak 0.86                       | 1.600 s  | 0.860 | 0.2027 | 0      | 141,164 |
-| `lucky-meter-silver-burst.wav`    | Mixkit 2989 "Fireworks bang in sky", 0.17–1.02 s, 55 Hz high-pass, 3 ms fade-in, 110 ms fade-out from 0.74 s, peak 0.62        | 0.850 s  | 0.620 | 0.0512 | 0      | 75,014  |
-| `lucky-meter-firework-burst.wav`  | `freesound_community-fireworks-1-94483.mp3`, 0.00–1.45 s, 5 ms fade-in, 300 ms fade-out                                          | 1.450 s  | 0.632 | 0.134 | 0       | 127,934 |
-| `lucky-meter-willow-crackle.wav`  | `/sounds/mixkit-firework-crackle.mp3`, 0.85–9.85 s, 15 ms fade-in, 500 ms fade-out                                               | 9.000 s  | 0.992 | 0.163 | 0       | 793,844 |
-| `lucky-meter-finale-boom.wav`     | Mixkit 2994, full recording, 6 ms fade-in, 300 ms fade-out                                                                       | 2.282 s  | 0.904 | 0.088 | 0       | 201,286 |
-| `lucky-meter-thunder-rumble.wav`  | Mixkit 1296, first 8.0 s, 50 ms fade-in, 1.3 s fade-out                                                                          | 8.000 s  | 0.954 | 0.163 | 0       | 705,644 |
+| Local file                         | Source and edit                                                                                                            | Duration | Peak  | RMS    | Clipped | Bytes   |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------- | ----- | ------ | ------- | ------- |
+| `lucky-meter-meteor-whoosh.wav`    | `dragon-studio-whoosh-cinematic-376875.mp3`, 0.50–1.70 s, 8 ms fade-in, 180 ms fade-out                                    | 1.200 s  | 0.855 | 0.098  | 0       | 105,884 |
+| `lucky-meter-meteor-sizzle.wav`    | Mixkit 3023 "Burning asteroide flyby", 0.95–2.15 s, 90 Hz high-pass, 12 ms fade-in, 240 ms fade-out from 0.96 s, peak 0.80 | 1.200 s  | 0.800 | 0.1031 | 0       | 105,884 |
+| `lucky-meter-meteor-burn.wav`      | Mixkit 1326 "Fast ignition fire", 0.00–0.68 s, 60 Hz high-pass, 4 ms fade-in, 220 ms fade-out from 0.46 s, peak 0.72       | 0.680 s  | 0.720 | 0.1254 | 0       | 60,020  |
+| `lucky-meter-lightning-strike.wav` | Mixkit 2405 "Thunder strike in storm", 0.00–1.60 s, 4 ms fade-in, 500 ms fade-out from 1.10 s, peak 0.86                   | 1.600 s  | 0.860 | 0.2027 | 0       | 141,164 |
+| `lucky-meter-silver-burst.wav`     | Mixkit 2989 "Fireworks bang in sky", 0.17–1.02 s, 55 Hz high-pass, 3 ms fade-in, 110 ms fade-out from 0.74 s, peak 0.62    | 0.850 s  | 0.620 | 0.0512 | 0       | 75,014  |
+| `lucky-meter-firework-burst.wav`   | `freesound_community-fireworks-1-94483.mp3`, 0.00–1.45 s, 5 ms fade-in, 300 ms fade-out                                    | 1.450 s  | 0.632 | 0.134  | 0       | 127,934 |
+| `lucky-meter-willow-crackle.wav`   | `/sounds/mixkit-firework-crackle.mp3`, 0.85–9.85 s, 15 ms fade-in, 500 ms fade-out                                         | 9.000 s  | 0.992 | 0.163  | 0       | 793,844 |
+| `lucky-meter-finale-boom.wav`      | Mixkit 2994, full recording, 6 ms fade-in, 300 ms fade-out                                                                 | 2.282 s  | 0.904 | 0.088  | 0       | 201,286 |
+| `lucky-meter-thunder-rumble.wav`   | Mixkit 1296, first 8.0 s, 50 ms fade-in, 1.3 s fade-out                                                                    | 8.000 s  | 0.954 | 0.163  | 0       | 705,644 |
 
 The trimmed derivatives remove leading silence or long ring-outs that
 previously made sounds arrive late or outlast their visible effects. The
-meteor sizzle is now a real burning flyby with no electrical arc; the lightning
-strike is a sharp recorded thunder strike with immediate onset; the silver pop
-is an isolated real firework bang, distinct from the red pop and the finale.
+meteor sizzle is now a real burning flyby with no electrical arc; the meteor
+burn is a natural fire-ignition thud with immediate onset and no sustained
+narrowband ringing; the lightning strike is a sharp recorded thunder strike
+with immediate onset; the silver pop is an isolated real firework bang,
+distinct from the red pop and the finale. The legacy `mixkit-meteor.mp3` stays
+on disk for traceability but is no longer referenced by the Lucky Meter.
 The earlier `standard_electrical_arc.mp3` source line in older documents was
 stale (the old asset was `electrical_arc.mp3`); both arc files remain in
 `/sounds/` for other owners and are no longer referenced by the Lucky Meter.
@@ -153,7 +181,8 @@ are no longer in this set.
   `arrivalRustle`.
 - Celebration: `impactMeteor` → `lucky-meter-meteor-whoosh.wav`,
   `meteorSizzle` → `lucky-meter-meteor-sizzle.wav`,
-  `meteorBurn` → `mixkit-meteor.mp3`,
+  `meteorBurn` → `lucky-meter-meteor-burn.wav` (legacy `mixkit-meteor.mp3`
+  is no longer referenced),
   `impactLightning` → `lucky-meter-lightning-strike.wav`,
   `fireworkBurst` → `lucky-meter-firework-burst.wav`,
   `fireworkBurstAlt` → `lucky-meter-silver-burst.wav`,
@@ -175,7 +204,9 @@ celebration tuning is:
   0.16; impact = burn rate 1.70 volume 0.50 + whoosh rate 1.60 volume 0.16;
   finale = whoosh rate 0.78 volume 0.92 + sizzle rate 1.05 volume 0.24;
   finale impact = burn rate 0.95 volume 0.68 + whoosh rate 0.90 volume 0.30.
-  No meteor cue references `impactLightning` or `thunderRumble`.
+  `meteorBurn` is the Mixkit 1326 derivative; the whoosh and sizzle recordings
+  and every Meteor layer rate/volume are unchanged from Spec 320. No meteor cue
+  references `impactLightning` or `thunderRumble`.
 - **Lightning:** strike = `lucky-meter-lightning-strike.wav` (Mixkit 2405)
   rate 1 volume 0.78; finale = rate 0.86 volume 0.96. Thunder is a separate
   delayed cue using Mixkit 1296 sized by strike depth (far/near/finale delays
@@ -197,7 +228,9 @@ cue map, source manifest, gains, rates, envelopes and timing helpers against
 the shipped recordings. The Playwright spec
 `tests/visual/lucky-meter-audio-mix.spec.ts` asserts the current bounds and
 the recorded results are in
-`specs/320-lucky-meter-natural-audio/evidence/measurements.md`. The earlier
+`specs/322-lucky-meter-audio-refinement/evidence/measurements.md` (current) and
+`specs/320-lucky-meter-natural-audio/evidence/measurements.md` (baseline). The
+earlier
 baseline (pre-Spec 320 sources) remains recorded in
 `specs/313-lucky-meter-percentage-motion-audio/evidence/measurements.md` and
 `specs/312-lucky-meter-instrument-audio-identities/evidence/`; numbers from
