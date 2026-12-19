@@ -54,6 +54,8 @@ const MAP_INTRO_PARAGRAPHS = [
 ];
 
 const MAP_FORM_LUCK_COPY =
+  'Luck includes kindness, coincidences, meaningful connections, second chances, fresh starts, life-changing moments and small everyday experiences. Share a lucky moment that matters to you. Your story does not need to involve winning money or receiving a prize.';
+const PREVIOUS_LONG_FORM_COPY =
   'Luck means something different to everyone. Share a lucky moment that matters to you. It might be kindness, an unexpected helping hand, funny coincidences, meaningful connections, second chances, fresh starts, close calls, life-changing moments, or small everyday experiences. Your story does not need to involve winning money or receiving a prize. Every story, big or small, has a place here.';
 
 describe('Homepage section wording', () => {
@@ -140,34 +142,52 @@ describe('Lucky Community Stories and Community Map', () => {
     expect(mapSource).not.toMatch(/Fictional vignette|Fictional character|Visitor submission/i);
   });
 
-  it('uses the broader luck definition in the Community Stories submission form', () => {
+  it('uses the shorter inclusive luck definition in the Community Stories submission form', () => {
     expect(mapSource).toContain(MAP_FORM_LUCK_COPY);
+    expect(MAP_FORM_LUCK_COPY.length).toBeLessThan(PREVIOUS_LONG_FORM_COPY.length);
+    expect(mapSource).not.toContain(PREVIOUS_LONG_FORM_COPY);
     expect(mapSource).not.toContain(
       'Share your lucky moments, funny experiences, memorable days, or little wins with the LuckyPickCanada community.',
     );
     for (const phrase of [
       'kindness',
-      'an unexpected helping hand',
-      'funny coincidences',
+      'coincidences',
       'meaningful connections',
       'second chances',
       'fresh starts',
-      'close calls',
       'life-changing moments',
       'small everyday experiences',
       'does not need to involve winning money or receiving a prize',
     ]) {
-      expect(mapSource.toLowerCase()).toContain(phrase);
+      expect(MAP_FORM_LUCK_COPY.toLowerCase()).toContain(phrase);
     }
   });
 
+  it('labels the name field First name while keeping the input contract unchanged', () => {
+    expect(mapSource).toContain('>First name<input name="name" required maxLength="40"');
+    expect(mapSource).not.toContain('>Name<input name="name"');
+  });
+
+  it('renders compact Recent Canadian Activity entries with timeframe-aware empty states', () => {
+    expect(mapSource).toContain('className="map-activity-card"');
+    expect(mapSource).toContain('onClick={() => openStory(story)}');
+    expect(mapSource).toContain('createActivityPreview(story)');
+    expect(mapSource).toContain('Read full story &rarr;');
+    expect(mapSource).toContain('.slice(0, 3)');
+    expect(mapSource).toContain('aria-label={`${province.name} recent stories`}');
+    expect(mapSource).toContain('No stories in the last 24 hours yet. Be the first to share!');
+    expect(mapSource).toContain('No stories from ${selectedProvinceInfo.name} in the last 24 hours yet');
+    expect(mapSource).toContain('isStoryWithinHours(story.createdAt, hoursWindow, now)');
+  });
+
   it('preserves the Community Stories form fields, limits, anti-spam and Turnstile contract', () => {
+    expect(mapSource).toContain('>First name<input name="name" required maxLength="40"');
     expect(mapSource).toContain('action="/api/lucky-stories"');
     expect(mapSource).toContain('method="post"');
     expect(mapSource).toContain('name="website"');
     expect(mapSource).toContain('tabIndex="-1"');
     expect(mapSource).toContain('name="name"');
-    expect(mapSource).toContain('maxLength="40"');
+    expect(mapSource).toContain('required maxLength="40"');
     expect(mapSource).toContain('name="location"');
     expect(mapSource).toContain('name="story"');
     expect(mapSource).toContain('minLength="20"');

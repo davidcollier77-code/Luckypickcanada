@@ -74,6 +74,30 @@ describe('Lucky Stories GET freshness', () => {
     });
   });
 
+  it('keeps the 24-hour window on summary-only refreshes', async () => {
+    mocks.getLuckyStoryMap.mockResolvedValue({
+      stories: [],
+      recentStories: [],
+      provinceCounts: {},
+      totalStories: 0,
+      provincesWithStories: 0,
+      isConfigured: true,
+    });
+
+    const response = await GET(new Request('https://example.test/api/lucky-stories?summary=1&hours=24&province=NS'));
+    await response.json();
+
+    expect(mocks.getLuckyStoryMap).toHaveBeenCalledWith({
+      province: 'NS',
+      offset: 0,
+      limit: 3,
+      hours: 24,
+      includeFeed: false,
+      storyId: null,
+    });
+    expect(response.headers.get('cache-control')).toContain('no-store');
+  });
+
   it('also prevents caching an unavailable-database response', async () => {
     mocks.getLuckyStoryMap.mockResolvedValue({
       stories: [],

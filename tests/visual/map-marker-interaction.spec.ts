@@ -24,7 +24,21 @@ const PROVINCES = [
   { code: 'NL', name: 'Newfoundland and Labrador' },
 ];
 
-const mapStories = Array.from({ length: 22 }, (_, index) => {
+type MapStory = {
+  id: string;
+  firstName: string;
+  displayName: string;
+  province: string;
+  provinceName: string;
+  preview: string;
+  story: string;
+  createdAt: string;
+  reactionCount: number;
+  isStarterStory: boolean;
+  isCreatorNote: boolean;
+};
+
+const mapStories: MapStory[] = Array.from({ length: 22 }, (_, index) => {
   const province = PROVINCES[index % PROVINCES.length];
   const isCreatorNote = index === 4;
   const isVisitorStory = index === 21;
@@ -54,12 +68,40 @@ const mapStories = Array.from({ length: 22 }, (_, index) => {
   };
 });
 
+function createMapStory(overrides: Partial<MapStory> & { id: string; province: string }): MapStory {
+  const province = PROVINCES.find((entry) => entry.code === overrides.province);
+  if (!province) throw new Error(`Unknown province ${overrides.province}`);
+  const firstName = overrides.firstName ?? `Starter${overrides.id}`;
+
+  return {
+    id: overrides.id,
+    firstName,
+    displayName: firstName,
+    province: province.code,
+    provinceName: province.name,
+    preview: `Preview ${overrides.id}.`,
+    story: `Full story ${overrides.id}.`,
+    createdAt: new Date().toISOString(),
+    reactionCount: 0,
+    isStarterStory: false,
+    isCreatorNote: false,
+    ...overrides,
+  };
+}
+
 const provinceCounts = mapStories.reduce<Record<string, number>>((counts, story) => {
   counts[story.province] = (counts[story.province] || 0) + 1;
   return counts;
 }, {});
 
 const PROVINCE_ORDER = PROVINCES.map((province) => province.code);
+
+function countByProvince(stories: MapStory[]) {
+  return stories.reduce<Record<string, number>>((counts, story) => {
+    counts[story.province] = (counts[story.province] || 0) + 1;
+    return counts;
+  }, {});
+}
 
 function pickDefaultProvince(counts: Record<string, number>) {
   let code = 'ON';
@@ -74,46 +116,43 @@ function pickDefaultProvince(counts: Record<string, number>) {
   return code;
 }
 
-const defaultProvince = pickDefaultProvince(provinceCounts);
-
-function buildMapPayload(url: URL) {
+function buildMapPayload(url: URL, stories: MapStory[] = mapStories) {
   const summaryOnly = url.searchParams.get('summary') === '1';
   const hours = url.searchParams.get('hours') === '24';
   const now = Date.now();
   const scopedStories = hours
-    ? mapStories.filter((story) => now - Date.parse(story.createdAt) < 24 * 60 * 60 * 1000)
-    : mapStories;
-  const scopedCounts = scopedStories.reduce<Record<string, number>>((counts, story) => {
-    counts[story.province] = (counts[story.province] || 0) + 1;
-    return counts;
-  }, {});
+    ? stories.filter((story) => now - Date.parse(story.createdAt) < 24 * 60 * 60 * 1000)
+    : stories;
+  const scopedCounts = countByProvince(scopedStories);
+  const allCounts = countByProvince(stories);
+  const defaultProvinceForStories = pickDefaultProvince(allCounts);
   const requestedProvince = url.searchParams.get('province');
   const selectedProvince = requestedProvince && PROVINCE_ORDER.includes(requestedProvince)
     ? requestedProvince
-    : defaultProvince;
+    : defaultProvinceForStories;
   const provinceStories = scopedStories
     .filter((story) => story.province === selectedProvince)
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const limit = Number(url.searchParams.get('limit') ?? 3);
   const offset = Number(url.searchParams.get('offset') ?? 0);
-  const stories = summaryOnly ? [] : provinceStories.slice(offset, offset + limit);
+  const storiesPage = summaryOnly ? [] : provinceStories.slice(offset, offset + limit);
   const storyParam = url.searchParams.get('story');
 
   return {
-    stories,
-    linkedStory: mapStories.find((story) => story.id === storyParam) ?? null,
+    stories: storiesPage,
+    linkedStory: stories.find((story) => story.id === storyParam) ?? null,
     provinceCounts: scopedCounts,
-    allTimeProvinceCounts: provinceCounts,
-    totalStories: mapStories.length,
-    provincesWithStories: Object.keys(provinceCounts).length,
+    allTimeProvinceCounts: allCounts,
+    totalStories: stories.length,
+    provincesWithStories: Object.keys(allCounts).length,
     recentStories: PROVINCES.flatMap((province) => scopedStories
       .filter((story) => story.province === province.code)
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
       .slice(0, 3)),
-    defaultProvince,
+    defaultProvince: defaultProvinceForStories,
     selectedProvince,
     provinceTotal: provinceStories.length,
-    hasMore: offset + stories.length < provinceStories.length,
+    hasMore: offset + storiesPage.length < provinceStories.length,
     isConfigured: true,
   };
 }
@@ -124,11 +163,24 @@ const MARITIME_FAN = {
   wide: { NB: [74.5, 77.5], PE: [80, 71], NS: [85.5, 80.5] },
 } as const;
 
-async function openPopulatedMap(page: Page) {
+type OpenMapOptions = {
+  stories?: MapStory[];
+  modifyPayload?: (payload: ReturnType<typeof buildMapPayload>, url: URL) => unknown;
+  onRequest?: (url: URL) => void;
+  delayMs?: (url: URL) => number;
+};
+
+async function openPopulatedMap(page: Page, options: OpenMapOptions = {}) {
+  const { stories = mapStories, modifyPayload, onRequest, delayMs } = options;
   await page.route('**/api/lucky-stories*', async (route) => {
     if (route.request().method() !== 'GET') return route.continue();
     const url = new URL(route.request().url());
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(buildMapPayload(url)) });
+    onRequest?.(url);
+    const delay = delayMs?.(url) ?? 0;
+    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+    const payload = buildMapPayload(url, stories);
+    const body = modifyPayload ? modifyPayload(payload, url) : payload;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
   const initialSummaryResponse = page.waitForResponse((response) => {
     const url = new URL(response.url());
@@ -144,12 +196,15 @@ async function openPopulatedMap(page: Page) {
   // enabled the artwork keeps moving while Playwright clicks and the click can
   // land beside the marker.
   await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
-  await expect(page.locator('.province-marker')).toHaveCount(PROVINCES.length, { timeout: 30_000 });
+  const expectedMarkers = new Set(stories.map((story) => story.province)).size;
+  await expect(page.locator('.province-marker')).toHaveCount(expectedMarkers, { timeout: 30_000 });
   await expect(page.locator('.map-statistics .map-statistic')).toHaveCount(1);
   await expect(page.locator('.map-statistics')).toContainText('Stories on the map (All-time)');
-  await expect(page.locator('.map-statistics')).toContainText('22');
-  await expect(page.getByText('Sarah', { exact: true })).toBeVisible();
-  await expect(page.getByText('Sarah MacLeod', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.map-statistics')).toContainText(String(stories.length));
+  if (stories === mapStories) {
+    await expect(page.getByText('Sarah', { exact: true })).toBeVisible();
+    await expect(page.getByText('Sarah MacLeod', { exact: true })).toHaveCount(0);
+  }
   await expect(page.locator('.map-community-intro')).toContainText(
     'The starter stories are imagined examples to give the map something to explore. As people across Canada share their own lucky moments, their stories will join the collection too.',
   );
@@ -157,7 +212,7 @@ async function openPopulatedMap(page: Page) {
   await expect(page.locator('.map-story-panel')).not.toContainText(/fictional|vignette|visitor submission/i);
   await expect(page.locator('.map-statistics')).not.toContainText('Provinces with lucky moments');
   await expect(page.locator('.map-statistics')).not.toContainText('Mapped story markers');
-  await expect(page.locator('.map-statistics')).toContainText('22');
+  await expect(page.locator('.map-statistics')).toContainText(String(stories.length));
 }
 
 test('every province marker selects only its own province when clicked', async ({ page }) => {
@@ -190,6 +245,230 @@ test('the rolling 24-hour filter shows only the two recent stories', async ({ pa
   await expect(page.getByText('Sarah', { exact: true })).toBeVisible();
   await expect(page.getByText('Sarah MacLeod', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Recent2', { exact: true })).toBeVisible();
+});
+
+test('All-Time and Last 24 Hours agree across markers, province feed, counts and nationwide activity', async ({ page }) => {
+  test.setTimeout(120_000);
+  const requests: URL[] = [];
+  await openPopulatedMap(page, { onRequest: (url) => requests.push(url) });
+
+  // All-Time: all 22 stories are visible everywhere and the all-time total stays intact.
+  await expect(page.locator('.province-marker')).toHaveCount(13);
+  await expect(page.locator('.province-marker.has-stories')).toHaveCount(13);
+  await expect(page.locator('.province-marker[data-province="YT"]')).toHaveAttribute('aria-label', 'Yukon: 2 lucky stories');
+  await expect(page.locator('.province-marker[data-province="NT"]')).toHaveAttribute('aria-label', 'Northwest Territories: 2 lucky stories');
+  await expect(page.locator('.map-story-panel')).toContainText('Ontario');
+  await expect(page.locator('.map-story-panel')).toContainText('2 lucky stories');
+  await expect(page.locator('.map-story-card')).toHaveCount(2);
+  await expect(page.locator('.province-select-card').filter({ hasText: 'Ontario' })).toContainText('2 stories');
+  const activityCards = page.locator('.map-activity-card');
+  await expect(activityCards).toHaveCount(22);
+
+  requests.length = 0;
+  await page.getByRole('button', { name: 'Last 24 Hours' }).click();
+
+  // Only the two rolling-window stories remain in every surface.
+  await expect(page.locator('.province-marker')).toHaveCount(13);
+  await expect(page.locator('.province-marker.has-stories')).toHaveCount(2);
+  await expect(page.locator('.province-marker[data-province="YT"]')).toHaveAttribute('aria-label', 'Yukon: 1 lucky story');
+  await expect(page.locator('.province-marker[data-province="NT"]')).toHaveAttribute('aria-label', 'Northwest Territories: 1 lucky story');
+  await expect(page.locator('.province-marker[data-province="ON"]')).toHaveAttribute('aria-label', 'Ontario: 0 lucky stories');
+  await expect(page.locator('.province-marker[data-province="YT"] .marker-count')).toHaveText('1');
+  await expect(page.locator('.province-marker[data-province="ON"] .marker-count')).toHaveText('0');
+  // Ontario has no story inside the rolling window: the panel and feed agree with the map.
+  await expect(page.locator('.map-story-panel')).toContainText('0 lucky stories');
+  await expect(page.locator('.map-story-panel')).toContainText('No stories from Ontario in the last 24 hours yet');
+  await expect(page.locator('.map-story-card')).toHaveCount(0);
+  await expect(page.locator('.province-select-card').filter({ hasText: 'Yukon' })).toContainText('1 story');
+  await expect(page.locator('.province-select-card').filter({ hasText: 'Ontario' })).toContainText('0 stories');
+  await expect(activityCards).toHaveCount(2);
+  await expect(page.locator('.map-community-section')).not.toContainText('Tester');
+  // Nationwide activity only groups the provinces that have stories in the window.
+  await expect(page.locator('.map-community-section section[aria-label="Yukon recent stories"]')).toHaveCount(1);
+  await expect(page.locator('.map-community-section section[aria-label="Northwest Territories recent stories"]')).toHaveCount(1);
+  await expect(page.locator('.map-community-section section[aria-label="Ontario recent stories"]')).toHaveCount(0);
+  await expect(page.locator('.map-statistics')).toContainText('Stories on the map (All-time)');
+  await expect(page.locator('.map-statistics')).toContainText('22');
+
+  // A province with one windowed story shows exactly that story in its feed.
+  await page.locator('.province-marker[data-province="YT"]').click();
+  await expect(page.locator('.map-story-panel')).toContainText('Yukon');
+  await expect(page.locator('.map-story-panel')).toContainText('1 lucky story');
+  await expect(page.locator('.map-story-card')).toHaveCount(1);
+  await expect(page.locator('#story-1')).toBeVisible();
+  await expect(page.locator('#story-14')).toHaveCount(0);
+
+  // Both the feed and summary refresh carried the rolling window.
+  expect(requests.some((url) => url.searchParams.get('hours') === '24' && url.searchParams.get('summary') === '1')).toBe(true);
+  expect(requests.some((url) => url.searchParams.get('hours') === '24' && url.searchParams.get('summary') !== '1' && url.searchParams.get('province') === 'ON')).toBe(true);
+  expect(requests.some((url) => url.searchParams.get('hours') === '24' && url.searchParams.get('summary') !== '1' && url.searchParams.get('province') === 'YT')).toBe(true);
+  expect(requests.some((url) => url.searchParams.get('hours') !== '24' && url.searchParams.get('summary') !== '1')).toBe(false);
+
+  // Switching back to All-Time restores the full collection and counts.
+  await page.getByRole('button', { name: 'All-Time' }).click();
+  await expect(page.locator('.province-marker')).toHaveCount(13);
+  await expect(page.locator('.province-marker.has-stories')).toHaveCount(13);
+  await expect(page.locator('.province-marker[data-province="YT"]')).toHaveAttribute('aria-label', 'Yukon: 2 lucky stories');
+  await expect(page.locator('.map-story-panel')).toContainText('2 lucky stories');
+  await expect(page.locator('.map-story-card')).toHaveCount(2);
+  await expect(activityCards).toHaveCount(22);
+  await expect(page.locator('.map-statistics')).toContainText('Stories on the map (All-time)');
+  await expect(page.locator('.map-statistics')).toContainText('22');
+});
+
+test('Last 24 Hours shows timeframe-aware empty states without stale activity, feed or counts', async ({ page }) => {
+  test.setTimeout(120_000);
+  const allOldStories = mapStories.map((story, index) => ({
+    ...story,
+    createdAt: new Date(Date.now() - (48 + index) * 3_600_000).toISOString(),
+  }));
+  const requests: URL[] = [];
+  await openPopulatedMap(page, { stories: allOldStories, onRequest: (url) => requests.push(url) });
+  await expect(page.locator('.map-activity-card')).toHaveCount(22);
+
+  requests.length = 0;
+  await page.getByRole('button', { name: 'Last 24 Hours' }).click();
+
+  await expect(page.locator('.province-marker')).toHaveCount(0);
+  await expect(page.locator('.map-empty-state')).toContainText('No stories in the last 24 hours yet. Be the first to share!');
+  await expect(page.locator('.map-story-panel')).toContainText('0 lucky stories');
+  await expect(page.locator('.map-story-panel')).toContainText('No stories from Ontario in the last 24 hours yet');
+  await expect(page.locator('.map-story-card')).toHaveCount(0);
+  await expect(page.locator('.map-activity-card')).toHaveCount(0);
+  await expect(page.locator('.map-community-section')).toContainText('No stories in the last 24 hours yet. Be the first to share!');
+  await expect(page.locator('.map-community-section')).not.toContainText('Tester');
+  await expect(page.locator('.province-select-card').filter({ hasText: 'Yukon' })).toContainText('0 stories');
+  await expect(page.locator('.province-select-card').filter({ hasText: 'Ontario' })).toContainText('0 stories');
+  await expect(page.locator('.map-statistics')).toContainText('Stories on the map (All-time)');
+  await expect(page.locator('.map-statistics')).toContainText('22');
+
+  expect(requests.some((url) => url.searchParams.get('hours') === '24' && url.searchParams.get('summary') === '1')).toBe(true);
+  expect(requests.some((url) => url.searchParams.get('hours') === '24' && url.searchParams.get('summary') !== '1')).toBe(true);
+});
+
+test('a stale cached 24-hour summary and a delayed All-Time response cannot bring old stories back', async ({ page }) => {
+  test.setTimeout(120_000);
+  const allOldStories = mapStories.map((story, index) => ({
+    ...story,
+    createdAt: new Date(Date.now() - (48 + index) * 3_600_000).toISOString(),
+  }));
+  let releaseAllTimeSummary: () => void = () => {};
+  const allTimeSummaryGate = new Promise<void>((resolve) => {
+    releaseAllTimeSummary = resolve;
+  });
+
+  await page.route('**/api/lucky-stories*', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const url = new URL(route.request().url());
+    const payload = buildMapPayload(url, allOldStories);
+
+    if (url.searchParams.get('summary') === '1' && url.searchParams.get('hours') === '24') {
+      // Simulate a stale cached windowed summary that still carries older stories.
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...payload, provinceCounts: {}, recentStories: allOldStories }),
+      });
+      return;
+    }
+
+    if (url.searchParams.get('summary') === '1') {
+      await allTimeSummaryGate;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) });
+      return;
+    }
+
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) });
+  });
+
+  await page.goto('/map', { waitUntil: 'domcontentloaded' });
+  await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
+
+  // The feed populates markers and activity before the delayed summary refresh resolves.
+  await expect(page.locator('.province-marker')).toHaveCount(13, { timeout: 30_000 });
+  await expect(page.locator('.map-activity-card')).toHaveCount(22);
+
+  await page.getByRole('button', { name: 'Last 24 Hours' }).click();
+  // Resolve the superseded All-Time summary with old data right after the filter changes.
+  releaseAllTimeSummary();
+  await page.waitForTimeout(300);
+  await expect(page.locator('.province-marker')).toHaveCount(0);
+  await expect(page.locator('.map-activity-card')).toHaveCount(0);
+  await expect(page.locator('.map-community-section')).toContainText('No stories in the last 24 hours yet. Be the first to share!');
+  await expect(page.locator('.province-marker')).toHaveCount(0);
+  await expect(page.locator('.map-activity-card')).toHaveCount(0);
+  await expect(page.locator('.map-empty-state')).toContainText('No stories in the last 24 hours yet. Be the first to share!');
+  await expect(page.locator('.map-statistics')).toContainText('Stories on the map (All-time)');
+  await expect(page.locator('.map-statistics')).toContainText('22');
+});
+
+test('Recent Canadian Activity entries stay compact, accessible and open the correct full story', async ({ page }) => {
+  test.setTimeout(120_000);
+  const now = Date.now();
+  const activityStories = PROVINCES.flatMap((province, provinceIndex) => Array.from({ length: 4 }, (_, index) => {
+    const isFeatured = province.code === 'ON' && index === 0;
+    return createMapStory({
+      id: String(3000 + provinceIndex * 10 + index),
+      firstName: isFeatured ? 'Nora' : `${province.code}Story${index + 1}`,
+      province: province.code,
+      preview: isFeatured
+        ? 'A very long preview that keeps repeating details so the compact activity entry must shorten it instead of printing the full narrative. Extra tail that should never be repeated in the activity entry.'
+        : `Preview line for ${province.code} story ${index + 1}.`,
+      story: isFeatured
+        ? 'The complete story for Nora ends with a unique full-story sentence that only appears in the province feed.'
+        : `Complete narrative for ${province.code} story ${index + 1}.`,
+      createdAt: new Date(now - (index + 1) * 3_600_000 - provinceIndex * 60_000).toISOString(),
+      isStarterStory: index === 0,
+    });
+  }));
+
+  await openPopulatedMap(page, { stories: activityStories });
+
+  const activitySection = page.locator('.map-community-section');
+  await expect(activitySection.getByRole('heading', { name: 'Recent Canadian Activity' })).toBeVisible();
+  const activityCards = activitySection.locator('button.map-activity-card');
+  await expect(activityCards).toHaveCount(39);
+  const groups = activitySection.locator('section[aria-label$="recent stories"]');
+  await expect(groups).toHaveCount(13);
+  const groupCounts = await groups.evaluateAll((sections) =>
+    sections.map((section) => section.querySelectorAll('button.map-activity-card').length),
+  );
+  expect(groupCounts.every((count) => count === 3)).toBe(true);
+
+  const ontarioSection = activitySection.locator('section[aria-label="Ontario recent stories"]');
+  await expect(ontarioSection.locator('button.map-activity-card')).toHaveCount(3);
+  const noraEntry = ontarioSection.locator('button.map-activity-card[data-story-id="3070"]');
+  await expect(noraEntry).toBeVisible();
+  await expect(ontarioSection.locator('button.map-activity-card[data-story-id="3073"]')).toHaveCount(0);
+  await expect(noraEntry).toHaveAccessibleName(/Nora/);
+  await expect(noraEntry).toHaveAccessibleName(/Read full story/);
+  await expect(noraEntry).toContainText(/ago|just now/i);
+
+  expect(await noraEntry.evaluate((node) => node.tagName)).toBe('BUTTON');
+  expect(await noraEntry.evaluate((node) => (node as HTMLButtonElement).type)).toBe('button');
+  const previewText = await noraEntry.locator(':scope > span').nth(1).innerText();
+  expect(previewText.length).toBeLessThanOrEqual(83);
+  expect(previewText).toMatch(/\.\.\.$/);
+  expect(previewText).not.toContain('Extra tail that should never be repeated');
+
+  const box = await noraEntry.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  if ((page.viewportSize()?.width ?? 0) <= 620) {
+    expect(box!.height).toBeLessThanOrEqual(130);
+  }
+
+  // Keyboard activation opens the same story in the province feed and preserves sharing.
+  await noraEntry.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.province-marker[data-province="ON"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.map-story-panel')).toContainText('4 lucky stories');
+  const storyCard = page.locator('.map-story-card#story-3070');
+  await expect(storyCard).toHaveCount(1);
+  await expect(storyCard).toContainText('unique full-story sentence that only appears in the province feed');
+  await expect(storyCard.getByRole('button', { name: /Share This Story/ })).toBeVisible();
+  await expect(storyCard.getByRole('button', { name: /Celebrate/ })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('story')).toBe('3070');
 });
 
 async function captureStoryShare(page: Page, provinceCode: string, storyId: string, storyHeading: string) {

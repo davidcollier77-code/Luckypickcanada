@@ -66,4 +66,31 @@ describe('Lucky Map live story refresh', () => {
 
     expect(fetchMock).toHaveBeenCalledWith('/api/lucky-stories?summary=1&hours=24', { cache: 'no-store' });
   });
+
+  it('ignores a superseded summary response after the active timeframe changes', async () => {
+    let resolveStaleRequest;
+    const staleRequest = new Promise((resolve) => {
+      resolveStaleRequest = resolve;
+    });
+    const freshData = { ...mapData, totalStories: 2, recentStories: [] };
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(staleRequest)
+      .mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(freshData) });
+    vi.stubGlobal('fetch', fetchMock);
+    const setMapData = vi.fn();
+
+    stopRefresh = startLuckyStoriesRefresh(setMapData);
+    stopRefresh();
+    stopRefresh = startLuckyStoriesRefresh(setMapData, { getQueryParams: () => ({ hours: '24' }) });
+
+    await vi.waitFor(() => expect(setMapData).toHaveBeenCalledWith(freshData));
+
+    resolveStaleRequest({ ok: true, json: vi.fn().mockResolvedValue({ ...mapData, totalStories: 21 }) });
+    await staleRequest;
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(setMapData).toHaveBeenCalledTimes(1);
+    expect(setMapData).toHaveBeenCalledWith(freshData);
+  });
 });

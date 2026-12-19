@@ -12,7 +12,10 @@ const mocks = vi.hoisted(() => {
     return templateQuery(strings.join(''), values);
   });
   database.query = query;
-  return { query, templateQuery, database };
+  const getCloudflareContext = vi.fn(() => {
+    throw new Error('not running in Cloudflare');
+  });
+  return { query, templateQuery, database, getCloudflareContext };
 });
 
 vi.mock('../app/lib/db-init', () => ({
@@ -21,10 +24,10 @@ vi.mock('../app/lib/db-init', () => ({
 }));
 
 vi.mock('@opennextjs/cloudflare', () => ({
-  getCloudflareContext: () => {
-    throw new Error('not running in Cloudflare');
-  },
+  getCloudflareContext: mocks.getCloudflareContext,
 }));
+
+vi.mock('../app/lib/kv-cache', async (importOriginal) => importOriginal());
 
 import {
   buildProvinceFilter,
@@ -63,6 +66,25 @@ function storyRow(overrides = {}) {
     reaction_count: '0',
     ...overrides,
   };
+}
+
+function createKv(seed = {}) {
+  const entries = new Map(Object.entries(seed));
+  return {
+    entries,
+    get: vi.fn(async (key) => (entries.has(key) ? JSON.parse(JSON.stringify(entries.get(key))) : null)),
+    put: vi.fn(async (key, value) => {
+      entries.set(key, JSON.parse(value));
+    }),
+    delete: vi.fn(async (key) => {
+      entries.delete(key);
+    }),
+  };
+}
+
+function cacheEntry(value, ttlMs = 60_000, swrMs = 300_000) {
+  const current = Date.now();
+  return { v: value, e: current + ttlMs, s: current + ttlMs + swrMs };
 }
 
 function installDatabase({ feedFactory } = {}) {
@@ -258,6 +280,28 @@ describe('toLuckyStory', () => {
     expect(creatorNote.isCreatorNote).toBe(true);
   });
 
+  it('preserves stored story timestamps, reactions, province and narrative without rewriting them', () => {
+    const stored = storyRow({
+      id: '22',
+      display_name: 'Nora Bennett',
+      location: 'Toronto, Ontario',
+      story: 'The exact stored visitor narrative that must not change.',
+      created_at: '2026-11-01T12:00:00.000Z',
+      reaction_count: '7',
+    });
+    const story = toLuckyStory(stored);
+
+    expect(story.id).toBe('22');
+    expect(story.firstName).toBe('Nora');
+    expect(story.story).toBe('The exact stored visitor narrative that must not change.');
+    expect(story.createdAt).toBe('2026-11-01T12:00:00.000Z');
+    expect(story.reactionCount).toBe(7);
+    expect(story.province).toBe('ON');
+    expect(story.provinceName).toBe('Ontario');
+    expect(story.isStarterStory).toBe(false);
+    expect(story.isCreatorNote).toBe(false);
+  });
+
   it('keeps visitor submissions first-name-only and ties provenance to fixed IDs', () => {
     const laterVisitor = toLuckyStory(
       storyRow({
@@ -296,6 +340,10 @@ describe('getLuckyStoryMap paging', () => {
     mocks.query.mockReset();
     mocks.database.mockClear();
     mocks.templateQuery.mockReset().mockResolvedValue([]);
+    mocks.getCloudflareContext.mockReset();
+    mocks.getCloudflareContext.mockImplementation(() => {
+      throw new Error('not running in Cloudflare');
+    });
     installDatabase();
   });
 
@@ -386,5 +434,143 @@ describe('getLuckyStoryMap paging', () => {
     expect(recentQuery[0]).toContain("ls.created_at >= now() - ($1::int * interval '1 hour')");
     expect(recentQuery[1][0]).toBe(24);
     expect(recentQuery[0]).toContain('partition by case');
+  });
+
+  it('applies the 24-hour window to counts, activity and feed, and drops stories that fall outside it', async () => {
+    const current = Date.now();
+    const freshIso = new Date(current - 2 * 3_600_000).toISOString();
+    const oldIso = new Date(current - 25 * 3_600_000).toISOString();
+
+    mocks.query.mockImplementation(async (text, params) => {
+      if (text.includes('count(*) as total')) {
+        return params[0] === 24 ? [{ total: '21', NS: '1' }] : [countsRow];
+      }
+      if (text.includes('ls.approved = true and (')) {
+        return [
+          storyRow({ id: '501', display_name: 'Fresh Feed', location: 'Halifax, NS', created_at: freshIso }),
+          storyRow({ id: '502', display_name: 'Old Feed', location: 'Halifax, NS', created_at: oldIso }),
+        ];
+      }
+      if (text.includes('row_number() over')) {
+        return [
+          storyRow({ id: '601', display_name: 'Fresh Activity', location: 'Halifax, NS', created_at: freshIso }),
+          storyRow({ id: '602', display_name: 'Old Activity', location: 'Halifax, NS', created_at: oldIso }),
+        ];
+      }
+      return [];
+    });
+
+    const mapData = await getLuckyStoryMap({ province: 'NS', offset: 0, limit: 3, hours: 24 });
+
+    expect(mapData.provinceCounts).toEqual({ NS: 1 });
+    expect(mapData.provinceTotal).toBe(1);
+    expect(mapData.totalStories).toBe(21);
+    expect(mapData.stories.map((story) => story.id)).toEqual(['501']);
+    expect(mapData.recentStories.map((story) => story.id)).toEqual(['601']);
+
+    const countCalls = mocks.query.mock.calls.filter(([text]) => text.includes('count(*) as total'));
+    expect(countCalls).toHaveLength(2);
+    const windowCountCall = countCalls.find(([, params]) => params[0] === 24);
+    expect(windowCountCall).toBeTruthy();
+    expect(windowCountCall[0]).toContain("created_at >= now() - ($1::int * interval '1 hour')");
+
+    const recentCall = mocks.query.mock.calls.find(([text]) => text.includes('row_number() over'));
+    expect(recentCall[0]).toContain("ls.created_at >= now() - ($1::int * interval '1 hour')");
+    expect(recentCall[1][0]).toBe(24);
+
+    const feedCall = mocks.query.mock.calls.find(([text]) => text.includes('ls.approved = true and ('));
+    const hoursIndex = feedCall[1].indexOf(24);
+    expect(hoursIndex).toBeGreaterThan(0);
+    expect(feedCall[0]).toContain(`ls.created_at >= now() - ($${hoursIndex + 1}::int * interval '1 hour')`);
+    expect(feedCall[1].slice(-2)).toEqual([3, 0]);
+  });
+
+  it('never serves a cached 24-hour summary or legacy window key from KV', async () => {
+    const current = Date.now();
+    const cachedStory = toLuckyStory(
+      storyRow({
+        id: '701',
+        display_name: 'Cached Old',
+        location: 'Halifax, NS',
+        created_at: new Date(current - 48 * 3_600_000).toISOString(),
+      }),
+    );
+    const legacySummary = {
+      provinceCounts: { NS: 9 },
+      allTimeProvinceCounts: { NS: 9 },
+      totalStories: 9,
+      provincesWithStories: 1,
+      recentStories: [cachedStory],
+    };
+    const kv = createKv({
+      'lucky-stories-summary': cacheEntry(legacySummary),
+      'lucky-stories-summary:window=24h': cacheEntry(legacySummary),
+    });
+    mocks.getCloudflareContext.mockReturnValue({
+      env: { LUCKYPICK_KV: kv },
+      ctx: { waitUntil: vi.fn() },
+      cf: {},
+    });
+    const freshIso = new Date(current - 3_600_000).toISOString();
+    mocks.query.mockImplementation(async (text) => {
+      if (text.includes('count(*) as total')) return [{ total: '21', NS: '1' }];
+      if (text.includes('ls.approved = true and (')) {
+        return [storyRow({ id: '710', display_name: 'Fresh Feed', location: 'Halifax, NS', created_at: freshIso })];
+      }
+      if (text.includes('row_number() over')) {
+        return [storyRow({ id: '711', display_name: 'Fresh Activity', location: 'Halifax, NS', created_at: freshIso })];
+      }
+      return [];
+    });
+
+    const mapData = await getLuckyStoryMap({ province: 'NS', offset: 0, limit: 3, hours: 24 });
+
+    expect(kv.get).not.toHaveBeenCalled();
+    expect(kv.put).not.toHaveBeenCalled();
+    expect(mapData.provinceCounts).toEqual({ NS: 1 });
+    expect(mapData.stories.map((story) => story.id)).toEqual(['710']);
+    expect(mapData.recentStories.map((story) => story.id)).toEqual(['711']);
+    expect(mapData.recentStories.some((story) => story.id === '701')).toBe(false);
+    expect(mapData.totalStories).toBe(21);
+  });
+
+  it('uses KV cache-aside only for the All-Time summary with the OpenNext execution context', async () => {
+    const kv = createKv();
+    const waitUntil = vi.fn();
+    mocks.getCloudflareContext.mockReturnValue({
+      env: { LUCKYPICK_KV: kv },
+      ctx: { waitUntil },
+      cf: {},
+    });
+    installDatabase();
+    const summaryQueryCount = () =>
+      mocks.query.mock.calls.filter(([text]) =>
+        text.includes('count(*) as total') || text.includes('row_number() over'),
+      ).length;
+
+    const first = await getLuckyStoryMap({ province: 'ON', offset: 0, limit: 3 });
+    expect(kv.get).toHaveBeenCalledWith('lucky-stories-summary', { type: 'json', cacheTtl: 60 });
+    expect(kv.put).toHaveBeenCalledTimes(1);
+    expect(kv.put.mock.calls[0][0]).toBe('lucky-stories-summary');
+    expect(first.totalStories).toBe(21);
+
+    const queriesAfterFirst = summaryQueryCount();
+    const second = await getLuckyStoryMap({ province: 'ON', offset: 0, limit: 3 });
+    expect(summaryQueryCount()).toBe(queriesAfterFirst);
+    expect(kv.get).toHaveBeenCalledTimes(2);
+    expect(second.totalStories).toBe(first.totalStories);
+    expect(second.provinceCounts).toEqual(first.provinceCounts);
+    expect(second.recentStories).toEqual(first.recentStories);
+    expect(waitUntil).not.toHaveBeenCalled();
+  });
+
+  it('accepts a top-level waitUntil helper as well as the OpenNext ctx shape', async () => {
+    const kv = createKv();
+    mocks.getCloudflareContext.mockReturnValue({ env: { LUCKYPICK_KV: kv }, waitUntil: vi.fn() });
+    installDatabase();
+
+    await getLuckyStoryMap({ province: 'ON', limit: 0 });
+
+    expect(kv.get).toHaveBeenCalledWith('lucky-stories-summary', { type: 'json', cacheTtl: 60 });
   });
 });
