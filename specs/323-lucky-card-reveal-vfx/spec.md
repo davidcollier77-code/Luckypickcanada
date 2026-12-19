@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-19
 
-**Status**: Implemented — local verification complete; PR pending (2026-12-19)
+**Status**: Implemented and merged as PR #2212 (`6a87b92`, 2026-12-19); post-merge permanent browser regression coverage added 2026-12-19 (follow-up PR pending)
 
 **Input**: Owner request (2026-12-19): refine the Lucky Card Reveal post-flip effects so the electrical beam, charge and impact read as blue-white plasma and a separate tier-specific molten metal emerges from the charged card edges as thick, connected, gravity-driven liquid metal with attached drips. Preserve selection, weighting, anti-repeat, daily state, collection, card data/artwork, wording, quotes, sharing, navigation, all audio files/cues/scheduling/timing, Canvas 2D, existing graphics/motion/readiness systems, flip timing and adaptive performance. Make every completion/fallback path reveal the result and reset generating state exactly once. Add focused real-flow QA for all tiers, desktop/mobile, reduced motion, unavailable Canvas 2D, context loss, and impact-map/shard coverage, then implement and open one regular PR.
 
@@ -91,6 +91,24 @@ Repository QA actually exercises the real Lucky Card reveal: a new visual spec d
 
 ---
 
+### User Story 5 — Permanent regression coverage for the review fixes (Priority: P2)
+
+A future change must not quietly regress the three review repairs: slow audio that outlasts the click-time fallback, post-flip molten metal that follows the card after the countdown appears and after a scroll, and tab hide/show deadline reconciliation. Permanent browser tests in `tests/visual/lucky-card-reveal-vfx.spec.ts` exercise the real `/reveal` flow on desktop and both mobile projects and protect these behaviors without changing runtime behavior, timings, visuals, audio cues or storage.
+
+**Why this priority**: The original follow-up verification used temporary probes that were removed before commit. Without permanent tests, a later change could reintroduce a late animation restart, detached runoff, or missed visibility reconciliation and still pass the existing tier/fallback tests.
+
+**Independent Test**: Run the Lucky Card reveal Playwright spec against the production build on desktop 1440×900, mobile-390 390×844 and mobile-412 412×915; confirm all existing tier/fallback tests and the three new regression tests pass, and refresh the shard weight from the measured three-project duration.
+
+**Acceptance Scenarios**:
+
+1. **Given** Standard audio stays pending past the click-time reveal fallback, **When** the audio finally completes, **Then** the card remains revealed, the generating state clears, both canvases unmount without a second animation start, storage is written once and no page error occurs.
+2. **Given** the reflected countdown has appeared above the revealed card, **When** the post-flip molten metal is sampled, **Then** the foreground metal bounds and centroid track the card's current viewport box instead of the pre-countdown position.
+3. **Given** the page scrolls while the post-flip molten metal is visible, **When** the next frames draw, **Then** the foreground metal moves with the card by the same viewport shift rather than remaining at its previous position.
+4. **Given** the tab is hidden while the reveal is charging and virtual time moves past the reveal deadline, **When** the tab becomes visible, **Then** the result reveals once while generating/canvases remain until the completion deadline; returning past the completion deadline finishes once with one storage write and no page errors.
+5. **Given** the spec duration changes, **When** the production test run completes, **Then** `tests/visual/shard-plan.json` records the newly measured three-project duration, keeps the shard balance below the scheduler's 1.1 tolerance and leaves all runtime behavior unchanged.
+
+---
+
 ### Edge Cases
 
 - Reduced motion is active before the draw; no canvas loop, no canvas left mounted, and no active-experience hold remains after the immediate reveal.
@@ -130,6 +148,10 @@ Repository QA actually exercises the real Lucky Card reveal: a new visual spec d
 - **FR-018**: QA MUST add a focused Playwright spec that exercises the real `/reveal` flow for Standard, Premium and Flagship on configured desktop and mobile projects, asserting layer order, post-flip foreground/background painted content including electric-blue and tier-specific metal pixels, reveal-stage visibility, once-only storage/collection writes, completion/canvas removal, and reduced-motion/unavailable-Canvas-2D/context-loss fallback behavior.
 - **FR-019**: The visual impact map MUST include a dedicated Lucky Card reveal rule matching the reveal implementation and selecting the new spec (plus relevant existing specs), the new spec MUST be registered in shard-plan weights with balanced shards, and existing smart-scheduling/selector/discovery tests MUST be updated accurately without weakening fail-closed behavior.
 - **FR-020**: Existing structural guards (presentation, tier presentation, audio delivery, accessibility, graphics capabilities, motion integration, prefetch policy) MUST continue to pass; any expectation updates MUST reflect the refined contract only. Changed supported files MUST pass Prettier; production build MUST stay strictly below 495 MiB; Spec Kit artifacts, checklist, evidence/measurements and Memory Bank updates MUST be maintained.
+- **FR-021**: A permanent Playwright regression test MUST hold Standard audio past the click-time reveal fallback, verify the card reveals while audio is still held, release the audio and verify the late continuation finishes the existing transaction without restarting the animation or writing again.
+- **FR-022**: A permanent Playwright regression test MUST verify that post-flip foreground molten metal remains attached to the current card viewport box after the countdown appears and after a real page scroll, moving with the card.
+- **FR-023**: A permanent Playwright regression test MUST simulate the tab hidden/visible lifecycle and virtual time passing the reveal and completion deadlines, verifying reconciliation reveals once at the reveal deadline, finishes once at the completion deadline, removes canvases and does not duplicate writes or throw page errors.
+- **FR-024**: Changing the Playwright spec duration MUST refresh `tests/visual/shard-plan.json` from the measured production three-project run, update its provenance note and keep the smart-scheduling test count and shard balance valid without changing runtime behavior.
 
 ### Key Entities
 
@@ -150,6 +172,8 @@ Repository QA actually exercises the real Lucky Card reveal: a new visual spec d
 - **SC-006**: `select-visual-specs.mjs --mode subset` selects `lucky-card-reveal-vfx.spec.ts` for a change to `app/lucky-card-reveal.js`, every discovered spec remains reachable, shard planning covers the new spec with balanced recorded weights, and the new visual spec passes in all configured projects against a production build.
 - **SC-007**: All focused and full repository unit tests, TypeScript check, Prettier check on changed supported files, `freebuff-verify.sh --pre-submit`, and the production build pass; combined production output is strictly below 495 MiB (measured and recorded).
 - **SC-008**: Final diff and structural tests confirm no changes to card selection/weighting, anti-repeat/daily logic, collection behavior, card data/artwork, wording/quotes, sharing, navigation, or existing audio files, cue mapping, scheduling and timing.
+- **SC-009**: The three permanent browser regression tests for slow audio after the click-time fallback, card-attached metal after the countdown and scroll, and tab hide/show deadline reconciliation pass on desktop and both mobile projects, while the spec weight reflects the measured three-project duration and shard balance stays below 1.1.
+- **SC-010**: The follow-up diff changes only the Playwright spec, shard plan, Spec Kit/evidence/Memory Bank records and no runtime source file; all existing behavior, visuals, audio, storage and timings remain unchanged.
 
 ## Assumptions
 
@@ -160,3 +184,4 @@ Repository QA actually exercises the real Lucky Card reveal: a new visual spec d
 - The existing graphics profile (`getGraphicsProfile`) is an appropriate existing adaptive signal for trimming optional counts on constrained devices without removing the core electrical or molten narrative.
 - Audio scheduling continues unchanged; lifecycle cleanup only stops active audio on unmount/teardown as it already does, and no new audio behavior is introduced.
 - The local environment runs Node v24.22.1 while the repository declares Node 26.x and CI uses Node 26; this existing environment difference is reported, not changed.
+- The tab hide/show test may simulate `document.visibilityState` and advance `performance.now` in the page to reproduce hidden-tab deadline reconciliation deterministically; product code and runtime behavior are not changed.

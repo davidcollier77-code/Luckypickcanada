@@ -14,8 +14,8 @@
 ## Requirement Completeness
 
 - [x] No [NEEDS CLARIFICATION] markers remain
-- [x] Requirements are testable and unambiguous (FR-001–FR-020)
-- [x] Success criteria are measurable (SC-001–SC-008)
+- [x] Requirements are testable and unambiguous (FR-001–FR-024)
+- [x] Success criteria are measurable (SC-001–SC-010)
 - [x] Success criteria map to user stories and focus on observable outcomes
 - [x] All acceptance scenarios are defined for US1–US4
 - [x] Edge cases are identified (reduced motion, unavailable context, context loss, exceptions, visibility, teardown, Strict Mode, duplicate completion, unknown tier, constrained devices)
@@ -34,3 +34,4 @@
 - Live production captures and source/dev probes completed before specification finalization.
 - No clarification needed from the owner: visual direction, preserved systems, lifecycle expectations and QA scope are all stated in the request and verified against the tree.
 - Post-implementation validation: all checklist items remain satisfied; verification results, visual review notes and measurements are recorded in `evidence/measurements.md`.
+- Follow-up (2026-12-19): US5 and FR-021–FR-024 add permanent Playwright regression coverage for slow audio after the click-time fallback, card-attached molten metal after the countdown and scroll, and hidden-tab deadline reconciliation, plus a measured shard-weight refresh; runtime behavior is unchanged.

@@ -93,8 +93,33 @@ Follow-up verification (2026-12-19, Node v24.22.1 / pnpm 10.30.3):
 | Playwright JSON timing run | PASS | stats.duration 139,499 ms, 24 expected / 0 unexpected / 0 flaky; shard-plan weight updated to 139,499 ms; shard estimates 2,794,800 / 2,795,599 ms (ratio 1.0003 < 1.1) |
 | Temporary review probes (removed before commit) | PASS | Geometry probe: foreground metal pixels at the current card-bottom band 2,983 before scroll / 2,950 after a 90 px scroll. Held-audio late-continuation probe: card revealed with 2 canvases while preload stayed held, then 0 canvases after release with stage/heading intact, single storage keys and no page errors. |
 
+## Post-merge permanent regression coverage (2026-12-19)
+
+PR #2212 was squash-merged on `main` as `6a87b923def75128e739b18c9507e5a3c2451348` at `2026-12-19T15:28:25Z`. The follow-up branch merged that main state and added permanent browser regression coverage for the review repairs without changing runtime source, audio, graphics, storage, timings or visual baselines.
+
+### Added browser tests
+
+`tests/visual/lucky-card-reveal-vfx.spec.ts` now has 11 tests (33 across desktop 1440×900, mobile-390 390×844 and mobile-412 412×915). Existing tests are unchanged. The three additions are:
+
+- **Slow audio past the click-time fallback:** `**/sounds/standard_*.mp3` requests are held behind a Node-side gate from mount. The Standard card is clicked, the click-time reveal fallback shows `[data-reveal-stage="standard"]` while audio is still held, and both canvases remain mounted. Releasing the audio finishes the existing transaction: canvases unmount within 2 s, phase is `presented`, stage and card heading stay visible, daily/collection storage and the collection event are written once, no second animation starts and no page errors occur.
+- **Attached molten metal after the countdown and scroll:** after the Standard reveal and the `Resets in:` countdown appear, foreground `z-index: 30` Standard metal pixels are sampled after the post-flip material develops (2 px stride, normalised from canvas backing pixels to viewport CSS pixels). Pixel bounds and centroid are compared with the current `.card-container` rect, then the real window scrolls 120 px and sampling repeats after two animation frames. Asserts >300 metal pixels, top within card top −60/+48 px, sides within −80/+48 px (minX) and −48/+80 px (maxX) of card bounds, bottom at/below card bottom −20 px, real card shift >80 px, metal minY shift matches card shift within 30 px, and centroid shift within 40 px.
+- **Hidden-tab deadline reconciliation:** the test temporarily overrides `document.visibilityState` and adds an offset to `performance.now` in page context (restored through the existing `test.afterEach` cleanup registry) and dispatches `visibilitychange`. While hidden with virtual time +8,000 ms, no stage appears and both canvases remain. Returning visible at +8,000 ms reveals once at the reveal deadline while both canvases and the charge element remain, with one storage write. Hiding and returning at +14,000 ms finishes once at the completion deadline: canvases and charge element removed, phase `presented`, heading and stage visible, one daily/collection write and one collection event, no page errors.
+
+### Verification results
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Prettier write + check on changed supported files | PASS | `tests/visual/lucky-card-reveal-vfx.spec.ts`, `tests/visual/shard-plan.json` |
+| Focused Vitest (presentation guard, smart scheduling) | PASS | 2 files / 50 tests (`lucky-card-reveal-presentation.test.js` 9, `playwright-smart-scheduling.test.js` 41) |
+| TypeScript | PASS | `pnpm exec tsc --noEmit` exit 0 |
+| Clean production build | PASS | `rm -rf .next && pnpm run build`; `.next` 420,115,906 B + `public` 38,768,173 B = 458,884,079 B (**437.63 MiB**, strictly below 495 MiB) |
+| Production Playwright full reveal spec, all projects, JSON timing | PASS | `CI=1 PLAYWRIGHT_JSON_OUTPUT_NAME=... pnpm exec playwright test tests/visual/lucky-card-reveal-vfx.spec.ts --retries=0 --reporter=line --reporter=json`: 33/33 passed (3.0 m, 2 default CI workers, no retries); stats.duration 178,539.771 ms (rounded 178,540 ms), 33 expected / 0 unexpected / 0 flaky. A separate one-worker confirmation run also passed 33/33 (4.3 m). |
+| Shard plan | PASS | Weight updated from 139,499 to 178,540 ms; planner estimates 2,814,500 / 2,814,940 ms (ratio 1.0002 < 1.1); 27 specs and every weight key remain unchanged. |
+| Pre-submit verification gate | PASS | `SPEC_KIT_BASE_REF=6a87b923def75128e739b18c9507e5a3c2451348 ./freebuff-verify.sh --pre-submit` exit 0: whitespace checks, Spec Kit task gate and Python QA-checker regression tests passed; the only advisory is the pre-existing unrelated `__tests__/hero.test.js` focused-test warning. |
+
 ## Limitations
 
 - Headless Chromium software Canvas 2D only: no physical handsets, GPU thermals, real display gamma/HDR or audio devices were exercised. Visual review is frame-based and does not replace owner acceptance on a physical device.
+- The permanent tab hide/show regression test simulates `document.visibilityState` and virtual `performance.now` in-page; it does not exercise a physical OS tab switch, background timer throttling or device sleep.
 - Focused Playwright timing and pixel sampling are calibrated on this environment (Node v24.22.1; repository declares Node 26.x). CI remains authoritative for the full Visual QA matrix and the production size gate.
 - The new spec's tier selection uses the existing supported browser-side `crypto.getRandomValues` override before clicking (rolls 0.10 / 0.50 / 0.90), not a product-code change; product weighting and anti-repeat logic are unchanged.
