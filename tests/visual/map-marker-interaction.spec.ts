@@ -421,6 +421,12 @@ test('a pending 24-hour timeframe shows loading instead of a confirmed empty sta
 
   await page.getByRole('button', { name: 'Last 24 Hours' }).click();
   await expect(page.locator('.map-loading-state')).toBeVisible();
+  const loadingBox = await page.locator('.map-loading-state').boundingBox();
+  const artworkBox = await page.locator('.official-map-artwork').boundingBox();
+  expect(loadingBox).not.toBeNull();
+  expect(artworkBox).not.toBeNull();
+  expect(loadingBox!.y).toBeGreaterThanOrEqual(artworkBox!.y);
+  expect(loadingBox!.y + loadingBox!.height).toBeLessThanOrEqual(artworkBox!.y + artworkBox!.height);
   await expect(page.locator('.map-empty-state')).toHaveCount(0);
   await expect(page.locator('.map-story-panel')).toContainText('Loading stories…');
   await expect(page.locator('.map-community-section')).toContainText('Loading recent stories…');
@@ -448,6 +454,12 @@ test('a failed 24-hour timeframe shows an error instead of a confirmed empty sta
   await page.getByRole('button', { name: 'Last 24 Hours' }).click();
   await expect(page.locator('.map-error-state')).toBeVisible();
   await expect(page.locator('.map-error-state')).toHaveAttribute('role', 'alert');
+  const errorBox = await page.locator('.map-error-state').boundingBox();
+  const errorArtworkBox = await page.locator('.official-map-artwork').boundingBox();
+  expect(errorBox).not.toBeNull();
+  expect(errorArtworkBox).not.toBeNull();
+  expect(errorBox!.y).toBeGreaterThanOrEqual(errorArtworkBox!.y);
+  expect(errorBox!.y + errorBox!.height).toBeLessThanOrEqual(errorArtworkBox!.y + errorArtworkBox!.height);
   await expect(page.locator('.map-empty-state')).toHaveCount(0);
   await expect(page.locator('.map-story-panel')).toContainText('Stories unavailable');
   await expect(page.locator('.map-story-panel')).toContainText('Unable to load lucky stories right now. Please try again.');

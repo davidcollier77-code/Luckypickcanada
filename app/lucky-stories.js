@@ -514,6 +514,29 @@ function resolveSummaryCacheContext() {
 }
 
 /**
+ * Computes summary aggregates directly from the database.
+ *
+ * @param {Function} database - Neon SQL client.
+ * @param {number|null} hours - Optional rolling window in hours.
+ * @returns {Promise<Object>} Fresh summary aggregates.
+ */
+async function fetchStorySummary(database, hours) {
+  const [allTime, windowCounts, recentStories] = await Promise.all([
+    fetchProvinceCounts(database),
+    hours ? fetchProvinceCounts(database, { hours }) : Promise.resolve(null),
+    fetchRecentStories(database, { hours }),
+  ]);
+
+  return {
+    provinceCounts: windowCounts ? windowCounts.counts : allTime.counts,
+    allTimeProvinceCounts: allTime.counts,
+    totalStories: allTime.total,
+    provincesWithStories: Object.keys(allTime.counts).length,
+    recentStories,
+  };
+}
+
+/**
  * Loads the province summary aggregates. All-Time uses the KV cache-aside
  * helper when the runtime provides it; rolling windows are always computed
  * fresh because cached window snapshots age out between requests.
@@ -523,21 +546,7 @@ function resolveSummaryCacheContext() {
  * @returns {Promise<Object>} Summary aggregates.
  */
 async function loadStorySummary(database, hours) {
-  const fetcher = async () => {
-    const [allTime, windowCounts, recentStories] = await Promise.all([
-      fetchProvinceCounts(database),
-      hours ? fetchProvinceCounts(database, { hours }) : Promise.resolve(null),
-      fetchRecentStories(database, { hours }),
-    ]);
-
-    return {
-      provinceCounts: windowCounts ? windowCounts.counts : allTime.counts,
-      allTimeProvinceCounts: allTime.counts,
-      totalStories: allTime.total,
-      provincesWithStories: Object.keys(allTime.counts).length,
-      recentStories,
-    };
-  };
+  const fetcher = () => fetchStorySummary(database, hours);
 
   // Rolling-window summaries are time-sensitive. A cached 24-hour snapshot can
   // include stories that have since aged out of the window (and can miss new
@@ -631,41 +640,57 @@ export async function getLuckyStoryMap({
   try {
     await ensureLuckyStoriesTable(database);
 
-    const summary = await loadStorySummary(database, hours);
+    let summary = await loadStorySummary(database, hours);
     const now = Date.now();
-    const defaultProvince = pickDefaultProvince(summary.allTimeProvinceCounts);
+    const initialDefaultProvince = pickDefaultProvince(summary.allTimeProvinceCounts);
     const selectedProvince = province && storyProvinces.some((entry) => entry.code === province)
       ? province
-      : defaultProvince;
-    const provinceTotal = summary.provinceCounts[selectedProvince] || 0;
+      : initialDefaultProvince;
+    let provinceTotal = summary.provinceCounts[selectedProvince] || 0;
 
     const safeOffset = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
     const rawLimit = Number.isFinite(limit) ? Math.floor(limit) : 0;
     const pageSize = Math.min(Math.max(rawLimit, 0), LUCKY_STORIES_MAX_PAGE_SIZE);
-
-    // Keep windowed responses consistent even if a storage or cache layer ever
-    // returns a story outside the rolling window; SQL applies the same predicate.
-    const recentStories = hours
-      ? summary.recentStories.filter((story) => isStoryWithinHours(story.createdAt, hours, now))
-      : summary.recentStories;
 
     // Read the live page even when a cached All-Time summary has a stale
     // province count. Feed availability and pagination come from the live SQL
     // page, so a new submission is never hidden behind an older KV entry.
     let stories = [];
     let pageStoryCount = 0;
+    let hasMore = false;
     if (includeFeed && pageSize > 0) {
-      const pageStories = await fetchStoryPage(database, {
+      const lookahead = 2;
+      const rawPageStories = await fetchStoryPage(database, {
         province: selectedProvince,
         offset: safeOffset,
-        limit: pageSize,
+        limit: pageSize + lookahead,
         hours,
       });
+      const pageStories = rawPageStories.slice(0, pageSize);
       pageStoryCount = pageStories.length;
+      hasMore = rawPageStories.length > pageSize;
+
+      // All-Time counts may still be an eventually-consistent KV snapshot.
+      // When the live page proves it undercounts this province, refresh the
+      // summary before returning so markers, empty states and cards cannot
+      // contradict live rows.
+      if (!hours && rawPageStories.length > 0 && safeOffset + rawPageStories.length > provinceTotal) {
+        summary = await fetchStorySummary(database, hours);
+        await invalidateStorySummaryCache();
+        provinceTotal = summary.provinceCounts[selectedProvince] || 0;
+      }
+
       stories = hours
         ? pageStories.filter((story) => isStoryWithinHours(story.createdAt, hours, now))
         : pageStories;
     }
+
+    const defaultProvince = pickDefaultProvince(summary.allTimeProvinceCounts);
+    // Keep windowed responses consistent even if a storage or cache layer ever
+    // returns a story outside the rolling window; SQL applies the same predicate.
+    const recentStories = hours
+      ? summary.recentStories.filter((story) => isStoryWithinHours(story.createdAt, hours, now))
+      : summary.recentStories;
 
     const linkedStory = storyId ? await fetchLinkedStory(database, storyId) : null;
 
@@ -684,7 +709,7 @@ export async function getLuckyStoryMap({
       // window filter removes a boundary row before display.
       pageStoryCount,
       generatedAt: new Date(now).toISOString(),
-      hasMore: includeFeed && pageSize > 0 && pageStoryCount === pageSize,
+      hasMore,
       isConfigured: true,
     };
   } catch (error) {

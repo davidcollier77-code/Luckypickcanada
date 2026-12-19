@@ -369,7 +369,7 @@ describe('getLuckyStoryMap paging', () => {
     const [sql, params] = feedCall;
     expect(sql).toContain('order by ls.created_at desc, ls.id desc');
     expect(params).toContain('(^|[^a-z])on([^a-z]|$)');
-    expect(params.slice(-2)).toEqual([3, 0]);
+    expect(params.slice(-2)).toEqual([5, 0]);
   });
 
   it('requests the next offset and stops once the province is exhausted', async () => {
@@ -378,11 +378,27 @@ describe('getLuckyStoryMap paging', () => {
     expect(middle.hasMore).toBe(true);
 
     const feedCalls = mocks.query.mock.calls.filter(([text]) => text.includes('ls.approved = true and ('));
-    expect(feedCalls.at(-1)[1].slice(-2)).toEqual([3, 3]);
+    expect(feedCalls.at(-1)[1].slice(-2)).toEqual([5, 3]);
 
     const last = await getLuckyStoryMap({ province: 'ON', offset: 6, limit: 3 });
     expect(last.stories).toHaveLength(1);
     expect(last.hasMore).toBe(false);
+  });
+
+  it('does not advertise another page when the last page is full', async () => {
+    installDatabase({
+      feedFactory: async () => [
+        storyRow({ id: '1', location: 'Toronto, ON' }),
+        storyRow({ id: '2', location: 'Toronto, ON' }),
+        storyRow({ id: '3', location: 'Toronto, ON' }),
+      ],
+    });
+
+    const mapData = await getLuckyStoryMap({ province: 'ON', offset: 0, limit: 3 });
+
+    expect(mapData.stories).toHaveLength(3);
+    expect(mapData.pageStoryCount).toBe(3);
+    expect(mapData.hasMore).toBe(false);
   });
 
   it('does not read story rows for summary-only requests', async () => {
@@ -488,7 +504,7 @@ describe('getLuckyStoryMap paging', () => {
     const hoursIndex = feedCall[1].indexOf(24);
     expect(hoursIndex).toBeGreaterThan(0);
     expect(feedCall[0]).toContain(`ls.created_at >= now() - ($${hoursIndex + 1}::int * interval '1 hour')`);
-    expect(feedCall[1].slice(-2)).toEqual([3, 0]);
+    expect(feedCall[1].slice(-2)).toEqual([5, 0]);
   });
 
   it('never serves a cached 24-hour summary or legacy window key from KV', async () => {
@@ -580,7 +596,7 @@ describe('getLuckyStoryMap paging', () => {
     expect(kv.get).toHaveBeenCalledWith('lucky-stories-summary', { type: 'json', cacheTtl: 60 });
   });
 
-  it('reads the live feed and paginates even when the cached All-Time summary is stale', async () => {
+  it('reconciles a stale cached All-Time summary with the live feed before returning counts', async () => {
     const staleSummary = {
       provinceCounts: {},
       allTimeProvinceCounts: {},
@@ -597,9 +613,12 @@ describe('getLuckyStoryMap paging', () => {
 
     const first = await getLuckyStoryMap({ province: 'ON', offset: 0, limit: 3 });
     expect(kv.get).toHaveBeenCalledWith('lucky-stories-summary', { type: 'json', cacheTtl: 60 });
-    expect(first.provinceCounts).toEqual({});
+    expect(first.provinceCounts.ON).toBe(7);
+    expect(first.provinceTotal).toBe(7);
+    expect(first.totalStories).toBe(21);
     expect(first.stories).toHaveLength(3);
     expect(first.hasMore).toBe(true);
+    expect(kv.delete).toHaveBeenCalledWith('lucky-stories-summary');
 
     const next = await getLuckyStoryMap({ province: 'ON', offset: 3, limit: 3 });
     expect(next.stories).toHaveLength(3);
@@ -621,6 +640,7 @@ describe('getLuckyStoryMap paging', () => {
             storyRow({ id: '801', location: 'Halifax, NS', created_at: freshIso }),
             storyRow({ id: '802', location: 'Halifax, NS', created_at: freshIso }),
             storyRow({ id: '803', location: 'Halifax, NS', created_at: oldIso }),
+            storyRow({ id: '804', location: 'Halifax, NS', created_at: oldIso }),
           ];
         }
         return [storyRow({ id: '804', location: 'Halifax, NS', created_at: oldIso })];

@@ -42,10 +42,16 @@ const STORY_PAGE_SIZE = 3;
 const HOUR_IN_MS = 60 * 60 * 1000;
 const ACTIVITY_PREVIEW_LENGTH = 80;
 const MAP_STATUS_OVERLAY_STYLE = {
+  position: 'absolute',
+  top: '50%',
+  left: '50%',
+  transform: 'translate(-50%, -50%)',
+  zIndex: 2,
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
   gap: '1rem',
+  width: 'min(76%, 30rem)',
   padding: '2rem',
   textAlign: 'center',
   background: 'rgba(0,0,0,0.5)',
@@ -273,6 +279,7 @@ export default function LuckyMapOfCanada({ mapData }) {
         ? rawPageStories.filter((story) => isStoryWithinHours(story.createdAt, hours, referenceNow))
         : rawPageStories;
       const scopedRecentStories = scopeRecentStories(payload.recentStories, hours, referenceNow);
+      const isConfigured = payload.isConfigured !== false;
 
       setSummary((current) => ({
         provinceCounts: payload.provinceCounts || current.provinceCounts,
@@ -281,9 +288,9 @@ export default function LuckyMapOfCanada({ mapData }) {
         provincesWithStories: typeof payload.provincesWithStories === 'number' ? payload.provincesWithStories : current.provincesWithStories,
         recentStories: scopedRecentStories ?? current.recentStories,
         defaultProvince: payload.defaultProvince || current.defaultProvince,
-        isConfigured: payload.isConfigured !== false,
+        isConfigured,
       }));
-      setSummaryStatus('ready');
+      setSummaryStatus(isConfigured ? 'ready' : 'error');
 
       setFeedStories((current) => {
         if (replace) return pageStories;
@@ -388,6 +395,10 @@ export default function LuckyMapOfCanada({ mapData }) {
         // Ignore a response whose timeframe was superseded before React ran
         // the effect cleanup, so a late All-Time refresh cannot repopulate 24h.
         if (activeHoursRef.current !== hoursWindow) return;
+        if (nextMapData.isConfigured === false) {
+          setSummaryStatus('error');
+          return;
+        }
         const referenceNow = updateClockOffsetFromPayload(nextMapData, clockOffsetRef);
         const scopedRecentStories = scopeRecentStories(nextMapData.recentStories, hoursWindow, referenceNow);
         setSummary((current) => ({
@@ -397,7 +408,7 @@ export default function LuckyMapOfCanada({ mapData }) {
           provincesWithStories: typeof nextMapData.provincesWithStories === 'number' ? nextMapData.provincesWithStories : current.provincesWithStories,
           recentStories: scopedRecentStories ?? current.recentStories,
           defaultProvince: nextMapData.defaultProvince || current.defaultProvince,
-          isConfigured: nextMapData.isConfigured !== false,
+          isConfigured: true,
         }));
         setSummaryStatus('ready');
       },
