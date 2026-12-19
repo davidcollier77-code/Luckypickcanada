@@ -482,6 +482,8 @@ function emptyLuckyStoryMap() {
     defaultProvince: 'ON',
     selectedProvince: 'ON',
     provinceTotal: 0,
+    pageStoryCount: 0,
+    generatedAt: null,
     hasMore: false,
     isConfigured: false,
   };
@@ -647,14 +649,19 @@ export async function getLuckyStoryMap({
       ? summary.recentStories.filter((story) => isStoryWithinHours(story.createdAt, hours, now))
       : summary.recentStories;
 
+    // Read the live page even when a cached All-Time summary has a stale
+    // province count. Feed availability and pagination come from the live SQL
+    // page, so a new submission is never hidden behind an older KV entry.
     let stories = [];
-    if (includeFeed && pageSize > 0 && provinceTotal > safeOffset) {
+    let pageStoryCount = 0;
+    if (includeFeed && pageSize > 0) {
       const pageStories = await fetchStoryPage(database, {
         province: selectedProvince,
         offset: safeOffset,
         limit: pageSize,
         hours,
       });
+      pageStoryCount = pageStories.length;
       stories = hours
         ? pageStories.filter((story) => isStoryWithinHours(story.createdAt, hours, now))
         : pageStories;
@@ -673,7 +680,11 @@ export async function getLuckyStoryMap({
       defaultProvince,
       selectedProvince,
       provinceTotal,
-      hasMore: includeFeed && pageSize > 0 && safeOffset + stories.length < provinceTotal,
+      // The raw SQL page count is the pagination cursor even if a defensive
+      // window filter removes a boundary row before display.
+      pageStoryCount,
+      generatedAt: new Date(now).toISOString(),
+      hasMore: includeFeed && pageSize > 0 && pageStoryCount === pageSize,
       isConfigured: true,
     };
   } catch (error) {

@@ -111,6 +111,8 @@ function buildPayload(url: URL, stories: Story[] = allStories) {
     defaultProvince: pickDefault(windowCounts),
     selectedProvince,
     provinceTotal: provinceStories.length,
+    pageStoryCount: pageStories.length,
+    generatedAt: new Date(now).toISOString(),
     hasMore: offset + pageStories.length < provinceStories.length,
     isConfigured: true,
   };
@@ -118,7 +120,11 @@ function buildPayload(url: URL, stories: Story[] = allStories) {
 
 type StoryRequest = { province: string | null; offset: number; limit: number; summary: boolean; hours?: string };
 
-async function openPagedMap(page: Page, stories: Story[] = allStories) {
+async function openPagedMap(
+  page: Page,
+  stories: Story[] = allStories,
+  options: { modifyPayload?: (payload: ReturnType<typeof buildPayload>, url: URL) => unknown } = {},
+) {
   const requests: StoryRequest[] = [];
 
   await page.route('**/api/lucky-stories*', async (route) => {
@@ -134,10 +140,12 @@ async function openPagedMap(page: Page, stories: Story[] = allStories) {
       ...(hours ? { hours } : {}),
     });
 
+    const payload = buildPayload(url, stories);
+    const body = options.modifyPayload ? options.modifyPayload(payload, url) : payload;
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(buildPayload(url, stories)),
+      body: JSON.stringify(body),
     });
   });
 
@@ -260,7 +268,6 @@ test('Last 24 Hours keeps three-story pages, keeps hours=24 on every request and
   await page.getByRole('button', { name: 'Last 24 Hours' }).click();
   await expect(page.locator('.map-story-panel')).toContainText('4 lucky stories');
   await expect(page.locator('.province-select-card').filter({ hasText: 'Ontario' })).toContainText('4 stories');
-  await expect(page.locator('.map-story-card')).toHaveCount(3);
   await expect(page.locator('.map-story-card').first()).toContainText('RecentOntario1');
 
   const cards = page.locator('.map-story-card');
@@ -373,4 +380,99 @@ test('the story form shows the broader luck definition and requires one of the t
   await expect.poll(() => provinceSelect.evaluate((select) => (select as HTMLSelectElement).validity.valid)).toBe(true);
   await expect.poll(() => storyForm.evaluate((form) => (form as HTMLFormElement).checkValidity())).toBe(true);
   expect(storyPosts).toEqual([]);
+});
+
+test('Last 24 Hours aligns to server time and paginates when the browser clock is ahead', async ({ page }) => {
+  test.setTimeout(120_000);
+  const current = Date.now();
+  const stories: Story[] = Array.from({ length: 4 }, (_, index) => ({
+    id: String(700 + index),
+    firstName: `SkewOntario${index + 1}`,
+    displayName: `SkewOntario${index + 1}`,
+    province: 'ON',
+    provinceName: 'Ontario',
+    preview: `Skew preview ${index + 1}.`,
+    story: `Skew story ${index + 1}.`,
+    createdAt: new Date(current - 23 * 3_600_000 - index * 60_000).toISOString(),
+    reactionCount: 0,
+    isStarterStory: false,
+  }));
+  await page.addInitScript(() => {
+    const realNow = Date.now.bind(Date);
+    Date.now = () => realNow() + 2 * 60 * 60 * 1000;
+  });
+  const requests = await openPagedMap(page, stories);
+
+  await page.getByRole('button', { name: 'Last 24 Hours' }).click();
+  await expect(page.locator('.map-story-panel')).toContainText('4 lucky stories');
+  await expect(page.locator('.map-story-card')).toHaveCount(3);
+  const cards = page.locator('.map-story-card');
+  const sentinel = page.locator('.map-feed-sentinel');
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    if ((await cards.count()) >= 4) break;
+    await sentinel.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+  }
+  await expect.poll(async () => cards.count(), { timeout: 30_000 }).toBe(4);
+  await expect(page.locator('.map-activity-card')).toHaveCount(3);
+  const feedRequests = requests.filter((request) => !request.summary && request.hours === '24');
+  expect([...new Set(feedRequests.map((request) => request.offset))]).toEqual([0, 3]);
+});
+
+test('24-hour pagination advances by the server page count when a boundary row is hidden', async ({ page }) => {
+  test.setTimeout(120_000);
+  const current = Date.now();
+  const stories: Story[] = Array.from({ length: 4 }, (_, index) => ({
+    id: String(800 + index),
+    firstName: `BoundaryOntario${index + 1}`,
+    displayName: `BoundaryOntario${index + 1}`,
+    province: 'ON',
+    provinceName: 'Ontario',
+    preview: `Boundary preview ${index + 1}.`,
+    story: `Boundary story ${index + 1}.`,
+    createdAt: new Date(current - (index + 1) * 3_600_000).toISOString(),
+    reactionCount: 0,
+    isStarterStory: false,
+  }));
+  const requests = await openPagedMap(page, stories, {
+    modifyPayload: (payload, url) => {
+      if (url.searchParams.get('hours') !== '24' || url.searchParams.get('summary') === '1') return payload;
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      if (offset === 0) {
+        return {
+          ...payload,
+          stories: payload.stories.slice(0, 2),
+          pageStoryCount: 3,
+          provinceTotal: 4,
+          provinceCounts: { ON: 4 },
+          hasMore: true,
+        };
+      }
+      if (offset === 3) {
+        return {
+          ...payload,
+          stories: payload.stories.slice(0, 1),
+          pageStoryCount: 1,
+          provinceTotal: 4,
+          provinceCounts: { ON: 4 },
+          hasMore: false,
+        };
+      }
+      return { ...payload, stories: [], pageStoryCount: 0, hasMore: false };
+    },
+  });
+
+  await page.getByRole('button', { name: 'Last 24 Hours' }).click();
+  await expect(page.locator('.map-story-panel')).toContainText('4 lucky stories');
+  const cards = page.locator('.map-story-card');
+  const sentinel = page.locator('.map-feed-sentinel');
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    if ((await cards.count()) >= 3) break;
+    await sentinel.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+  }
+  await expect.poll(async () => cards.count(), { timeout: 30_000 }).toBe(3);
+  const feedRequests = requests.filter((request) => !request.summary && request.hours === '24');
+  expect([...new Set(feedRequests.map((request) => request.offset))]).toEqual([0, 3]);
+  expect(feedRequests.some((request) => request.offset === 2)).toBe(false);
 });

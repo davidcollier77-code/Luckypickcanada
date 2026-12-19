@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   const query = vi.fn();
@@ -28,6 +28,12 @@ vi.mock('@opennextjs/cloudflare', () => ({
 }));
 
 vi.mock('../app/lib/kv-cache', async (importOriginal) => importOriginal());
+
+// The file-level kv-cache mock is required by every test in this file; restore
+// mocks after the suite so nothing lingers beyond this test module.
+afterAll(() => {
+  vi.restoreAllMocks();
+});
 
 import {
   buildProvinceFilter,
@@ -572,5 +578,66 @@ describe('getLuckyStoryMap paging', () => {
     await getLuckyStoryMap({ province: 'ON', limit: 0 });
 
     expect(kv.get).toHaveBeenCalledWith('lucky-stories-summary', { type: 'json', cacheTtl: 60 });
+  });
+
+  it('reads the live feed and paginates even when the cached All-Time summary is stale', async () => {
+    const staleSummary = {
+      provinceCounts: {},
+      allTimeProvinceCounts: {},
+      totalStories: 0,
+      provincesWithStories: 0,
+      recentStories: [],
+    };
+    const kv = createKv({ 'lucky-stories-summary': cacheEntry(staleSummary) });
+    mocks.getCloudflareContext.mockReturnValue({
+      env: { LUCKYPICK_KV: kv },
+      ctx: { waitUntil: vi.fn() },
+      cf: {},
+    });
+
+    const first = await getLuckyStoryMap({ province: 'ON', offset: 0, limit: 3 });
+    expect(kv.get).toHaveBeenCalledWith('lucky-stories-summary', { type: 'json', cacheTtl: 60 });
+    expect(first.provinceCounts).toEqual({});
+    expect(first.stories).toHaveLength(3);
+    expect(first.hasMore).toBe(true);
+
+    const next = await getLuckyStoryMap({ province: 'ON', offset: 3, limit: 3 });
+    expect(next.stories).toHaveLength(3);
+    expect(next.hasMore).toBe(true);
+  });
+
+  it('uses the raw database page count for hasMore when a boundary row is filtered out', async () => {
+    const current = Date.now();
+    const freshIso = new Date(current - 2 * 3_600_000).toISOString();
+    const oldIso = new Date(current - 25 * 3_600_000).toISOString();
+    mocks.query.mockImplementation(async (text, params) => {
+      if (text.includes('count(*) as total')) {
+        return params[0] === 24 ? [{ total: '21', NS: '3' }] : [countsRow];
+      }
+      if (text.includes('ls.approved = true and (')) {
+        const offset = params[params.length - 1];
+        if (offset === 0) {
+          return [
+            storyRow({ id: '801', location: 'Halifax, NS', created_at: freshIso }),
+            storyRow({ id: '802', location: 'Halifax, NS', created_at: freshIso }),
+            storyRow({ id: '803', location: 'Halifax, NS', created_at: oldIso }),
+          ];
+        }
+        return [storyRow({ id: '804', location: 'Halifax, NS', created_at: oldIso })];
+      }
+      if (text.includes('row_number() over')) return [];
+      return [];
+    });
+
+    const first = await getLuckyStoryMap({ province: 'NS', offset: 0, limit: 3, hours: 24 });
+    expect(first.stories.map((story) => story.id)).toEqual(['801', '802']);
+    expect(first.pageStoryCount).toBe(3);
+    expect(first.hasMore).toBe(true);
+    expect(Date.parse(first.generatedAt)).toBeGreaterThan(0);
+
+    const last = await getLuckyStoryMap({ province: 'NS', offset: 2, limit: 3, hours: 24 });
+    expect(last.stories).toEqual([]);
+    expect(last.pageStoryCount).toBe(1);
+    expect(last.hasMore).toBe(false);
   });
 });

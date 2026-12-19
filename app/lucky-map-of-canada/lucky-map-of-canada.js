@@ -41,6 +41,16 @@ const STORED_PROVINCE_KEY = 'luckyStoriesProvince';
 const STORY_PAGE_SIZE = 3;
 const HOUR_IN_MS = 60 * 60 * 1000;
 const ACTIVITY_PREVIEW_LENGTH = 80;
+const MAP_STATUS_OVERLAY_STYLE = {
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: '1rem',
+  padding: '2rem',
+  textAlign: 'center',
+  background: 'rgba(0,0,0,0.5)',
+  borderRadius: 16,
+};
 
 /**
  * Checks whether a story belongs to a rolling hour window.
@@ -62,11 +72,26 @@ function isStoryWithinHours(createdAt, hours, now = Date.now()) {
  * @param {number|null} hours - Active rolling window in hours, or null for all-time.
  * @returns {Array<Object>|null} Scoped stories, or null when the payload has no array.
  */
-function scopeRecentStories(stories, hours) {
+function scopeRecentStories(stories, hours, now = Date.now()) {
   if (!Array.isArray(stories)) return null;
   if (!hours) return stories;
-  const now = Date.now();
   return stories.filter((story) => isStoryWithinHours(story?.createdAt, hours, now));
+}
+
+/**
+ * Aligns browser-side window checks with the server snapshot that produced a
+ * payload. A skewed visitor clock must not hide stories the server included.
+ * @param {Object} payload - API response with an optional generatedAt timestamp.
+ * @param {{ current: number }} offsetRef - Ref storing server time minus local time.
+ * @returns {number} Reference time in milliseconds for this payload.
+ */
+function updateClockOffsetFromPayload(payload, offsetRef) {
+  const generatedAt = Date.parse(payload?.generatedAt || '');
+  if (Number.isFinite(generatedAt)) {
+    offsetRef.current = generatedAt - Date.now();
+    return generatedAt;
+  }
+  return Date.now() + offsetRef.current;
 }
 
 /**
@@ -140,6 +165,7 @@ export default function LuckyMapOfCanada({ mapData }) {
   }));
 
   const [timeframeFilter, setTimeframeFilter] = useState('all-time');
+  const [summaryStatus, setSummaryStatus] = useState(() => (mapData?.isConfigured === false ? 'error' : 'ready'));
   const [storyFormText, setStoryFormText] = useState('');
   const storyPanelRef = useRef(null);
   const storyFormDialogRef = useRef(null);
@@ -148,6 +174,7 @@ export default function LuckyMapOfCanada({ mapData }) {
   const feedRequestRef = useRef(0);
   const loadingMoreRef = useRef(false);
   const activeHoursRef = useRef(null);
+  const clockOffsetRef = useRef(0);
 
   const [selectedProvince, setSelectedProvince] = useState(initialProvince);
   const [feedStories, setFeedStories] = useState(() => initialStories.filter((story) => story.province === initialProvince));
@@ -191,26 +218,38 @@ export default function LuckyMapOfCanada({ mapData }) {
   useEffect(() => () => motionSequence.dispose(), [motionSequence]);
 
   const hoursWindow = timeframeFilter === '24h' ? 24 : null;
-  const now = Date.now();
+  const now = Date.now() + clockOffsetRef.current;
+  const clockMinute = Math.floor(now / 60_000);
   const provinceCounts = summary.provinceCounts || {};
 
-  const displayStories = (() => {
+  const displayStories = useMemo(() => {
+    const referenceNow = Date.now() + clockOffsetRef.current;
     const provinceStoriesInFeed = feedStories.filter(
-      (story) => story.province === selectedProvince && isStoryWithinHours(story.createdAt, hoursWindow, now),
+      (story) => story.province === selectedProvince && isStoryWithinHours(story.createdAt, hoursWindow, referenceNow),
     );
     if (
       pinnedStory &&
       pinnedStory.province === selectedProvince &&
-      isStoryWithinHours(pinnedStory.createdAt, hoursWindow, now) &&
+      isStoryWithinHours(pinnedStory.createdAt, hoursWindow, referenceNow) &&
       !provinceStoriesInFeed.some((story) => story.id === pinnedStory.id)
     ) {
       return [pinnedStory, ...provinceStoriesInFeed];
     }
     return provinceStoriesInFeed;
-  })();
+  }, [feedStories, pinnedStory, selectedProvince, hoursWindow, clockMinute]);
+
+  const displayStatus =
+    summaryStatus === 'error' || (feedError && feedStories.length === 0)
+      ? 'error'
+      : summaryStatus === 'loading' || (isLoadingFeed && feedStories.length === 0)
+        ? 'loading'
+        : summaryStatus;
 
   const loadProvincePage = useCallback(async ({ province, offset = 0, hours = null, replace = true }) => {
-    if (replace) feedRequestRef.current += 1;
+    if (replace) {
+      feedRequestRef.current += 1;
+      setFeedError('');
+    }
     const requestId = feedRequestRef.current;
     setIsLoadingFeed(true);
 
@@ -228,11 +267,12 @@ export default function LuckyMapOfCanada({ mapData }) {
       const payload = await response.json();
       if (requestId !== feedRequestRef.current) return;
 
+      const referenceNow = updateClockOffsetFromPayload(payload, clockOffsetRef);
       const rawPageStories = Array.isArray(payload.stories) ? payload.stories : [];
       const pageStories = hours
-        ? rawPageStories.filter((story) => isStoryWithinHours(story.createdAt, hours))
+        ? rawPageStories.filter((story) => isStoryWithinHours(story.createdAt, hours, referenceNow))
         : rawPageStories;
-      const scopedRecentStories = scopeRecentStories(payload.recentStories, hours);
+      const scopedRecentStories = scopeRecentStories(payload.recentStories, hours, referenceNow);
 
       setSummary((current) => ({
         provinceCounts: payload.provinceCounts || current.provinceCounts,
@@ -243,19 +283,25 @@ export default function LuckyMapOfCanada({ mapData }) {
         defaultProvince: payload.defaultProvince || current.defaultProvince,
         isConfigured: payload.isConfigured !== false,
       }));
+      setSummaryStatus('ready');
 
       setFeedStories((current) => {
         if (replace) return pageStories;
         const seen = new Set(current.map((story) => story.id));
         return [...current, ...pageStories.filter((story) => !seen.has(story.id))];
       });
-      setFeedLoaded(offset + pageStories.length);
+      const consumedStoryCount =
+        typeof payload.pageStoryCount === 'number' && Number.isFinite(payload.pageStoryCount) && payload.pageStoryCount >= 0
+          ? Math.floor(payload.pageStoryCount)
+          : rawPageStories.length;
+      setFeedLoaded(offset + consumedStoryCount);
       setFeedHasMore(Boolean(payload.hasMore));
       setFeedError('');
     } catch (error) {
       if (requestId !== feedRequestRef.current) return;
       console.error('Failed to load a Lucky Stories page', error);
       setFeedError('Unable to load lucky stories right now. Please try again.');
+      setSummaryStatus((current) => (current === 'loading' ? 'error' : current));
     } finally {
       if (requestId === feedRequestRef.current) setIsLoadingFeed(false);
     }
@@ -297,13 +343,14 @@ export default function LuckyMapOfCanada({ mapData }) {
   // Initialize reactions state from the server data when it changes
   useEffect(() => {
     setReactions((current) => {
-      const merged = { ...current };
-      displayStories.forEach(s => {
-        // Only update if the server value is higher, preserving optimistic increments
-        if ((s.reactionCount || 0) > (merged[s.id] || 0)) {
-          merged[s.id] = s.reactionCount || 0;
-        } else if (!(s.id in merged)) {
-          merged[s.id] = s.reactionCount || 0;
+      let merged = current;
+      displayStories.forEach((story) => {
+        const serverCount = story.reactionCount || 0;
+        const existingCount = merged[story.id] || 0;
+        // Only update if the server value is higher, preserving optimistic increments.
+        if (serverCount > existingCount || !(story.id in merged)) {
+          if (merged === current) merged = { ...current };
+          merged[story.id] = serverCount;
         }
       });
       return merged;
@@ -341,7 +388,8 @@ export default function LuckyMapOfCanada({ mapData }) {
         // Ignore a response whose timeframe was superseded before React ran
         // the effect cleanup, so a late All-Time refresh cannot repopulate 24h.
         if (activeHoursRef.current !== hoursWindow) return;
-        const scopedRecentStories = scopeRecentStories(nextMapData.recentStories, hoursWindow);
+        const referenceNow = updateClockOffsetFromPayload(nextMapData, clockOffsetRef);
+        const scopedRecentStories = scopeRecentStories(nextMapData.recentStories, hoursWindow, referenceNow);
         setSummary((current) => ({
           provinceCounts: nextMapData.provinceCounts || current.provinceCounts,
           allTimeProvinceCounts: nextMapData.allTimeProvinceCounts || current.allTimeProvinceCounts,
@@ -351,6 +399,7 @@ export default function LuckyMapOfCanada({ mapData }) {
           defaultProvince: nextMapData.defaultProvince || current.defaultProvince,
           isConfigured: nextMapData.isConfigured !== false,
         }));
+        setSummaryStatus('ready');
       },
       { getQueryParams: () => (hoursWindow ? { hours: '24' } : {}) },
     );
@@ -373,15 +422,28 @@ export default function LuckyMapOfCanada({ mapData }) {
         const linked = payload?.linkedStory;
         if (cancelled || !linked) return;
 
-        setPinnedStory(linked);
-        setSelectedProvince(linked.province);
-        setSelectedStoryId(linked.id);
-        setShareStatus('');
-        await loadProvincePage({ province: linked.province, offset: 0, hours: null, replace: true });
+        // Honour whichever timeframe is active when this lookup resolves so a
+        // late shared-story response cannot restore All-Time counts in 24h view.
+        const referenceNow = updateClockOffsetFromPayload(payload, clockOffsetRef);
+        const activeHours = activeHoursRef.current;
+        const linkedInWindow = isStoryWithinHours(linked.createdAt, activeHours, referenceNow);
 
-        window.setTimeout(() => {
-          document.getElementById(`story-${linked.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 150);
+        setSelectedProvince(linked.province);
+        setShareStatus('');
+        if (linkedInWindow) {
+          setPinnedStory(linked);
+          setSelectedStoryId(linked.id);
+        } else {
+          setPinnedStory(null);
+          setSelectedStoryId('');
+        }
+        await loadProvincePage({ province: linked.province, offset: 0, hours: activeHours, replace: true });
+
+        if (linkedInWindow) {
+          window.setTimeout(() => {
+            document.getElementById(`story-${linked.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 150);
+        }
       } catch (error) {
         console.error('Failed to open the linked Lucky Story', error);
       }
@@ -482,6 +544,7 @@ export default function LuckyMapOfCanada({ mapData }) {
 
     activeHoursRef.current = nextFilter === '24h' ? 24 : null;
     setTimeframeFilter(nextFilter);
+    setSummaryStatus('loading');
     // Clear window-scoped summary data immediately so older stories and counts
     // never stay visible while the new timeframe loads or if a request fails.
     setSummary((current) => ({
@@ -749,14 +812,22 @@ export default function LuckyMapOfCanada({ mapData }) {
                   </button>
                 );
               })}
-              {mappedStoryCount === 0 ? (
-                <div className="map-empty-state" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', padding: '2rem', textAlign: 'center', background: 'rgba(0,0,0,0.5)', borderRadius: 16 }}>
+              {displayStatus === 'ready' && mappedStoryCount === 0 ? (
+                <div className="map-empty-state" style={MAP_STATUS_OVERLAY_STYLE}>
                   <p style={{ margin: 0, color: '#fde68a', fontSize: '1.2rem', fontWeight: 700 }}>{timeframeFilter === '24h' ? "No stories in the last 24 hours yet. Be the first to share!" : "No community stories with a province are ready for the map yet."}</p>
                   {timeframeFilter === '24h' && (
                     <button type="button" onClick={(event) => { storyFormOpenerRef.current = event.currentTarget; playButtonClick(); setIsStoryFormOpen(true); }} className="story-link gold-3d-btn" style={{ fontWeight: 900, padding: '0.65rem 1.25rem', borderRadius: 999, cursor: 'pointer' }}>
                       <span className="gold-cta-emoji" aria-hidden="true">✍️</span>Share your lucky story
                     </button>
                   )}
+                </div>
+              ) : displayStatus === 'loading' && mappedStoryCount === 0 ? (
+                <div className="map-loading-state" role="status" aria-live="polite" style={MAP_STATUS_OVERLAY_STYLE}>
+                  <p style={{ margin: 0, color: '#fde68a', fontSize: '1.2rem', fontWeight: 700 }}>Loading community stories…</p>
+                </div>
+              ) : displayStatus === 'error' && mappedStoryCount === 0 ? (
+                <div className="map-error-state" role="alert" style={MAP_STATUS_OVERLAY_STYLE}>
+                  <p style={{ margin: 0, color: '#fde68a', fontSize: '1.2rem', fontWeight: 700 }}>Unable to load community stories right now. Please try again.</p>
                 </div>
               ) : null}
             </div>
@@ -765,7 +836,11 @@ export default function LuckyMapOfCanada({ mapData }) {
           <aside ref={storyPanelRef} className="premium-surface map-story-panel" style={{ ...cardStyle, padding: '1.2rem', position: 'relative', overflow: 'hidden' }}>
             <p style={{ margin: 0, color: '#facc15', textTransform: 'uppercase', letterSpacing: 2, fontWeight: 900 }}>{selectedProvinceInfo.name}</p>
             <h2 style={{ margin: '0.45rem 0', fontSize: 'clamp(1.85rem, 4vw, 3rem)', lineHeight: 1 }}>
-              {selectedProvinceTotal} {selectedProvinceTotal === 1 ? 'lucky story' : 'lucky stories'}
+              {displayStatus === 'ready'
+                ? `${selectedProvinceTotal} ${selectedProvinceTotal === 1 ? 'lucky story' : 'lucky stories'}`
+                : displayStatus === 'loading'
+                  ? 'Loading stories…'
+                  : 'Stories unavailable'}
             </h2>
             <motion.div
               className="map-province-details"
@@ -809,6 +884,14 @@ export default function LuckyMapOfCanada({ mapData }) {
                   </article>
                 ))}
               </div>
+            ) : displayStatus === 'loading' ? (
+              <p role="status" style={{ lineHeight: 1.65, color: 'rgba(255,247,214,0.82)' }}>
+                Loading lucky stories…
+              </p>
+            ) : displayStatus === 'error' ? (
+              <p role="alert" style={{ lineHeight: 1.65, color: '#fecaca' }}>
+                Unable to load lucky stories right now. Please try again.
+              </p>
             ) : (
               <p style={{ lineHeight: 1.65, color: 'rgba(255,247,214,0.82)' }}>
                 {timeframeFilter === '24h'
@@ -817,7 +900,7 @@ export default function LuckyMapOfCanada({ mapData }) {
               </p>
             )}
             <div ref={feedSentinelRef} className="map-feed-sentinel" aria-live="polite" style={{ marginTop: '1rem', textAlign: 'center', color: '#fde68a', fontWeight: 800 }}>
-              {feedError ? 'Unable to load lucky stories right now. Please try again.' : null}
+              {feedError && displayStories.length > 0 ? 'Unable to load lucky stories right now. Please try again.' : null}
               {!feedError && isLoadingFeed && displayStories.length > 0 ? 'Loading more lucky stories…' : null}
               {!feedError && !isLoadingFeed && feedHasMore ? 'Scroll for more lucky stories' : null}
             </div>
@@ -857,6 +940,14 @@ export default function LuckyMapOfCanada({ mapData }) {
                 </section>
               ))}
             </div>
+          ) : displayStatus === 'loading' ? (
+            <p role="status" style={{ margin: '1rem 0 0', color: 'rgba(255,247,214,0.82)', lineHeight: 1.65 }}>
+              Loading recent stories…
+            </p>
+          ) : displayStatus === 'error' ? (
+            <p role="alert" style={{ margin: '1rem 0 0', color: '#fecaca', lineHeight: 1.65 }}>
+              Unable to load Recent Canadian Activity right now. Please try again.
+            </p>
           ) : (
             <p style={{ margin: '1rem 0 0', color: 'rgba(255,247,214,0.82)', lineHeight: 1.65 }}>
               {timeframeFilter === '24h'
@@ -869,12 +960,18 @@ export default function LuckyMapOfCanada({ mapData }) {
         <section className="premium-surface map-province-section" style={{ ...cardStyle, marginTop: '1rem', padding: 'clamp(1.25rem, 3vw, 2rem)' }}>
           <p style={{ margin: 0, color: '#facc15', textTransform: 'uppercase', letterSpacing: 2, fontWeight: 900 }}>Province selection</p>
           <h2 style={{ margin: '0.35rem 0 0', fontSize: 'clamp(1.6rem, 4vw, 2.8rem)', lineHeight: 1 }}>Lucky Community Stories by province</h2>
-          <label className="mobile-province-select">Choose a province or territory<select value={selectedProvince} onChange={(event) => selectProvince(event.target.value)}>{provinceSelections.map((province) => <option key={province.code} value={province.code}>{province.name} ({province.count})</option>)}</select></label>
+          <label className="mobile-province-select">Choose a province or territory<select value={selectedProvince} onChange={(event) => selectProvince(event.target.value)}>{provinceSelections.map((province) => <option key={province.code} value={province.code}>{displayStatus === 'ready' ? `${province.name} (${province.count})` : province.name}</option>)}</select></label>
           <div className="province-selection-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem', marginTop: '1.5rem' }}>
             {provinceSelections.map((province) => (
               <button key={province.code} type="button" className="province-select-card map-province-card" onClick={() => selectProvince(province.code)} style={{ textAlign: 'left', padding: '0.9rem', borderRadius: 18, border: selectedProvince === province.code ? '1px solid rgba(250,204,21,0.72)' : '1px solid rgba(255,235,160,0.24)', color: '#fff7d6', background: selectedProvince === province.code ? 'linear-gradient(145deg, rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.95))' : 'linear-gradient(145deg, rgba(15, 23, 42, 0.5), rgba(15, 23, 42, 0.6))', cursor: 'pointer' }}>
                 <strong style={{ display: 'block', color: '#fde68a' }}>{province.name}</strong>
-                <span>{province.count} {province.count === 1 ? 'story' : 'stories'}</span>
+                <span>
+                  {displayStatus === 'ready'
+                    ? `${province.count} ${province.count === 1 ? 'story' : 'stories'}`
+                    : displayStatus === 'loading'
+                      ? 'Loading stories…'
+                      : 'Stories unavailable'}
+                </span>
               </button>
             ))}
           </div>

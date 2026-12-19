@@ -177,7 +177,9 @@ describe('Lucky Community Stories and Community Map', () => {
     expect(mapSource).toContain('aria-label={`${province.name} recent stories`}');
     expect(mapSource).toContain('No stories in the last 24 hours yet. Be the first to share!');
     expect(mapSource).toContain('No stories from ${selectedProvinceInfo.name} in the last 24 hours yet');
-    expect(mapSource).toContain('isStoryWithinHours(story.createdAt, hoursWindow, now)');
+    expect(mapSource).toContain('const referenceNow = Date.now() + clockOffsetRef.current;');
+    expect(mapSource).toContain('isStoryWithinHours(story.createdAt, hoursWindow, referenceNow)');
+    expect(mapSource).toContain("const generatedAt = Date.parse(payload?.generatedAt || '');");
   });
 
   it('preserves the Community Stories form fields, limits, anti-spam and Turnstile contract', () => {
