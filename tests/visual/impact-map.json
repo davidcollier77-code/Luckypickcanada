@@ -23,6 +23,10 @@
       ]
     },
     {
+      "match": ["tests/visual/shard-plan.json"],
+      "specs": []
+    },
+    {
       "match": ["app/lucky-card-reveal.js", "app/reveal/**"],
       "specs": [
         "lucky-card-reveal-vfx.spec.ts",

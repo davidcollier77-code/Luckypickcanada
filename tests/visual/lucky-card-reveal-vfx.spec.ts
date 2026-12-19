@@ -615,8 +615,13 @@ test('post-flip molten metal stays attached to the card after the countdown appe
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => resolve());
+        let secondFrame = 0;
+        const firstFrame = requestAnimationFrame(() => {
+          cancelAnimationFrame(firstFrame);
+          secondFrame = requestAnimationFrame(() => {
+            cancelAnimationFrame(secondFrame);
+            resolve();
+          });
         });
       }),
   );

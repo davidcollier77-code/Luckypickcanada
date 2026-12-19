@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-19
 
-**Status**: Implemented and merged as PR #2212 (`6a87b92`, 2026-12-19); post-merge permanent browser regression coverage added 2026-12-19 (follow-up PR pending)
+**Status**: Implemented and merged as PR #2212 (`6a87b92`, 2026-12-19); post-merge permanent browser regression coverage added 2026-12-19 (follow-up PR #2213 open and unmerged; current-head Visual QA timeout repair)
 
 **Input**: Owner request (2026-12-19): refine the Lucky Card Reveal post-flip effects so the electrical beam, charge and impact read as blue-white plasma and a separate tier-specific molten metal emerges from the charged card edges as thick, connected, gravity-driven liquid metal with attached drips. Preserve selection, weighting, anti-repeat, daily state, collection, card data/artwork, wording, quotes, sharing, navigation, all audio files/cues/scheduling/timing, Canvas 2D, existing graphics/motion/readiness systems, flip timing and adaptive performance. Make every completion/fallback path reveal the result and reset generating state exactly once. Add focused real-flow QA for all tiers, desktop/mobile, reduced motion, unavailable Canvas 2D, context loss, and impact-map/shard coverage, then implement and open one regular PR.
 
@@ -173,7 +173,7 @@ A future change must not quietly regress the three review repairs: slow audio th
 - **SC-007**: All focused and full repository unit tests, TypeScript check, Prettier check on changed supported files, `freebuff-verify.sh --pre-submit`, and the production build pass; combined production output is strictly below 495 MiB (measured and recorded).
 - **SC-008**: Final diff and structural tests confirm no changes to card selection/weighting, anti-repeat/daily logic, collection behavior, card data/artwork, wording/quotes, sharing, navigation, or existing audio files, cue mapping, scheduling and timing.
 - **SC-009**: The three permanent browser regression tests for slow audio after the click-time fallback, card-attached metal after the countdown and scroll, and tab hide/show deadline reconciliation pass on desktop and both mobile projects, while the spec weight reflects the measured three-project duration and shard balance stays below 1.1.
-- **SC-010**: The follow-up diff changes only the Playwright spec, shard plan, Spec Kit/evidence/Memory Bank records and no runtime source file; all existing behavior, visuals, audio, storage and timings remain unchanged.
+- **SC-010**: The follow-up diff changes only the Playwright spec, shard plan, impact-map scoping for the shard plan, scheduling regression test, Spec Kit/evidence/Memory Bank records and no runtime source file; all existing behavior, visuals, audio, storage and timings remain unchanged.
 
 ## Assumptions
 

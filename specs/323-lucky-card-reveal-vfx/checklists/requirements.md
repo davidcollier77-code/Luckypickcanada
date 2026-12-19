@@ -35,3 +35,4 @@
 - No clarification needed from the owner: visual direction, preserved systems, lifecycle expectations and QA scope are all stated in the request and verified against the tree.
 - Post-implementation validation: all checklist items remain satisfied; verification results, visual review notes and measurements are recorded in `evidence/measurements.md`.
 - Follow-up (2026-12-19): US5 and FR-021–FR-024 add permanent Playwright regression coverage for slow audio after the click-time fallback, card-attached molten metal after the countdown and scroll, and hidden-tab deadline reconciliation, plus a measured shard-weight refresh; runtime behavior is unchanged.
+- PR #2213 CI repair (2026-12-19): mapped `tests/visual/shard-plan.json` to no additional specs in the impact map, added scheduling regression coverage and cancelled the new test's animation-frame handles; shard weight/provenance and all existing tests remain unchanged.
