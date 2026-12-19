@@ -15,6 +15,11 @@ export const LUCKY_STORIES_MAX_PAGE_SIZE = 12;
 const RECENT_STORIES_PER_PROVINCE_LIMIT = 3;
 /** KV cache-aside namespace for the province summary aggregates. */
 const SUMMARY_CACHE_NAMESPACE = 'lucky-stories-summary';
+/** Only the All-Time summary may use the KV cache-aside helper. */
+const ALL_TIME_SUMMARY_CACHE_KEY = cacheKey(SUMMARY_CACHE_NAMESPACE);
+/** Legacy rolling-window key, deleted on invalidation so old snapshots cannot be reused. */
+const LEGACY_24H_SUMMARY_CACHE_KEY = cacheKey(SUMMARY_CACHE_NAMESPACE, { window: '24h' });
+const HOUR_IN_MS = 60 * 60 * 1000;
 
 // Stable IDs identify the twenty starter stories. New visitor submissions
 // receive different IDs and keep the existing first-name-only display.
@@ -98,6 +103,22 @@ export function createStoryPreview(story) {
   }
 
   return `${cleanStory.slice(0, 147).trim()}...`;
+}
+
+/**
+ * Checks whether a story timestamp is inside a rolling hour window. This is a
+ * final server-side guard that mirrors the SQL window predicate.
+ *
+ * @param {string|Date} createdAt - Stored creation timestamp.
+ * @param {number|null} hours - Rolling window in hours, or null for all-time.
+ * @param {number} [now] - Reference time in milliseconds.
+ * @returns {boolean} True when the story belongs to the active timeframe.
+ */
+function isStoryWithinHours(createdAt, hours, now = Date.now()) {
+  if (!hours) return true;
+  const createdTime = createdAt instanceof Date ? createdAt.getTime() : Date.parse(createdAt);
+  if (!Number.isFinite(createdTime)) return false;
+  return now - createdTime <= hours * HOUR_IN_MS;
 }
 
 export function validateLuckyStory({ name, location, story }) {
@@ -461,65 +482,96 @@ function emptyLuckyStoryMap() {
     defaultProvince: 'ON',
     selectedProvince: 'ON',
     provinceTotal: 0,
+    pageStoryCount: 0,
+    generatedAt: null,
     hasMore: false,
     isConfigured: false,
   };
 }
 
 /**
- * Loads the province summary aggregates, using the existing KV cache-aside
- * helper when the runtime provides it. Cached values cover only bounded
- * aggregates and the three recent stories, never the collection.
+ * Resolves the Cloudflare KV binding and execution context from the OpenNext
+ * runtime. Accepts both { env, ctx } and a top-level waitUntil helper.
+ *
+ * @returns {{ env: Object|null, executionContext: Object|null }} Cache bindings.
+ */
+function resolveSummaryCacheContext() {
+  try {
+    const context = getCloudflareContext();
+    const env = context?.env || null;
+    // OpenNext exposes { env, ctx, cf }; some test doubles expose waitUntil directly.
+    const executionContext =
+      typeof context?.waitUntil === 'function'
+        ? context
+        : typeof context?.ctx?.waitUntil === 'function'
+          ? context.ctx
+          : null;
+    return { env, executionContext };
+  } catch (e) {
+    // getCloudflareContext throws outside the Cloudflare runtime; read Neon directly.
+    return { env: null, executionContext: null };
+  }
+}
+
+/**
+ * Computes summary aggregates directly from the database.
+ *
+ * @param {Function} database - Neon SQL client.
+ * @param {number|null} hours - Optional rolling window in hours.
+ * @returns {Promise<Object>} Fresh summary aggregates.
+ */
+async function fetchStorySummary(database, hours) {
+  const [allTime, windowCounts, recentStories] = await Promise.all([
+    fetchProvinceCounts(database),
+    hours ? fetchProvinceCounts(database, { hours }) : Promise.resolve(null),
+    fetchRecentStories(database, { hours }),
+  ]);
+
+  return {
+    provinceCounts: windowCounts ? windowCounts.counts : allTime.counts,
+    allTimeProvinceCounts: allTime.counts,
+    totalStories: allTime.total,
+    provincesWithStories: Object.keys(allTime.counts).length,
+    recentStories,
+  };
+}
+
+/**
+ * Loads the province summary aggregates. All-Time uses the KV cache-aside
+ * helper when the runtime provides it; rolling windows are always computed
+ * fresh because cached window snapshots age out between requests.
  *
  * @param {Function} database - Neon SQL client.
  * @param {number|null} hours - Optional rolling window in hours.
  * @returns {Promise<Object>} Summary aggregates.
  */
 async function loadStorySummary(database, hours) {
-  const fetcher = async () => {
-    const [allTime, windowCounts, recentStories] = await Promise.all([
-      fetchProvinceCounts(database),
-      hours ? fetchProvinceCounts(database, { hours }) : Promise.resolve(null),
-      fetchRecentStories(database, { hours }),
-    ]);
+  const fetcher = () => fetchStorySummary(database, hours);
 
-    return {
-      provinceCounts: windowCounts ? windowCounts.counts : allTime.counts,
-      allTimeProvinceCounts: allTime.counts,
-      totalStories: allTime.total,
-      provincesWithStories: Object.keys(allTime.counts).length,
-      recentStories,
-    };
-  };
-
-  let cfEnv = null;
-  let cfCtx = null;
-  try {
-    const context = getCloudflareContext();
-    cfEnv = context?.env;
-    cfCtx = context;
-  } catch (e) {
-    // getCloudflareContext throws outside the Cloudflare runtime; read Neon directly.
-  }
-
-  if (cfEnv?.LUCKYPICK_KV && cfCtx?.waitUntil) {
-    const key = cacheKey(SUMMARY_CACHE_NAMESPACE, hours ? { window: `${hours}h` } : {});
-    return cached(cfEnv, cfCtx, key, fetcher);
+  // Rolling-window summaries are time-sensitive. A cached 24-hour snapshot can
+  // include stories that have since aged out of the window (and can miss new
+  // ones), so only All-Time may use the bounded KV cache-aside path.
+  if (!hours) {
+    const { env, executionContext } = resolveSummaryCacheContext();
+    if (env?.LUCKYPICK_KV && executionContext) {
+      return cached(env, executionContext, ALL_TIME_SUMMARY_CACHE_KEY, fetcher);
+    }
   }
 
   return fetcher();
 }
 
 /**
- * Invalidates every cached summary window after a write that changes stories.
+ * Invalidates the cached All-Time summary and any legacy rolling-window entry
+ * after a write that changes stories.
  */
 async function invalidateStorySummaryCache() {
   try {
     const ctx = getCloudflareContext();
     if (ctx?.env?.LUCKYPICK_KV) {
       await Promise.all([
-        invalidate(ctx.env, cacheKey(SUMMARY_CACHE_NAMESPACE)),
-        invalidate(ctx.env, cacheKey(SUMMARY_CACHE_NAMESPACE, { window: '24h' })),
+        invalidate(ctx.env, ALL_TIME_SUMMARY_CACHE_KEY),
+        invalidate(ctx.env, LEGACY_24H_SUMMARY_CACHE_KEY),
       ]);
     }
   } catch (err) {
@@ -588,26 +640,57 @@ export async function getLuckyStoryMap({
   try {
     await ensureLuckyStoriesTable(database);
 
-    const summary = await loadStorySummary(database, hours);
-    const defaultProvince = pickDefaultProvince(summary.allTimeProvinceCounts);
+    let summary = await loadStorySummary(database, hours);
+    const now = Date.now();
+    const initialDefaultProvince = pickDefaultProvince(summary.allTimeProvinceCounts);
     const selectedProvince = province && storyProvinces.some((entry) => entry.code === province)
       ? province
-      : defaultProvince;
-    const provinceTotal = summary.provinceCounts[selectedProvince] || 0;
+      : initialDefaultProvince;
+    let provinceTotal = summary.provinceCounts[selectedProvince] || 0;
 
     const safeOffset = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
     const rawLimit = Number.isFinite(limit) ? Math.floor(limit) : 0;
     const pageSize = Math.min(Math.max(rawLimit, 0), LUCKY_STORIES_MAX_PAGE_SIZE);
 
+    // Read the live page even when a cached All-Time summary has a stale
+    // province count. Feed availability and pagination come from the live SQL
+    // page, so a new submission is never hidden behind an older KV entry.
     let stories = [];
-    if (includeFeed && pageSize > 0 && provinceTotal > safeOffset) {
-      stories = await fetchStoryPage(database, {
+    let pageStoryCount = 0;
+    let hasMore = false;
+    if (includeFeed && pageSize > 0) {
+      const lookahead = 2;
+      const rawPageStories = await fetchStoryPage(database, {
         province: selectedProvince,
         offset: safeOffset,
-        limit: pageSize,
+        limit: pageSize + lookahead,
         hours,
       });
+      const pageStories = rawPageStories.slice(0, pageSize);
+      pageStoryCount = pageStories.length;
+      hasMore = rawPageStories.length > pageSize;
+
+      // All-Time counts may still be an eventually-consistent KV snapshot.
+      // When the live page proves it undercounts this province, refresh the
+      // summary before returning so markers, empty states and cards cannot
+      // contradict live rows.
+      if (!hours && rawPageStories.length > 0 && safeOffset + rawPageStories.length > provinceTotal) {
+        summary = await fetchStorySummary(database, hours);
+        await invalidateStorySummaryCache();
+        provinceTotal = summary.provinceCounts[selectedProvince] || 0;
+      }
+
+      stories = hours
+        ? pageStories.filter((story) => isStoryWithinHours(story.createdAt, hours, now))
+        : pageStories;
     }
+
+    const defaultProvince = pickDefaultProvince(summary.allTimeProvinceCounts);
+    // Keep windowed responses consistent even if a storage or cache layer ever
+    // returns a story outside the rolling window; SQL applies the same predicate.
+    const recentStories = hours
+      ? summary.recentStories.filter((story) => isStoryWithinHours(story.createdAt, hours, now))
+      : summary.recentStories;
 
     const linkedStory = storyId ? await fetchLinkedStory(database, storyId) : null;
 
@@ -618,11 +701,15 @@ export async function getLuckyStoryMap({
       allTimeProvinceCounts: summary.allTimeProvinceCounts,
       totalStories: summary.totalStories,
       provincesWithStories: summary.provincesWithStories,
-      recentStories: summary.recentStories,
+      recentStories,
       defaultProvince,
       selectedProvince,
       provinceTotal,
-      hasMore: includeFeed && pageSize > 0 && safeOffset + stories.length < provinceTotal,
+      // The raw SQL page count is the pagination cursor even if a defensive
+      // window filter removes a boundary row before display.
+      pageStoryCount,
+      generatedAt: new Date(now).toISOString(),
+      hasMore,
       isConfigured: true,
     };
   } catch (error) {
