@@ -176,7 +176,7 @@ describe('Lucky Meter entry audio scope', () => {
     expect(sources).toEqual([
       '/sounds/lucky-meter-wheel-turn.wav',
       '/sounds/lucky-meter-wheel-stop.wav',
-      '/sounds/lucky-meter-percentage-motion.wav',
+      '/sounds/lucky-meter-percentage-counter.wav',
       '/sounds/lucky-meter-message-write.wav',
       '/sounds/lucky-meter-spark-write.wav',
       '/sounds/lucky-meter-colour-pour.wav',
@@ -205,7 +205,7 @@ describe('Lucky Meter entry audio scope', () => {
     expect(sources).toEqual([
       '/sounds/lucky-meter-wheel-turn.wav',
       '/sounds/lucky-meter-wheel-stop.wav',
-      '/sounds/lucky-meter-percentage-motion.wav',
+      '/sounds/lucky-meter-percentage-counter.wav',
       '/sounds/lucky-meter-message-write.wav',
       '/sounds/lucky-meter-spark-write.wav',
       '/sounds/lucky-meter-colour-pour.wav',

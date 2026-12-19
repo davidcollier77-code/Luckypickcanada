@@ -850,7 +850,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       const isSky = (url: string) => /lucky-meter-night-sky/.test(url);
       const isArtwork = (url: string) => /lucky-meter-artwork/.test(url);
       const isAudio = (url: string) =>
-        /(lucky-meter-wheel-turn|lucky-meter-wheel-stop|lucky-meter-percentage-motion|lucky-meter-message-write|lucky-meter-spark-write|lucky-meter-colour-pour|lucky-meter-vessel-full|lucky-meter-number-arrival|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|lucky-meter-welcome-voice|lucky-meter-meteor-whoosh|lucky-meter-meteor-sizzle|lucky-meter-meteor-burn|lucky-meter-lightning-strike|lucky-meter-firework-burst|lucky-meter-silver-burst|lucky-meter-willow-crackle|mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
+        /(lucky-meter-wheel-turn|lucky-meter-wheel-stop|lucky-meter-percentage-counter|lucky-meter-message-write|lucky-meter-spark-write|lucky-meter-colour-pour|lucky-meter-vessel-full|lucky-meter-number-arrival|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|lucky-meter-welcome-voice|lucky-meter-meteor-whoosh|lucky-meter-meteor-sizzle|lucky-meter-meteor-burn|lucky-meter-lightning-strike|lucky-meter-firework-burst|lucky-meter-silver-burst|lucky-meter-willow-crackle|mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
           url,
         );
       const firstIndex = (predicate: (url: string) => boolean) =>
@@ -944,7 +944,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
         window as Window & { __luckyMeterAudioRequests?: typeof records }
       ).__luckyMeterAudioRequests = records;
       const isAudio = (name: string) =>
-        /(lucky-meter-wheel-turn|lucky-meter-wheel-stop|lucky-meter-percentage-motion|lucky-meter-message-write|lucky-meter-spark-write|lucky-meter-colour-pour|lucky-meter-vessel-full|lucky-meter-number-arrival|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|lucky-meter-welcome-voice|lucky-meter-meteor-whoosh|lucky-meter-meteor-sizzle|lucky-meter-meteor-burn|lucky-meter-lightning-strike|lucky-meter-firework-burst|lucky-meter-silver-burst|lucky-meter-willow-crackle|mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
+        /(lucky-meter-wheel-turn|lucky-meter-wheel-stop|lucky-meter-percentage-counter|lucky-meter-message-write|lucky-meter-spark-write|lucky-meter-colour-pour|lucky-meter-vessel-full|lucky-meter-number-arrival|lucky-meter-arrival-wind|lucky-meter-arrival-rustle|lucky-meter-welcome-voice|lucky-meter-meteor-whoosh|lucky-meter-meteor-sizzle|lucky-meter-meteor-burn|lucky-meter-lightning-strike|lucky-meter-firework-burst|lucky-meter-silver-burst|lucky-meter-willow-crackle|mixkit-firework-whistle|lucky-meter-finale-boom|lucky-meter-thunder-rumble)/.test(
           name,
         );
       new PerformanceObserver((list) => {
@@ -972,7 +972,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
           () =>
             page.evaluate(() => {
               const opening =
-                /(lucky-meter-wheel-turn|lucky-meter-wheel-stop|lucky-meter-percentage-motion|lucky-meter-message-write|lucky-meter-spark-write|lucky-meter-colour-pour|lucky-meter-vessel-full|lucky-meter-number-arrival|lucky-meter-arrival-wind|lucky-meter-arrival-rustle)/;
+                /(lucky-meter-wheel-turn|lucky-meter-wheel-stop|lucky-meter-percentage-counter|lucky-meter-message-write|lucky-meter-spark-write|lucky-meter-colour-pour|lucky-meter-vessel-full|lucky-meter-number-arrival|lucky-meter-arrival-wind|lucky-meter-arrival-rustle)/;
               const names = (
                 (
                   window as Window & {

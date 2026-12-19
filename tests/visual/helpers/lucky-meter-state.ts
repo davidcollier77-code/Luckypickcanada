@@ -55,15 +55,15 @@ export type TierId = keyof typeof TIERS;
 /**
  * The opening files needed to begin the ritual and complete the reading; these
  * may load before Start. They include the eight reading derivatives (all real
- * Mixkit recordings, including the natural water percentage motion and the pen
- * and scribble writing cues) and the two natural arrival recordings. The
- * cinematic whoosh is no longer part of the Lucky Meter; it remains in the
- * other reveal.
+ * Mixkit recordings, including the natural mechanical-counter percentage
+ * identity and the pen and scribble writing cues) and the two natural arrival
+ * recordings. The cinematic whoosh is no longer part of the Lucky Meter; it
+ * remains in the other reveal.
  */
 export const OPENING_AUDIO = [
   '/sounds/lucky-meter-wheel-turn.wav',
   '/sounds/lucky-meter-wheel-stop.wav',
-  '/sounds/lucky-meter-percentage-motion.wav',
+  '/sounds/lucky-meter-percentage-counter.wav',
   '/sounds/lucky-meter-message-write.wav',
   '/sounds/lucky-meter-spark-write.wav',
   '/sounds/lucky-meter-colour-pour.wav',

@@ -87,7 +87,7 @@ const REVEAL_SOUNDS = [
   'lucky-meter-arrival-rustle.wav',
   'lucky-meter-wheel-turn.wav',
   'lucky-meter-wheel-stop.wav',
-  'lucky-meter-percentage-motion.wav',
+  'lucky-meter-percentage-counter.wav',
   'lucky-meter-message-write.wav',
   'lucky-meter-spark-write.wav',
   'lucky-meter-colour-pour.wav',
@@ -323,7 +323,7 @@ describe('Lucky Meter event cue playback', () => {
     }
     // The reading and writing layers, including the natural percentage
     // counter cue, also never start under reduced motion.
-    const motion = soundFor('lucky-meter-percentage-motion.wav');
+    const motion = soundFor('lucky-meter-percentage-counter.wav');
     const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
     const messageWrite = soundFor('lucky-meter-message-write.wav');
     const sparkWrite = soundFor('lucky-meter-spark-write.wav');
@@ -475,7 +475,7 @@ describe('Lucky Meter event cue playback', () => {
 
     const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
     const wheelStop = soundFor('lucky-meter-wheel-stop.wav');
-    const motion = soundFor('lucky-meter-percentage-motion.wav');
+    const motion = soundFor('lucky-meter-percentage-counter.wav');
     const pour = soundFor('lucky-meter-colour-pour.wav');
     const full = soundFor('lucky-meter-vessel-full.wav');
     const messageWrite = soundFor('lucky-meter-message-write.wav');
@@ -650,7 +650,7 @@ describe('Lucky Meter event cue playback', () => {
     });
     const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
     const wheelStop = soundFor('lucky-meter-wheel-stop.wav');
-    const motion = soundFor('lucky-meter-percentage-motion.wav');
+    const motion = soundFor('lucky-meter-percentage-counter.wav');
     const pour = soundFor('lucky-meter-colour-pour.wav');
     expect(wheelTurn).toBeTruthy();
     expect(motion).toBeTruthy();
@@ -699,7 +699,7 @@ describe('Lucky Meter event cue playback', () => {
       await Promise.resolve();
     });
     const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
-    const motion = soundFor('lucky-meter-percentage-motion.wav');
+    const motion = soundFor('lucky-meter-percentage-counter.wav');
     const pour = soundFor('lucky-meter-colour-pour.wav');
     const arrival = soundFor('lucky-meter-number-arrival.wav');
     motion.play.mockImplementation(() => {
@@ -737,7 +737,7 @@ describe('Lucky Meter event cue playback', () => {
     });
     const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
     const wheelStop = soundFor('lucky-meter-wheel-stop.wav');
-    const motion = soundFor('lucky-meter-percentage-motion.wav');
+    const motion = soundFor('lucky-meter-percentage-counter.wav');
     const pour = soundFor('lucky-meter-colour-pour.wav');
     const messageWrite = soundFor('lucky-meter-message-write.wav');
     const sparkWrite = soundFor('lucky-meter-spark-write.wav');
@@ -811,7 +811,7 @@ describe('Lucky Meter event cue playback', () => {
       await Promise.resolve();
     });
     const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
-    const motion = soundFor('lucky-meter-percentage-motion.wav');
+    const motion = soundFor('lucky-meter-percentage-counter.wav');
 
     await act(async () => {
       vi.advanceTimersByTime(2000);
@@ -863,7 +863,7 @@ describe('Lucky Meter event cue playback', () => {
     });
     const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
     const wheelStop = soundFor('lucky-meter-wheel-stop.wav');
-    const motion = soundFor('lucky-meter-percentage-motion.wav');
+    const motion = soundFor('lucky-meter-percentage-counter.wav');
     const pour = soundFor('lucky-meter-colour-pour.wav');
     const full = soundFor('lucky-meter-vessel-full.wav');
     const messageWrite = soundFor('lucky-meter-message-write.wav');
@@ -947,7 +947,7 @@ describe('Lucky Meter event cue playback', () => {
     });
     const wheelTurn = soundFor('lucky-meter-wheel-turn.wav');
     const wheelStop = soundFor('lucky-meter-wheel-stop.wav');
-    const motion = soundFor('lucky-meter-percentage-motion.wav');
+    const motion = soundFor('lucky-meter-percentage-counter.wav');
     const pour = soundFor('lucky-meter-colour-pour.wav');
     const messageWrite = soundFor('lucky-meter-message-write.wav');
     const sparkWrite = soundFor('lucky-meter-spark-write.wav');

@@ -207,7 +207,7 @@ describe('event audio cue map', () => {
       },
     ]);
     expect(LUCKY_METER_SOUND_SOURCES.percentageMotion.src).toEqual([
-      '/sounds/lucky-meter-percentage-motion.wav',
+      '/sounds/lucky-meter-percentage-counter.wav',
     ]);
     const [motion] = getCueLayers('percentage-motion', neutral);
     expect(PERCENTAGE_START_MS + motion.fadeInMs).toBeLessThan(

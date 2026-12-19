@@ -112,7 +112,7 @@ describe('Lucky Meter audio delivery', () => {
     expect(audio.LUCKY_METER_AUDIO_FILES).toEqual([
       '/sounds/lucky-meter-wheel-turn.wav',
       '/sounds/lucky-meter-wheel-stop.wav',
-      '/sounds/lucky-meter-percentage-motion.wav',
+      '/sounds/lucky-meter-percentage-counter.wav',
       '/sounds/lucky-meter-message-write.wav',
       '/sounds/lucky-meter-spark-write.wav',
       '/sounds/lucky-meter-colour-pour.wav',
@@ -151,7 +151,7 @@ describe('Lucky Meter audio delivery', () => {
       '/sounds/lucky-meter-wheel-turn.wav',
     ]);
     expect(set.percentageMotion.options.src).toEqual([
-      '/sounds/lucky-meter-percentage-motion.wav',
+      '/sounds/lucky-meter-percentage-counter.wav',
     ]);
     expect(set.messageWrite.options.src).toEqual([
       '/sounds/lucky-meter-message-write.wav',
@@ -284,7 +284,7 @@ describe('Lucky Meter audio delivery', () => {
 
   it('reports a failed percentage motion cue without blocking the other reading cues', async () => {
     behaviour.onLoad = (options) =>
-      options.src[0].includes('percentage-motion') ? 'error' : 'load';
+      options.src[0].includes('percentage-counter') ? 'error' : 'load';
     const audio = await loadAudioModule();
 
     await expect(audio.prepareLuckyMeterAudio()).rejects.toThrow(

@@ -33,7 +33,9 @@ const SOUND_SOURCES = Object.freeze({
   wheelTurn: { src: ['/sounds/lucky-meter-wheel-turn.wav'], volume: 0.8 },
   wheelStop: { src: ['/sounds/lucky-meter-wheel-stop.wav'], volume: 0.8 },
   percentageMotion: {
-    src: ['/sounds/lucky-meter-percentage-motion.wav'],
+    // Versioned filename so the retired water asset cached for a year at the
+    // old immutable URL cannot play under the new counter cue.
+    src: ['/sounds/lucky-meter-percentage-counter.wav'],
     volume: 0.8,
   },
   messageWrite: {

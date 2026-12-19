@@ -105,13 +105,14 @@ The repository keeps meaningful automated coverage for all three celebration tie
 - **FR-013**: Source docs (`public/sounds/lucky-meter-instrument-audio-sources.md`, `public/sounds/lucky-meter-cinematic-audio-sources.md`) MUST document provider, title, asset ID, source URL, licence and edits for every new/replacement asset and remove stale water/legacy-burn claims; Spec 320 evidence MUST be updated with supersession notes and links while preserving historical traceability.
 - **FR-014**: Visuals, artwork, colours, layout, wheel appearance, animation choreography, storyboard timings, percentage values, celebration visuals, navigation, screenshot baselines and `STORYBOARD_TIMING` MUST NOT change; no new audio engine, scheduler, renderer, dependency, runtime hotlink or paid service may be added.
 - **FR-015**: The production build MUST remain strictly below 495 MiB; applicable tests, Prettier, typecheck, Playwright audio-mix and `./freebuff-verify.sh --pre-submit` MUST run and exact results/limitations MUST be documented; one regular non-draft open unmerged PR MUST be handed off.
+- **FR-016**: Because `.wav` assets are served with one-year `immutable` caching, the replacement percentage derivative MUST use a versioned filename (`lucky-meter-percentage-counter.wav`) and the old `lucky-meter-percentage-motion.wav` path MUST be absent, so returning visitors cannot keep playing cached water. Full-tier Meteor evidence MUST use a reproducible representative production-rule schedule including the ordinary meteors and finale overlaps; unchanged previews MUST NOT be duplicated across evidence directories (the pour preview links to Spec 320).
 
 ### Key Entities
 
 - **Lucky Meter sound set**: 20 keys / 20 files (10 core opening cues, 10 celebration cues) declared in `app/lib/lucky-meter/audio.js`.
 - **Production cue map**: 24 playable cues in `app/lib/lucky-meter/event-audio.js`, including `percentage-motion` and the four meteor cues.
 - **Reading schedule**: 6 entries from `getRevealCueSchedule()` in `app/lib/lucky-meter/choreography.js`; storyboard timing is unchanged.
-- **Percentage derivative**: `public/sounds/lucky-meter-percentage-motion.wav` — 9.400 s mono 44.1 kHz 16-bit PCM, Mixkit 1053 edit.
+- **Percentage derivative**: `public/sounds/lucky-meter-percentage-counter.wav` — 9.400 s mono 44.1 kHz 16-bit PCM, Mixkit 1053 edit, shipped under a versioned filename; the retired immutable-cache path `lucky-meter-percentage-motion.wav` is removed.
 - **Meteor burn derivative**: `public/sounds/lucky-meter-meteor-burn.wav` — 0.680 s mono 44.1 kHz 16-bit PCM, Mixkit 1326 edit.
 - **Previews and measurements**: `specs/322-lucky-meter-audio-refinement/evidence/` WAV previews and `measurements.md`, plus updated supersession notes in `specs/320-lucky-meter-natural-audio/evidence/measurements.md`.
 

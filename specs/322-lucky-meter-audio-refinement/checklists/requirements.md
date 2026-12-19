@@ -19,7 +19,7 @@
 ## Requirements quality
 
 - [x] Sound set remains 20 keys / 20 files (10 core, 10 celebration), 24 playable cues, 6-entry reveal schedule and 8 reveal/reading cleanup keys; `lucky-meter-meteor-burn.wav` replaces the legacy source in the set.
-- [x] Percentage motion keeps its 1,900–11,300 ms window, fade/envelope and 60 ms stop alignment; presence floor, longest-gap ≤0.4 s, pocket fade, silent tail and no pour overlap are measurable.
+- [x] Percentage motion keeps its 1,900–11,300 ms window, fade/envelope and 60 ms stop alignment; presence floor, longest-gap ≤0.4 s, pocket fade, silent tail and no pour overlap are measurable; the derivative uses the versioned `lucky-meter-percentage-counter.wav` path and the old immutable-cache path is absent.
 - [x] Wheel, pour (only during the 2.000 s pour), vessel finish, writing, arrival bell and kickoff cues keep recordings, gains and timing; pour starts after percentage ends.
 - [x] Meteor whoosh (dragon-studio derivative) and sizzle (Mixkit 3023) remain intact; burn replacement preserves rates/volumes and keeps Meteor finale ≥1.5× regular pass in peak and RMS below clipping.
 - [x] Lightning/Fireworks audit uses complete production-map jobs and isolated previews with relative levels, clipping, overlaps, durations, tails and timing/schedule assertions.
@@ -36,6 +36,6 @@
 ## Implementation verification
 
 - [x] Spec, plan, tasks, checklist, `.specify/feature.json`, source documentation, Spec 320 supersession note, Spec 322 evidence and Memory Bank are updated to the implemented Mixkit 1053/1326 refinement and exact measured facts.
-- [x] Both replacement derivatives and all 20 preview WAVs exist in their declared paths; assets/headers/levels/clipping verified and 35 production jobs measured with zero clipping.
-- [x] Prettier, focused Vitest (9 files / 119 tests), full Vitest (169 files / 2,216 tests), `tsc --noEmit`, production Playwright audio-mix (4/4, 8.7 s), clean production build (457,692,148 B = 436.49 MiB < 495 MiB) and pre-submit gate (exit 0, 445 Python tests) all passed; exact records are in `tasks.md` and `evidence/measurements.md`.
+- [x] Both replacement derivatives and 19 new preview WAVs exist in their declared paths; the unchanged pour preview links to the identical Spec 320 blob without duplication; assets/headers/levels/clipping verified and 35 production jobs (including the full 12 s Meteor tier) measured with zero clipping.
+- [x] Prettier, focused Vitest (9 files / 119 tests), full Vitest (169 files / 2,216 tests), `tsc --noEmit`, production Playwright audio-mix (4/4, 7.2 s), clean production build (457,699,504 B = 436.50 MiB < 495 MiB) and pre-submit gate (exit 0, 445 Python tests) all passed; exact records are in `tasks.md` and `evidence/measurements.md`.
 - [x] Limitations recorded: no physical playback or subjective listening; signal measurements only; owner must audition previews; local Node v24.22.1 vs declared 26.x; PR-triggered checks pending until PR creation.

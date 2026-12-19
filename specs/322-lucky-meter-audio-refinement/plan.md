@@ -8,7 +8,7 @@
 
 Replace only the two problem recordings and keep the rest of the merged Spec 320 mix intact:
 
-- `lucky-meter-percentage-motion.wav`: re-render from Mixkit 1053 **“Ticking counter”** (6.528 s, 16-bit stereo 44.1 kHz WAV, 1,150,504 bytes) as a 9.400 s mono 44.1 kHz 16-bit PCM derivative: source offset 0.02 s, playback rate 0.62, 120 Hz high-pass, 5,000 Hz low-pass, 250 ms fade-in, linear fade-out from 9.12 s over 0.28 s, peak-normalised to 0.86. The slowed mechanical counter fills the full generation window without water or electronic tones. `percentage-motion` stays at rate 1 with the existing 260 ms fade-in, 9,040 ms fade-out start, 300 ms cue fade and 60 ms stop slack; calibrate cue volume from 0.18 to **0.22** so the new sparse mechanical texture stays audible above the documented presence floor while remaining below the wheel, pour and arrival peaks.
+- `lucky-meter-percentage-counter.wav`: render from Mixkit 1053 **“Ticking counter”** (6.528 s, 16-bit stereo 44.1 kHz WAV, 1,150,504 bytes) as a 9.400 s mono 44.1 kHz 16-bit PCM derivative: source offset 0.02 s, playback rate 0.62, 120 Hz high-pass, 5,000 Hz low-pass, 250 ms fade-in, linear fade-out from 9.12 s over 0.28 s, peak-normalised to 0.86. Use a new versioned filename because `.wav` assets carry one-year `immutable` cache headers, and delete the old `lucky-meter-percentage-motion.wav` path so cached water cannot play under the new cue. The slowed mechanical counter fills the full generation window without water or electronic tones. `percentage-motion` stays at rate 1 with the existing 260 ms fade-in, 9,040 ms fade-out start, 300 ms cue fade and 60 ms stop slack; calibrate cue volume from 0.18 to **0.22** so the new sparse mechanical texture stays audible above the documented presence floor while remaining below the wheel, pour and arrival peaks.
 - `lucky-meter-meteor-burn.wav`: new derivative from Mixkit 1326 **“Fast ignition fire”** (1.089 s, 24-bit stereo 44.1 kHz WAV, 191,912 bytes) as a 0.680 s mono 44.1 kHz 16-bit PCM derivative: source 0.00–0.68 s, 60 Hz high-pass, 4 ms fade-in, linear fade-out from 0.46 s over 0.22 s, peak-normalised to 0.72. It gives an immediate natural fire-ignition thump without the legacy file's high-Q 1.22 kHz/0.88 kHz ringing. Keep `meteor-impact` (rate 1.7, volume 0.5) and `meteor-finale-impact` (rate 0.95, volume 0.68) layer values unchanged unless final measurement shows an in-scope imbalance; preserve `impactMeteor` and `meteorSizzle` untouched. Point `meteorBurn` to the new file, keep `mixkit-meteor.mp3` on disk as an unreferenced legacy file, and keep 20 keys / 20 files.
 - **Lightning and Fireworks audit**: independently verify the complete production mixes, isolated assets and envelopes from the live cue map; retain all existing recordings, layers, delays, gains, crackle scheduling and finale hierarchy unless a concrete defect is measured. Record the audit in Spec 322 evidence and render complete plus isolated owner previews.
 - **Evidence and tests**: update the instrument/cinematic source docs, update Spec 320 evidence with a clear supersession summary while keeping historical measurements, update unit/component/delivery/visual-helper assertions and extend `tests/visual/lucky-meter-audio-mix.spec.ts` for the new sources, absence of water/legacy burn and continued meaningful Meteor/Lightning/Fireworks/reading coverage. Render production-map previews into `specs/322-lucky-meter-audio-refinement/evidence/` and record exact levels, overlaps, durations, tails and listening limitations.
@@ -24,7 +24,7 @@ Replace only the two problem recordings and keep the rest of the merged Spec 320
 - **Project Type**: Single Next.js repository; audio derivatives in `public/sounds/`, pure audio data in `app/lib/lucky-meter/`, scheduling in `components/DailyResonance.tsx`.
 - **Performance Goals**: Minimal asset changes; percentage derivative remains 829,124 bytes; new burn derivative is 60,020 bytes; old 39,984-byte legacy MP3 remains on disk, so production output grows by about 20 KB; no runtime DSP or new load work; build stays far below 495 MiB.
 - **Constraints**: Preserve all visuals, storyboard timings, `STORYBOARD_TIMING`, percentage values, celebration visuals, navigation, screenshot baselines, adaptive scopes, wheel/pour/vessel/writing/arrival cues and Lightning/Fireworks assets/layers; genuine Mixkit recordings only; no runtime hotlinks; Prettier only on changed supported files.
-- **Scale/Scope**: 2 replaced/new audio derivatives (`lucky-meter-percentage-motion.wav` rewritten, `lucky-meter-meteor-burn.wav` added; legacy `mixkit-meteor.mp3` retained unreferenced), updated `audio.js` source mapping/comment and `event-audio.js` cue volume/comment, updated source docs, Spec 320 evidence note, Spec 322 artifacts/evidence/previews, updated tests/visual helpers/workbench gzip estimate, Memory Bank and one PR.
+- **Scale/Scope**: 2 replacement audio derivatives (`lucky-meter-percentage-counter.wav` added under a versioned filename and old `lucky-meter-percentage-motion.wav` removed, `lucky-meter-meteor-burn.wav` added; legacy `mixkit-meteor.mp3` retained unreferenced), updated `audio.js` source mapping/comment and `event-audio.js` cue volume/comment, updated source docs, Spec 320 evidence note, Spec 322 artifacts/evidence/previews, updated tests/visual helpers/workbench gzip estimate, Memory Bank and one PR.
 
 ## Constitution Check
 
@@ -32,7 +32,7 @@ Replace only the two problem recordings and keep the rest of the merged Spec 320
 - **Verify before acting**: Live `main` at `814c7fc` inspected; PR #2209 merged at `8531be2`; PR #2210/Spec 321 present; actual production layers, decoded legacy MP3 spectrum, Mixkit listing/licence pages and candidate source WAVs were inspected before choosing derivatives. The legacy burn file was identified as the only Meteor layer with sustained narrowband ringing.
 - **Sequence**: specify → plan → tasks → implement; Spec 322 artifacts created before repository code/asset edits.
 - **Protect core systems**: No changes to payment, auth, database, deployment, secrets, workflows, dependencies, lockfile, protected governance files, storyboard timings, visuals, screenshot baselines or unrelated audio code.
-- **Resource conservation**: Commit only the two required derivatives, source/doc/test/evidence/Memory Bank updates and focused previews; keep temporary downloads/scripts outside Git; do not duplicate Spec 320 previews; measure cumulative preview accumulation and document it.
+- **Resource conservation**: Commit only the two required derivatives, source/doc/test/evidence/Memory Bank updates and focused previews; keep temporary downloads/scripts outside Git; do not duplicate Spec 320 previews (the unchanged pour preview is linked from Spec 320); measure cumulative preview accumulation and document it.
 
 ## Project Structure
 
@@ -48,7 +48,6 @@ specs/322-lucky-meter-audio-refinement/
 └── evidence/
     ├── measurements.md
     ├── preview-percentage-generation.wav
-    ├── preview-colour-pour.wav
     ├── preview-reading-sequence.wav
     ├── preview-meteor-shower.wav
     ├── preview-meteor-whoosh.wav
@@ -72,7 +71,7 @@ specs/322-lucky-meter-audio-refinement/
 ### Source Code (repository root)
 
 ```text
-public/sounds/lucky-meter-percentage-motion.wav          # Mixkit 1053 Ticking counter derivative (9.400 s)
+public/sounds/lucky-meter-percentage-counter.wav         # Mixkit 1053 Ticking counter derivative (9.400 s)
 public/sounds/lucky-meter-meteor-burn.wav                # Mixkit 1326 Fast ignition fire derivative (0.680 s)
 public/sounds/mixkit-meteor.mp3                          # retained legacy file, unreferenced by Lucky Meter
 public/sounds/lucky-meter-instrument-audio-sources.md    # Mixkit 1053 source/licence/edit; percentage cue volume
@@ -115,7 +114,7 @@ Render the complete Lightning sequence (six mixed-depth strikes + depth-delayed 
 
 ### 4. Preview and evidence budget
 
-Spec 322 previews are new 48 kHz stereo 16-bit WAVs rendered from the live production map. They cover the six owner-requested items plus isolated Meteor before/after and audited Lightning/Fireworks components. Before committing, measure preview count/bytes and total evidence size to keep the collection proportional; do not duplicate Spec 320 previews or delete historical evidence. Spec 320 evidence gets a concise supersession section and links; Spec 323 evidence is not touched.
+Spec 322 previews are new 48 kHz stereo 16-bit WAVs rendered from the live production map. They cover the six owner-requested items plus isolated Meteor before/after and audited Lightning/Fireworks components; the complete Meteor preview follows a reproducible representative full 12 s production-rule schedule (12 ordinary meteors + finale at 10.1 s). Before committing, measure preview count/bytes and total evidence size to keep the collection proportional; do not duplicate Spec 320 previews or delete historical evidence: the unchanged colour-pour preview is linked from Spec 320 instead of copied. Spec 320 evidence gets a concise supersession section and links; Spec 323 evidence is not touched.
 
 ## Implementation verification plan
 

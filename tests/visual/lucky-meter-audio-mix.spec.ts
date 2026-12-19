@@ -119,6 +119,24 @@ function layersFor(cue: string, atSeconds = 0): Layer[] {
   });
 }
 
+// Representative deterministic full 12 s Meteor tier from the live engine's
+// rules: 12 ordinary meteors (engine range 11-15) plus the finale at
+// durationMs - 1900 ms, simulated on a 1440x900 stage at 60 Hz. The pairs are
+// entry and impact cue times in seconds; impacts overlap later entries exactly
+// as the engine emits them when each meteor crosses the visible frame.
+const METEOR_FULL_ENTRY_TIMES = [
+  0.55, 1.133, 1.35, 2.45, 2.983, 3.383, 3.85, 4.683, 5.133, 5.75, 6.2, 6.917,
+];
+const METEOR_FULL_IMPACT_TIMES = [
+  1.05, 2.35, 2.45, 3.783, 3.817, 4.35, 5.917, 6.15, 6.467, 6.967, 7.8, 8.317,
+];
+const meteorFullLayers: Layer[] = [
+  ...METEOR_FULL_ENTRY_TIMES.flatMap((at) => layersFor('meteor-enter', at)),
+  ...METEOR_FULL_IMPACT_TIMES.flatMap((at) => layersFor('meteor-impact', at)),
+  ...layersFor('meteor-finale', 10.217),
+  ...layersFor('meteor-finale-impact', 10.483),
+];
+
 const METEOR_JOBS: Record<string, Job> = {
   meteorEnter: { layers: layersFor('meteor-enter', 0), seconds: 2.5 },
   meteorImpact: { layers: layersFor('meteor-impact', 0), seconds: 2.5 },
@@ -135,6 +153,11 @@ const METEOR_JOBS: Record<string, Job> = {
       ...layersFor('meteor-finale-impact', 0.8),
     ],
     seconds: 3,
+  },
+  meteorFullTier: {
+    layers: meteorFullLayers,
+    seconds: 12.1,
+    tailStart: 11.8,
   },
 };
 
@@ -663,8 +686,13 @@ test.describe('Lucky Meter celebration audio mix', () => {
     expect(allSources).not.toContain('/sounds/mixkit-meteor.mp3');
     expect(allSources).toContain('/sounds/lucky-meter-meteor-burn.wav');
     expect(LUCKY_METER_SOUND_SOURCES.percentageMotion.src).toEqual([
-      '/sounds/lucky-meter-percentage-motion.wav',
+      '/sounds/lucky-meter-percentage-counter.wav',
     ]);
+    // The old one-year immutable URL must never serve the retired water asset
+    // under the counter cue.
+    expect(allSources).not.toContain(
+      '/sounds/lucky-meter-percentage-motion.wav',
+    );
     for (const cue of [
       'meteor-enter',
       'meteor-impact',
@@ -696,6 +724,16 @@ test.describe('Lucky Meter celebration audio mix', () => {
       measured.meteorPass.rms2300 * 1.5,
     );
     expect(measured.meteorFinale.activeEnd).toBeLessThanOrEqual(1.9);
+    // Complete 12 s tier: repeated entries/impacts overlap naturally, the
+    // finale at 10.1 s reaches the full sequence, and the tier ends in silence
+    // with no clipping.
+    expect(measured.meteorFullTier.peak).toBeLessThan(0.92);
+    expect(measured.meteorFullTier.peak).toBeGreaterThan(
+      measured.meteorFinale.peak,
+    );
+    expect(measured.meteorFullTier.activeEnd).toBeGreaterThanOrEqual(11.2);
+    expect(measured.meteorFullTier.activeEnd).toBeLessThanOrEqual(12);
+    expect(measured.meteorFullTier.tailRms ?? 1).toBeLessThan(0.001);
     for (const name of Object.keys(METEOR_JOBS)) {
       expect(measured[name].clipped, name).toBe(0);
     }

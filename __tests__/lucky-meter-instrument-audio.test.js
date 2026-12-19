@@ -26,7 +26,7 @@ const READING_ASSETS = [
     title: 'Gear metallic lock sound',
   },
   {
-    file: 'lucky-meter-percentage-motion.wav',
+    file: 'lucky-meter-percentage-counter.wav',
     duration: 9.4,
     bytes: 829_124,
     mixkit: '1053',
@@ -118,12 +118,16 @@ describe('Lucky Meter reading audio assets', () => {
       expect(measured.rms, asset.file).toBeGreaterThan(0.02);
       expect(measured.clipped, asset.file).toBe(0);
     }
-    // The retired wine-glass tick is gone from the shipped set.
-    expect(
-      existsSync(
-        join(process.cwd(), 'public/sounds/lucky-meter-percentage-tick.wav'),
-      ),
-    ).toBe(false);
+    // The retired wine-glass tick and the old immutable-URL water/counter
+    // filename are gone from the shipped set.
+    for (const retired of [
+      'lucky-meter-percentage-tick.wav',
+      'lucky-meter-percentage-motion.wav',
+    ]) {
+      expect(existsSync(join(process.cwd(), 'public/sounds', retired))).toBe(
+        false,
+      );
+    }
   });
 
   it('keeps the wheel rotation long enough for the whole 4,400 ms window and the stop detent short', () => {
@@ -153,7 +157,7 @@ describe('Lucky Meter reading audio assets', () => {
   });
 
   it('ships the slowed natural counter for percentage generation with short mechanical spaces and a clean fade', () => {
-    const motion = readWav('lucky-meter-percentage-motion.wav');
+    const motion = readWav('lucky-meter-percentage-counter.wav');
     expect(motion.duration).toBeCloseTo(9.4, 6);
     expect(motion.peak).toBeCloseTo(0.86, 2);
     expect(motion.rms).toBeGreaterThan(0.025);
