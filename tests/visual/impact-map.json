@@ -23,6 +23,14 @@
       ]
     },
     {
+      "match": ["app/lucky-card-reveal.js", "app/reveal/**"],
+      "specs": [
+        "lucky-card-reveal-vfx.spec.ts",
+        "lucky-reveal-selection.spec.ts",
+        "crystal-ball-daily-limit.spec.ts"
+      ]
+    },
+    {
       "match": [
         "app/lucky-meter/**",
         "app/lucky-meter-client/**",

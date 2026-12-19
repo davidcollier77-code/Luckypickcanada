@@ -6,13 +6,27 @@ import IntentPrefetchLink from '../components/IntentPrefetchLink';
 import CollectionBinder from './collection-binder';
 import { Howl } from 'howler';
 import { motion, useAnimate } from 'motion/react';
-import { LUCKY_CARDS, selectWeightedLuckyCard, selectRandomQuote } from './lucky-card-data';
+import {
+  LUCKY_CARDS,
+  selectWeightedLuckyCard,
+  selectRandomQuote,
+} from './lucky-card-data';
 import { getLuckyCardTierPresentation } from './lucky-card-presentation';
 import LuckyCardShare from './lucky-card-share';
 import { playButtonClick } from './lib/audio';
 import { beginActiveExperience } from './lib/resource-readiness';
-import { getCanvas2DContext, watchContextLoss } from './lib/graphics-capabilities';
-import { entranceMotion, resolveMotionTransition, useReducedMotionPreference, useSequencePhase } from './lib/motion';
+import {
+  getCanvas2DContext,
+  getGraphicsProfile,
+  onVisibilityChange,
+  watchContextLoss,
+} from './lib/graphics-capabilities';
+import {
+  entranceMotion,
+  resolveMotionTransition,
+  useReducedMotionPreference,
+  useSequencePhase,
+} from './lib/motion';
 import { createMotionSequence } from './lib/motion-sequence';
 import MidnightCountdown from '../components/midnight-countdown';
 
@@ -28,7 +42,7 @@ function localDateKey(date = new Date()) {
 const TIER_HITS = {
   standard: 3,
   premium: 4,
-  flagship: 5
+  flagship: 5,
 };
 
 // The reveal already owns its one-shot sequence through `useAnimate`. This list
@@ -117,9 +131,21 @@ function CardFinish({ tierPresentation, revealed, shouldReduceMotion }) {
       className="pointer-events-none absolute inset-0 overflow-hidden"
       style={{ borderRadius: 'inherit' }}
     >
-      <div data-card-finish-layer="gloss" className="absolute inset-0" style={CARD_GLOSS_STYLE} />
-      <div data-card-finish-layer="specular" className="absolute inset-0" style={CARD_SPECULAR_STYLE} />
-      <div data-card-finish-layer="bevel" className="absolute inset-0" style={CARD_BEVEL_STYLE} />
+      <div
+        data-card-finish-layer="gloss"
+        className="absolute inset-0"
+        style={CARD_GLOSS_STYLE}
+      />
+      <div
+        data-card-finish-layer="specular"
+        className="absolute inset-0"
+        style={CARD_SPECULAR_STYLE}
+      />
+      <div
+        data-card-finish-layer="bevel"
+        className="absolute inset-0"
+        style={CARD_BEVEL_STYLE}
+      />
 
       {revealed && (
         <motion.div
@@ -129,9 +155,15 @@ function CardFinish({ tierPresentation, revealed, shouldReduceMotion }) {
             borderRadius: 'inherit',
             background: `radial-gradient(92% 128% at 50% 106%, rgba(${accent}, ${tierPresentation.glossOpacity}) 0%, rgba(${accent}, ${Number((tierPresentation.glossOpacity * 0.4).toFixed(3))}) 44%, rgba(${accent}, 0) 68%)`,
           }}
-          {...entranceMotion(shouldReduceMotion, { opacity: 0 }, {
-            duration: Number((tierPresentation.revealDuration * 1.2).toFixed(2)),
-          })}
+          {...entranceMotion(
+            shouldReduceMotion,
+            { opacity: 0 },
+            {
+              duration: Number(
+                (tierPresentation.revealDuration * 1.2).toFixed(2),
+              ),
+            },
+          )}
           animate={{ opacity: 1 }}
         />
       )}
@@ -149,7 +181,11 @@ function CardFinish({ tierPresentation, revealed, shouldReduceMotion }) {
           }}
           initial={{ x: '-20%', opacity: 0 }}
           animate={{ x: '280%', opacity: [0, 0.9, 0.85, 0] }}
-          transition={{ duration: tierPresentation.sweepDuration, delay: 0.1, ease: 'easeInOut' }}
+          transition={{
+            duration: tierPresentation.sweepDuration,
+            delay: 0.1,
+            ease: 'easeInOut',
+          }}
         />
       )}
     </div>
@@ -172,13 +208,33 @@ export default function LuckyCardReveal() {
     [],
   );
   const revealMotionPhase = useSequencePhase(motionSequence);
-  const targetRevealPhase = deriveRevealMotionPhase({ isGenerating, isRevealed, isReady });
+  const targetRevealPhase = deriveRevealMotionPhase({
+    isGenerating,
+    isRevealed,
+    isReady,
+  });
 
   useEffect(() => {
     motionSequence.enter(targetRevealPhase);
   }, [motionSequence, targetRevealPhase]);
 
-  useEffect(() => () => motionSequence.dispose(), [motionSequence]);
+  const motionSequenceDisposePendingRef = useRef(false);
+
+  // Defer disposal by a microtask so React Strict Mode's setup -> cleanup ->
+  // setup probe cannot dispose the sequence the remounted component still uses.
+  // A real unmount has no re-setup and disposes as soon as the microtask runs.
+  useEffect(() => {
+    motionSequenceDisposePendingRef.current = false;
+    return () => {
+      motionSequenceDisposePendingRef.current = true;
+      queueMicrotask(() => {
+        if (motionSequenceDisposePendingRef.current) {
+          motionSequenceDisposePendingRef.current = false;
+          motionSequence.dispose();
+        }
+      });
+    };
+  }, [motionSequence]);
 
   const shouldReduceMotion = useReducedMotionPreference();
 
@@ -201,6 +257,12 @@ export default function LuckyCardReveal() {
   const activeCardRef = useRef(null);
   const cardMetricsRef = useRef({ cx: 140, cy: 202.5, w: 280, h: 405 });
   const fallbackTimerRef = useRef(null);
+  const revealTimerRef = useRef(null);
+  const failureTimerRef = useRef(null);
+  const revealFailureRef = useRef(false);
+  const completedTransactionRef = useRef(0);
+  const revealDeadlineAtRef = useRef(0);
+  const completionDeadlineAtRef = useRef(0);
 
   const particlesRef = useRef([]);
 
@@ -211,7 +273,7 @@ export default function LuckyCardReveal() {
     finalLockOn: null,
     finalDischarge: null,
     revealSnap: null,
-    electricalArc: null
+    electricalArc: null,
   });
 
   const standardAudioRefs = useRef({
@@ -222,7 +284,7 @@ export default function LuckyCardReveal() {
     finalDischarge: null,
     revealSnap: null,
     electricalArc: null,
-    cardShake: null
+    cardShake: null,
   });
 
   const audioTimersRef = useRef([]);
@@ -241,42 +303,42 @@ export default function LuckyCardReveal() {
     standardAudioRefs.current.beamShot = new Howl({
       src: [sources.beamShot],
       volume: 0.46,
-      preload: true
+      preload: true,
     });
     standardAudioRefs.current.finalBeam = new Howl({
       src: [sources.finalBeam],
       volume: 0.62,
-      preload: true
+      preload: true,
     });
     standardAudioRefs.current.beamImpact = new Howl({
       src: [sources.beamImpact],
       volume: 0.7,
-      preload: true
+      preload: true,
     });
     standardAudioRefs.current.finalLock = new Howl({
       src: [sources.finalLock],
       volume: 0.74,
-      preload: true
+      preload: true,
     });
     standardAudioRefs.current.finalDischarge = new Howl({
       src: [sources.finalDischarge],
       volume: 0.78,
-      preload: true
+      preload: true,
     });
     standardAudioRefs.current.revealSnap = new Howl({
       src: [sources.revealSnap],
       volume: 0.28,
-      preload: true
+      preload: true,
     });
     standardAudioRefs.current.electricalArc = new Howl({
       src: [sources.electricalArc],
       volume: 0.18,
-      preload: true
+      preload: true,
     });
     standardAudioRefs.current.cardShake = new Howl({
       src: [sources.cardShake],
       volume: 0.15,
-      preload: true
+      preload: true,
     });
   }, []);
 
@@ -292,7 +354,7 @@ export default function LuckyCardReveal() {
       finalDischarge: '/sounds/standard_final_discharge.mp3',
       revealSnap: '/sounds/standard_reveal_snap.mp3',
       electricalArc: '/sounds/standard_electrical_arc.mp3',
-      cardShake: '/sounds/standard_card_shake.mp3'
+      cardShake: '/sounds/standard_card_shake.mp3',
     };
     const objectUrls = [];
     let disposed = false;
@@ -306,20 +368,22 @@ export default function LuckyCardReveal() {
         const arrayBuffer = await response.arrayBuffer();
         rawAudioDataRef.current[key] = arrayBuffer;
         return [key, arrayBuffer];
-      })
+      }),
     )
-      .then(entries => {
+      .then((entries) => {
         if (disposed) return false;
         const blobSources = {};
         entries.forEach(([key, arrayBuffer]) => {
-          const objectUrl = URL.createObjectURL(new Blob([arrayBuffer], { type: 'audio/mpeg' }));
+          const objectUrl = URL.createObjectURL(
+            new Blob([arrayBuffer], { type: 'audio/mpeg' }),
+          );
           objectUrls.push(objectUrl);
           blobSources[key] = objectUrl;
         });
         createStandardHowls(blobSources);
         return true;
       })
-      .catch(err => {
+      .catch((err) => {
         console.error('Standard reveal audio preload failed:', err);
         // A blocked fetch must not silence the tier: Howler still has the
         // authored URLs and the premium set remains the final fallback.
@@ -330,11 +394,10 @@ export default function LuckyCardReveal() {
     return () => {
       disposed = true;
       standardAudioPreloadRef.current = null;
-      objectUrls.forEach(objectUrl => URL.revokeObjectURL(objectUrl));
+      objectUrls.forEach((objectUrl) => URL.revokeObjectURL(objectUrl));
       objectUrls.length = 0;
     };
   }, [createStandardHowls]);
-
 
   // Pre-load only the authored reveal cues that fit the measured timing windows.
   // Howler play() returns a unique sound id for each one-shot, so repeated hits can
@@ -344,49 +407,49 @@ export default function LuckyCardReveal() {
     audioRefs.current.beamApproach = new Howl({
       src: ['/sounds/mixkit-cinematic-whoosh.mp3'],
       volume: 0.42,
-      preload: true
+      preload: true,
     });
     audioRefs.current.beamEnergy = new Howl({
       src: ['/sounds/beam_energy.mp3'],
       volume: 0.2,
-      preload: true
+      preload: true,
     });
     audioRefs.current.beamImpact = new Howl({
       src: ['/sounds/beam_impact.mp3'],
       volume: 0.8,
-      preload: true
+      preload: true,
     });
     audioRefs.current.finalLockOn = new Howl({
       src: ['/sounds/final_lock_on.mp3'],
       volume: 0.86,
-      preload: true
+      preload: true,
     });
     audioRefs.current.finalDischarge = new Howl({
       src: ['/sounds/final_discharge.mp3'],
       volume: 0.9,
-      preload: true
+      preload: true,
     });
     audioRefs.current.revealSnap = new Howl({
       src: ['/sounds/reveal_snap.mp3'],
       volume: 0.52,
-      preload: true
+      preload: true,
     });
     audioRefs.current.electricalArc = new Howl({
       src: ['/sounds/electrical_arc.mp3'],
       volume: 0.28,
-      preload: true
+      preload: true,
     });
 
     // The standard-tier Howls are created by the preload effect above, from the
     // bytes it already fetched, so no second network request is issued here.
     return () => {
-      Object.values(audioRefs.current).forEach(sound => {
+      Object.values(audioRefs.current).forEach((sound) => {
         if (sound) {
           sound.stop();
           sound.unload();
         }
       });
-      Object.values(standardAudioRefs.current).forEach(sound => {
+      Object.values(standardAudioRefs.current).forEach((sound) => {
         if (sound) {
           sound.stop();
           sound.unload();
@@ -397,14 +460,13 @@ export default function LuckyCardReveal() {
     };
   }, []);
 
-
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed.revealDate === localDateKey()) {
-          const card = LUCKY_CARDS.find(c => c.id === parsed.cardId);
+          const card = LUCKY_CARDS.find((c) => c.id === parsed.cardId);
           if (card) {
             setSelectedCard({ ...card, quote: parsed.quote || card.quote });
             setIsRevealed(true);
@@ -420,17 +482,23 @@ export default function LuckyCardReveal() {
 
   const stopAll = useCallback(() => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
     if (animationControlsRef.current) animationControlsRef.current.stop();
     if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
+    fallbackTimerRef.current = null;
+    if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
+    revealTimerRef.current = null;
+    if (failureTimerRef.current) clearTimeout(failureTimerRef.current);
+    failureTimerRef.current = null;
     activeTimeoutsRef.current.forEach(clearTimeout);
     activeTimeoutsRef.current = [];
 
     audioTimersRef.current.forEach(clearTimeout);
     audioTimersRef.current = [];
-    Object.values(audioRefs.current).forEach(sound => {
+    Object.values(audioRefs.current).forEach((sound) => {
       if (sound) sound.stop();
     });
-    Object.values(standardAudioRefs.current).forEach(sound => {
+    Object.values(standardAudioRefs.current).forEach((sound) => {
       if (sound) sound.stop();
     });
 
@@ -445,13 +513,13 @@ export default function LuckyCardReveal() {
       } catch (e) {}
     });
     webAudioNodesRef.current = [];
-
   }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
       isGeneratingRef.current = false;
-      audioTransactionIdRef.current = -1;
+      audioTransactionIdRef.current += 1;
       isMountedRef.current = false;
       stopAll();
     };
@@ -465,244 +533,760 @@ export default function LuckyCardReveal() {
     return beginActiveExperience('lucky-card-reveal');
   }, [isGenerating]);
 
-  // A lost 2D context must not leave the loop running against an invalid canvas.
-  // The CSS/Framer reveal and its fallback timer continue independently.
-  useEffect(() => {
-    if (!isGenerating) return undefined;
-    const canvas = bgCanvasRef.current;
-    if (!canvas) return undefined;
+  const executeRevealState = useCallback(
+    (transactionId = audioTransactionIdRef.current) => {
+      if (!isMountedRef.current) return false;
+      if (transactionId !== audioTransactionIdRef.current) return false;
+      if (completedTransactionRef.current === transactionId) return false;
+      if (isRevealedRef.current) return false;
 
-    return watchContextLoss(canvas, {
-      onLost: () => {
-        if (rafRef.current) cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      },
-    });
-  }, [isGenerating]);
+      isRevealedRef.current = true;
+      setIsRevealed(true);
 
-  const executeRevealState = useCallback(() => {
-    if (isRevealedRef.current) return;
-    isRevealedRef.current = true;
-    setIsRevealed(true);
+      if (revealTimerRef.current) {
+        clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
+      }
 
-    if (fallbackTimerRef.current) {
-        clearTimeout(fallbackTimerRef.current);
-        fallbackTimerRef.current = null;
-    }
+      if (activeCardRef.current && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              cardId: activeCardRef.current.id,
+              quote: activeCardRef.current.quote,
+              revealDate: localDateKey(),
+            }),
+          );
 
-    if (activeCardRef.current && typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          cardId: activeCardRef.current.id,
-          quote: activeCardRef.current.quote,
-          revealDate: localDateKey()
-        }));
+          // Also update the unlockedCards collection
+          const storedCollection = window.localStorage.getItem('unlockedCards');
+          let collection = [];
+          if (storedCollection) {
+            const parsedCollection = JSON.parse(storedCollection);
+            collection = Array.isArray(parsedCollection)
+              ? parsedCollection
+              : [];
+          }
+          if (!collection.includes(activeCardRef.current.id)) {
+            collection.push(activeCardRef.current.id);
+            window.localStorage.setItem(
+              'unlockedCards',
+              JSON.stringify(collection),
+            );
+            window.dispatchEvent(new Event('unlockedCardsUpdated'));
+          }
+        } catch (e) {}
+      }
 
-        // Also update the unlockedCards collection
-        const storedCollection = window.localStorage.getItem('unlockedCards');
-        let collection = [];
-        if (storedCollection) {
-          const parsedCollection = JSON.parse(storedCollection);
-          collection = Array.isArray(parsedCollection) ? parsedCollection : [];
-        }
-        if (!collection.includes(activeCardRef.current.id)) {
-          collection.push(activeCardRef.current.id);
-          window.localStorage.setItem('unlockedCards', JSON.stringify(collection));
-          window.dispatchEvent(new Event('unlockedCardsUpdated'));
-        }
-      } catch (e) {}
-    }
-
-    if (cardFrontRef.current) {
+      if (cardFrontRef.current) {
         cardFrontRef.current.style.maskImage = 'none';
         cardFrontRef.current.style.webkitMaskImage = 'none';
-    }
-  }, []);
+      }
 
-  // Helpers for lightning drawing
-  const drawContinuousBeam = (bgCtx, fgCtx, originX, originY, targetX, targetY, radius, wrapProgress, width, color, isSecondary, timestamp) => {
+      // If the visual flip never ran (reduced motion or a rendering failure before
+      // or during the flip), make sure the revealed front is what the visitor sees.
+      if (
+        cardFlipRef.current &&
+        (!animationControlsRef.current ||
+          revealFailureRef.current ||
+          shouldReduceMotion)
+      ) {
+        cardFlipRef.current.style.transform = 'rotateY(180deg)';
+      }
+
+      return true;
+    },
+    [shouldReduceMotion],
+  );
+
+  const finishReveal = useCallback(
+    (transactionId = audioTransactionIdRef.current) => {
+      if (!isMountedRef.current) return false;
+      if (transactionId !== audioTransactionIdRef.current) return false;
+      if (completedTransactionRef.current === transactionId) return false;
+
+      if (!isRevealedRef.current) {
+        executeRevealState(transactionId);
+      }
+
+      completedTransactionRef.current = transactionId;
+      revealFailureRef.current = false;
+
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      if (revealTimerRef.current) {
+        clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
+      }
+      if (fallbackTimerRef.current) {
+        clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+      if (failureTimerRef.current) {
+        clearTimeout(failureTimerRef.current);
+        failureTimerRef.current = null;
+      }
+      activeTimeoutsRef.current.forEach(clearTimeout);
+      activeTimeoutsRef.current = [];
+
+      isGeneratingRef.current = false;
+      setIsGenerating(false);
+      return true;
+    },
+    [executeRevealState],
+  );
+
+  const handleRevealFailure = useCallback(
+    (transactionId, error) => {
+      if (!isMountedRef.current) return;
+      if (transactionId !== audioTransactionIdRef.current) return;
+      if (completedTransactionRef.current === transactionId) return;
+
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      revealFailureRef.current = true;
+      if (error) {
+        console.warn(
+          'Lucky Card reveal canvas failed; falling back to the static reveal.',
+          error,
+        );
+      }
+
+      if (isRevealedRef.current) {
+        finishReveal(transactionId);
+        return;
+      }
+
+      if (failureTimerRef.current) return;
+      if (revealTimerRef.current) {
+        clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
+      }
+      if (fallbackTimerRef.current) {
+        clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+
+      const remaining = Math.max(
+        0,
+        revealDeadlineAtRef.current - performance.now(),
+      );
+      failureTimerRef.current = setTimeout(() => {
+        failureTimerRef.current = null;
+        if (
+          !isMountedRef.current ||
+          transactionId !== audioTransactionIdRef.current
+        )
+          return;
+        executeRevealState(transactionId);
+        finishReveal(transactionId);
+      }, remaining);
+    },
+    [executeRevealState, finishReveal],
+  );
+
+  const reconcileRevealDeadlines = useCallback(() => {
+    const transactionId = audioTransactionIdRef.current;
+    if (!isMountedRef.current || !isGeneratingRef.current) return;
+    if (completedTransactionRef.current === transactionId) return;
+    const now = performance.now();
+    if (!isRevealedRef.current && now >= revealDeadlineAtRef.current) {
+      executeRevealState(transactionId);
+    }
+    if (now >= completionDeadlineAtRef.current) {
+      finishReveal(transactionId);
+    }
+  }, [executeRevealState, finishReveal]);
+
+  // A lost 2D context must not leave the loop running against an invalid canvas.
+  // Both passes fail open through the same transaction-guarded completion path,
+  // while the CSS/Framer reveal continues independently.
+  useEffect(() => {
+    if (!isGenerating) return undefined;
+    const cleanups = [];
+    [bgCanvasRef.current, fgCanvasRef.current].forEach((canvas) => {
+      if (!canvas) return;
+      cleanups.push(
+        watchContextLoss(canvas, {
+          onLost: () => handleRevealFailure(audioTransactionIdRef.current),
+        }),
+      );
+    });
+    return () => cleanups.forEach((cleanup) => cleanup());
+  }, [isGenerating, handleRevealFailure]);
+
+  useEffect(() => {
+    if (!isGenerating) return undefined;
+    return onVisibilityChange((visible) => {
+      if (visible) reconcileRevealDeadlines();
+    });
+  }, [isGenerating, reconcileRevealDeadlines]);
+
+  const ELECTRIC = {
+    deep: [22, 108, 242],
+    blue: [14, 165, 233],
+    cyan: [78, 196, 255],
+    hot: [226, 249, 255],
+    white: [255, 255, 255],
+  };
+  const TIER_METAL = {
+    standard: {
+      base: [198, 120, 62],
+      mid: [226, 158, 90],
+      hot: [255, 221, 176],
+      deep: [88, 42, 18],
+      shadow: [28, 12, 5],
+    },
+    premium: {
+      base: [190, 196, 202],
+      mid: [222, 228, 234],
+      hot: [248, 251, 255],
+      deep: [62, 68, 76],
+      shadow: [14, 16, 20],
+    },
+    flagship: {
+      base: [238, 166, 50],
+      mid: [252, 198, 82],
+      hot: [255, 242, 188],
+      deep: [104, 54, 8],
+      shadow: [30, 14, 2],
+    },
+  };
+  const rgbaRgb = (rgb, alpha = 1) =>
+    `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${Math.max(0, Math.min(1, alpha))})`;
+  const clampAlpha = (value) => Math.max(0, Math.min(1, value));
+  const mixRgb = (from, to, amount) => {
+    const t = clampAlpha(amount);
+    return [
+      Math.round(from[0] + (to[0] - from[0]) * t),
+      Math.round(from[1] + (to[1] - from[1]) * t),
+      Math.round(from[2] + (to[2] - from[2]) * t),
+    ];
+  };
+  const hash01 = (value) => {
+    const raw = Math.sin(value * 12.9898 + 78.233) * 43758.5453;
+    return raw - Math.floor(raw);
+  };
+
+  // Jagged lightning path; phase changes every frame to read as flickering plasma.
+  const makeBoltPoints = ({
+    startX,
+    startY,
+    endX,
+    endY,
+    segments = 10,
+    jitter = 16,
+    phase = 0,
+    seed = 0,
+    bow = 0,
+  }) => {
+    const dx = endX - startX;
+    const dy = endY - startY;
+    const length = Math.hypot(dx, dy) || 1;
+    const nx = -dy / length;
+    const ny = dx / length;
+    const points = [{ x: startX, y: startY }];
+    for (let i = 1; i < segments; i += 1) {
+      const q = i / segments;
+      const envelope = Math.sin(Math.PI * q);
+      const alternating = i % 2 === 0 ? 1 : -1;
+      const pulse =
+        0.42 + 0.58 * Math.abs(Math.sin(phase + i * 1.73 + seed * 0.71));
+      const wobble = Math.sin(phase * 0.55 + i * 2.91 + seed) * 0.34;
+      const displacement =
+        (alternating * pulse * 0.72 + wobble) * jitter * envelope;
+      points.push({
+        x: startX + dx * q + nx * (displacement + bow * envelope),
+        y: startY + dy * q + ny * (displacement + bow * envelope),
+      });
+    }
+    points.push({ x: endX, y: endY });
+    return points;
+  };
+
+  const makeEllipseCurrentPoints = ({
+    cx,
+    cy,
+    rx,
+    ry,
+    rotation,
+    startAngle,
+    endAngle,
+    segments,
+    jitter,
+    phase,
+    seed,
+  }) => {
+    const points = [];
+    const cosR = Math.cos(rotation);
+    const sinR = Math.sin(rotation);
+    for (let i = 0; i <= segments; i += 1) {
+      const q = i / segments;
+      const angle = startAngle + (endAngle - startAngle) * q;
+      const envelope = Math.sin(Math.PI * Math.min(1, Math.max(0, q)));
+      const spiky = Math.abs(Math.sin(phase + i * 1.41 + seed)) * 0.75 + 0.25;
+      const signed = i % 2 === 0 ? 1 : -0.82;
+      const radial = (rx + signed * spiky * jitter * envelope) * (ry / rx);
+      const baseRx = rx + signed * spiky * jitter * envelope;
+      const baseRy = ry + signed * spiky * jitter * envelope;
+      const localX = Math.cos(angle) * baseRx;
+      const localY = Math.sin(angle) * baseRy;
+      points.push({
+        x: cx + localX * cosR - localY * sinR,
+        y: cy + localX * sinR + localY * cosR,
+        front: Math.sin(angle) >= 0,
+        angle,
+        radial,
+      });
+    }
+    return points;
+  };
+
+  const strokeElectricalPoints = (ctx, points, width, alpha, options = {}) => {
+    if (!ctx || points.length < 2 || alpha <= 0.01 || width <= 0) return;
+    const composite = options.composite ?? 'screen';
+    ctx.save();
+    ctx.globalCompositeOperation = composite;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const trace = () => {
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i += 1) {
+        ctx.lineTo(points[i].x, points[i].y);
+      }
+    };
+    const a = clampAlpha(alpha);
+    trace();
+    ctx.lineWidth = width * 5.6;
+    ctx.strokeStyle = rgbaRgb(ELECTRIC.deep, a * 0.14);
+    ctx.stroke();
+    trace();
+    ctx.lineWidth = width * 3.1;
+    ctx.strokeStyle = rgbaRgb(ELECTRIC.blue, a * 0.34);
+    ctx.stroke();
+    trace();
+    ctx.lineWidth = Math.max(0.9, width * 1.25);
+    ctx.strokeStyle = rgbaRgb(ELECTRIC.cyan, a * 0.82);
+    ctx.stroke();
+    trace();
+    ctx.lineWidth = Math.max(0.75, width * 0.5);
+    ctx.strokeStyle = rgbaRgb(ELECTRIC.hot, a * 0.95);
+    ctx.stroke();
+    if (options.hotCore !== false) {
+      trace();
+      ctx.lineWidth = Math.max(0.65, width * 0.2);
+      ctx.strokeStyle = rgbaRgb(ELECTRIC.white, a);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  const strokeElectricalCurrents = (
+    bgCtx,
+    fgCtx,
+    points,
+    width,
+    alpha,
+    options = {},
+  ) => {
+    if (!points.length) return;
+    const frontScale = options.frontScale ?? 1;
+    let chunk = [];
+    let chunkFront = points[0].front;
+    const flush = () => {
+      if (chunk.length >= 2) {
+        const ctx = chunkFront ? fgCtx || bgCtx : bgCtx || fgCtx;
+        strokeElectricalPoints(
+          ctx,
+          chunk,
+          width,
+          alpha * (chunkFront ? frontScale : 0.82),
+          {
+            hotCore: chunkFront,
+          },
+        );
+      }
+      chunk = [];
+    };
+    points.forEach((point) => {
+      if (point.front !== chunkFront && chunk.length) {
+        const previous = chunk[chunk.length - 1];
+        flush();
+        chunk.push(previous);
+        chunkFront = point.front;
+      }
+      chunk.push(point);
+    });
+    flush();
+  };
+
+  const drawContactFlare = (ctx, x, y, radius, alpha, rays, seed, time) => {
+    if (!ctx || alpha <= 0.01) return;
+    const boundedRadius = Math.max(4, Math.min(150, radius));
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const flare = ctx.createRadialGradient(x, y, 0, x, y, boundedRadius);
+    flare.addColorStop(0, rgbaRgb(ELECTRIC.white, clampAlpha(alpha)));
+    flare.addColorStop(0.16, rgbaRgb(ELECTRIC.hot, clampAlpha(alpha * 0.88)));
+    flare.addColorStop(0.42, rgbaRgb(ELECTRIC.cyan, clampAlpha(alpha * 0.42)));
+    flare.addColorStop(0.72, rgbaRgb(ELECTRIC.blue, clampAlpha(alpha * 0.16)));
+    flare.addColorStop(1, rgbaRgb(ELECTRIC.blue, 0));
+    ctx.fillStyle = flare;
+    ctx.fillRect(
+      Math.floor(x - boundedRadius),
+      Math.floor(y - boundedRadius),
+      Math.ceil(boundedRadius * 2),
+      Math.ceil(boundedRadius * 2),
+    );
+
+    for (let i = 0; i < rays; i += 1) {
+      const angle =
+        (i / rays) * Math.PI * 2 +
+        seed * 0.37 +
+        Math.sin(i * 4.7 + seed) * 0.28;
+      const flick =
+        0.55 + 0.45 * Math.abs(Math.sin(time * 46 + i * 1.93 + seed));
+      const inner = boundedRadius * 0.08;
+      const outer =
+        boundedRadius * (0.62 + 0.5 * flick) * (i % 3 === 0 ? 1 : 0.68);
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(angle) * inner, y + Math.sin(angle) * inner);
+      ctx.lineTo(x + Math.cos(angle) * outer, y + Math.sin(angle) * outer);
+      ctx.lineWidth = i % 4 === 0 ? 2.2 : 1.25;
+      ctx.strokeStyle =
+        i % 2 === 0
+          ? rgbaRgb(ELECTRIC.white, alpha * 0.92)
+          : rgbaRgb(ELECTRIC.hot, alpha * 0.82);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  const drawElectricalStrike = ({
+    bgCtx,
+    fgCtx,
+    originX,
+    originY,
+    targetX,
+    targetY,
+    radius,
+    wrapProgress = 0,
+    width = 10,
+    alpha = 1,
+    intensity = 1,
+    isSecondary = false,
+    timestamp = 0,
+    hitLocalTime = 0,
+    seed = 0,
+  }) => {
+    const material = particlesRef.current || {};
+    const profileScale = material.profileScale ?? 1;
+    const detail = profileScale < 0.9 ? 0.72 : 1;
+    const time =
+      ((timestamp || 0) - (rafStartTimeRef.current || timestamp || 0)) / 1000;
+    const flicker = 0.8 + 0.2 * Math.abs(Math.sin(time * 43 + seed * 1.7));
+    const baseAlpha = clampAlpha(alpha);
+    const power = Math.max(0.8, intensity);
+    const mainCtx = fgCtx || bgCtx;
+    const glowCtx = bgCtx && bgCtx !== mainCtx ? bgCtx : null;
+    if (!mainCtx) return;
+
+    const radiusX = Math.max(40, radius);
+    const radiusY = radiusX * 0.42;
+    const rotation = isSecondary ? -0.16 : 0.14;
     const dx = targetX - originX;
     const dy = targetY - originY;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-
-    // 3D Ellipse properties
-    const radiusX = radius;
-    const radiusY = radius * 0.35; // Squashed for 3D perspective
-    const rotation = isSecondary ? -0.15 : 0.15; // Slight tilt
-
+    const dist = Math.hypot(dx, dy) || 1;
     const angleToTarget = Math.atan2(dy, dx);
-    const tangentOffsetAngle = isSecondary ? -0.8 : 0.8;
-    const hitAngle = angleToTarget + tangentOffsetAngle;
+    const hitAngle = angleToTarget + (isSecondary ? -0.8 : 0.8);
+    const cosR = Math.cos(rotation);
+    const sinR = Math.sin(rotation);
+    const contactX =
+      targetX +
+      cosR * radiusX * Math.cos(hitAngle) -
+      sinR * radiusY * Math.sin(hitAngle);
+    const contactY =
+      targetY +
+      sinR * radiusX * Math.cos(hitAngle) +
+      cosR * radiusY * Math.sin(hitAngle);
 
-    // Contact point on the ellipse
-    const contactX = targetX + Math.cos(rotation)*radiusX*Math.cos(hitAngle) - Math.sin(rotation)*radiusY*Math.sin(hitAngle);
-    const contactY = targetY + Math.sin(rotation)*radiusX*Math.cos(hitAngle) + Math.cos(rotation)*radiusY*Math.sin(hitAngle);
-
-    const time = (timestamp - rafStartTimeRef.current) / (isSecondary ? 150 : 250);
-    const offsetMag = dist * (isSecondary ? 0.3 : 0.15);
-    const offset = Math.sin(time + originX) * offsetMag;
-
-    // Add turbulence to control points
-    const turbX = (Math.random() - 0.5) * 20;
-    const turbY = (Math.random() - 0.5) * 20;
-
-    const cp1X = originX + dx * 0.4 - Math.sin(angleToTarget) * offset + turbX;
-    const cp1Y = originY + dy * 0.4 + Math.cos(angleToTarget) * offset + turbY;
-
-    const cpDistance = radius * 1.5;
-    const tangentDirection = isSecondary ? -1 : 1;
-    const cp2X = contactX + Math.sin(hitAngle) * cpDistance * tangentDirection + (Math.random() - 0.5) * 15;
-    const cp2Y = contactY - Math.cos(hitAngle) * cpDistance * tangentDirection + (Math.random() - 0.5) * 15;
-
-    const drawCurve = (ctx, drawFn) => {
-      // Deep ambient glow
-      ctx.beginPath();
-      ctx.moveTo(originX, originY);
-      drawFn(ctx);
-      ctx.lineWidth = width * 6.0;
-      ctx.strokeStyle = color.replace(/,[\s\d.]+\)$/, ', 0.15)');
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      // Outer glow
-      ctx.beginPath();
-      ctx.moveTo(originX, originY);
-      drawFn(ctx);
-      ctx.lineWidth = width * 3.5;
-      ctx.strokeStyle = color.replace(/,[\s\d.]+\)$/, ', 0.45)');
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      // Main colored plasma (thicker, organic)
-      ctx.beginPath();
-      ctx.moveTo(originX, originY);
-      drawFn(ctx);
-      ctx.lineWidth = width * 1.8;
-      ctx.strokeStyle = color.replace(/,[\s\d.]+\)$/, ', 0.9)');
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      // White hot core (smaller, tighter)
-      ctx.beginPath();
-      ctx.moveTo(originX, originY);
-      drawFn(ctx);
-      ctx.lineWidth = width * 0.3;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-      ctx.lineCap = 'round';
-      ctx.stroke();
+    const drawBranches = (points, boltWidth, boltAlpha) => {
+      if (points.length < 5) return;
+      const count = isSecondary
+        ? 1
+        : Math.max(1, Math.round((1.4 + power * 0.9) * detail));
+      for (let branch = 0; branch < count; branch += 1) {
+        const anchorIndex = Math.max(
+          1,
+          Math.min(
+            points.length - 2,
+            Math.floor(
+              points.length *
+                (0.26 + branch * 0.19 + hash01(seed + branch * 3.1) * 0.12),
+            ),
+          ),
+        );
+        const anchor = points[anchorIndex];
+        const next = points[Math.min(points.length - 1, anchorIndex + 1)];
+        const tangent = Math.atan2(next.y - anchor.y, next.x - anchor.x);
+        const side = branch % 2 === 0 ? 1 : -1;
+        const branchAngle =
+          tangent + side * (0.48 + hash01(seed + branch * 7.7 + 2) * 0.55);
+        const branchLength =
+          Math.min(120, dist * (0.16 + hash01(seed + branch * 5.3) * 0.12)) *
+          (0.9 + power * 0.12);
+        const branchPoints = makeBoltPoints({
+          startX: anchor.x,
+          startY: anchor.y,
+          endX: anchor.x + Math.cos(branchAngle) * branchLength,
+          endY: anchor.y + Math.sin(branchAngle) * branchLength,
+          segments: Math.max(5, Math.round((5 + power) * detail)),
+          jitter: branchLength * 0.22,
+          phase: time * 36 + seed + branch * 1.9,
+          seed: seed + branch * 2.3,
+        });
+        if (glowCtx) {
+          strokeElectricalPoints(
+            glowCtx,
+            branchPoints,
+            boltWidth * 0.7,
+            boltAlpha * 0.22,
+            { hotCore: false },
+          );
+        }
+        strokeElectricalPoints(
+          mainCtx,
+          branchPoints,
+          boltWidth * 0.52,
+          boltAlpha * 0.72,
+          { hotCore: false },
+        );
+      }
     };
 
     if (wrapProgress <= 0) {
-      if (fgCtx) {
-        drawCurve(fgCtx, (ctx) => {
-          const t = Math.max(0, Math.min(1, 1 + wrapProgress * 2));
-          const ptX = Math.pow(1-t, 3)*originX + 3*Math.pow(1-t, 2)*t*cp1X + 3*(1-t)*Math.pow(t, 2)*cp2X + Math.pow(t, 3)*contactX;
-          const ptY = Math.pow(1-t, 3)*originY + 3*Math.pow(1-t, 2)*t*cp1Y + 3*(1-t)*Math.pow(t, 2)*cp2Y + Math.pow(t, 3)*contactY;
-          const subCp1X = originX + (cp1X - originX) * t;
-          const subCp1Y = originY + (cp1Y - originY) * t;
-          const subCp2X = subCp1X + (cp2X - cp1X) * t;
-          const subCp2Y = subCp1Y + (cp2Y - cp1Y) * t;
-
-          // Introduce micro-jitter on approach
-          const jitterX = (Math.random() - 0.5) * 5 * t;
-          const jitterY = (Math.random() - 0.5) * 5 * t;
-
-          ctx.bezierCurveTo(subCp1X, subCp1Y, subCp2X, subCp2Y, ptX + jitterX, ptY + jitterY);
-        });
+      const approach = clampAlpha(1 + wrapProgress * 2);
+      if (approach <= 0) return;
+      const endX = originX + (contactX - originX) * approach;
+      const endY = originY + (contactY - originY) * approach;
+      const boltAlpha = baseAlpha * (isSecondary ? 0.58 : 0.94) * flicker;
+      const segments = Math.max(7, Math.round((8 + power * 1.5) * detail));
+      const jitter = Math.min(48, 15 + dist * 0.04) * (0.9 + power * 0.12);
+      const mainPoints = makeBoltPoints({
+        startX: originX,
+        startY: originY,
+        endX,
+        endY,
+        segments,
+        jitter,
+        phase: time * 34 + seed,
+        seed,
+      });
+      if (glowCtx) {
+        strokeElectricalPoints(
+          glowCtx,
+          mainPoints,
+          width * 2.1,
+          boltAlpha * 0.34,
+          { hotCore: false },
+        );
       }
-    } else {
-      if (fgCtx) {
-        drawCurve(fgCtx, (ctx) => {
-          ctx.bezierCurveTo(cp1X, cp1Y, cp2X, cp2Y, contactX, contactY);
-        });
+      strokeElectricalPoints(
+        mainCtx,
+        mainPoints,
+        width * (isSecondary ? 0.68 : 1),
+        boltAlpha,
+      );
+      drawBranches(mainPoints, width, boltAlpha);
+      drawContactFlare(
+        mainCtx,
+        endX,
+        endY,
+        width * (2.6 + power * 0.7),
+        boltAlpha * 0.68,
+        7,
+        seed,
+        time,
+      );
+      return;
+    }
 
-        // Impact flare at contact point
-        if (wrapProgress < 0.2) { // Just hit
-            const flareSize = width * (3 + Math.random() * 2);
-            fgCtx.beginPath();
-            fgCtx.arc(contactX, contactY, flareSize, 0, Math.PI * 2);
-            fgCtx.fillStyle = 'rgba(255, 255, 255, 0.6)';
-            fgCtx.fill();
+    const boltAlpha = baseAlpha * (isSecondary ? 0.56 : 0.82 + 0.18 * flicker);
+    const lockedSegments = Math.max(8, Math.round((9 + power * 1.6) * detail));
+    const lockedJitter = Math.min(40, 16 + dist * 0.03) * (0.92 + power * 0.1);
+    const lockedPoints = makeBoltPoints({
+      startX: originX,
+      startY: originY,
+      endX: contactX,
+      endY: contactY,
+      segments: lockedSegments,
+      jitter: lockedJitter,
+      phase: time * 38 + seed,
+      seed,
+    });
+    if (glowCtx) {
+      strokeElectricalPoints(
+        glowCtx,
+        lockedPoints,
+        width * 2.2,
+        boltAlpha * 0.34,
+        { hotCore: false },
+      );
+    }
+    strokeElectricalPoints(
+      mainCtx,
+      lockedPoints,
+      width * (isSecondary ? 0.68 : 1),
+      boltAlpha,
+    );
+    drawBranches(lockedPoints, width, boltAlpha);
 
-            fgCtx.beginPath();
-            fgCtx.arc(contactX, contactY, flareSize * 2, 0, Math.PI * 2);
-            // Flare with adjusted alpha
-            const alphaMatch = color.match(/rgba?\([^)]+,\s*([\d.]+)\)/);
-            const newAlpha = 0.5;
-            fgCtx.fillStyle = alphaMatch
-              ? color.replace(/,\s*[\d.]+\)$/, `, ${newAlpha})`) : color.replace(')', `, ${newAlpha})`);
-            fgCtx.fill();
+    const pulse = 0.68 + 0.32 * Math.abs(Math.sin(time * 33 + seed));
+    if (mainCtx) {
+      drawContactFlare(
+        mainCtx,
+        contactX,
+        contactY,
+        width * (4.2 + power * 2.4) * pulse,
+        boltAlpha * 0.95,
+        Math.max(8, Math.round((10 + power * 4) * detail)),
+        seed,
+        time,
+      );
+    }
+
+    // Jagged perimeter currents replace the smooth wrap ring; the top half
+    // renders behind the card and the bottom half in front for real depth.
+    const wrapEndAngle =
+      hitAngle + (isSecondary ? -1 : 1) * Math.PI * 2 * wrapProgress;
+    const startA = isSecondary ? wrapEndAngle : hitAngle;
+    const endA = isSecondary ? hitAngle : wrapEndAngle;
+    const currentLayers = isSecondary
+      ? 1
+      : profileScale < 0.9
+        ? 2
+        : power > 1.45
+          ? 3
+          : 2;
+    for (let layer = 0; layer < currentLayers; layer += 1) {
+      const radiusScale = 1 + layer * 0.045;
+      const currentPoints = makeEllipseCurrentPoints({
+        cx: targetX,
+        cy: targetY,
+        rx: radiusX * radiusScale,
+        ry: radiusY * radiusScale,
+        rotation: rotation + (layer === 2 ? -0.08 : 0),
+        startAngle: startA + layer * (isSecondary ? -0.12 : 0.1),
+        endAngle: endA + layer * (isSecondary ? -0.12 : 0.1),
+        segments: Math.max(22, Math.round((30 + power * 6) * detail)),
+        jitter: width * (0.75 + layer * 0.22) * (0.9 + power * 0.1),
+        phase: time * 30 + seed + layer * 2.17,
+        seed: seed + layer * 0.9,
+      });
+      strokeElectricalCurrents(
+        bgCtx,
+        fgCtx,
+        currentPoints,
+        width * (layer === 0 ? 0.8 : 0.56) * (isSecondary ? 0.72 : 1),
+        baseAlpha *
+          (isSecondary ? 0.56 : 0.9) *
+          (0.1 + 0.9 * pulse) *
+          (layer === 2 ? 0.62 : 1),
+      );
+    }
+
+    if (wrapProgress > 0.08) {
+      const normEnd =
+        ((wrapEndAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const endCtx =
+        normEnd > 0 && normEnd < Math.PI ? fgCtx || bgCtx : bgCtx || fgCtx;
+      drawContactFlare(
+        endCtx,
+        contactX,
+        contactY,
+        width * (1.7 + power * 0.5),
+        baseAlpha * 0.8,
+        6,
+        seed + 4,
+        time,
+      );
+    }
+
+    // Contact-driven directional sparks and secondary discharges. These are tied
+    // to the strike contact rather than scattered ambient particles.
+    const sparkAge = hitLocalTime - 0.4;
+    if (sparkAge >= 0 && sparkAge < 1.2 && wrapProgress > 0) {
+      const sparkCount = Math.max(10, Math.round((15 + power * 8) * detail));
+      const incoming = Math.atan2(contactY - originY, contactX - originX);
+      const sparkFade = (1 - smoothstep(0.3, 1.12, sparkAge)) * baseAlpha;
+      for (let i = 0; i < sparkCount; i += 1) {
+        const frac = hash01(seed * 1.3 + i * 4.17 + 0.5);
+        const outAngle =
+          incoming + (frac - 0.5) * 2.7 + Math.sin(i * 2.3 + seed) * 0.18;
+        const speed =
+          (58 + hash01(seed + i * 9.7) * 128) * (0.85 + power * 0.22);
+        const drag = 1 - Math.exp(-sparkAge * 2.4);
+        const travel = speed * drag * 0.68;
+        const x = contactX + Math.cos(outAngle) * travel;
+        const y =
+          contactY + Math.sin(outAngle) * travel + sparkAge * sparkAge * 28;
+        const tail = Math.min(22, 4 + speed * 0.075 * (1 - sparkAge * 0.45));
+        const tailX = x - Math.cos(outAngle) * tail;
+        const tailY = y - Math.sin(outAngle) * tail + sparkAge * 12;
+        const sparkAlpha = sparkFade * (0.55 + hash01(seed + i * 2.9) * 0.45);
+        const sparkCtx = i % 5 === 0 && bgCtx ? bgCtx : mainCtx;
+        strokeElectricalPoints(
+          sparkCtx,
+          [
+            { x: tailX, y: tailY },
+            { x, y },
+          ],
+          i % 4 === 0 ? 1.55 : 0.95,
+          sparkAlpha,
+          { hotCore: i % 3 === 0 },
+        );
+      }
+
+      const burstWindow =
+        smoothstep(0.02, 0.1, sparkAge) *
+        (1 - smoothstep(0.32, 0.72, sparkAge));
+      if (burstWindow > 0.01) {
+        const ringCount = power > 1.4 && profileScale >= 0.9 ? 2 : 1;
+        for (let ring = 0; ring < ringCount; ring += 1) {
+          const ringAge = Math.max(0, sparkAge - ring * 0.08);
+          const ringRadius =
+            (radiusX * 0.55 + ringAge * (150 + power * 52)) * (1 + ring * 0.18);
+          const ringPoints = makeEllipseCurrentPoints({
+            cx: targetX,
+            cy: targetY,
+            rx: Math.min(ringRadius, radiusX * 2.4),
+            ry: Math.min(ringRadius * 0.62, radiusY * 2.6),
+            rotation,
+            startAngle: incoming - 1.35 + ring * 0.7,
+            endAngle: incoming + 1.35 + ring * 0.7,
+            segments: 12,
+            jitter: 7 + ringAge * 22,
+            phase: time * 45 + seed + ring * 3.1,
+            seed: seed + ring,
+          });
+          strokeElectricalCurrents(
+            bgCtx,
+            fgCtx,
+            ringPoints,
+            1.5,
+            sparkFade * burstWindow * (ring === 0 ? 0.78 : 0.5),
+          );
         }
-      }
-
-      const wrapEndAngle = hitAngle + (isSecondary ? -1 : 1) * (Math.PI * 2 * wrapProgress);
-
-      const startA = isSecondary ? wrapEndAngle : hitAngle;
-      const endA = isSecondary ? hitAngle : wrapEndAngle;
-
-      const segments = 32;
-      const step = (endA - startA) / segments;
-
-      for(let i=0; i<segments; i++) {
-        const a1 = startA + i*step;
-        const a2 = startA + (i+1)*step;
-        const midA = (a1 + a2) / 2;
-
-        let normA = midA % (Math.PI * 2);
-        if (normA < 0) normA += Math.PI * 2;
-        const isFront = normA > 0 && normA < Math.PI;
-
-        const ctx = isFront ? fgCtx : bgCtx;
-        if (ctx) {
-          // Add irregularity to the wrapping ring
-          const radiusJitterX = (Math.random() - 0.5) * width * 0.5;
-          const radiusJitterY = (Math.random() - 0.5) * width * 0.5;
-
-          // Outer wrap glow
-          ctx.beginPath();
-          ctx.ellipse(targetX, targetY, radiusX + radiusJitterX, radiusY + radiusJitterY, rotation, a1, a2, false);
-          ctx.lineWidth = width * 2;
-          ctx.strokeStyle = color.replace(')', ', 0.3)').replace('rgba', 'rgba');
-          ctx.lineCap = 'round';
-          ctx.stroke();
-
-          // Main wrap
-          ctx.beginPath();
-          ctx.ellipse(targetX, targetY, radiusX + radiusJitterX, radiusY + radiusJitterY, rotation, a1, a2, false);
-          ctx.lineWidth = width;
-          ctx.strokeStyle = color;
-          ctx.lineCap = 'round';
-          ctx.stroke();
-
-          // Wrap core
-          ctx.beginPath();
-          ctx.ellipse(targetX, targetY, radiusX + radiusJitterX, radiusY + radiusJitterY, rotation, a1, a2, false);
-          ctx.lineWidth = width * 0.3;
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-          ctx.lineCap = 'round';
-          ctx.stroke();
-        }
-      }
-
-      if (wrapProgress > 0.1) {
-         let normEnd = wrapEndAngle % (Math.PI * 2);
-         if (normEnd < 0) normEnd += Math.PI * 2;
-         const isFront = normEnd > 0 && normEnd < Math.PI;
-         const ctx = isFront ? fgCtx : bgCtx;
-         if (ctx) {
-           const edgeSize = 0.3 + Math.random() * 0.2; // Flickering edge
-           ctx.beginPath();
-           ctx.ellipse(targetX, targetY, radiusX, radiusY, rotation, wrapEndAngle - (isSecondary ? -edgeSize : edgeSize), wrapEndAngle, isSecondary);
-           ctx.lineWidth = width * 2; // Thicker bright head
-           const edgeAlpha = Number(color.split(',').pop().replace(')', '').trim() || 1);
-           ctx.strokeStyle = `rgba(255, 255, 255, ${edgeAlpha * (0.8 + Math.random() * 0.2)})`;
-           ctx.stroke();
-         }
       }
     }
   };
-
-
 
   const clamp01 = (value) => Math.min(1, Math.max(0, value));
   const smoothstep = (edge0, edge1, value) => {
@@ -710,530 +1294,1186 @@ export default function LuckyCardReveal() {
     return t * t * (3 - 2 * t);
   };
 
-  // Post-flip material is a short physical event:
-  // 1) a thick electric charge wraps the card edge,
-  // 2) hot molten material snaps/pop-splashes from that charge,
-  // 3) one or two attached bottom-edge drips finish the event.
-  // Post-flip VFX is tier-driven, not card-driven.
-  // Blue electricity is universal; the hot-metal material changes only by tier.
-  // Two canvas passes create depth: rear energy shell + foreground molten/spark layer.
-  const drawMoltenBurnout = (ctx, metrics, hitColor, tier, t, material, layer = 'front') => {
+  const traceVariableRibbon = (
+    ctx,
+    points,
+    widths,
+    offsetX = 0,
+    offsetY = 0,
+  ) => {
+    if (points.length < 2 || widths.length !== points.length) return;
+    const normals = points.map((point, index) => {
+      const previous = points[Math.max(0, index - 1)];
+      const next = points[Math.min(points.length - 1, index + 1)];
+      const dx = next.x - previous.x;
+      const dy = next.y - previous.y;
+      const length = Math.hypot(dx, dy) || 1;
+      return { x: -dy / length, y: dx / length };
+    });
+    ctx.beginPath();
+    for (let i = 0; i < points.length; i += 1) {
+      const x = points[i].x + normals[i].x * widths[i] + offsetX;
+      const y = points[i].y + normals[i].y * widths[i] + offsetY;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    for (let i = points.length - 1; i >= 0; i -= 1) {
+      const x = points[i].x - normals[i].x * widths[i] + offsetX;
+      const y = points[i].y - normals[i].y * widths[i] + offsetY;
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  };
+
+  const fillVariableRibbon = (
+    ctx,
+    points,
+    widths,
+    fillStyle,
+    offsetX = 0,
+    offsetY = 0,
+  ) => {
+    ctx.fillStyle = fillStyle;
+    traceVariableRibbon(ctx, points, widths, offsetX, offsetY);
+    ctx.fill();
+  };
+
+  // Post-flip material is a 4.2 s physical event measured in linear elapsed
+  // seconds: blue-white electrical aftermath, then a separate tier-colored
+  // molten metal emerges from the edges, runs down the sides, gathers into
+  // connected bottom pools and forms one or two attached heavy drips.
+  const drawMoltenBurnout = (
+    ctx,
+    metrics,
+    tier,
+    t,
+    material,
+    layer = 'front',
+  ) => {
     if (!ctx || !material || t >= 1) return;
 
     const { cx, cy, w: cardW, h: cardH } = metrics;
     const halfW = cardW / 2;
     const halfH = cardH / 2;
-    const tierRgb = tier === 'premium' ? '200, 204, 208' : tier === 'flagship' ? '238, 166, 50' : '224, 148, 64';
-    const tierHot = tier === 'premium' ? '240, 242, 245' : tier === 'flagship' ? '255, 244, 194' : '255, 230, 196';
-    const tierDeep = tier === 'premium' ? '70, 74, 80' : tier === 'flagship' ? '104, 54, 8' : '106, 50, 18';
-    const electricRgb = '46, 166, 255';
-    const electricHot = '226, 249, 255';
-    const rgba = (rgb, alpha) => 'rgba(' + rgb + ', ' + Math.max(0, alpha) + ')';
+    const sec = clamp01(t) * POST_FLIP_DISSIPATION;
+    const palette = TIER_METAL[tier] || TIER_METAL.standard;
+    const profileScale = material.profileScale ?? 1;
+    const detail = profileScale < 0.9 ? 0.72 : 1;
+    const volume = material.tierVolume ?? 1;
+    const power = material.tierPower ?? 1;
 
-    const fade = 1 - smoothstep(0.88, 1, t);
-    const heat = 1 - smoothstep(0.62, 0.96, t);
-    const pulse = 0.94 + Math.sin(t * 30 + material.seed) * 0.06;
-    const energyFade = (1 - smoothstep(0.66, 0.92, t)) * fade;
-    const shellAlpha = 0.82 * energyFade;
-    const moltenAlpha = (0.96 - (1 - heat) * 0.36) * fade * pulse;
-    const toPoint = (u, v, depth = 0) => ({ x: cx + (halfW + depth) * u, y: cy + (halfH + depth) * v });
+    const fade = 1 - smoothstep(3.72, 4.2, sec);
+    const cool = smoothstep(2.05, 3.65, sec);
+    const heat = 1 - cool;
+    const moltenFade = 1 - smoothstep(3.5, 4.18, sec);
+    const moltenAlpha = clamp01(
+      moltenFade * (0.93 + 0.07 * Math.sin(sec * 9 + material.seed)),
+    );
+    const energyFade = (1 - smoothstep(2.8, 3.35, sec)) * fade;
+    const shellAlpha = clamp01(energyFade * 0.9);
+    const bodyRgb = mixRgb(
+      palette.mid,
+      palette.base,
+      smoothstep(0.05, 0.72, cool),
+    );
+    const bodyHot = mixRgb(
+      palette.hot,
+      palette.mid,
+      smoothstep(0.2, 1, cool) * 0.75,
+    );
+    const sheenRgb = mixRgb(
+      palette.hot,
+      palette.base,
+      smoothstep(0.45, 1, cool) * 0.6,
+    );
 
-    const strokeSmooth = (points, width, style, composite = 'source-over', shadow = 0) => {
-      if (points.length < 2 || width <= 0) return;
-      ctx.save();
-      ctx.globalCompositeOperation = composite;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = width;
-      ctx.strokeStyle = style;
-      if (shadow > 0) { ctx.shadowBlur = shadow; ctx.shadowColor = style; }
-      ctx.beginPath();
-      ctx.moveTo(points[0].x, points[0].y);
-      for (let i = 1; i < points.length; i += 1) {
-        const prev = points[i - 1];
-        const point = points[i];
-        const mx = (prev.x + point.x) / 2;
-        const my = (prev.y + point.y) / 2;
-        ctx.quadraticCurveTo(prev.x, prev.y, mx, my);
+    const drawPostArc = (arc, strength) => {
+      const rawProgress = (sec - arc.delay) / Math.max(0.001, arc.duration);
+      if (rawProgress <= 0 || rawProgress >= 1.05) return;
+      const progress = clampAlpha(rawProgress);
+      const reveal = smoothstep(0, 0.62, progress);
+      const fadeOut = 1 - smoothstep(0.58, 1, progress);
+      const flicker =
+        0.55 + 0.45 * Math.abs(Math.sin(sec * arc.flickerRate + arc.phase));
+      const alpha = strength * fadeOut * flicker * arc.opacity;
+      if (alpha <= 0.012) return;
+
+      const startX = cx + halfW * arc.startU;
+      const startY = cy + halfH * arc.startV;
+      const endX = cx + halfW * (arc.startU + (arc.endU - arc.startU) * reveal);
+      const endY = cy + halfH * (arc.startV + (arc.endV - arc.startV) * reveal);
+      const points = makeBoltPoints({
+        startX,
+        startY,
+        endX,
+        endY,
+        segments: Math.max(6, Math.round(arc.segments * detail)),
+        jitter: arc.jag,
+        phase: sec * arc.flickerRate * 0.36 + arc.phase,
+        seed: material.seed + arc.phase,
+      });
+      strokeElectricalPoints(
+        ctx,
+        points,
+        arc.width * (0.86 + 0.14 * Math.abs(Math.sin(sec * 52 + arc.phase))),
+        alpha,
+        { composite: 'screen', hotCore: arc.width > 1.35 },
+      );
+
+      const branchCount = Math.max(1, Math.round(arc.branches * detail));
+      for (let branch = 0; branch < branchCount; branch += 1) {
+        const anchorIndex = Math.max(
+          1,
+          Math.min(
+            points.length - 2,
+            Math.floor(
+              points.length *
+                (0.28 + branch * 0.24 + hash01(arc.phase + branch) * 0.1),
+            ),
+          ),
+        );
+        const anchor = points[anchorIndex];
+        const next = points[anchorIndex + 1];
+        const tangent = Math.atan2(next.y - anchor.y, next.x - anchor.x);
+        const side = branch % 2 === 0 ? 1 : -1;
+        const branchAngle =
+          tangent + side * (0.55 + hash01(arc.phase + branch * 2.3) * 0.5);
+        const branchLength =
+          (14 + arc.jag * 1.8) * (0.85 + power * 0.2) * reveal;
+        const branchPoints = makeBoltPoints({
+          startX: anchor.x,
+          startY: anchor.y,
+          endX: anchor.x + Math.cos(branchAngle) * branchLength,
+          endY: anchor.y + Math.sin(branchAngle) * branchLength,
+          segments: 4,
+          jitter: Math.max(4, arc.jag * 0.55),
+          phase: sec * arc.flickerRate * 0.42 + arc.phase + branch,
+          seed: material.seed + arc.phase + branch,
+        });
+        strokeElectricalPoints(
+          ctx,
+          branchPoints,
+          Math.max(0.8, arc.width * 0.55),
+          alpha * 0.72,
+          {
+            composite: 'screen',
+            hotCore: false,
+          },
+        );
       }
-      const last = points[points.length - 1];
-      const prev = points[points.length - 2];
-      ctx.quadraticCurveTo(prev.x, prev.y, last.x, last.y);
-      ctx.stroke();
-      ctx.restore();
-    };
 
-
-    const drawEnergyArc = (arc, strength) => {
-      const rawProgress = (t - arc.delay) / Math.max(0.001, arc.duration);
-      if (rawProgress <= 0 || rawProgress > 1.08) return;
-      const progress = clamp01(rawProgress);
-      const reveal = smoothstep(0, 0.84, progress);
-
-      const segs = Math.max(4, Math.ceil(18 * reveal)); // More segments for smoother organic curves
-
-      const generatePoints = (offsetX, offsetY, noiseMult, phaseOffset, zScaleMult) => {
-        const points = [];
-        for (let i = 0; i <= segs; i += 1) {
-          const q = reveal * (i / segs);
-          const baseU = arc.startU + (arc.endU - arc.startU) * q;
-          const baseV = arc.startV + (arc.endV - arc.startV) * q;
-          const envelope = Math.sin(Math.PI * q); // Tapers at ends
-          const curve = Math.sin(Math.PI * q) * arc.curve;
-
-          // Organic, turbulent noise rather than simple sine
-          const tNoise1 = Math.sin(i * 1.8 + material.seed + t * 80 + arc.phase + phaseOffset);
-          const tNoise2 = Math.cos(i * 3.4 - t * 120 + arc.phase * 1.5);
-          const noise = (tNoise1 * 0.7 + tNoise2 * 0.3) * arc.jag * envelope * noiseMult;
-
-          // 3D Blow out effect: Arcs push outward and slightly rotate
-          const zBlow = smoothstep(0.3, 1.0, progress) * (arc.behind ? -0.3 : 0.45) * envelope * zScaleMult;
-          const projScale = Math.max(0.4, 1.0 + zBlow);
-
-          // Add parallax drift based on z depth to really sell 3D
-          const parallaxX = (arc.behind ? -1 : 1) * zBlow * 15 * (1 - envelope);
-          const parallaxY = zBlow * 10;
-
-          points.push({
-            x: cx + (halfW * baseU + arc.curveN * curve + arc.nx * noise) * projScale + offsetX + parallaxX,
-            y: cy + (halfH * baseV + arc.curveT * curve + arc.ny * noise) * projScale + offsetY + parallaxY,
-            z: zBlow
-          });
-        }
-        return points;
-      };
-
-      const points = generatePoints(0, 0, 1.0, 0, 1.0);
-
-      const fadeIn = smoothstep(0.02, 0.16, progress);
-      const fadeOut = 1 - smoothstep(0.64, 1, progress); // Faster fadeout for snap
-      const flicker = 0.85 + 0.15 * Math.sin(t * 180 + arc.phase * 3);
-      const a = strength * fadeIn * fadeOut * flicker;
-      const width = arc.width * (0.8 + 0.2 * Math.sin(t * 60 + arc.phase));
-
-      if (a <= 0.01) return;
-
-      // Draw secondary tendrils branching off main arc for "plasma" look
-      if (width > 3 && reveal > 0.4) {
-        const tendrilPoints1 = generatePoints(arc.nx * 6, arc.ny * 6, 1.5, 2.0, 0.8);
-        const tendrilPoints2 = generatePoints(-arc.nx * 4, -arc.ny * 4, 1.8, 4.0, 1.1);
-        strokeSmooth(tendrilPoints1, width * 0.4, rgba(electricRgb, a * 0.5), 'screen', 2);
-        strokeSmooth(tendrilPoints2, width * 0.25, rgba(electricHot, a * 0.6), 'screen', 1);
-      }
-
-      // Draw the main volumetric plasma arc
-      // Broad ambient glow
-      strokeSmooth(points, width * 4.2, rgba(electricRgb, a * 0.12), 'screen', width * 2.5);
-      // Outer shell
-      strokeSmooth(points, width * 2.2, rgba(electricRgb, a * 0.6), 'screen', width * 1.2);
-      // Mid hot core
-      strokeSmooth(points, width * 0.9, rgba(electricHot, a * 0.9), 'screen', width * 0.5);
-      // Intense white center line (very thin)
-      strokeSmooth(points, Math.max(0.8, width * 0.25), rgba('255,255,255', a), 'source-over', 0);
-
-      const headIndex = Math.min(points.length - 1, Math.floor(reveal * (points.length - 1)));
-      if (headIndex >= 0 && points[headIndex]) {
-        const head = points[headIndex];
+      if (arc.behind || progress < 0.7) {
+        const headRadius = Math.max(8, Math.min(38, arc.width * 9));
+        const glow = ctx.createRadialGradient(
+          endX,
+          endY,
+          0,
+          endX,
+          endY,
+          headRadius,
+        );
+        glow.addColorStop(0, rgbaRgb(ELECTRIC.white, alpha * 0.85));
+        glow.addColorStop(0.22, rgbaRgb(ELECTRIC.hot, alpha * 0.56));
+        glow.addColorStop(0.55, rgbaRgb(ELECTRIC.blue, alpha * 0.24));
+        glow.addColorStop(1, rgbaRgb(ELECTRIC.blue, 0));
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
-
-        // Ensure gradient rect bounds are strictly defined to avoid full screen fill (Optimization rule)
-        const rad = width * 6.5;
-        const flash = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, rad);
-        flash.addColorStop(0, rgba('255, 255, 255', a * 0.95));
-        flash.addColorStop(0.15, rgba(electricHot, a * 0.7));
-        flash.addColorStop(0.4, rgba(electricRgb, a * 0.25));
-        flash.addColorStop(1, rgba(electricRgb, 0));
-
-        ctx.fillStyle = flash;
-        ctx.fillRect(head.x - rad, head.y - rad, rad * 2, rad * 2);
+        ctx.fillStyle = glow;
+        ctx.fillRect(
+          endX - headRadius,
+          endY - headRadius,
+          headRadius * 2,
+          headRadius * 2,
+        );
         ctx.restore();
       }
     };
 
+    const drawPostSpark = (spark) => {
+      const raw = (sec - spark.delay) / Math.max(0.001, spark.life);
+      if (raw <= 0 || raw >= 1) return;
+      const age = raw * spark.life;
+      const startX = cx + halfW * spark.startU;
+      const startY = cy + halfH * spark.startV;
+      const travel = spark.distance * (1 - Math.pow(1 - raw, 2.1));
+      const x = startX + Math.cos(spark.angle) * travel;
+      const y =
+        startY +
+        Math.sin(spark.angle) * travel * 0.78 +
+        age * age * spark.gravity;
+      const tail = Math.min(22, spark.tail * (1 - raw * 0.55));
+      const tailX = x - Math.cos(spark.angle) * tail;
+      const tailY = y - Math.sin(spark.angle) * tail * 0.78 - age * 5;
+      const flicker =
+        0.62 + 0.38 * Math.abs(Math.sin(sec * spark.flickerRate + spark.phase));
+      const alpha =
+        shellAlpha * spark.opacity * (1 - smoothstep(0.55, 1, raw)) * flicker;
+      strokeElectricalPoints(
+        ctx,
+        [
+          { x: tailX, y: tailY },
+          { x, y },
+        ],
+        spark.width,
+        alpha,
+        {
+          composite: 'screen',
+          hotCore: raw < 0.45,
+        },
+      );
+      if (raw < 0.36) {
+        const headRadius = Math.max(5, Math.min(18, spark.width * 9));
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, headRadius);
+        glow.addColorStop(0, rgbaRgb(ELECTRIC.white, alpha * 0.9));
+        glow.addColorStop(0.35, rgbaRgb(ELECTRIC.hot, alpha * 0.52));
+        glow.addColorStop(1, rgbaRgb(ELECTRIC.blue, 0));
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = glow;
+        ctx.fillRect(
+          x - headRadius,
+          y - headRadius,
+          headRadius * 2,
+          headRadius * 2,
+        );
+        ctx.restore();
+      }
+    };
 
-
-    const drawMoltenBurst = (burst) => {
-      const p = smoothstep(burst.delay, burst.delay + burst.duration, t);
+    const drawMetalSplash = (drop) => {
+      const p = smoothstep(drop.delay, drop.delay + drop.duration, sec);
       if (p <= 0 || p >= 1) return;
-
-      const x = cx + halfW * burst.u;
-      const y = cy + halfH * burst.v;
-
-      // 3D pop effect for bursts (coming outward)
-      const popScale = 1.0 + Math.sin(p * Math.PI) * 0.4;
-
-      const rad = burst.radius * Math.sin(p * Math.PI) * popScale;
-      // Smoother alpha curve for burst
-      const a = moltenAlpha * burst.opacity * Math.pow(1 - p, 1.5) * (0.85 + 0.15 * Math.sin(t * 50 + burst.phase));
-      if (a <= 0.01) return;
-
+      const x = cx + halfW * drop.u + drop.vx * p * (1 - p * 0.25);
+      const y = cy + halfH * drop.v + drop.vy * p + drop.gravity * p * p;
+      const size = Math.max(
+        1,
+        drop.size * volume * (0.72 + 0.45 * Math.sin(p * Math.PI)),
+      );
+      const alpha = moltenAlpha * drop.opacity * (1 - smoothstep(0.62, 1, p));
+      if (alpha <= 0.012) return;
       ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-
-      // Keep rect localized
-      const gRad = rad * 3.2;
-      const grad = ctx.createRadialGradient(x, y, 0, x, y, gRad);
-      grad.addColorStop(0, rgba(tierHot, a));
-      grad.addColorStop(0.15, rgba(tierRgb, a * 0.8));
-      grad.addColorStop(0.5, rgba(tierDeep, a * 0.3));
-      grad.addColorStop(1, rgba(tierRgb, 0));
-
-      ctx.fillStyle = grad;
-      // Constrain fillRect to exactly the bounding box of the gradient (Exploration Rule)
-      ctx.fillRect(Math.floor(x - gRad), Math.floor(y - gRad), Math.ceil(gRad * 2), Math.ceil(gRad * 2));
+      ctx.globalCompositeOperation = drop.behind ? 'screen' : 'source-over';
+      ctx.translate(x, y);
+      ctx.rotate(drop.angle + p * 0.4);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size * 1.75, size * 0.72, 0, 0, Math.PI * 2);
+      ctx.fillStyle = rgbaRgb(palette.deep, alpha * 0.94);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(
+        -size * 0.08,
+        -size * 0.12,
+        size * 1.32,
+        size * 0.48,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fillStyle = rgbaRgb(bodyRgb, alpha * 0.96);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(
+        -size * 0.34,
+        -size * 0.24,
+        size * 0.52,
+        size * 0.2,
+        -0.2,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fillStyle = rgbaRgb(sheenRgb, alpha * 0.82);
+      ctx.fill();
       ctx.restore();
     };
-    const drawDroplet = (drop, splatter = false) => {
-      const p = smoothstep(drop.delay, drop.delay + drop.duration, t);
+
+    const drawRimFlow = (flow) => {
+      const p = smoothstep(flow.delay, flow.delay + flow.duration, sec);
       if (p <= 0) return;
-      const vanish = 1 - smoothstep(0.8, 1, p);
+      const points = [];
+      const widths = [];
+      const isSide = flow.edge === 'left' || flow.edge === 'right';
+      const side = flow.edge === 'right' ? 1 : flow.edge === 'left' ? -1 : 0;
+      const reach = flow.start + (flow.end - flow.start) * p;
+      const steps = Math.max(8, Math.round((isSide ? 20 : 22) * detail));
+      for (let i = 0; i <= steps; i += 1) {
+        const q = i / steps;
+        const along = flow.start + (reach - flow.start) * q;
+        // Molten metal gathers mass as gravity pulls it down the card edge.
+        const entry = isSide
+          ? 0.4 + 0.6 * smoothstep(0, 0.16, q)
+          : 0.55 + 0.45 * Math.sin(q * Math.PI);
+        const gravity = 0.76 + 0.44 * smoothstep(0.2, 1, q);
+        const pulse = 1 + 0.085 * Math.sin(q * 7.8 - sec * 3.2 + flow.phase);
+        const tipTaper = p < 0.985 ? 1 - 0.16 * smoothstep(0.88, 1, q) : 1;
+        if (isSide) {
+          const wobble =
+            Math.sin(q * 5.6 + flow.phase + sec * 2.2) * flow.wobble * 0.85 +
+            Math.sin(q * 11.3 + flow.phase * 1.8 - sec * 3.1) *
+              flow.wobble *
+              0.3;
+          const sag = flow.bow * Math.sin(q * Math.PI * 0.9) * 0.5;
+          points.push({
+            x: cx + side * (halfW - 2.2) + side * (sag + wobble * 0.42),
+            y: cy + halfH * along,
+          });
+        } else {
+          const vertical = flow.edge === 'bottom' ? 1 : -1;
+          const wobble =
+            Math.sin(q * 6.4 + flow.phase + sec * 2.3) * flow.wobble * 0.55;
+          const sag =
+            flow.edge === 'bottom' ? flow.bow * Math.sin(q * Math.PI) : 0;
+          points.push({
+            x: cx + halfW * along,
+            y: cy + vertical * (halfH - 2.2) + wobble + sag,
+          });
+        }
+        widths.push(
+          Math.max(
+            1.1,
+            flow.width * volume * 0.5 * entry * gravity * pulse * tipTaper,
+          ),
+        );
+      }
 
-      // 3D Projection: Splatter moves along Z axis, affecting scale and XY offset
-      // Z increases as p increases, creating a 3D blowing away effect
-      const zMotion = p * drop.outwardZ;
-      const z = Math.max(0.1, 0.72 + drop.depth * 0.55 + zMotion);
-      const projScale = splatter ? (1.5 / z) : 1;
+      const first = points[0];
+      const last = points[points.length - 1];
+      const bodyGradient = ctx.createLinearGradient(
+        first.x,
+        first.y,
+        last.x,
+        last.y,
+      );
+      bodyGradient.addColorStop(0, rgbaRgb(palette.deep, 0.98));
+      bodyGradient.addColorStop(0.16, rgbaRgb(bodyRgb, 0.99));
+      bodyGradient.addColorStop(0.42, rgbaRgb(bodyHot, 0.99));
+      bodyGradient.addColorStop(0.7, rgbaRgb(bodyRgb, 0.99));
+      bodyGradient.addColorStop(1, rgbaRgb(palette.mid, 0.98));
 
-      // Add slight drag for more realistic particle physics
-      const drag = 1.0 - (p * 0.4);
-      const x = cx + (drop.x - cx) * projScale + drop.vx * p * drag * (1/z);
-      const y = cy + (drop.y - cy) * projScale + drop.vy * p * drag * (1/z) + drop.gravity * p * p * (1/z);
+      // Soft luminous bloom, contact shadow, and thick molten silhouette.
+      fillVariableRibbon(
+        ctx,
+        points,
+        widths.map((width) => width * 1.85 + 2.2),
+        rgbaRgb(palette.base, 0.14 * heat),
+        side * 0.8,
+        0.8,
+      );
+      fillVariableRibbon(
+        ctx,
+        points,
+        widths.map((width) => width + 2.1),
+        rgbaRgb(palette.shadow, 0.5),
+        side * 1.6,
+        2.9,
+      );
+      fillVariableRibbon(
+        ctx,
+        points,
+        widths.map((width) => width * 1.1 + 0.9),
+        rgbaRgb(palette.deep, 0.97),
+      );
+      fillVariableRibbon(ctx, points, widths, bodyGradient);
 
-      const size = Math.max(0.1, drop.size * (0.72 + z * 0.56) * projScale);
-      const alpha = moltenAlpha * drop.brightness * vanish;
-      ctx.save(); ctx.globalCompositeOperation = 'screen';
-      ctx.beginPath();
-      ctx.ellipse(x, y, size * (splatter ? 1.7 : 1.05), size * (splatter ? 0.62 : 1.8), Math.atan2(drop.vy, drop.vx), 0, Math.PI * 2);
-      ctx.fillStyle = rgba(tierHot, alpha * 0.92); ctx.shadowBlur = splatter ? 7 : 5; ctx.shadowColor = rgba(tierRgb, alpha); ctx.fill();
-      ctx.beginPath(); ctx.arc(x, y, Math.max(0.8, size * 0.55), 0, Math.PI * 2); ctx.fillStyle = rgba(tierRgb, alpha * 0.9); ctx.fill();
+      // High-viscosity sheen: broad reflection, hot seam, and crisp specular.
+      fillVariableRibbon(
+        ctx,
+        points,
+        widths.map((width) => Math.max(1.2, width * 0.44)),
+        rgbaRgb(sheenRgb, 0.6),
+        -side * Math.min(3.4, flow.width * 0.2),
+        -0.8,
+      );
+      fillVariableRibbon(
+        ctx,
+        points,
+        widths.map((width) => Math.max(0.8, width * 0.18)),
+        rgbaRgb(palette.hot, 0.8),
+        -side * Math.min(4.4, flow.width * 0.28),
+        -1.3,
+      );
+      if (isSide) {
+        fillVariableRibbon(
+          ctx,
+          points,
+          widths.map((width) => Math.max(0.7, width * 0.1)),
+          rgbaRgb(palette.hot, 0.52),
+          side * Math.min(2.4, flow.width * 0.18),
+          0.4,
+        );
+      }
+
+      if (isSide && p < 0.985 && points.length > 1) {
+        const tip = points[points.length - 1];
+        const tipWidth = widths[widths.length - 1];
+        const bulbRadius = Math.max(2.8, tipWidth * 1.45);
+        const beadX = tip.x + side * 0.5;
+        const beadY = tip.y + bulbRadius * 0.3 + 1.5;
+        ctx.beginPath();
+        ctx.ellipse(
+          beadX + 1.2,
+          beadY + 2.2,
+          bulbRadius * 1.06,
+          bulbRadius * 1.14,
+          0.1 * side,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fillStyle = rgbaRgb(palette.shadow, 0.46);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(
+          beadX,
+          beadY,
+          bulbRadius * 1.04,
+          bulbRadius * 1.12,
+          0.1 * side,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fillStyle = rgbaRgb(palette.deep, 0.95);
+        ctx.fill();
+        const bead = ctx.createRadialGradient(
+          tip.x - bulbRadius * 0.32,
+          tip.y - bulbRadius * 0.18,
+          Math.max(0.6, bulbRadius * 0.12),
+          tip.x,
+          tip.y + bulbRadius * 0.2,
+          bulbRadius * 1.25,
+        );
+        bead.addColorStop(0, rgbaRgb(palette.hot, 0.98));
+        bead.addColorStop(0.35, rgbaRgb(bodyHot, 0.98));
+        bead.addColorStop(0.78, rgbaRgb(bodyRgb, 0.97));
+        bead.addColorStop(1, rgbaRgb(palette.deep, 0.94));
+        ctx.beginPath();
+        ctx.ellipse(
+          tip.x,
+          tip.y + bulbRadius * 0.12,
+          bulbRadius,
+          bulbRadius * 1.1,
+          0,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fillStyle = bead;
+        ctx.fill();
+      }
+    };
+
+    const drawPoolBand = (pools) => {
+      if (!pools.length) return;
+      const active = pools
+        .map((pool) => ({
+          pool,
+          p: smoothstep(pool.delay, pool.delay + pool.duration, sec),
+        }))
+        .filter((entry) => entry.p > 0);
+      if (!active.length) return;
+
+      const startU = Math.min(
+        -1.04,
+        Math.min(...pools.map((pool) => pool.u)) - 0.18,
+      );
+      const endU = Math.max(
+        1.04,
+        Math.max(...pools.map((pool) => pool.u)) + 0.18,
+      );
+      const steps = Math.max(20, Math.round(40 * detail));
+      const topPoints = [];
+      const bottomPoints = [];
+      for (let i = 0; i <= steps; i += 1) {
+        const q = i / steps;
+        const u = startU + (endU - startU) * q;
+        const endMask = smoothstep(0, 0.045, q) * (1 - smoothstep(0.955, 1, q));
+        let bulge = 0;
+        pools.forEach((pool) => {
+          const p = smoothstep(pool.delay, pool.delay + pool.duration, sec);
+          if (p <= 0) return;
+          const halfSpan = Math.max(0.08, (pool.rx * 1.55 * volume) / halfW);
+          const d = (u - pool.u) / halfSpan;
+          const lobe = pool.ry * 1.5 * volume * p * Math.exp(-d * d * 1.65);
+          if (lobe > bulge) bulge = lobe;
+        });
+        const sagWave =
+          Math.sin(u * halfW * 0.1 + sec * 2.2) * 1.1 * volume +
+          Math.sin(u * halfW * 0.045 - sec * 1.6 + 1.3) * 1.5 * volume;
+        const thickness = Math.max(
+          0,
+          (3.2 * volume + bulge + sagWave) * endMask,
+        );
+        topPoints.push({
+          x: cx + halfW * u,
+          y: cy + halfH - 2.6 + Math.sin(q * Math.PI) * 0.8,
+        });
+        bottomPoints.push({
+          x: cx + halfW * u,
+          y: cy + halfH + 1.6 + thickness,
+        });
+      }
+
+      const traceBand = (offsetX = 0, offsetY = 0) => {
+        ctx.beginPath();
+        topPoints.forEach((point, index) => {
+          if (index === 0) ctx.moveTo(point.x + offsetX, point.y + offsetY);
+          else ctx.lineTo(point.x + offsetX, point.y + offsetY);
+        });
+        for (let i = bottomPoints.length - 1; i >= 0; i -= 1) {
+          ctx.lineTo(bottomPoints[i].x + offsetX, bottomPoints[i].y + offsetY);
+        }
+        ctx.closePath();
+      };
+
+      ctx.save();
+      // Soft spill and contact shadow below the hanging mass.
+      traceBand(0, 4.2);
+      ctx.fillStyle = rgbaRgb(palette.base, 0.12 * heat);
+      ctx.fill();
+      traceBand(0, 2.2);
+      ctx.fillStyle = rgbaRgb(palette.shadow, 0.46);
+      ctx.fill();
+      traceBand(0, 0.9);
+      ctx.fillStyle = rgbaRgb(palette.deep, 0.97);
+      ctx.fill();
+
+      const bandGradient = ctx.createLinearGradient(
+        0,
+        cy + halfH - 4,
+        0,
+        cy + halfH + 42 * volume,
+      );
+      bandGradient.addColorStop(0, rgbaRgb(palette.deep, 0.98));
+      bandGradient.addColorStop(0.16, rgbaRgb(bodyHot, 0.99));
+      bandGradient.addColorStop(0.42, rgbaRgb(bodyRgb, 0.99));
+      bandGradient.addColorStop(0.74, rgbaRgb(palette.mid, 0.99));
+      bandGradient.addColorStop(0.94, rgbaRgb(palette.deep, 0.97));
+      bandGradient.addColorStop(1, rgbaRgb(palette.shadow, 0.94));
+      traceBand(0, 0);
+      ctx.fillStyle = bandGradient;
+      ctx.fill();
+
+      // Internal merged lobe light, undercut shadows and glossy reflections
+      // are clipped to the single continuous liquid band.
+      ctx.save();
+      traceBand(0, 0);
+      ctx.clip();
+      active.forEach(({ pool, p }) => {
+        const x = cx + halfW * pool.u;
+        const rx = pool.rx * 1.18 * volume;
+        const ry = pool.ry * 1.1 * volume;
+        const y = cy + halfH + 2 + pool.sag * 0.35 * volume;
+        const lobeLight = ctx.createRadialGradient(
+          x - rx * 0.32,
+          y - ry * 0.5,
+          Math.max(1, ry * 0.1),
+          x,
+          y,
+          rx * 1.22,
+        );
+        lobeLight.addColorStop(0, rgbaRgb(palette.hot, 0.88 * p));
+        lobeLight.addColorStop(0.26, rgbaRgb(bodyHot, (0.48 + 0.2 * heat) * p));
+        lobeLight.addColorStop(0.62, rgbaRgb(bodyRgb, 0.14 * p));
+        lobeLight.addColorStop(1, rgbaRgb(bodyRgb, 0));
+        ctx.fillStyle = lobeLight;
+        ctx.fillRect(x - rx * 1.3, y - ry * 2, rx * 2.6, ry * 4.2);
+
+        const undercut = ctx.createLinearGradient(
+          0,
+          y + ry * 0.15,
+          0,
+          y + ry * 1.7,
+        );
+        undercut.addColorStop(0, rgbaRgb(palette.shadow, 0));
+        undercut.addColorStop(1, rgbaRgb(palette.shadow, 0.54 * p));
+        ctx.fillStyle = undercut;
+        ctx.beginPath();
+        ctx.ellipse(
+          x + 1.4,
+          y + ry * 0.86,
+          rx * 1.04,
+          ry * 1.05,
+          0,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.ellipse(
+          x - rx * 0.18,
+          y - ry * 0.1,
+          rx * 0.66,
+          Math.max(1.4, ry * 0.2),
+          -0.08,
+          Math.PI * 1.04,
+          Math.PI * 1.92,
+        );
+        ctx.strokeStyle = rgbaRgb(sheenRgb, 0.62 * p);
+        ctx.lineWidth = Math.max(1.1, 1.7 * volume);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(
+          x - rx * 0.26,
+          y - ry * 0.2,
+          rx * 0.26,
+          Math.max(0.9, ry * 0.075),
+          -0.06,
+          Math.PI * 1.08,
+          Math.PI * 1.9,
+        );
+        ctx.strokeStyle = rgbaRgb(palette.hot, 0.85 * p);
+        ctx.lineWidth = Math.max(0.9, 1.1 * volume);
+        ctx.stroke();
+      });
+
+      const seamGradient = ctx.createLinearGradient(
+        0,
+        cy + halfH - 4,
+        0,
+        cy + halfH + 10 * volume,
+      );
+      seamGradient.addColorStop(0, rgbaRgb(palette.deep, 0.72));
+      seamGradient.addColorStop(
+        0.45,
+        rgbaRgb(palette.hot, 0.85 * (0.35 + 0.65 * heat)),
+      );
+      seamGradient.addColorStop(1, rgbaRgb(bodyHot, 0));
+      ctx.fillStyle = seamGradient;
+      ctx.fillRect(
+        cx + halfW * startU,
+        cy + halfH - 4,
+        halfW * (endU - startU),
+        14 * volume,
+      );
       ctx.restore();
+      ctx.restore();
+    };
+
+    const drawDrip = (drip) => {
+      const p = smoothstep(drip.delay, drip.delay + drip.duration, sec);
+      if (p <= 0) return;
+      const x0 = cx + halfW * drip.u;
+      const poolY = cy + halfH + 2;
+      const length = drip.length * volume * p * (0.9 + 0.1 * p);
+      if (length <= 0.5) return;
+      const sway =
+        Math.sin(p * Math.PI * 1.08 + drip.phase) *
+        drip.sway *
+        p *
+        (0.45 + 0.55 * p);
+      const neckTop = drip.width * volume * 0.92;
+      const neckMin = drip.width * volume * 0.3;
+      const bulbRadius = Math.max(
+        2.8,
+        drip.width * volume * 1.24 * (0.7 + 0.3 * p),
+      );
+      const points = [];
+      const widths = [];
+      const steps = 12;
+      for (let i = 0; i <= steps; i += 1) {
+        const q = i / steps;
+        const x =
+          x0 +
+          sway * Math.pow(q, 1.5) +
+          Math.sin(q * 5.2 + drip.phase + sec * 2.4) * 1.25 * p * q;
+        const y = poolY + length * q;
+        points.push({ x, y });
+        let halfWidth;
+        if (q < 0.62) {
+          halfWidth = neckTop + (neckMin - neckTop) * smoothstep(0, 0.58, q);
+        } else {
+          halfWidth =
+            neckMin + (bulbRadius - neckMin) * smoothstep(0.58, 0.95, q);
+        }
+        halfWidth *= 1 + 0.1 * Math.sin(q * 7.5 - sec * 3.2 + drip.phase);
+        widths.push(halfWidth);
+      }
+      const tip = points[points.length - 1];
+      const tipY = tip.y + bulbRadius * 0.5;
+
+      fillVariableRibbon(
+        ctx,
+        points,
+        widths.map((width) => width * 1.9 + 2.4),
+        rgbaRgb(palette.base, 0.12 * heat),
+        0.4,
+        1.2,
+      );
+      fillVariableRibbon(
+        ctx,
+        points,
+        widths.map((width) => width + 1.8),
+        rgbaRgb(palette.shadow, 0.46),
+        1.6,
+        2.4,
+      );
+      ctx.beginPath();
+      ctx.arc(tip.x + 1.6, tipY + 2.4, bulbRadius + 1.9, 0, Math.PI * 2);
+      ctx.fillStyle = rgbaRgb(palette.shadow, 0.46);
+      ctx.fill();
+
+      fillVariableRibbon(
+        ctx,
+        points,
+        widths.map((width) => width * 1.07 + 0.8),
+        rgbaRgb(palette.deep, 0.97),
+      );
+      ctx.beginPath();
+      ctx.arc(tip.x, tipY, bulbRadius + 1.1, 0, Math.PI * 2);
+      ctx.fillStyle = rgbaRgb(palette.deep, 0.97);
+      ctx.fill();
+
+      const bodyGradient = ctx.createLinearGradient(
+        x0,
+        poolY - 2,
+        x0 + sway,
+        poolY + length + bulbRadius,
+      );
+      bodyGradient.addColorStop(0, rgbaRgb(palette.deep, 0.96));
+      bodyGradient.addColorStop(0.22, rgbaRgb(bodyRgb, 0.98));
+      bodyGradient.addColorStop(0.62, rgbaRgb(bodyHot, 0.98));
+      bodyGradient.addColorStop(0.87, rgbaRgb(bodyRgb, 0.98));
+      bodyGradient.addColorStop(1, rgbaRgb(palette.deep, 0.95));
+      fillVariableRibbon(ctx, points, widths, bodyGradient);
+      ctx.beginPath();
+      ctx.arc(tip.x, tipY, bulbRadius, 0, Math.PI * 2);
+      ctx.fillStyle = bodyGradient;
+      ctx.fill();
+
+      const bulbGlow = ctx.createRadialGradient(
+        tip.x - bulbRadius * 0.35,
+        tipY - bulbRadius * 0.35,
+        Math.max(0.6, bulbRadius * 0.12),
+        tip.x,
+        tipY,
+        bulbRadius * 1.1,
+      );
+      bulbGlow.addColorStop(0, rgbaRgb(palette.hot, 0.94));
+      bulbGlow.addColorStop(0.34, rgbaRgb(bodyHot, 0.72));
+      bulbGlow.addColorStop(0.78, rgbaRgb(bodyRgb, 0.34));
+      bulbGlow.addColorStop(1, rgbaRgb(palette.deep, 0));
+      ctx.beginPath();
+      ctx.arc(tip.x, tipY, bulbRadius, 0, Math.PI * 2);
+      ctx.fillStyle = bulbGlow;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.ellipse(
+        tip.x - bulbRadius * 0.34,
+        tipY - bulbRadius * 0.24,
+        Math.max(1, bulbRadius * 0.26),
+        Math.max(0.8, bulbRadius * 0.14),
+        -0.45,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fillStyle = rgbaRgb(palette.hot, 0.86);
+      ctx.fill();
+
+      fillVariableRibbon(
+        ctx,
+        points,
+        widths.map((width) => Math.max(0.7, width * 0.18)),
+        rgbaRgb(palette.hot, 0.64),
+        -1.3,
+        -0.7,
+      );
+
+      // Contact shadow where the neck joins the pool above it.
+      ctx.beginPath();
+      ctx.ellipse(
+        x0,
+        poolY + 1.4,
+        Math.max(2.4, neckTop * 0.72),
+        Math.max(1.4, neckTop * 0.32),
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fillStyle = rgbaRgb(palette.shadow, 0.36);
+      ctx.fill();
     };
 
     if (layer === 'behind') {
-      material.energyArcs.filter((arc) => arc.behind).forEach((arc) => drawEnergyArc(arc, shellAlpha));
-      material.backPools.forEach((pool) => {
-        const p = smoothstep(pool.delay, pool.delay + pool.duration, t); if (p <= 0) return;
-
-        // 3D Projection: Push background pools slightly deeper over time
-        const zPush = p * 0.15;
-        const projScale = 1.0 - zPush;
-
-        const alpha = shellAlpha * pool.opacity;
-        const x = cx + (halfW * pool.u) * projScale;
-        const y = cy + (halfH * pool.v) * projScale;
-        const r = pool.radius * (0.7 + 0.3 * Math.sin(t * 8 + pool.phase)) * projScale;
-
-        ctx.save(); ctx.globalCompositeOperation = 'screen';
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4); g.addColorStop(0, rgba(electricHot, alpha * 0.45)); g.addColorStop(0.2, rgba(electricRgb, alpha * 0.34)); g.addColorStop(1, rgba(electricRgb, 0));
-        ctx.beginPath(); ctx.arc(x, y, r * 4, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill(); ctx.restore();
+      material.electricArcs
+        .filter((arc) => arc.behind)
+        .forEach((arc) => drawPostArc(arc, shellAlpha));
+      material.electricSparks
+        .filter((spark) => spark.behind)
+        .forEach(drawPostSpark);
+      material.backPools.forEach((glowPool) => {
+        const p = smoothstep(
+          glowPool.delay,
+          glowPool.delay + glowPool.duration,
+          sec,
+        );
+        if (p <= 0) return;
+        const alpha = moltenAlpha * glowPool.opacity * p * 0.72;
+        if (alpha <= 0.01) return;
+        const x = cx + halfW * glowPool.u;
+        const y = cy + halfH * glowPool.v;
+        const radius =
+          glowPool.radius *
+          volume *
+          (0.65 + 0.35 * p) *
+          (0.95 + 0.05 * Math.sin(sec * 4.2 + glowPool.phase));
+        const bounded = Math.min(Math.max(radius, 12), cardW * 0.8);
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, bounded);
+        glow.addColorStop(0, rgbaRgb(palette.mid, alpha * 0.52));
+        glow.addColorStop(0.34, rgbaRgb(palette.base, alpha * 0.3));
+        glow.addColorStop(0.72, rgbaRgb(palette.deep, alpha * 0.12));
+        glow.addColorStop(1, rgbaRgb(palette.base, 0));
+        ctx.fillStyle = glow;
+        ctx.fillRect(
+          Math.floor(x - bounded),
+          Math.floor(y - bounded),
+          Math.ceil(bounded * 2),
+          Math.ceil(bounded * 2),
+        );
+        ctx.restore();
       });
-      material.splatter.filter((drop) => drop.behind).forEach((drop) => drawDroplet(drop, true));
+      material.splatter.filter((drop) => drop.behind).forEach(drawMetalSplash);
       return;
     }
 
-    material.energyArcs.filter((arc) => !arc.behind).forEach((arc) => drawEnergyArc(arc, 0.96 * energyFade));
+    material.electricArcs
+      .filter((arc) => !arc.behind)
+      .forEach((arc) => drawPostArc(arc, shellAlpha));
+    material.electricSparks
+      .filter((spark) => !spark.behind)
+      .forEach(drawPostSpark);
 
-    material.surfaceFilaments.forEach((filament) => {
-      const p = smoothstep(filament.delay, filament.delay + filament.duration, t); if (p <= 0) return;
-      const points = [];
-      const segs = 14;
-      for (let i = 0; i <= segs; i += 1) {
-        const q = i / segs;
-        const x = cx + halfW * (filament.startU + (filament.endU - filament.startU) * q);
-        const y = cy + halfH * (filament.startV + (filament.endV - filament.startV) * q);
+    if (moltenAlpha <= 0.008) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = moltenAlpha;
 
-        // Multi-layered noise for crackling surface electricity
-        const n1 = Math.sin(q * 16 + filament.phase + t * 90);
-        const n2 = Math.cos(q * 28 - t * 140 + filament.phase * 2.1);
-        const jitter = (n1 * 0.6 + n2 * 0.4) * filament.jag * Math.sin(Math.PI * q);
+    material.rimFlows.forEach(drawRimFlow);
+    material.drips.forEach(drawDrip);
+    drawPoolBand(material.pools);
+    material.splatter.filter((drop) => !drop.behind).forEach(drawMetalSplash);
 
-        // Push outward from card surface based on jitter intensity
-        const zPush = Math.abs(jitter) * 0.15 + 1.0;
-
-        points.push({
-          x: cx + ((x - cx) + filament.nx * jitter) * zPush,
-          y: cy + ((y - cy) + filament.ny * jitter) * zPush
-        });
-      }
-      const a = energyFade * filament.opacity * (0.8 + 0.2 * Math.sin(t * 200 + filament.phase));
-      if (a <= 0.01) return;
-
-      strokeSmooth(points, filament.width * 3.5, rgba(electricRgb, a * 0.15), 'screen', 6);
-      strokeSmooth(points, filament.width * 1.5, rgba(electricRgb, a * 0.7), 'screen', 3);
-      strokeSmooth(points, Math.max(0.6, filament.width * 0.3), rgba('255,255,255', a * 0.9), 'screen', 1);
-    });
-    
-    material.bursts.forEach(drawMoltenBurst);
-    material.splatter.filter((drop) => !drop.behind).forEach((drop) => drawDroplet(drop, true));
-
-
+    ctx.restore();
   };
 
   const renderCanvas = (timestamp) => {
-    if (!bgCanvasRef.current || shouldReduceMotion) return;
+    const transactionId = audioTransactionIdRef.current;
+    rafRef.current = null;
+    if (!isMountedRef.current || shouldReduceMotion) return;
+    if (completedTransactionRef.current === transactionId) return;
+    if (!isGeneratingRef.current) return;
+    if (!bgCanvasRef.current) {
+      handleRevealFailure(transactionId);
+      return;
+    }
     if (!rafStartTimeRef.current) rafStartTimeRef.current = timestamp;
 
-    let elapsed = (timestamp - rafStartTimeRef.current) / 1000;
-
+    const elapsed = (timestamp - rafStartTimeRef.current) / 1000;
     const bgCtx = getCanvas2DContext(bgCanvasRef.current);
-    const fgCtx = fgCanvasRef.current ? getCanvas2DContext(fgCanvasRef.current) : null;
-    if (!bgCtx) return;
+    const fgCtx = fgCanvasRef.current
+      ? getCanvas2DContext(fgCanvasRef.current)
+      : null;
+    if (!bgCtx) {
+      handleRevealFailure(transactionId);
+      return;
+    }
     const w = bgCanvasRef.current.width;
     const h = bgCanvasRef.current.height;
-
     const { cx, cy, w: cardW, h: cardH } = cardMetricsRef.current;
     const tier = activeTierRef.current;
     const totalHits = TIER_HITS[tier] || 3;
     const finalHitStartTime = (totalHits - 1) * HIT_DURATION;
     const maxLifetime = finalHitStartTime + FINAL_HIT_DISSIPATE;
 
-    bgCtx.clearRect(0, 0, w, h);
-    if (fgCtx) fgCtx.clearRect(0, 0, w, h);
+    try {
+      bgCtx.clearRect(0, 0, w, h);
+      if (fgCtx) fgCtx.clearRect(0, 0, w, h);
 
-    bgCtx.save();
-    bgCtx.globalCompositeOperation = 'screen';
-    if (fgCtx) {
-      fgCtx.save();
-      fgCtx.globalCompositeOperation = 'screen';
-    }
-
-    const colors = {
-      blue: '14, 165, 233',
-      pink: '217, 70, 239',
-      standard: '224, 148, 64', // Richer Bronze/Gold
-      premium: '200, 204, 208', // True Pewter/Silver (less blue)
-      flagship: '218, 165, 32', // Rich Gold/Antique-Gold
-    };
-
-    let activeHitIndex = Math.floor(elapsed / HIT_DURATION);
-    let hitLocalTime = elapsed % HIT_DURATION;
-
-    // Force final hit state if we are past its start time
-    if (elapsed >= finalHitStartTime) {
-      activeHitIndex = totalHits - 1;
-      hitLocalTime = elapsed - finalHitStartTime;
-    }
-
-    if (activeHitIndex < totalHits) {
-      const isFinalHit = activeHitIndex === totalHits - 1;
-      const hitColor = isFinalHit ? colors[tier] : (activeHitIndex % 2 === 0 ? colors.blue : colors.pink);
-
-      let intensityMult = 1;
-      if (isFinalHit) {
-        if (tier === 'premium') intensityMult = 1.5;
-        if (tier === 'flagship') intensityMult = 2.5;
+      bgCtx.save();
+      bgCtx.globalCompositeOperation = 'screen';
+      if (fgCtx) {
+        fgCtx.save();
+        fgCtx.globalCompositeOperation = 'source-over';
       }
 
-      // Beam origin: alternate corners for visual interest
-      const originX = (activeHitIndex % 2 === 0) ? 0 : w;
-      const originY = (activeHitIndex % 3 === 0) ? 0 : (activeHitIndex % 3 === 1 ? h : h/2);
+      try {
+        const tierPower =
+          tier === 'flagship' ? 1.85 : tier === 'premium' ? 1.35 : 1;
+        const electricRgb = '14, 165, 233';
+        const sparkSeed = particlesRef.current?.seed ?? 0;
+        let activeHitIndex = Math.floor(elapsed / HIT_DURATION);
+        let hitLocalTime = elapsed % HIT_DURATION;
 
-      // Phase calculation
-      const P_ENTER = 0.2;
-      const P_WRAP = 0.4;
-      const P_HOLD = 1.0;
-      const P_SHAKE = 1.2;
-      const P_RETRACT = 1.4; // up to 1.6 is idle handoff
+        // Force final hit state once its window starts.
+        if (elapsed >= finalHitStartTime) {
+          activeHitIndex = totalHits - 1;
+          hitLocalTime = elapsed - finalHitStartTime;
+        }
 
-      // Draw ambient environmental glow behind the card on the background canvas
-      if (hitLocalTime > P_ENTER && hitLocalTime < P_RETRACT) {
-         const glowAlpha = Math.sin((hitLocalTime - P_ENTER) / (P_RETRACT - P_ENTER) * Math.PI) * 0.15;
-         if (glowAlpha > 0.01) {
-             bgCtx.save();
-             const envGlowRad = cardW * 1.5;
-             const envGlow = bgCtx.createRadialGradient(cx, cy, cardW * 0.3, cx, cy, envGlowRad);
-             envGlow.addColorStop(0, `rgba(${hitColor}, ${glowAlpha})`);
-             envGlow.addColorStop(0.5, `rgba(${hitColor}, ${glowAlpha * 0.4})`);
-             envGlow.addColorStop(1, `rgba(${hitColor}, 0)`);
-             bgCtx.fillStyle = envGlow;
-             bgCtx.globalCompositeOperation = 'screen';
-             bgCtx.fillRect(cx - envGlowRad, cy - envGlowRad, envGlowRad * 2, envGlowRad * 2);
-             bgCtx.restore();
-         }
-      }
+        if (activeHitIndex < totalHits) {
+          const isFinalHit = activeHitIndex === totalHits - 1;
+          const intensityMult = isFinalHit
+            ? tierPower * (tier === 'flagship' ? 1.15 : 1)
+            : Math.min(tierPower, 1.3);
+          const hitSeed = sparkSeed + activeHitIndex * 2.7;
 
-      if (!isFinalHit) {
-        if (hitLocalTime < P_RETRACT) {
-          let alpha = 1;
-          let currentTargetX = cx;
-          let currentTargetY = cy;
-          let showWrap = false;
-          let wrapProgress = 0;
+          // Beam origin: alternate corners for visual interest.
+          const originX = activeHitIndex % 2 === 0 ? 0 : w;
+          const originY =
+            activeHitIndex % 3 === 0 ? 0 : activeHitIndex % 3 === 1 ? h : h / 2;
 
-          if (hitLocalTime < P_ENTER) {
-            // Entering
-            const t = hitLocalTime / P_ENTER;
-            currentTargetX = originX + (cx - originX) * t;
-            currentTargetY = originY + (cy - originY) * t;
-          } else if (hitLocalTime < P_WRAP) {
-            // Wrapping around
-            showWrap = true;
-            wrapProgress = (hitLocalTime - P_ENTER) / (P_WRAP - P_ENTER);
-          } else if (hitLocalTime < P_HOLD) {
-            // Holding
-            showWrap = true;
-            wrapProgress = 1;
-          } else if (hitLocalTime < P_SHAKE) {
-            // Shaking / Breaking Grip
-            showWrap = true;
-            wrapProgress = 1;
-            // Lock beam target to card center during shake
-            currentTargetX = cx;
-            currentTargetY = cy;
-            alpha = 1 - ((hitLocalTime - P_HOLD) / (P_SHAKE - P_HOLD)) * 0.5; // Starts fading/losing energy
-          } else {
-            // Retracting
-            const t = (hitLocalTime - P_SHAKE) / (P_RETRACT - P_SHAKE);
-            currentTargetX = cx + (originX - cx) * t;
-            currentTargetY = cy + (originY - cy) * t;
-            alpha = 1 - t;
+          const P_ENTER = 0.2;
+          const P_WRAP = 0.4;
+          const P_HOLD = 1.0;
+          const P_SHAKE = 1.2;
+          const P_RETRACT = 1.4; // up to 1.6 is idle handoff
+
+          // Universal blue-white ambient plasma glow behind the card.
+          if (hitLocalTime > P_ENTER && hitLocalTime < P_RETRACT) {
+            const glowAlpha =
+              Math.sin(
+                ((hitLocalTime - P_ENTER) / (P_RETRACT - P_ENTER)) * Math.PI,
+              ) *
+              0.16 *
+              (0.9 + intensityMult * 0.25);
+            if (glowAlpha > 0.01) {
+              bgCtx.save();
+              const envGlowRad = cardW * 1.5;
+              const envGlow = bgCtx.createRadialGradient(
+                cx,
+                cy,
+                cardW * 0.3,
+                cx,
+                cy,
+                envGlowRad,
+              );
+              envGlow.addColorStop(
+                0,
+                `rgba(${electricRgb}, ${Math.min(1, glowAlpha)})`,
+              );
+              envGlow.addColorStop(
+                0.5,
+                `rgba(${electricRgb}, ${Math.min(1, glowAlpha * 0.4)})`,
+              );
+              envGlow.addColorStop(1, `rgba(${electricRgb}, 0)`);
+              bgCtx.fillStyle = envGlow;
+              bgCtx.globalCompositeOperation = 'screen';
+              bgCtx.fillRect(
+                cx - envGlowRad,
+                cy - envGlowRad,
+                envGlowRad * 2,
+                envGlowRad * 2,
+              );
+              bgCtx.restore();
+            }
           }
 
-          if (alpha > 0) {
-            const beamWidth = 8 + Math.random() * 4;
-            // Negative progress during approach
-            const approachProgress = (hitLocalTime < P_ENTER) ? (hitLocalTime / P_ENTER) - 1 : wrapProgress;
-            const radius = cardW * 0.7;
+          if (!isFinalHit) {
+            if (hitLocalTime < P_RETRACT) {
+              let alpha = 1;
+              let currentTargetX = cx;
+              let currentTargetY = cy;
+              let wrapProgress = 0;
 
-            // Main beam
-            drawContinuousBeam(bgCtx, fgCtx, originX, originY, currentTargetX, currentTargetY, radius, approachProgress, beamWidth, `rgba(${hitColor}, ${alpha * 0.8})`, false, timestamp);
-            drawContinuousBeam(bgCtx, fgCtx, originX, originY, currentTargetX, currentTargetY, radius, approachProgress, beamWidth/2, `rgba(255, 255, 255, ${alpha})`, false, timestamp);
+              if (hitLocalTime < P_ENTER) {
+                const t = hitLocalTime / P_ENTER;
+                currentTargetX = originX + (cx - originX) * t;
+                currentTargetY = originY + (cy - originY) * t;
+              } else if (hitLocalTime < P_WRAP) {
+                wrapProgress = (hitLocalTime - P_ENTER) / (P_WRAP - P_ENTER);
+              } else if (hitLocalTime < P_HOLD) {
+                wrapProgress = 1;
+              } else if (hitLocalTime < P_SHAKE) {
+                wrapProgress = 1;
+                currentTargetX = cx;
+                currentTargetY = cy;
+                alpha =
+                  1 - ((hitLocalTime - P_HOLD) / (P_SHAKE - P_HOLD)) * 0.5;
+              } else {
+                const t = (hitLocalTime - P_SHAKE) / (P_RETRACT - P_SHAKE);
+                currentTargetX = cx + (originX - cx) * t;
+                currentTargetY = cy + (originY - cy) * t;
+                alpha = 1 - t;
+              }
 
-            // Secondary opposing beam
-            drawContinuousBeam(bgCtx, fgCtx, originX, originY, currentTargetX, currentTargetY, radius + 15, approachProgress * 0.8, 4, `rgba(${hitColor}, ${alpha * 0.5})`, true, timestamp);
+              if (alpha > 0) {
+                const beamWidth = 7.6 + intensityMult * 1.7;
+                const approachProgress =
+                  hitLocalTime < P_ENTER
+                    ? hitLocalTime / P_ENTER - 1
+                    : wrapProgress;
+                const radius = cardW * 0.7;
+                drawElectricalStrike({
+                  bgCtx,
+                  fgCtx,
+                  originX,
+                  originY,
+                  targetX: currentTargetX,
+                  targetY: currentTargetY,
+                  radius,
+                  wrapProgress: approachProgress,
+                  width: beamWidth,
+                  alpha: alpha * 0.96,
+                  intensity: intensityMult,
+                  timestamp,
+                  hitLocalTime,
+                  seed: hitSeed,
+                });
+                drawElectricalStrike({
+                  bgCtx,
+                  fgCtx,
+                  originX,
+                  originY,
+                  targetX: currentTargetX,
+                  targetY: currentTargetY,
+                  radius: radius + 15,
+                  wrapProgress: approachProgress * 0.86,
+                  width: beamWidth * 0.55,
+                  alpha: alpha * 0.68,
+                  intensity: intensityMult * 0.9,
+                  isSecondary: true,
+                  timestamp,
+                  hitLocalTime,
+                  seed: hitSeed + 3.1,
+                });
+              }
+            }
+          } else {
+            // FINAL HIT: strong blue-white impact -> wrap -> lock -> flip -> aftermath.
+            const F_ENTER = 0.2;
+            const F_WRAP = 0.4;
+            const F_FLIP_TIME = FINAL_FLIP_TIME;
+            const F_AFTERGLOW_START = FINAL_FLIP_END;
+            let alpha = 1;
 
-            // Draw contact flash at the target point if it's currently wrapping/holding
-            if (showWrap && alpha > 0.1) {
-              fgCtx.save();
-              const flashRad = 60 + Math.random() * 20;
-              const flashGrad = fgCtx.createRadialGradient(currentTargetX, currentTargetY, 0, currentTargetX, currentTargetY, flashRad);
-              flashGrad.addColorStop(0, `rgba(255, 255, 255, ${alpha * 0.8})`);
-              flashGrad.addColorStop(0.2, `rgba(${hitColor}, ${alpha * 0.6})`);
-              flashGrad.addColorStop(1, `rgba(${hitColor}, 0)`);
-              fgCtx.fillStyle = flashGrad;
-              fgCtx.globalCompositeOperation = 'screen';
-              fgCtx.fillRect(currentTargetX - flashRad, currentTargetY - flashRad, flashRad * 2, flashRad * 2);
-              fgCtx.restore();
+            if (hitLocalTime < F_AFTERGLOW_START) {
+              let currentTargetX = cx;
+              let currentTargetY = cy;
+              let wrapProgress = 1;
+
+              if (hitLocalTime < F_ENTER) {
+                const t = hitLocalTime / F_ENTER;
+                currentTargetX = originX + (cx - originX) * t;
+                currentTargetY = originY + (cy - originY) * t;
+              } else if (hitLocalTime < F_WRAP) {
+                wrapProgress = (hitLocalTime - F_ENTER) / (F_WRAP - F_ENTER);
+              } else if (
+                hitLocalTime > F_FLIP_TIME - 0.2 &&
+                hitLocalTime < F_FLIP_TIME
+              ) {
+                alpha = 1 + 0.35 * Math.abs(Math.sin(elapsed * 42));
+              }
+
+              const beamWidth = 10.5 * intensityMult + 2;
+              const baseRadius = cardW * 0.7;
+              const lockTightness =
+                hitLocalTime > F_FLIP_TIME
+                  ? Math.max(0.4, 1 - (hitLocalTime - F_FLIP_TIME) * 2)
+                  : 1;
+              const radius = baseRadius * lockTightness;
+              const approachProgress =
+                hitLocalTime < F_ENTER
+                  ? hitLocalTime / F_ENTER - 1
+                  : wrapProgress;
+
+              let trackingY = currentTargetY;
+              if (
+                hitLocalTime >= F_FLIP_TIME &&
+                hitLocalTime < F_FLIP_TIME + 0.4
+              ) {
+                const launchT = (hitLocalTime - F_FLIP_TIME) / 0.4;
+                const easeOut = 1 - Math.pow(1 - launchT, 3);
+                trackingY = cy - 60 * easeOut;
+              } else if (hitLocalTime >= F_FLIP_TIME + 0.4) {
+                const settleT = Math.min(
+                  1,
+                  (hitLocalTime - (F_FLIP_TIME + 0.4)) / 0.8,
+                );
+                const easeInOut = settleT * settleT * (3 - 2 * settleT);
+                trackingY = cy - 60 + 55 * easeInOut;
+              }
+
+              const lockProgress =
+                approachProgress * (lockTightness < 1 ? 1.5 : 1);
+              drawElectricalStrike({
+                bgCtx,
+                fgCtx,
+                originX,
+                originY,
+                targetX: currentTargetX,
+                targetY: trackingY,
+                radius,
+                wrapProgress: lockProgress,
+                width: beamWidth,
+                alpha: Math.min(1.25, alpha) * 0.98,
+                intensity: intensityMult,
+                timestamp,
+                hitLocalTime,
+                seed: hitSeed,
+              });
+              drawElectricalStrike({
+                bgCtx,
+                fgCtx,
+                originX,
+                originY,
+                targetX: currentTargetX,
+                targetY: trackingY,
+                radius: radius + 20,
+                wrapProgress: approachProgress * 0.84,
+                width: beamWidth * 0.55,
+                alpha: Math.min(1.1, alpha) * 0.7,
+                intensity: intensityMult * 0.95,
+                isSecondary: true,
+                timestamp,
+                hitLocalTime,
+                seed: hitSeed + 4.2,
+              });
+            } else {
+              const afterglowTime = hitLocalTime - F_AFTERGLOW_START;
+              if (afterglowTime >= 0 && afterglowTime < POST_FLIP_DISSIPATION) {
+                const linearT = clamp01(afterglowTime / POST_FLIP_DISSIPATION);
+                drawMoltenBurnout(
+                  bgCtx,
+                  cardMetricsRef.current,
+                  tier,
+                  linearT,
+                  particlesRef.current,
+                  'behind',
+                );
+                if (fgCtx) {
+                  drawMoltenBurnout(
+                    fgCtx,
+                    cardMetricsRef.current,
+                    tier,
+                    linearT,
+                    particlesRef.current,
+                    'front',
+                  );
+                }
+              }
             }
           }
         }
-      } else {
-        // FINAL HIT
-        // Strong impact -> Wrap -> Lock -> Flip -> Afterglow
-        const F_ENTER = 0.2;
-        const F_WRAP = 0.4;
-        const F_FLIP_TIME = 0.6;
-        const F_AFTERGLOW_START = F_FLIP_TIME + 1.2; // Ignition point after the flip finishes
-
-        let alpha = 1;
-
-        if (hitLocalTime < F_AFTERGLOW_START) {
-           // Still locking / flipping
-           let currentTargetX = cx;
-           let currentTargetY = cy;
-           let showWrap = false;
-           let wrapProgress = 1;
-
-           if (hitLocalTime < F_ENTER) {
-             const t = hitLocalTime / F_ENTER;
-             currentTargetX = originX + (cx - originX) * t;
-             currentTargetY = originY + (cy - originY) * t;
-           } else if (hitLocalTime < F_WRAP) {
-             showWrap = true;
-             wrapProgress = (hitLocalTime - F_ENTER) / (F_WRAP - F_ENTER);
-           } else {
-             showWrap = true;
-             wrapProgress = 1;
-             // Lock becomes tighter right before flip
-             if (hitLocalTime > F_FLIP_TIME - 0.2 && hitLocalTime < F_FLIP_TIME) {
-                alpha = 1 + (Math.random() * 0.5); // flash tighter
-             }
-           }
-
-           const beamWidth = (12 * intensityMult) + Math.random() * 6;
-           const baseRadius = cardW * 0.7;
-           const lockTightness = (hitLocalTime > F_FLIP_TIME) ? Math.max(0.4, 1 - (hitLocalTime - F_FLIP_TIME)*2) : 1; // Pull tight fast
-           const radius = baseRadius * lockTightness;
-           const approachProgress = (hitLocalTime < F_ENTER) ? (hitLocalTime / F_ENTER) - 1 : wrapProgress;
-
-           // Calculate dynamic Y tracking during the launch (throw)
-           // Framer Motion launches it y: -60 at F_FLIP_TIME over 0.4s
-           let trackingY = currentTargetY;
-           if (hitLocalTime >= F_FLIP_TIME && hitLocalTime < F_FLIP_TIME + 0.4) {
-               const launchT = (hitLocalTime - F_FLIP_TIME) / 0.4;
-               // Ease out roughly matches framer's easeOut
-               const easeOut = 1 - Math.pow(1 - launchT, 3);
-               trackingY = cy - (60 * easeOut);
-           } else if (hitLocalTime >= F_FLIP_TIME + 0.4) {
-               // Settle back down
-              // Match card settle: y: -5, duration: 0.8s, easeInOut
-              const settleT = Math.min(1, (hitLocalTime - (F_FLIP_TIME + 0.4)) / 0.8);
-              // easeInOut (smoothstep)
-              const easeInOut = settleT * settleT * (3 - 2 * settleT);
-              // Settle from y: -60 to y: -5
-              trackingY = (cy - 60) + (55 * easeInOut);
-           }
-
-           // Draw the main tight gripping beam
-           drawContinuousBeam(bgCtx, fgCtx, originX, originY, currentTargetX, trackingY, radius, approachProgress * (lockTightness < 1 ? 1.5 : 1), beamWidth, `rgba(${hitColor}, ${alpha * 0.9})`, false, timestamp);
-           drawContinuousBeam(bgCtx, fgCtx, originX, originY, currentTargetX, trackingY, radius, approachProgress * (lockTightness < 1 ? 1.5 : 1), beamWidth/2, `rgba(255, 255, 255, ${alpha})`, false, timestamp);
-
-           // Secondary counter-wrap
-           drawContinuousBeam(bgCtx, fgCtx, originX, originY, currentTargetX, trackingY, radius + 20, approachProgress * 0.8, 6 * intensityMult, `rgba(${hitColor}, ${alpha * 0.6})`, true, timestamp);
-           drawContinuousBeam(bgCtx, fgCtx, originX, originY, currentTargetX, trackingY, radius + 20, approachProgress * 0.8, 2 * intensityMult, `rgba(255, 255, 255, ${alpha * 0.8})`, true, timestamp);
-
-           // Massive final contact flash
-           if (showWrap && alpha > 0.1) {
-              fgCtx.save();
-              const flashRad = (100 * intensityMult) + Math.random() * 40;
-              const flashGrad = fgCtx.createRadialGradient(currentTargetX, trackingY, 0, currentTargetX, trackingY, flashRad);
-              flashGrad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
-              flashGrad.addColorStop(0.3, `rgba(${hitColor}, ${alpha * 0.8})`);
-              flashGrad.addColorStop(1, `rgba(${hitColor}, 0)`);
-              fgCtx.fillStyle = flashGrad;
-              fgCtx.globalCompositeOperation = 'screen';
-              fgCtx.fillRect(currentTargetX - flashRad, trackingY - flashRad, flashRad * 2, flashRad * 2);
-              fgCtx.restore();
-           }
-        } else {
-
-           // AFTERGLOW / MOLTEN RUNOFF
-           // The post-flip effect stays attached to the lower card edges and
-           // drains downward under gravity before cooling into sparks/embers.
-           const afterglowTime = hitLocalTime - F_AFTERGLOW_START;
-           const dissipateDuration = FINAL_HIT_DISSIPATE - F_AFTERGLOW_START;
-           if (afterglowTime < dissipateDuration) {
-             // Create a natural easing for the dissipation so it collapses gracefully
-             const linearT = clamp01(afterglowTime / dissipateDuration);
-             const t = linearT * linearT * (3 - 2 * linearT); // smoothstep ease-in-out
-             if (bgCtx) {
-               drawMoltenBurnout(bgCtx, cardMetricsRef.current, hitColor, tier, t, particlesRef.current, 'behind');
-             }
-             if (fgCtx) {
-               drawMoltenBurnout(fgCtx, cardMetricsRef.current, hitColor, tier, t, particlesRef.current, 'front');
-             }
-           }
-
-        }
+      } finally {
+        bgCtx.restore();
+        if (fgCtx) fgCtx.restore();
       }
-    }
 
-    bgCtx.restore();
-    if (fgCtx) fgCtx.restore();
+      if (
+        elapsed >= finalHitStartTime + FINAL_FLIP_END &&
+        !isRevealedRef.current
+      ) {
+        executeRevealState(transactionId);
+      }
 
-    // Trigger executeRevealState exactly at the end of the lock/flip moment
-    if (elapsed >= finalHitStartTime + FINAL_FLIP_END && !isRevealedRef.current) {
-        executeRevealState();
-    }
-
-    if (elapsed < maxLifetime) {
-      rafRef.current = requestAnimationFrame(renderCanvas);
-    } else {
-      fallbackTimerRef.current = setTimeout(() => {
-        isGeneratingRef.current = false;
-        setIsGenerating(false);
-      }, 100);
+      if (elapsed < maxLifetime) {
+        rafRef.current = requestAnimationFrame(renderCanvas);
+      } else {
+        finishReveal(transactionId);
+      }
+    } catch (error) {
+      handleRevealFailure(transactionId, error);
     }
   };
 
@@ -1255,6 +2495,51 @@ export default function LuckyCardReveal() {
     setIsRevealed(false);
     setIsGenerating(true);
     setImageError(false);
+
+    revealFailureRef.current = false;
+    if (shouldReduceMotion) {
+      if (cardRef.current) {
+        cardRef.current.style.opacity = '1';
+        cardRef.current.style.filter = 'brightness(1)';
+      }
+      if (cardFlipRef.current) {
+        cardFlipRef.current.style.transform = 'rotateY(180deg)';
+      }
+    }
+
+    // Deadlines are anchored to the click, before any audio await, so a stalled
+    // decode or rendering failure can never leave the reveal generating forever.
+    const deadlineHits = Object.hasOwn(TIER_HITS, card.tier)
+      ? TIER_HITS[card.tier]
+      : 3;
+    const deadlineFinalHitStart = Math.max(0, deadlineHits - 1) * HIT_DURATION;
+    const revealDelayMs = shouldReduceMotion
+      ? 0
+      : Math.round((deadlineFinalHitStart + FINAL_FLIP_END) * 1000 + 150);
+    const completionDelayMs = shouldReduceMotion
+      ? 0
+      : Math.round((deadlineFinalHitStart + FINAL_HIT_DISSIPATE) * 1000 + 350);
+    revealDeadlineAtRef.current = performance.now() + revealDelayMs;
+    completionDeadlineAtRef.current = performance.now() + completionDelayMs;
+
+    revealTimerRef.current = setTimeout(() => {
+      revealTimerRef.current = null;
+      if (
+        !isMountedRef.current ||
+        audioTransactionIdRef.current !== currentTransactionId
+      )
+        return;
+      executeRevealState(currentTransactionId);
+    }, revealDelayMs);
+    fallbackTimerRef.current = setTimeout(() => {
+      fallbackTimerRef.current = null;
+      if (
+        !isMountedRef.current ||
+        audioTransactionIdRef.current !== currentTransactionId
+      )
+        return;
+      finishReveal(currentTransactionId);
+    }, completionDelayMs);
 
     let webAudioReady = false;
 
@@ -1279,16 +2564,24 @@ export default function LuckyCardReveal() {
           }
 
           // Check if component is still mounted and operation is still current
-          if (!isMountedRef.current || audioTransactionIdRef.current !== currentTransactionId) {
+          if (
+            !isMountedRef.current ||
+            audioTransactionIdRef.current !== currentTransactionId
+          ) {
             webAudioReady = false;
             return;
           }
 
           const preloadPromise = standardAudioPreloadRef.current;
-          const preloadSucceeded = preloadPromise ? await preloadPromise : false;
+          const preloadSucceeded = preloadPromise
+            ? await preloadPromise
+            : false;
 
           // Do not allow a stale/unmounted draw to fall through to the Howler fallback.
-          if (!isMountedRef.current || audioTransactionIdRef.current !== currentTransactionId) {
+          if (
+            !isMountedRef.current ||
+            audioTransactionIdRef.current !== currentTransactionId
+          ) {
             return;
           }
 
@@ -1301,11 +2594,11 @@ export default function LuckyCardReveal() {
               'finalDischarge',
               'revealSnap',
               'electricalArc',
-              'cardShake'
+              'cardShake',
             ];
 
             await Promise.all(
-              requiredKeys.map(async key => {
+              requiredKeys.map(async (key) => {
                 if (!audioBuffersRef.current[key]) {
                   const arrayBuffer = rawAudioDataRef.current[key];
                   if (!arrayBuffer) {
@@ -1313,13 +2606,17 @@ export default function LuckyCardReveal() {
                   }
 
                   const clonedBuffer = arrayBuffer.slice(0);
-                  audioBuffersRef.current[key] = await ctx.decodeAudioData(clonedBuffer);
+                  audioBuffersRef.current[key] =
+                    await ctx.decodeAudioData(clonedBuffer);
                 }
-              })
+              }),
             );
 
             // Abort stale or unmounted operations before either audio scheduling path.
-            if (!isMountedRef.current || audioTransactionIdRef.current !== currentTransactionId) {
+            if (
+              !isMountedRef.current ||
+              audioTransactionIdRef.current !== currentTransactionId
+            ) {
               return;
             }
 
@@ -1327,15 +2624,27 @@ export default function LuckyCardReveal() {
           }
         } catch (err) {
           // A stale/unmounted transaction must stop here rather than scheduling fallback audio.
-          if (!isMountedRef.current || audioTransactionIdRef.current !== currentTransactionId) {
+          if (
+            !isMountedRef.current ||
+            audioTransactionIdRef.current !== currentTransactionId
+          ) {
             return;
           }
 
           webAudioReady = false;
         }
       } else {
-        console.warn('Web Audio API is unavailable; using Howler fallback for recognized-tier reveal audio.');
+        console.warn(
+          'Web Audio API is unavailable; using Howler fallback for recognized-tier reveal audio.',
+        );
       }
+    }
+
+    if (
+      completedTransactionRef.current === currentTransactionId &&
+      !shouldReduceMotion
+    ) {
+      return;
     }
 
     const innerWidth = window.innerWidth;
@@ -1343,25 +2652,35 @@ export default function LuckyCardReveal() {
 
     let initialMetrics = null;
     if (cardRef.current) {
-        const rect = cardRef.current.getBoundingClientRect();
-        if (rect && rect.width > 0 && rect.height > 0) {
-            initialMetrics = {
-                cx: rect.left + rect.width / 2,
-                cy: rect.top + rect.height / 2,
-                w: rect.width,
-                h: rect.height
-            };
-        }
+      const rect = cardRef.current.getBoundingClientRect();
+      if (rect && rect.width > 0 && rect.height > 0) {
+        initialMetrics = {
+          cx: rect.left + rect.width / 2,
+          cy: rect.top + rect.height / 2,
+          w: rect.width,
+          h: rect.height,
+        };
+      }
     }
 
     requestAnimationFrame(() => {
+      if (
+        !isMountedRef.current ||
+        audioTransactionIdRef.current !== currentTransactionId
+      )
+        return;
+      if (completedTransactionRef.current === currentTransactionId) return;
       if (bgCanvasRef.current) {
-        if (bgCanvasRef.current.width !== innerWidth) bgCanvasRef.current.width = innerWidth;
-        if (bgCanvasRef.current.height !== innerHeight) bgCanvasRef.current.height = innerHeight;
+        if (bgCanvasRef.current.width !== innerWidth)
+          bgCanvasRef.current.width = innerWidth;
+        if (bgCanvasRef.current.height !== innerHeight)
+          bgCanvasRef.current.height = innerHeight;
       }
       if (fgCanvasRef.current) {
-        if (fgCanvasRef.current.width !== innerWidth) fgCanvasRef.current.width = innerWidth;
-        if (fgCanvasRef.current.height !== innerHeight) fgCanvasRef.current.height = innerHeight;
+        if (fgCanvasRef.current.width !== innerWidth)
+          fgCanvasRef.current.width = innerWidth;
+        if (fgCanvasRef.current.height !== innerHeight)
+          fgCanvasRef.current.height = innerHeight;
       }
 
       if (!shouldReduceMotion) {
@@ -1373,83 +2692,598 @@ export default function LuckyCardReveal() {
     if (initialMetrics) {
       cardMetricsRef.current = initialMetrics;
     }
-  // cardMetricsRef.current is updated here (synchronously), before renderCanvas
-  // runs. renderCanvas is launched via a nested requestAnimationFrame inside the
-  // outer RAF above, so it always executes at least one frame later and will see
-  // the updated metrics. There is no synchronous call path to renderCanvas.
-
+    // cardMetricsRef.current is updated here (synchronously), before renderCanvas
+    // runs. renderCanvas is launched via a nested requestAnimationFrame inside the
+    // outer RAF above, so it always executes at least one frame later and will see
+    // the updated metrics. There is no synchronous call path to renderCanvas.
 
     const { cx, cy, w: cardW, h: cardH } = cardMetricsRef.current;
+    const resolvedTier = Object.hasOwn(TIER_METAL, card.tier)
+      ? card.tier
+      : 'standard';
+    const tierRank =
+      resolvedTier === 'flagship' ? 2 : resolvedTier === 'premium' ? 1 : 0;
+    const tierPower =
+      resolvedTier === 'flagship'
+        ? 1.85
+        : resolvedTier === 'premium'
+          ? 1.35
+          : 1;
+    const tierVolume =
+      resolvedTier === 'flagship'
+        ? 1.24
+        : resolvedTier === 'premium'
+          ? 1.08
+          : 0.96;
+    const profile = getGraphicsProfile();
+    const profileScale = profile.particleScale ?? 1;
+    const detail = profileScale < 0.9 ? 0.72 : 1;
+    const arcTemplates = [
+      {
+        startU: -1.02,
+        startV: -0.92,
+        endU: 0.98,
+        endV: -0.88,
+        jag: 10,
+        width: 1.85,
+        delay: 0.04,
+        duration: 0.48,
+        phase: 0.2,
+        flickerRate: 46,
+        behind: true,
+        branches: 2,
+        opacity: 0.9,
+        segments: 10,
+      },
+      {
+        startU: 0.96,
+        startV: -0.86,
+        endU: -0.72,
+        endV: -0.05,
+        jag: 13,
+        width: 1.55,
+        delay: 0.1,
+        duration: 0.4,
+        phase: 1.4,
+        flickerRate: 54,
+        behind: false,
+        branches: 2,
+        opacity: 0.94,
+        segments: 11,
+      },
+      {
+        startU: -0.98,
+        startV: -0.62,
+        endU: 0.78,
+        endV: 0.12,
+        jag: 12,
+        width: 1.45,
+        delay: 0.28,
+        duration: 0.38,
+        phase: 2.7,
+        flickerRate: 50,
+        behind: false,
+        branches: 1,
+        opacity: 0.9,
+        segments: 11,
+      },
+      {
+        startU: 1.04,
+        startV: -0.9,
+        endU: 1.02,
+        endV: 0.86,
+        jag: 9,
+        width: 1.75,
+        delay: 0.18,
+        duration: 0.46,
+        phase: 4.1,
+        flickerRate: 44,
+        behind: true,
+        branches: 2,
+        opacity: 0.88,
+        segments: 10,
+      },
+      {
+        startU: 0.98,
+        startV: 0.2,
+        endU: -0.68,
+        endV: 0.82,
+        jag: 12,
+        width: 1.5,
+        delay: 0.44,
+        duration: 0.4,
+        phase: 0.9,
+        flickerRate: 56,
+        behind: false,
+        branches: 2,
+        opacity: 0.92,
+        segments: 11,
+      },
+      {
+        startU: 0.98,
+        startV: 0.94,
+        endU: -0.96,
+        endV: 0.9,
+        jag: 10,
+        width: 1.65,
+        delay: 0.36,
+        duration: 0.48,
+        phase: 2.1,
+        flickerRate: 42,
+        behind: true,
+        branches: 2,
+        opacity: 0.86,
+        segments: 10,
+      },
+      {
+        startU: -1.02,
+        startV: -0.28,
+        endU: -0.96,
+        endV: 0.74,
+        jag: 9,
+        width: 1.6,
+        delay: 0.56,
+        duration: 0.42,
+        phase: 3.6,
+        flickerRate: 52,
+        behind: false,
+        branches: 1,
+        opacity: 0.9,
+        segments: 10,
+      },
+      {
+        startU: 0.64,
+        startV: -0.6,
+        endU: 0.35,
+        endV: 0.55,
+        jag: 10,
+        width: 1.25,
+        delay: 0.72,
+        duration: 0.32,
+        phase: 5.0,
+        flickerRate: 62,
+        behind: false,
+        branches: 1,
+        opacity: 0.86,
+        segments: 8,
+      },
+      {
+        startU: -0.5,
+        startV: -0.5,
+        endU: -0.2,
+        endV: 0.6,
+        jag: 10,
+        width: 1.25,
+        delay: 0.96,
+        duration: 0.32,
+        phase: 1.8,
+        flickerRate: 60,
+        behind: false,
+        branches: 1,
+        opacity: 0.84,
+        segments: 8,
+      },
+      {
+        startU: -0.98,
+        startV: -0.98,
+        endU: 0.9,
+        endV: -0.92,
+        jag: 11,
+        width: 1.55,
+        delay: 0.85,
+        duration: 0.4,
+        phase: 3.1,
+        flickerRate: 48,
+        behind: true,
+        branches: 1,
+        opacity: 0.82,
+        segments: 10,
+      },
+      {
+        startU: -0.9,
+        startV: -0.75,
+        endU: 0.1,
+        endV: -0.9,
+        jag: 8,
+        width: 1.3,
+        delay: 1.18,
+        duration: 0.34,
+        phase: 4.7,
+        flickerRate: 58,
+        behind: false,
+        branches: 1,
+        opacity: 0.82,
+        segments: 8,
+      },
+      {
+        startU: 0.85,
+        startV: 0.62,
+        endU: 0.15,
+        endV: 0.86,
+        jag: 9,
+        width: 1.3,
+        delay: 1.36,
+        duration: 0.32,
+        phase: 0.4,
+        flickerRate: 64,
+        behind: false,
+        branches: 1,
+        opacity: 0.78,
+        segments: 8,
+      },
+      {
+        startU: 0.72,
+        startV: -0.95,
+        endU: -0.3,
+        endV: 0.78,
+        jag: 12,
+        width: 1.5,
+        delay: 1.48,
+        duration: 0.38,
+        phase: 2.2,
+        flickerRate: 56,
+        behind: false,
+        branches: 1,
+        opacity: 0.86,
+        segments: 9,
+      },
+      {
+        startU: -1.04,
+        startV: 0.78,
+        endU: 1.0,
+        endV: 0.82,
+        jag: 10,
+        width: 1.85,
+        delay: 1.9,
+        duration: 0.55,
+        phase: 0.8,
+        flickerRate: 48,
+        behind: true,
+        branches: 2,
+        opacity: 0.9,
+        segments: 10,
+      },
+      {
+        startU: 1.0,
+        startV: -0.48,
+        endU: -0.85,
+        endV: 0.46,
+        jag: 12,
+        width: 1.6,
+        delay: 2.02,
+        duration: 0.52,
+        phase: 3.7,
+        flickerRate: 58,
+        behind: false,
+        branches: 1,
+        opacity: 0.94,
+        segments: 9,
+      },
+      {
+        startU: -0.95,
+        startV: -0.88,
+        endU: 0.96,
+        endV: -0.82,
+        jag: 11,
+        width: 1.75,
+        delay: 1.82,
+        duration: 0.58,
+        phase: 5.2,
+        flickerRate: 46,
+        behind: true,
+        branches: 1,
+        opacity: 0.88,
+        segments: 10,
+      },
+      {
+        startU: -1.02,
+        startV: -0.8,
+        endU: 1.0,
+        endV: 0.74,
+        jag: 11,
+        width: 1.7,
+        delay: 2.14,
+        duration: 0.54,
+        phase: 1.9,
+        flickerRate: 52,
+        behind: true,
+        branches: 2,
+        opacity: 0.84,
+        segments: 10,
+      },
+      {
+        startU: 0.98,
+        startV: 0.82,
+        endU: -0.9,
+        endV: -0.68,
+        jag: 12,
+        width: 1.55,
+        delay: 2.22,
+        duration: 0.5,
+        phase: 4.3,
+        flickerRate: 56,
+        behind: false,
+        branches: 1,
+        opacity: 0.86,
+        segments: 9,
+      },
+      {
+        startU: 0.98,
+        startV: 0.12,
+        endU: -0.94,
+        endV: -0.36,
+        jag: 11,
+        width: 1.5,
+        delay: 2.4,
+        duration: 0.5,
+        phase: 0.6,
+        flickerRate: 50,
+        behind: true,
+        branches: 1,
+        opacity: 0.76,
+        segments: 9,
+      },
+      {
+        startU: -0.92,
+        startV: -0.42,
+        endU: 0.84,
+        endV: 0.38,
+        jag: 10,
+        width: 1.35,
+        delay: 2.5,
+        duration: 0.46,
+        phase: 3.1,
+        flickerRate: 60,
+        behind: false,
+        branches: 1,
+        opacity: 0.78,
+        segments: 8,
+      },
+    ];
+    const arcSelection =
+      detail < 0.9
+        ? [0, 1, 3, 4, 6, 12, 13, 14, 16, 17, 18]
+        : resolvedTier === 'flagship'
+          ? [
+              0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+              19,
+            ]
+          : resolvedTier === 'premium'
+            ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19]
+            : [0, 1, 2, 3, 4, 5, 6, 12, 13, 14, 15, 16, 17, 18, 19];
+    const sparkCount = Math.max(8, Math.round((9 + tierRank * 3) * detail));
+    const splashCount = Math.max(6, Math.round((8 + tierRank * 2) * detail));
+    const sparkAnchors = [
+      [-1.0, -0.7],
+      [1.0, -0.82],
+      [0.98, 0.1],
+      [-1.0, 0.25],
+      [-0.5, 1.0],
+      [0.55, 1.0],
+      [1.04, 0.78],
+      [-0.88, -0.98],
+      [0.2, -1.0],
+    ];
+    const splashAnchors = [
+      [-0.94, 0.3, -1],
+      [0.95, 0.24, 1],
+      [-0.55, 0.97, 0],
+      [0.5, 0.97, 0],
+      [0.9, 0.66, 1],
+      [-0.82, 0.58, -1],
+    ];
+    const allDrips = [
+      {
+        u: -0.3,
+        v: 1,
+        length: 58,
+        sway: -5,
+        width: 12.5,
+        delay: 1.06,
+        duration: 1.55,
+        phase: 0.7,
+      },
+      {
+        u: 0.44,
+        v: 1,
+        length: 74,
+        sway: 5.5,
+        width: 14.5,
+        delay: 1.18,
+        duration: 1.65,
+        phase: 2.5,
+      },
+    ];
     particlesRef.current = {
       seed: Math.random() * Math.PI * 2,
+      tier: resolvedTier,
+      tierRank,
+      tierPower,
+      tierVolume,
+      profileScale,
+      detail,
       rimFlows: [
-        { edge: 'top', start: -0.82, end: 0.62, spread: 0.022, wobble: 1.8, width: 5.8, opacity: 0.78, delay: 0.16, duration: 0.11, phase: 0.7 },
-        { edge: 'right', start: -0.72, end: 0.86, spread: 0.018, wobble: 2.1, width: 5.4, opacity: 0.74, delay: 0.18, duration: 0.12, phase: 2.1 },
-        { edge: 'bottom', start: -0.86, end: 0.84, spread: 0.026, wobble: 2.3, width: 6.6, opacity: 0.86, delay: 0.2, duration: 0.13, phase: 3.5 },
-        { edge: 'left', start: 0.7, end: -0.7, spread: 0.018, wobble: 1.9, width: 5.2, opacity: 0.7, delay: 0.17, duration: 0.12, phase: 4.8 }
+        {
+          edge: 'right',
+          start: -0.78,
+          end: 0.99,
+          width: 11.8,
+          wobble: 4.6,
+          bow: 7.5,
+          delay: 0.08,
+          duration: 1.1,
+          phase: 0.7,
+        },
+        {
+          edge: 'left',
+          start: -0.62,
+          end: 0.99,
+          width: 12.4,
+          wobble: 4.2,
+          bow: -7,
+          delay: 0.16,
+          duration: 1.24,
+          phase: 2.5,
+        },
+        {
+          edge: 'top',
+          start: -0.62,
+          end: 0.55,
+          width: 3.8,
+          wobble: 1.8,
+          bow: 0,
+          delay: 0.1,
+          duration: 0.82,
+          phase: 4.0,
+        },
+        {
+          edge: 'bottom',
+          start: -0.9,
+          end: 0.9,
+          width: 8.6,
+          wobble: 1.9,
+          bow: 4.5,
+          delay: 0.52,
+          duration: 1.18,
+          phase: 3.1,
+        },
       ],
       pools: [
-        { u: -0.58, v: 0.78, rx: 18, ry: 9, angle: -0.22, opacity: 0.72, delay: 0.18, duration: 0.22, phase: 0.7 },
-        { u: 0.58, v: 0.78, rx: 19, ry: 10, angle: 0.24, opacity: 0.76, delay: 0.2, duration: 0.24, phase: 2.4 },
-        { u: 0.0, v: 0.94, rx: 24, ry: 8, angle: 0, opacity: 0.78, delay: 0.22, duration: 0.22, phase: 4.1 }
+        {
+          u: -0.66,
+          v: 0.99,
+          rx: 18,
+          ry: 11.5,
+          sag: 5.5,
+          delay: 0.68,
+          duration: 0.98,
+          phase: 0.55,
+        },
+        {
+          u: -0.36,
+          v: 1.0,
+          rx: 23,
+          ry: 13.5,
+          sag: 6.8,
+          delay: 0.78,
+          duration: 1.0,
+          phase: 1.65,
+        },
+        {
+          u: -0.02,
+          v: 1.0,
+          rx: 25,
+          ry: 14,
+          sag: 7.2,
+          delay: 0.86,
+          duration: 1.0,
+          phase: 2.75,
+        },
+        {
+          u: 0.34,
+          v: 1.0,
+          rx: 23,
+          ry: 13.5,
+          sag: 6.8,
+          delay: 0.92,
+          duration: 1.02,
+          phase: 3.85,
+        },
+        {
+          u: 0.64,
+          v: 0.99,
+          rx: 19,
+          ry: 12,
+          sag: 5.8,
+          delay: 0.82,
+          duration: 0.98,
+          phase: 4.95,
+        },
       ],
-      bursts: [
-        { u: -0.72, v: -0.88, radius: 13, opacity: 0.9, delay: 0.18, duration: 0.17, angle: -0.45, phase: 0.2 },
-        { u: 0.68, v: -0.72, radius: 14, opacity: 0.88, delay: 0.2, duration: 0.18, angle: 0.36, phase: 1.7 },
-        { u: -0.82, v: 0.44, radius: 12, opacity: 0.82, delay: 0.22, duration: 0.18, angle: -0.62, phase: 3.0 },
-        { u: 0.8, v: 0.5, radius: 13, opacity: 0.86, delay: 0.24, duration: 0.18, angle: 0.48, phase: 4.4 }
+      backPools: [
+        {
+          u: -0.85,
+          v: 0.55,
+          radius: 70,
+          opacity: 0.42,
+          delay: 0.28,
+          duration: 1.1,
+          phase: 0.4,
+        },
+        {
+          u: 0.86,
+          v: 0.5,
+          radius: 74,
+          opacity: 0.44,
+          delay: 0.36,
+          duration: 1.15,
+          phase: 1.9,
+        },
+        {
+          u: -0.38,
+          v: 0.98,
+          radius: 86,
+          opacity: 0.5,
+          delay: 0.62,
+          duration: 1.2,
+          phase: 3.1,
+        },
+        {
+          u: 0.34,
+          v: 0.98,
+          radius: 90,
+          opacity: 0.52,
+          delay: 0.7,
+          duration: 1.25,
+          phase: 4.4,
+        },
+        {
+          u: 0.0,
+          v: 0.82,
+          radius: 105,
+          opacity: 0.32,
+          delay: 0.5,
+          duration: 1.2,
+          phase: 5.2,
+        },
       ],
-      backPools: Array.from({ length: 7 }, (_, index) => ({
-        u: -0.86 + Math.random() * 1.72, v: -0.92 + Math.random() * 1.84, radius: 12 + Math.random() * 18,
-        opacity: 0.55 + Math.random() * 0.28, delay: 0.02 + Math.random() * 0.16, duration: 0.3 + Math.random() * 0.25, phase: index * 1.7 + Math.random() * 0.8
-      })),
-      energyArcs: [
-        { startU: -1.03, startV: -0.98, endU: 0.96, endV: -0.98, nx: 0, ny: 1, curveN: 0, curveT: 0, curve: 0, jag: 4.5, width: 5.8, delay: 0.015, duration: 0.13, phase: 0.2, behind: true },
-        { startU: 0.98, startV: -1.02, endU: 0.98, endV: 0.96, nx: 1, ny: 0, curveN: 1, curveT: 0, curve: 0, jag: 4.8, width: 5.5, delay: 0.04, duration: 0.14, phase: 1.4, behind: false },
-        { startU: 1.02, startV: 0.98, endU: -0.96, endV: 0.98, nx: 0, ny: 1, curveN: 0, curveT: 0, curve: 0, jag: 4.2, width: 6.2, delay: 0.075, duration: 0.15, phase: 2.8, behind: true },
-        { startU: -0.98, startV: 1.02, endU: -0.98, endV: -0.9, nx: 1, ny: 0, curveN: 1, curveT: 0, curve: 0, jag: 4.5, width: 5.6, delay: 0.1, duration: 0.14, phase: 4.1, behind: false },
-        { startU: -0.98, startV: -0.66, endU: -0.38, endV: -0.2, nx: 0.62, ny: -0.78, curveN: 0, curveT: 0, curve: 0, jag: 6.2, width: 4.2, delay: 0.17, duration: 0.08, phase: 0.9, behind: false },
-        { startU: 0.96, startV: -0.44, endU: 0.42, endV: 0.18, nx: -0.75, ny: -0.66, curveN: 0, curveT: 0, curve: 0, jag: 6.1, width: 4.1, delay: 0.2, duration: 0.08, phase: 2.4, behind: false },
-        { startU: -0.86, startV: 0.48, endU: -0.26, endV: 0.72, nx: -0.37, ny: 0.93, curveN: 0, curveT: 0, curve: 0, jag: 5.8, width: 3.8, delay: 0.23, duration: 0.07, phase: 3.9, behind: true },
-        { startU: 0.82, startV: 0.52, endU: 0.22, endV: 0.72, nx: -0.32, ny: -0.95, curveN: 0, curveT: 0, curve: 0, jag: 5.8, width: 3.8, delay: 0.25, duration: 0.07, phase: 5.1, behind: false }
-      ],
-      surfaceFilaments: Array.from({ length: 5 }, (_, index) => {
-        const starts = [-0.72,-0.36,0.02,0.34,0.66];
-        const startU = starts[index] + (Math.random()-0.5)*0.06;
-        const endU = startU + (Math.random()-0.5)*0.18;
-        const startV = -0.64 + Math.random()*0.92;
-        const endV = startV + 0.26 + Math.random()*0.48;
-        const dx=endU-startU; const dy=endV-startV; const len=Math.max(0.001,Math.hypot(dx,dy));
-        return { startU,startV,endU,endV,nx:-dy/len,ny:dx/len,jag:2.2+Math.random()*2.2,width:1.3+Math.random()*0.8,opacity:0.52+Math.random()*0.24,delay:0.19+Math.random()*0.14,duration:0.08+Math.random()*0.1,phase:Math.random()*Math.PI*2 };
-      }),
-      drips: [
-        { u: -0.62, v: 0.98, length: 34, sway: -7, width: 5.4, opacity: 0.92, delay: 0.34, duration: 0.34, phase: 0.7 },
-        { u: 0.62, v: 0.98, length: 42, sway: 8, width: 5.8, opacity: 0.94, delay: 0.37, duration: 0.38, phase: 2.8 }
-      ],
-      splatter: Array.from({ length: 22 }, (_, index) => {
-        const anchors = [[-0.72,-0.88],[0.68,-0.72],[-0.82,0.44],[0.8,0.5]];
-        const [au,av] = anchors[index % anchors.length];
-        const angle = Math.random() * Math.PI * 2;
-        const radius = cardW * (0.015 + Math.random() * 0.05);
-        const startX = cx + au * (cardW / 2) + Math.cos(angle) * radius;
-        const startY = cy + av * (cardH / 2) + Math.sin(angle) * radius * 0.75;
-        const outward = 20 + Math.random() * 58;
-        const foreground = index % 6 === 0;
+      electricArcs: arcSelection.map((index) => arcTemplates[index]),
+      electricSparks: Array.from({ length: sparkCount }, (_, index) => {
+        const [au, av] = sparkAnchors[index % sparkAnchors.length];
+        const outward = Math.atan2(av, au) + (Math.random() - 0.5) * 1.15;
         return {
-          x:startX,
-          y:startY,
-          vx:Math.cos(angle)*outward+(Math.random()-0.5)*18,
-          vy:Math.sin(angle)*outward*0.8-10+Math.random()*18,
-          gravity:28+Math.random()*45, // Slightly heavier gravity for more realistic drop
-          size:(foreground ? 2.4 : 1.1)+Math.random()*(foreground ? 2.1 : 2.4),
-          depth:foreground ? 1.55 : 0.55+Math.random()*0.7,
-          outwardZ: (foreground ? -1.2 : 0.8) * Math.random(), // Z-axis velocity
-          brightness:0.42+Math.random()*0.5,
-          delay:0.16+Math.random()*0.22,
-          duration:0.14+Math.random()*0.26,
-          behind:index%4===0
+          startU: au,
+          startV: av,
+          angle: outward,
+          distance: 24 + Math.random() * 34,
+          life: 0.38 + Math.random() * 0.3,
+          tail: 7 + Math.random() * 8,
+          width: 0.95 + Math.random() * 0.5,
+          gravity: 12 + Math.random() * 18,
+          delay: 0.08 + (index / sparkCount) * 1.62 + Math.random() * 0.1,
+          opacity: 0.66 + Math.random() * 0.28,
+          flickerRate: 38 + Math.random() * 20,
+          phase: index * 1.7 + Math.random() * 1.4,
+          behind: index % 4 === 0,
         };
-      })
+      }),
+      drips: resolvedTier === 'standard' ? [allDrips[0]] : allDrips,
+      splatter: Array.from({ length: splashCount }, (_, index) => {
+        const [au, av, side] = splashAnchors[index % splashAnchors.length];
+        return {
+          u: au,
+          v: av,
+          vx: side * (7 + Math.random() * 14) + (Math.random() - 0.5) * 8,
+          vy: -5 + Math.random() * 14,
+          gravity: 19 + Math.random() * 16,
+          size: 1.5 + Math.random() * 1.4,
+          opacity: 0.56 + Math.random() * 0.28,
+          delay: 0.46 + Math.random() * 0.92,
+          duration: 0.42 + Math.random() * 0.3,
+          angle: Math.random() * Math.PI,
+          behind: index % 4 === 0,
+        };
+      }),
     };
 
     // --- NEW FRAMER MOTION CHOREOGRAPHY ---
@@ -1458,7 +3292,11 @@ export default function LuckyCardReveal() {
     const finalHitStartTime = (totalHits - 1) * HIT_DURATION;
 
     // Initial prep
-    sequence.push([cardRef.current, { y: 0, scale: 1.0, rotateZ: 0, opacity: 1, filter: "brightness(0.7)" }, { duration: 0 }]);
+    sequence.push([
+      cardRef.current,
+      { y: 0, scale: 1.0, rotateZ: 0, opacity: 1, filter: 'brightness(0.7)' },
+      { duration: 0 },
+    ]);
     sequence.push([cardFlipRef.current, { rotateY: 0 }, { duration: 0 }]);
 
     let currentTime = 0;
@@ -1466,14 +3304,14 @@ export default function LuckyCardReveal() {
     // Recognized-tier Web Audio scheduling treats audio as a single physical/cinematic
     // sound event rather than isolated MP3 triggers, with the existing Howler path
     // retained as the fallback for recognized tiers when native Web Audio is unavailable.
-    
+
     // Premium/Flagship retain the verified current choreography unchanged.
     audioTimersRef.current.forEach(clearTimeout);
     audioTimersRef.current = [];
-    Object.values(audioRefs.current).forEach(sound => {
+    Object.values(audioRefs.current).forEach((sound) => {
       if (sound) sound.stop();
     });
-    Object.values(standardAudioRefs.current).forEach(sound => {
+    Object.values(standardAudioRefs.current).forEach((sound) => {
       if (sound) sound.stop();
     });
 
@@ -1488,7 +3326,6 @@ export default function LuckyCardReveal() {
       } catch (e) {}
     });
     webAudioNodesRef.current = [];
-
 
     const scheduleAudio = (callback, delayMs) => {
       const timerId = setTimeout(callback, Math.max(0, delayMs));
@@ -1506,7 +3343,14 @@ export default function LuckyCardReveal() {
       if (audioCtxRef.current) {
         webAudioOriginRef.current = audioCtxRef.current.currentTime;
       }
-      const scheduleWebAudio = (bufferKey, delaySec, volume, fadeDurationSec = 0, seekOffsetSec = 0, durationSec = null) => {
+      const scheduleWebAudio = (
+        bufferKey,
+        delaySec,
+        volume,
+        fadeDurationSec = 0,
+        seekOffsetSec = 0,
+        durationSec = null,
+      ) => {
         const ctx = audioCtxRef.current;
         const buffer = audioBuffersRef.current[bufferKey];
         if (!ctx || !buffer) return;
@@ -1530,7 +3374,10 @@ export default function LuckyCardReveal() {
         if (fadeDurationSec > 0 && durationSec !== null) {
           const fadeStartTime = startTime + durationSec - fadeDurationSec;
           // Hold the sustained volume until the fade starts
-          gainNode.gain.setValueAtTime(volume, Math.max(startTime + attackSec, fadeStartTime));
+          gainNode.gain.setValueAtTime(
+            volume,
+            Math.max(startTime + attackSec, fadeStartTime),
+          );
           gainNode.gain.linearRampToValueAtTime(0.001, startTime + durationSec);
         }
 
@@ -1567,7 +3414,14 @@ export default function LuckyCardReveal() {
           scheduleWebAudio('finalBeam', hitStart, 0.68, 0.9, 0.45, 1.45);
         } else {
           // Regular beam: clean sci-fi energy shot, with its measured peak landing at visual contact.
-          scheduleWebAudio('beamShot', hitStart, 0.46 + i * 0.035, 0.5, 0, 0.75);
+          scheduleWebAudio(
+            'beamShot',
+            hitStart,
+            0.46 + i * 0.035,
+            0.5,
+            0,
+            0.75,
+          );
         }
 
         // Physical card hit: the source is windowed around its measured impact transient.
@@ -1577,7 +3431,7 @@ export default function LuckyCardReveal() {
           isFinalHit ? 0.88 : 0.66 + i * 0.04,
           0.75,
           0.72,
-          1.0
+          1.0,
         );
 
         // The first two beams physically knock the card and shake it loose.
@@ -1588,16 +3442,23 @@ export default function LuckyCardReveal() {
             0.15 + i * 0.02,
             0.45,
             0,
-            0.6
+            0.6,
           );
         }
 
         if (isFinalHit) {
           // Mechanical lock lands on the card at final contact.
-          scheduleWebAudio('finalLock', hitStart + 0.13, 0.80, 0.5, 0, 0.8);
+          scheduleWebAudio('finalLock', hitStart + 0.13, 0.8, 0.5, 0, 0.8);
 
           // Broad electrical discharge begins with the flip and carries into the payoff.
-          scheduleWebAudio('finalDischarge', finalFlipStartForAudio, 0.78, 1.7, 0, 2.1);
+          scheduleWebAudio(
+            'finalDischarge',
+            finalFlipStartForAudio,
+            0.78,
+            1.7,
+            0,
+            2.1,
+          );
 
           // Subtle card/page motion peaks near the end of the physical flip.
           scheduleWebAudio(
@@ -1606,16 +3467,34 @@ export default function LuckyCardReveal() {
             0.28,
             0.4,
             0.65,
-            0.65
+            0.65,
           );
 
           // Add a few irregular, low-gain electrical flickers during the burnout so the
           // final discharge feels physically active rather than like one clean tone.
           const finalFlickers = [
-            { delay: 0.20, seek: 0.08, volume: 0.10, fade: 0.06, duration: 0.18 },
-            { delay: 0.52, seek: 0.42, volume: 0.08, fade: 0.05, duration: 0.15 },
-            { delay: 0.87, seek: 0.74, volume: 0.10, fade: 0.07, duration: 0.21 },
-            { delay: 1.18, seek: 1.02, volume: 0.065, fade: 0.05, duration: 0.17 }
+            { delay: 0.2, seek: 0.08, volume: 0.1, fade: 0.06, duration: 0.18 },
+            {
+              delay: 0.52,
+              seek: 0.42,
+              volume: 0.08,
+              fade: 0.05,
+              duration: 0.15,
+            },
+            {
+              delay: 0.87,
+              seek: 0.74,
+              volume: 0.1,
+              fade: 0.07,
+              duration: 0.21,
+            },
+            {
+              delay: 1.18,
+              seek: 1.02,
+              volume: 0.065,
+              fade: 0.05,
+              duration: 0.17,
+            },
           ];
 
           finalFlickers.forEach(({ delay, seek, volume, fade, duration }) => {
@@ -1625,13 +3504,13 @@ export default function LuckyCardReveal() {
               volume,
               fade,
               seek,
-              duration
+              duration,
             );
           });
 
           // Electrical residue continues after the flip completes.
           const postFlipStart = finalFlipEndForAudio + 0.05;
-          scheduleWebAudio('electricalArc', postFlipStart, 0.30, 1.8, 0, 2.0);
+          scheduleWebAudio('electricalArc', postFlipStart, 0.3, 1.8, 0, 2.0);
         }
       }
     } else if (hasTier && Number.isInteger(tierHits) && tierHits > 0) {
@@ -1641,7 +3520,9 @@ export default function LuckyCardReveal() {
         const contact = hitStart + HIT_CONTACT_OFFSET;
         const isFinalHit = i === totalHitsForAudio - 1;
 
-        const beam = isFinalHit ? standardAudioRefs.current.finalBeam : standardAudioRefs.current.beamShot;
+        const beam = isFinalHit
+          ? standardAudioRefs.current.finalBeam
+          : standardAudioRefs.current.beamShot;
         if (beam) {
           scheduleAudio(() => {
             const id = beam.play();
@@ -1655,38 +3536,47 @@ export default function LuckyCardReveal() {
 
         const impact = standardAudioRefs.current.beamImpact;
         if (impact) {
-          scheduleAudio(() => {
-            const id = impact.play();
-            impact.seek(0.72, id);
-            const volume = isFinalHit ? 0.88 : 0.66 + i * 0.04;
-            impact.volume(volume, id);
-            impact.fade(volume, 0, 750, id);
-            scheduleAudio(() => impact.stop(id), 1000);
-          }, (contact - 0.19) * 1000);
+          scheduleAudio(
+            () => {
+              const id = impact.play();
+              impact.seek(0.72, id);
+              const volume = isFinalHit ? 0.88 : 0.66 + i * 0.04;
+              impact.volume(volume, id);
+              impact.fade(volume, 0, 750, id);
+              scheduleAudio(() => impact.stop(id), 1000);
+            },
+            (contact - 0.19) * 1000,
+          );
         }
 
         if (!isFinalHit) {
           const shake = standardAudioRefs.current.cardShake;
           if (shake) {
-            scheduleAudio(() => {
-              const id = shake.play();
-              const volume = 0.15 + i * 0.02;
-              shake.volume(volume, id);
-              shake.fade(volume, 0, 450, id);
-              scheduleAudio(() => shake.stop(id), 600);
-            }, (contact - 0.14) * 1000);
+            scheduleAudio(
+              () => {
+                const id = shake.play();
+                const volume = 0.15 + i * 0.02;
+                shake.volume(volume, id);
+                shake.fade(volume, 0, 450, id);
+                scheduleAudio(() => shake.stop(id), 600);
+              },
+              (contact - 0.14) * 1000,
+            );
           }
         }
 
         if (isFinalHit) {
           const lock = standardAudioRefs.current.finalLock;
           if (lock) {
-            scheduleAudio(() => {
-              const id = lock.play();
-              lock.volume(0.80, id);
-              lock.fade(0.80, 0, 500, id);
-              scheduleAudio(() => lock.stop(id), 800);
-            }, (hitStart + 0.13) * 1000);
+            scheduleAudio(
+              () => {
+                const id = lock.play();
+                lock.volume(0.8, id);
+                lock.fade(0.8, 0, 500, id);
+                scheduleAudio(() => lock.stop(id), 800);
+              },
+              (hitStart + 0.13) * 1000,
+            );
           }
 
           const discharge = standardAudioRefs.current.finalDischarge;
@@ -1701,41 +3591,59 @@ export default function LuckyCardReveal() {
 
           const snap = standardAudioRefs.current.revealSnap;
           if (snap) {
-            scheduleAudio(() => {
-              const id = snap.play();
-              snap.seek(0.65, id);
-              snap.volume(0.28, id);
-              snap.fade(0.28, 0, 400, id);
-              scheduleAudio(() => snap.stop(id), 650);
-            }, Math.max(0, finalFlipEndForAudio - 0.65) * 1000);
+            scheduleAudio(
+              () => {
+                const id = snap.play();
+                snap.seek(0.65, id);
+                snap.volume(0.28, id);
+                snap.fade(0.28, 0, 400, id);
+                scheduleAudio(() => snap.stop(id), 650);
+              },
+              Math.max(0, finalFlipEndForAudio - 0.65) * 1000,
+            );
           }
 
           const arc = standardAudioRefs.current.electricalArc;
           if (arc) {
             // Mirror the Web Audio micro-flicker texture in the Howler fallback.
             const finalFlickers = [
-              { delay: 0.20, seek: 0.08, volume: 0.10, fade: 60, duration: 180 },
-              { delay: 0.52, seek: 0.42, volume: 0.08, fade: 50, duration: 150 },
-              { delay: 0.87, seek: 0.74, volume: 0.10, fade: 70, duration: 210 },
-              { delay: 1.18, seek: 1.02, volume: 0.065, fade: 50, duration: 170 }
+              { delay: 0.2, seek: 0.08, volume: 0.1, fade: 60, duration: 180 },
+              {
+                delay: 0.52,
+                seek: 0.42,
+                volume: 0.08,
+                fade: 50,
+                duration: 150,
+              },
+              { delay: 0.87, seek: 0.74, volume: 0.1, fade: 70, duration: 210 },
+              {
+                delay: 1.18,
+                seek: 1.02,
+                volume: 0.065,
+                fade: 50,
+                duration: 170,
+              },
             ];
 
             finalFlickers.forEach(({ delay, seek, volume, fade, duration }) => {
-              scheduleAudio(() => {
-                const id = arc.play();
-                arc.seek(seek, id);
-                arc.volume(volume, id);
-                arc.fade(volume, 0, fade, id);
-                scheduleAudio(() => arc.stop(id), duration);
-              }, (finalFlipStartForAudio + delay) * 1000);
+              scheduleAudio(
+                () => {
+                  const id = arc.play();
+                  arc.seek(seek, id);
+                  arc.volume(volume, id);
+                  arc.fade(volume, 0, fade, id);
+                  scheduleAudio(() => arc.stop(id), duration);
+                },
+                (finalFlipStartForAudio + delay) * 1000,
+              );
             });
 
             // Preserve the existing post-flip electrical residue.
             const postFlipStart = finalFlipEndForAudio + 0.05;
             scheduleAudio(() => {
               const id = arc.play();
-              arc.volume(0.30, id);
-              arc.fade(0.30, 0, 1800, id);
+              arc.volume(0.3, id);
+              arc.fade(0.3, 0, 1800, id);
               scheduleAudio(() => arc.stop(id), 2000);
             }, postFlipStart * 1000);
           }
@@ -1759,25 +3667,31 @@ export default function LuckyCardReveal() {
           scheduleAudio(() => sound.stop(id), 1200);
         }, hitStart * 1000);
 
-        scheduleAudio(() => {
-          const sound = audioRefs.current.beamImpact;
-          if (!sound) return;
-          const id = sound.play();
-          const volume = isFinalHit ? 0.9 : Math.min(0.68 + i * 0.06, 0.82);
-          sound.volume(volume, id);
-          sound.fade(volume, 0, 1500, id);
-          scheduleAudio(() => sound.stop(id), 1600);
-        }, (contact - 0.13) * 1000);
-
-        if (isFinalHit) {
-          scheduleAudio(() => {
-            const sound = audioRefs.current.finalLockOn;
+        scheduleAudio(
+          () => {
+            const sound = audioRefs.current.beamImpact;
             if (!sound) return;
             const id = sound.play();
-            sound.volume(0.86, id);
-            sound.fade(0.86, 0, 1100, id);
-            scheduleAudio(() => sound.stop(id), 1150);
-          }, (hitStart + 0.18) * 1000);
+            const volume = isFinalHit ? 0.9 : Math.min(0.68 + i * 0.06, 0.82);
+            sound.volume(volume, id);
+            sound.fade(volume, 0, 1500, id);
+            scheduleAudio(() => sound.stop(id), 1600);
+          },
+          (contact - 0.13) * 1000,
+        );
+
+        if (isFinalHit) {
+          scheduleAudio(
+            () => {
+              const sound = audioRefs.current.finalLockOn;
+              if (!sound) return;
+              const id = sound.play();
+              sound.volume(0.86, id);
+              sound.fade(0.86, 0, 1100, id);
+              scheduleAudio(() => sound.stop(id), 1150);
+            },
+            (hitStart + 0.18) * 1000,
+          );
 
           scheduleAudio(() => {
             const sound = audioRefs.current.finalDischarge;
@@ -1788,14 +3702,17 @@ export default function LuckyCardReveal() {
             scheduleAudio(() => sound.stop(id), 3000);
           }, finalFlipStartForAudio * 1000);
 
-          scheduleAudio(() => {
-            const sound = audioRefs.current.revealSnap;
-            if (!sound) return;
-            const id = sound.play();
-            sound.volume(0.52, id);
-            sound.fade(0.52, 0, 2000, id);
-            scheduleAudio(() => sound.stop(id), 2500);
-          }, Math.max(0, (finalFlipEndForAudio - 0.06) * 1000));
+          scheduleAudio(
+            () => {
+              const sound = audioRefs.current.revealSnap;
+              if (!sound) return;
+              const id = sound.play();
+              sound.volume(0.52, id);
+              sound.fade(0.52, 0, 2000, id);
+              scheduleAudio(() => sound.stop(id), 2500);
+            },
+            Math.max(0, (finalFlipEndForAudio - 0.06) * 1000),
+          );
 
           const postFlipStart = finalFlipEndForAudio + 0.06;
           scheduleAudio(() => {
@@ -1807,44 +3724,61 @@ export default function LuckyCardReveal() {
             scheduleAudio(() => sound.stop(id), 2200);
           }, postFlipStart * 1000);
 
-          scheduleAudio(() => {
-            Object.values(audioRefs.current).forEach(sound => {
-              if (sound) sound.stop();
-            });
-            audioTimersRef.current = [];
-          }, (postFlipStart + 4.0) * 1000);
+          scheduleAudio(
+            () => {
+              Object.values(audioRefs.current).forEach((sound) => {
+                if (sound) sound.stop();
+              });
+              audioTimersRef.current = [];
+            },
+            (postFlipStart + 4.0) * 1000,
+          );
         }
       }
     }
 
     // Non-final hits choreography
     for (let i = 0; i < totalHits - 1; i++) {
-        // Timeline for this hit
-        const hitStart = i * HIT_DURATION;
-        const P_ENTER = 0.2;
-        const P_WRAP = 0.4;
-        const P_HOLD = 1.0;
-        const P_SHAKE = 1.2;
+      // Timeline for this hit
+      const hitStart = i * HIT_DURATION;
+      const P_ENTER = 0.2;
+      const P_WRAP = 0.4;
+      const P_HOLD = 1.0;
+      const P_SHAKE = 1.2;
 
-        // Card reaction on EVERY IMPACT (wrap/hit moment) - perfectly synchronized with contact
-        // Contact occurs at P_WRAP
-        sequence.push([
-            cardRef.current,
-            { filter: "brightness(1.5)", scale: 0.98, x: [-8, 8, -4, 4, 0], rotateZ: [-1.5, 1.5, -0.5, 0.5, 0] },
-            { at: hitStart + P_WRAP, duration: 0.2, ease: "easeInOut" }
-        ]);
+      // Card reaction on EVERY IMPACT (wrap/hit moment) - perfectly synchronized with contact
+      // Contact occurs at P_WRAP
+      sequence.push([
+        cardRef.current,
+        {
+          filter: 'brightness(1.5)',
+          scale: 0.98,
+          x: [-8, 8, -4, 4, 0],
+          rotateZ: [-1.5, 1.5, -0.5, 0.5, 0],
+        },
+        { at: hitStart + P_WRAP, duration: 0.2, ease: 'easeInOut' },
+      ]);
 
-        // Card fights the grip starting exactly at contact (P_WRAP) until release (P_SHAKE)
-        // Wrap phase starts at P_WRAP and holds until P_SHAKE
-        const fightDuration = P_SHAKE - P_WRAP;
-        sequence.push([
-            cardRef.current,
-            { x: [-6, 6, -5, 5, -7, 7, -4, 4, -2, 2, 0], y: [-2, 2, -1, 1, -2, 2, -1, 1, 0, 0, 0], rotateZ: [-1.2, 1.2, -0.8, 0.8, -1.5, 1.5, -0.5, 0.5, 0], filter: "brightness(1.2)" },
-            { at: hitStart + P_WRAP, duration: fightDuration, ease: "linear" }
-        ]);
+      // Card fights the grip starting exactly at contact (P_WRAP) until release (P_SHAKE)
+      // Wrap phase starts at P_WRAP and holds until P_SHAKE
+      const fightDuration = P_SHAKE - P_WRAP;
+      sequence.push([
+        cardRef.current,
+        {
+          x: [-6, 6, -5, 5, -7, 7, -4, 4, -2, 2, 0],
+          y: [-2, 2, -1, 1, -2, 2, -1, 1, 0, 0, 0],
+          rotateZ: [-1.2, 1.2, -0.8, 0.8, -1.5, 1.5, -0.5, 0.5, 0],
+          filter: 'brightness(1.2)',
+        },
+        { at: hitStart + P_WRAP, duration: fightDuration, ease: 'linear' },
+      ]);
 
-        // Relax after release
-        sequence.push([cardRef.current, { scale: 1.0, filter: "brightness(0.7)" }, { at: hitStart + P_SHAKE, duration: 0.2 }]);
+      // Relax after release
+      sequence.push([
+        cardRef.current,
+        { scale: 1.0, filter: 'brightness(0.7)' },
+        { at: hitStart + P_SHAKE, duration: 0.2 },
+      ]);
     }
 
     // FINAL HIT
@@ -1854,24 +3788,56 @@ export default function LuckyCardReveal() {
     // Final Impact - tension grab (Energy Transfer)
     sequence.push([
       cardRef.current,
-      { filter: "brightness(2.5)", scale: 0.91, y: 18, rotateZ: -1 },
-      { at: finalHitStartTime + HIT_CONTACT_OFFSET, duration: 0.2, ease: "easeOut" }
+      { filter: 'brightness(2.5)', scale: 0.91, y: 18, rotateZ: -1 },
+      {
+        at: finalHitStartTime + HIT_CONTACT_OFFSET,
+        duration: 0.2,
+        ease: 'easeOut',
+      },
     ]);
 
     // The Reveal Flip / Throw
     const flipAbsTime = finalHitStartTime + F_FLIP_TIME;
 
     // Throw upwards and scale out with a bright hero exposure, initiating a 3D tumble
-    sequence.push([cardRef.current, { y: -60, scale: 1.08, rotateZ: 2, rotateX: 10, filter: "brightness(1.5)" }, { at: flipAbsTime, duration: 0.4, ease: "easeOut" }]);
+    sequence.push([
+      cardRef.current,
+      {
+        y: -60,
+        scale: 1.08,
+        rotateZ: 2,
+        rotateX: 10,
+        filter: 'brightness(1.5)',
+      },
+      { at: flipAbsTime, duration: 0.4, ease: 'easeOut' },
+    ]);
 
     // Settle back down, maintaining a subtle physical float
-    sequence.push([cardRef.current, { y: -5, scale: 1.0, rotateZ: -1, rotateX: -5, filter: "brightness(1.1)" }, { at: flipAbsTime + 0.4, duration: 0.8, ease: "easeInOut" }]);
+    sequence.push([
+      cardRef.current,
+      {
+        y: -5,
+        scale: 1.0,
+        rotateZ: -1,
+        rotateX: -5,
+        filter: 'brightness(1.1)',
+      },
+      { at: flipAbsTime + 0.4, duration: 0.8, ease: 'easeInOut' },
+    ]);
 
     // Continuous slow drift during the post-flip dissipation
-    sequence.push([cardRef.current, { y: 0, rotateZ: 0, rotateX: 0, filter: "brightness(1)" }, { at: flipAbsTime + 1.2, duration: 3.0, ease: "easeOut" }]);
+    sequence.push([
+      cardRef.current,
+      { y: 0, rotateZ: 0, rotateX: 0, filter: 'brightness(1)' },
+      { at: flipAbsTime + 1.2, duration: 3.0, ease: 'easeOut' },
+    ]);
 
     // Flip with overshoot
-    sequence.push([cardFlipRef.current, { rotateY: 180 }, { at: flipAbsTime, duration: 1.2, ease: "circOut" }]);
+    sequence.push([
+      cardFlipRef.current,
+      { rotateY: 180 },
+      { at: flipAbsTime, duration: 1.2, ease: 'circOut' },
+    ]);
 
     if (!shouldReduceMotion) {
       animationControlsRef.current = animate(sequence, { autoplay: true });
@@ -1883,7 +3849,8 @@ export default function LuckyCardReveal() {
       if (cardFlipRef.current) {
         cardFlipRef.current.style.transform = 'rotateY(180deg)';
       }
-      executeRevealState();
+      executeRevealState(currentTransactionId);
+      finishReveal(currentTransactionId);
     }
   };
 
@@ -1903,13 +3870,12 @@ export default function LuckyCardReveal() {
 
   return (
     <div
-      className="w-full max-w-sm mx-auto flex flex-col items-center px-4 py-2 md:py-4 space-y-3 md:space-y-6 select-none relative z-10"
+      className="relative z-10 mx-auto flex w-full max-w-sm flex-col items-center space-y-3 px-4 py-2 select-none md:space-y-6 md:py-4"
       data-motion-phase={revealMotionPhase ?? 'idle'}
     >
-
       {/* Cinematic Deep Space Background */}
-      <div className="fixed inset-0 z-[-20] w-full h-full pointer-events-none">
-        <picture className="absolute inset-0 w-full h-full">
+      <div className="pointer-events-none fixed inset-0 z-[-20] h-full w-full">
+        <picture className="absolute inset-0 h-full w-full">
           <source
             type="image/avif"
             srcSet="/NGC4216_crawford-1280w.avif 1280w, /NGC4216_crawford-1920w.avif 1920w, /NGC4216_crawford.avif 2949w"
@@ -1920,66 +3886,106 @@ export default function LuckyCardReveal() {
             srcSet="/NGC4216_crawford-1280w.webp 1280w, /NGC4216_crawford-1920w.webp 1920w, /NGC4216_crawford.webp 2949w"
             sizes="100vw"
           />
-          <source type="image/jpeg" srcSet="/NGC4216_crawford.jpg" sizes="100vw" />
+          <source
+            type="image/jpeg"
+            srcSet="/NGC4216_crawford.jpg"
+            sizes="100vw"
+          />
           <img
             src="/NGC4216_crawford.jpg"
             alt="Cosmic Space Background"
             width={2949}
             height={2847}
-            className="w-full h-full object-cover object-center"
+            className="h-full w-full object-cover object-center"
             aria-hidden="true"
-            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
           />
         </picture>
       </div>
 
       {/* Existing Background Canvas */}
 
-      
       {isGenerating && (
         <canvas
           ref={bgCanvasRef}
-          className="fixed inset-0 w-full h-full pointer-events-none z-[-10]"
+          className="pointer-events-none fixed inset-0 z-[-10] h-full w-full"
           style={{ mixBlendMode: 'screen' }}
         />
       )}
       {isGenerating && (
         <canvas
           ref={fgCanvasRef}
-          className="fixed inset-0 w-full h-full pointer-events-none z-[30]"
+          className="pointer-events-none fixed inset-0 z-[30] h-full w-full"
         />
       )}
 
-      <div className="w-full flex flex-col items-center text-center space-y-2">
+      <div className="flex w-full flex-col items-center space-y-2 text-center">
         {isReady && isRevealed && selectedCard && (
           <div className="text-lg font-bold text-gray-300">
-            Resets in: <MidnightCountdown fallback="--h --m --s"/>
+            Resets in: <MidnightCountdown fallback="--h --m --s" />
           </div>
         )}
 
         {isReady && !isRevealed && !selectedCard && (
           <div className="flex w-full flex-col items-center gap-2.5">
-          <button
-            type="button"
-            onClick={triggerCardDraw}
-            disabled={isGenerating}
-            aria-disabled={isGenerating}
-            aria-describedby="lucky-card-reveal-hint"
-            className="gold-3d-btn mt-4 flex w-full cursor-pointer touch-manipulation select-none items-center justify-center px-10 py-4 rounded-full font-extrabold text-lg tracking-wide transition-all disabled:cursor-not-allowed disabled:opacity-75 disabled:hover:scale-100 disabled:active:scale-100 relative overflow-hidden group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 sm:w-auto"
-            style={{ minHeight: 56 }}
-          >
-            <span className="relative z-10 flex items-center justify-center">{!isGenerating && <span className="gold-cta-emoji" aria-hidden="true">♠</span>}{isGenerating && <svg aria-hidden="true" className="animate-spin -ml-1 mr-2 h-5 w-5 text-current inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>}{isGenerating ? 'Revealing...' : "Reveal Today's Luck"}</span>
-          </button>
-          <p id="lucky-card-reveal-hint" className="max-w-[19rem] text-sm font-medium text-white/70">
-            {isGenerating ? 'Drawing your Lucky Card…' : 'Tap to reveal today’s Lucky Card'}
-          </p>
+            <button
+              type="button"
+              onClick={triggerCardDraw}
+              disabled={isGenerating}
+              aria-disabled={isGenerating}
+              aria-describedby="lucky-card-reveal-hint"
+              className="gold-3d-btn group relative mt-4 flex w-full cursor-pointer touch-manipulation items-center justify-center overflow-hidden rounded-full px-10 py-4 text-lg font-extrabold tracking-wide transition-all select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 disabled:cursor-not-allowed disabled:opacity-75 disabled:hover:scale-100 disabled:active:scale-100 sm:w-auto"
+              style={{ minHeight: 56 }}
+            >
+              <span className="relative z-10 flex items-center justify-center">
+                {!isGenerating && (
+                  <span className="gold-cta-emoji" aria-hidden="true">
+                    ♠
+                  </span>
+                )}
+                {isGenerating && (
+                  <svg
+                    aria-hidden="true"
+                    className="mr-2 -ml-1 inline-block h-5 w-5 animate-spin text-current"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    ></circle>
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    ></path>
+                  </svg>
+                )}
+                {isGenerating ? 'Revealing...' : "Reveal Today's Luck"}
+              </span>
+            </button>
+            <p
+              id="lucky-card-reveal-hint"
+              className="max-w-[19rem] text-sm font-medium text-white/70"
+            >
+              {isGenerating
+                ? 'Drawing your Lucky Card…'
+                : 'Tap to reveal today’s Lucky Card'}
+            </p>
           </div>
         )}
       </div>
 
       <div
         ref={scope}
-        className="w-full flex justify-center pt-6 pb-2 md:pt-16 md:pb-4 flex-shrink-0 relative"
+        className="relative flex w-full flex-shrink-0 justify-center pt-6 pb-2 md:pt-16 md:pb-4"
         style={{ perspective: '1200px' }}
       >
         {/* Tier-tinted charging aura while the beams strike. Decorative only. */}
@@ -2003,8 +4009,14 @@ export default function LuckyCardReveal() {
                 filter: 'blur(20px)',
                 willChange: 'opacity, transform',
               }}
-              initial={shouldReduceMotion ? false : { opacity: 0.16, scale: 0.94 }}
-              animate={shouldReduceMotion ? { opacity: 0.32, scale: 1 } : { opacity: 0.6, scale: 1.05 }}
+              initial={
+                shouldReduceMotion ? false : { opacity: 0.16, scale: 0.94 }
+              }
+              animate={
+                shouldReduceMotion
+                  ? { opacity: 0.32, scale: 1 }
+                  : { opacity: 0.6, scale: 1.05 }
+              }
               transition={resolveMotionTransition(
                 { duration: 4.2, ease: 'easeIn' },
                 { reducedMotion: shouldReduceMotion },
@@ -2036,7 +4048,11 @@ export default function LuckyCardReveal() {
                 clipPath: 'polygon(41% 0%, 59% 0%, 100% 100%, 0% 100%)',
                 filter: 'blur(10px)',
               }}
-              {...entranceMotion(shouldReduceMotion, { opacity: 0 }, { duration: 0.8 })}
+              {...entranceMotion(
+                shouldReduceMotion,
+                { opacity: 0 },
+                { duration: 0.8 },
+              )}
               animate={{ opacity: 1 }}
             />
             <motion.div
@@ -2052,7 +4068,11 @@ export default function LuckyCardReveal() {
                 background: `radial-gradient(circle at 50% 46%, rgba(${tierPresentation.accentRgb}, ${tierPresentation.spotlightOpacity}) 0%, rgba(${tierPresentation.accentRgb}, ${Number((tierPresentation.spotlightOpacity * 0.35).toFixed(3))}) 44%, rgba(${tierPresentation.accentRgb}, 0) 74%)`,
                 filter: 'blur(6px)',
               }}
-              {...entranceMotion(shouldReduceMotion, { opacity: 0, scale: 0.9 }, { duration: 0.9 })}
+              {...entranceMotion(
+                shouldReduceMotion,
+                { opacity: 0, scale: 0.9 },
+                { duration: 0.9 },
+              )}
               animate={{ opacity: 1, scale: 1 }}
             />
             <motion.div
@@ -2070,7 +4090,11 @@ export default function LuckyCardReveal() {
                 filter: `blur(${tierPresentation.haloBlur}px)`,
                 willChange: 'opacity',
               }}
-              {...entranceMotion(shouldReduceMotion, { opacity: 0 }, { duration: tierPresentation.revealDuration })}
+              {...entranceMotion(
+                shouldReduceMotion,
+                { opacity: 0 },
+                { duration: tierPresentation.revealDuration },
+              )}
               animate={{ opacity: 1 }}
             />
             <motion.div
@@ -2085,7 +4109,11 @@ export default function LuckyCardReveal() {
                 borderRadius: 24,
                 boxShadow: `0 0 0 1px rgba(${tierPresentation.accentRgb}, ${tierPresentation.rimOpacity}), 0 0 ${tierPresentation.rimBlur}px rgba(${tierPresentation.accentRgb}, ${Number((tierPresentation.rimOpacity * 0.8).toFixed(3))})`,
               }}
-              {...entranceMotion(shouldReduceMotion, { opacity: 0 }, { duration: tierPresentation.revealDuration })}
+              {...entranceMotion(
+                shouldReduceMotion,
+                { opacity: 0 },
+                { duration: tierPresentation.revealDuration },
+              )}
               animate={{ opacity: 1 }}
             />
 
@@ -2106,7 +4134,13 @@ export default function LuckyCardReveal() {
                   initial={{ opacity: 0, scale: 0.86 }}
                   animate={{
                     opacity: [0, tierPresentation.shockwaveOpacity, 0],
-                    scale: [0.86, tierPresentation.shockwaveScale, Number((tierPresentation.shockwaveScale * 1.06).toFixed(2))],
+                    scale: [
+                      0.86,
+                      tierPresentation.shockwaveScale,
+                      Number(
+                        (tierPresentation.shockwaveScale * 1.06).toFixed(2),
+                      ),
+                    ],
                   }}
                   transition={{ duration: 1.05, delay: 0.04, ease: 'easeOut' }}
                 />
@@ -2124,8 +4158,20 @@ export default function LuckyCardReveal() {
                   }}
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{
-                    opacity: [0, Number((tierPresentation.shockwaveOpacity * 0.6).toFixed(3)), 0],
-                    scale: [0.9, Number((tierPresentation.shockwaveScale * 0.92).toFixed(2)), tierPresentation.shockwaveScale],
+                    opacity: [
+                      0,
+                      Number(
+                        (tierPresentation.shockwaveOpacity * 0.6).toFixed(3),
+                      ),
+                      0,
+                    ],
+                    scale: [
+                      0.9,
+                      Number(
+                        (tierPresentation.shockwaveScale * 0.92).toFixed(2),
+                      ),
+                      tierPresentation.shockwaveScale,
+                    ],
                   }}
                   transition={{ duration: 1.25, delay: 0.16, ease: 'easeOut' }}
                 />
@@ -2150,7 +4196,11 @@ export default function LuckyCardReveal() {
                       y: -ember.rise,
                       scale: [0.6, 1, 0.35],
                     }}
-                    transition={{ duration: 2.1 + index * 0.12, delay: ember.delay, ease: 'easeOut' }}
+                    transition={{
+                      duration: 2.1 + index * 0.12,
+                      delay: ember.delay,
+                      ease: 'easeOut',
+                    }}
                   />
                 ))}
               </>
@@ -2164,10 +4214,15 @@ export default function LuckyCardReveal() {
                 left: '50%',
                 bottom: -14,
                 marginLeft: -150,
-                background: 'radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.26) 48%, rgba(0, 0, 0, 0) 80%)',
+                background:
+                  'radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.26) 48%, rgba(0, 0, 0, 0) 80%)',
                 filter: 'blur(6px)',
               }}
-              {...entranceMotion(shouldReduceMotion, { opacity: 0, scaleX: 0.82 }, { duration: 0.7 })}
+              {...entranceMotion(
+                shouldReduceMotion,
+                { opacity: 0, scaleX: 0.82 },
+                { duration: 0.7 },
+              )}
               animate={{ opacity: 1, scaleX: 1 }}
             />
           </div>
@@ -2175,12 +4230,12 @@ export default function LuckyCardReveal() {
 
         <motion.div
           ref={cardRef}
-          className="card-container relative z-20 w-[280px] h-[405px] cursor-pointer mx-auto flex-shrink-0 [WebkitTapHighlightColor:transparent] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-400 rounded-2xl"
+          className="card-container [WebkitTapHighlightColor:transparent] relative z-20 mx-auto h-[405px] w-[280px] flex-shrink-0 cursor-pointer rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-400"
         >
-          <div className="relative w-full h-full">
+          <div className="relative h-full w-full">
             <div
               ref={cardFlipRef}
-              className="w-full h-full relative"
+              className="relative h-full w-full"
               style={{
                 transformStyle: 'preserve-3d',
               }}
@@ -2190,15 +4245,29 @@ export default function LuckyCardReveal() {
                 style={{ backfaceVisibility: 'hidden' }}
               >
                 <div
-                  className="absolute inset-0 rounded-2xl overflow-hidden shadow-2xl"
+                  className="absolute inset-0 overflow-hidden rounded-2xl shadow-2xl"
                   style={cardPolishFrameStyle}
                 >
-                  <picture className="absolute inset-0 w-full h-full">
-                    <source type="image/avif" srcSet="/IMG_20260728_220305_112042.avif" />
-                    <source type="image/webp" srcSet="/IMG_20260728_220305_112042.webp" />
-                    <img alt="Card Back Face" className="w-full h-full object-cover rounded-2xl" src="/IMG_20260728_220305_112042.webp" />
+                  <picture className="absolute inset-0 h-full w-full">
+                    <source
+                      type="image/avif"
+                      srcSet="/IMG_20260728_220305_112042.avif"
+                    />
+                    <source
+                      type="image/webp"
+                      srcSet="/IMG_20260728_220305_112042.webp"
+                    />
+                    <img
+                      alt="Card Back Face"
+                      className="h-full w-full rounded-2xl object-cover"
+                      src="/IMG_20260728_220305_112042.webp"
+                    />
                   </picture>
-                  <CardFinish tierPresentation={tierPresentation} revealed={false} shouldReduceMotion={shouldReduceMotion} />
+                  <CardFinish
+                    tierPresentation={tierPresentation}
+                    revealed={false}
+                    shouldReduceMotion={shouldReduceMotion}
+                  />
                 </div>
               </div>
 
@@ -2211,22 +4280,40 @@ export default function LuckyCardReveal() {
                 }}
               >
                 <div
-                  data-card-frame={preserveCoastToCoastPolish ? 'authored' : 'polish'}
-                  className="absolute inset-0 rounded-2xl overflow-hidden shadow-2xl"
-                  style={preserveCoastToCoastPolish ? undefined : cardPolishFrameStyle}
+                  data-card-frame={
+                    preserveCoastToCoastPolish ? 'authored' : 'polish'
+                  }
+                  className="absolute inset-0 overflow-hidden rounded-2xl shadow-2xl"
+                  style={
+                    preserveCoastToCoastPolish
+                      ? undefined
+                      : cardPolishFrameStyle
+                  }
                 >
                   {selectedCard && selectedCard.image && !imageError ? (
-                    <picture className="absolute inset-0 w-full h-full">
+                    <picture className="absolute inset-0 h-full w-full">
                       <source type="image/avif" srcSet={selectedCard.image} />
-                      <source type="image/webp" srcSet={selectedCard.image.replace('.avif', '.webp')} />
-                      <img alt={selectedCard.title || 'Revealed Card'} className="w-full h-full object-cover rounded-2xl" onError={() => setImageError(true)} src={selectedCard.image.replace('.avif', '.webp')} />
+                      <source
+                        type="image/webp"
+                        srcSet={selectedCard.image.replace('.avif', '.webp')}
+                      />
+                      <img
+                        alt={selectedCard.title || 'Revealed Card'}
+                        className="h-full w-full rounded-2xl object-cover"
+                        onError={() => setImageError(true)}
+                        src={selectedCard.image.replace('.avif', '.webp')}
+                      />
                     </picture>
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-center p-4 text-amber-200">
+                    <div className="flex h-full w-full items-center justify-center p-4 text-center text-amber-200">
                       Lucky Pick 🍁 Canada.ca
                     </div>
                   )}
-                  <CardFinish tierPresentation={tierPresentation} revealed={isRevealed} shouldReduceMotion={shouldReduceMotion} />
+                  <CardFinish
+                    tierPresentation={tierPresentation}
+                    revealed={isRevealed}
+                    shouldReduceMotion={shouldReduceMotion}
+                  />
                   {isRevealed && (
                     <div
                       aria-hidden="true"
@@ -2245,54 +4332,75 @@ export default function LuckyCardReveal() {
         </motion.div>
       </div>
 
-      <div className="w-full flex items-center justify-center gap-3 pt-6 pb-2 relative z-40 shrink-0">
+      <div className="relative z-40 flex w-full shrink-0 items-center justify-center gap-3 pt-6 pb-2">
         <CollectionBinder />
         <IntentPrefetchLink
           href="/"
-          className="flex-1 min-w-0 inline-flex items-center justify-center min-h-11 px-4 py-2.5 rounded-xl bg-black/40 backdrop-blur-md border border-white/10 text-white/90 text-sm font-semibold tracking-wide whitespace-nowrap shadow-[0_4px_12px_rgba(0,0,0,0.3)] hover:bg-white/10 hover:border-white/20 hover:text-white active:scale-[0.98] transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+          className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm font-semibold tracking-wide whitespace-nowrap text-white/90 shadow-[0_4px_12px_rgba(0,0,0,0.3)] backdrop-blur-md transition-all duration-300 hover:border-white/20 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 active:scale-[0.98]"
         >
           Return to Home
         </IntentPrefetchLink>
       </div>
 
       {isReady && isRevealed && selectedCard && (
-        <div className="w-full flex flex-col items-center space-y-4 pt-1 animate-fade-in">
+        <div className="flex w-full animate-fade-in flex-col items-center space-y-4 pt-1">
           <motion.div
             data-tier={tierPresentation.id}
             className="flex flex-col items-center gap-1.5 text-center"
-            {...entranceMotion(shouldReduceMotion, { opacity: 0, y: 12 }, { duration: 0.55, delay: 0.12 })}
+            {...entranceMotion(
+              shouldReduceMotion,
+              { opacity: 0, y: 12 },
+              { duration: 0.55, delay: 0.12 },
+            )}
             animate={{ opacity: 1, y: 0 }}
           >
             <span
-              className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-[0.8rem] font-bold uppercase tracking-[0.22em]"
+              className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-[0.8rem] font-bold tracking-[0.22em] uppercase"
               style={{
                 color: tierPresentation.chipText,
                 backgroundColor: `rgba(${tierPresentation.accentRgb}, 0.12)`,
                 boxShadow: `inset 0 0 0 1px rgba(${tierPresentation.accentRgb}, 0.45)`,
               }}
             >
-              <span style={{ color: tierPresentation.accent }} aria-hidden="true">{tierPresentation.glyph}</span>
+              <span
+                style={{ color: tierPresentation.accent }}
+                aria-hidden="true"
+              >
+                {tierPresentation.glyph}
+              </span>
               {tierPresentation.label} Tier
             </span>
-            <h2 className="text-2xl font-black tracking-tight text-white drop-shadow-lg">{selectedCard.title}</h2>
-            <p className="text-[0.8rem] font-semibold uppercase tracking-[0.18em] text-white/50">Series 1 · Added to your collection</p>
+            <h2 className="text-2xl font-black tracking-tight text-white drop-shadow-lg">
+              {selectedCard.title}
+            </h2>
+            <p className="text-[0.8rem] font-semibold tracking-[0.18em] text-white/50 uppercase">
+              Series 1 · Added to your collection
+            </p>
           </motion.div>
           <motion.div
-            className="w-full p-6 bg-black/40 backdrop-blur-xl rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-white/10 text-center relative overflow-hidden"
+            className="relative w-full overflow-hidden rounded-2xl border border-white/10 bg-black/40 p-6 text-center shadow-[0_8px_32px_rgba(0,0,0,0.4)] backdrop-blur-xl"
             style={{ borderColor: `rgba(${tierPresentation.accentRgb}, 0.3)` }}
-            {...entranceMotion(shouldReduceMotion, { opacity: 0, y: 10 }, { duration: 0.5, delay: 0.24 })}
+            {...entranceMotion(
+              shouldReduceMotion,
+              { opacity: 0, y: 10 },
+              { duration: 0.5, delay: 0.24 },
+            )}
             animate={{ opacity: 1, y: 0 }}
           >
-            <p className="text-lg italic text-amber-50/90 font-serif leading-relaxed drop-shadow-md">
+            <p className="font-serif text-lg leading-relaxed text-amber-50/90 italic drop-shadow-md">
               "{selectedCard.quote || 'Your lucky moment awaits.'}"
             </p>
           </motion.div>
           <motion.div
-            className="w-full flex justify-center pb-4"
-            {...entranceMotion(shouldReduceMotion, { opacity: 0, y: 8 }, { duration: 0.45, delay: 0.34 })}
+            className="flex w-full justify-center pb-4"
+            {...entranceMotion(
+              shouldReduceMotion,
+              { opacity: 0, y: 8 },
+              { duration: 0.45, delay: 0.34 },
+            )}
             animate={{ opacity: 1, y: 0 }}
           >
-            <LuckyCardShare card={selectedCard}/>
+            <LuckyCardShare card={selectedCard} />
           </motion.div>
         </div>
       )}

@@ -12,7 +12,10 @@ import { describe, expect, it } from 'vitest';
  * keeping every authored cue, volume and preload.
  */
 
-const source = readFileSync(join(process.cwd(), 'app/lucky-card-reveal.js'), 'utf8');
+const source = readFileSync(
+  join(process.cwd(), 'app/lucky-card-reveal.js'),
+  'utf8',
+);
 
 const STANDARD_CUES = [
   'standard_beam_shot',
@@ -51,7 +54,8 @@ const LEGACY_CUES = [
 describe('Standard reveal audio delivery', () => {
   it('names each standard cue URL exactly once', () => {
     for (const cue of STANDARD_CUES) {
-      const matches = source.match(new RegExp(`/sounds/${cue}\\.mp3`, 'g')) || [];
+      const matches =
+        source.match(new RegExp(`/sounds/${cue}\\.mp3`, 'g')) || [];
       expect(matches, cue).toHaveLength(1);
     }
   });
@@ -62,31 +66,47 @@ describe('Standard reveal audio delivery', () => {
 
     // Every standard Howl takes its source from the fetched map.
     for (const key of Object.keys(STANDARD_VOLUMES)) {
-      expect(source).toContain(`standardAudioRefs.current.${key} = new Howl({\n      src: [sources.${key}],`);
+      expect(source).toContain(
+        `standardAudioRefs.current.${key} = new Howl({\n      src: [sources.${key}],`,
+      );
     }
 
     // The fetched buffers become object URLs, and those URLs are released.
-    expect(source).toContain("const objectUrl = URL.createObjectURL(new Blob([arrayBuffer], { type: 'audio/mpeg' }));");
-    expect(source).toContain('objectUrls.forEach(objectUrl => URL.revokeObjectURL(objectUrl));');
+    expect(source).toMatch(
+      /const objectUrl = URL\.createObjectURL\(\s*new Blob\(\[arrayBuffer\], \{ type: 'audio\/mpeg' \}\),?\s*\);/,
+    );
+    expect(source).toMatch(
+      /objectUrls\.forEach\(\(objectUrl\) => URL\.revokeObjectURL\(objectUrl\)\);/,
+    );
     expect(source).toContain('blobSources[key] = objectUrl;');
     expect(source).toContain('createStandardHowls(blobSources);');
   });
 
   it('keeps the authored mix and preload for every standard cue', () => {
     for (const [key, volume] of Object.entries(STANDARD_VOLUMES)) {
-      expect(source, key).toContain(`standardAudioRefs.current.${key} = new Howl({\n      src: [sources.${key}],\n      volume: ${volume},\n      preload: true`);
+      expect(source, key).toContain(
+        `standardAudioRefs.current.${key} = new Howl({\n      src: [sources.${key}],\n      volume: ${volume},\n      preload: true`,
+      );
     }
   });
 
   it('keeps the Web Audio path and the failure fallback intact', () => {
     expect(source).toContain('rawAudioDataRef.current[key] = arrayBuffer;');
     expect(source).toContain('standardAudioPreloadRef.current = Promise.all(');
-    expect(source).toContain('const preloadPromise = standardAudioPreloadRef.current;');
-    expect(source).toContain('const preloadSucceeded = preloadPromise ? await preloadPromise : false;');
-    expect(source).toContain('audioBuffersRef.current[key] = await ctx.decodeAudioData(clonedBuffer);');
+    expect(source).toContain(
+      'const preloadPromise = standardAudioPreloadRef.current;',
+    );
+    expect(source).toMatch(
+      /const preloadSucceeded = preloadPromise\s*\?\s*await preloadPromise\s*:\s*false;/,
+    );
+    expect(source).toMatch(
+      /audioBuffersRef\.current\[key\]\s*=\s*await ctx\.decodeAudioData\(clonedBuffer\);/,
+    );
 
     // A failed fetch still builds the Howl set from the authored URLs.
-    expect(source).toContain('if (!disposed) createStandardHowls(audioSources);');
+    expect(source).toContain(
+      'if (!disposed) createStandardHowls(audioSources);',
+    );
     // Short description of the contract, so a later edit cannot drop it silently.
     expect(source).toContain('audit: 8 duplicates');
   });

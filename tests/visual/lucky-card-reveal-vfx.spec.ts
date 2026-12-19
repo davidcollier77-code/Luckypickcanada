@@ -1,0 +1,570 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const STORAGE_KEY = 'lucky-pick-canada-todays-lucky-moment';
+const COLLECTION_KEY = 'unlockedCards';
+const WCAG_22_AA_TAGS = [
+  'wcag2a',
+  'wcag2aa',
+  'wcag21a',
+  'wcag21aa',
+  'wcag22aa',
+];
+
+const TIERS = [
+  {
+    tier: 'standard',
+    roll: 0.1,
+    cardId: 'number-seeker',
+    title: 'The Number Seeker',
+  },
+  {
+    tier: 'premium',
+    roll: 0.5,
+    cardId: 'northern-lights',
+    title: 'The Northern Lights',
+  },
+  {
+    tier: 'flagship',
+    roll: 0.9,
+    cardId: 'lucky-golden-pick',
+    title: 'Lucky Golden Pick',
+  },
+] as const;
+
+type TierConfig = (typeof TIERS)[number];
+type RevealWrite = { key: string; value: string; at: number };
+
+declare global {
+  interface Window {
+    __revealStorageWrites?: RevealWrite[];
+    __revealCollectionEvents?: number;
+    __revealConsoleErrors?: string[];
+  }
+}
+
+async function openReveal(page: Page) {
+  await page.goto('/reveal', {
+    waitUntil: 'domcontentloaded',
+    timeout: 60_000,
+  });
+  const button = page.getByRole('button', { name: "Reveal Today's Luck" });
+  await expect(button).toBeVisible({ timeout: 30_000 });
+  return button;
+}
+
+async function installProbes(page: Page) {
+  await page.evaluate(() => {
+    window.__revealStorageWrites = [];
+    window.__revealCollectionEvents = 0;
+    const originalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function patchedSetItem(
+      key: string,
+      value: string,
+    ) {
+      if (
+        key === 'lucky-pick-canada-todays-lucky-moment' ||
+        key === 'unlockedCards'
+      ) {
+        window.__revealStorageWrites?.push({
+          key,
+          value,
+          at: performance.now(),
+        });
+      }
+      return originalSetItem.call(this, key, value);
+    };
+    window.addEventListener('unlockedCardsUpdated', () => {
+      window.__revealCollectionEvents =
+        (window.__revealCollectionEvents ?? 0) + 1;
+    });
+  });
+}
+
+async function stubRevealRandomness(page: Page, roll: number) {
+  await page.evaluate((tierRoll) => {
+    let firstCall = true;
+    crypto.getRandomValues = ((array: ArrayBufferView) => {
+      const values = array as unknown as {
+        length: number;
+        [index: number]: number;
+      };
+      for (let index = 0; index < values.length; index += 1) values[index] = 0;
+      if (firstCall && values.length > 0) {
+        values[0] = Math.floor(tierRoll * 0xffffffff);
+      }
+      firstCall = false;
+      return array;
+    }) as typeof crypto.getRandomValues;
+  }, roll);
+}
+
+async function clickReveal(
+  page: Page,
+  button: ReturnType<Page['getByRole']>,
+  expectCanvases: boolean,
+) {
+  await expect(async () => {
+    if (expectCanvases) {
+      const count = await page.locator('canvas').count();
+      if (count < 2) await button.click({ timeout: 3_000 }).catch(() => {});
+      await expect
+        .poll(() => page.locator('canvas').count(), { timeout: 1_500 })
+        .toBe(2);
+    } else {
+      const stageCount = await page.locator('[data-reveal-stage]').count();
+      if (stageCount === 0)
+        await button.click({ timeout: 3_000 }).catch(() => {});
+      await expect
+        .poll(() => page.locator('[data-reveal-stage]').count(), {
+          timeout: 1_500,
+        })
+        .toBe(1);
+    }
+  }).toPass({ timeout: 20_000, intervals: [200, 400, 800] });
+}
+
+async function readWrites(page: Page) {
+  return page.evaluate(() => ({
+    writes: window.__revealStorageWrites ?? [],
+    collectionEvents: window.__revealCollectionEvents ?? 0,
+  }));
+}
+
+async function expectSingleRevealStorage(page: Page, cardId: string) {
+  await expect
+    .poll(
+      async () => {
+        const { writes } = await readWrites(page);
+        return {
+          daily: writes.filter((write) => write.key === STORAGE_KEY).length,
+          collection: writes.filter((write) => write.key === COLLECTION_KEY)
+            .length,
+        };
+      },
+      { timeout: 5_000 },
+    )
+    .toEqual({ daily: 1, collection: 1 });
+
+  const { writes, collectionEvents } = await readWrites(page);
+  const dailyWrite = writes.find((write) => write.key === STORAGE_KEY);
+  const collectionWrite = writes.find((write) => write.key === COLLECTION_KEY);
+  expect(dailyWrite).toBeTruthy();
+  expect(collectionWrite).toBeTruthy();
+  const daily = JSON.parse(dailyWrite!.value) as {
+    cardId: string;
+    quote: string;
+    revealDate: string;
+  };
+  expect(daily.cardId).toBe(cardId);
+  expect(daily.quote.length).toBeGreaterThan(0);
+  expect(daily.revealDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  const collection = JSON.parse(collectionWrite!.value) as string[];
+  expect(collection).toEqual([cardId]);
+  expect(collectionEvents).toBe(1);
+}
+
+type CanvasSample = {
+  width: number;
+  height: number;
+  zIndex: string;
+  mixBlendMode: string;
+  electric: number;
+  metal: number;
+  painted: number;
+};
+
+async function sampleRevealCanvases(
+  page: Page,
+  tier: TierConfig['tier'],
+): Promise<CanvasSample[]> {
+  return page.evaluate((activeTier) => {
+    const isMetal = (red: number, green: number, blue: number) => {
+      if (activeTier === 'standard') {
+        return (
+          red > 130 &&
+          red > blue + 42 &&
+          green > 52 &&
+          green < red - 12 &&
+          blue < 178
+        );
+      }
+      if (activeTier === 'flagship') {
+        return red > 150 && red > blue + 62 && green > 78 && green > blue + 22;
+      }
+      // Premium is pewter/silver: bright neutral grey with little channel spread.
+      return (
+        red > 130 &&
+        green > 135 &&
+        blue > 140 &&
+        Math.abs(red - green) < 28 &&
+        Math.abs(green - blue) < 28 &&
+        blue - red < 34
+      );
+    };
+    const isElectric = (red: number, green: number, blue: number) =>
+      (blue > 145 && blue > red + 45 && green > 66) ||
+      (blue > 210 && green > 190 && red > 150 && blue - red > 18);
+
+    return Array.from(document.querySelectorAll('canvas')).map((canvas) => {
+      const context = canvas.getContext('2d');
+      const style = getComputedStyle(canvas);
+      if (!context || canvas.width === 0 || canvas.height === 0) {
+        return {
+          width: canvas.width,
+          height: canvas.height,
+          zIndex: style.zIndex,
+          mixBlendMode: style.mixBlendMode,
+          electric: 0,
+          metal: 0,
+          painted: 0,
+        };
+      }
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+      let electric = 0;
+      let metal = 0;
+      let painted = 0;
+      for (let y = 0; y < canvas.height; y += 2) {
+        for (let x = 0; x < canvas.width; x += 2) {
+          const index = (y * canvas.width + x) * 4;
+          const alpha = data[index + 3];
+          if (alpha < 24) continue;
+          painted += 1;
+          const red = data[index];
+          const green = data[index + 1];
+          const blue = data[index + 2];
+          if (isElectric(red, green, blue)) electric += 1;
+          if (isMetal(red, green, blue)) metal += 1;
+        }
+      }
+      return {
+        width: canvas.width,
+        height: canvas.height,
+        zIndex: style.zIndex,
+        mixBlendMode: style.mixBlendMode,
+        electric,
+        metal,
+        painted,
+      };
+    });
+  }, tier);
+}
+
+async function assertPostFlipVisuals(page: Page, tier: TierConfig) {
+  const stage = page.locator(`[data-reveal-stage="${tier.tier}"]`);
+  await expect(stage).toBeVisible({ timeout: 18_000 });
+  await expect(page.getByRole('heading', { name: tier.title })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /Share/i }).first(),
+  ).toBeVisible();
+
+  // The post-flip canvases stay mounted for the 4.2 s material window.
+  await expect
+    .poll(() => page.locator('canvas').count(), { timeout: 2_000 })
+    .toBe(2);
+  const layers = await page.locator('canvas').evaluateAll((canvases) =>
+    canvases.map((canvas) => {
+      const style = getComputedStyle(canvas);
+      return {
+        zIndex: style.zIndex,
+        mixBlendMode: style.mixBlendMode,
+        fixed: style.position,
+      };
+    }),
+  );
+  expect(layers).toHaveLength(2);
+  expect(layers[0]).toMatchObject({
+    zIndex: '-10',
+    mixBlendMode: 'screen',
+    fixed: 'fixed',
+  });
+  expect(layers[1]).toMatchObject({ zIndex: '30', fixed: 'fixed' });
+
+  // Sample two moments ~1.9-2.25 s into the linear post-flip window so a
+  // flickering arc frame cannot produce a false negative: molten side flows,
+  // pools and attached drips are present while late blue-white arcs crackle.
+  await page.waitForTimeout(1_900);
+  const firstSamples = await sampleRevealCanvases(page, tier.tier);
+  await page.waitForTimeout(350);
+  const secondSamples = await sampleRevealCanvases(page, tier.tier);
+  const samples = firstSamples.map((first, index) => ({
+    ...first,
+    electric: Math.max(first.electric, secondSamples[index]?.electric ?? 0),
+    metal: Math.max(first.metal, secondSamples[index]?.metal ?? 0),
+    painted: Math.max(first.painted, secondSamples[index]?.painted ?? 0),
+  }));
+  expect(samples, 'two reveal canvases during post-flip').toHaveLength(2);
+  const [background, foreground] = samples;
+  expect(background.width).toBeGreaterThan(0);
+  expect(foreground.width).toBe(background.width);
+  expect(
+    background.electric,
+    `${tier.tier} background electric pixels`,
+  ).toBeGreaterThan(50);
+  expect(
+    foreground.electric,
+    `${tier.tier} foreground electric pixels`,
+  ).toBeGreaterThan(60);
+  expect(
+    foreground.metal,
+    `${tier.tier} foreground molten metal pixels`,
+  ).toBeGreaterThan(180);
+  expect(
+    foreground.painted,
+    `${tier.tier} foreground painted pixels`,
+  ).toBeGreaterThan(350);
+
+  const axe = await new AxeBuilder({ page })
+    .withTags(WCAG_22_AA_TAGS)
+    .analyze();
+  expect(axe.violations, `${tier.tier} revealed-state axe violations`).toEqual(
+    [],
+  );
+}
+
+for (const tier of TIERS) {
+  test(`${tier.tier} reveal paints blue-white electricity and ${tier.tier} molten metal, then completes once`, async ({
+    page,
+  }) => {
+    test.setTimeout(50_000);
+    const button = await openReveal(page);
+    await installProbes(page);
+    await stubRevealRandomness(page, tier.roll);
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+
+    await clickReveal(page, button, true);
+    await expect(page.locator('[data-motion-phase="charging"]')).toHaveCount(
+      1,
+      { timeout: 4_000 },
+    );
+    await expect.poll(() => page.locator('canvas').count()).toBe(2);
+
+    await assertPostFlipVisuals(page, tier);
+
+    // Natural completion removes both canvases and leaves the result stable.
+    await expect
+      .poll(() => page.locator('canvas').count(), { timeout: 6_000 })
+      .toBe(0);
+    await expect(page.locator('[data-reveal-stage]')).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: tier.title })).toBeVisible();
+    await expectSingleRevealStorage(page, tier.cardId);
+
+    await page.waitForTimeout(500);
+    expect(await page.locator('canvas').count()).toBe(0);
+    const { writes, collectionEvents } = await readWrites(page);
+    expect(writes.filter((write) => write.key === STORAGE_KEY)).toHaveLength(1);
+    expect(writes.filter((write) => write.key === COLLECTION_KEY)).toHaveLength(
+      1,
+    );
+    expect(collectionEvents).toBe(1);
+    expect(pageErrors).toEqual([]);
+  });
+}
+
+test('reduced motion reveals the card immediately, clears generating state and writes once', async ({
+  page,
+}) => {
+  test.setTimeout(25_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const button = await openReveal(page);
+  await installProbes(page);
+  await stubRevealRandomness(page, TIERS[0].roll);
+
+  const clickedAt = Date.now();
+  await clickReveal(page, button, false);
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible({
+    timeout: 2_000,
+  });
+  expect(Date.now() - clickedAt).toBeLessThan(2_500);
+  await expect(page.locator('canvas')).toHaveCount(0);
+  await expect(page.locator('[data-motion-phase="presented"]')).toHaveCount(1);
+  await expect(page.getByText('Drawing your Lucky Card…')).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: TIERS[0].title }),
+  ).toBeVisible();
+  await expectSingleRevealStorage(page, TIERS[0].cardId);
+
+  await page.waitForTimeout(700);
+  expect(await page.locator('canvas').count()).toBe(0);
+  const { writes, collectionEvents } = await readWrites(page);
+  expect(writes.filter((write) => write.key === STORAGE_KEY)).toHaveLength(1);
+  expect(writes.filter((write) => write.key === COLLECTION_KEY)).toHaveLength(
+    1,
+  );
+  expect(collectionEvents).toBe(1);
+});
+
+test('unavailable Canvas 2D fails open at the flip boundary without sticking in generating state', async ({
+  page,
+}) => {
+  test.setTimeout(30_000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const button = await openReveal(page);
+  await installProbes(page);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.evaluate(() => {
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function patchedGetContext(
+      this: HTMLCanvasElement,
+      contextId: string,
+      ...args: unknown[]
+    ) {
+      if (contextId === '2d') return null;
+      return originalGetContext.apply(this, [contextId, ...args] as Parameters<
+        typeof originalGetContext
+      >);
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  await stubRevealRandomness(page, TIERS[0].roll);
+
+  const clickedAt = Date.now();
+  await clickReveal(page, button, true);
+  await expect(page.locator('[data-motion-phase="charging"]')).toHaveCount(1, {
+    timeout: 4_000,
+  });
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible({
+    timeout: 8_500,
+  });
+  expect(Date.now() - clickedAt).toBeLessThan(9_000);
+  await expect
+    .poll(() => page.locator('canvas').count(), { timeout: 2_000 })
+    .toBe(0);
+  await expect(page.locator('[data-motion-phase="presented"]')).toHaveCount(1);
+  await expect(
+    page.getByRole('heading', { name: TIERS[0].title }),
+  ).toBeVisible();
+  await expectSingleRevealStorage(page, TIERS[0].cardId);
+  expect(pageErrors).toEqual([]);
+});
+
+test('a canvas rendering exception fails open at the flip boundary without sticking', async ({
+  page,
+}) => {
+  test.setTimeout(30_000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const button = await openReveal(page);
+  await installProbes(page);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.evaluate(() => {
+    CanvasRenderingContext2D.prototype.createRadialGradient =
+      function failingGradient() {
+        throw new Error('simulated canvas rendering failure');
+      };
+  });
+  await stubRevealRandomness(page, TIERS[0].roll);
+
+  const clickedAt = Date.now();
+  await clickReveal(page, button, true);
+  await expect(page.locator('[data-motion-phase="charging"]')).toHaveCount(1, {
+    timeout: 4_000,
+  });
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible({
+    timeout: 8_500,
+  });
+  expect(Date.now() - clickedAt).toBeLessThan(9_000);
+  await expect
+    .poll(() => page.locator('canvas').count(), { timeout: 2_000 })
+    .toBe(0);
+  await expect(page.locator('[data-motion-phase="presented"]')).toHaveCount(1);
+  await expect(
+    page.getByRole('heading', { name: TIERS[0].title }),
+  ).toBeVisible();
+  await expectSingleRevealStorage(page, TIERS[0].cardId);
+  expect(pageErrors).toEqual([]);
+});
+
+test('context loss before reveal fails open at the flip boundary and ignores a late restore', async ({
+  page,
+}) => {
+  test.setTimeout(30_000);
+  const button = await openReveal(page);
+  await installProbes(page);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await stubRevealRandomness(page, TIERS[0].roll);
+
+  const clickedAt = Date.now();
+  await clickReveal(page, button, true);
+  await expect.poll(() => page.locator('canvas').count()).toBe(2);
+  await page.waitForTimeout(450);
+  await page
+    .locator('canvas')
+    .first()
+    .evaluate((canvas) => {
+      canvas.dispatchEvent(new Event('contextlost'));
+    });
+  await page.waitForTimeout(80);
+  await page
+    .locator('canvas')
+    .first()
+    .evaluate((canvas) => {
+      canvas.dispatchEvent(new Event('contextrestored'));
+    });
+
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible({
+    timeout: 8_500,
+  });
+  expect(Date.now() - clickedAt).toBeLessThan(9_000);
+  await expect
+    .poll(() => page.locator('canvas').count(), { timeout: 2_000 })
+    .toBe(0);
+  await expect(
+    page.getByRole('heading', { name: TIERS[0].title }),
+  ).toBeVisible();
+  await expectSingleRevealStorage(page, TIERS[0].cardId);
+
+  await page.waitForTimeout(500);
+  const { writes, collectionEvents } = await readWrites(page);
+  expect(writes.filter((write) => write.key === STORAGE_KEY)).toHaveLength(1);
+  expect(writes.filter((write) => write.key === COLLECTION_KEY)).toHaveLength(
+    1,
+  );
+  expect(collectionEvents).toBe(1);
+  expect(pageErrors).toEqual([]);
+});
+
+test('context loss after reveal completes immediately without a second write', async ({
+  page,
+}) => {
+  test.setTimeout(35_000);
+  const button = await openReveal(page);
+  await installProbes(page);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await stubRevealRandomness(page, TIERS[0].roll);
+
+  await clickReveal(page, button, true);
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible({
+    timeout: 12_000,
+  });
+  await expect.poll(() => page.locator('canvas').count()).toBe(2);
+  await expectSingleRevealStorage(page, TIERS[0].cardId);
+
+  const lostAt = Date.now();
+  await page
+    .locator('canvas')
+    .last()
+    .evaluate((canvas) => {
+      canvas.dispatchEvent(new Event('contextlost'));
+    });
+  await expect
+    .poll(() => page.locator('canvas').count(), { timeout: 2_000 })
+    .toBe(0);
+  expect(Date.now() - lostAt).toBeLessThan(2_000);
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: TIERS[0].title }),
+  ).toBeVisible();
+
+  await page.waitForTimeout(500);
+  const { writes, collectionEvents } = await readWrites(page);
+  expect(writes.filter((write) => write.key === STORAGE_KEY)).toHaveLength(1);
+  expect(writes.filter((write) => write.key === COLLECTION_KEY)).toHaveLength(
+    1,
+  );
+  expect(collectionEvents).toBe(1);
+  expect(pageErrors).toEqual([]);
+});
