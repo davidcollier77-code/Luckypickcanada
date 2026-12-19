@@ -3,7 +3,7 @@
 Date: 2026-12-19
 Base commit: `3b1f9b75caa688a362ab75a54c86b25832b14810` (`feat: refine Lucky Meter percentage and meteor audio (Spec 322) (#2211)`)
 Branch: `freebuff/922a6a8739ab3b2d14baeef8`
-Environment: Node v24.22.1 (repository declares 26.x), pnpm 10.30.3, headless Playwright Chromium (software Canvas 2D).
+Environment: Node v26.15.1 (repository requires 26.x), pnpm 10.30.3, headless Playwright Chromium (software Canvas 2D). Earlier sections below preserve results recorded before the Node 26 runtime correction on the workspace image's Node v24.22.1.
 
 Temporary frame captures, contact sheets and debug scripts were kept in the local, untracked `artifacts/` directory and are not committed. This Markdown file is the durable evidence record.
 
@@ -140,9 +140,27 @@ Visual QA run `50518726796` on head `8e1dda636b1047de395615fc6e6905d45384a621` s
 | Production Playwright reveal spec, one worker (full confirmation) | PASS | 33/33 passed (4.5 m, one worker, no retries). |
 | Pre-submit verification gate | PASS | `SPEC_KIT_BASE_REF=6a87b923def75128e739b18c9507e5a3c2451348 ./freebuff-verify.sh --pre-submit` exit 0: whitespace checks, Spec Kit task gate and Python QA-checker regression tests passed; only the pre-existing unrelated `__tests__/hero.test.js` advisory. |
 
+## Node 26 runtime correction and PR #2213 re-verification (2026-12-19)
+
+The Freebuff workspace image ships `/usr/local/bin/node` v24.22.1. The per-command tool shell is a non-interactive `/bin/bash -c` process with no `BASH_ENV` and no profile files, and its PATH puts `$HOME/.local/bin` ahead of `/usr/local/bin`. The earlier workspace setup ran `source scripts/bootstrap-pnpm.sh` without `source scripts/bootstrap-node.sh`; pnpm was therefore installed under Node 24, Node 26 was never installed, and later shells kept resolving `/usr/local/bin/node`. The existing Node bootstrap exports its PATH only in the process that sources it, and the later Chromium persist step writes only Chromium library variables to `~/.profile` and `~/.bashrc`.
+
+Correction: ran the existing `scripts/bootstrap-node.sh`, which installed the verified official Node v26.15.1 build into `$HOME/.local/node-v26`; then exposed the validated `node`, `npm` and `npx` through symlinks in the existing `$HOME/.local/bin` PATH entry (`../node-v26/bin/...`). No Node switching hook, repository environment file, test-code change or shard-weight change was added. Fresh tool (`bash -c`), login (`bash -lc`) and interactive (`bash -ic`) shells all resolve Node v26.15.1, and the full documented startup chain completed without changing the runtime.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Fresh shell resolution | PASS | Fresh tool, login and interactive shells: `node v26.15.1` at `$HOME/.local/bin/node`, npm 11.21.3, pnpm 10.30.3 |
+| Full documented startup chain | PASS | Exit 0 under Node v26.15.1; context check, frozen install, Playwright CLI 1.66.0, Chromium 1259 readiness and headless probe passed; a later fresh tool shell still resolved Node v26.15.1 |
+| Prettier check on supported changed code/config files | PASS | `pnpm exec prettier --check __tests__/playwright-smart-scheduling.test.js tests/visual/impact-map.json tests/visual/lucky-card-reveal-vfx.spec.ts tests/visual/shard-plan.json` |
+| Focused Vitest (presentation guard, smart scheduling) | PASS | 2 files / 51 tests (presentation 9, smart scheduling 42) |
+| Full Vitest | PASS | 169 files / 2,220 tests (91.79 s) |
+| TypeScript | PASS | `pnpm exec tsc --noEmit` exit 0 |
+| Clean production build | PASS | `rm -rf .next && pnpm run build`; `.next` 420,106,866 B + `public` 38,768,173 B = 458,875,039 B (**437.62 MiB**, strictly below 495 MiB) |
+| Production Playwright reveal spec, one worker | PASS | `CI=1 pnpm exec playwright test tests/visual/lucky-card-reveal-vfx.spec.ts --workers=1 --retries=0`: 33/33 passed (4.4 m); JSON stats.duration 263,743.593 ms, 33 expected / 0 skipped / 0 unexpected / 0 flaky, 0 errors |
+| Pre-submit verification gate | PASS | `SPEC_KIT_BASE_REF=6a87b923def75128e739b18c9507e5a3c2451348 ./freebuff-verify.sh --pre-submit` exit 0: whitespace checks, Spec Kit task gate and Python QA-checker regression tests passed; only advisory is the pre-existing unrelated `__tests__/hero.test.js` focused-test warning |
+
 ## Limitations
 
 - Headless Chromium software Canvas 2D only: no physical handsets, GPU thermals, real display gamma/HDR or audio devices were exercised. Visual review is frame-based and does not replace owner acceptance on a physical device.
 - The permanent tab hide/show regression test simulates `document.visibilityState` and virtual `performance.now` in-page; it does not exercise a physical OS tab switch, background timer throttling or device sleep.
-- Focused Playwright timing and pixel sampling are calibrated on this environment (Node v24.22.1; repository declares Node 26.x). CI remains authoritative for the full Visual QA matrix and the production size gate.
+- Focused Playwright timing and pixel sampling are calibrated on this environment (Node v26.15.1; repository requires Node 26.x); the earlier PR #2212 and CI-repair runs were recorded on Node v24.22.1. The Node 26 full reveal run used one local worker; CI remains authoritative for the two-shard Visual QA matrix and the production size gate.
 - The new spec's tier selection uses the existing supported browser-side `crypto.getRandomValues` override before clicking (rolls 0.10 / 0.50 / 0.90), not a product-code change; product weighting and anti-repeat logic are unchanged.

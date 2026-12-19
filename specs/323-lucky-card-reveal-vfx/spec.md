@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-19
 
-**Status**: Implemented and merged as PR #2212 (`6a87b92`, 2026-12-19); post-merge permanent browser regression coverage added 2026-12-19 (follow-up PR #2213 open and unmerged; current-head Visual QA timeout repair)
+**Status**: Implemented and merged as PR #2212 (`6a87b92`, 2026-12-19); post-merge permanent browser regression coverage added 2026-12-19 (follow-up PR #2213 open and unmerged; current-head Visual QA timeout repair; Node v26.15.1 re-verification recorded)
 
 **Input**: Owner request (2026-12-19): refine the Lucky Card Reveal post-flip effects so the electrical beam, charge and impact read as blue-white plasma and a separate tier-specific molten metal emerges from the charged card edges as thick, connected, gravity-driven liquid metal with attached drips. Preserve selection, weighting, anti-repeat, daily state, collection, card data/artwork, wording, quotes, sharing, navigation, all audio files/cues/scheduling/timing, Canvas 2D, existing graphics/motion/readiness systems, flip timing and adaptive performance. Make every completion/fallback path reveal the result and reset generating state exactly once. Add focused real-flow QA for all tiers, desktop/mobile, reduced motion, unavailable Canvas 2D, context loss, and impact-map/shard coverage, then implement and open one regular PR.
 
@@ -183,5 +183,5 @@ A future change must not quietly regress the three review repairs: slow audio th
 - Deterministic tier routing in browser tests may override `crypto.getRandomValues` in the page before triggering the draw; product selection logic and weighting are not changed.
 - The existing graphics profile (`getGraphicsProfile`) is an appropriate existing adaptive signal for trimming optional counts on constrained devices without removing the core electrical or molten narrative.
 - Audio scheduling continues unchanged; lifecycle cleanup only stops active audio on unmount/teardown as it already does, and no new audio behavior is introduced.
-- The local environment runs Node v24.22.1 while the repository declares Node 26.x and CI uses Node 26; this existing environment difference is reported, not changed.
+- The local Freebuff environment was corrected to Node v26.15.1, matching the repository requirement and CI, and PR #2213 verification was rerun on that runtime; earlier implementation records made on the image's Node v24.22.1 are kept as historical results.
 - The tab hide/show test may simulate `document.visibilityState` and advance `performance.now` in the page to reproduce hidden-tab deadline reconciliation deterministically; product code and runtime behavior are not changed.
