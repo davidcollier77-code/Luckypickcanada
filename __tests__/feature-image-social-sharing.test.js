@@ -82,7 +82,7 @@ const meterPicture = slice(
 );
 const revealPicture = slice(
   revealSource,
-  '<picture className="absolute inset-0 w-full h-full">',
+  '<picture className="absolute inset-0 h-full w-full">',
   '</picture>',
 );
 const mapPicture = slice(

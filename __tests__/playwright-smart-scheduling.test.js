@@ -37,11 +37,12 @@ function assertExactCoverage(files, buckets) {
 
 describe('Playwright shard planning', () => {
   it('discovers every committed spec file and only specs', () => {
-    expect(discovered).toHaveLength(26);
+    expect(discovered).toHaveLength(27);
     expect(discovered.every((file) => file.endsWith('.spec.ts'))).toBe(true);
     expect(discovered).toContain('button-experience.spec.ts');
     expect(discovered).toContain('crystal-ball.spec.ts');
     expect(discovered).toContain('lucky-meter-arrival-entry.spec.ts');
+    expect(discovered).toContain('lucky-card-reveal-vfx.spec.ts');
     expect(discovered).toContain('lucky-meter-audio-mix.spec.ts');
     expect(discovered).toContain('lucky-meter-evidence.spec.ts');
     expect(discovered).toContain('lucky-meter-resonance-card.spec.ts');
@@ -491,6 +492,25 @@ describe('visual spec selection', () => {
       });
       expect(selection.mode, path).toBe('all');
       expect(selection.specs, path).toEqual([...discovered].sort());
+    }
+  });
+
+  it('routes Lucky Card reveal changes to the real reveal VFX spec and reveal-adjacent coverage', () => {
+    for (const path of [
+      'app/lucky-card-reveal.js',
+      'app/reveal/RevealClient.tsx',
+    ]) {
+      const selection = selectSpecs([path], map, discovered, {
+        mode: 'subset',
+      });
+      expect(selection.mode, path).toBe('subset');
+      expect(selection.specs, path).toContain('lucky-card-reveal-vfx.spec.ts');
+      expect(selection.specs, path).toContain('lucky-reveal-selection.spec.ts');
+      expect(selection.specs, path).toContain(
+        'crystal-ball-daily-limit.spec.ts',
+      );
+      expect(selection.specs, path).toContain('homepage.spec.ts');
+      expect(selection.cinematic_required, path).toBe(false);
     }
   });
 
