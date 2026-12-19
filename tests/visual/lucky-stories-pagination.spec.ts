@@ -405,9 +405,12 @@ test('Last 24 Hours aligns to server time and paginates when the browser clock i
 
   await page.getByRole('button', { name: 'Last 24 Hours' }).click();
   await expect(page.locator('.map-story-panel')).toContainText('4 lucky stories');
-  await expect(page.locator('.map-story-card')).toHaveCount(3);
+  await expect(page.locator('.map-story-card').first()).toContainText('SkewOntario1');
   const cards = page.locator('.map-story-card');
   const sentinel = page.locator('.map-feed-sentinel');
+  // The sentinel can auto-load the second page when it is already in view, so
+  // require at least the first bounded page and scroll only if more is needed.
+  await expect.poll(async () => cards.count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
   for (let attempt = 0; attempt < 6; attempt += 1) {
     if ((await cards.count()) >= 4) break;
     await sentinel.scrollIntoViewIfNeeded();
@@ -416,6 +419,7 @@ test('Last 24 Hours aligns to server time and paginates when the browser clock i
   await expect.poll(async () => cards.count(), { timeout: 30_000 }).toBe(4);
   await expect(page.locator('.map-activity-card')).toHaveCount(3);
   const feedRequests = requests.filter((request) => !request.summary && request.hours === '24');
+  expect(feedRequests.every((request) => request.province === 'ON' && request.limit === 3)).toBe(true);
   expect([...new Set(feedRequests.map((request) => request.offset))]).toEqual([0, 3]);
 });
 
