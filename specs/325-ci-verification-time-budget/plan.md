@@ -1,0 +1,141 @@
+# Implementation Plan: 15-minute PR verification budget
+
+**Branch**: `freebuff/4191a97d6c08e0e883909e99` | **Date**: 2026-12-20 | **Spec**: `specs/325-ci-verification-time-budget/spec.md`
+
+**Input**: Feature specification from `specs/325-ci-verification-time-budget/spec.md`
+
+## Summary
+
+Cut wasted CI work and wall-clock waiting without reducing meaningful coverage: (1) add an exact reviewed non-rendering/non-build script allowlist and all-`__tests__/` exemption, mirrored in the Bash visual classifier, JS selector and Python applicability module, with unknown scripts still fail-closed; (2) expand the regular Playwright matrix from two to four shards with updated committed weights and report/timing integration, keeping two workers per runner and the isolated single-worker cinematic job; (3) stop repeating `lucky-meter-responsive-composition.spec.ts` under three projects when every test sets its own explicit viewport matrix; (4) bound Verification Integrity and PR Verification Report waits to 810 seconds at 10-second polling inside a 15-minute job budget, keeping truthful NOT RUN/FAILED/PENDING outputs and generous check job timeouts; and (5) document measured evidence, rejected cache/artifact sharing, and the five-point rationale for every checker-criterion change.
+
+## Technical Context
+
+**Language/Version**: GitHub Actions YAML; Bash 3.2-compatible classifier; Node.js 26 ES modules and TypeScript (Playwright config); Python 3.12 checker scripts and tests.
+
+**Primary Dependencies**: Existing GitHub Actions, pnpm 10.30.3, Playwright Chromium, Python unittest and Vitest tooling. No new dependencies, workflows or paid services.
+
+**Storage**: N/A (committed JSON shard weights and Spec Kit artifacts only).
+
+**Testing**: Python QA-checker regression suites (`test_pr_applicability.py`, `test_verify_pr_verification_status.py`, `test_pr_verification_report.py`, `test_report_visual_qa_install_timings.py`); Vitest suites (`__tests__/checker-suite-workflows.test.js`, `__tests__/visual-qa-chromium-cache.test.js`, `__tests__/playwright-smart-scheduling.test.js`, `__tests__/playwright-config-modes.test.js`, `__tests__/verification-applicability.test.js`); Prettier on changed supported files; `./freebuff-verify.sh --pre-submit`.
+
+**Target Platform**: GitHub Actions `ubuntu-latest` PR workflows and trusted `pull_request_target` audit/report workflows.
+
+**Project Type**: CI verification strategy and test-infrastructure change. No application runtime, production build input, API, route or dependency changes.
+
+**Performance Goals**: Full rendering-change verification targets a decisive result within 15 minutes under normal runner availability: four parallel regular shards (projected ~10–12 minutes including setup) and cinematic (~11 minutes measured) run concurrently with Application Verification (~1.5 minutes). Reporting and integrity waits are hard-bounded to 13.5 minutes inside 15-minute jobs.
+
+**Constraints**: No broad path exemptions; unknown/unreadable/unclassified paths stay fail-closed. No removal of tests, shards, cinematic coverage, security checks or six checker categories. No timeout reduction on Application Verification, visual shard or cinematic jobs. Build limit stays strictly below 495 MiB. Current-head SHA and governance/protected-file/scope rules unchanged.
+
+**Scale/Scope**: Three workflows, four checker scripts, Playwright config, shard weights, documentation/template, required test updates plus Spec Kit artifacts.
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+- **I. Single Source of Truth**: `PR_SUBMISSION.md` stays the authoritative checker description and is updated with the revised applicability, shard and deadline criteria; `tests/visual/shard-plan.json` stays the single committed timing source; one report and one audit remain.
+- **II. Verify Before Acting**: Actual run/job timings and current source/tests were inspected before planning (runs `50598216601`, `50598216616`, `50598216634`, `50339145585`, `50252240934`).
+- **III. The Implementation Sequence**: INSPECT and PLAN complete; artifacts exist before implementation; IMPLEMENT, TEST, DOUBLE-CHECK, REPORT and PR creation follow.
+- **IV. Protect Core Systems**: No payment, authentication, database, hosting, secrets, production UI or dependency changes. Security, protected-file, scope, governance and exact-head gates remain intact.
+- **V. Resource Conservation & Control**: Four parallel shards use existing free GitHub-hosted runners; no paid CI, new runner types or new dependencies. Failed-artifact uploads stay failure-only with three-day retention.
+
+### Post-Design Constitution Check
+
+The design removes only provably redundant work, narrows no fail-closed rule, preserves every spec/test/project except provably identical viewport repetition, and bounds waiting instead of killing valid jobs. Pass.
+
+## Measured Evidence (Before)
+
+| Run | Context | Observation |
+| --- | --- | --- |
+| `50598216601` | PR #2216 (Spec 324), scripts + tests + specs only | Detect 22 s; Application Verification ~85 s; shard 1 ~22.5 min success; shard 2 cancelled at 25-minute timeout after ~23m53s of tests; cinematic ~10.9 min success; selector mode `all` (27 specs) because `scripts/bootstrap-node.sh` was treated as unmapped rendering path; weight estimates 2,465,540 / 2,465,200 ms. |
+| `50598216616` | Same PR, Validate OpenNext Repair | ~2m10s: build 36 s, OpenNext 27 s, Wrangler validation 3 s for a script-only change. |
+| `50598216634` | Same PR, PR Verification Report | ~25.9 min: wait step 25m27s, then FAILED because shard 2 was cancelled. |
+| `50339145585` | 2026-12-18, head `10c3b75` | shard 1 ~19.6 min; shard 2 cancelled at 25-minute timeout; cinematic ~7.9 min. |
+| `50252240934` | 2026-12-18, full green | shard 1 21.2 min (tests 19.9 min); shard 2 22.5 min (tests 21.2 min); cinematic 10.7 min; app verification ~1m40s. |
+| Setup breakdown | Warm caches | pnpm install ~6–10 s; Chromium restore ~4 s plus `install --with-deps` ~10–19 s; Next build 27–36 s. About 1.5–2 min fixed per browser job. |
+
+Committed non-cinematic worker-time is about 4,931,000 ms across 26 specs × three projects (82 min total worker-time). Two shards × two workers = four parallel workers → ideal ~20.5 min, consistent with the 21–25 min measurements. Four shards × two workers = eight parallel workers → ideal ~10.3 min plus setup, comfortably inside 15 minutes.
+
+## Phase 0: Research & Decisions
+
+### Decision 1 — Exact reviewed non-rendering / non-build script allowlist and all `__tests__/`
+
+1. **Existing protection**: Visual QA must run whenever a change can affect rendered output or visual tests; the build must run whenever a change can alter production build inputs. Unknown paths fail closed.
+2. **Current scope and inefficiency**: `classify-visual-changes.sh` and `select-visual-specs.mjs` exempted only two Spec Kit scripts under `scripts/`, while `__tests__/` exempted only `*.test.*`; `pr_applicability.py` exempted no `scripts/` path. Repository inspection confirms no script under `scripts/` is imported by `app/`, `components/`, `pages/`, `next.config.mjs`, `middleware.ts`, `package.json` build scripts or the production bundle; the visual QA workflow invokes none of them in the browser job. Run `50598216601` proved a single reviewed bootstrap script still triggered all 27 specs and both shards plus cinematic, and run `50598216616` built the app for it.
+3. **Revised scope**: Add an exact list of existing reviewed maintenance/tooling/test/diagnostic scripts (`NON_RENDERING_SCRIPTS` in the JS selector, mirrored in the Bash classifier, and `BUILD_EXEMPT_PATHS` in `pr_applicability.py`) and treat all paths under `__tests__/` as unit-test-only non-rendering. New, renamed or unknown scripts remain fail-closed in all classifiers; any UI, style, asset, visual test, config, API or build path keeps existing behavior.
+4. **Equivalent or stronger protection**: Application Verification still runs all Vitest unit tests, docs-refresh tests, QA-checker tests and TypeScript for every PR, including scripts/tests. Build validation still runs for every build input and every unknown path. Visual QA still runs for every rendering-capable change and mixed PRs. The allowlist is exact-path only, so no new or unreviewed script can avoid checks; tests assert the three classifiers agree.
+5. **Regression tests**: `__tests__/visual-qa-chromium-cache.test.js` executes the real classifier for every allowlisted path, unknown/new scripts, nested `__tests__/` files and mixed script+UI changes; `__tests__/playwright-smart-scheduling.test.js` verifies selector behavior including mixed mapped changes and all-non-rendering fallback; `test_pr_applicability.py` verifies build+visual decisions, unknown fail-closed behavior and allowlist parity between the JS selector and Python module.
+
+### Decision 2 — Four Playwright shards and responsive-composition viewport deduplication
+
+1. **Existing protection**: Both regular shards together must run every discovered visual spec against the production build, and the cinematic suite runs separately with one worker for reliable wall-clock animation assertions.
+2. **Current scope and inefficiency**: Two shards × two workers took 21.2–25+ minutes on full runs, with failures caused by timeout cancellation of valid work. `tests/visual/lucky-meter-responsive-composition.spec.ts` sets its own viewport in every test (1440×900, 820×1180, 844×390, 320×568, 360×640, 390×844, 412×915, 430×932), so running it under desktop, mobile-390 and mobile-412 repeats the identical viewport matrix three times (weight 355,000 ms).
+3. **Revised scope**: Increase the matrix to `shard: [1, 2, 3, 4]` with job names `Visual QA (shard n/4)`, planner `--shards 4`, committed `shards: 4`, and add `lucky-meter-responsive-composition.spec.ts` to `VIEWPORT_INDEPENDENT_SPECS` so it runs once while keeping all eight explicit viewports. Keep two workers per runner, keep the cinematic spec excluded exactly once and run on its own single-worker job, and keep every spec, test and screenshot assertion.
+4. **Equivalent or stronger protection**: The planner's exact-coverage guard still assigns every discovered spec to exactly one shard; shard count only changes parallel scheduling. The responsive spec's viewport matrix is preserved in one run; layout coverage for mobile projects stays in homepage, mobile-accessibility and other specs. More shards reduce per-runner load and eliminate timeout cancellations, while the two-worker limit avoids the previously measured CPU oversubscription. Cinematic isolation and coverage are unchanged.
+5. **Regression tests**: `__tests__/playwright-smart-scheduling.test.js` asserts four-shard exact coverage, deterministic balancing with committed weights < 1.1, four-shard `--select` distribution and empty-shard handling; `__tests__/playwright-config-modes.test.js` asserts the viewport-independent list; `__tests__/visual-qa-chromium-cache.test.js` and `__tests__/checker-suite-workflows.test.js` assert `shard: [1, 2, 3, 4]`, `/4` naming, `--shards 4`, single cinematic exclusion; Python report and timing tests assert all four shard names.
+
+### Decision 3 — 15-minute reporting and integrity wait budget
+
+1. **Existing protection**: The audit and consolidated report must describe settled exact-current-head checks, never stale/missing/incomplete evidence as passed, and the status gate must still fail closed.
+2. **Current scope and inefficiency**: Report waits up to 1,560 s (poll 15 s) inside a 35-minute job; integrity waits up to 1,800 s inside a 40-minute job. Run `50598216634` waited 25m27s before publishing a result. Both exceed the 15-minute owner deadline even when the actual browser work is finished, and they hold results hostage to a 25-minute shard timeout.
+3. **Revised scope**: Set both waits to 810 s (13.5 minutes) with `--poll-interval 10`, and both job timeouts to 15 minutes. Leave Application Verification (25 min), visual shards (25 min) and cinematic (20 min) job timeouts unchanged so valid work is never killed. Update comments and `PR_SUBMISSION.md` to describe the deadline and the truthful incomplete-result behavior.
+4. **Equivalent or stronger protection**: Exact-head matching, check-run grouping by prefix, authorized-skip rules, status gate, all six categories and report rendering stay unchanged. Waiting remains long enough for expected complete runs (four-shard visual projected ~10–12 min plus setup; cinematic ~11 min measured) and leaves about 90 seconds inside the 15-minute job budget for checkout, evidence fetch, rendering and publishing. If a check is still pending/missing/cancelled at the deadline, the audit returns NOT VERIFIED (`PENDING`/`NOT RUN`) and the report publishes it honestly; a later `workflow_run` refresh updates the report. Pending or cancelled checks never become passes.
+5. **Regression tests**: Python WorkflowContractTests/WorkflowGuardTests assert `--wait-seconds 810`, `--poll-interval 10`, `timeout-minutes: 15`, wait < job timeout, and display/audit behavior for pending/missing/cancelled checks; wait-loop tests assert the deadline returns honest evidence and required visual shards block until settled; report contract tests assert old 1,560/1,800 waits and 35/40-minute budgets are gone.
+
+### Decision 4 — Reject cross-job build/artifact/cache sharing (environment isolation preserved)
+
+1. **Existing protection**: Each browser job runs the production build and dependency/browser provisioning in isolation, so results cannot be contaminated by another job's partial cache/artifact and each job uses exact lockfile/Playwright versions.
+2. **Current scope and inefficiency**: Setup is repeated across verify, four shards and cinematic. However, measured warm-cache costs are small: pnpm install ~6–10 s, Chromium cache restore ~4 s plus `install --with-deps` ~10–19 s, Next build 27–36 s (roughly 50–70 s per browser job beyond test time).
+3. **Revised scope**: Keep isolated installs/builds. Do not upload `.next`, `node_modules` or browser caches between jobs and do not merge the browser jobs into one runner. No workflow-level build artifact is introduced.
+4. **Equivalent or stronger protection**: Sharing a production build artifact would require uploading and downloading a large `.next` tree across jobs (hundreds of MB), adding latency comparable to or greater than the measured 27–36 s build, creating a single point of failure/skew and weaker isolation; build verification remains authoritative and per-job reproducible. Caches stay version-keyed and fail-safe as they are.
+5. **Regression tests**: Existing cache/provisioning guards in `__tests__/visual-qa-chromium-cache.test.js` (unconditional Chromium install, version-keyed cache without restore-keys, pnpm store before frozen install, failure-only retention) remain and continue to pass.
+
+### Decision 5 — External queue limitation
+
+The 15-minute target is an execution-and-reporting deadline under normal GitHub-hosted runner availability. Repository workflows cannot bound GitHub's external scheduling latency. The four-shard/parallel design minimizes execution time; the report and integrity waits guarantee a decisive, truthful result by their 15-minute job budget even if a queued or slow check has not settled, rather than waiting 26–30 minutes or claiming success.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/325-ci-verification-time-budget/
+├── spec.md
+├── plan.md
+└── tasks.md
+```
+
+### Source and tests
+
+```text
+.github/workflows/visual-qa.yml
+.github/workflows/verification-integrity.yml
+.github/workflows/pr-verification-report.yml
+.github/scripts/classify-visual-changes.sh
+.github/scripts/select-visual-specs.mjs
+.github/scripts/pr_applicability.py
+.github/scripts/pr_verification_report.py
+.github/scripts/report_visual_qa_install_timings.py
+.github/scripts/verify_pr_verification_status.py
+.github/scripts/plan-playwright-shards.mjs
+.github/scripts/update-playwright-shard-plan.mjs
+playwright.config.ts
+tests/visual/shard-plan.json
+PR_SUBMISSION.md
+.github/pull_request_template.md
+__tests__/checker-suite-workflows.test.js
+__tests__/visual-qa-chromium-cache.test.js
+__tests__/playwright-smart-scheduling.test.js
+__tests__/playwright-config-modes.test.js
+__tests__/verification-applicability.test.js
+.github/scripts/test_pr_applicability.py
+.github/scripts/test_verify_pr_verification_status.py
+.github/scripts/test_pr_verification_report.py
+.github/scripts/test_report_visual_qa_install_timings.py
+.specify/feature.json
+```
+
+**Structure Decision**: Extend existing coordinated classifiers, workflows, planner and tests; do not add new utilities, workflows, browser frameworks, dependencies or reporting paths.
+
+## Complexity Tracking
+
+No constitution violations or new abstractions. The reviewed script allowlist is intentionally duplicated across the Bash classifier, JS selector and Python applicability module because each trusted entry point needs the rule locally; parity regression tests guard drift.

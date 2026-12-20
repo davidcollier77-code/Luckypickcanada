@@ -22,7 +22,10 @@ export function mergeTimings(files) {
     const perFile = new Map();
     for (const row of payload.rows || []) {
       if (!row.file) continue;
-      perFile.set(row.file, (perFile.get(row.file) || 0) + (Number(row.duration_ms) || 0));
+      perFile.set(
+        row.file,
+        (perFile.get(row.file) || 0) + (Number(row.duration_ms) || 0),
+      );
     }
     for (const [file, duration] of perFile) {
       if (!samples.has(file)) samples.set(file, []);
@@ -33,7 +36,8 @@ export function mergeTimings(files) {
   for (const file of [...samples.keys()].sort()) {
     const sorted = samples.get(file).sort((a, b) => a - b);
     const mid = Math.floor(sorted.length / 2);
-    const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    const median =
+      sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
     weights[file] = Math.max(1, Math.round(median));
   }
   return weights;
@@ -51,7 +55,9 @@ function main() {
     } else files.push(args[index]);
   }
   if (!files.length) {
-    console.error('usage: update-playwright-shard-plan.mjs [--source <label>] <timings.json> [...]');
+    console.error(
+      'usage: update-playwright-shard-plan.mjs [--source <label>] <timings.json> [...]',
+    );
     process.exit(2);
   }
   const weights = mergeTimings(files);
@@ -61,13 +67,20 @@ function main() {
   }
   const plan = {
     version: 1,
-    shards: 2,
-    generated_from: source ? [source] : files.map((file) => file.split(/[\\/]/).pop()),
+    shards: 4,
+    generated_from: source
+      ? [source]
+      : files.map((file) => file.split(/[\\/]/).pop()),
     note: 'Weights are per-spec durations from a Visual QA run, summed across the three projects. Refresh with .github/scripts/update-playwright-shard-plan.mjs from the run timings artifacts.',
     weights_ms: weights,
   };
-  writeFileSync('tests/visual/shard-plan.json', JSON.stringify(plan, null, 2) + '\n');
-  console.log(`Updated tests/visual/shard-plan.json with ${Object.keys(weights).length} weight(s).`);
+  writeFileSync(
+    'tests/visual/shard-plan.json',
+    JSON.stringify(plan, null, 2) + '\n',
+  );
+  console.log(
+    `Updated tests/visual/shard-plan.json with ${Object.keys(weights).length} weight(s).`,
+  );
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

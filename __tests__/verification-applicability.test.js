@@ -16,7 +16,9 @@ const dependabot = read('.github/dependabot.yml');
 describe('build applicability gate', () => {
   it('classifies before the protected build job and gates it fail-closed', () => {
     expect(validate).toContain('name: Detect build changes');
-    expect(validate).toContain('build_required: ${{ steps.classify.outputs.build_required }}');
+    expect(validate).toContain(
+      'build_required: ${{ steps.classify.outputs.build_required }}',
+    );
     expect(validate).toContain('needs: changes');
     expect(validate).toContain(
       "if: needs.changes.outputs.build_required != 'false'",
@@ -27,11 +29,13 @@ describe('build applicability gate', () => {
     // The 495 MiB hard cap and OpenNext validation are untouched.
     expect(validate).toContain('495 * 1024 * 1024');
     expect(validate).toContain('pnpm exec opennextjs-cloudflare build');
-    expect(validate).toContain('pnpm exec wrangler build --config ./wrangler.jsonc');
+    expect(validate).toContain(
+      'pnpm exec wrangler build --config ./wrangler.jsonc',
+    );
   });
 
   it('always builds for merge groups and manual dispatches', () => {
-    expect(validate).toContain("if [[ \"$EVENT_NAME\" != 'pull_request'");
+    expect(validate).toContain('if [[ "$EVENT_NAME" != \'pull_request\'');
     expect(validate).toContain('A full build is required for $EVENT_NAME');
   });
 });
@@ -42,7 +46,9 @@ describe('trusted applicability recomputation', () => {
     expect(reportWorkflow).toContain('compute-applicability.sh');
     expect(integrity).toContain('compute-applicability.sh');
     expect(reportWorkflow.indexOf('compute-applicability.sh')).toBeGreaterThan(
-      reportWorkflow.indexOf('Fetch pull request, diff, comments and current-head checks'),
+      reportWorkflow.indexOf(
+        'Fetch pull request, diff, comments and current-head checks',
+      ),
     );
     expect(reportWorkflow).toContain('--build-required');
     expect(reportWorkflow).toContain('--visual-required');
@@ -67,7 +73,9 @@ describe('trusted applicability recomputation', () => {
   it('makes a required-but-skipped check blocking and a not-applicable one harmless', () => {
     expect(auditScript).toContain('BUILD_CHECK');
     expect(auditScript).toContain('applicability(build_required)');
-    expect(auditScript).toContain('record["blocking"] = visual_applicable is True');
+    expect(auditScript).toContain(
+      'record["blocking"] = visual_applicable is True',
+    );
     expect(auditScript).toContain('record["applicable"] = False');
     expect(auditScript).toContain('for record in required + conditional:');
   });
@@ -88,7 +96,10 @@ describe('trusted applicability recomputation', () => {
 describe('preserved safeguards', () => {
   it('keeps the always-on application verification for every pull request', () => {
     expect(visual).toContain('name: Application Verification');
-    const verify = visual.slice(visual.indexOf('\n  verify:'), visual.indexOf('\n  visual:'));
+    const verify = visual.slice(
+      visual.indexOf('\n  verify:'),
+      visual.indexOf('\n  visual:'),
+    );
     expect(verify).not.toMatch(/^    if:/m);
     expect(verify).toContain('pnpm run test');
     expect(verify).toContain('pnpm exec tsc --noEmit');

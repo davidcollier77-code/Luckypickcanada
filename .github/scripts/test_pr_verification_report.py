@@ -203,12 +203,14 @@ class CategoryContractTests(unittest.TestCase):
                 for row in result["supporting_checks"]
             )
         )
-        self.assertTrue(
-            any("shard 1/2" in row["name"] for row in result["supporting_checks"])
-        )
-        self.assertTrue(
-            any("shard 2/2" in row["name"] for row in result["supporting_checks"])
-        )
+        for shard in (1, 2, 3, 4):
+            self.assertTrue(
+                any(
+                    row["name"] == "Visual QA (shard %d/4)" % shard
+                    for row in result["supporting_checks"]
+                ),
+                "missing supporting row for shard %d/4" % shard,
+            )
 
     def test_inapplicable_build_and_visual_rows_do_not_warn(self):
         required = [
@@ -257,17 +259,16 @@ class CategoryContractTests(unittest.TestCase):
         self.assertEqual(category(result, "verification-integrity")["status"], "PASSED")
         rows = {row["name"]: row for row in result["supporting_checks"]}
         self.assertFalse(rows["Validate OpenNext build artifacts"]["applicable"])
-        self.assertFalse(rows["Visual QA (shard 1/2)"]["applicable"])
-        self.assertFalse(rows["Visual QA (shard 2/2)"]["applicable"])
-        self.assertIn("rendered output", rows["Visual QA (shard 1/2)"]["reason"])
-        # An authorized skip keeps its own label and never becomes a pass.
-        self.assertEqual(
-            rows["Visual QA (shard 1/2)"]["status"], report.qa_skip.LABEL
-        )
+        for shard in (1, 2, 3, 4):
+            row = rows["Visual QA (shard %d/4)" % shard]
+            self.assertFalse(row["applicable"])
+            self.assertIn("rendered output", row["reason"])
+            # An authorized skip keeps its own label and never becomes a pass.
+            self.assertEqual(row["status"], report.qa_skip.LABEL)
+            self.assertEqual(row_status(row), report.qa_skip.LABEL)
         self.assertEqual(
             rows["Validate OpenNext build artifacts"]["status"], report.qa_skip.LABEL
         )
-        self.assertEqual(row_status(rows["Visual QA (shard 1/2)"]), report.qa_skip.LABEL)
 
     def test_unknown_visual_applicability_warns_instead_of_passing(self):
         required = [
@@ -2066,9 +2067,12 @@ class WorkflowContractTests(unittest.TestCase):
             text = handle.read()
 
         # The bounded wait uses the audit's existing --wait-seconds capability
-        # instead of a second polling loop.
-        self.assertIn("--wait-seconds 1560", text)
-        self.assertIn("--poll-interval 15", text)
+        # instead of a second polling loop, within the 15-minute reporting
+        # deadline.
+        self.assertIn("--wait-seconds 810", text)
+        self.assertIn("--poll-interval 10", text)
+        self.assertNotIn("--wait-seconds 1560", text)
+        self.assertNotIn("--poll-interval 15", text)
         self.assertIn("Wait for current-head checks to settle", text)
         self.assertLess(
             text.index("Wait for current-head checks to settle"),
@@ -2078,25 +2082,33 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("wait_status", text)
         self.assertNotIn("--wait-seconds 0", text)
 
-        # The wait stays inside the job's own time bound.
+        # The wait stays inside the 15-minute job budget and leaves enough time
+        # for evidence collection, rendering and publishing. Incomplete results
+        # at the deadline stay truthful instead of extending the wait to a
+        # 25-minute browser-shard timeout.
         wait_seconds = int(re.search(r"--wait-seconds (\d+)", text).group(1))
+        poll_seconds = int(re.search(r"--poll-interval (\d+)", text).group(1))
         timeout_minutes = int(re.search(r"timeout-minutes: (\d+)", text).group(1))
-        self.assertLess(wait_seconds, timeout_minutes * 60)
+        self.assertEqual(wait_seconds, 810)
+        self.assertEqual(poll_seconds, 10)
+        self.assertEqual(timeout_minutes, 15)
+        self.assertGreaterEqual(timeout_minutes * 60 - wait_seconds, 60)
 
-        # The wait must also outlast the longest check it is waiting for. A wait
-        # that expires first publishes FAILED for a head whose report later
-        # passes, leaving a red required check on a green report (#2095).
         visual_path = os.path.join(
             os.path.dirname(__file__), "..", "workflows", "visual-qa.yml"
         )
         with open(visual_path, encoding="utf-8") as handle:
             visual = handle.read()
         shard_bound = max(int(value) for value in re.findall(r"timeout-minutes: (\d+)", visual))
-        self.assertGreaterEqual(
+        self.assertLess(
             wait_seconds,
             shard_bound * 60,
-            "the report's bounded wait is shorter than the slowest check it waits for",
+            "the report deadline should not wait for a 25-minute shard timeout",
         )
+        # The browser and application jobs keep generous own timeouts so the
+        # reporting deadline never kills valid work.
+        self.assertIn("timeout-minutes: 25", visual)
+        self.assertIn("timeout-minutes: 20", visual)
 
     def test_report_workflow_is_triggered_by_pr_events_and_checker_completion(self):
         path = os.path.join(

@@ -95,12 +95,12 @@ VERIFY_JOB = job(
 )
 SHARD_ONE = job(
     "2",
-    "Visual QA (shard 1/2)",
+    "Visual QA (shard 1/4)",
     install_steps("2026-11-15T16:05:32Z", "2026-11-15T16:05:39Z"),
 )
 SHARD_TWO_MISS = job(
     "3",
-    "Visual QA (shard 2/2)",
+    "Visual QA (shard 2/4)",
     install_steps("2026-11-15T15:34:18Z", "2026-11-15T15:34:25Z", chromium="miss"),
 )
 DETECT_JOB = job(
@@ -221,7 +221,33 @@ class StepAndJobTests(unittest.TestCase):
         names = [item["name"] for item in timings.select_visual_jobs(jobs)]
         self.assertEqual(
             names,
-            ["Visual QA", "Visual QA (shard 1/2)", "Visual QA (shard 2/2)"],
+            ["Visual QA", "Visual QA (shard 1/4)", "Visual QA (shard 2/4)"],
+        )
+
+    def test_supports_all_four_shards_and_historical_two_shard_names(self):
+        for shard in (1, 2, 3, 4):
+            name = "Visual QA (shard %d/4)" % shard
+            self.assertEqual(timings.BASELINE_INSTALL_SECONDS[name], 7)
+        for shard in (1, 2):
+            name = "Visual QA (shard %d/2)" % shard
+            self.assertEqual(timings.BASELINE_INSTALL_SECONDS[name], 7)
+        jobs = [
+            SHARD_TWO_MISS,
+            SHARD_ONE,
+            job("5", "Visual QA (shard 3/4)", install_steps("2026-11-15T15:34:10Z", "2026-11-15T15:34:17Z")),
+            job("6", "Visual QA (shard 4/4)", install_steps("2026-11-15T15:34:11Z", "2026-11-15T15:34:18Z")),
+            VERIFY_JOB,
+        ]
+        names = [item["name"] for item in timings.select_visual_jobs(jobs)]
+        self.assertEqual(
+            names,
+            [
+                "Visual QA",
+                "Visual QA (shard 1/4)",
+                "Visual QA (shard 2/4)",
+                "Visual QA (shard 3/4)",
+                "Visual QA (shard 4/4)",
+            ],
         )
 
     def test_chromium_state_is_n_a_without_a_restore_step(self):
@@ -264,10 +290,10 @@ class RowAndReportTests(unittest.TestCase):
             timings.build_row(SHARD_TWO_MISS, SHARD_TWO_LOG),
         ]
         report = timings.render_report(RUN, rows, "example/repo")
-        self.assertIn("Visual QA (shard 1/2)", report)
+        self.assertIn("Visual QA (shard 1/4)", report)
         self.assertIn("playwright-chromium-Linux-1.64.1", report)
         self.assertRegex(report, r"7s\s+7s\s+0s")
-        self.assertIn("Cold pnpm store on Visual QA (shard 2/2)", report)
+        self.assertIn("Cold pnpm store on Visual QA (shard 2/4)", report)
         self.assertIn("PR #1914", report)
         # The head identifier is still shortened to eight characters.
         self.assertIn("Head: fixture-", report)
@@ -325,7 +351,7 @@ class LiveLoadingTests(unittest.TestCase):
     def _single_visual_payload(self, chromium="hit"):
         visual = job(
             "2",
-            "Visual QA (shard 1/2)",
+            "Visual QA (shard 1/4)",
             install_steps("2026-11-15T16:05:32Z", "2026-11-15T16:05:39Z", chromium=chromium),
         )
         return {"jobs": [visual], "total_count": 1}
@@ -412,7 +438,7 @@ class FixtureModeTests(unittest.TestCase):
                 status = timings.main(["--fixture-dir", directory, "43730539554"])
         self.assertEqual(status, 0)
         text = output.getvalue()
-        self.assertIn("Visual QA (shard 1/2)", text)
+        self.assertIn("Visual QA (shard 1/4)", text)
         self.assertIn("hit (playwright-chromium-Linux-1.64.1)", text)
         self.assertIn("Cold pnpm store", text)
 

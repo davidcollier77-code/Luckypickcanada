@@ -39,11 +39,13 @@ jobs:
        github.event.comment.user.login == github.repository_owner &&
        startsWith(github.event.comment.body, '/approve-'))
     runs-on: ubuntu-latest
-    # A Playwright shard has its own 25-minute timeout, plus the change
-    # classifier that gates it. The audit's wait must outlast that hard bound
-    # rather than expiring first and reporting still-running browser work as
-    # NOT RUN; this timeout leaves room for the wait, checkout and the audit.
-    timeout-minutes: 40
+    # The owner deadline is 15 minutes. The wait is bounded to 13.5 minutes
+    # (810 s, polling every 10 s), leaving about 90 seconds for checkout,
+    # applicability and the exact-head audit. Browser and application jobs keep
+    # their own generous timeouts so valid work is not killed; if a check has
+    # still not settled at the deadline, this audit reports NOT VERIFIED with
+    # honest PENDING/NOT RUN evidence instead of holding the PR for 30+ minutes.
+    timeout-minutes: 15
     steps:
       - name: Checkout base repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -115,7 +117,8 @@ jobs:
           python3 .github/scripts/verify_pr_verification_status.py \
             --repo "$REPOSITORY" \
             --pr "$PR_NUMBER" \
-            --wait-seconds 1800 \
+            --wait-seconds 810 \
+            --poll-interval 10 \
             --build-required "${{ steps.applicability.outputs.build_required || 'unknown' }}" \
             --visual-required "${{ steps.applicability.outputs.visual_required || 'unknown' }}" \
             --visual-cinematic-required "${{ steps.applicability.outputs.visual_cinematic_required || 'unknown' }}" \

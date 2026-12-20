@@ -32,10 +32,13 @@ export function discoverSpecFiles(directory = SPEC_DIRECTORY) {
     try {
       entries = readdirSync(current, { withFileTypes: true });
     } catch (error) {
-      throw new Error(`cannot read spec directory ${current}: ${error.message}`);
+      throw new Error(
+        `cannot read spec directory ${current}: ${error.message}`,
+      );
     }
     for (const entry of entries) {
-      if (entry.name === '__screenshots__' || entry.name === 'node_modules') continue;
+      if (entry.name === '__screenshots__' || entry.name === 'node_modules')
+        continue;
       const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
         walk(join(current, entry.name), relative);
@@ -49,12 +52,16 @@ export function discoverSpecFiles(directory = SPEC_DIRECTORY) {
 }
 
 export function loadShardPlan(path = PLAN_PATH) {
-  if (!existsSync(path)) return { weights: {}, problem: `no shard plan at ${path}` };
+  if (!existsSync(path))
+    return { weights: {}, problem: `no shard plan at ${path}` };
   let payload;
   try {
     payload = JSON.parse(readFileSync(path, 'utf8'));
   } catch (error) {
-    return { weights: {}, problem: `shard plan is not valid JSON: ${error.message}` };
+    return {
+      weights: {},
+      problem: `shard plan is not valid JSON: ${error.message}`,
+    };
   }
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return { weights: {}, problem: 'shard plan must be a JSON object' };
@@ -76,21 +83,27 @@ export function buildFileFilter(files) {
   const names = [...new Set(files)]
     .sort()
     .map((file) => file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  if (!names.length) throw new Error('no Playwright spec files were supplied for the filter');
+  if (!names.length)
+    throw new Error('no Playwright spec files were supplied for the filter');
   return `(?:^|/)(?:${names.join('|')})$`;
 }
 
-export function planShards(files, weights = {}, shards = 2) {
+export function planShards(files, weights = {}, shards = 4) {
   if (!Array.isArray(files) || files.length === 0) {
-    throw new Error('no Playwright spec files were discovered; refusing to plan empty shards');
+    throw new Error(
+      'no Playwright spec files were discovered; refusing to plan empty shards',
+    );
   }
   if (!Number.isInteger(shards) || shards < 1) {
     throw new Error(`invalid shard count: ${shards}`);
   }
-  const known = files.map((file) => weights[file]).filter((value) => Number.isFinite(value));
+  const known = files
+    .map((file) => weights[file])
+    .filter((value) => Number.isFinite(value));
   const conservative = known.length ? Math.max(...known) : 1;
   const ordered = [...new Set(files)].sort((left, right) => {
-    const delta = (weights[right] ?? conservative) - (weights[left] ?? conservative);
+    const delta =
+      (weights[right] ?? conservative) - (weights[left] ?? conservative);
     return delta !== 0 ? delta : left.localeCompare(right);
   });
 
@@ -103,7 +116,9 @@ export function planShards(files, weights = {}, shards = 2) {
     const target = buckets.reduce((lightest, bucket) =>
       bucket.estimated_ms < lightest.estimated_ms ? bucket : lightest,
     );
-    const weight = Number.isFinite(weights[file]) ? weights[file] : conservative;
+    const weight = Number.isFinite(weights[file])
+      ? weights[file]
+      : conservative;
     target.files.push(file);
     target.estimated_ms += weight;
   }
@@ -112,7 +127,11 @@ export function planShards(files, weights = {}, shards = 2) {
   const assigned = buckets.flatMap((bucket) => bucket.files);
   const unique = new Set(assigned);
   const missing = files.filter((file) => !unique.has(file));
-  if (missing.length || unique.size !== files.length || assigned.length !== files.length) {
+  if (
+    missing.length ||
+    unique.size !== files.length ||
+    assigned.length !== files.length
+  ) {
     throw new Error(
       `shard plan guard failed: ${missing.length ? `${missing.join(', ')} missing` : 'a spec file was dropped or duplicated'}`,
     );
@@ -123,7 +142,7 @@ export function planShards(files, weights = {}, shards = 2) {
 function parseArguments(argv) {
   const options = {
     shard: 1,
-    shards: 2,
+    shards: 4,
     directory: SPEC_DIRECTORY,
     plan: PLAN_PATH,
     summary: null,
@@ -171,7 +190,9 @@ function main() {
   // A selection that names something the planner cannot find is a typo or a
   // stale map, not a reason to run less: refuse it instead of narrowing.
   const selection = [...new Set(options.select)];
-  const unknownSelected = selection.filter((name) => !discovered.includes(name));
+  const unknownSelected = selection.filter(
+    (name) => !discovered.includes(name),
+  );
   if (unknownSelected.length) {
     throw new Error(
       `--select names files that are not discovered: ${unknownSelected.join(', ')}; refusing to plan`,
@@ -195,7 +216,8 @@ function main() {
       '::notice::No Playwright spec file is assigned to this run; its dependencies, build and browser suite are skipped.',
     ];
     console.log(empty.join('\n'));
-    if (options.summary) appendFileSync(options.summary, empty.join('\n') + '\n');
+    if (options.summary)
+      appendFileSync(options.summary, empty.join('\n') + '\n');
     if (process.env.GITHUB_OUTPUT) {
       appendFileSync(process.env.GITHUB_OUTPUT, 'filter=\n');
       appendFileSync(process.env.GITHUB_OUTPUT, 'estimated_ms=0\n');
@@ -204,7 +226,10 @@ function main() {
     return;
   }
   const { weights, problem } = loadShardPlan(options.plan);
-  if (problem) console.warn(`::warning::Playwright shard planner: ${problem}; using equal weights.`);
+  if (problem)
+    console.warn(
+      `::warning::Playwright shard planner: ${problem}; using equal weights.`,
+    );
   const buckets = planShards(files, weights, options.shards);
   const selected = buckets.find((bucket) => bucket.index === options.shard);
   if (!selected) throw new Error(`shard ${options.shard} does not exist`);
@@ -220,7 +245,10 @@ function main() {
     '',
     '| Shard | Spec files | Estimated ms |',
     '| --- | --- | --- |',
-    ...buckets.map((bucket) => `| ${bucket.index} | ${bucket.files.length} | ${Math.round(bucket.estimated_ms)} |`),
+    ...buckets.map(
+      (bucket) =>
+        `| ${bucket.index} | ${bucket.files.length} | ${Math.round(bucket.estimated_ms)} |`,
+    ),
   ];
   if (spread > 0.2) {
     lines.push(
@@ -235,8 +263,14 @@ function main() {
       process.env.GITHUB_OUTPUT,
       `filter=${selected.files.length ? buildFileFilter(selected.files) : ''}\n`,
     );
-    appendFileSync(process.env.GITHUB_OUTPUT, `estimated_ms=${Math.round(selected.estimated_ms)}\n`);
-    appendFileSync(process.env.GITHUB_OUTPUT, `spec_count=${selected.files.length}\n`);
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `estimated_ms=${Math.round(selected.estimated_ms)}\n`,
+    );
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `spec_count=${selected.files.length}\n`,
+    );
   }
 }
 

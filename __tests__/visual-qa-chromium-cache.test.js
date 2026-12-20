@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { NON_RENDERING_SCRIPTS } from '../.github/scripts/select-visual-specs.mjs';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -39,15 +40,28 @@ function runScriptsOnly(base, head) {
   try {
     const basePath = join(directory, 'base-package.json');
     const headPath = join(directory, 'head-package.json');
-    writeFileSync(basePath, typeof base === 'string' ? base : JSON.stringify(base, null, 2));
-    writeFileSync(headPath, typeof head === 'string' ? head : JSON.stringify(head, null, 2));
+    writeFileSync(
+      basePath,
+      typeof base === 'string' ? base : JSON.stringify(base, null, 2),
+    );
+    writeFileSync(
+      headPath,
+      typeof head === 'string' ? head : JSON.stringify(head, null, 2),
+    );
     try {
-      const stdout = execFileSync(process.execPath, [join(root, scriptsOnlyPath), basePath, headPath], {
-        encoding: 'utf8',
-      });
+      const stdout = execFileSync(
+        process.execPath,
+        [join(root, scriptsOnlyPath), basePath, headPath],
+        {
+          encoding: 'utf8',
+        },
+      );
       return { status: 0, stdout: stdout.trim() };
     } catch (error) {
-      return { status: error.status, stdout: String(error.stdout ?? '').trim() };
+      return {
+        status: error.status,
+        stdout: String(error.stdout ?? '').trim(),
+      };
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -60,10 +74,14 @@ function stepBlock(name) {
   const start = workflow.indexOf(marker);
   if (start === -1) return null;
   const rest = workflow.slice(start + marker.length);
-  const boundaries = [rest.search(/\n {6}- /), rest.search(/\n {2}[a-zA-Z0-9_-]+:\n/)].filter(
-    (index) => index !== -1,
+  const boundaries = [
+    rest.search(/\n {6}- /),
+    rest.search(/\n {2}[a-zA-Z0-9_-]+:\n/),
+  ].filter((index) => index !== -1);
+  return rest.slice(
+    0,
+    boundaries.length ? Math.min(...boundaries) : rest.length,
   );
-  return rest.slice(0, boundaries.length ? Math.min(...boundaries) : rest.length);
 }
 
 /** Return one top-level job block (`  verify:`), without later jobs. */
@@ -82,14 +100,22 @@ describe('visual QA change classification', () => {
     expect(classify(['components/Hero.jsx'])).toBe('visual_required=true');
     expect(classify(['app/globals.css'])).toBe('visual_required=true');
     expect(classify(['styles/globals.css'])).toBe('visual_required=true');
-    expect(classify(['themes/default/homepage.css'])).toBe('visual_required=true');
-    expect(classify(['public/themes/default/hero.webp'])).toBe('visual_required=true');
+    expect(classify(['themes/default/homepage.css'])).toBe(
+      'visual_required=true',
+    );
+    expect(classify(['public/themes/default/hero.webp'])).toBe(
+      'visual_required=true',
+    );
     expect(classify(['public/images/hero.avif'])).toBe('visual_required=true');
     expect(classify(['public/fonts/inter.woff2'])).toBe('visual_required=true');
     expect(classify(['next.config.mjs'])).toBe('visual_required=true');
     expect(classify(['tailwind.config.js'])).toBe('visual_required=true');
-    expect(classify(['tests/visual/homepage.spec.ts'])).toBe('visual_required=true');
-    expect(classify(['tests/e2e/homepage.spec.ts'])).toBe('visual_required=true');
+    expect(classify(['tests/visual/homepage.spec.ts'])).toBe(
+      'visual_required=true',
+    );
+    expect(classify(['tests/e2e/homepage.spec.ts'])).toBe(
+      'visual_required=true',
+    );
     expect(classify(['playwright.config.ts'])).toBe('visual_required=true');
   });
 
@@ -97,22 +123,26 @@ describe('visual QA change classification', () => {
     // Rendering and performance work has to keep its browser coverage; only a
     // change that is positively non-rendering may skip it.
     expect(classify(['app/lib/gpu-particles.js'])).toBe('visual_required=true');
-    expect(classify(['components/cosmic-event-engine.js'])).toBe('visual_required=true');
-    expect(classify(['scripts/measure-performance.mjs'])).toBe('visual_required=true');
+    expect(classify(['components/cosmic-event-engine.js'])).toBe(
+      'visual_required=true',
+    );
+    expect(classify(['scripts/measure-performance.mjs'])).toBe(
+      'visual_required=true',
+    );
     expect(classify(['tests/performance/lucky-meter-fps.spec.ts'])).toBe(
       'visual_required=true',
     );
-    expect(classify(['app/lib/gpu-particles.js', 'specs/170-x/evidence.md'])).toBe(
-      'visual_required=true',
-    );
+    expect(
+      classify(['app/lib/gpu-particles.js', 'specs/170-x/evidence.md']),
+    ).toBe('visual_required=true');
     // Ordinary application code stays fail-closed rather than being guessed.
     expect(classify(['app/lib/rate-limit.js'])).toBe('visual_required=true');
   });
 
   it('requires visual QA when any changed path can affect rendered output', () => {
-    expect(classify(['PR_SUMMARY.md', 'app/homepage/Hero.js', 'specs/x/spec.md'])).toBe(
-      'visual_required=true',
-    );
+    expect(
+      classify(['PR_SUMMARY.md', 'app/homepage/Hero.js', 'specs/x/spec.md']),
+    ).toBe('visual_required=true');
   });
 
   it('skips browser QA for the non-visual OpenNext runtime queue configuration', () => {
@@ -120,25 +150,58 @@ describe('visual QA change classification', () => {
   });
 
   it('skips visual QA for backend API routes and CI-only changes', () => {
-    expect(classify(['app/api/checkout/route.js'])).toBe('visual_required=false');
+    expect(classify(['app/api/checkout/route.js'])).toBe(
+      'visual_required=false',
+    );
     expect(classify(['app/api/health/route.ts'])).toBe('visual_required=false');
     expect(classify(['pages/api/status.js'])).toBe('visual_required=false');
-    expect(classify(['.github/workflows/protected-files.yml'])).toBe('visual_required=false');
-    expect(classify(['.github/workflows/visual-qa.yml'])).toBe('visual_required=false');
-    expect(classify(['.github/scripts/check_qa_pr_scope.py'])).toBe('visual_required=false');
+    expect(classify(['.github/workflows/protected-files.yml'])).toBe(
+      'visual_required=false',
+    );
+    expect(classify(['.github/workflows/visual-qa.yml'])).toBe(
+      'visual_required=false',
+    );
+    expect(classify(['.github/scripts/check_qa_pr_scope.py'])).toBe(
+      'visual_required=false',
+    );
   });
 
   it('still requires visual QA when backend or CI changes are mixed with UI changes', () => {
-    expect(classify(['app/api/checkout/route.js', '.github/workflows/protected-files.yml', 'app/page.js'])).toBe('visual_required=true');
-    expect(classify(['.github/workflows/visual-qa.yml', 'public/themes/default/hero.webp'])).toBe('visual_required=true');
+    expect(
+      classify([
+        'app/api/checkout/route.js',
+        '.github/workflows/protected-files.yml',
+        'app/page.js',
+      ]),
+    ).toBe('visual_required=true');
+    expect(
+      classify([
+        '.github/workflows/visual-qa.yml',
+        'public/themes/default/hero.webp',
+      ]),
+    ).toBe('visual_required=true');
   });
 
   it('skips visual QA for documentation, Spec Kit pointer and unit-test-only changes', () => {
     expect(classify(['PR_SUMMARY.md'])).toBe('visual_required=false');
     expect(classify(['.specify/feature.json'])).toBe('visual_required=false');
-    expect(classify(['.github/scripts/classify-visual-changes.sh'])).toBe('visual_required=false');
-    expect(classify(['__tests__/agent-governance-single-source.test.js'])).toBe('visual_required=false');
-    expect(classify(['__tests__/crystal-ball-daily-usage.test.js'])).toBe('visual_required=false');
+    expect(classify(['.github/scripts/classify-visual-changes.sh'])).toBe(
+      'visual_required=false',
+    );
+    expect(classify(['__tests__/agent-governance-single-source.test.js'])).toBe(
+      'visual_required=false',
+    );
+    expect(classify(['__tests__/crystal-ball-daily-usage.test.js'])).toBe(
+      'visual_required=false',
+    );
+    // All unit tests, helpers and fixtures under __tests__/ are non-rendering;
+    // Application Verification still runs them for every pull request.
+    expect(classify(['__tests__/components/fixture.tsx'])).toBe(
+      'visual_required=false',
+    );
+    expect(classify(['__tests__/test-support/setup.js'])).toBe(
+      'visual_required=false',
+    );
     expect(
       classify([
         'specs/098-visual-qa-chromium-cache/spec.md',
@@ -150,17 +213,29 @@ describe('visual QA change classification', () => {
   });
 
   it('skips visual QA for agent skill and Playwright documentation', () => {
-    expect(classify(['.agents/skills/playwright-cli/SKILL.md'])).toBe('visual_required=false');
-    expect(
-      classify(['.agents/skills/playwright-cli/references/lucky-pick-canada.md']),
-    ).toBe('visual_required=false');
-    expect(classify(['.agents/skills/playwright-cli/references/playwright-tests.md'])).toBe(
+    expect(classify(['.agents/skills/playwright-cli/SKILL.md'])).toBe(
       'visual_required=false',
     );
+    expect(
+      classify([
+        '.agents/skills/playwright-cli/references/lucky-pick-canada.md',
+      ]),
+    ).toBe('visual_required=false');
+    expect(
+      classify([
+        '.agents/skills/playwright-cli/references/playwright-tests.md',
+      ]),
+    ).toBe('visual_required=false');
     // The skill tree is documentation even when a file has no Markdown suffix.
-    expect(classify(['.agents/skills/playwright-cli/LICENSE'])).toBe('visual_required=false');
-    expect(classify(['.agents/skills/playwright-cli/UPSTREAM.md'])).toBe('visual_required=false');
-    expect(classify(['docs/graphics-rendering-architecture.md'])).toBe('visual_required=false');
+    expect(classify(['.agents/skills/playwright-cli/LICENSE'])).toBe(
+      'visual_required=false',
+    );
+    expect(classify(['.agents/skills/playwright-cli/UPSTREAM.md'])).toBe(
+      'visual_required=false',
+    );
+    expect(classify(['docs/graphics-rendering-architecture.md'])).toBe(
+      'visual_required=false',
+    );
     expect(
       classify([
         '.agents/skills/playwright-cli/SKILL.md',
@@ -171,64 +246,77 @@ describe('visual QA change classification', () => {
 
   it('skips browser QA for repository automation, agent instructions and local instructions', () => {
     // These paths are never bundled by the build.
-    expect(classify(['.github/workflows/visual-qa.yml'])).toBe('visual_required=false');
+    expect(classify(['.github/workflows/visual-qa.yml'])).toBe(
+      'visual_required=false',
+    );
     expect(classify(['.freebuff/ci.md'])).toBe('visual_required=false');
     expect(classify(['.agents/governance.md'])).toBe('visual_required=false');
     // A repository change never hides a rendering change in the same pull request.
-    expect(classify(['.github/workflows/visual-qa.yml', 'components/Hero.tsx'])).toBe(
+    expect(
+      classify(['.github/workflows/visual-qa.yml', 'components/Hero.tsx']),
+    ).toBe('visual_required=true');
+    // An unknown or unreviewed script stays fail-closed and keeps visual QA.
+    expect(classify(['scripts/measure-performance.mjs'])).toBe(
       'visual_required=true',
     );
-    // Scripts stay fail-closed: a performance or capture script is not proven
-    // non-rendering, so it keeps visual QA.
-    expect(classify(['scripts/measure-performance.mjs'])).toBe('visual_required=true');
   });
 
-  it('skips only the two reviewed Spec Kit verification scripts under scripts/', () => {
-    const specKitScripts = [
-      'scripts/verify-speckit-task.sh',
-      'scripts/test-verify-speckit-task.sh',
-    ];
-    for (const path of specKitScripts) {
-      expect(classify([path])).toBe('visual_required=false');
+  it('skips only the exact reviewed maintenance scripts under scripts/', () => {
+    expect(NON_RENDERING_SCRIPTS).toContain('scripts/bootstrap-node.sh');
+    expect(NON_RENDERING_SCRIPTS).toContain('scripts/setup-chromium-libs.sh');
+    expect(NON_RENDERING_SCRIPTS).toContain('scripts/playwright-cli.sh');
+    expect(NON_RENDERING_SCRIPTS).toContain('scripts/refresh-docs.js');
+    for (const path of NON_RENDERING_SCRIPTS) {
+      expect(classify([path]), path).toBe('visual_required=false');
     }
-    // Their task artifacts and ignored feature pointer remain non-rendering.
+    // Task artifacts and the ignored feature pointer remain non-rendering.
     expect(
       classify([
-        ...specKitScripts,
+        ...NON_RENDERING_SCRIPTS,
         '.specify/feature.json',
         'specs/317-visual-qa-speckit-classification/spec.md',
       ]),
     ).toBe('visual_required=false');
-    // The exception is exact, not a scripts/** exemption.
+    // The allowlist is exact, not a scripts/** exemption.
     for (const path of [
       'scripts/measure-performance.mjs',
       'scripts/verify-another-task.sh',
       'scripts/test-another-tool.mjs',
+      'scripts/new-maintenance.sh',
+      'scripts/act/new-helper.sh',
     ]) {
       expect(classify([path]), path).toBe('visual_required=true');
     }
     // A real rendering change still requires browser QA in the same PR.
-    expect(classify([...specKitScripts, 'components/Hero.jsx'])).toBe(
+    expect(classify([...NON_RENDERING_SCRIPTS, 'components/Hero.jsx'])).toBe(
       'visual_required=true',
     );
   });
   it('skips visual QA for standalone Playwright configurations but not the QA configuration', () => {
-    expect(classify(['playwright.swiftshader.config.ts'])).toBe('visual_required=false');
-    expect(classify(['playwright.experimental.config.ts'])).toBe('visual_required=false');
-    expect(classify(['playwright-investigation.config.ts'])).toBe('visual_required=false');
+    expect(classify(['playwright.swiftshader.config.ts'])).toBe(
+      'visual_required=false',
+    );
+    expect(classify(['playwright.experimental.config.ts'])).toBe(
+      'visual_required=false',
+    );
+    expect(classify(['playwright-investigation.config.ts'])).toBe(
+      'visual_required=false',
+    );
     // The configuration the visual QA job runs changes how baselines are made.
     expect(classify(['playwright.config.ts'])).toBe('visual_required=true');
     // Unrecognised Playwright-adjacent files stay fail-closed.
     expect(classify(['playwright.helpers.ts'])).toBe('visual_required=true');
-    expect(classify(['tests/visual/playwright-fontconfig.ts'])).toBe('visual_required=true');
+    expect(classify(['tests/visual/playwright-fontconfig.ts'])).toBe(
+      'visual_required=true',
+    );
   });
 
   it('requires visual QA for package.json unless scripts-only is positively established', () => {
     // The default is fail-closed: a caller without a determination keeps visual QA.
     expect(classify(['package.json'])).toBe('visual_required=true');
-    expect(classify(['package.json'], { PACKAGE_JSON_SCRIPTS_ONLY: 'false' })).toBe(
-      'visual_required=true',
-    );
+    expect(
+      classify(['package.json'], { PACKAGE_JSON_SCRIPTS_ONLY: 'false' }),
+    ).toBe('visual_required=true');
     expect(classify(['package.json'], { PACKAGE_JSON_SCRIPTS_ONLY: '1' })).toBe(
       'visual_required=true',
     );
@@ -236,12 +324,14 @@ describe('visual QA change classification', () => {
       'visual_required=true',
     );
     // Only the exact positive determination skips visual QA for package.json.
-    expect(classify(['package.json'], { PACKAGE_JSON_SCRIPTS_ONLY: 'true' })).toBe(
-      'visual_required=false',
-    );
+    expect(
+      classify(['package.json'], { PACKAGE_JSON_SCRIPTS_ONLY: 'true' }),
+    ).toBe('visual_required=false');
     // A scripts-only package.json never hides a rendering change elsewhere.
     expect(
-      classify(['package.json', 'app/page.js'], { PACKAGE_JSON_SCRIPTS_ONLY: 'true' }),
+      classify(['package.json', 'app/page.js'], {
+        PACKAGE_JSON_SCRIPTS_ONLY: 'true',
+      }),
     ).toBe('visual_required=true');
     // Only the root manifest is decided this way; nested manifests stay unknown.
     expect(
@@ -282,7 +372,10 @@ describe('visual QA change classification', () => {
     delete base.scripts['test:visual'];
     delete base.scripts['test:visual:swiftshader'];
 
-    expect(runScriptsOnly(base, head)).toEqual({ status: 0, stdout: 'scripts_only=true' });
+    expect(runScriptsOnly(base, head)).toEqual({
+      status: 0,
+      stdout: 'scripts_only=true',
+    });
     expect(classify(changedPaths, { PACKAGE_JSON_SCRIPTS_ONLY: 'true' })).toBe(
       'visual_required=false',
     );
@@ -314,17 +407,19 @@ describe('visual QA change classification', () => {
     expect(classify(['freebuff-verify.sh', 'components/Hero.jsx'])).toBe(
       'visual_required=true',
     );
-    expect(classify(['freebuff-verify.sh', 'app/globals.css'])).toBe('visual_required=true');
+    expect(classify(['freebuff-verify.sh', 'app/globals.css'])).toBe(
+      'visual_required=true',
+    );
   });
 
-  it('keeps repository scripts in subdirectories fail-closed', () => {
-    // Only the repository root is exempt: a script can render, capture or
-    // measure the application, so nothing here is proven non-rendering.
+  it('keeps unreviewed repository scripts fail-closed', () => {
+    // Only the exact reviewed allowlist and the repository root are exempt: an
+    // unreviewed or new script can render, capture or measure the application.
     for (const path of [
-      'scripts/setup-chromium-libs.sh',
-      'scripts/playwright-cli.sh',
       'scripts/unknown-tool.sh',
       'scripts/measure-performance.mjs',
+      'scripts/act/new-helper.sh',
+      'scripts/cloudflare/new-script.sh',
       'tools/freebuff-verify.sh',
     ]) {
       expect(classify([path]), path).toBe('visual_required=true');
@@ -332,7 +427,9 @@ describe('visual QA change classification', () => {
   });
 
   it('tolerates CRLF input and ignores blank lines', () => {
-    expect(classify('README.md\r\n\r\nspecs/x/tasks.md\r\n')).toBe('visual_required=false');
+    expect(classify('README.md\r\n\r\nspecs/x/tasks.md\r\n')).toBe(
+      'visual_required=false',
+    );
   });
 });
 
@@ -340,7 +437,9 @@ describe('Playwright browser provisioning', () => {
   it('installs Chromium unconditionally instead of validating a cached revision', () => {
     const install = stepBlock('Install Chromium with its system dependencies');
     expect(install).not.toBeNull();
-    expect(install).toContain('pnpm exec playwright install --with-deps chromium');
+    expect(install).toContain(
+      'pnpm exec playwright install --with-deps chromium',
+    );
     // No custom validator, conditional install or revision-specific gate remains.
     expect(workflow).not.toContain('verify-playwright-cache.sh');
     expect(workflow).not.toContain('Validate restored Playwright Chromium');
@@ -372,7 +471,10 @@ describe('package.json scripts-only classification', () => {
     head.scripts['test:visual'] = 'playwright test';
     head.scripts['test:visual:swiftshader'] =
       'playwright test --config=playwright.swiftshader.config.ts';
-    expect(runScriptsOnly(manifest(), head)).toEqual({ status: 0, stdout: 'scripts_only=true' });
+    expect(runScriptsOnly(manifest(), head)).toEqual({
+      status: 0,
+      stdout: 'scripts_only=true',
+    });
   });
 
   it('accepts changed and removed tooling scripts', () => {
@@ -380,7 +482,10 @@ describe('package.json scripts-only classification', () => {
     head.scripts.lint = 'eslint .';
     head.scripts['test:unit'] = 'vitest run';
     delete head.scripts.test;
-    expect(runScriptsOnly(manifest(), head)).toEqual({ status: 0, stdout: 'scripts_only=true' });
+    expect(runScriptsOnly(manifest(), head)).toEqual({
+      status: 0,
+      stdout: 'scripts_only=true',
+    });
   });
 
   it('accepts an unchanged manifest and ignores key order', () => {
@@ -403,13 +508,19 @@ describe('package.json scripts-only classification', () => {
       version: '1.0.0',
       name: 'app',
     };
-    expect(runScriptsOnly(manifest(), head)).toEqual({ status: 0, stdout: 'scripts_only=true' });
+    expect(runScriptsOnly(manifest(), head)).toEqual({
+      status: 0,
+      stdout: 'scripts_only=true',
+    });
   });
 
   it('rejects dependency changes', () => {
     const head = manifest();
     head.dependencies.next = '17.0.0';
-    expect(runScriptsOnly(manifest(), head)).toEqual({ status: 0, stdout: 'scripts_only=false' });
+    expect(runScriptsOnly(manifest(), head)).toEqual({
+      status: 0,
+      stdout: 'scripts_only=false',
+    });
   });
 
   it('rejects renderer and lifecycle script changes', () => {
@@ -424,7 +535,10 @@ describe('package.json scripts-only classification', () => {
     ]) {
       const head = manifest();
       head.scripts[name] = command;
-      expect(runScriptsOnly(manifest(), head), `${name} must keep visual QA`).toEqual({
+      expect(
+        runScriptsOnly(manifest(), head),
+        `${name} must keep visual QA`,
+      ).toEqual({
         status: 0,
         stdout: 'scripts_only=false',
       });
@@ -435,14 +549,20 @@ describe('package.json scripts-only classification', () => {
     const head = manifest();
     head.scripts['generate-assets'] = 'node scripts/generate-assets.mjs';
     head.scripts['test:visual'] = 'playwright test';
-    expect(runScriptsOnly(manifest(), head)).toEqual({ status: 0, stdout: 'scripts_only=false' });
+    expect(runScriptsOnly(manifest(), head)).toEqual({
+      status: 0,
+      stdout: 'scripts_only=false',
+    });
   });
 
   it('rejects changes outside scripts even when tooling scripts also change', () => {
     const head = manifest();
     head.scripts['test:visual'] = 'playwright test';
     head.pnpm.overrides.undici = '8.13.0';
-    expect(runScriptsOnly(manifest(), head)).toEqual({ status: 0, stdout: 'scripts_only=false' });
+    expect(runScriptsOnly(manifest(), head)).toEqual({
+      status: 0,
+      stdout: 'scripts_only=false',
+    });
 
     const renamed = manifest();
     renamed.scripts['test:visual'] = 'playwright test';
@@ -454,13 +574,18 @@ describe('package.json scripts-only classification', () => {
   });
 
   it('fails closed on invalid JSON, wrong shapes, unreadable input and bad usage', () => {
-    expect(runScriptsOnly('{ not json', manifest())).toEqual({ status: 1, stdout: '' });
+    expect(runScriptsOnly('{ not json', manifest())).toEqual({
+      status: 1,
+      stdout: '',
+    });
     expect(runScriptsOnly(manifest(), '[]')).toEqual({ status: 1, stdout: '' });
     expect(runScriptsOnly(manifest(), { ...manifest(), scripts: [] })).toEqual({
       status: 1,
       stdout: '',
     });
-    expect(runScriptsOnly(manifest(), { ...manifest(), scripts: { test: 42 } })).toEqual({
+    expect(
+      runScriptsOnly(manifest(), { ...manifest(), scripts: { test: 42 } }),
+    ).toEqual({
       status: 1,
       stdout: '',
     });
@@ -468,7 +593,11 @@ describe('package.json scripts-only classification', () => {
     expect(() =>
       execFileSync(
         process.execPath,
-        [join(root, scriptsOnlyPath), join(root, 'missing-package.json'), join(root, 'package.json')],
+        [
+          join(root, scriptsOnlyPath),
+          join(root, 'missing-package.json'),
+          join(root, 'package.json'),
+        ],
         { encoding: 'utf8', stdio: 'ignore' },
       ),
     ).toThrow();
@@ -494,12 +623,47 @@ describe('visual QA gating matrix', () => {
   const visualJob = workflow.slice(workflow.indexOf('\n  visual:'));
 
   const matrix = [
-    { kind: 'visual', paths: ['components/LuckyMeterStage.jsx'], browser: true },
-    { kind: 'performance', paths: ['components/cosmic-event-engine.js'], browser: true },
-    { kind: 'ordinary application code', paths: ['app/lib/credit-format.js'], browser: true },
+    {
+      kind: 'visual',
+      paths: ['components/LuckyMeterStage.jsx'],
+      browser: true,
+    },
+    {
+      kind: 'performance',
+      paths: ['components/cosmic-event-engine.js'],
+      browser: true,
+    },
+    {
+      kind: 'ordinary application code',
+      paths: ['app/lib/credit-format.js'],
+      browser: true,
+    },
     { kind: 'documentation', paths: ['docs/qa-checkers.md'], browser: false },
-    { kind: 'tooling and CI', paths: ['.github/workflows/visual-qa.yml', '.freebuff/ci.md'], browser: false },
-    { kind: 'ambiguous unknown path', paths: ['data/unknown-blob.bin'], browser: true },
+    {
+      kind: 'tooling and CI',
+      paths: ['.github/workflows/visual-qa.yml', '.freebuff/ci.md'],
+      browser: false,
+    },
+    {
+      kind: 'reviewed maintenance script',
+      paths: ['scripts/bootstrap-node.sh'],
+      browser: false,
+    },
+    {
+      kind: 'unit-test-only change',
+      paths: ['__tests__/components/fixture.tsx'],
+      browser: false,
+    },
+    {
+      kind: 'unknown new script',
+      paths: ['scripts/new-tool.sh'],
+      browser: true,
+    },
+    {
+      kind: 'ambiguous unknown path',
+      paths: ['data/unknown-blob.bin'],
+      browser: true,
+    },
   ];
 
   it('runs verification for every change set and never installs a browser there', () => {
@@ -531,9 +695,13 @@ describe('visual QA gating matrix', () => {
     }
     // Documentation and tooling are the only non-browser rows: ordinary
     // application code stays fail-closed because it can feed a component.
-    expect(decisions.filter((d) => !d.visualRequired).map((d) => d.kind)).toEqual([
+    expect(
+      decisions.filter((d) => !d.visualRequired).map((d) => d.kind),
+    ).toEqual([
       'documentation',
       'tooling and CI',
+      'reviewed maintenance script',
+      'unit-test-only change',
     ]);
   });
 });
@@ -542,13 +710,19 @@ describe('visual QA workflow wiring', () => {
   it('establishes package.json scripts-only scope before classifying', () => {
     const classifyStep = stepBlock('Classify pull request change set');
     expect(classifyStep).not.toBeNull();
-    expect(classifyStep).toContain('node .github/scripts/package-json-scripts-only.mjs');
-    expect(classifyStep).toContain('PACKAGE_JSON_SCRIPTS_ONLY="$package_json_scripts_only"');
+    expect(classifyStep).toContain(
+      'node .github/scripts/package-json-scripts-only.mjs',
+    );
+    expect(classifyStep).toContain(
+      'PACKAGE_JSON_SCRIPTS_ONLY="$package_json_scripts_only"',
+    );
     expect(classifyStep).toContain('contents/package.json?ref=${BASE_SHA}');
     expect(classifyStep).toContain('contents/package.json?ref=${HEAD_SHA}');
     expect(classifyStep).toContain("grep -Fxq 'package.json'");
     expect(classifyStep).toContain('package_json_scripts_only=false');
-    expect(classifyStep).toContain('treating the manifest as rendering-affecting (fail closed)');
+    expect(classifyStep).toContain(
+      'treating the manifest as rendering-affecting (fail closed)',
+    );
   });
 
   it('skips Playwright postinstall browser downloads in every QA job', () => {
@@ -556,20 +730,22 @@ describe('visual QA workflow wiring', () => {
       workflow.match(
         / {6}- name: Install dependencies\n(?: {8}.*\n)*? {8}run: pnpm install --frozen-lockfile/g,
       ) ?? [];
-    // Application Verification, both shards and the dedicated cinematic job.
+    // Application Verification, the four-shard matrix and the cinematic job.
     expect(installSteps).toHaveLength(3);
     for (const block of installSteps) {
       expect(block).toContain("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'");
     }
 
     // Explicit Chromium provisioning is unconditional and never carries the skip.
-    expect(stepBlock('Install Chromium with its system dependencies')).toContain(
-      'pnpm exec playwright install --with-deps chromium',
-    );
+    expect(
+      stepBlock('Install Chromium with its system dependencies'),
+    ).toContain('pnpm exec playwright install --with-deps chromium');
   });
 
   it('publishes the classifier result as a job output', () => {
-    expect(workflow).toContain('visual_required: ${{ steps.classify.outputs.visual_required }}');
+    expect(workflow).toContain(
+      'visual_required: ${{ steps.classify.outputs.visual_required }}',
+    );
     expect(workflow).toContain(`bash ${classifierPath}`);
     // Every uncertain path in the classification step must request visual QA.
     const classifyStep = stepBlock('Classify pull request change set');
@@ -585,21 +761,34 @@ describe('visual QA workflow wiring', () => {
 
   it('runs verification for every pull request and the browser job only after the classifier', () => {
     const verify = jobBlock('verify');
-    expect(verify, 'the stable Visual QA verification job must exist').not.toBeNull();
-    expect(verify).toMatch(/name: Application Verification\n {4}needs: changes/);
+    expect(
+      verify,
+      'the stable Visual QA verification job must exist',
+    ).not.toBeNull();
+    expect(verify).toMatch(
+      /name: Application Verification\n {4}needs: changes/,
+    );
     expect(verify).not.toContain('visual_required');
 
     const visual = jobBlock('visual');
     expect(visual, 'the Playwright job must exist').not.toBeNull();
-    expect(visual).toContain("if: needs.changes.outputs.visual_required == 'true'");
+    expect(visual).toContain(
+      "if: needs.changes.outputs.visual_required == 'true'",
+    );
 
     // These checks must keep running for every pull request, visual or not.
     // The full suite also contains the Crystal Ball files the former targeted
     // step ran. Freebuff verification is intentionally not part of QA.
-    for (const step of ['Run all unit tests', 'Run standalone TypeScript check']) {
+    for (const step of [
+      'Run all unit tests',
+      'Run standalone TypeScript check',
+    ]) {
       const block = stepBlock(step);
       expect(block, `${step} must remain in the workflow`).not.toBeNull();
-      expect(block, `${step} must not be gated on visual changes`).not.toContain('visual_required');
+      expect(
+        block,
+        `${step} must not be gated on visual changes`,
+      ).not.toContain('visual_required');
     }
     expect(stepBlock('Run all unit tests')).toContain('pnpm run test');
     expect(stepBlock('Run standalone TypeScript check')).toContain(
@@ -642,7 +831,9 @@ describe('visual QA workflow wiring', () => {
 
     const install = stepBlock('Install Chromium with its system dependencies');
     expect(install).not.toBeNull();
-    expect(install).toContain('pnpm exec playwright install --with-deps chromium');
+    expect(install).toContain(
+      'pnpm exec playwright install --with-deps chromium',
+    );
     // The install is unconditional for a shard that has specs to run:
     // Playwright itself skips a download when the pinned revision is already
     // present and provisions deps either way. The only step condition is the
@@ -653,26 +844,39 @@ describe('visual QA workflow wiring', () => {
     expect(workflow).not.toContain('playwright-browser.outputs');
 
     // No workflow step may pull in Firefox or WebKit.
-    expect(workflow).not.toMatch(/playwright install[^\n]*\b(firefox|webkit)\b/);
+    expect(workflow).not.toMatch(
+      /playwright install[^\n]*\b(firefox|webkit)\b/,
+    );
     expect(workflow).not.toMatch(/\b(firefox|webkit)\b/i);
   });
 
   it('gates baseline verification and the visual regression run on the classifier', () => {
     const visual = jobBlock('visual');
-    expect(visual).toContain("if: needs.changes.outputs.visual_required == 'true'");
-    for (const step of ['Verify committed visual baselines', 'Run visual regression tests']) {
-      expect(stepBlock(step), `${step} must remain in the workflow`).not.toBeNull();
+    expect(visual).toContain(
+      "if: needs.changes.outputs.visual_required == 'true'",
+    );
+    for (const step of [
+      'Verify committed visual baselines',
+      'Run visual regression tests',
+    ]) {
+      expect(
+        stepBlock(step),
+        `${step} must remain in the workflow`,
+      ).not.toBeNull();
     }
-    expect(stepBlock('Run visual regression tests')).toContain('pnpm exec playwright test');
+    expect(stepBlock('Run visual regression tests')).toContain(
+      'pnpm exec playwright test',
+    );
   });
 
-  it('runs the complete Playwright suite in two required shards', () => {
+  it('runs the complete Playwright suite in four required shards', () => {
     const visual = jobBlock('visual');
     expect(visual).toMatch(/strategy:\n {6}fail-fast: false/);
-    expect(visual).toMatch(/shard: \[1, 2\]/);
+    expect(visual).toMatch(/shard: \[1, 2, 3, 4\]/);
+    expect(visual).toContain('--shards 4');
     expect(visual).toContain('plan-playwright-shards.mjs');
     expect(visual).toContain('--forbid-only');
-    expect(visual).toContain('name: Visual QA (shard ${{ matrix.shard }}/2)');
+    expect(visual).toContain('name: Visual QA (shard ${{ matrix.shard }}/4)');
   });
 
   it('keeps two CI workers because three oversubscribed the four-CPU runner', () => {
@@ -680,8 +884,12 @@ describe('visual QA workflow wiring', () => {
     // faster locally, but on the four-CPU CI runner it starved the Lucky Meter
     // spec; two workers stay, with in-file tests ordered.
     expect(playwrightConfig).toContain('fullyParallel: false');
-    expect(playwrightConfig).toContain('workers: process.env.CI ? 2 : undefined');
-    expect(playwrightConfig).not.toContain('workers: process.env.CI ? 3 : undefined');
+    expect(playwrightConfig).toContain(
+      'workers: process.env.CI ? 2 : undefined',
+    );
+    expect(playwrightConfig).not.toContain(
+      'workers: process.env.CI ? 3 : undefined',
+    );
   });
 
   it('restores the pnpm store before frozen-lockfile installation', () => {
@@ -734,14 +942,22 @@ describe('visual QA workflow wiring', () => {
   it('computes the spec selection once and publishes it to both jobs', () => {
     const selectStep = stepBlock('Select affected visual specs');
     expect(selectStep).not.toBeNull();
-    expect(selectStep).toContain('node .github/scripts/select-visual-specs.mjs');
+    expect(selectStep).toContain(
+      'node .github/scripts/select-visual-specs.mjs',
+    );
     expect(selectStep).toContain('--mode subset');
     // Fail closed: both fallbacks restore the full suite and the cinematic job.
-    expect(selectStep.match(/mode=all\\ncinematic_required=true/g) ?? []).toHaveLength(2);
-    expect(workflow).toContain('selection_mode: ${{ steps.select.outputs.mode || \'all\' }}');
-    expect(workflow).toContain('selected_specs: ${{ steps.select.outputs.specs }}');
+    expect(
+      selectStep.match(/mode=all\\ncinematic_required=true/g) ?? [],
+    ).toHaveLength(2);
     expect(workflow).toContain(
-      'cinematic_required: ${{ steps.select.outputs.cinematic_required || \'true\' }}',
+      "selection_mode: ${{ steps.select.outputs.mode || 'all' }}",
+    );
+    expect(workflow).toContain(
+      'selected_specs: ${{ steps.select.outputs.specs }}',
+    );
+    expect(workflow).toContain(
+      "cinematic_required: ${{ steps.select.outputs.cinematic_required || 'true' }}",
     );
   });
 
@@ -749,7 +965,9 @@ describe('visual QA workflow wiring', () => {
     const visual = jobBlock('visual');
     const planIndex = visual.indexOf('name: Plan Playwright shard');
     const installIndex = visual.indexOf('name: Install dependencies');
-    const buildIndex = visual.indexOf('name: Build the app for the browser suite');
+    const buildIndex = visual.indexOf(
+      'name: Build the app for the browser suite',
+    );
     expect(planIndex).toBeGreaterThan(-1);
     expect(planIndex).toBeLessThan(installIndex);
     expect(planIndex).toBeLessThan(buildIndex);
@@ -758,16 +976,18 @@ describe('visual QA workflow wiring', () => {
       'Install Chromium with its system dependencies',
       'Build the app for the browser suite',
     ]) {
-      expect(stepBlock(step), step).toContain("if: steps.shard-plan.outputs.spec_count != '0'");
+      expect(stepBlock(step), step).toContain(
+        "if: steps.shard-plan.outputs.spec_count != '0'",
+      );
     }
     // The shard's own dependency install carries the same guard, which is why
     // it is matched inside the visual job rather than by the shared step name.
     expect(visual).toMatch(
       /- name: Install dependencies\n {8}if: steps\.shard-plan\.outputs\.spec_count != '0'/,
     );
-    expect(stepBlock('Run visual regression tests (shard ${{ matrix.shard }} of 2)')).toContain(
-      "if: steps.shard-plan.outputs.spec_count != '0'",
-    );
+    expect(
+      stepBlock('Run visual regression tests (shard ${{ matrix.shard }} of 4)'),
+    ).toContain("if: steps.shard-plan.outputs.spec_count != '0'");
   });
 
   it('keeps all Playwright projects on Chromium', () => {

@@ -29,14 +29,22 @@ describe('consolidated PR verification report', () => {
       expect(reportScript).toContain(`"${name}"`);
     }
     // The category tuple is the only place the ordered names are declared.
-    const block = reportScript.split('CATEGORIES = (')[1].split(')\nCATEGORY_NAMES')[0];
-    const names = [...block.matchAll(/\("([a-z-]+)", "([^"]+)"\)/g)].map((match) => match[2]);
+    const block = reportScript
+      .split('CATEGORIES = (')[1]
+      .split(')\nCATEGORY_NAMES')[0];
+    const names = [...block.matchAll(/\("([a-z-]+)", "([^"]+)"\)/g)].map(
+      (match) => match[2],
+    );
     expect(names).toEqual(CATEGORY_NAMES);
   });
 
   it('limits the report to the four required statuses', () => {
-    expect(reportScript).toContain('STATUSES = (PASSED, FAILED, WARNING, NOT_RUN)');
-    const statusBlock = reportScript.split('PASSED = "PASSED"')[1].split('STATUSES =')[0];
+    expect(reportScript).toContain(
+      'STATUSES = (PASSED, FAILED, WARNING, NOT_RUN)',
+    );
+    const statusBlock = reportScript
+      .split('PASSED = "PASSED"')[1]
+      .split('STATUSES =')[0];
     expect(statusBlock).toContain('FAILED = "FAILED"');
     expect(statusBlock).toContain('WARNING = "WARNING"');
     expect(statusBlock).toContain('NOT_RUN = "NOT RUN"');
@@ -44,50 +52,82 @@ describe('consolidated PR verification report', () => {
     // An authorized skip is a per-item label, not a fifth category status and
     // not a pass; the category statuses stay exactly the four above.
     expect(reportScript).toContain('qa_skip.is_authorized_record');
-    expect(read('.github/scripts/qa_skip.py')).toContain('SKIPPED — NOT APPLICABLE');
+    expect(read('.github/scripts/qa_skip.py')).toContain(
+      'SKIPPED — NOT APPLICABLE',
+    );
     // The renderer's tables and sections use the report vocabulary only.
-    expect(reportScript).toContain('"| # | Checker category | Status | Summary |"');
+    expect(reportScript).toContain(
+      '"| # | Checker category | Status | Summary |"',
+    );
     expect(reportScript).toContain('"### %d. %s — %s"');
   });
 
-  it('keeps Visual QA inside QA Checker and both shards visible', () => {
-    expect(reportScript).toContain('"Visual QA (shard 1/2)"');
-    expect(reportScript).toContain('"Visual QA (shard 2/2)"');
+  it('keeps Visual QA inside QA Checker and all four shards visible', () => {
+    for (const shard of [1, 2, 3, 4]) {
+      expect(reportScript).toContain(`"Visual QA (shard ${shard}/4)"`);
+    }
     expect(reportScript).toContain('QA_SUPPORTING_CHECKS');
     const block = reportScript.split('CATEGORIES = (')[1].split(')\n')[0];
     expect(block).not.toContain('Visual QA');
-    expect(existsSync(join(process.cwd(), '.github/workflows/visual-qa-summary.yml'))).toBe(
-      false,
-    );
-    expect(existsSync(join(process.cwd(), '.github/workflows/checker-suite.yml'))).toBe(false);
+    expect(
+      existsSync(
+        join(process.cwd(), '.github/workflows/visual-qa-summary.yml'),
+      ),
+    ).toBe(false);
+    expect(
+      existsSync(join(process.cwd(), '.github/workflows/checker-suite.yml')),
+    ).toBe(false);
   });
 
   it('publishes one sticky comment and updates it in place', () => {
     expect(reportWorkflow.match(/upsert_pr_comment\.sh/g)).toHaveLength(1);
     expect(reportWorkflow).toContain("'<!-- qa-verification-report -->'");
-    expect(reportWorkflow).toContain('Publish or update the consolidated report');
+    expect(reportWorkflow).toContain(
+      'Publish or update the consolidated report',
+    );
   });
 
-  it('waits for the current head, bounded, before reading report evidence', () => {
-    expect(reportWorkflow).toContain('--poll-interval 15');
+  it('bounds report and integrity waits to the 15-minute deadline', () => {
+    expect(reportWorkflow).toContain('--poll-interval 10');
+    expect(reportWorkflow).not.toContain('--poll-interval 15');
+    expect(reportWorkflow).not.toContain('--wait-seconds 1560');
     // The wait must precede the evidence fetch so the report describes settled
     // current-head checks, and it must be bounded by the job timeout.
-    expect(reportWorkflow.indexOf('Wait for current-head checks to settle')).toBeLessThan(
-      reportWorkflow.indexOf('Fetch pull request, diff, comments and current-head checks'),
+    expect(
+      reportWorkflow.indexOf('Wait for current-head checks to settle'),
+    ).toBeLessThan(
+      reportWorkflow.indexOf(
+        'Fetch pull request, diff, comments and current-head checks',
+      ),
     );
     const waitSeconds = Number(reportWorkflow.match(/--wait-seconds (\d+)/)[1]);
-    const timeoutMinutes = Number(reportWorkflow.match(/timeout-minutes: (\d+)/)[1]);
+    const timeoutMinutes = Number(
+      reportWorkflow.match(/timeout-minutes: (\d+)/)[1],
+    );
+    expect(waitSeconds).toBe(810);
+    expect(timeoutMinutes).toBe(15);
     expect(waitSeconds).toBeLessThan(timeoutMinutes * 60);
-    // The wait must also outlast the slowest check it waits for. A wait that
-    // expires first published FAILED for a head whose report later passed
-    // (#2095), and the head's check run cannot be replaced by a refresh.
+    // Leave enough time inside the job budget for the evidence fetch, audit,
+    // render and publish after the bounded wait.
+    expect(timeoutMinutes * 60 - waitSeconds).toBeGreaterThanOrEqual(60);
+    // The reporting deadline no longer holds the PR for a 25-minute shard
+    // timeout. Incomplete checks at the deadline stay truthful instead.
     const slowestCheckSeconds =
-      Math.max(...[...visualQa.matchAll(/timeout-minutes: (\d+)/g)].map((match) => Number(match[1]))) *
-      60;
-    // Pin the intended value as well: the derived guards alone would accept any
-    // wait at or above the shard bound, including one with no poll slack.
-    expect(waitSeconds).toBe(1560);
-    expect(waitSeconds).toBeGreaterThanOrEqual(slowestCheckSeconds + 15);
+      Math.max(
+        ...[...visualQa.matchAll(/timeout-minutes: (\d+)/g)].map((match) =>
+          Number(match[1]),
+        ),
+      ) * 60;
+    expect(waitSeconds).toBeLessThan(slowestCheckSeconds);
+    // Check jobs keep generous own timeouts so valid work is never killed.
+    expect(visualQa).toContain('timeout-minutes: 25');
+    expect(visualQa).toContain('timeout-minutes: 20');
+
+    // The integrity audit uses the same bounded wait and deadline.
+    expect(integrityWorkflow).toContain('--wait-seconds 810');
+    expect(integrityWorkflow).toContain('--poll-interval 10');
+    expect(integrityWorkflow).not.toContain('--wait-seconds 1800');
+    expect(integrityWorkflow.match(/timeout-minutes: (\d+)/)[1]).toBe('15');
     // Waiting never replaces or weakens the status gate below.
     expect(reportWorkflow).toContain('wait_status');
     expect(reportWorkflow).toContain('RENDER_STATUS');
@@ -116,9 +156,13 @@ describe('consolidated PR verification report', () => {
 
   it('runs Dependency Health and Vulnerability Review on every pull request', () => {
     expect(reportScript).toContain('Dependency Health & Vulnerability Review');
-    expect(reportScript).toContain('does not depend on a Dependabot update having run');
+    expect(reportScript).toContain(
+      'does not depend on a Dependabot update having run',
+    );
     expect(reportScript).toContain('duplicate that evidence');
-    expect(reportWorkflow).toContain('dependabot/alerts?state=open&per_page=100');
+    expect(reportWorkflow).toContain(
+      'dependabot/alerts?state=open&per_page=100',
+    );
     // The weekly updater stays configured exactly as before.
     expect(dependabot.match(/interval: weekly/g)).toHaveLength(2);
   });
@@ -134,7 +178,7 @@ describe('consolidated PR verification report', () => {
     expect(reportWorkflow).not.toContain('security-events: write');
     for (const workflow of [
       'Visual QA',
-          'Validate OpenNext Repair',
+      'Validate OpenNext Repair',
       'PR Scope Verification',
       'Protected File Changes',
       'Verification Integrity',
@@ -169,13 +213,14 @@ describe('consolidated PR verification report', () => {
 });
 
 describe('preserved automated QA', () => {
-  it('keeps the full unit suite, type check and two Playwright shards', () => {
+  it('keeps the full unit suite, type check and four Playwright shards', () => {
     expect(visualQa).toContain('pnpm run test');
     expect(visualQa).toContain('pnpm exec tsc --noEmit');
-    expect(visualQa).toContain('shard: [1, 2]');
+    expect(visualQa).toContain('shard: [1, 2, 3, 4]');
+    expect(visualQa).toContain('--shards 4');
     expect(visualQa).toContain('plan-playwright-shards.mjs');
     expect(visualQa).toContain('--forbid-only');
-    expect(visualQa).toContain('name: Visual QA (shard ${{ matrix.shard }}/2)');
+    expect(visualQa).toContain('name: Visual QA (shard ${{ matrix.shard }}/4)');
     expect(visualQa).toContain('name: Application Verification');
     expect(visualQa).toContain('Verify committed visual baselines');
     expect(visualQa).toContain('playwright install --with-deps chromium');
@@ -201,7 +246,9 @@ describe('preserved automated QA', () => {
     // description edit or a different file set invalidates an earlier approval.
     expect(protectedWorkflow).not.toContain('environment:');
     expect(protectedWorkflow).toContain('issue_comment:');
-    expect(protectedWorkflow).toContain('types: [opened, synchronize, reopened, edited]');
+    expect(protectedWorkflow).toContain(
+      'types: [opened, synchronize, reopened, edited]',
+    );
     expect(protectedWorkflow).toContain('protected_file_approval.py verify');
     expect(protectedWorkflow).toContain('--expected-digest "$EXPECTED_DIGEST"');
     expect(protectedWorkflow).toContain('protected_changed');
@@ -217,11 +264,15 @@ describe('preserved automated QA', () => {
   });
 
   it('keeps the protected-file list identical in the gate and the report', () => {
-    const workflowBlock = protectedWorkflow.split('protected_files=(')[1].split(')')[0];
+    const workflowBlock = protectedWorkflow
+      .split('protected_files=(')[1]
+      .split(')')[0];
     const workflowPaths = [...workflowBlock.matchAll(/"([^"]+)"/g)]
       .map((match) => match[1])
       .sort();
-    const reportBlock = reportScript.split('PROTECTED_FILES = (')[1].split(')')[0];
+    const reportBlock = reportScript
+      .split('PROTECTED_FILES = (')[1]
+      .split(')')[0];
     const reportPaths = [...reportBlock.matchAll(/"([^"]+)"/g)]
       .map((match) => match[1])
       .sort();
@@ -287,25 +338,27 @@ describe('checker workflow concurrency', () => {
 
   it('binds Verification Integrity applicability to the classified head and fails closed on a head change', () => {
     const applicabilityStep = integrityWorkflow
-      .split('      - name: Compute change applicability from the trusted base\n')[1]
+      .split(
+        '      - name: Compute change applicability from the trusted base\n',
+      )[1]
       .split('\n      - name: Audit current-head verification evidence\n')[0];
     expect(applicabilityStep).toContain(
       'classified_head="$(jq -r \'.head.sha // empty\' "$RUNNER_TEMP/pr.json")"',
     );
     expect(applicabilityStep).toContain(
-      "printf 'classified_head=%s\\n' \"$classified_head\" >> \"$GITHUB_OUTPUT\"",
+      'printf \'classified_head=%s\\n\' "$classified_head" >> "$GITHUB_OUTPUT"',
     );
     expect(applicabilityStep).toContain(
       'classified_metadata="$(jq -S -c \'{head: .head.sha, base: .base.sha, body: (.body // "")}\' "$RUNNER_TEMP/pr.json" | sha256sum | awk \'{print $1}\')"',
     );
     expect(applicabilityStep).toContain(
-      "printf 'classified_metadata=%s\\n' \"$classified_metadata\" >> \"$GITHUB_OUTPUT\"",
+      'printf \'classified_metadata=%s\\n\' "$classified_metadata" >> "$GITHUB_OUTPUT"',
     );
     expect(applicabilityStep).toContain(
       `classified_files="$(jq -S -c 'map(.filename // .path // "") | map(select(. != "")) | sort' "$RUNNER_TEMP/files.json" | sha256sum | awk '{print $1}')"`,
     );
     expect(applicabilityStep).toContain(
-      "printf 'classified_files=%s\\n' \"$classified_files\" >> \"$GITHUB_OUTPUT\"",
+      'printf \'classified_files=%s\\n\' "$classified_files" >> "$GITHUB_OUTPUT"',
     );
     expect(applicabilityStep.indexOf('classified_head=')).toBeLessThan(
       applicabilityStep.indexOf('compute-applicability.sh'),
@@ -334,16 +387,20 @@ describe('checker workflow concurrency', () => {
     )[1];
     expect(auditStep).toContain('--json "$REPORT_FILE"');
     const auditStatus = auditStep.indexOf('status=$?');
-    const headCheckStart = auditStep.indexOf('live_head="$(jq -r \'.head.sha // empty\' "$RUNNER_TEMP/live-pr.json")"');
+    const headCheckStart = auditStep.indexOf(
+      'live_head="$(jq -r \'.head.sha // empty\' "$RUNNER_TEMP/live-pr.json")"',
+    );
     const summaryPublish = auditStep.indexOf('if [[ -f "$SUMMARY_FILE" ]]');
     expect(auditStatus).toBeGreaterThan(-1);
     expect(headCheckStart).toBeGreaterThan(auditStatus);
     expect(summaryPublish).toBeGreaterThan(headCheckStart);
     const headCheck = auditStep.slice(headCheckStart, summaryPublish);
-    expect(headCheck).toContain('audited_head="$(jq -r \'.pr.head_sha // empty\' "$REPORT_FILE"');
+    expect(headCheck).toContain(
+      'audited_head="$(jq -r \'.pr.head_sha // empty\' "$REPORT_FILE"',
+    );
     expect(headCheck).toContain('live_metadata="$(jq -S -c');
     expect(headCheck).toContain(
-      "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100",
+      'repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100',
     );
     expect(headCheck).toContain('live_files="$(jq -S -c');
     expect(headCheck).toContain(

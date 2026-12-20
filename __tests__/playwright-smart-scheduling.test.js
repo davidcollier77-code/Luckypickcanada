@@ -14,6 +14,7 @@ import {
 import { summarize } from '../.github/scripts/summarize-playwright-timings.mjs';
 import {
   CINEMATIC_SPEC,
+  NON_RENDERING_SCRIPTS,
   isNonRenderingPath,
   loadImpactMap,
   renderSummary,
@@ -51,8 +52,8 @@ describe('Playwright shard planning', () => {
   });
 
   it('assigns whole files to exactly one shard with no loss or duplication', () => {
-    const buckets = planShards(discovered, { 'homepage.spec.ts': 90000 }, 2);
-    expect(buckets).toHaveLength(2);
+    const buckets = planShards(discovered, { 'homepage.spec.ts': 90000 }, 4);
+    expect(buckets).toHaveLength(4);
     assertExactCoverage(discovered, buckets);
     for (const bucket of buckets)
       expect(bucket.files.length).toBeGreaterThan(0);
@@ -65,8 +66,8 @@ describe('Playwright shard planning', () => {
     weights['crystal-ball.spec.ts'] = 180000;
     weights['homepage.spec.ts'] = 120000;
     weights['gold-cta.spec.ts'] = 30000;
-    const first = planShards(discovered, weights, 2);
-    const second = planShards([...discovered].reverse(), weights, 2);
+    const first = planShards(discovered, weights, 4);
+    const second = planShards([...discovered].reverse(), weights, 4);
     expect(first).toEqual(second);
     const heaviest = first.reduce((a, b) =>
       a.estimated_ms > b.estimated_ms ? a : b,
@@ -88,23 +89,31 @@ describe('Playwright shard planning', () => {
       readFileSync(join(root, 'tests/visual/shard-plan.json'), 'utf8'),
     );
     expect(plan.version).toBe(1);
-    expect(plan.shards).toBe(2);
+    expect(plan.shards).toBe(4);
     expect(plan.weights_ms).toBeTypeOf('object');
   });
 
-  it('uses the committed real timings and keeps the two shards close', () => {
+  it('uses the committed real timings and keeps the four shards close', () => {
     const { weights, problem } = loadShardPlan(
       join(root, 'tests/visual/shard-plan.json'),
     );
     expect(problem).toBeNull();
     expect(Object.keys(weights).sort()).toEqual([...discovered].sort());
-    const buckets = planShards(discovered, weights, 2);
+    // The workflow excludes the cinematic-only spec before planning the regular
+    // shards, so plan the same non-cinematic set here.
+    const shardFiles = discovered.filter((file) => file !== CINEMATIC_SPEC);
+    const buckets = planShards(shardFiles, weights, 4);
+    expect(buckets).toHaveLength(4);
+    assertExactCoverage(shardFiles, buckets);
     const estimates = buckets.map((bucket) => bucket.estimated_ms);
     expect(Math.max(...estimates) / Math.min(...estimates)).toBeLessThan(1.1);
+    for (const bucket of buckets) {
+      expect(bucket.files).not.toContain(CINEMATIC_SPEC);
+    }
   });
 
   it('passes each shard as an anchored filter that cannot match a sibling spec', () => {
-    const buckets = planShards(discovered, loadShardPlan().weights, 2);
+    const buckets = planShards(discovered, loadShardPlan().weights, 4);
     for (const bucket of buckets) {
       const filter = new RegExp(buildFileFilter(bucket.files));
       const matched = discovered
@@ -157,7 +166,7 @@ describe('Playwright shard selection', () => {
 
   it('assigns each selected spec exactly once across the shards', () => {
     const assigned = [];
-    for (const shard of [1, 2]) {
+    for (const shard of [1, 2, 3, 4]) {
       const result = runPlanner([
         '--shard',
         String(shard),
@@ -165,10 +174,12 @@ describe('Playwright shard selection', () => {
         selected.join(' '),
       ]);
       expect(result.status).toBe(0);
+      if (result.outputs.spec_count === '0') continue;
       expect(Number(result.outputs.spec_count)).toBeGreaterThan(0);
       assigned.push(...result.stdout.match(/Files: (.*)/)[1].split(', '));
     }
     expect([...new Set(assigned)].sort()).toEqual([...selected].sort());
+    expect(assigned).toHaveLength(selected.length);
   });
 
   it('reports the selected spec count and never plans a spec outside the selection', () => {
@@ -205,9 +216,9 @@ describe('Playwright shard selection', () => {
   it('reports an empty shard instead of failing or running everything', () => {
     const result = runPlanner([
       '--shard',
-      '2',
+      '4',
       '--shards',
-      '2',
+      '4',
       '--select',
       'homepage.spec.ts',
     ]);
@@ -533,20 +544,36 @@ describe('visual spec selection', () => {
     expect(stories.cinematic_required).toBe(false);
   });
 
-  it('recognizes only the exact Spec Kit verifier scripts as non-rendering under scripts/', () => {
-    for (const path of [
-      'scripts/verify-speckit-task.sh',
-      'scripts/test-verify-speckit-task.sh',
-    ]) {
+  it('recognizes only the exact reviewed maintenance scripts as non-rendering under scripts/', () => {
+    expect(NON_RENDERING_SCRIPTS).toContain('scripts/bootstrap-node.sh');
+    expect(NON_RENDERING_SCRIPTS).toContain('scripts/setup-chromium-libs.sh');
+    expect(NON_RENDERING_SCRIPTS).toContain('scripts/playwright-cli.sh');
+    expect(NON_RENDERING_SCRIPTS).toContain('scripts/refresh-docs.js');
+    for (const path of NON_RENDERING_SCRIPTS) {
       expect(isNonRenderingPath(path), path).toBe(true);
     }
     for (const path of [
       'scripts/measure-performance.mjs',
       'scripts/verify-another-task.sh',
       'scripts/test-another-tool.mjs',
+      'scripts/new-maintenance.sh',
+      'scripts/act/new-helper.sh',
     ]) {
       expect(isNonRenderingPath(path), path).toBe(false);
     }
+  });
+
+  it('treats all unit tests, helpers and fixtures under __tests__/ as non-rendering', () => {
+    for (const path of [
+      '__tests__/homepage-content-refresh.test.js',
+      '__tests__/components/fixture.tsx',
+      '__tests__/test-support/setup.js',
+      '__tests__/fixtures/request.json',
+    ]) {
+      expect(isNonRenderingPath(path), path).toBe(true);
+    }
+    expect(isNonRenderingPath('tests/visual/global-setup.ts')).toBe(false);
+    expect(isNonRenderingPath('tests/visual/homepage.spec.ts')).toBe(false);
   });
 
   it('keeps the selector fail-closed when only non-rendering paths are supplied', () => {
@@ -574,8 +601,12 @@ describe('visual spec selection', () => {
         '.github/workflows/visual-qa.yml',
         'scripts/verify-speckit-task.sh',
         'scripts/test-verify-speckit-task.sh',
+        'scripts/bootstrap-node.sh',
+        'scripts/setup-chromium-libs.sh',
         '.specify/feature.json',
         '__tests__/homepage-content-refresh.test.js',
+        '__tests__/components/fixture.tsx',
+        '__tests__/test-support/setup.js',
         'app/api/unmapped/route.js',
         'app/lucky-map-of-canada/lucky-map-of-canada.js',
         'app/lucky-stories.js',
@@ -816,7 +847,8 @@ describe('Playwright workflow wiring', () => {
       "cinematic_required: ${{ steps.select.outputs.cinematic_required || 'true' }}",
     );
     expect(workflow).toContain('steps.shard-plan.outputs.filter');
-    expect(workflow).toContain('shard: [1, 2]');
+    expect(workflow).toContain('shard: [1, 2, 3, 4]');
+    expect(workflow).toContain('--shards 4');
     expect(workflow).toContain(
       "if grep -Fxq -e 'tests/visual/impact-map.json'",
     );

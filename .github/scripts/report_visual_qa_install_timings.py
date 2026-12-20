@@ -45,8 +45,14 @@ BASELINE_INSTALL_SECONDS = {
     # Verification"; the old name stays for historical runs.
     "Application Verification": 8,
     "Visual QA": 8,
+    # Historical two-shard names remain recognised for older runs.
     "Visual QA (shard 1/2)": 7,
     "Visual QA (shard 2/2)": 7,
+    # Four-shard jobs use the same measured per-browser-shard baseline.
+    "Visual QA (shard 1/4)": 7,
+    "Visual QA (shard 2/4)": 7,
+    "Visual QA (shard 3/4)": 7,
+    "Visual QA (shard 4/4)": 7,
 }
 
 INSTALL_STEP_NAME = "Install dependencies"

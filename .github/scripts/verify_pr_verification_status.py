@@ -827,7 +827,7 @@ def expected_check_observed(name, on_head):
     """Whether the current head carries at least one run for an expected check.
 
     The conditional browser check reports under per-shard names such as
-    ``Visual QA (shard 1/2)``, so it is matched by prefix exactly as the audit
+    ``Visual QA (shard 1/4)``, so it is matched by prefix exactly as the audit
     groups it.
     """
     if is_conditional_check_name(name):
@@ -933,7 +933,7 @@ def build_parser():
         help="bounded wait for the current head's checks to settle",
     )
     parser.add_argument(
-        "--poll-interval", type=int, default=15, help="seconds between polls"
+        "--poll-interval", type=int, default=10, help="seconds between polls"
     )
     parser.add_argument(
         "--build-required",

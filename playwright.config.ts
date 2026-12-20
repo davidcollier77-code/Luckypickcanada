@@ -15,8 +15,14 @@ function configureChromiumRuntime() {
   if (process.platform !== 'linux') return;
 
   const prefix =
-    process.env.CHROMIUM_LIBS_PREFIX ?? path.join(os.homedir(), '.local', 'chromium-libs');
-  if (!fs.existsSync(path.join(prefix, 'usr', 'lib', 'x86_64-linux-gnu', 'libnspr4.so'))) return;
+    process.env.CHROMIUM_LIBS_PREFIX ??
+    path.join(os.homedir(), '.local', 'chromium-libs');
+  if (
+    !fs.existsSync(
+      path.join(prefix, 'usr', 'lib', 'x86_64-linux-gnu', 'libnspr4.so'),
+    )
+  )
+    return;
 
   const libraryDirectories = [
     path.join(prefix, 'usr', 'lib', 'x86_64-linux-gnu'),
@@ -25,25 +31,34 @@ function configureChromiumRuntime() {
     path.join(prefix, 'lib'),
   ].filter((directory) => fs.existsSync(directory));
 
-  const currentDirectories = (process.env.LD_LIBRARY_PATH ?? '').split(':').filter(Boolean);
+  const currentDirectories = (process.env.LD_LIBRARY_PATH ?? '')
+    .split(':')
+    .filter(Boolean);
   const missingDirectories = libraryDirectories.filter(
     (directory) => !currentDirectories.includes(directory),
   );
   if (missingDirectories.length > 0) {
-    process.env.LD_LIBRARY_PATH = [...missingDirectories, ...currentDirectories].join(':');
+    process.env.LD_LIBRARY_PATH = [
+      ...missingDirectories,
+      ...currentDirectories,
+    ].join(':');
   }
 
   // An inherited value is only trusted when it names something that exists. A
   // shell can carry FONTCONFIG_FILE/FONTCONFIG_PATH from another workspace, and
   // keeping a path that is gone would make fontconfig fail to load and drop the
   // fonts provisioned here.
-  const usable = (candidate: string | undefined) => Boolean(candidate && fs.existsSync(candidate));
+  const usable = (candidate: string | undefined) =>
+    Boolean(candidate && fs.existsSync(candidate));
   const fontConfigDirectory = path.join(prefix, 'etc', 'fonts');
   const fontConfigFile = path.join(fontConfigDirectory, 'lpc-fonts.conf');
   if (!usable(process.env.FONTCONFIG_FILE) && fs.existsSync(fontConfigFile)) {
     process.env.FONTCONFIG_FILE = fontConfigFile;
   }
-  if (!usable(process.env.FONTCONFIG_PATH) && fs.existsSync(fontConfigDirectory)) {
+  if (
+    !usable(process.env.FONTCONFIG_PATH) &&
+    fs.existsSync(fontConfigDirectory)
+  ) {
     process.env.FONTCONFIG_PATH = fontConfigDirectory;
   }
 }
@@ -58,9 +73,12 @@ configurePlaywrightFonts();
  * viewport, device scale factor and device hints themselves. Running them once
  * per project repeated identical work three times — 473 s of the committed
  * per-shard weights — so the two mobile projects ignore them by path and the
- * desktop project remains their single run. Layout coverage for the meter lives
- * in `lucky-meter-responsive-composition.spec.ts`, and the homepage matrix stays
- * in `homepage.spec.ts`; both set their own viewports and still run everywhere.
+ * desktop project remains their single run. `lucky-meter-responsive-composition`
+ * sets its own explicit viewport in every test (1440, 820, 844 landscape, 320,
+ * 360, 390, 412 and 430 widths), so the three projects repeated the identical
+ * viewport matrix three times; it also runs once here with every viewport
+ * retained. The homepage matrix stays in `homepage.spec.ts` and still runs in
+ * every project.
  */
 export const VIEWPORT_INDEPENDENT_SPECS = [
   '**/security-headers.spec.ts',
@@ -70,6 +88,7 @@ export const VIEWPORT_INDEPENDENT_SPECS = [
   '**/crystal-ball-interactions.spec.ts',
   '**/lucky-reveal-selection.spec.ts',
   '**/lucky-meter-a17-render-quality.spec.ts',
+  '**/lucky-meter-responsive-composition.spec.ts',
 ];
 
 export const PORT = 3000;
@@ -96,7 +115,11 @@ export default defineConfig({
   // The `github` reporter turns failures into check-run annotations so CI
   // results stay readable without downloading job logs or artifacts.
   reporter: process.env.CI
-    ? [['github'], ['html', { outputFolder: 'playwright-report', open: 'never' }], ['list']]
+    ? [
+        ['github'],
+        ['html', { outputFolder: 'playwright-report', open: 'never' }],
+        ['list'],
+      ]
     : 'list',
   use: {
     baseURL: BASE_URL,
@@ -107,15 +130,34 @@ export default defineConfig({
     locale: 'en-CA',
   },
   projects: [
-    { name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } },
+    {
+      name: 'desktop',
+      use: {
+        browserName: 'chromium',
+        viewport: { width: 1440, height: 900 },
+        deviceScaleFactor: 1,
+      },
+    },
     {
       name: 'mobile-390',
-      use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
+      use: {
+        browserName: 'chromium',
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 1,
+        isMobile: true,
+        hasTouch: true,
+      },
       testIgnore: VIEWPORT_INDEPENDENT_SPECS,
     },
     {
       name: 'mobile-412',
-      use: { browserName: 'chromium', viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
+      use: {
+        browserName: 'chromium',
+        viewport: { width: 412, height: 915 },
+        deviceScaleFactor: 1,
+        isMobile: true,
+        hasTouch: true,
+      },
       testIgnore: VIEWPORT_INDEPENDENT_SPECS,
     },
   ],
