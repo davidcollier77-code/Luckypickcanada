@@ -36,3 +36,11 @@
 - [X] T013 Fix the verified review findings in `app/lucky-card-reveal.js`: unmirrored screen-space front plasma angle, foreground strike rim following projected flip width via `readProjectedCardWidth`, upward Flagship final kick, back-plasma ending at 0, replay baseline resets for animated card/overlay/shadow properties, and removal of the dead `currentTime` variable.
 - [X] T014 Extend the depth contract guard and the Playwright depth test (final back-plasma opacity and both plasma face angles on Premium) without weakening assertions.
 - [X] T015 Update spec/plan/evidence and Memory Bank records; run Prettier, focused Vitest, TypeScript, clean production build and size check, production Playwright on desktop/mobile-390/mobile-412 and `freebuff-verify.sh --pre-submit`; commit and push the follow-up to PR #2219 and refresh the current-head report.
+
+## Phase 7: Focused follow-up after PR #2219 merge
+
+- [X] T016 Add User Story 7, FR-016..FR-019 and SC-006..SC-009 to the Spec Kit records and record the floating-point final-impact hazard before runtime edits.
+- [X] T017 Consolidate genuinely shared lighting definitions in `app/lucky-card-reveal.js` (`ELECTRIC` at module scope, plasma gradient stops from the palette, shared blue RGB, overlay styles, floor ellipse squash, lighting keyframes and post-flip fade offsets) with identical computed values, and update the depth contract guard.
+- [X] T018 Extend the reduced-motion Playwright test with the five-overlay opacity sampler, zero-canvas/zero-2D-context proof and static shadow/reflection checks.
+- [X] T019 Add the next-day replay Playwright test (reset baseline plus complete second reveal) and extend the per-tier loop with rendered geometry, plasma angle and stop, kick-direction and revealed reflection checks; apply the owner-approved bit-identical final-impact timing alignment so Premium/Flagship keep their authored kick.
+- [X] T020 Investigate WebKit availability/usefulness; delete temporary probes; run Prettier, focused Vitest, TypeScript, clean production build and size check, production Playwright on desktop/mobile-390/mobile-412 and `freebuff-verify.sh --pre-submit`; update evidence/Memory Bank, commit, push and open the follow-up PR.

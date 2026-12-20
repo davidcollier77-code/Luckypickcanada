@@ -393,7 +393,36 @@ describe('Lucky Card reveal physical depth contract', () => {
     );
     expect(source).toContain('rimWidth = cardW,');
     expect(source).toContain('const rimWidth = readProjectedCardWidth(');
-    expect(source).toContain('{ opacity: [0, 0.92, 0.72, 0] },');
+    // Shared lighting definitions stay consolidated and byte-identical.
+    expect(source).toContain('const CARD_PLASMA_GRADIENT_STOPS = [');
+    expect(source).toContain("rgba(${rgb.join(', ')}, ${alpha}) ${position}%");
+    expect(source).toContain('const CARD_LIGHT_OVERLAY_STYLE = {');
+    expect(source).toContain('const LIGHT_FLOOR_ELLIPSE_SQUASH = 0.26;');
+    expect(source).toContain('bgCtx.scale(1, LIGHT_FLOOR_ELLIPSE_SQUASH);');
+    expect(source).toContain('ctx.scale(1, LIGHT_FLOOR_ELLIPSE_SQUASH);');
+    expect(source).toContain("const electricRgb = ELECTRIC.blue.join(', ');");
+    expect(source).not.toContain("const electricRgb = '14, 165, 233';");
+    expect(source).toContain('const CARD_LIGHTING_KEYFRAMES = {');
+    expect(source).toContain('shade: [0, 0.92, 0.5, 0],');
+    expect(source).toContain('backPlasma: [0, 0.92, 0.72, 0],');
+    expect(source).toContain('frontPlasma: [0, 0.9, 0.66, 0],');
+    expect(source).toContain('molten: [0, 0.82, 1, 0.55, 0],');
+    expect(source).toContain('const CARD_LIGHTING_FADE_AFTER_FLIP = {');
+    expect(source).toContain('backPlasma: 0.9,');
+    expect(source).toContain('frontPlasma: 0.45,');
+    expect(source).toContain('opacity: CARD_LIGHTING_KEYFRAMES.shade');
+    expect(source).toContain('opacity: CARD_LIGHTING_KEYFRAMES.backPlasma');
+    expect(source).toContain('opacity: CARD_LIGHTING_KEYFRAMES.frontPlasma');
+    expect(source).toContain('opacity: CARD_LIGHTING_KEYFRAMES.molten');
+    expect(source).toContain('CARD_LIGHTING_FADE_AFTER_FLIP.backPlasma');
+    expect(source).toContain('CARD_LIGHTING_FADE_AFTER_FLIP.frontPlasma');
+    expect(source.match(/\.\.\.CARD_LIGHT_OVERLAY_STYLE,/g) || []).toHaveLength(
+      3,
+    );
+    // Two shade overlays plus the shared style definition.
+    expect(
+      source.match(/\.\.\.CARD_LIGHT_OVERLAY_BASE_STYLE,/g) || [],
+    ).toHaveLength(3);
     expect(source).not.toContain('let currentTime = 0;');
     expect(source).toContain(
       'backShadeRef,\n      frontShadeRef,\n      backPlasmaRef,\n      plasmaLightRef,\n      moltenLightRef,',
@@ -447,7 +476,17 @@ describe('Lucky Card reveal physical depth contract', () => {
       'y: finalKnock.knockY < 0 ? -finalKickY : finalKickY,',
     );
     expect(source).toContain('rotateY: 6 * finalKnock.knockX,');
-    expect(source).toContain('at: finalHitStartTime + HIT_CONTACT_OFFSET,');
+    // The final-impact segment must end exactly where the throw starts so
+    // Motion keeps its kick target keyframes for every tier's hit count.
+    expect(source).toContain(
+      'const finalContactAbs = finalHitStartTime + HIT_CONTACT_OFFSET;',
+    );
+    expect(source).toContain('const FINAL_IMPACT_DURATION = 0.2;');
+    expect(source).toContain('at: finalContactAbs,');
+    expect(source).toContain('duration: FINAL_IMPACT_DURATION,');
+    expect(source).toContain(
+      'const flipAbsTime = finalContactAbs + FINAL_IMPACT_DURATION;',
+    );
     expect(source).toContain('const FINAL_FLIP_TIME = 0.6;');
     expect(source).toContain('const FINAL_FLIP_DURATION = 1.2;');
     expect(source).toContain('const POST_FLIP_DISSIPATION = 4.2;');

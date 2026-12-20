@@ -17,18 +17,24 @@ const TIERS = [
     roll: 0.1,
     cardId: 'number-seeker',
     title: 'The Number Seeker',
+    plasmaAngle: 90,
+    kick: { x: 8, y: 18, rotateY: 6 },
   },
   {
     tier: 'premium',
     roll: 0.5,
     cardId: 'northern-lights',
     title: 'The Northern Lights',
+    plasmaAngle: 225,
+    kick: { x: -8, y: 24, rotateY: -6 },
   },
   {
     tier: 'flagship',
     roll: 0.9,
     cardId: 'lucky-golden-pick',
     title: 'Lucky Golden Pick',
+    plasmaAngle: 45,
+    kick: { x: 8, y: -12, rotateY: 6 },
   },
 ] as const;
 
@@ -377,6 +383,409 @@ async function sampleForegroundMetalAttachment(
   }, tier);
 }
 
+type KickSample = {
+  t: number;
+  x: number;
+  y: number;
+  scale: number;
+  rotateY: number;
+  brightness: number;
+  flip: number;
+};
+
+type KickSampleState = {
+  active: boolean;
+  frame: number;
+  samples: KickSample[];
+};
+
+type LightingOverlaySnapshot = {
+  name: string;
+  present: boolean;
+  ariaHidden: string | null;
+  pointerEvents: string;
+  borderRadius: number;
+  parentBorderRadius: number;
+  mixBlendMode: string;
+  backgroundImage: string;
+  rect: {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    width: number;
+    height: number;
+  };
+};
+
+async function installKickSampler(page: Page) {
+  await page.evaluate(() => {
+    const started = performance.now();
+    const state: KickSampleState = {
+      active: true,
+      frame: 0,
+      samples: [],
+    };
+    (window as unknown as { __revealKick?: KickSampleState }).__revealKick =
+      state;
+    const tick = () => {
+      if (!state.active) return;
+      const card = document.querySelector('.card-container');
+      if (card instanceof HTMLElement) {
+        const style = getComputedStyle(card);
+        const matrix = new DOMMatrixReadOnly(
+          style.transform === 'none' ? undefined : style.transform,
+        );
+        const brightnessMatch = (style.filter || '').match(
+          /brightness\(([^)]+)\)/,
+        );
+        const stack = document.querySelector('[data-card-edge="stack"]');
+        const flipElement = stack?.parentElement;
+        let flip = 0;
+        if (flipElement) {
+          const flipTransform = getComputedStyle(flipElement).transform;
+          if (flipTransform !== 'none') {
+            const flipMatrix = new DOMMatrixReadOnly(flipTransform);
+            flip = (Math.atan2(flipMatrix.m31, flipMatrix.m11) * 180) / Math.PI;
+          }
+        }
+        state.samples.push({
+          t: Math.round(performance.now() - started),
+          x: Math.round(matrix.m41 * 100) / 100,
+          y: Math.round(matrix.m42 * 100) / 100,
+          scale:
+            Math.round(Math.hypot(matrix.m11, matrix.m12, matrix.m13) * 1000) /
+            1000,
+          rotateY:
+            Math.round(
+              ((Math.atan2(matrix.m31, matrix.m11) * 180) / Math.PI) * 10,
+            ) / 10,
+          brightness: brightnessMatch
+            ? Math.round(Number.parseFloat(brightnessMatch[1]) * 1000) / 1000
+            : 1,
+          flip: Math.round(flip * 10) / 10,
+        });
+      }
+      state.frame = requestAnimationFrame(tick);
+    };
+    state.frame = requestAnimationFrame(tick);
+    window.__revealCleanups ??= [];
+    window.__revealCleanups.push(() => {
+      state.active = false;
+      cancelAnimationFrame(state.frame);
+    });
+  });
+}
+
+async function expectFinalImpactKick(page: Page, tier: TierConfig) {
+  const samples = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __revealKick?: { samples: KickSample[] };
+        }
+      ).__revealKick?.samples ?? [],
+  );
+  expect(samples.length, `${tier.tier} kick samples`).toBeGreaterThan(60);
+  const flipIndex = samples.findIndex((sample) => Math.abs(sample.flip) > 0.5);
+  expect(flipIndex, `${tier.tier} flip start`).toBeGreaterThan(0);
+  const flipStartT = samples[flipIndex].t;
+  // The frame that first shows rotation can arrive up to a slow mobile frame
+  // interval after the impact ends, so look back far enough to include the
+  // 0.2 s final-impact segment plus that detection lag.
+  const preFlip = samples.filter(
+    (sample) =>
+      sample.t >= flipStartT - 500 &&
+      sample.t <= flipStartT &&
+      Math.abs(sample.flip) < 0.5,
+  );
+  const nearFlip = samples
+    .slice(Math.max(0, flipIndex - 12), flipIndex + 1)
+    .map(
+      (sample) =>
+        `t=${sample.t} x=${sample.x} y=${sample.y} ry=${sample.rotateY} s=${sample.scale} flip=${sample.flip} b=${sample.brightness}`,
+    )
+    .join('; ');
+  expect(
+    preFlip.length,
+    `${tier.tier} pre-flip samples (flipStartT=${flipStartT}; ${nearFlip})`,
+  ).toBeGreaterThan(0);
+  const kick = preFlip.reduce((best, sample) =>
+    sample.brightness > best.brightness ? sample : best,
+  );
+  // Motion's native accelerated playback samples long multi-easing spans, and
+  // software-rendered mobile frames can be sparse, so the 0.2 s kick can land
+  // between samples. Require a clear kick signal and the authored direction
+  // rather than an exact peak value.
+  expect(
+    kick.brightness,
+    `${tier.tier} final-impact brightness (flipStartT=${flipStartT}; ${nearFlip})`,
+  ).toBeGreaterThan(1.1);
+  expect(kick.scale, `${tier.tier} final-impact squash`).toBeLessThan(0.99);
+  expect(kick.scale, `${tier.tier} final-impact squash`).toBeGreaterThan(0.85);
+  expect(Math.sign(kick.x), `${tier.tier} kick x direction`).toBe(
+    Math.sign(tier.kick.x),
+  );
+  expect(Math.abs(kick.x), `${tier.tier} kick x magnitude`).toBeGreaterThan(
+    Math.abs(tier.kick.x) * 0.15,
+  );
+  expect(Math.abs(kick.x), `${tier.tier} kick x magnitude`).toBeLessThan(
+    Math.abs(tier.kick.x) * 1.3,
+  );
+  expect(Math.sign(kick.y), `${tier.tier} kick y direction`).toBe(
+    Math.sign(tier.kick.y),
+  );
+  expect(Math.abs(kick.y), `${tier.tier} kick y magnitude`).toBeGreaterThan(
+    Math.abs(tier.kick.y) * 0.15,
+  );
+  expect(Math.abs(kick.y), `${tier.tier} kick y magnitude`).toBeLessThan(
+    Math.abs(tier.kick.y) * 1.3,
+  );
+  expect(Math.sign(kick.rotateY), `${tier.tier} kick tilt direction`).toBe(
+    Math.sign(tier.kick.rotateY),
+  );
+  expect(
+    Math.abs(kick.rotateY),
+    `${tier.tier} kick tilt magnitude`,
+  ).toBeGreaterThan(Math.abs(tier.kick.rotateY) * 0.15);
+  expect(
+    Math.abs(kick.rotateY),
+    `${tier.tier} kick tilt magnitude`,
+  ).toBeLessThan(Math.abs(tier.kick.rotateY) * 1.3);
+}
+
+async function expectTierLightingGeometry(page: Page, tier: TierConfig) {
+  const geometry = await page.evaluate(() => {
+    const card = document.querySelector('.card-container');
+    if (!card) throw new Error('card missing');
+    const cardRect = card.getBoundingClientRect();
+    const stack = document.querySelector('[data-card-edge="stack"]');
+    const flipWrapper = card.firstElementChild;
+    const slices = Array.from(
+      document.querySelectorAll('[data-card-edge-slice]'),
+    );
+    const backfaceHidden = Array.from(card.querySelectorAll('div')).filter(
+      (element) => getComputedStyle(element).backfaceVisibility === 'hidden',
+    );
+    const names = [
+      'back-plasma',
+      'back-shade',
+      'front-plasma',
+      'front-molten',
+      'front-shade',
+    ];
+    const overlays = names.map((name) => {
+      const element = document.querySelector(`[data-card-lighting="${name}"]`);
+      if (!element) {
+        return {
+          name,
+          present: false,
+          ariaHidden: null,
+          pointerEvents: '',
+          borderRadius: 0,
+          parentBorderRadius: 0,
+          mixBlendMode: '',
+          backgroundImage: '',
+          rect: { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 },
+        };
+      }
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return {
+        name,
+        present: true,
+        ariaHidden: element.getAttribute('aria-hidden'),
+        pointerEvents: style.pointerEvents,
+        borderRadius: Number.parseFloat(style.borderRadius) || 0,
+        parentBorderRadius: element.parentElement
+          ? Number.parseFloat(
+              getComputedStyle(element.parentElement).borderRadius,
+            ) || 0
+          : 0,
+        mixBlendMode: style.mixBlendMode,
+        backgroundImage: style.backgroundImage,
+        rect: {
+          left: rect.left,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height,
+        },
+      };
+    });
+    const shadowElement = document.querySelector(
+      '[data-card-shadow="contact"]',
+    );
+    const shadowRect = shadowElement?.getBoundingClientRect();
+    return {
+      card: {
+        left: cardRect.left,
+        top: cardRect.top,
+        right: cardRect.right,
+        bottom: cardRect.bottom,
+        width: cardRect.width,
+        height: cardRect.height,
+      },
+      slices: slices.length,
+      thickness: stack?.getAttribute('data-card-thickness') ?? null,
+      stackTransformStyle: stack ? getComputedStyle(stack).transformStyle : '',
+      flipPerspective: flipWrapper
+        ? getComputedStyle(flipWrapper).perspective
+        : '',
+      sliceTransforms: slices.map((slice) => getComputedStyle(slice).transform),
+      slicePointerEvents: slices.map(
+        (slice) => getComputedStyle(slice).pointerEvents,
+      ),
+      backfaceHiddenCount: backfaceHidden.length,
+      overlays,
+      shadow:
+        shadowElement && shadowRect
+          ? {
+              left: shadowRect.left,
+              top: shadowRect.top,
+              right: shadowRect.right,
+              bottom: shadowRect.bottom,
+              width: shadowRect.width,
+              height: shadowRect.height,
+            }
+          : null,
+    };
+  });
+  expect(geometry.slices, `${tier.tier} edge slices`).toBe(7);
+  expect(geometry.thickness, `${tier.tier} thickness`).toBe('8');
+  expect(geometry.stackTransformStyle).toBe('preserve-3d');
+  expect(geometry.flipPerspective).toBe('1100px');
+  expect(new Set(geometry.sliceTransforms).size).toBe(7);
+  expect(geometry.sliceTransforms.every((value) => value !== 'none')).toBe(
+    true,
+  );
+  expect(geometry.slicePointerEvents.every((value) => value === 'none')).toBe(
+    true,
+  );
+  expect(geometry.backfaceHiddenCount).toBe(2);
+  expect(geometry.overlays.map((overlay) => overlay.name)).toEqual([
+    'back-plasma',
+    'back-shade',
+    'front-plasma',
+    'front-molten',
+    'front-shade',
+  ]);
+  const expectedGradient = `linear-gradient(${tier.plasmaAngle}deg, rgba(226, 249, 255, 0.9) 0%, rgba(78, 196, 255, 0.52) 14%, rgba(14, 165, 233, 0.18) 36%, rgba(14, 165, 233, 0) 60%)`;
+  const cardCenterX = geometry.card.left + geometry.card.width / 2;
+  for (const overlay of geometry.overlays) {
+    expect(overlay.present, `${tier.tier} ${overlay.name} present`).toBe(true);
+    expect(overlay.ariaHidden).toBe('true');
+    expect(overlay.pointerEvents).toBe('none');
+    expect(overlay.borderRadius).toBeGreaterThan(8);
+    expect(overlay.borderRadius).toBeCloseTo(overlay.parentBorderRadius, 2);
+    expect(overlay.mixBlendMode).toBe(
+      overlay.name.endsWith('shade') ? 'normal' : 'screen',
+    );
+    expect(
+      overlay.rect.width / geometry.card.width,
+      `${tier.tier} ${overlay.name} width coverage`,
+    ).toBeGreaterThan(0.9);
+    expect(
+      overlay.rect.height / geometry.card.height,
+      `${tier.tier} ${overlay.name} height coverage`,
+    ).toBeGreaterThan(0.9);
+    expect(overlay.rect.left).toBeGreaterThanOrEqual(geometry.card.left - 6);
+    expect(overlay.rect.right).toBeLessThanOrEqual(geometry.card.right + 6);
+    expect(overlay.rect.top).toBeGreaterThanOrEqual(geometry.card.top - 6);
+    expect(overlay.rect.bottom).toBeLessThanOrEqual(geometry.card.bottom + 6);
+  }
+  for (const face of ['back-plasma', 'front-plasma']) {
+    const overlay = geometry.overlays.find((item) => item.name === face);
+    expect(overlay?.backgroundImage, `${tier.tier} ${face} gradient`).toBe(
+      expectedGradient,
+    );
+  }
+  expect(geometry.shadow, `${tier.tier} contact shadow`).not.toBeNull();
+  const shadow = geometry.shadow!;
+  expect(shadow.width).toBeCloseTo(248, 0);
+  // h-8 is rem-based, so its pixel height differs with the root font size.
+  expect(shadow.height).toBeGreaterThan(24);
+  expect(shadow.height).toBeLessThan(40);
+  const shadowCenterX = shadow.left + shadow.width / 2;
+  expect(Math.abs(shadowCenterX - cardCenterX)).toBeLessThanOrEqual(4);
+  expect(shadow.top).toBeGreaterThan(
+    geometry.card.top + geometry.card.height * 0.65,
+  );
+  expect(shadow.bottom).toBeGreaterThan(geometry.card.bottom - 16);
+}
+
+async function expectRevealedTierLighting(page: Page, tier: TierConfig) {
+  const revealed = await page.evaluate(() => {
+    const card = document.querySelector('.card-container');
+    const reflection = document.querySelector('[data-card-reflection]');
+    if (!card) throw new Error('card missing');
+    const cardRect = card.getBoundingClientRect();
+    const reflectionRect = reflection?.getBoundingClientRect();
+    const names = [
+      'back-plasma',
+      'back-shade',
+      'front-plasma',
+      'front-molten',
+      'front-shade',
+    ];
+    return {
+      card: {
+        left: cardRect.left,
+        top: cardRect.top,
+        right: cardRect.right,
+        bottom: cardRect.bottom,
+        width: cardRect.width,
+        height: cardRect.height,
+      },
+      reflection:
+        reflection && reflectionRect
+          ? {
+              tier: reflection.getAttribute('data-card-reflection'),
+              opacity: Number.parseFloat(getComputedStyle(reflection).opacity),
+              left: reflectionRect.left,
+              top: reflectionRect.top,
+              right: reflectionRect.right,
+              bottom: reflectionRect.bottom,
+              width: reflectionRect.width,
+              height: reflectionRect.height,
+            }
+          : null,
+      overlayOpacities: names.map((name) => {
+        const element = document.querySelector(
+          `[data-card-lighting="${name}"]`,
+        );
+        return {
+          name,
+          opacity: element
+            ? Number.parseFloat(getComputedStyle(element).opacity) || 0
+            : 0,
+        };
+      }),
+    };
+  });
+  expect(revealed.reflection, `${tier.tier} reflection`).not.toBeNull();
+  const reflection = revealed.reflection!;
+  expect(reflection.tier).toBe(tier.tier);
+  expect(reflection.width).toBeCloseTo(264, 0);
+  // h-12 is rem-based, so its pixel height differs with the root font size.
+  expect(reflection.height).toBeGreaterThan(40);
+  expect(reflection.height).toBeLessThan(52);
+  const cardCenterX = revealed.card.left + revealed.card.width / 2;
+  const reflectionCenterX = reflection.left + reflection.width / 2;
+  expect(Math.abs(reflectionCenterX - cardCenterX)).toBeLessThanOrEqual(4);
+  expect(reflection.top).toBeGreaterThan(
+    revealed.card.top + revealed.card.height * 0.6,
+  );
+  expect(reflection.bottom).toBeGreaterThan(revealed.card.bottom);
+  for (const overlay of revealed.overlayOpacities) {
+    expect(
+      overlay.opacity,
+      `${tier.tier} final ${overlay.name} opacity`,
+    ).toBeLessThan(0.1);
+  }
+}
+
 async function assertPostFlipVisuals(page: Page, tier: TierConfig) {
   const stage = page.locator(`[data-reveal-stage="${tier.tier}"]`);
   await expect(stage).toBeVisible({ timeout: 18_000 });
@@ -470,8 +879,10 @@ for (const tier of TIERS) {
     await stubRevealRandomness(page, tier.roll);
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
+    await installKickSampler(page);
 
     await clickReveal(page, button, true);
+    await expectTierLightingGeometry(page, tier);
     await expect(page.locator('[data-motion-phase="charging"]')).toHaveCount(
       1,
       { timeout: 4_000 },
@@ -498,6 +909,8 @@ for (const tier of TIERS) {
     await expect(page.locator('[data-reveal-stage]')).toHaveCount(1);
     await expect(page.getByRole('heading', { name: tier.title })).toBeVisible();
     await expectSingleRevealStorage(page, tier.cardId);
+    await expectFinalImpactKick(page, tier);
+    await expectRevealedTierLighting(page, tier);
 
     await page.waitForTimeout(500);
     expect(await page.locator('canvas').count()).toBe(0);
@@ -766,6 +1179,68 @@ test('reduced motion reveals the card immediately, clears generating state and w
   const button = await openReveal(page);
   await installProbes(page);
   await stubRevealRandomness(page, TIERS[0].roll);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.evaluate(() => {
+    const state = {
+      active: true,
+      frame: 0,
+      addedCanvases: 0,
+      twoDContextRequests: 0,
+      overlayCount: 0,
+      maxOverlayOpacity: 0,
+    };
+    (
+      window as unknown as { __revealReducedGuard?: typeof state }
+    ).__revealReducedGuard = state;
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function patchedGetContext(
+      this: HTMLCanvasElement,
+      contextId: string,
+      ...args: unknown[]
+    ) {
+      if (contextId === '2d') state.twoDContextRequests += 1;
+      return originalGetContext.apply(this, [contextId, ...args] as Parameters<
+        typeof originalGetContext
+      >);
+    } as typeof HTMLCanvasElement.prototype.getContext;
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const node of Array.from(mutation.addedNodes)) {
+          if (node instanceof HTMLCanvasElement) state.addedCanvases += 1;
+          else if (node instanceof HTMLElement) {
+            state.addedCanvases += node.querySelectorAll('canvas').length;
+          }
+        }
+      }
+    });
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+    const tick = () => {
+      if (!state.active) return;
+      const overlays = Array.from(
+        document.querySelectorAll('[data-card-lighting]'),
+      );
+      state.overlayCount = Math.max(state.overlayCount, overlays.length);
+      for (const overlay of overlays) {
+        const value = Number.parseFloat(getComputedStyle(overlay).opacity);
+        if (Number.isFinite(value)) {
+          state.maxOverlayOpacity = Math.max(state.maxOverlayOpacity, value);
+        }
+      }
+      state.frame = requestAnimationFrame(tick);
+    };
+    state.frame = requestAnimationFrame(tick);
+    window.__revealCleanups ??= [];
+    window.__revealCleanups.push(() => {
+      state.active = false;
+      cancelAnimationFrame(state.frame);
+      observer.disconnect();
+      HTMLCanvasElement.prototype.getContext = originalGetContext;
+    });
+  });
 
   const clickedAt = Date.now();
   await clickReveal(page, button, false);
@@ -783,12 +1258,290 @@ test('reduced motion reveals the card immediately, clears generating state and w
 
   await page.waitForTimeout(700);
   expect(await page.locator('canvas').count()).toBe(0);
+  const reduced = await page.evaluate(() => {
+    const guard = (
+      window as unknown as {
+        __revealReducedGuard?: {
+          active: boolean;
+          addedCanvases: number;
+          twoDContextRequests: number;
+          overlayCount: number;
+          maxOverlayOpacity: number;
+        };
+      }
+    ).__revealReducedGuard;
+    const overlays = Array.from(
+      document.querySelectorAll('[data-card-lighting]'),
+    ).map((element) => ({
+      name: element.getAttribute('data-card-lighting'),
+      opacity: Number.parseFloat(getComputedStyle(element).opacity) || 0,
+    }));
+    const shadow = document.querySelector('[data-card-shadow="contact"]');
+    const reflection = document.querySelector(
+      '[data-card-reflection="standard"]',
+    );
+    return {
+      guard: guard ? { ...guard } : null,
+      overlays,
+      shadow: shadow
+        ? {
+            opacity: Number.parseFloat(getComputedStyle(shadow).opacity) || 0,
+            width: shadow.getBoundingClientRect().width,
+          }
+        : null,
+      reflection: reflection
+        ? {
+            opacity:
+              Number.parseFloat(getComputedStyle(reflection).opacity) || 0,
+            width: reflection.getBoundingClientRect().width,
+          }
+        : null,
+    };
+  });
+  expect(reduced.guard, 'reduced-motion guard state').not.toBeNull();
+  // The canvases can mount briefly while audio preparation resolves, but
+  // reduced motion must never request a 2D context or start a draw loop.
+  expect(
+    reduced.guard!.twoDContextRequests,
+    'Canvas 2D contexts requested',
+  ).toBe(0);
+  expect(reduced.guard!.overlayCount, 'lighting overlays sampled').toBe(5);
+  expect(
+    reduced.guard!.maxOverlayOpacity,
+    'maximum reduced-motion overlay opacity',
+  ).toBeLessThanOrEqual(0.01);
+  expect(reduced.overlays.map((overlay) => overlay.name)).toEqual([
+    'back-plasma',
+    'back-shade',
+    'front-plasma',
+    'front-molten',
+    'front-shade',
+  ]);
+  for (const overlay of reduced.overlays) {
+    expect(
+      overlay.opacity,
+      `reduced-motion ${overlay.name} opacity`,
+    ).toBeLessThanOrEqual(0.01);
+  }
+  expect(reduced.shadow, 'static contact shadow').not.toBeNull();
+  expect(reduced.shadow!.opacity).toBeCloseTo(0.5, 2);
+  expect(reduced.shadow!.width).toBeCloseTo(248, 0);
+  expect(reduced.reflection, 'static tier reflection').not.toBeNull();
+  expect(reduced.reflection!.opacity).toBeGreaterThan(0.9);
+  expect(reduced.reflection!.width).toBeCloseTo(264, 0);
   const { writes, collectionEvents } = await readWrites(page);
   expect(writes.filter((write) => write.key === STORAGE_KEY)).toHaveLength(1);
   expect(writes.filter((write) => write.key === COLLECTION_KEY)).toHaveLength(
     1,
   );
   expect(collectionEvents).toBe(1);
+  expect(pageErrors).toEqual([]);
+});
+
+test('a next-day second draw resets the previous reveal and completes a full new reveal', async ({
+  page,
+}) => {
+  test.setTimeout(55_000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  // The reveal has no in-place redraw before the stored daily record rolls
+  // over: after a draw, the draw button unmounts. Exercise the supported
+  // next-day flow by completing the first reveal, moving its stored date to
+  // yesterday and reloading.
+  let button = await openReveal(page);
+  await installProbes(page);
+  await stubRevealRandomness(page, TIERS[0].roll);
+  await clickReveal(page, button, true);
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible({
+    timeout: 18_000,
+  });
+  await expect(
+    page.getByRole('heading', { name: TIERS[0].title }),
+  ).toBeVisible();
+  await expect(page.locator('[data-card-reflection="standard"]')).toBeVisible();
+  await expect
+    .poll(() => page.locator('canvas').count(), { timeout: 7_000 })
+    .toBe(0);
+  await expect(page.locator('[data-reveal-stage="standard"]')).toBeVisible();
+  await expect(page.locator('[data-motion-phase="presented"]')).toHaveCount(1);
+  await expectSingleRevealStorage(page, TIERS[0].cardId);
+
+  const previousDay = await page.evaluate(() => {
+    const key = 'lucky-pick-canada-todays-lucky-moment';
+    const stored = JSON.parse(localStorage.getItem(key) ?? '{}') as {
+      cardId?: string;
+      revealDate?: string;
+    };
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const revealDate = `${yesterday.getFullYear()}-${String(
+      yesterday.getMonth() + 1,
+    ).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+    localStorage.setItem(key, JSON.stringify({ ...stored, revealDate }));
+    return { cardId: stored.cardId, revealDate };
+  });
+  expect(previousDay.cardId).toBe(TIERS[0].cardId);
+  expect(previousDay.revealDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 });
+  const resetButton = page.getByRole('button', { name: "Reveal Today's Luck" });
+  await expect(resetButton).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-reveal-stage]')).toHaveCount(0);
+  await expect(page.locator('[data-card-reflection]')).toHaveCount(0);
+  await expect(page.locator('canvas')).toHaveCount(0);
+  const baseline = await page.evaluate(() => {
+    const readTransform = (element: Element | null) => {
+      const transform = element ? getComputedStyle(element).transform : '';
+      if (!transform || transform === 'none') {
+        return { x: 0, y: 0, scale: 1, rotateY: 0 };
+      }
+      const matrix = new DOMMatrixReadOnly(transform);
+      return {
+        x: matrix.m41,
+        y: matrix.m42,
+        scale: Math.hypot(matrix.m11, matrix.m12, matrix.m13),
+        rotateY: (Math.atan2(matrix.m31, matrix.m11) * 180) / Math.PI,
+      };
+    };
+    const card = document.querySelector('.card-container');
+    const stack = document.querySelector('[data-card-edge="stack"]');
+    const flipElement = stack?.parentElement ?? null;
+    return {
+      card: readTransform(card),
+      flip: readTransform(flipElement),
+      overlays: Array.from(
+        document.querySelectorAll('[data-card-lighting]'),
+      ).map((element) => ({
+        name: element.getAttribute('data-card-lighting'),
+        opacity: Number.parseFloat(getComputedStyle(element).opacity) || 0,
+      })),
+      daily: JSON.parse(
+        localStorage.getItem('lucky-pick-canada-todays-lucky-moment') ?? '{}',
+      ) as { cardId?: string; revealDate?: string },
+    };
+  });
+  expect(baseline.flip.rotateY).toBeCloseTo(0, 1);
+  expect(Math.abs(baseline.card.x)).toBeLessThan(0.5);
+  expect(Math.abs(baseline.card.y)).toBeLessThan(0.5);
+  expect(baseline.card.scale).toBeCloseTo(1, 2);
+  expect(baseline.overlays.map((overlay) => overlay.name)).toEqual([
+    'back-plasma',
+    'back-shade',
+    'front-plasma',
+    'front-molten',
+    'front-shade',
+  ]);
+  for (const overlay of baseline.overlays) {
+    expect(
+      overlay.opacity,
+      `reset baseline ${overlay.name} opacity`,
+    ).toBeLessThanOrEqual(0.01);
+  }
+  expect(baseline.daily.cardId).toBe(TIERS[0].cardId);
+  expect(baseline.daily.revealDate).toBe(previousDay.revealDate);
+
+  await installProbes(page);
+  await stubRevealRandomness(page, TIERS[1].roll);
+  await installDepthSampler(page);
+  await clickReveal(page, resetButton, true);
+  await expect(page.locator('[data-motion-phase="charging"]')).toHaveCount(1, {
+    timeout: 4_000,
+  });
+  await expect.poll(() => page.locator('canvas').count()).toBe(2);
+  await expect(page.locator('[data-reveal-stage="premium"]')).toBeVisible({
+    timeout: 18_000,
+  });
+  await expect(
+    page.getByRole('heading', { name: TIERS[1].title }),
+  ).toBeVisible();
+  await expect(page.locator('[data-card-reflection="premium"]')).toBeVisible();
+  await expect
+    .poll(() => page.locator('canvas').count(), { timeout: 7_000 })
+    .toBe(0);
+  await expect(page.locator('[data-reveal-stage="premium"]')).toBeVisible();
+
+  const replay = await page.evaluate(() => {
+    const state = (window as unknown as { __revealDepth?: DepthSampleState })
+      .__revealDepth;
+    const readOpacity = (selector: string) => {
+      const element = document.querySelector(selector);
+      if (!element) return 0;
+      return Number.parseFloat(getComputedStyle(element).opacity) || 0;
+    };
+    const stack = document.querySelector('[data-card-edge="stack"]');
+    const flipElement = stack?.parentElement ?? null;
+    let flipAngle = 0;
+    if (flipElement) {
+      const transform = getComputedStyle(flipElement).transform;
+      if (transform && transform !== 'none') {
+        const matrix = new DOMMatrixReadOnly(transform);
+        flipAngle = (Math.atan2(matrix.m31, matrix.m11) * 180) / Math.PI;
+      }
+    }
+    return {
+      state: state ? { ...state } : null,
+      flipAngle,
+      reflection: Boolean(
+        document.querySelector('[data-card-reflection="premium"]'),
+      ),
+      finalMolten: readOpacity('[data-card-lighting="front-molten"]'),
+      finalPlasma: readOpacity('[data-card-lighting="front-plasma"]'),
+      finalBackPlasma: readOpacity('[data-card-lighting="back-plasma"]'),
+      finalFrontShade: readOpacity('[data-card-lighting="front-shade"]'),
+      finalBackShade: readOpacity('[data-card-lighting="back-shade"]'),
+    };
+  });
+  expect(replay.state, 'second reveal depth sampler').not.toBeNull();
+  const depth = replay.state!;
+  expect(depth.sampleCount).toBeGreaterThan(30);
+  expect(depth.intermediateRotation, 'second reveal turns through 3D').toBe(
+    true,
+  );
+  expect(depth.maxBackShade).toBeGreaterThan(0.4);
+  expect(depth.maxFrontShade).toBeGreaterThan(0.4);
+  expect(depth.maxBackPlasma).toBeGreaterThan(0.4);
+  expect(depth.maxFrontPlasma).toBeGreaterThan(0.4);
+  expect(depth.maxMoltenLight).toBeGreaterThan(0.5);
+  expect(depth.minShadowOpacity).toBeLessThan(0.4);
+  expect(depth.minShadowScaleX).toBeLessThan(0.8);
+  expect(Math.abs(Math.abs(replay.flipAngle) - 180)).toBeLessThan(5);
+  expect(replay.reflection).toBe(true);
+  expect(replay.finalMolten).toBeLessThan(0.1);
+  expect(replay.finalPlasma).toBeLessThan(0.1);
+  expect(replay.finalBackPlasma).toBeLessThan(0.1);
+  expect(replay.finalFrontShade).toBeLessThan(0.1);
+  expect(replay.finalBackShade).toBeLessThan(0.1);
+
+  await expect
+    .poll(
+      async () => {
+        const { writes } = await readWrites(page);
+        return {
+          daily: writes.filter((write) => write.key === STORAGE_KEY).length,
+          collection: writes.filter((write) => write.key === COLLECTION_KEY)
+            .length,
+        };
+      },
+      { timeout: 5_000 },
+    )
+    .toEqual({ daily: 1, collection: 1 });
+  const { writes, collectionEvents } = await readWrites(page);
+  const dailyWrite = writes.find((write) => write.key === STORAGE_KEY);
+  const collectionWrite = writes.find((write) => write.key === COLLECTION_KEY);
+  expect(dailyWrite).toBeTruthy();
+  expect(collectionWrite).toBeTruthy();
+  const daily = JSON.parse(dailyWrite!.value) as {
+    cardId: string;
+    revealDate: string;
+  };
+  expect(daily.cardId).toBe(TIERS[1].cardId);
+  expect(daily.revealDate).not.toBe(previousDay.revealDate);
+  const collection = JSON.parse(collectionWrite!.value) as string[];
+  expect(collection).toEqual([TIERS[0].cardId, TIERS[1].cardId]);
+  expect(collectionEvents).toBe(1);
+  expect(pageErrors).toEqual([]);
 });
 
 test('unavailable Canvas 2D fails open at the flip boundary without sticking in generating state', async ({

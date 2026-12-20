@@ -92,6 +92,47 @@ const CARD_EDGE_SLICES = 7;
 const CARD_FACE_BACK_TRANSFORM = `translateZ(${CARD_THICKNESS_PX / 2}px)`;
 const CARD_FACE_FRONT_TRANSFORM = `rotateY(180deg) translateZ(${CARD_THICKNESS_PX / 2}px)`;
 
+// Shared blue-white electrical palette used by the Canvas passes and the DOM
+// plasma gradient, so both lighting layers read one colour source.
+const ELECTRIC = {
+  deep: [22, 108, 242],
+  blue: [14, 165, 233],
+  cyan: [78, 196, 255],
+  hot: [226, 249, 255],
+  white: [255, 255, 255],
+};
+
+// DOM plasma gradient stops built from the shared palette. Keep the existing
+// stop positions and alphas unchanged so the computed gradient is identical.
+const CARD_PLASMA_GRADIENT_STOPS = [
+  { rgb: ELECTRIC.hot, alpha: 0.9, position: 0 },
+  { rgb: ELECTRIC.cyan, alpha: 0.52, position: 14 },
+  { rgb: ELECTRIC.blue, alpha: 0.18, position: 36 },
+  { rgb: ELECTRIC.blue, alpha: 0, position: 60 },
+];
+
+// Shared overlay presentation styles for the five card lighting layers.
+const CARD_LIGHT_OVERLAY_BASE_STYLE = { borderRadius: 'inherit' };
+const CARD_LIGHT_OVERLAY_STYLE = {
+  ...CARD_LIGHT_OVERLAY_BASE_STYLE,
+  mixBlendMode: 'screen',
+};
+
+// Shared vertical squash for the elliptical light pools drawn on the floor.
+const LIGHT_FLOOR_ELLIPSE_SQUASH = 0.26;
+
+// Shared opacity keyframes and post-flip fade offsets for the lighting overlays.
+const CARD_LIGHTING_KEYFRAMES = {
+  shade: [0, 0.92, 0.5, 0],
+  backPlasma: [0, 0.92, 0.72, 0],
+  frontPlasma: [0, 0.9, 0.66, 0],
+  molten: [0, 0.82, 1, 0.55, 0],
+};
+const CARD_LIGHTING_FADE_AFTER_FLIP = {
+  backPlasma: 0.9,
+  frontPlasma: 0.45,
+};
+
 // The flip rotates the inner face container, not the outer card box, so the
 // foreground rim follows the projected width of the turning card body.
 function readProjectedCardWidth(cardWidth, flipElement) {
@@ -133,9 +174,14 @@ function getBeamLightDirection(tier) {
 }
 
 // Blue-white plasma wash used on both faces during the final charge and flip.
+// Stops come from the shared palette and match the previous gradient text.
 function getCardPlasmaLightStyles(beamLight) {
+  const stops = CARD_PLASMA_GRADIENT_STOPS.map(
+    ({ rgb, alpha, position }) =>
+      `rgba(${rgb.join(', ')}, ${alpha}) ${position}%`,
+  ).join(', ');
   const gradient = (angle) =>
-    `linear-gradient(${angle.toFixed(1)}deg, rgba(226, 249, 255, 0.9) 0%, rgba(78, 196, 255, 0.52) 14%, rgba(14, 165, 233, 0.18) 36%, rgba(14, 165, 233, 0) 60%)`;
+    `linear-gradient(${angle.toFixed(1)}deg, ${stops})`;
   return {
     back: gradient(beamLight.angle),
     front: gradient(beamLight.frontAngle),
@@ -828,13 +874,6 @@ export default function LuckyCardReveal() {
     });
   }, [isGenerating, reconcileRevealDeadlines]);
 
-  const ELECTRIC = {
-    deep: [22, 108, 242],
-    blue: [14, 165, 233],
-    cyan: [78, 196, 255],
-    hot: [226, 249, 255],
-    white: [255, 255, 255],
-  };
   const TIER_METAL = {
     standard: {
       base: [198, 120, 62],
@@ -1491,7 +1530,7 @@ export default function LuckyCardReveal() {
       const floorRadius = cardW * 1.35;
       bgCtx.save();
       bgCtx.translate(cx, floorY);
-      bgCtx.scale(1, 0.26);
+      bgCtx.scale(1, LIGHT_FLOOR_ELLIPSE_SQUASH);
       const floor = bgCtx.createRadialGradient(0, 0, 0, 0, 0, floorRadius);
       floor.addColorStop(0, rgbaRgb(ELECTRIC.cyan, e * 0.34));
       floor.addColorStop(0.42, rgbaRgb(ELECTRIC.blue, e * 0.16));
@@ -2459,7 +2498,7 @@ export default function LuckyCardReveal() {
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
         ctx.translate(cx, floorY);
-        ctx.scale(1, 0.26);
+        ctx.scale(1, LIGHT_FLOOR_ELLIPSE_SQUASH);
         const floorGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, floorRx);
         floorGlow.addColorStop(0, rgbaRgb(palette.mid, floorAlpha * 0.72));
         floorGlow.addColorStop(0.42, rgbaRgb(palette.base, floorAlpha * 0.36));
@@ -2647,7 +2686,7 @@ export default function LuckyCardReveal() {
       try {
         const tierPower =
           tier === 'flagship' ? 1.85 : tier === 'premium' ? 1.35 : 1;
-        const electricRgb = '14, 165, 233';
+        const electricRgb = ELECTRIC.blue.join(', ');
         const sparkSeed = particlesRef.current?.seed ?? 0;
         let activeHitIndex = Math.floor(elapsed / HIT_DURATION);
         let hitLocalTime = elapsed % HIT_DURATION;
@@ -4468,7 +4507,8 @@ export default function LuckyCardReveal() {
 
     // FINAL HIT
     const F_ENTER = 0.2;
-    const F_FLIP_TIME = FINAL_FLIP_TIME; // exact lock and start of flip
+    const finalContactAbs = finalHitStartTime + HIT_CONTACT_OFFSET;
+    const FINAL_IMPACT_DURATION = 0.2;
 
     // Final Impact - tension grab (Energy Transfer). The kick is directed away
     // from the real final-beam corner with a slight tilt into depth; a beam
@@ -4486,14 +4526,16 @@ export default function LuckyCardReveal() {
         rotateY: 6 * finalKnock.knockX,
       },
       {
-        at: finalHitStartTime + HIT_CONTACT_OFFSET,
-        duration: 0.2,
+        at: finalContactAbs,
+        duration: FINAL_IMPACT_DURATION,
         ease: 'easeOut',
       },
     ]);
 
-    // The Reveal Flip / Throw
-    const flipAbsTime = finalHitStartTime + F_FLIP_TIME;
+    // The Reveal Flip / Throw starts exactly where the final-impact segment
+    // ends. Deriving both from finalContactAbs keeps the end bit-identical to
+    // the throw start for every tier, so Motion never erases the kick target.
+    const flipAbsTime = finalContactAbs + FINAL_IMPACT_DURATION;
 
     // Throw upwards and scale out with a bright hero exposure, initiating a 3D tumble
     sequence.push([
@@ -4540,29 +4582,31 @@ export default function LuckyCardReveal() {
     // Directional lighting, face shading and grounding reactions. These ride
     // the same one-shot sequence at the existing contact, flip and post-flip
     // milestones, so no timing or clock changes.
-    const finalContactAbs = finalHitStartTime + HIT_CONTACT_OFFSET;
     const flipEndAbs = flipAbsTime + FINAL_FLIP_DURATION;
     if (backShadeRef.current) {
       sequence.push([
         backShadeRef.current,
-        { opacity: [0, 0.92, 0.5, 0] },
+        { opacity: CARD_LIGHTING_KEYFRAMES.shade },
         { at: flipAbsTime, duration: FINAL_FLIP_DURATION, ease: 'linear' },
       ]);
     }
     if (frontShadeRef.current) {
       sequence.push([
         frontShadeRef.current,
-        { opacity: [0, 0.92, 0.5, 0] },
+        { opacity: CARD_LIGHTING_KEYFRAMES.shade },
         { at: flipAbsTime, duration: FINAL_FLIP_DURATION, ease: 'linear' },
       ]);
     }
     if (backPlasmaRef.current) {
       sequence.push([
         backPlasmaRef.current,
-        { opacity: [0, 0.92, 0.72, 0] },
+        { opacity: CARD_LIGHTING_KEYFRAMES.backPlasma },
         {
           at: finalContactAbs,
-          duration: flipAbsTime + 0.9 - finalContactAbs,
+          duration:
+            flipAbsTime +
+            CARD_LIGHTING_FADE_AFTER_FLIP.backPlasma -
+            finalContactAbs,
           ease: 'easeOut',
         },
       ]);
@@ -4570,10 +4614,13 @@ export default function LuckyCardReveal() {
     if (plasmaLightRef.current) {
       sequence.push([
         plasmaLightRef.current,
-        { opacity: [0, 0.9, 0.66, 0] },
+        { opacity: CARD_LIGHTING_KEYFRAMES.frontPlasma },
         {
           at: finalContactAbs,
-          duration: flipEndAbs + 0.45 - finalContactAbs,
+          duration:
+            flipEndAbs +
+            CARD_LIGHTING_FADE_AFTER_FLIP.frontPlasma -
+            finalContactAbs,
           ease: 'linear',
         },
       ]);
@@ -4581,7 +4628,7 @@ export default function LuckyCardReveal() {
     if (moltenLightRef.current) {
       sequence.push([
         moltenLightRef.current,
-        { opacity: [0, 0.82, 1, 0.55, 0] },
+        { opacity: CARD_LIGHTING_KEYFRAMES.molten },
         { at: flipEndAbs, duration: POST_FLIP_DISSIPATION, ease: 'linear' },
       ]);
     }
@@ -5104,9 +5151,8 @@ export default function LuckyCardReveal() {
                     data-card-lighting="back-plasma"
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      borderRadius: 'inherit',
+                      ...CARD_LIGHT_OVERLAY_STYLE,
                       background: cardPlasmaLight.back,
-                      mixBlendMode: 'screen',
                     }}
                     initial={{ opacity: 0 }}
                   />
@@ -5116,7 +5162,7 @@ export default function LuckyCardReveal() {
                     data-card-lighting="back-shade"
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      borderRadius: 'inherit',
+                      ...CARD_LIGHT_OVERLAY_BASE_STYLE,
                       background:
                         'linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 28%, rgba(0, 0, 0, 0.34) 68%, rgba(0, 0, 0, 0.8) 100%)',
                     }}
@@ -5176,9 +5222,8 @@ export default function LuckyCardReveal() {
                     data-card-lighting="front-plasma"
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      borderRadius: 'inherit',
+                      ...CARD_LIGHT_OVERLAY_STYLE,
                       background: cardPlasmaLight.front,
-                      mixBlendMode: 'screen',
                     }}
                     initial={{ opacity: 0 }}
                   />
@@ -5188,9 +5233,8 @@ export default function LuckyCardReveal() {
                     data-card-lighting="front-molten"
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      borderRadius: 'inherit',
+                      ...CARD_LIGHT_OVERLAY_STYLE,
                       background: `linear-gradient(0deg, rgba(${tierMetal.mid.join(', ')}, 0.64) 0%, rgba(${tierMetal.base.join(', ')}, 0.32) 18%, rgba(${tierMetal.deep.join(', ')}, 0.12) 40%, rgba(${tierMetal.deep.join(', ')}, 0) 62%)`,
-                      mixBlendMode: 'screen',
                     }}
                     initial={{ opacity: 0 }}
                   />
@@ -5200,7 +5244,7 @@ export default function LuckyCardReveal() {
                     data-card-lighting="front-shade"
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      borderRadius: 'inherit',
+                      ...CARD_LIGHT_OVERLAY_BASE_STYLE,
                       background:
                         'linear-gradient(90deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.34) 34%, rgba(255, 255, 255, 0.04) 70%, rgba(255, 255, 255, 0.16) 100%)',
                     }}

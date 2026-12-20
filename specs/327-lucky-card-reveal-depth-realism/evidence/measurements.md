@@ -81,6 +81,54 @@ Temporary Playwright captures (Premium desktop charge / mid-flip / post-flip, Fl
 - The tier-metal rim ribbons, pools and drips reviewed in captures are the existing Spec 323 material; this task adds lighting, depth and interaction around them without changing their palettes or volumes.
 - Subjective cinematic quality remains an owner visual judgment; the checks above prove structure, timing, thresholds and non-regression only.
 
+## Focused follow-up after PR #2219 merge (2026-12-20)
+
+**Base / branch:** merged `c2bce4b08f21c4b26b9676b8c3fdd09623428983` (`main`) · `fix/lucky-card-reveal-followup`. This follow-up stays on the existing component and test files; no new source module, dependency or style sheet was added.
+
+### What changed
+- **Shared lighting definitions (no computed-value change):** moved `ELECTRIC` to module scope; `getCardPlasmaLightStyles` now builds both gradients from `CARD_PLASMA_GRADIENT_STOPS` and `ELECTRIC` (the duplicated Canvas blue literal is `ELECTRIC.blue.join(', ')`); added `CARD_LIGHT_OVERLAY_BASE_STYLE`, `CARD_LIGHT_OVERLAY_STYLE`, `LIGHT_FLOOR_ELLIPSE_SQUASH = 0.26`, `CARD_LIGHTING_KEYFRAMES` and `CARD_LIGHTING_FADE_AFTER_FLIP`; DOM overlays/sequence and Canvas consumers read those shared values. Computed gradient text, canvas colours, timings and keyframe values are unchanged.
+- **Owner-approved final-impact timing alignment:** `finalHitStartTime + 0.4 + 0.2` is one floating-point ULP (8.9e-16 s) greater than `finalHitStartTime + 0.6` for the four-hit Premium and five-hit Flagship tiers, so Motion's `eraseKeyframes` erased their final-impact target keyframes when the throw started (Standard is bit-equal and kept its kick). With explicit owner approval, `const finalContactAbs = finalHitStartTime + HIT_CONTACT_OFFSET; const FINAL_IMPACT_DURATION = 0.2;` define the impact end and `const flipAbsTime = finalContactAbs + FINAL_IMPACT_DURATION;` starts the throw. Constants, durations, easings and timelines are unchanged (rounding difference < 1e-15 s); Standard is unaffected and Premium/Flagship now render their authored kick direction. No card artwork, tier identity, overlay colour, intensity, timing constant or animation aesthetic changed.
+- **Guard updates:** `__tests__/lucky-card-reveal-presentation.test.js` pins the shared constants, the base/blend overlay styles, Canvas blue palette use and the final-impact/flip timestamp alignment.
+- **Reduced-motion browser coverage:** the existing reduced-motion test now installs a MutationObserver and `getContext('2d')` counter plus a rAF overlay sampler. It proves all five `[data-card-lighting]` overlays exist and stay `<= 0.01` (never rising), zero 2D contexts are requested, zero canvases remain, static contact shadow (248 px wide, opacity 0.5) and tier reflection (264 px wide) ground the card, storage writes once and no page errors occur. Two canvas elements can mount transiently while audio preparation resolves, but no 2D context is created and no render loop starts.
+- **Replay browser coverage:** new "a next-day second draw resets the previous reveal and completes a full new reveal" test completes a Standard reveal, rewrites stored `revealDate` to yesterday (the supported second-draw flow, since the UI has no in-place redraw), reloads and proves a clean reset baseline (draw button, no stage/reflection/canvas, five overlays `<= 0.01`, rest transforms), then draws Premium and proves a complete second reveal (depth peaks, final 180° flip, reflection, final overlays `< 0.1`, daily record replaced, collection appended `[number-seeker, northern-lights]`, one collection event, no page errors).
+- **Three-tier browser coverage:** each Standard/Premium/Flagship test verifies rendered geometry from computed styles/rects (7 edge slices, 8 px thickness, `preserve-3d`, 1100px perspective, two backface-hidden faces, five overlays covering the card with matching blend modes/border radius/aria-hidden/pointer-events, contact shadow 248 px wide and rem-height), both plasma faces use the tier's screen-space gradient angle (90°/225°/45°) with identical stops, rAF-sampled pre-flip kick shows clear brightness/scale and the authored direction (Standard +x/+y/+rotateY, Premium -x/+y/-rotateY, Flagship +x/-y/+rotateY), final overlay opacities `< 0.1` and the 264 px reflection centered below the card. Border-radius and shadow/reflection height assertions account for mobile root-font sizing (15 px/30 px/45 px on mobile vs 16 px/32 px/48 px desktop).
+- **Kick sampling tolerance:** Motion 15's WAAPI acceleration and software-rendered mobile frames can be sparse, and the first frame showing rotation may arrive up to one slow frame after the impact ends. The sampler looks back 500 ms before the first clearly flipped sample, selects the brightest pre-flip sample, requires a clear kick signal (`brightness > 1.1`, `0.85 < scale < 0.99`), the authored sign and magnitude `> 0.15x` and `< 1.3x` of target. It checks rendered direction and a real kick rather than an exact peak.
+
+### Final local verification (Node v26.15.1, pnpm 10.30.3, Playwright Chromium 1259)
+
+| Check | Result |
+| --- | --- |
+| Prettier write + `prettier --check` on `app/lucky-card-reveal.js`, `__tests__/lucky-card-reveal-presentation.test.js`, `tests/visual/lucky-card-reveal-vfx.spec.ts` | PASS |
+| Focused Vitest (`mobile-accessibility`, `graphics-capabilities`, `lucky-card-tier-presentation`, `lucky-card-reveal-presentation`, `lucky-reveal-followup`, `reveal-window-protection`, `reveal-audio-delivery`) | PASS — 7 files / 101 tests |
+| `pnpm exec tsc --noEmit` | PASS |
+| Clean production build (`rm -rf .next && pnpm run build`) | PASS |
+| `.next` + `public` size (`du -sb`) | **459,949,709 B = 438.64 MiB** (< 495 MiB; 56.36 MiB headroom) |
+| Production Playwright `lucky-card-reveal-vfx.spec.ts --project=desktop` (`CI=1 --workers=1 --retries=0`) | PASS — 13/13 (2.1 m) |
+| Production Playwright same spec `--project=mobile-390` (`CI=1 --workers=1 --retries=0`) | PASS — 13/13 (2.0 m) |
+| Production Playwright same spec `--project=mobile-412` (`CI=1 --workers=1 --retries=0`) | PASS — 13/13 (2.0 m) |
+| Total production reveal-spec browser checks on final tree | **PASS — 39/39** |
+| `SPEC_KIT_BASE_REF=c2bce4b08f21c4b26b9676b8c3fdd09623428983 ./freebuff-verify.sh --pre-submit` | PASS (exit 0; Spec Kit artifacts verified, 454 Python QA-checker tests OK; pre-existing unrelated `__tests__/hero.test.js` advisory only) |
+
+Intermediate stress repeats exposed sparse mobile frames in the original 260 ms kick window and one existing flicker-sensitive canvas pixel check failing in a stress repetition; the window/threshold were corrected as above and the final full matrix above passed with no retries. One pre-existing tier-test canvas pixel flake was observed only during repeated stress runs; it is not caused by the new assertions.
+
+### WebKit investigation
+- `pnpm exec playwright install webkit` downloaded Playwright WebKit 27.2 (build 2405, 106.9 MiB) into the local cache, but `webkit.launch()` fails because this host lacks required shared libraries (GTK4, GStreamer, Pango, Cairo, GLib, Vulkan and related packages).
+- The existing repository infrastructure is Chromium-only: `playwright.config.ts` defines three `browserName: 'chromium'` projects; `.github/workflows/visual-qa.yml` runs `pnpm exec playwright install --with-deps chromium`; and `__tests__/visual-qa-chromium-cache.test.js` asserts the config/workflow install no Firefox/WebKit. Adding WebKit would require new CI dependencies and configuration changes outside this task's scope, so none were made.
+- **Result:** WebKit browser testing was not available in this environment; no reveal tests ran in WebKit and no Safari verification is claimed. The new Playwright coverage is verified in headless Chromium only.
+
+### Limitations
+- Browser verification is headless Chromium software rendering at desktop 1440×900, mobile-390 390×844 and mobile-412 412×915; no physical handsets, Safari/WebKit, hardware GPU or audio-device checks were performed.
+- The replay test uses the supported next-day flow (rewriting the stored `revealDate` and reloading) because the UI does not offer a second in-place draw before the stored date changes.
+- `tests/visual/shard-plan.json` keeps its CI-measured weights; the added replay test lives in the already-registered spec and the weights should be refreshed from the next green Visual QA timing artifact rather than local timings.
+- Temporary probe files were removed; the tracked historical `app/lucky-card-reveal.js.orig` is untouched.
+
+### Files changed in this follow-up
+- `app/lucky-card-reveal.js` — shared lighting constants and owner-approved final-impact timestamp alignment.
+- `__tests__/lucky-card-reveal-presentation.test.js` — guard assertions for shared constants, overlay style spreads and timestamp alignment.
+- `tests/visual/lucky-card-reveal-vfx.spec.ts` — reduced-motion, replay and three-tier geometry/plasma/kick/reflection coverage.
+- `specs/327-lucky-card-reveal-depth-realism/spec.md`, `plan.md`, `tasks.md`, `evidence/measurements.md` — follow-up specification, plan, tasks and evidence.
+- `memory-bank/activeContext.md`, `techContext.md`, `progress.md` — follow-up context, technical facts and progress.
+
 ## Remaining work
 
-- `./freebuff-verify.sh --pre-submit` output, commit, push, PR creation and consolidated report handoff are recorded in the PR description and handoff message.
+- Commit, push, PR creation and consolidated report handoff are recorded in the PR description and handoff message; the final pre-submit gate passed with exit 0.
