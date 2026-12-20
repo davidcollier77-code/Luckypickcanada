@@ -15,17 +15,29 @@ import {
  * tablet, landscape phone, 320 px and the common phone widths) plus the opt-in
  * visual-evidence capture.
  *
- * Each test sets its own viewport with `page.setViewportSize`, so this file is a
- * layout suite in its own right and does not depend on the cinematic suite.
+ * Each layout test sets its own viewport with `page.setViewportSize`, so this
+ * file runs its explicit viewport matrix once on the desktop project and does
+ * not depend on the cinematic suite. One self-contained check creates mobile
+ * contexts with `isMobile`/`hasTouch` so mobile emulation coverage is retained
+ * without repeating the entire matrix for every project. Opt-in capture mode
+ * (`LUCKY_METER_CAPTURE=1`) runs this file in every project so each project's
+ * visual-evidence screenshots are still written.
  */
 test.describe('production responsive composition', () => {
-  test('desktop finished state keeps both destinations on the instrument', async ({ page }) => {
+  test('desktop finished state keeps both destinations on the instrument', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await pinNoon(page);
     await seed(page, buildState({ tierId: 'high', started: true }));
 
-    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.lucky-meter-content')).toHaveCSS('flex-direction', 'column');
+    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator('.lucky-meter-content')).toHaveCSS(
+      'flex-direction',
+      'column',
+    );
 
     const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
     const colour = await page.getByTestId('lucky-colour-panel').boundingBox();
@@ -40,16 +52,25 @@ test.describe('production responsive composition', () => {
     expect(colour!.x).toBeGreaterThanOrEqual(0);
     expect(colour!.y + colour!.height).toBeLessThanOrEqual(900);
     expect(number!.y + number!.height).toBeLessThanOrEqual(900);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(1440);
   });
 
-  test('tablet finished state keeps one readable column without overflow', async ({ page }) => {
+  test('tablet finished state keeps one readable column without overflow', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 820, height: 1180 });
     await pinNoon(page);
     await seed(page, buildState({ tierId: 'high', started: true }));
 
-    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.lucky-meter-content')).toHaveCSS('flex-direction', 'column');
+    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator('.lucky-meter-content')).toHaveCSS(
+      'flex-direction',
+      'column',
+    );
 
     const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
     const colour = await page.getByTestId('lucky-colour-panel').boundingBox();
@@ -59,16 +80,25 @@ test.describe('production responsive composition', () => {
     expect(number!.x).toBeGreaterThan(colour!.x + colour!.width);
     expect(colour!.y + colour!.height).toBeLessThanOrEqual(1180);
     expect(number!.y + number!.height).toBeLessThanOrEqual(1180);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(820);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(820);
   });
 
-  test('landscape phone keeps both destinations inside the short viewport', async ({ page }) => {
+  test('landscape phone keeps both destinations inside the short viewport', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await pinNoon(page);
     await seed(page, buildState({ tierId: 'high', started: true }));
 
-    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.lucky-meter-content')).toHaveCSS('flex-direction', 'column');
+    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator('.lucky-meter-content')).toHaveCSS(
+      'flex-direction',
+      'column',
+    );
 
     const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
     const colour = await page.getByTestId('lucky-colour-panel').boundingBox();
@@ -86,13 +116,19 @@ test.describe('production responsive composition', () => {
     expect(stage!.y + stage!.height).toBeLessThanOrEqual(390);
     expect(number!.x).toBeGreaterThan(colour!.x + colour!.width);
     expect(colour!.x).toBeGreaterThanOrEqual(stage!.x);
-    expect(number!.x + number!.width).toBeLessThanOrEqual(stage!.x + stage!.width);
+    expect(number!.x + number!.width).toBeLessThanOrEqual(
+      stage!.x + stage!.width,
+    );
     expect(colour!.y).toBeGreaterThanOrEqual(stage!.y);
     expect(stage!.width).toBeLessThanOrEqual(844);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(844);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(844);
   });
 
-  test('320 px phone stacks the instrument without clipping or overlap', async ({ page }) => {
+  test('320 px phone stacks the instrument without clipping or overlap', async ({
+    page,
+  }) => {
     // This test waits up to 15 s for the arrival gate and then up to 20 s for
     // the Spark, so its own waits can reach 35 s before it measures anything.
     // A loaded shard put it over the default 30 s budget while it was still
@@ -103,10 +139,17 @@ test.describe('production responsive composition', () => {
     await pinNoon(page);
     await seed(page, buildState({ tierId: 'high', started: true }));
 
-    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.lucky-meter-content')).toHaveCSS('flex-direction', 'column');
+    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator('.lucky-meter-content')).toHaveCSS(
+      'flex-direction',
+      'column',
+    );
     // The Spark is part of the finished dock; wait for it before measuring.
-    await expect(page.getByTestId('lucky-spark-finale')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('lucky-spark-finale')).toBeVisible({
+      timeout: 20_000,
+    });
 
     const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
     const colour = await page.getByTestId('lucky-colour-panel').boundingBox();
@@ -128,7 +171,9 @@ test.describe('production responsive composition', () => {
     expect(number!.y).toBeGreaterThanOrEqual(0);
     expect(colour!.y + colour!.height).toBeLessThanOrEqual(568);
     expect(number!.y + number!.height).toBeLessThanOrEqual(568);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
   });
 
   for (const viewport of [
@@ -137,13 +182,20 @@ test.describe('production responsive composition', () => {
     { width: 412, height: 915 },
     { width: 430, height: 932 },
   ]) {
-    test(`${viewport.width} px phone keeps both destinations inside the viewport`, async ({ page }) => {
+    test(`${viewport.width} px phone keeps both destinations inside the viewport`, async ({
+      page,
+    }) => {
       await page.setViewportSize(viewport);
       await pinNoon(page);
       await seed(page, buildState({ tierId: 'high', started: true }));
 
-      await expect(page.getByTestId('lucky-meter-home')).toBeVisible({ timeout: 15_000 });
-      await expect(page.locator('.lucky-meter-content')).toHaveCSS('flex-direction', 'column');
+      await expect(page.getByTestId('lucky-meter-home')).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(page.locator('.lucky-meter-content')).toHaveCSS(
+        'flex-direction',
+        'column',
+      );
 
       const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
       const colour = await page.getByTestId('lucky-colour-panel').boundingBox();
@@ -154,11 +206,64 @@ test.describe('production responsive composition', () => {
       expect(colour!.y + colour!.height).toBeLessThanOrEqual(viewport.height);
       expect(stage!.x).toBeGreaterThanOrEqual(0);
       expect(stage!.x + stage!.width).toBeLessThanOrEqual(viewport.width);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
-        viewport.width,
-      );
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(viewport.width);
     });
   }
+
+  test('mobile-emulated 390 and 412 px contexts keep both destinations inside the viewport', async ({
+    browser,
+  }) => {
+    test.slow();
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 412, height: 915 },
+    ]) {
+      const context = await browser.newContext({
+        viewport,
+        deviceScaleFactor: 1,
+        isMobile: true,
+        hasTouch: true,
+        colorScheme: 'dark',
+        locale: 'en-CA',
+      });
+      const page = await context.newPage();
+      try {
+        await pinNoon(page);
+        await seed(page, buildState({ tierId: 'high', started: true }));
+
+        await expect(page.getByTestId('lucky-meter-home')).toBeVisible({
+          timeout: 15_000,
+        });
+        await expect(page.locator('.lucky-meter-content')).toHaveCSS(
+          'flex-direction',
+          'column',
+        );
+
+        const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
+        const colour = await page
+          .getByTestId('lucky-colour-panel')
+          .boundingBox();
+        const number = await page
+          .getByTestId('lucky-number-panel')
+          .boundingBox();
+        expect(stage).not.toBeNull();
+        expect(colour).not.toBeNull();
+        expect(number).not.toBeNull();
+        expect(number!.x).toBeGreaterThan(colour!.x + colour!.width);
+        expect(number!.y + number!.height).toBeLessThanOrEqual(viewport.height);
+        expect(colour!.y + colour!.height).toBeLessThanOrEqual(viewport.height);
+        expect(stage!.x).toBeGreaterThanOrEqual(0);
+        expect(stage!.x + stage!.width).toBeLessThanOrEqual(viewport.width);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(viewport.width);
+      } finally {
+        await context.close();
+      }
+    }
+  });
 });
 
 test.describe('Daily Resonance visual evidence', () => {
@@ -168,7 +273,9 @@ test.describe('Daily Resonance visual evidence', () => {
     'Set LUCKY_METER_CAPTURE=1 to write visual evidence screenshots.',
   );
 
-  test('captures the arrival and each seasonal result', async ({ page }, testInfo) => {
+  test('captures the arrival and each seasonal result', async ({
+    page,
+  }, testInfo) => {
     // Four complete seasonal rituals run in one capture; each is close to a
     // minute, so the default timeout cannot cover the set. This is a fixed
     // capture budget, not untrusted input.
@@ -177,9 +284,13 @@ test.describe('Daily Resonance visual evidence', () => {
     const prefix = testInfo.project.name;
 
     await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('lucky-meter-start')).toHaveAttribute('data-ready', 'true', {
-      timeout: 12_000,
-    });
+    await expect(page.getByTestId('lucky-meter-start')).toHaveAttribute(
+      'data-ready',
+      'true',
+      {
+        timeout: 12_000,
+      },
+    );
     await page.screenshot({ path: `${directory}/${prefix}-welcome.png` });
 
     for (const season of SEASONS) {
@@ -191,7 +302,13 @@ test.describe('Daily Resonance visual evidence', () => {
         [
           STORAGE_KEY,
           JSON.stringify(
-            buildState({ tierId: 'medium', season, colour, started: true, dateKey }),
+            buildState({
+              tierId: 'medium',
+              season,
+              colour,
+              started: true,
+              dateKey,
+            }),
           ),
         ],
       );
@@ -201,8 +318,12 @@ test.describe('Daily Resonance visual evidence', () => {
         'data-state',
         'written',
       );
-      await expect(page.getByTestId('lucky-colour-panel')).toContainText(colour.name);
-      await expect(page.getByTestId('lucky-colour-panel')).not.toContainText(colour.hex);
+      await expect(page.getByTestId('lucky-colour-panel')).toContainText(
+        colour.name,
+      );
+      await expect(page.getByTestId('lucky-colour-panel')).not.toContainText(
+        colour.hex,
+      );
       await page.screenshot({ path: `${directory}/${prefix}-${season}.png` });
     }
   });
@@ -214,16 +335,22 @@ test.describe('Daily Resonance visual evidence', () => {
 
     await pinNoon(page);
     await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('lucky-meter-start')).toHaveAttribute('data-ready', 'true', {
-      timeout: 30_000,
-    });
+    await expect(page.getByTestId('lucky-meter-start')).toHaveAttribute(
+      'data-ready',
+      'true',
+      {
+        timeout: 30_000,
+      },
+    );
     await page.screenshot({ path: `${directory}/${prefix}-arrival.png` });
 
     await startReveal(page);
 
     await page.waitForFunction(
       () => {
-        const vessel = document.querySelector('[data-testid="lucky-colour-panel"]');
+        const vessel = document.querySelector(
+          '[data-testid="lucky-colour-panel"]',
+        );
         return (
           vessel?.getAttribute('data-vessel-phase') === 'filling' &&
           Number(vessel.getAttribute('data-vessel-fill') ?? 0) >= 0.35
@@ -236,7 +363,9 @@ test.describe('Daily Resonance visual evidence', () => {
 
     await page.waitForFunction(
       () => {
-        const vessel = document.querySelector('[data-testid="lucky-colour-panel"]');
+        const vessel = document.querySelector(
+          '[data-testid="lucky-colour-panel"]',
+        );
         const ring = document.querySelector('[data-testid="lucky-meter-ring"]');
         const reveal = Number(ring?.getAttribute('data-number-reveal') ?? 0);
         return (
@@ -250,10 +379,14 @@ test.describe('Daily Resonance visual evidence', () => {
     );
     await page.screenshot({ path: `${directory}/${prefix}-transfer.png` });
 
-    await expect(page.getByTestId('lucky-meter-dock')).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId('lucky-meter-dock')).toBeVisible({
+      timeout: 90_000,
+    });
     // The clock chip lands with the Spark's final line, a few seconds after
     // the dock itself; the capture waits for that beat instead of racing it.
-    await expect(page.getByTestId('lucky-meter-countdown')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('lucky-meter-countdown')).toBeVisible({
+      timeout: 60_000,
+    });
     await page.screenshot({ path: `${directory}/${prefix}-dock.png` });
   });
 });

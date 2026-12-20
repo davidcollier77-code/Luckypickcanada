@@ -74,12 +74,17 @@ configurePlaywrightFonts();
  * per project repeated identical work three times — 473 s of the committed
  * per-shard weights — so the two mobile projects ignore them by path and the
  * desktop project remains their single run. `lucky-meter-responsive-composition`
- * sets its own explicit viewport in every test (1440, 820, 844 landscape, 320,
- * 360, 390, 412 and 430 widths), so the three projects repeated the identical
- * viewport matrix three times; it also runs once here with every viewport
- * retained. The homepage matrix stays in `homepage.spec.ts` and still runs in
- * every project.
+ * sets its own explicit viewport in every layout test (1440, 820, 844 landscape,
+ * 320, 360, 390, 412 and 430 widths), so the three projects repeated the
+ * identical matrix three times; it also runs once here with every viewport
+ * retained. That file keeps mobile emulation coverage with its own explicit
+ * `isMobile`/`hasTouch` contexts, and when `LUCKY_METER_CAPTURE=1` refreshes the
+ * project-specific evidence pack it runs in every project again. The homepage
+ * matrix stays in `homepage.spec.ts` and still runs in every project.
  */
+export const RESPONSIVE_COMPOSITION_SPEC =
+  '**/lucky-meter-responsive-composition.spec.ts';
+
 export const VIEWPORT_INDEPENDENT_SPECS = [
   '**/security-headers.spec.ts',
   '**/crystal-ball-daily-limit.spec.ts',
@@ -88,8 +93,21 @@ export const VIEWPORT_INDEPENDENT_SPECS = [
   '**/crystal-ball-interactions.spec.ts',
   '**/lucky-reveal-selection.spec.ts',
   '**/lucky-meter-a17-render-quality.spec.ts',
-  '**/lucky-meter-responsive-composition.spec.ts',
+  RESPONSIVE_COMPOSITION_SPEC,
 ];
+
+/**
+ * Project-specific evidence captures write `testInfo.project.name` screenshots,
+ * so opt-in capture mode runs the responsive spec in all three projects again.
+ */
+export function mobileProjectTestIgnore(
+  capture = process.env.LUCKY_METER_CAPTURE === '1',
+) {
+  if (!capture) return VIEWPORT_INDEPENDENT_SPECS;
+  return VIEWPORT_INDEPENDENT_SPECS.filter(
+    (pattern) => pattern !== RESPONSIVE_COMPOSITION_SPEC,
+  );
+}
 
 export const PORT = 3000;
 export const BASE_URL = `http://127.0.0.1:${PORT}`;
@@ -147,7 +165,7 @@ export default defineConfig({
         isMobile: true,
         hasTouch: true,
       },
-      testIgnore: VIEWPORT_INDEPENDENT_SPECS,
+      testIgnore: mobileProjectTestIgnore(),
     },
     {
       name: 'mobile-412',
@@ -158,7 +176,7 @@ export default defineConfig({
         isMobile: true,
         hasTouch: true,
       },
-      testIgnore: VIEWPORT_INDEPENDENT_SPECS,
+      testIgnore: mobileProjectTestIgnore(),
     },
   ],
   webServer: {

@@ -314,9 +314,22 @@ describe('checker workflow concurrency', () => {
     (_name, workflow, prefix) => {
       // Pin the complete active concurrency block, not a substring: an extra
       // group suffix, a second key or a different cancellation value would
-      // change which runs can cancel each other.
+      // change which runs can cancel each other. Verification Integrity also
+      // accepts successful workflow_run completions, sharing one head-bound PR
+      // group with pull_request_target runs while comment runs stay isolated.
+      const expectedGroup =
+        prefix === 'verification-integrity'
+          ? 'group: verification-integrity-${{ github.event_name == ' +
+            "'issue_comment' && format('issue_comment-{0}-{1}', " +
+            'github.event.issue.number, github.event.comment.id) || ' +
+            "format('pr-{0}', github.event.pull_request.number || " +
+            'github.event.issue.number || ' +
+            'github.event.workflow_run.pull_requests[0].number || ' +
+            'github.event.workflow_run.head_branch || ' +
+            'github.event.workflow_run.id) }}'
+          : `group: ${prefix}-\${{ github.event_name }}-\${{ github.event.pull_request.number || github.event.issue.number }}-\${{ github.event.comment.id || 'pr' }}`;
       expect(activeConcurrency(workflow)).toEqual([
-        `group: ${prefix}-\${{ github.event_name }}-\${{ github.event.pull_request.number || github.event.issue.number }}-\${{ github.event.comment.id || 'pr' }}`,
+        expectedGroup,
         'cancel-in-progress: true',
       ]);
     },
@@ -324,15 +337,25 @@ describe('checker workflow concurrency', () => {
 
   it.each(workflows)(
     '%s keeps the complete owner-only /approve- issue-comment gate',
-    (_name, workflow) => {
+    (name, workflow) => {
       // Pin the whole folded condition so && and || precedence cannot be
-      // inverted while still containing every expected predicate.
-      expect(jobCondition(workflow)).toBe(
-        "github.event_name != 'issue_comment' || " +
-          '(github.event.issue.pull_request && ' +
-          'github.event.comment.user.login == github.repository_owner && ' +
-          "startsWith(github.event.comment.body, '/approve-'))",
-      );
+      // inverted while still containing every expected predicate. The
+      // Verification Integrity workflow also reruns for successful upstream
+      // workflow completions without relaxing the comment gate.
+      const expectedCondition =
+        name === 'Verification Integrity'
+          ? "github.event_name == 'pull_request_target' || " +
+            "(github.event_name == 'workflow_run' && " +
+            "github.event.workflow_run.conclusion == 'success') || " +
+            "(github.event_name == 'issue_comment' && " +
+            'github.event.issue.pull_request && ' +
+            'github.event.comment.user.login == github.repository_owner && ' +
+            "startsWith(github.event.comment.body, '/approve-'))"
+          : "github.event_name != 'issue_comment' || " +
+            '(github.event.issue.pull_request && ' +
+            'github.event.comment.user.login == github.repository_owner && ' +
+            "startsWith(github.event.comment.body, '/approve-'))";
+      expect(jobCondition(workflow)).toBe(expectedCondition);
     },
   );
 

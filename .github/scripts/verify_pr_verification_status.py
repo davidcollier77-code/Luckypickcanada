@@ -67,6 +67,12 @@ REQUIRED_CHECKS = (
 # changed path can affect the build. ``unknown`` keeps today's required result.
 BUILD_CHECK = "Validate OpenNext build artifacts"
 VISUAL_CHECK = "Visual QA"
+# Four regular Playwright shards report under the Visual QA prefix. Every shard
+# is part of the verification evidence: a missing or renamed shard must never
+# look complete just because the shards that did report passed.
+VISUAL_SHARD_CHECKS = tuple(
+    "%s (shard %d/4)" % (VISUAL_CHECK, shard) for shard in range(1, 5)
+)
 # The cinematic Lucky Meter suite reports as its own job inside the browser
 # group. It can be proven inapplicable on its own, so it is audited separately
 # from the shards: a genuinely not-applicable skip is an authorized skip, while
@@ -176,14 +182,23 @@ def applicability(value):
     return None
 
 
-def _audit_conditional(name, head_runs, stale_runs, head_directives):
+def _audit_conditional(name, head_runs, stale_runs, head_directives, required_names=()):
     """Audit a conditional check and every shard that reports under its name.
 
     A single green shard must never stand in for the whole group: one failed or
-    still-running shard makes the group FAIL or PENDING.
+    still-running shard makes the group FAIL or PENDING, and any required shard
+    that never reported leaves the group NOT RUN instead of passing on a
+    partial set.
     """
+    required = tuple(required_names)
     if not head_runs:
-        return _audit_check(name, head_runs, stale_runs, head_directives)
+        record = _audit_check(name, head_runs, stale_runs, head_directives)
+        if required:
+            record["detail"] = "%s; missing required check(s): %s" % (
+                record["detail"],
+                ", ".join(required),
+            )
+        return record
 
     evaluated = [(run, check_status(run)) for run in head_runs]
     failures = [
@@ -196,15 +211,33 @@ def _audit_conditional(name, head_runs, stale_runs, head_directives):
         for run, (status, detail) in evaluated
         if status == "PENDING"
     ]
+    observed_names = {(run.get("name") or "") for run in head_runs}
+    missing = [expected for expected in required if expected not in observed_names]
     if failures:
         status = "FAIL"
         detail = "matching check(s) failed: %s" % "; ".join(
             "%s (%s)" % (run.get("name") or name, why) for run, why in failures
         )
+        if missing:
+            detail = "%s; missing required check(s): %s" % (
+                detail,
+                ", ".join(missing),
+            )
     elif pending:
         status = "PENDING"
         detail = "matching check(s) still running: %s" % "; ".join(
             "%s (%s)" % (run.get("name") or name, why) for run, why in pending
+        )
+        if missing:
+            detail = "%s; missing required check(s): %s" % (
+                detail,
+                ", ".join(missing),
+            )
+    elif missing:
+        status = "NOT RUN"
+        detail = "missing required check(s): %s; %d matching check(s) succeeded" % (
+            ", ".join(missing),
+            len(evaluated),
         )
     elif all(why == "PASS" for _, (why, _detail) in evaluated):
         status = "PASS"
@@ -463,6 +496,7 @@ def audit_verification(
             audited_runs,
             runs_in_group(name, stale),
             head_directives,
+            required_names=VISUAL_SHARD_CHECKS if name == VISUAL_CHECK else (),
         )
         record["requirement"] = "conditional"
         record["applicable"] = True
@@ -824,15 +858,24 @@ def expected_blocking_checks(
 
 
 def expected_check_observed(name, on_head):
-    """Whether the current head carries at least one run for an expected check.
+    """Whether the current head carries every run an expected check needs.
 
-    The conditional browser check reports under per-shard names such as
-    ``Visual QA (shard 1/4)``, so it is matched by prefix exactly as the audit
-    groups it.
+    The regular browser group reports under four per-shard names such as
+    ``Visual QA (shard 1/4)``. All four distinct shard runs must exist before
+    the group is settled; an earlier partial set is still missing work. The
+    cinematic job is a separate exact name, so it is matched directly.
     """
+    observed_names = {(run.get("name") or "") for run in on_head}
+    if name == VISUAL_CHECK:
+        return all(shard in observed_names for shard in VISUAL_SHARD_CHECKS)
+    if name == CINEMATIC_CHECK:
+        return name in observed_names
     if is_conditional_check_name(name):
-        return any((run.get("name") or "").startswith(name) for run in on_head)
-    return any((run.get("name") or "") == name for run in on_head)
+        return any(
+            observed_name == name or observed_name.startswith(name)
+            for observed_name in observed_names
+        )
+    return name in observed_names
 
 
 def wait_for_current_head(

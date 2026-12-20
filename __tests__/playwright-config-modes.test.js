@@ -1,7 +1,10 @@
 // @vitest-environment node
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import standardConfig from '../playwright.config.ts';
+import standardConfig, {
+  RESPONSIVE_COMPOSITION_SPEC,
+  mobileProjectTestIgnore,
+} from '../playwright.config.ts';
 import swiftshaderConfig from '../playwright.swiftshader.config.ts';
 
 const standardConfigSource = fs.readFileSync(
@@ -74,10 +77,11 @@ describe('Playwright configuration modes', () => {
 
     // State/storage/HTTP specs create their own context or never read the
     // project's layout, so they do not depend on the project viewport. The
-    // responsive composition spec is different: every test sets its own
-    // explicit viewport matrix, so running it under the mobile projects repeated
-    // the identical matrix three times. Both groups run once; the list must not
-    // grow to a spec that silently depends on the project's viewport.
+    // responsive composition spec is different: every layout test sets its
+    // own explicit viewport matrix and its mobile-emulation test creates its
+    // own mobile contexts, so running it under the mobile projects repeated
+    // the identical matrix three times. Both groups run once; the list must
+    // not grow to a spec that silently depends on the project's viewport.
     const stateSpecs = [
       'crystal-ball-daily-limit.spec.ts',
       'crystal-ball-follow-up-outage.spec.ts',
@@ -95,6 +99,9 @@ describe('Playwright configuration modes', () => {
         String(pattern).replace(/^\*\*\//, ''),
       );
       expect(ignored.sort()).toEqual(expected);
+      expect(mobileProjectTestIgnore(false)).toEqual(
+        expect.arrayContaining(expected.map((spec) => `**/${spec}`)),
+      );
     }
 
     for (const spec of stateSpecs) {
@@ -121,6 +128,20 @@ describe('Playwright configuration modes', () => {
         `width: ${width}`,
       );
     }
+    // Removing duplicate project runs must not drop mobile emulation or the
+    // opt-in project-specific evidence captures.
+    expect(responsive).toContain('isMobile: true');
+    expect(responsive).toContain('hasTouch: true');
+    expect(responsive).toContain('testInfo.project.name');
+    expect(mobileProjectTestIgnore(true).sort()).toEqual(
+      stateSpecs.map((spec) => `**/${spec}`).sort(),
+    );
+    expect(mobileProjectTestIgnore(true)).not.toContain(
+      RESPONSIVE_COMPOSITION_SPEC,
+    );
+    expect(mobileProjectTestIgnore(false)).toContain(
+      RESPONSIVE_COMPOSITION_SPEC,
+    );
   });
 
   it('inherits the standard test directory, web server and projects', () => {

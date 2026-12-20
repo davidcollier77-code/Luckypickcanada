@@ -296,8 +296,8 @@ class CurrentHeadAuditTests(unittest.TestCase):
 
     def test_parallel_visual_qa_shards_must_all_pass(self):
         runs = green_checks() + [
-            check_run("Visual QA (shard 1/4)", run_id=21),
-            check_run("Visual QA (shard 2/4)", run_id=22),
+            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
+            for shard in range(1, 5)
         ]
         report = auditor.audit_verification(
             pull_request(), [commit(HEAD, "test: visual change")], runs
@@ -306,6 +306,27 @@ class CurrentHeadAuditTests(unittest.TestCase):
         conditional = report["conditional_checks"][0]
         self.assertEqual(conditional["status"], "PASS")
         self.assertEqual(report["other_checks"], [])
+
+    def test_missing_visual_qa_shard_is_not_run_and_not_verified(self):
+        runs = green_checks() + [
+            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
+            for shard in range(1, 4)
+        ]
+        report = auditor.audit_verification(
+            pull_request(),
+            [commit(HEAD, "test: visual change")],
+            runs,
+            build_required="true",
+            visual_required="true",
+            visual_cinematic_required="false",
+        )
+
+        conditional = report["conditional_checks"][0]
+        self.assertEqual(conditional["status"], "NOT RUN")
+        self.assertIn("Visual QA (shard 4/4)", conditional["detail"])
+        self.assertTrue(conditional["blocking"])
+        self.assertEqual(report["overall_status"], "NOT VERIFIED")
+        self.assertIn("shard 4/4", " ".join(report["blocking_reasons"]))
 
     def test_all_four_visual_qa_shards_are_audited_together(self):
         base = green_checks()
@@ -481,8 +502,8 @@ class ApplicabilityAuditTests(unittest.TestCase):
 
     def test_applicable_visual_qa_shards_must_all_pass(self):
         runs = green_checks() + [
-            check_run("Visual QA (shard 1/4)", run_id=21),
-            check_run("Visual QA (shard 2/4)", run_id=22),
+            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
+            for shard in range(1, 5)
         ]
         report = auditor.audit_verification(
             pull_request(),
@@ -497,7 +518,7 @@ class ApplicabilityAuditTests(unittest.TestCase):
 
         self.assertEqual(report["conditional_checks"][0]["status"], "PASS")
         self.assertEqual(report["overall_status"], "VERIFIED")
-        runs[-1] = check_run("Visual QA (shard 2/4)", conclusion="failure", run_id=22)
+        runs[-1] = check_run("Visual QA (shard 4/4)", conclusion="failure", run_id=24)
         report = auditor.audit_verification(
             pull_request(),
             [commit(HEAD, "fix: render")],
@@ -517,8 +538,8 @@ class CinematicApplicabilityTests(unittest.TestCase):
 
     def _shards(self):
         return [
-            check_run("Visual QA (shard 1/4)", run_id=21),
-            check_run("Visual QA (shard 2/4)", run_id=22),
+            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
+            for shard in range(1, 5)
         ]
 
     def _audit(self, runs, **applicability):
@@ -991,8 +1012,8 @@ class SettlingWaitTests(unittest.TestCase):
         # pending yet, or the audit reports a green application as NOT RUN.
         green_required = green_checks()
         with_shards = green_required + [
-            check_run("Visual QA (shard 1/4)", run_id=21),
-            check_run("Visual QA (shard 2/4)", run_id=22),
+            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
+            for shard in range(1, 5)
         ]
         snapshot = (pull_request(), [commit(HEAD, "test: visual")], green_required)
         settled = (pull_request(), [commit(HEAD, "test: visual")], with_shards)
@@ -1058,25 +1079,68 @@ class SettlingWaitTests(unittest.TestCase):
         self.assertEqual(run["sleeps"], [])
 
     def test_a_pending_visual_qa_shard_keeps_the_wait_alive(self):
-        pending = green_checks() + [
-            check_run(
-                "Visual QA (shard 1/4)", status="in_progress", conclusion=None, run_id=21
-            ),
-            check_run("Visual QA (shard 2/4)", run_id=22),
-        ]
+        pending = (
+            green_checks()
+            + [
+                check_run(
+                    "Visual QA (shard 1/4)",
+                    status="in_progress",
+                    conclusion=None,
+                    run_id=21,
+                )
+            ]
+            + [
+                check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
+                for shard in range(2, 5)
+            ]
+        )
         settled = green_checks() + [
-            check_run("Visual QA (shard 1/4)", run_id=21),
-            check_run("Visual QA (shard 2/4)", run_id=22),
+            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
+            for shard in range(1, 5)
         ]
         run = self._harness(
             [
                 (pull_request(), [commit(HEAD, "test: visual")], pending),
                 (pull_request(), [commit(HEAD, "test: visual")], settled),
-            ]
+            ],
+            visual_required="true",
+            visual_cinematic_required="false",
         )
 
         self.assertEqual(len(run["polls"]), 2)
 
+    def test_a_required_visual_group_waits_until_all_four_shards_exist(self):
+        partial = green_checks() + [
+            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
+            for shard in range(1, 3)
+        ]
+        settled = green_checks() + [
+            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
+            for shard in range(1, 5)
+        ]
+        run = self._harness(
+            [
+                (pull_request(), [commit(HEAD, "test: visual")], partial),
+                (pull_request(), [commit(HEAD, "test: visual")], settled),
+            ],
+            timeout=600,
+            visual_required="true",
+            visual_cinematic_required="false",
+        )
+
+        self.assertEqual(len(run["polls"]), 2)
+        self.assertEqual(len(run["sleeps"]), 1)
+        self.assertEqual(
+            auditor.audit_verification(
+                pull_request(),
+                [commit(HEAD, "test: visual")],
+                settled,
+                build_required="true",
+                visual_required="true",
+                visual_cinematic_required="false",
+            )["overall_status"],
+            "VERIFIED",
+        )
     def test_deadline_returns_pending_evidence_instead_of_hanging(self):
         pending = (pull_request(), [commit(HEAD, "fix: head")], self._pending_required())
 
@@ -1265,6 +1329,39 @@ class WorkflowGuardTests(unittest.TestCase):
         self.assertIn("pull-requests: read", workflow)
         self.assertIn("checks: read", workflow)
 
+    def test_a_late_successful_check_workflow_reruns_the_head_bound_audit(self):
+        workflow = (
+            REPO_ROOT / ".github" / "workflows" / "verification-integrity.yml"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("workflow_run:", workflow)
+        workflow_run_section = workflow.split("workflow_run:", 1)[1].split(
+            "permissions:", 1
+        )[0]
+        for upstream in (
+            "Visual QA",
+            "Validate OpenNext Repair",
+            "PR Scope Verification",
+            "Protected File Changes",
+        ):
+            self.assertIn("- %s" % upstream, workflow_run_section)
+        self.assertIn("types: [completed]", workflow_run_section)
+        # Never listen to its own completion, which would recurse.
+        self.assertNotIn("- Verification Integrity", workflow_run_section)
+        self.assertIn(
+            "github.event.workflow_run.conclusion == 'success'", workflow
+        )
+        # A workflow_run event has no pull request number of its own; resolve
+        # the open PR, then bind the fresh audit to that live PR and its head.
+        self.assertIn("Resolve the pull request", workflow)
+        self.assertIn("WORKFLOW_PR:", workflow)
+        self.assertIn("WORKFLOW_BRANCH:", workflow)
+        self.assertIn("steps.pr.outputs.number != ''", workflow)
+        self.assertIn("ref: main", workflow)
+        concurrency = workflow.split("concurrency:", 1)[1].split("jobs:", 1)[0]
+        self.assertIn("github.event.workflow_run.pull_requests[0].number", concurrency)
+        self.assertIn("github.event.workflow_run.head_branch", concurrency)
+        self.assertIn("format('pr-{0}'", concurrency)
 
 if __name__ == "__main__":
     unittest.main()
