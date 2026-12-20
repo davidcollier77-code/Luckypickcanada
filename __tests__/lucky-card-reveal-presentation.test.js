@@ -384,6 +384,21 @@ describe('Lucky Card reveal physical depth contract', () => {
     expect(source).toContain(
       "{ at: flipAbsTime, duration: FINAL_FLIP_DURATION, ease: 'linear' },",
     );
+
+    // Review follow-ups: the unmirrored front angle, projected flip rim width,
+    // clean replay baseline and both plasma overlays ending at zero.
+    expect(source).toContain('frontAngle: angle,');
+    expect(source).toContain(
+      'function readProjectedCardWidth(cardWidth, flipElement) {',
+    );
+    expect(source).toContain('rimWidth = cardW,');
+    expect(source).toContain('const rimWidth = readProjectedCardWidth(');
+    expect(source).toContain('{ opacity: [0, 0.92, 0.72, 0] },');
+    expect(source).not.toContain('let currentTime = 0;');
+    expect(source).toContain(
+      'backShadeRef,\n      frontShadeRef,\n      backPlasmaRef,\n      plasmaLightRef,\n      moltenLightRef,',
+    );
+    expect(source).toContain('{ opacity: 0.5, scaleX: 1, scaleY: 1 },');
   });
 
   it('renders tapered discharges, depth-separated arcs and lightning-lit molten metal', () => {
@@ -427,6 +442,10 @@ describe('Lucky Card reveal physical depth contract', () => {
       'const finalKnock = getBeamLightDirection(card.tier);',
     );
     expect(source).toContain('x: 8 * finalKnock.knockX,');
+    expect(source).toContain('const finalKickY = 18 + 6 * finalKnock.knockY;');
+    expect(source).toContain(
+      'y: finalKnock.knockY < 0 ? -finalKickY : finalKickY,',
+    );
     expect(source).toContain('rotateY: 6 * finalKnock.knockX,');
     expect(source).toContain('at: finalHitStartTime + HIT_CONTACT_OFFSET,');
     expect(source).toContain('const FINAL_FLIP_TIME = 0.6;');

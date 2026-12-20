@@ -1073,7 +1073,18 @@ test('card body thickness, directional lighting and contact shadow add physical 
     ].filter((name) =>
       document.querySelector(`[data-card-lighting="${name}"]`),
     );
+    const plasmaAngles = ['back', 'front'].map((name) => {
+      const element = document.querySelector(
+        `[data-card-lighting="${name}-plasma"]`,
+      );
+      const background = element
+        ? getComputedStyle(element).backgroundImage
+        : '';
+      const match = background.match(/^linear-gradient\(([^,]+),/);
+      return match ? Number.parseFloat(match[1]) : null;
+    });
     return {
+      plasmaAngles,
       slices: slices.length,
       sliceTransforms: slices.map((el) => getComputedStyle(el).transform),
       slicePointerEvents: slices.map(
@@ -1126,6 +1137,10 @@ test('card body thickness, directional lighting and contact shadow add physical 
     'front-molten',
     'front-shade',
   ]);
+  // Premium's final beam sits at the top-right (225deg); the revealed front is
+  // not mirrored, so both faces share the same screen-space beam angle.
+  expect(body.plasmaAngles[0]).toBeCloseTo(225, 0);
+  expect(body.plasmaAngles[1]).toBeCloseTo(225, 0);
 
   // Natural completion, tier reflection and one storage write.
   await expect(page.locator('[data-reveal-stage="premium"]')).toBeVisible({
@@ -1153,6 +1168,7 @@ test('card body thickness, directional lighting and contact shadow add physical 
       state: state ? { ...state } : null,
       finalMolten: read('[data-card-lighting="front-molten"]'),
       finalPlasma: read('[data-card-lighting="front-plasma"]'),
+      finalBackPlasma: read('[data-card-lighting="back-plasma"]'),
       finalFrontShade: read('[data-card-lighting="front-shade"]'),
       finalBackShade: read('[data-card-lighting="back-shade"]'),
     };
@@ -1171,6 +1187,7 @@ test('card body thickness, directional lighting and contact shadow add physical 
   // Every lighting overlay returns to rest once the sequence ends.
   expect(collected.finalMolten).toBeLessThan(0.1);
   expect(collected.finalPlasma).toBeLessThan(0.1);
+  expect(collected.finalBackPlasma).toBeLessThan(0.1);
   expect(collected.finalFrontShade).toBeLessThan(0.1);
   expect(collected.finalBackShade).toBeLessThan(0.1);
   expect(pageErrors).toEqual([]);

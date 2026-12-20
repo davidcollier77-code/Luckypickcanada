@@ -92,6 +92,18 @@ const CARD_EDGE_SLICES = 7;
 const CARD_FACE_BACK_TRANSFORM = `translateZ(${CARD_THICKNESS_PX / 2}px)`;
 const CARD_FACE_FRONT_TRANSFORM = `rotateY(180deg) translateZ(${CARD_THICKNESS_PX / 2}px)`;
 
+// The flip rotates the inner face container, not the outer card box, so the
+// foreground rim follows the projected width of the turning card body.
+function readProjectedCardWidth(cardWidth, flipElement) {
+  if (!flipElement) return cardWidth;
+  const transform = getComputedStyle(flipElement).transform;
+  const matrix = transform.match(/^matrix(?:3d)?\(([^)]+)\)$/);
+  if (!matrix) return cardWidth;
+  const m11 = Number.parseFloat(matrix[1].split(',')[0]);
+  if (!Number.isFinite(m11)) return cardWidth;
+  return Math.max(CARD_THICKNESS_PX, cardWidth * Math.min(1, Math.abs(m11)));
+}
+
 // Knock-back direction for a beam fired from a screen corner: the card is
 // pushed away from that corner. Origin -1 is left/top, 1 is right/bottom.
 function getBeamKnockDirection(hitIndex) {
@@ -113,9 +125,10 @@ function getBeamLightDirection(tier) {
     knockX,
     knockY,
     angle,
-    // The front face is mirrored by rotateY(180deg), so its local gradient
-    // angle is the horizontal mirror of the back-face angle.
-    frontAngle: (360 - angle) % 360,
+    // The front face's own rotateY(180deg) and the container's final
+    // rotateY(180deg) cancel, so the revealed front is not mirrored and uses
+    // the same screen-space beam angle as the back.
+    frontAngle: angle,
   };
 }
 
@@ -1405,6 +1418,7 @@ export default function LuckyCardReveal() {
     cy,
     w: cardW,
     h: cardH,
+    rimWidth = cardW,
     originX,
     originY,
     energy,
@@ -1419,19 +1433,28 @@ export default function LuckyCardReveal() {
     const ux = dx / length;
     const uy = dy / length;
     if (fgCtx) {
+      const edgeWidth = Math.min(cardW, Math.max(CARD_THICKNESS_PX, rimWidth));
+      const edgeHalfW = edgeWidth / 2;
       fgCtx.save();
       fgCtx.globalCompositeOperation = 'screen';
       const rimGradient = fgCtx.createLinearGradient(
-        cx - ux * halfW * 0.92,
+        cx - ux * edgeHalfW * 0.92,
         cy - uy * halfH * 0.92,
-        cx + ux * halfW * 0.92,
+        cx + ux * edgeHalfW * 0.92,
         cy + uy * halfH * 0.92,
       );
       rimGradient.addColorStop(0, rgbaRgb(ELECTRIC.hot, e * 0.92));
       rimGradient.addColorStop(0.28, rgbaRgb(ELECTRIC.cyan, e * 0.5));
       rimGradient.addColorStop(0.62, rgbaRgb(ELECTRIC.blue, e * 0.14));
       rimGradient.addColorStop(1, rgbaRgb(ELECTRIC.blue, 0));
-      traceRoundedRectPath(fgCtx, cx - halfW, cy - halfH, cardW, cardH, 16);
+      traceRoundedRectPath(
+        fgCtx,
+        cx - edgeHalfW,
+        cy - halfH,
+        edgeWidth,
+        cardH,
+        16,
+      );
       fgCtx.lineJoin = 'round';
       fgCtx.strokeStyle = rimGradient;
       fgCtx.lineWidth = 9;
@@ -2871,6 +2894,10 @@ export default function LuckyCardReveal() {
               });
               const liveMetrics =
                 readCardMetrics(cardRef.current) ?? cardMetricsRef.current;
+              const rimWidth = readProjectedCardWidth(
+                liveMetrics.w,
+                cardFlipRef.current,
+              );
               const finalEnergy =
                 (hitLocalTime < F_WRAP
                   ? smoothstep(F_ENTER * 0.5, F_WRAP, hitLocalTime) * 0.6
@@ -2880,6 +2907,7 @@ export default function LuckyCardReveal() {
                 bgCtx,
                 fgCtx,
                 ...liveMetrics,
+                rimWidth,
                 originX,
                 originY,
                 energy: finalEnergy,
@@ -3857,15 +3885,41 @@ export default function LuckyCardReveal() {
     const totalHits = TIER_HITS[card.tier] || 3;
     const finalHitStartTime = (totalHits - 1) * HIT_DURATION;
 
-    // Initial prep
+    // Initial prep: reset every property the sequence animates so a repeated
+    // draw or an interrupted run starts from a clean baseline.
     sequence.push([
       cardRef.current,
-      { y: 0, scale: 1.0, rotateZ: 0, opacity: 1, filter: 'brightness(0.7)' },
+      {
+        x: 0,
+        y: 0,
+        scale: 1.0,
+        rotateX: 0,
+        rotateY: 0,
+        rotateZ: 0,
+        opacity: 1,
+        filter: 'brightness(0.7)',
+      },
       { duration: 0 },
     ]);
     sequence.push([cardFlipRef.current, { rotateY: 0 }, { duration: 0 }]);
-
-    let currentTime = 0;
+    [
+      backShadeRef,
+      frontShadeRef,
+      backPlasmaRef,
+      plasmaLightRef,
+      moltenLightRef,
+    ].forEach((ref) => {
+      if (ref.current) {
+        sequence.push([ref.current, { opacity: 0 }, { duration: 0 }]);
+      }
+    });
+    if (cardShadowRef.current) {
+      sequence.push([
+        cardShadowRef.current,
+        { opacity: 0.5, scaleX: 1, scaleY: 1 },
+        { duration: 0 },
+      ]);
+    }
 
     // Recognized-tier Web Audio scheduling treats audio as a single physical/cinematic
     // sound event rather than isolated MP3 triggers, with the existing Howler path
@@ -4417,15 +4471,17 @@ export default function LuckyCardReveal() {
     const F_FLIP_TIME = FINAL_FLIP_TIME; // exact lock and start of flip
 
     // Final Impact - tension grab (Energy Transfer). The kick is directed away
-    // from the real final-beam corner with a slight tilt into depth.
+    // from the real final-beam corner with a slight tilt into depth; a beam
+    // from below therefore kicks the card upward.
     const finalKnock = getBeamLightDirection(card.tier);
+    const finalKickY = 18 + 6 * finalKnock.knockY;
     sequence.push([
       cardRef.current,
       {
         filter: 'brightness(2.6)',
         scale: 0.91,
         x: 8 * finalKnock.knockX,
-        y: 18 + 6 * finalKnock.knockY,
+        y: finalKnock.knockY < 0 ? -finalKickY : finalKickY,
         rotateZ: -1.3 - 0.7 * finalKnock.knockX,
         rotateY: 6 * finalKnock.knockX,
       },
@@ -4503,7 +4559,7 @@ export default function LuckyCardReveal() {
     if (backPlasmaRef.current) {
       sequence.push([
         backPlasmaRef.current,
-        { opacity: [0, 0.92, 0.72, 0.2] },
+        { opacity: [0, 0.92, 0.72, 0] },
         {
           at: finalContactAbs,
           duration: flipAbsTime + 0.9 - finalContactAbs,

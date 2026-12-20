@@ -30,3 +30,9 @@
 
 - [X] T011 Run Prettier write/check on changed supported files, focused Vitest guards, `tsc --noEmit`, clean production build with size measurement below 495 MiB, the full production Lucky Card reveal Playwright spec and a real capture review.
 - [X] T012 Run `./freebuff-verify.sh --pre-submit`, update `evidence/measurements.md` and Memory Bank records, review the full diff, commit, push the branch, open one regular non-draft PR per `PR_SUBMISSION.md` and hand off the current-head report.
+
+## Phase 6: Reviewer follow-up (PR #2219)
+
+- [X] T013 Fix the verified review findings in `app/lucky-card-reveal.js`: unmirrored screen-space front plasma angle, foreground strike rim following projected flip width via `readProjectedCardWidth`, upward Flagship final kick, back-plasma ending at 0, replay baseline resets for animated card/overlay/shadow properties, and removal of the dead `currentTime` variable.
+- [X] T014 Extend the depth contract guard and the Playwright depth test (final back-plasma opacity and both plasma face angles on Premium) without weakening assertions.
+- [X] T015 Update spec/plan/evidence and Memory Bank records; run Prettier, focused Vitest, TypeScript, clean production build and size check, production Playwright on desktop/mobile-390/mobile-412 and `freebuff-verify.sh --pre-submit`; commit and push the follow-up to PR #2219 and refresh the current-head report.

@@ -66,7 +66,7 @@ Each hit knocks the card away from the beam's real corner and then pulls it towa
 **Acceptance Scenarios**:
 
 1. **Given** a non-final hit, **When** contact occurs at `hitStart + HIT_CONTACT_OFFSET` (0.4 s), **Then** the card is pushed away from that hit's beam corner with a damped rebound, a torque tilt and a residual pull/tremor toward the beam, ending back at rest before the next hit.
-2. **Given** the final hit, **When** contact occurs, **Then** the impact kick is directed away from the final beam corner and includes a slight 3D tilt, the throw resets horizontal offset and tilt, and the throw, settle, drift and flip keyframes keep their exact `at` times and durations.
+2. **Given** the final hit, **When** contact occurs, **Then** the impact kick is directed away from the final beam corner (including upward when the final beam origin is below the card) and includes a slight 3D tilt, the throw resets horizontal offset and tilt, and the throw, settle, drift and flip keyframes keep their exact `at` times and durations.
 3. **Given** reduced motion, **When** the visitor draws, **Then** no impact sequence runs and the card reveals statically.
 
 ---
@@ -81,7 +81,7 @@ While a beam strikes, the card edges facing the beam catch blue-white rim light,
 
 **Acceptance Scenarios**:
 
-1. **Given** an active strike, **When** contact approaches and holds, **Then** the foreground canvas draws a directional rounded rim light on the card border that is brightest on the side facing the beam origin and fades to the far side, following the card's current viewport box.
+1. **Given** an active strike, **When** contact approaches and holds, **Then** the foreground canvas draws a directional rounded rim light on the card border that is brightest on the side facing the beam origin and fades to the far side, following the card's current viewport box and its projected body width while the card turns edge-on.
 2. **Given** an active strike, **When** the beam contacts the card, **Then** the background canvas paints a directional halo on the beam side and an elliptical floor pool under the card, both bounded around the card and fading after release.
 3. **Given** the post-flip runoff, **When** the molten pool gathers, **Then** the card bottom receives a bounded tier-colored light spill and a lower edge rim on the foreground canvas, mirrored by a DOM under-light overlay that peaks around 2 s and returns to 0 by 4.2 s.
 
@@ -125,7 +125,8 @@ Existing structural, lifecycle, audio and QA contracts stay green, a new real-fl
 
 - Reduced motion: edge slices, resting shadow and tier reflection render statically; all lighting overlays stay at opacity 0; no RAF or canvas loop starts.
 - Canvas 2D unavailable, context lost or a draw helper throws: the existing fail-open path is untouched; new canvas helpers only run inside the guarded frame body.
-- The revealed countdown and page scroll move the card: the post-flip molten light, metal and arcs use `postFlipMetrics` each frame like the existing metal; pre-flip rim lighting follows the card's current viewport box for shake and tilt without changing the strike aim.
+- The revealed countdown and page scroll move the card: the post-flip molten light, metal and arcs use `postFlipMetrics` each frame like the existing metal; pre-flip rim lighting follows the card's current viewport box for shake and tilt and narrows with the projected card-body width while the flip turns the card edge-on, without changing the strike aim.
+- Repeated or interrupted draw: the initial prep resets every animated card property (`x`, `y`, `scale`, `rotateX`, `rotateY`, `rotateZ`, `opacity`, `filter`), the flip `rotateY`, every lighting overlay opacity and the contact-shadow transform/opacity before new keyframes run, and both plasma overlays finish at 0.
 - Tab hidden/shown: deadline reconciliation is untouched; Motion overlays only run with the sequence.
 - Low-detail graphics profile (`particleScale < 0.9`): electrical, molten and metal-arc counts scale down with the existing `detail` factor; the narrative (tapered arcs, pool, drip, floor reflection, at least two metal arcs) stays present.
 - Mobile viewports: all new lighting shapes are bounded to the card vicinity and viewport; no horizontal overflow or new interactive targets are introduced.
@@ -140,11 +141,11 @@ Existing structural, lifecycle, audio and QA contracts stay green, a new real-fl
 - **FR-002**: Card fronts, backs, artwork sources, `<picture>` blocks, `CardFinish`, gloss/specular/bevel layers, tier ring string and frame border MUST remain unchanged; `cardPolishFrameStyle` may only gain directional shadow depth.
 - **FR-003**: Back and front face shade overlays MUST ramp from 0 to visible and back to 0 across the existing 1.2 s flip window, moving with each face.
 - **FR-004**: A contact shadow (`data-card-shadow="contact"`) MUST be visible at rest, shrink horizontally and fade while the card jumps during the flip, and return to rest within the flip window; a revealed tier-tinted floor reflection (`data-card-reflection`) MUST sit below the card and honour reduced motion.
-- **FR-005**: Directional plasma light overlays (`data-card-lighting="back-plasma"` and `front-plasma`), colored blue-white and angled from the real final-beam corner per tier, MUST animate on the existing final-contact → flip → post-flip timeline and end at 0.
+- **FR-005**: Directional plasma light overlays (`data-card-lighting="back-plasma"` and `front-plasma`), colored blue-white and angled from the real final-beam corner per tier in the same screen-space direction on both faces, MUST animate on the existing final-contact → flip → post-flip timeline and each finish at 0.
 - **FR-006**: A warm tier-metal under-light overlay (`data-card-lighting="front-molten"`) MUST peak during the molten stage and return to 0 within the existing 4.2 s post-flip window, using the tier metal palette.
-- **FR-007**: Non-final hit reactions MUST push the card away from that hit's beam corner with damped rebound, torque/3D tilt and a residual pull/tremor toward the beam, and settle to rest; the final impact MUST kick away from the final beam corner with slight 3D tilt, and the throw, settle, drift and flip entries MUST keep their exact `at` times, durations and easings.
+- **FR-007**: Non-final hit reactions MUST push the card away from that hit's beam corner with damped rebound, torque/3D tilt and a residual pull/tremor toward the beam, and settle to rest; the final impact MUST kick away from the final beam corner (including upward when that corner is below the card) with slight 3D tilt, and the throw, settle, drift and flip entries MUST keep their exact `at` times, durations and easings.
 - **FR-008**: Every electrical stroke MUST be drawn as a tapered ribbon channel with layered outer glow, blue body, hot core and white filament passes using the existing blue-white `ELECTRIC` palette; branches taper toward their tips.
-- **FR-009**: During strikes, the foreground canvas MUST draw a directional card-border rim light toward the beam origin following the card's current viewport box, and the background canvas MUST draw a beam-side halo and an elliptical floor light pool, all bounded around the card and fading after release.
+- **FR-009**: During strikes, the foreground canvas MUST draw a directional card-border rim light toward the beam origin following the card's current viewport box and projected body width through the flip, and the background canvas MUST draw a beam-side halo and an elliptical floor light pool, all bounded around the card and fading after release.
 - **FR-010**: Post-flip rear arcs and sparks MUST read farther away (slight scale/offset, wider softer core-less strokes, lower alpha) than near arcs (crisp core, attachment glint), preserving the existing background/foreground layer roles.
 - **FR-011**: The molten aftermath MUST include tier-scaled electric-to-metal arcs (three Standard, five Premium, six Flagship; three on condensed detail) attached to existing metal anchors with a blue-white channel, contact glint and local tier-metal re-ignition glow, plasma-lit glints on molten ribbons and pools, a bounded warm spill and lower rim on the card bottom, and an elliptical tier-colored floor reflection pool on the background pass.
 - **FR-012**: All changes MUST remain inside `app/lucky-card-reveal.js` runtime code plus tests and Spec Kit/Memory Bank records; no new renderer, dependency, preloader, timeline, route, asset or global stylesheet rule is allowed.
@@ -155,7 +156,7 @@ Existing structural, lifecycle, audio and QA contracts stay green, a new real-fl
 ### Key Entities
 
 - **Card edge slice**: derived presentation style per slice index (translateZ, foil rim or paper core gradient). Not persisted.
-- **Beam light direction**: per-tier final beam origin (−1/0/1 on each axis), knock direction, back-face gradient angle and mirrored front-face gradient angle. Pure function of tier.
+- **Beam light direction**: per-tier final beam origin (−1/0/1 on each axis), knock direction and the screen-space gradient angle shared by both faces (the front face's own `rotateY(180deg)` and the container's final `rotateY(180deg)` cancel, so the revealed front is not mirrored). Pure function of tier.
 - **Lighting overlay refs**: `cardShadowRef`, `backShadeRef`, `frontShadeRef`, `backPlasmaRef`, `plasmaLightRef`, `moltenLightRef`; animated only by the existing `useAnimate` sequence.
 - **Molten arc link**: seeded normalized metal anchor pair with delay, duration, flicker and width; consumed only by the foreground pass of `drawMoltenBurnout`.
 
@@ -164,7 +165,7 @@ Existing structural, lifecycle, audio and QA contracts stay green, a new real-fl
 ### Measurable Outcomes
 
 - **SC-001**: Real browser sampling shows seven edge slices with seven distinct computed transforms, `preserve-3d` on the flip container, hidden backfaces on both faces, and the contact shadow opacity dropping by at least 0.1 during the flip while face shades and plasma overlays exceed 0.4 opacity.
-- **SC-002**: After completion the front molten overlay opacity is below 0.1, the tier reflection element exists, both canvases are removed and storage is written once, with no page errors.
+- **SC-002**: After completion the front molten overlay and back plasma overlay opacities are below 0.1, the tier reflection element exists, both canvases are removed and storage is written once, with no page errors.
 - **SC-003**: The full Lucky Card reveal Playwright spec (existing 11 tests plus the new depth test) passes in the desktop, mobile-390 and mobile-412 projects against a production build, including the unchanged electric/metal pixel thresholds.
 - **SC-004**: Focused Vitest guards pass, `tsc --noEmit` passes, Prettier check passes on changed supported files, the production build size is measured below 495 MiB, and `./freebuff-verify.sh --pre-submit` passes.
 - **SC-005**: Frame captures of the real reveal show the visible card edge during the flip, directional card/floor lighting and metal-attached arcs without card artwork changes.
