@@ -296,6 +296,15 @@ test.describe('dialog containment', () => {
     expect(closeBox!.width).toBeGreaterThanOrEqual(44);
     expect(closeBox!.height).toBeGreaterThanOrEqual(44);
 
+    // Confirm the close button, not the overlapping kicker, receives a centre tap.
+    await pointAt(close);
+    await close.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+
+    await opener.click();
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+
     for (let index = 0; index < 24; index += 1) {
       await page.keyboard.press('Tab');
       const inside = await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
