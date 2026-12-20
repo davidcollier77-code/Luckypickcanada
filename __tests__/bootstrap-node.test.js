@@ -1,5 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -31,6 +43,13 @@ function writeFakeNode(directory, version) {
   return bin;
 }
 
+function writeFakeTool(bin, name) {
+  const tool = join(bin, name);
+  writeFileSync(tool, '#!/bin/bash\nexit 0\n');
+  chmodSync(tool, 0o755);
+  return tool;
+}
+
 function createFixture({ withNode26 = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'freebuff-node-bootstrap-'));
   fixtures.push(root);
@@ -54,7 +73,7 @@ function createFixture({ withNode26 = false } = {}) {
   if (withNode26) env.NODE26_BIN_DIR = node26;
   else delete env.NODE26_BIN_DIR;
 
-  return { root, env, node26 };
+  return { root, env, node24, node26 };
 }
 
 afterEach(() => {
@@ -81,6 +100,111 @@ describe('Node.js bootstrap', () => {
     expect(result.stdout).toContain(`NODE_PATH:${join(fixture.node26, 'node')}`);
     // The helper is not leaked into the caller's namespace.
     expect(result.status).not.toBe(91);
+  });
+
+  it('creates persistent ~/.local/bin links and a later shell resolves Node.js 26', () => {
+    const fixture = createFixture({ withNode26: true });
+    for (const tool of ['npm', 'npx', 'corepack']) {
+      writeFakeTool(fixture.node26, tool);
+    }
+
+    const linkDir = join(fixture.env.HOME, '.local', 'bin');
+    mkdirSync(linkDir, { recursive: true });
+    const staleNodeLink = join(linkDir, 'node');
+    symlinkSync(join(fixture.node24, 'node'), staleNodeLink);
+    const unrelated = join(linkDir, 'keep-me.txt');
+    writeFileSync(unrelated, 'keep me\n');
+
+    const result = spawnSync('/bin/bash', ['-c', 'source "$BOOTSTRAP_SCRIPT"'], {
+      cwd: fixture.root,
+      env: fixture.env,
+      encoding: 'utf8',
+    });
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0);
+    const canonicalNodeBin = realpathSync(fixture.node26);
+    for (const tool of ['node', 'npm', 'npx', 'corepack']) {
+      const link = join(linkDir, tool);
+      expect(lstatSync(link).isSymbolicLink(), tool).toBe(true);
+      expect(readlinkSync(link), tool).toBe(join(canonicalNodeBin, tool));
+    }
+    expect(lstatSync(staleNodeLink).isSymbolicLink()).toBe(true);
+    expect(readFileSync(unrelated, 'utf8')).toBe('keep me\n');
+
+    const later = spawnSync(
+      '/bin/bash',
+      [
+        '-c',
+        'printf "NODE_PATH:%s\\n" "$(command -v node)"; ' +
+          'node --version; ' +
+          'printf "NPM_PATH:%s\\n" "$(command -v npm)"',
+      ],
+      {
+        cwd: fixture.root,
+        env: {
+          ...fixture.env,
+          PATH: [linkDir, fixture.node24, '/usr/bin', '/bin'].join(delimiter),
+        },
+        encoding: 'utf8',
+      }
+    );
+
+    expect(later.status, `stdout:\n${later.stdout}\nstderr:\n${later.stderr}`).toBe(0);
+    expect(later.stdout).toContain(`NODE_PATH:${join(linkDir, 'node')}`);
+    expect(later.stdout).toContain('v26.14.0');
+    expect(later.stdout).toContain(`NPM_PATH:${join(linkDir, 'npm')}`);
+  });
+
+  it('links only the Node.js tools present in the validated bin directory', () => {
+    const fixture = createFixture({ withNode26: true });
+    const result = spawnSync('/bin/bash', ['-c', 'source "$BOOTSTRAP_SCRIPT"'], {
+      cwd: fixture.root,
+      env: fixture.env,
+      encoding: 'utf8',
+    });
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0);
+    const linkDir = join(fixture.env.HOME, '.local', 'bin');
+    const nodeLink = join(linkDir, 'node');
+    expect(lstatSync(nodeLink).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(nodeLink)).toBe(join(realpathSync(fixture.node26), 'node'));
+    for (const tool of ['npm', 'npx', 'corepack']) {
+      expect(existsSync(join(linkDir, tool)), tool).toBe(false);
+    }
+  });
+
+  it('refuses to overwrite a non-symlink entry in ~/.local/bin', () => {
+    const fixture = createFixture({ withNode26: true });
+    writeFakeTool(fixture.node26, 'npm');
+
+    const linkDir = join(fixture.env.HOME, '.local', 'bin');
+    mkdirSync(linkDir, { recursive: true });
+    const staleNodeLink = join(linkDir, 'node');
+    const staleNodeTarget = join(fixture.node24, 'node');
+    symlinkSync(staleNodeTarget, staleNodeLink);
+    const conflict = join(linkDir, 'npm');
+    writeFileSync(conflict, 'do not replace\n');
+    const unrelated = join(linkDir, 'keep-me.txt');
+    writeFileSync(unrelated, 'keep me\n');
+
+    const result = spawnSync(
+      '/bin/bash',
+      [
+        '-c',
+        'source "$BOOTSTRAP_SCRIPT"; status=$?; printf "CALLER_SURVIVED:%s\\n" "$status"',
+      ],
+      { cwd: fixture.root, env: fixture.env, encoding: 'utf8' }
+    );
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('CALLER_SURVIVED:1');
+    expect(result.stderr).toContain('refusing to overwrite non-symlink');
+    expect(result.stderr).toContain(conflict);
+    expect(lstatSync(conflict).isSymbolicLink()).toBe(false);
+    expect(readFileSync(conflict, 'utf8')).toBe('do not replace\n');
+    expect(lstatSync(staleNodeLink).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(staleNodeLink)).toBe(staleNodeTarget);
+    expect(readFileSync(unrelated, 'utf8')).toBe('keep me\n');
   });
 
   it('fails with one actionable message and leaves the caller running when it cannot install', () => {

@@ -2,6 +2,9 @@
 # Ensure Node.js 26.x — the major package.json#engines pins and the one
 # scripts/setup-playwright-agent.sh accepts — is available.
 # Source this file to add the validated Node.js bin directory to the caller's PATH.
+# Also link the validated tools into $HOME/.local/bin, the user-local directory
+# Freebuff already puts on PATH, so later shells resolve Node.js 26 without
+# sourcing this script again. Existing non-symlink entries are never overwritten.
 #
 # A workspace image that ships another major, or no Node.js at all, installs the
 # official Node.js 26 tarball into $HOME/.local/node-v26. The download is verified
@@ -23,8 +26,9 @@ _bootstrap_node_entry() {
   local prefix="${NODE26_PREFIX:-$HOME/.local/node-v26}"
   local nvm_dir="${NVM_DIR:-$HOME/.nvm}"
   local path_node="" node_bin_dir="" candidate candidate_major arch sums tarball expected actual tmp
-  local nvm_candidate fnm_candidate home_dir
+  local nvm_candidate fnm_candidate home_dir link_dir linked_major tool target link_path
   local -a candidates=()
+  local -a link_tools=("node" "npm" "npx" "corepack")
 
   # The install branch below removes and rewrites this prefix, so it is normalised with
   # parameter expansion only — no external command, which a minimal environment may not
@@ -166,6 +170,48 @@ _bootstrap_node_entry() {
   }
   if [[ -z "$node_bin_dir" || "$node_bin_dir" != /* ]]; then
     printf '❌ Node.js bootstrap: refusing unsafe Node.js binary directory (%s)\n' "$node_bin_dir" >&2
+    return 1
+  fi
+
+  # Persist the validated tools through the existing user-local PATH directory so
+  # later shells resolve Node.js 26 without sourcing this script again. Preflight
+  # every target before changing anything: refresh symlinks, but never overwrite
+  # regular files or other non-symlink entries in the shared directory.
+  home_dir="${HOME%/}"
+  if [[ -z "$home_dir" || "$home_dir" != /* ]]; then
+    printf '❌ Node.js bootstrap: refusing unsafe home directory for Node.js links (%s)\n' "${HOME:-}" >&2
+    return 1
+  fi
+  link_dir="$home_dir/.local/bin"
+  if [[ -e "$link_dir" || -L "$link_dir" ]] && [[ ! -d "$link_dir" ]]; then
+    printf '❌ Node.js bootstrap: Node.js link directory is not a directory: %s\n' "$link_dir" >&2
+    return 1
+  fi
+  if ! mkdir -p -- "$link_dir"; then
+    printf '❌ Node.js bootstrap: could not create Node.js link directory: %s\n' "$link_dir" >&2
+    return 1
+  fi
+  for tool in "${link_tools[@]}"; do
+    target="$node_bin_dir/$tool"
+    [[ ! -d "$target" && -x "$target" ]] || continue
+    link_path="$link_dir/$tool"
+    if [[ ! -L "$link_path" ]] && [[ -e "$link_path" ]]; then
+      printf '❌ Node.js bootstrap: refusing to overwrite non-symlink entry: %s\n' "$link_path" >&2
+      return 1
+    fi
+  done
+  for tool in "${link_tools[@]}"; do
+    target="$node_bin_dir/$tool"
+    [[ ! -d "$target" && -x "$target" ]] || continue
+    link_path="$link_dir/$tool"
+    if ! ln -sfn -- "$target" "$link_path"; then
+      printf '❌ Node.js bootstrap: could not link %s to %s\n' "$link_path" "$target" >&2
+      return 1
+    fi
+  done
+  linked_major="$("$link_dir/node" -p 'process.versions.node.split(".")[0]' 2>/dev/null)" || linked_major=""
+  if [[ "$linked_major" != "$required_major" ]]; then
+    printf '❌ Node.js bootstrap: %s does not resolve to Node.js %s\n' "$link_dir/node" "$required_major" >&2
     return 1
   fi
 
