@@ -1329,39 +1329,35 @@ class WorkflowGuardTests(unittest.TestCase):
         self.assertIn("pull-requests: read", workflow)
         self.assertIn("checks: read", workflow)
 
-    def test_a_late_successful_check_workflow_reruns_the_head_bound_audit(self):
+    def test_audit_has_no_default_branch_refresh_that_cannot_update_head(self):
+        """Only the head-bound run can settle the PR head's integrity check.
+
+        A workflow_run refresh attaches its own check to the default branch and
+        cannot update a closed PR-head check; sharing a cancelling concurrency
+        group with it also lets a late upstream completion cancel the
+        head-bound audit. Late upstream completions therefore refresh only the
+        report comment via pr-verification-report.yml, never this audit.
+        """
         workflow = (
             REPO_ROOT / ".github" / "workflows" / "verification-integrity.yml"
         ).read_text(encoding="utf-8")
+        report_workflow = (
+            REPO_ROOT / ".github" / "workflows" / "pr-verification-report.yml"
+        ).read_text(encoding="utf-8")
 
-        self.assertIn("workflow_run:", workflow)
-        workflow_run_section = workflow.split("workflow_run:", 1)[1].split(
-            "permissions:", 1
-        )[0]
-        for upstream in (
-            "Visual QA",
-            "Validate OpenNext Repair",
-            "PR Scope Verification",
-            "Protected File Changes",
-        ):
-            self.assertIn("- %s" % upstream, workflow_run_section)
-        self.assertIn("types: [completed]", workflow_run_section)
-        # Never listen to its own completion, which would recurse.
-        self.assertNotIn("- Verification Integrity", workflow_run_section)
-        self.assertIn(
-            "github.event.workflow_run.conclusion == 'success'", workflow
-        )
-        # A workflow_run event has no pull request number of its own; resolve
-        # the open PR, then bind the fresh audit to that live PR and its head.
-        self.assertIn("Resolve the pull request", workflow)
-        self.assertIn("WORKFLOW_PR:", workflow)
-        self.assertIn("WORKFLOW_BRANCH:", workflow)
-        self.assertIn("steps.pr.outputs.number != ''", workflow)
-        self.assertIn("ref: main", workflow)
+        self.assertNotIn("workflow_run:", workflow)
+        self.assertNotIn("checks: write", workflow)
         concurrency = workflow.split("concurrency:", 1)[1].split("jobs:", 1)[0]
-        self.assertIn("github.event.workflow_run.pull_requests[0].number", concurrency)
-        self.assertIn("github.event.workflow_run.head_branch", concurrency)
-        self.assertIn("format('pr-{0}'", concurrency)
+        self.assertIn(
+            "verification-integrity-${{ github.event_name }}-"
+            "${{ github.event.pull_request.number || github.event.issue.number }}-"
+            "${{ github.event.comment.id || 'pr' }}",
+            concurrency,
+        )
+        self.assertIn("cancel-in-progress: true", concurrency)
+        # The report workflow remains the late-comment refresh path.
+        self.assertIn("workflow_run:", report_workflow)
+        self.assertIn("cancel-in-progress: false", report_workflow)
 
 if __name__ == "__main__":
     unittest.main()

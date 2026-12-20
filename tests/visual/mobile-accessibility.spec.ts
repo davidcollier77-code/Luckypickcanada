@@ -104,17 +104,21 @@ test('skip link is keyboard-visible and moves focus to the shared main landmark'
     skipLink.evaluate(async (element) => {
       // Read after the renderer produced a frame when it can, with a bounded
       // fallback so the poll can retry while a starved renderer catches up.
-      await new Promise<void>((resolve) => {
+      // Report whether a real animation frame arrived so timer-only retries
+      // never count toward the consecutive rendered-frame assertion.
+      const deliveredFrame = await new Promise<boolean>((resolve) => {
         let finished = false;
         let timer: ReturnType<typeof setTimeout>;
-        const finish = () => {
+        let frame = 0;
+        const finish = (fromFrame: boolean) => {
           if (finished) return;
           finished = true;
           clearTimeout(timer);
-          resolve();
+          cancelAnimationFrame(frame);
+          resolve(fromFrame);
         };
-        timer = setTimeout(finish, 100);
-        requestAnimationFrame(finish);
+        timer = setTimeout(() => finish(false), 100);
+        frame = requestAnimationFrame(() => finish(true));
       });
       const rect = element.getBoundingClientRect();
       const style = getComputedStyle(element);
@@ -135,6 +139,7 @@ test('skip link is keyboard-visible and moves focus to the shared main landmark'
         height: rect.height,
         running,
         onScreen,
+        frame: deliveredFrame,
       };
     });
 
@@ -152,6 +157,8 @@ test('skip link is keyboard-visible and moves focus to the shared main landmark'
         const current = await readState();
         const held =
           previous !== undefined &&
+          current.frame &&
+          previous.frame &&
           Math.abs(current.top - previous.top) <= 0.5 &&
           Math.abs(current.bottom - previous.bottom) <= 0.5 &&
           Math.abs(current.width - previous.width) <= 0.5 &&

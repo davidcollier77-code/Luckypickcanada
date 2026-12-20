@@ -314,22 +314,10 @@ describe('checker workflow concurrency', () => {
     (_name, workflow, prefix) => {
       // Pin the complete active concurrency block, not a substring: an extra
       // group suffix, a second key or a different cancellation value would
-      // change which runs can cancel each other. Verification Integrity also
-      // accepts successful workflow_run completions, sharing one head-bound PR
-      // group with pull_request_target runs while comment runs stay isolated.
-      const expectedGroup =
-        prefix === 'verification-integrity'
-          ? 'group: verification-integrity-${{ github.event_name == ' +
-            "'issue_comment' && format('issue_comment-{0}-{1}', " +
-            'github.event.issue.number, github.event.comment.id) || ' +
-            "format('pr-{0}', github.event.pull_request.number || " +
-            'github.event.issue.number || ' +
-            'github.event.workflow_run.pull_requests[0].number || ' +
-            'github.event.workflow_run.head_branch || ' +
-            'github.event.workflow_run.id) }}'
-          : `group: ${prefix}-\${{ github.event_name }}-\${{ github.event.pull_request.number || github.event.issue.number }}-\${{ github.event.comment.id || 'pr' }}`;
+      // change which runs can cancel each other. Event-specific groups keep
+      // issue_comment runs isolated from head-bound pull_request_target runs.
       expect(activeConcurrency(workflow)).toEqual([
-        expectedGroup,
+        `group: ${prefix}-\${{ github.event_name }}-\${{ github.event.pull_request.number || github.event.issue.number }}-\${{ github.event.comment.id || 'pr' }}`,
         'cancel-in-progress: true',
       ]);
     },
@@ -339,25 +327,24 @@ describe('checker workflow concurrency', () => {
     '%s keeps the complete owner-only /approve- issue-comment gate',
     (name, workflow) => {
       // Pin the whole folded condition so && and || precedence cannot be
-      // inverted while still containing every expected predicate. The
-      // Verification Integrity workflow also reruns for successful upstream
-      // workflow completions without relaxing the comment gate.
+      // inverted while still containing every expected predicate. Only the
+      // head-bound run may settle the PR head check; workflow_run refreshes
+      // attach to the default branch and cannot safely share this group.
       const expectedCondition =
-        name === 'Verification Integrity'
-          ? "github.event_name == 'pull_request_target' || " +
-            "(github.event_name == 'workflow_run' && " +
-            "github.event.workflow_run.conclusion == 'success') || " +
-            "(github.event_name == 'issue_comment' && " +
-            'github.event.issue.pull_request && ' +
-            'github.event.comment.user.login == github.repository_owner && ' +
-            "startsWith(github.event.comment.body, '/approve-'))"
-          : "github.event_name != 'issue_comment' || " +
-            '(github.event.issue.pull_request && ' +
-            'github.event.comment.user.login == github.repository_owner && ' +
-            "startsWith(github.event.comment.body, '/approve-'))";
+        "github.event_name != 'issue_comment' || " +
+        '(github.event.issue.pull_request && ' +
+        'github.event.comment.user.login == github.repository_owner && ' +
+        "startsWith(github.event.comment.body, '/approve-'))";
       expect(jobCondition(workflow)).toBe(expectedCondition);
     },
   );
+
+  it('keeps Verification Integrity head-bound without a default-branch workflow_run refresh', () => {
+    expect(integrityWorkflow).not.toContain('workflow_run:');
+    expect(integrityWorkflow).not.toContain('checks: write');
+    expect(reportWorkflow).toContain('workflow_run:');
+    expect(reportWorkflow).toContain('cancel-in-progress: false');
+  });
 
   it('binds Verification Integrity applicability to the classified head and fails closed on a head change', () => {
     const applicabilityStep = integrityWorkflow
