@@ -1,39 +1,140 @@
 {
-  "version": 1,
-  "shards": 4,
+  "version": 2,
+  "shards": 6,
+  "workers": 2,
   "generated_from": [
-    "Visual QA run 50604656220 (2026-12-20, head a498a46): shard timing summaries for shards 1/4, 2/4, 3/4 and 4/4 plus cinematic, refreshed with .github/scripts/update-playwright-shard-plan.mjs",
-    "Each non-cinematic weight is the summed duration measured in that run across the projects each spec ran, rounded to whole milliseconds. Specs in shards 1/4 and 4/4 use their shard timing summaries because passing shards upload no artifact; shards 2/4 and 3/4 match their uploaded timings.json.",
-    "lucky-meter-responsive-composition.spec.ts ran once on desktop in this run and its 173,800 ms weight reflects that single run; a self-contained mobile-emulated context check was added to that spec after the run, so its current duration is slightly higher than the recorded weight. The cinematic lucky-meter-daily-resonance entry is kept for reference only because the cinematic job excludes it from all four shards."
+    "Visual QA run 50613043906 (all-green run timings, per-project; Resonance Card split allocated 55/25/20 until the next green run artifact refreshes it)"
   ],
-  "note": "Non-cinematic weights are per-spec durations measured in Visual QA run 50604656220 (2026-12-20, head a498a46), summed across the projects each spec ran and rounded to whole milliseconds. The timing rows record the last attempt of each test, so earlier retry time is not added. lucky-meter-responsive-composition.spec.ts ran once with its explicit viewport matrix in this run and is weighted at its measured 173,800 ms (a self-contained mobile-emulated context check was added afterward, so its real duration is slightly higher than this recorded weight); the cinematic lucky-meter-daily-resonance entry is a reference weight only because the cinematic job excludes it from all four regular shards. Spec 325 schedules four regular shards with two workers each (eight regular workers across four shard runners) plus the separate single-worker cinematic job, so the recorded-weight estimates balance within the scheduler test's 1.1 tolerance. Refresh with .github/scripts/update-playwright-shard-plan.mjs when new run timing artifacts are available.",
+  "note": "Weights are per-project pass durations measured in an all-green Visual QA run (desktop, mobile-390 and mobile-412 as each spec ran). The planner simulates the two-worker makespan from them. Refresh with .github/scripts/update-playwright-shard-plan.mjs from the compact run timings artifacts.",
   "weights_ms": {
-    "button-experience.spec.ts": 145900,
-    "crystal-ball-daily-limit.spec.ts": 26400,
-    "crystal-ball-follow-up-outage.spec.ts": 8300,
-    "crystal-ball-greeting.spec.ts": 4700,
-    "crystal-ball-interactions.spec.ts": 13400,
-    "crystal-ball.spec.ts": 5900,
-    "gold-cta.spec.ts": 56100,
-    "homepage-content-refresh.spec.ts": 41500,
-    "homepage.spec.ts": 115500,
-    "lucky-card-reveal-vfx.spec.ts": 303900,
-    "lucky-meter-a17-render-quality.spec.ts": 155900,
-    "lucky-meter-arrival-entry.spec.ts": 936200,
-    "lucky-meter-audio-mix.spec.ts": 13000,
-    "lucky-meter-complete-entry.spec.ts": 572000,
-    "lucky-meter-daily-resonance-resume.spec.ts": 759300,
-    "lucky-meter-daily-resonance.spec.ts": 443100,
-    "lucky-meter-evidence.spec.ts": 216600,
-    "lucky-meter-resonance-card-fit.spec.ts": 89100,
-    "lucky-meter-resonance-card.spec.ts": 910800,
-    "lucky-meter-responsive-composition.spec.ts": 173800,
-    "lucky-reveal-selection.spec.ts": 38700,
-    "lucky-stories-pagination.spec.ts": 53700,
-    "map-marker-interaction.spec.ts": 128400,
-    "mobile-accessibility.spec.ts": 294200,
-    "security-headers.spec.ts": 9600,
-    "sitewide-gold-cta.spec.ts": 105900,
-    "turnstile-loading.spec.ts": 9400
+    "button-experience.spec.ts": {
+      "desktop": 48100,
+      "mobile-390": 28100,
+      "mobile-412": 23100
+    },
+    "crystal-ball-daily-limit.spec.ts": {
+      "desktop": 18200
+    },
+    "crystal-ball-follow-up-outage.spec.ts": {
+      "desktop": 7400
+    },
+    "crystal-ball-greeting.spec.ts": {
+      "desktop": 4700
+    },
+    "crystal-ball-interactions.spec.ts": {
+      "desktop": 10800
+    },
+    "crystal-ball.spec.ts": {
+      "desktop": 2000,
+      "mobile-390": 1500,
+      "mobile-412": 2000
+    },
+    "gold-cta.spec.ts": {
+      "desktop": 20900,
+      "mobile-390": 10600,
+      "mobile-412": 9400
+    },
+    "homepage-content-refresh.spec.ts": {
+      "desktop": 30300,
+      "mobile-390": 19600,
+      "mobile-412": 16000
+    },
+    "homepage.spec.ts": {
+      "desktop": 34000,
+      "mobile-390": 26000,
+      "mobile-412": 25500
+    },
+    "lucky-card-reveal-vfx.spec.ts": {
+      "desktop": 96300,
+      "mobile-390": 90900,
+      "mobile-412": 90100
+    },
+    "lucky-meter-a17-render-quality.spec.ts": {
+      "desktop": 77100
+    },
+    "lucky-meter-arrival-entry.spec.ts": {
+      "desktop": 379600,
+      "mobile-390": 161600,
+      "mobile-412": 135700
+    },
+    "lucky-meter-audio-mix.spec.ts": {
+      "desktop": 8200,
+      "mobile-390": 600,
+      "mobile-412": 900
+    },
+    "lucky-meter-complete-entry.spec.ts": {
+      "desktop": 209300,
+      "mobile-390": 174900,
+      "mobile-412": 81000
+    },
+    "lucky-meter-daily-resonance-resume.spec.ts": {
+      "desktop": 166800,
+      "mobile-390": 140300,
+      "mobile-412": 115900
+    },
+    "lucky-meter-daily-resonance.spec.ts": {
+      "desktop": 168000,
+      "mobile-390": 139500,
+      "mobile-412": 136700
+    },
+    "lucky-meter-evidence.spec.ts": {
+      "desktop": 60500,
+      "mobile-390": 60000,
+      "mobile-412": 66200
+    },
+    "lucky-meter-resonance-card-fit.spec.ts": {
+      "desktop": 24600,
+      "mobile-390": 37000,
+      "mobile-412": 28100
+    },
+    "lucky-meter-resonance-card-recovery.spec.ts": {
+      "desktop": 200054,
+      "mobile-390": 89447,
+      "mobile-412": 48829
+    },
+    "lucky-meter-resonance-card-sharing.spec.ts": {
+      "desktop": 278336,
+      "mobile-390": 124448,
+      "mobile-412": 67936
+    },
+    "lucky-meter-resonance-card.spec.ts": {
+      "desktop": 391410,
+      "mobile-390": 175005,
+      "mobile-412": 95535
+    },
+    "lucky-meter-responsive-composition.spec.ts": {
+      "desktop": 231300
+    },
+    "lucky-reveal-selection.spec.ts": {
+      "desktop": 39200
+    },
+    "lucky-stories-pagination.spec.ts": {
+      "desktop": 13800,
+      "mobile-390": 8600,
+      "mobile-412": 9800
+    },
+    "map-marker-interaction.spec.ts": {
+      "desktop": 61600,
+      "mobile-390": 37900,
+      "mobile-412": 40800
+    },
+    "mobile-accessibility.spec.ts": {
+      "desktop": 43200,
+      "mobile-390": 71200,
+      "mobile-412": 58800
+    },
+    "security-headers.spec.ts": {
+      "desktop": 22400
+    },
+    "sitewide-gold-cta.spec.ts": {
+      "desktop": 39400,
+      "mobile-390": 23000,
+      "mobile-412": 29400
+    },
+    "turnstile-loading.spec.ts": {
+      "desktop": 5200,
+      "mobile-390": 2400,
+      "mobile-412": 3400
+    }
   }
 }

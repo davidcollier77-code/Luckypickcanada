@@ -296,8 +296,8 @@ class CurrentHeadAuditTests(unittest.TestCase):
 
     def test_parallel_visual_qa_shards_must_all_pass(self):
         runs = green_checks() + [
-            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
-            for shard in range(1, 5)
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
         ]
         report = auditor.audit_verification(
             pull_request(), [commit(HEAD, "test: visual change")], runs
@@ -309,8 +309,8 @@ class CurrentHeadAuditTests(unittest.TestCase):
 
     def test_missing_visual_qa_shard_is_not_run_and_not_verified(self):
         runs = green_checks() + [
-            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
-            for shard in range(1, 4)
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 6)
         ]
         report = auditor.audit_verification(
             pull_request(),
@@ -323,20 +323,20 @@ class CurrentHeadAuditTests(unittest.TestCase):
 
         conditional = report["conditional_checks"][0]
         self.assertEqual(conditional["status"], "NOT RUN")
-        self.assertIn("Visual QA (shard 4/4)", conditional["detail"])
+        self.assertIn("Visual QA (shard 6/6)", conditional["detail"])
         self.assertTrue(conditional["blocking"])
         self.assertEqual(report["overall_status"], "NOT VERIFIED")
-        self.assertIn("shard 4/4", " ".join(report["blocking_reasons"]))
+        self.assertIn("shard 6/6", " ".join(report["blocking_reasons"]))
 
-    def test_all_four_visual_qa_shards_are_audited_together(self):
+    def test_all_six_visual_qa_shards_are_audited_together(self):
         base = green_checks()
         pending = base + [
-            check_run("Visual QA (shard 1/4)", run_id=21),
-            check_run("Visual QA (shard 2/4)", run_id=22),
-            check_run("Visual QA (shard 3/4)", run_id=23),
-            check_run(
-                "Visual QA (shard 4/4)", status="in_progress", conclusion="", run_id=24
-            ),
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            if shard != 4
+            else check_run(
+                "Visual QA (shard 4/6)", status="in_progress", conclusion="", run_id=24
+            )
+            for shard in range(1, 7)
         ]
         report = auditor.audit_verification(
             pull_request(), [commit(HEAD, "test: visual change")], pending
@@ -344,22 +344,20 @@ class CurrentHeadAuditTests(unittest.TestCase):
         self.assertEqual(report["conditional_checks"][0]["status"], "PENDING")
 
         failed = base + [
-            check_run("Visual QA (shard 1/4)", run_id=21),
-            check_run("Visual QA (shard 2/4)", run_id=22),
-            check_run("Visual QA (shard 3/4)", run_id=23),
-            check_run("Visual QA (shard 4/4)", conclusion="failure", run_id=24),
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            if shard != 4
+            else check_run("Visual QA (shard 4/6)", conclusion="failure", run_id=24)
+            for shard in range(1, 7)
         ]
         report = auditor.audit_verification(
             pull_request(), [commit(HEAD, "test: visual change")], failed
         )
         self.assertEqual(report["conditional_checks"][0]["status"], "FAIL")
-        self.assertIn("shard 4/4", report["conditional_checks"][0]["detail"])
+        self.assertIn("shard 4/6", report["conditional_checks"][0]["detail"])
 
         passed = base + [
-            check_run("Visual QA (shard 1/4)", run_id=21),
-            check_run("Visual QA (shard 2/4)", run_id=22),
-            check_run("Visual QA (shard 3/4)", run_id=23),
-            check_run("Visual QA (shard 4/4)", run_id=24),
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
         ]
         report = auditor.audit_verification(
             pull_request(), [commit(HEAD, "test: visual change")], passed
@@ -369,9 +367,9 @@ class CurrentHeadAuditTests(unittest.TestCase):
 
     def test_one_failed_visual_qa_shard_cannot_hide_behind_a_green_sibling(self):
         runs = green_checks() + [
-            check_run("Visual QA (shard 1/4)", run_id=21),
+            check_run("Visual QA (shard 1/6)", run_id=21),
             check_run(
-                "Visual QA (shard 2/4)", conclusion="failure", run_id=22
+                "Visual QA (shard 2/6)", conclusion="failure", run_id=22
             ),
         ]
         report = auditor.audit_verification(
@@ -380,14 +378,14 @@ class CurrentHeadAuditTests(unittest.TestCase):
 
         conditional = report["conditional_checks"][0]
         self.assertEqual(conditional["status"], "FAIL")
-        self.assertIn("shard 2/4", conditional["detail"])
+        self.assertIn("shard 2/6", conditional["detail"])
         self.assertEqual(report["other_checks"], [])
 
     def test_a_pending_visual_qa_shard_is_not_reported_as_passed(self):
         runs = green_checks() + [
-            check_run("Visual QA (shard 1/4)", run_id=21),
+            check_run("Visual QA (shard 1/6)", run_id=21),
             check_run(
-                "Visual QA (shard 2/4)", status="in_progress", conclusion="", run_id=22
+                "Visual QA (shard 2/6)", status="in_progress", conclusion="", run_id=22
             ),
         ]
         report = auditor.audit_verification(
@@ -459,7 +457,7 @@ class ApplicabilityAuditTests(unittest.TestCase):
             )
             for index, name in enumerate(auditor.REQUIRED_CHECKS, start=1)
         ]
-        runs.append(check_run("Visual QA (shard 1/4)", conclusion="failure", run_id=20))
+        runs.append(check_run("Visual QA (shard 1/6)", conclusion="failure", run_id=20))
         report = auditor.audit_verification(
             pull_request(),
             [commit(HEAD, "docs: readme")],
@@ -502,8 +500,8 @@ class ApplicabilityAuditTests(unittest.TestCase):
 
     def test_applicable_visual_qa_shards_must_all_pass(self):
         runs = green_checks() + [
-            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
-            for shard in range(1, 5)
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
         ]
         report = auditor.audit_verification(
             pull_request(),
@@ -518,7 +516,7 @@ class ApplicabilityAuditTests(unittest.TestCase):
 
         self.assertEqual(report["conditional_checks"][0]["status"], "PASS")
         self.assertEqual(report["overall_status"], "VERIFIED")
-        runs[-1] = check_run("Visual QA (shard 4/4)", conclusion="failure", run_id=24)
+        runs[-1] = check_run("Visual QA (shard 6/6)", conclusion="failure", run_id=26)
         report = auditor.audit_verification(
             pull_request(),
             [commit(HEAD, "fix: render")],
@@ -538,8 +536,8 @@ class CinematicApplicabilityTests(unittest.TestCase):
 
     def _shards(self):
         return [
-            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
-            for shard in range(1, 5)
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
         ]
 
     def _audit(self, runs, **applicability):
@@ -1012,8 +1010,8 @@ class SettlingWaitTests(unittest.TestCase):
         # pending yet, or the audit reports a green application as NOT RUN.
         green_required = green_checks()
         with_shards = green_required + [
-            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
-            for shard in range(1, 5)
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
         ]
         snapshot = (pull_request(), [commit(HEAD, "test: visual")], green_required)
         settled = (pull_request(), [commit(HEAD, "test: visual")], with_shards)
@@ -1083,20 +1081,20 @@ class SettlingWaitTests(unittest.TestCase):
             green_checks()
             + [
                 check_run(
-                    "Visual QA (shard 1/4)",
+                    "Visual QA (shard 1/6)",
                     status="in_progress",
                     conclusion=None,
                     run_id=21,
                 )
             ]
             + [
-                check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
-                for shard in range(2, 5)
+                check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+                for shard in range(2, 7)
             ]
         )
         settled = green_checks() + [
-            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
-            for shard in range(1, 5)
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
         ]
         run = self._harness(
             [
@@ -1109,14 +1107,14 @@ class SettlingWaitTests(unittest.TestCase):
 
         self.assertEqual(len(run["polls"]), 2)
 
-    def test_a_required_visual_group_waits_until_all_four_shards_exist(self):
+    def test_a_required_visual_group_waits_until_all_six_shards_exist(self):
         partial = green_checks() + [
-            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
             for shard in range(1, 3)
         ]
         settled = green_checks() + [
-            check_run("Visual QA (shard %d/4)" % shard, run_id=20 + shard)
-            for shard in range(1, 5)
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
         ]
         run = self._harness(
             [

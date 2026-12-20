@@ -1,5 +1,12 @@
 # Project Progress — Significant Milestones
 
+## 2026-12-20 — Spec 325 six-shard Visual QA follow-up (PR #2217)
+
+- All-green Visual QA run `50613043906` showed the four-shard plan was imbalanced by the heavy Resonance Card spec: desktop 869,800 ms, mobile-390 388,900 ms, mobile-412 212,300 ms; shard 2/4 took 1,109 s of tests and its mobile-390 native-share test failed once at `openShareOnSeededPage` (60 s preview wait after a previous share reopen) before passing on retry.
+- Implemented per-project `shard-plan.json` version 2 (`shards: 6`, `workers: 2`) and a planner that simulates the two-worker makespan from per-project task durations; compact `test-results/timings.json` uploads on every shard/cinematic run while bulky reports stay failure-only; summarizer excludes failed attempts and names retried tests; updater emits per-project medians and skips failed rows.
+- Split `lucky-meter-resonance-card.spec.ts` into shared `helpers/lucky-meter-resonance-card.ts` plus renders, sharing and recovery specs preserving all 12 tests, assertions, projects and viewports; updated the impact map. The share-preview helper waits with one bounded Retry for the explicit `timeout` error code only (all preview dimension/visibility assertions unchanged).
+- Verification: `tsc --noEmit` PASS; focused Vitest 3 files / 111 tests PASS; focused Python unittest 217 tests OK; planner six-shard makespans 395,000–404,684 ms (ratio 1.025); full pre-submit verification recorded in the PR handoff.
+
 ## 2026-12-19 — Lucky Card Reveal electrical-plasma strike and molten-metal runoff (Spec 323)
 
 - Confirmed in live production captures/source that `rimFlows`/`pools`/`drips` were unused, non-final strikes alternated blue and pink, the final beam used tier color, and multiple lifecycle gaps could stall generating state (reduced motion, missing context, context loss, draw exceptions, fallback timer placement, dev Strict Mode); `/reveal` had no dedicated visual impact-map rule or real-flow VFX/fallback Playwright coverage.

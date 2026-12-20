@@ -29,18 +29,19 @@ Pre-Submission Code Quality Review: VERIFIED — Pre-check completed before PR s
 Keep the markers and JSON structure. List every intended changed path exactly and add one `file_purposes` entry explaining the intended work in that file. The checker requires the purposes and paths to match exactly. If the diff adds an unlisted file, the scope checker blocks until the path, purpose and expansion reason are added and the repository owner approves the exact expansion digest in a PR comment.
 
 <!-- qa-scope:start -->
+
 {
-  "version": 1,
-  "summary": "",
-  "features": [],
-  "paths": [],
-  "file_purposes": [],
-  "shared_dependencies": [],
-  "visual_baseline_updates": [],
-  "scope_expansion": [],
-  "governance_changes": [],
-  "visual_impact": null,
-  "browser_evidence": []
+"version": 1,
+"summary": "",
+"features": [],
+"paths": [],
+"file_purposes": [],
+"shared_dependencies": [],
+"visual_baseline_updates": [],
+"scope_expansion": [],
+"governance_changes": [],
+"visual_impact": null,
+"browser_evidence": []
 }
 <!-- qa-scope:end -->
 
@@ -72,7 +73,7 @@ Human Authorization: APPROVED — Protected-file changes are explicitly authoriz
 
 `visual_impact` is optional. When present, use an object such as `{"required": true, "reason": "Changes the homepage hero layout and animation"}`. A required declaration forces the automated Visual QA workflow even when path detection would not require it. A non-visual declaration on a path-classified visual change is surfaced as a reviewer warning.
 
-Playwright runs automatically when required, and all four shards (plus the cinematic job when required) are reported inside the QA Checker category. The always-required application check is named **Application Verification**; build validation and the browser shards are conditional only when the trusted classifier proves the change cannot affect them. A conditional check that a trusted authority proves cannot apply is labelled `SKIPPED — NOT APPLICABLE` with its reason. The individual item is never labelled `PASSED`, while the category and the pull request check stay successful when every other applicable requirement passed. An unexplained or unauthorized skip is never successful, and an observed failure outranks a claimed inapplicability. The only authorities are the trusted classifier, an actor-inapplicable human attestation on an automation-authored pull request, and a verified Dependabot maintenance update for declarations it cannot make. **Submitters are not required to run Playwright, take screenshots or provide manual browser evidence.** `browser_evidence` remains an optional array; if you choose to supply a reference, name the tool that actually ran (Playwright, Firecrawl or Browserless) and link its run, trace or artifact. Do not relabel one tool's evidence as another.
+Playwright runs automatically when required, and all six shards (plus the cinematic job when required) are reported inside the QA Checker category. The always-required application check is named **Application Verification**; build validation and the browser shards are conditional only when the trusted classifier proves the change cannot affect them. A conditional check that a trusted authority proves cannot apply is labelled `SKIPPED — NOT APPLICABLE` with its reason. The individual item is never labelled `PASSED`, while the category and the pull request check stay successful when every other applicable requirement passed. An unexplained or unauthorized skip is never successful, and an observed failure outranks a claimed inapplicability. The only authorities are the trusted classifier, an actor-inapplicable human attestation on an automation-authored pull request, and a verified Dependabot maintenance update for declarations it cannot make. **Submitters are not required to run Playwright, take screenshots or provide manual browser evidence.** `browser_evidence` remains an optional array; if you choose to supply a reference, name the tool that actually ran (Playwright, Firecrawl or Browserless) and link its run, trace or artifact. Do not relabel one tool's evidence as another.
 
 List only the screenshot files intentionally changed under `visual_baseline_updates`. Every baseline change needs an owner `/approve-visual-baselines <digest>` comment, must be limited to the affected feature and viewport, and must preserve unrelated baselines with the old image available in the diff/history.
 

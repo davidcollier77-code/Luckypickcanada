@@ -203,13 +203,13 @@ class CategoryContractTests(unittest.TestCase):
                 for row in result["supporting_checks"]
             )
         )
-        for shard in (1, 2, 3, 4):
+        for shard in range(1, 7):
             self.assertTrue(
                 any(
-                    row["name"] == "Visual QA (shard %d/4)" % shard
+                    row["name"] == "Visual QA (shard %d/6)" % shard
                     for row in result["supporting_checks"]
                 ),
-                "missing supporting row for shard %d/4" % shard,
+                "missing supporting row for shard %d/6" % shard,
             )
 
     def test_inapplicable_build_and_visual_rows_do_not_warn(self):
@@ -259,8 +259,8 @@ class CategoryContractTests(unittest.TestCase):
         self.assertEqual(category(result, "verification-integrity")["status"], "PASSED")
         rows = {row["name"]: row for row in result["supporting_checks"]}
         self.assertFalse(rows["Validate OpenNext build artifacts"]["applicable"])
-        for shard in (1, 2, 3, 4):
-            row = rows["Visual QA (shard %d/4)" % shard]
+        for shard in range(1, 7):
+            row = rows["Visual QA (shard %d/6)" % shard]
             self.assertFalse(row["applicable"])
             self.assertIn("rendered output", row["reason"])
             # An authorized skip keeps its own label and never becomes a pass.

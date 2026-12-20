@@ -70,20 +70,28 @@ QA_SUPPORTING_CHECKS = (
         "full unit test suite and standalone TypeScript check",
     ),
     (
-        "Visual QA (shard 1/4)",
-        "Playwright visual regression shard 1 of 4",
+        "Visual QA (shard 1/6)",
+        "Playwright visual regression shard 1 of 6",
     ),
     (
-        "Visual QA (shard 2/4)",
-        "Playwright visual regression shard 2 of 4",
+        "Visual QA (shard 2/6)",
+        "Playwright visual regression shard 2 of 6",
     ),
     (
-        "Visual QA (shard 3/4)",
-        "Playwright visual regression shard 3 of 4",
+        "Visual QA (shard 3/6)",
+        "Playwright visual regression shard 3 of 6",
     ),
     (
-        "Visual QA (shard 4/4)",
-        "Playwright visual regression shard 4 of 4",
+        "Visual QA (shard 4/6)",
+        "Playwright visual regression shard 4 of 6",
+    ),
+    (
+        "Visual QA (shard 5/6)",
+        "Playwright visual regression shard 5 of 6",
+    ),
+    (
+        "Visual QA (shard 6/6)",
+        "Playwright visual regression shard 6 of 6",
     ),
     (
         "Visual QA (cinematic)",

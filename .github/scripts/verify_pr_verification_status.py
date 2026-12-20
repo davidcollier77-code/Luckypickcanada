@@ -67,11 +67,11 @@ REQUIRED_CHECKS = (
 # changed path can affect the build. ``unknown`` keeps today's required result.
 BUILD_CHECK = "Validate OpenNext build artifacts"
 VISUAL_CHECK = "Visual QA"
-# Four regular Playwright shards report under the Visual QA prefix. Every shard
+# Six regular Playwright shards report under the Visual QA prefix. Every shard
 # is part of the verification evidence: a missing or renamed shard must never
 # look complete just because the shards that did report passed.
 VISUAL_SHARD_CHECKS = tuple(
-    "%s (shard %d/4)" % (VISUAL_CHECK, shard) for shard in range(1, 5)
+    "%s (shard %d/6)" % (VISUAL_CHECK, shard) for shard in range(1, 7)
 )
 # The cinematic Lucky Meter suite reports as its own job inside the browser
 # group. It can be proven inapplicable on its own, so it is audited separately
@@ -860,8 +860,8 @@ def expected_blocking_checks(
 def expected_check_observed(name, on_head):
     """Whether the current head carries every run an expected check needs.
 
-    The regular browser group reports under four per-shard names such as
-    ``Visual QA (shard 1/4)``. All four distinct shard runs must exist before
+    The regular browser group reports under six per-shard names such as
+    ``Visual QA (shard 1/6)``. All six distinct shard runs must exist before
     the group is settled; an earlier partial set is still missing work. The
     cinematic job is a separate exact name, so it is matched directly.
     """

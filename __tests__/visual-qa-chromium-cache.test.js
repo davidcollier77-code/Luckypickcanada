@@ -730,7 +730,7 @@ describe('visual QA workflow wiring', () => {
       workflow.match(
         / {6}- name: Install dependencies\n(?: {8}.*\n)*? {8}run: pnpm install --frozen-lockfile/g,
       ) ?? [];
-    // Application Verification, the four-shard matrix and the cinematic job.
+    // Application Verification, the six-shard matrix and the cinematic job.
     expect(installSteps).toHaveLength(3);
     for (const block of installSteps) {
       expect(block).toContain("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'");
@@ -869,14 +869,14 @@ describe('visual QA workflow wiring', () => {
     );
   });
 
-  it('runs the complete Playwright suite in four required shards', () => {
+  it('runs the complete Playwright suite in six required shards', () => {
     const visual = jobBlock('visual');
     expect(visual).toMatch(/strategy:\n {6}fail-fast: false/);
-    expect(visual).toMatch(/shard: \[1, 2, 3, 4\]/);
-    expect(visual).toContain('--shards 4');
+    expect(visual).toMatch(/shard: \[1, 2, 3, 4, 5, 6\]/);
+    expect(visual).toContain('--shards 6');
     expect(visual).toContain('plan-playwright-shards.mjs');
     expect(visual).toContain('--forbid-only');
-    expect(visual).toContain('name: Visual QA (shard ${{ matrix.shard }}/4)');
+    expect(visual).toContain('name: Visual QA (shard ${{ matrix.shard }}/6)');
   });
 
   it('keeps two CI workers because three oversubscribed the four-CPU runner', () => {
@@ -927,6 +927,24 @@ describe('visual QA workflow wiring', () => {
     // Failure diagnostics stay complete: traces, screenshots and video are
     // produced by playwright.config.ts retains on failure and are uploaded.
     expect(playwrightConfig).toContain("trace: 'retain-on-failure'");
+  });
+
+  it('uploads the compact timing rows on every run without changing failure-only reports', () => {
+    const timingsUploads = workflow
+      .split('      - name: Upload Playwright timing weights\n')
+      .slice(1)
+      .map((block) => block.split(/\n {6}- /)[0]);
+    expect(timingsUploads).toHaveLength(2);
+    for (const block of timingsUploads) {
+      expect(block).toContain('if: always()');
+      expect(block).toContain('path: test-results/timings.json');
+      expect(block).toContain('retention-days: 30');
+      expect(block).toContain('if-no-files-found: warn');
+    }
+    expect(workflow).toContain('name: playwright-timings-shard-');
+    expect(workflow).toContain('name: playwright-timings-cinematic');
+    expect(workflow).toContain('summarize-playwright-timings.mjs');
+    expect(workflow).toContain('--json test-results/timings.json');
   });
 
   it('keeps the weekly accessibility monitor on its own retention', () => {
@@ -986,7 +1004,7 @@ describe('visual QA workflow wiring', () => {
       /- name: Install dependencies\n {8}if: steps\.shard-plan\.outputs\.spec_count != '0'/,
     );
     expect(
-      stepBlock('Run visual regression tests (shard ${{ matrix.shard }} of 4)'),
+      stepBlock('Run visual regression tests (shard ${{ matrix.shard }} of 6)'),
     ).toContain("if: steps.shard-plan.outputs.spec_count != '0'");
   });
 

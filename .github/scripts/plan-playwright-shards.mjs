@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Plan one Playwright shard from committed duration weights.
+ * Plan one Playwright shard from committed per-project duration weights.
  *
  * Every spec file is assigned to exactly one shard, so a file's ordered tests
  * stay together and every committed baseline is still compared. The planner
@@ -10,6 +10,13 @@
  * rather than silently shrinking coverage. The shard is passed to Playwright
  * as an anchored regular expression: Playwright treats positional arguments as
  * regex filters, so a bare filename could also match a longer sibling spec.
+ *
+ * Each spec contributes one task per project (desktop, mobile-390, mobile-412)
+ * and the planner estimates the wall-clock time of those tasks on the proven
+ * two-worker CI runner with a longest-processing-time simulation. It chooses
+ * the shard that keeps that two-worker critical path smallest, instead of
+ * balancing only the summed worker time. A scene that is short on desktop but
+ * long on a phone project therefore no longer hides behind an average.
  *
  * ``--select`` narrows the planner to the spec files a change was proven to
  * affect. A selected name that is not discovered is refused, exactly like an
@@ -24,6 +31,8 @@ import { join } from 'node:path';
 export const SPEC_DIRECTORY = 'tests/visual';
 export const PLAN_PATH = 'tests/visual/shard-plan.json';
 export const SPEC_SUFFIX = '.spec.ts';
+export const DEFAULT_SHARDS = 6;
+export const DEFAULT_WORKERS = 2;
 
 export function discoverSpecFiles(directory = SPEC_DIRECTORY) {
   const found = [];
@@ -51,6 +60,19 @@ export function discoverSpecFiles(directory = SPEC_DIRECTORY) {
   return found.sort();
 }
 
+function normalizeWeightEntry(value) {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? { default: value } : null;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const projects = {};
+  for (const key of Object.keys(value).sort()) {
+    const numeric = Number(value[key]);
+    if (Number.isFinite(numeric) && numeric > 0) projects[key] = numeric;
+  }
+  return Object.keys(projects).length ? projects : null;
+}
+
 export function loadShardPlan(path = PLAN_PATH) {
   if (!existsSync(path))
     return { weights: {}, problem: `no shard plan at ${path}` };
@@ -66,14 +88,14 @@ export function loadShardPlan(path = PLAN_PATH) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return { weights: {}, problem: 'shard plan must be a JSON object' };
   }
-  const weights = payload.weights_ms;
-  if (!weights || typeof weights !== 'object' || Array.isArray(weights)) {
+  const raw = payload.weights_ms;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { weights: {}, problem: 'shard plan has no weights_ms object' };
   }
   const cleaned = {};
-  for (const [file, value] of Object.entries(weights)) {
-    const numeric = Number(value);
-    if (Number.isFinite(numeric) && numeric > 0) cleaned[file] = numeric;
+  for (const [file, value] of Object.entries(raw)) {
+    const entry = normalizeWeightEntry(value);
+    if (entry) cleaned[file] = entry;
   }
   return { weights: cleaned, problem: null };
 }
@@ -88,7 +110,48 @@ export function buildFileFilter(files) {
   return `(?:^|/)(?:${names.join('|')})$`;
 }
 
-export function planShards(files, weights = {}, shards = 4) {
+/** Per-project task durations for one spec weight entry. */
+export function taskDurations(entry) {
+  if (typeof entry === 'number') {
+    return Number.isFinite(entry) && entry > 0 ? [entry] : [];
+  }
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [];
+  return Object.keys(entry)
+    .sort()
+    .map((key) => Number(entry[key]))
+    .filter((value) => Number.isFinite(value) && value > 0);
+}
+
+export function totalWeight(entry) {
+  return taskDurations(entry).reduce((sum, value) => sum + value, 0);
+}
+
+/**
+ * Simulate a shard's (file, project) tasks on its worker pool. Tasks run in
+ * longest-first order, which is how Playwright schedules a shard's groups.
+ */
+export function simulateWorkers(tasks, workers = DEFAULT_WORKERS) {
+  if (!Number.isInteger(workers) || workers < 1) {
+    throw new Error(`invalid worker count: ${workers}`);
+  }
+  const loads = Array.from({ length: workers }, () => 0);
+  const ordered = [...tasks].sort((left, right) => right - left);
+  for (const duration of ordered) {
+    let target = 0;
+    for (let index = 1; index < loads.length; index += 1) {
+      if (loads[index] < loads[target]) target = index;
+    }
+    loads[target] += duration;
+  }
+  return Math.max(0, ...loads);
+}
+
+export function planShards(
+  files,
+  weights = {},
+  shards = DEFAULT_SHARDS,
+  options = {},
+) {
   if (!Array.isArray(files) || files.length === 0) {
     throw new Error(
       'no Playwright spec files were discovered; refusing to plan empty shards',
@@ -97,32 +160,56 @@ export function planShards(files, weights = {}, shards = 4) {
   if (!Number.isInteger(shards) || shards < 1) {
     throw new Error(`invalid shard count: ${shards}`);
   }
+  const workers = options.workers ?? DEFAULT_WORKERS;
+  if (!Number.isInteger(workers) || workers < 1) {
+    throw new Error(`invalid worker count: ${workers}`);
+  }
   const known = files
-    .map((file) => weights[file])
-    .filter((value) => Number.isFinite(value));
+    .map((file) => totalWeight(weights[file]))
+    .filter((value) => value > 0);
   const conservative = known.length ? Math.max(...known) : 1;
   const ordered = [...new Set(files)].sort((left, right) => {
-    const delta =
-      (weights[right] ?? conservative) - (weights[left] ?? conservative);
+    const delta = totalWeight(weights[right]) - totalWeight(weights[left]);
     return delta !== 0 ? delta : left.localeCompare(right);
   });
 
   const buckets = Array.from({ length: shards }, (_, index) => ({
     index: index + 1,
     files: [],
+    tasks: [],
     estimated_ms: 0,
+    makespan_ms: 0,
+    workers,
   }));
   for (const file of ordered) {
-    const target = buckets.reduce((lightest, bucket) =>
-      bucket.estimated_ms < lightest.estimated_ms ? bucket : lightest,
-    );
-    const weight = Number.isFinite(weights[file])
-      ? weights[file]
-      : conservative;
-    target.files.push(file);
-    target.estimated_ms += weight;
+    const durations = taskDurations(weights[file]);
+    const tasks = durations.length ? durations : [conservative];
+    const weight = tasks.reduce((sum, value) => sum + value, 0);
+    let best = null;
+    for (const bucket of buckets) {
+      const candidateTasks = [...bucket.tasks, ...tasks];
+      const makespan = simulateWorkers(candidateTasks, workers);
+      const estimated = bucket.estimated_ms + weight;
+      if (
+        !best ||
+        makespan < best.makespan ||
+        (makespan === best.makespan && estimated < best.estimated) ||
+        (makespan === best.makespan &&
+          estimated === best.estimated &&
+          bucket.index < best.bucket.index)
+      ) {
+        best = { bucket, makespan, estimated, tasks: candidateTasks };
+      }
+    }
+    best.bucket.files.push(file);
+    best.bucket.tasks = best.tasks;
+    best.bucket.estimated_ms = best.estimated;
+    best.bucket.makespan_ms = best.makespan;
   }
-  for (const bucket of buckets) bucket.files.sort();
+  for (const bucket of buckets) {
+    bucket.files.sort();
+    delete bucket.tasks;
+  }
 
   const assigned = buckets.flatMap((bucket) => bucket.files);
   const unique = new Set(assigned);
@@ -142,7 +229,8 @@ export function planShards(files, weights = {}, shards = 4) {
 function parseArguments(argv) {
   const options = {
     shard: 1,
-    shards: 4,
+    shards: DEFAULT_SHARDS,
+    workers: DEFAULT_WORKERS,
     directory: SPEC_DIRECTORY,
     plan: PLAN_PATH,
     summary: null,
@@ -153,6 +241,7 @@ function parseArguments(argv) {
     const argument = argv[index];
     if (argument === '--shard') options.shard = Number(argv[++index]);
     else if (argument === '--shards') options.shards = Number(argv[++index]);
+    else if (argument === '--workers') options.workers = Number(argv[++index]);
     else if (argument === '--dir') options.directory = argv[++index];
     else if (argument === '--plan') options.plan = argv[++index];
     else if (argument === '--summary') options.summary = argv[++index];
@@ -221,6 +310,7 @@ function main() {
     if (process.env.GITHUB_OUTPUT) {
       appendFileSync(process.env.GITHUB_OUTPUT, 'filter=\n');
       appendFileSync(process.env.GITHUB_OUTPUT, 'estimated_ms=0\n');
+      appendFileSync(process.env.GITHUB_OUTPUT, 'estimated_makespan_ms=0\n');
       appendFileSync(process.env.GITHUB_OUTPUT, 'spec_count=0\n');
     }
     return;
@@ -230,24 +320,26 @@ function main() {
     console.warn(
       `::warning::Playwright shard planner: ${problem}; using equal weights.`,
     );
-  const buckets = planShards(files, weights, options.shards);
+  const buckets = planShards(files, weights, options.shards, {
+    workers: options.workers,
+  });
   const selected = buckets.find((bucket) => bucket.index === options.shard);
   if (!selected) throw new Error(`shard ${options.shard} does not exist`);
 
-  const estimates = buckets.map((bucket) => bucket.estimated_ms);
-  const heaviest = Math.max(...estimates);
-  const lightest = Math.min(...estimates);
+  const makespans = buckets.map((bucket) => bucket.makespan_ms);
+  const heaviest = Math.max(...makespans);
+  const lightest = Math.min(...makespans);
   const spread = heaviest > 0 ? (heaviest - lightest) / heaviest : 0;
   const lines = [
-    `Shard ${options.shard}/${options.shards}: ${selected.files.length} spec file(s), approx ${Math.round(selected.estimated_ms)} ms`,
+    `Shard ${options.shard}/${options.shards}: ${selected.files.length} spec file(s), approx ${Math.round(selected.estimated_ms)} ms worker time, ${Math.round(selected.makespan_ms)} ms with ${selected.workers} workers`,
     '',
     `Files: ${selected.files.join(', ')}`,
     '',
-    '| Shard | Spec files | Estimated ms |',
-    '| --- | --- | --- |',
+    `| Shard | Spec files | Worker ms | ${selected.workers}-worker ms |`,
+    '| --- | --- | --- | --- |',
     ...buckets.map(
       (bucket) =>
-        `| ${bucket.index} | ${bucket.files.length} | ${Math.round(bucket.estimated_ms)} |`,
+        `| ${bucket.index} | ${bucket.files.length} | ${Math.round(bucket.estimated_ms)} | ${Math.round(bucket.makespan_ms)} |`,
     ),
   ];
   if (spread > 0.2) {
@@ -266,6 +358,10 @@ function main() {
     appendFileSync(
       process.env.GITHUB_OUTPUT,
       `estimated_ms=${Math.round(selected.estimated_ms)}\n`,
+    );
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `estimated_makespan_ms=${Math.round(selected.makespan_ms)}\n`,
     );
     appendFileSync(
       process.env.GITHUB_OUTPUT,

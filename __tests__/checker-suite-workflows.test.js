@@ -62,9 +62,9 @@ describe('consolidated PR verification report', () => {
     expect(reportScript).toContain('"### %d. %s — %s"');
   });
 
-  it('keeps Visual QA inside QA Checker and all four shards visible', () => {
-    for (const shard of [1, 2, 3, 4]) {
-      expect(reportScript).toContain(`"Visual QA (shard ${shard}/4)"`);
+  it('keeps Visual QA inside QA Checker and all six shards visible', () => {
+    for (let shard = 1; shard <= 6; shard += 1) {
+      expect(reportScript).toContain(`"Visual QA (shard ${shard}/6)"`);
     }
     expect(reportScript).toContain('QA_SUPPORTING_CHECKS');
     const block = reportScript.split('CATEGORIES = (')[1].split(')\n')[0];
@@ -213,14 +213,14 @@ describe('consolidated PR verification report', () => {
 });
 
 describe('preserved automated QA', () => {
-  it('keeps the full unit suite, type check and four Playwright shards', () => {
+  it('keeps the full unit suite, type check and six Playwright shards', () => {
     expect(visualQa).toContain('pnpm run test');
     expect(visualQa).toContain('pnpm exec tsc --noEmit');
-    expect(visualQa).toContain('shard: [1, 2, 3, 4]');
-    expect(visualQa).toContain('--shards 4');
+    expect(visualQa).toContain('shard: [1, 2, 3, 4, 5, 6]');
+    expect(visualQa).toContain('--shards 6');
     expect(visualQa).toContain('plan-playwright-shards.mjs');
     expect(visualQa).toContain('--forbid-only');
-    expect(visualQa).toContain('name: Visual QA (shard ${{ matrix.shard }}/4)');
+    expect(visualQa).toContain('name: Visual QA (shard ${{ matrix.shard }}/6)');
     expect(visualQa).toContain('name: Application Verification');
     expect(visualQa).toContain('Verify committed visual baselines');
     expect(visualQa).toContain('playwright install --with-deps chromium');

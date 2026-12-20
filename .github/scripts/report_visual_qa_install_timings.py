@@ -48,11 +48,19 @@ BASELINE_INSTALL_SECONDS = {
     # Historical two-shard names remain recognised for older runs.
     "Visual QA (shard 1/2)": 7,
     "Visual QA (shard 2/2)": 7,
-    # Four-shard jobs use the same measured per-browser-shard baseline.
+    # Historical four-shard jobs keep the same measured per-browser-shard
+    # baseline.
     "Visual QA (shard 1/4)": 7,
     "Visual QA (shard 2/4)": 7,
     "Visual QA (shard 3/4)": 7,
     "Visual QA (shard 4/4)": 7,
+    # Six-shard jobs use the same measured per-browser-shard baseline.
+    "Visual QA (shard 1/6)": 7,
+    "Visual QA (shard 2/6)": 7,
+    "Visual QA (shard 3/6)": 7,
+    "Visual QA (shard 4/6)": 7,
+    "Visual QA (shard 5/6)": 7,
+    "Visual QA (shard 6/6)": 7,
 }
 
 INSTALL_STEP_NAME = "Install dependencies"

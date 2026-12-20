@@ -112,6 +112,7 @@ The unchanged trust evidence remains mandatory: GitHub Actions bot PR author, sa
 The 2026-12-16 PR #2185 failure showed why `common.sh` must be in the explicit set: it is listed in the installed manifest and was changed by the scheduled updater, but the original allowlists omitted runtime integration scripts and templates. The report-level Governance category consumes the same Python helper; no independent exception exists in `pr_verification_report.py`.
 
 GitHub Actions is the authorized project verification environment for this PR and must provide the executable shell, Python, application, OpenNext and browser results on the current head.
+
 ## Application stack
 
 - **Framework:** Next.js 16.5.1 App Router, React 19.3.1 and TypeScript.
@@ -154,7 +155,7 @@ GitHub Actions is the authorized project verification environment for this PR an
   2.4–6.8, brightness 0.55–1.1, trail 3), timing (`FIREWORK_FINALE_LEAD_MS = 5600`) and
   `getFinaleCrackleSchedule`. Fireworks get the expanded budgets (base high 130000 / balanced
   95000 / constrained 11000; `farLimit = round(base × (nearSurface ? 0.62 : 1))`; `nearLimit =
-  round(base × 0.5)`; max live particles 8800 / 5600 / 2200); meteor and lightning keep the
+round(base × 0.5)`; max live particles 8800 / 5600 / 2200); meteor and lightning keep the
   original bases (high 44000 / balanced 24000 / constrained 11000; near-factor 0.6, near-limit
   0.65; max live 7200 / 4600 / 2200). `spawnBurst` applies its `fireworks.length > 9` live-burst
   cap only when `!spec.finale`; `spawnFinale` marks the four finale shells `finale: true` so
@@ -515,7 +516,7 @@ GitHub Actions is the authorized project verification environment for this PR an
   (the government vector, with each small corner arc represented by its endpoints), its eleven
   outer points, the outline-derived vein targets and `medallionFlip`. The polygon has five
   different tip radii, four deep V cuts, shallow side shoulders, broad lower lobes and a narrow
-  central stem;   it is not a constructed ring of points. The blade is extruded by
+  central stem; it is not a constructed ring of points. The blade is extruded by
   `buildMapleLeafGeometry` with an optional outline. `clipCap` is opt-in and only the flag
   medallion (blade and enamel) requests the concave ear-clipped plateau; the pointer leaf and the
   falling leaves keep the default silhouette and its original fanned cap relief.
@@ -723,7 +724,7 @@ GitHub Actions is the authorized project verification environment for this PR an
 - **Unit/component:** Vitest and Testing Library.
 - **Browser:** Playwright Test with Chromium projects desktop, mobile-390 and mobile-412.
 - **Accessibility:** @axe-core/playwright is integrated into the existing mobile accessibility suite for the documented routes.
-- **Visual baselines:** Exactly three committed homepage baselines: desktop, mobile-390 and mobile-412 under tests/visual/__screenshots__/. They are not the same as opt-in evidence captures.
+- **Visual baselines:** Exactly three committed homepage baselines: desktop, mobile-390 and mobile-412 under tests/visual/**screenshots**/. They are not the same as opt-in evidence captures.
 - **Capture policy:** CI screenshots, traces and videos are failure diagnostics uploaded as temporary workflow artifacts. Opt-in/manual screenshots are not production assets. Generated captures default to ignored destinations (`test-results/`, and `artifacts/` rasters); curated images are retained only under `specs/<feature>/evidence/` where the feature record references them.
 - **CI artifact retention:** all three Playwright uploads (`playwright-visual-report-shard-1`, `-shard-2`, `-cinematic`) are `if: failure()` with `retention-days: 3` and `if-no-files-found: warn`; a passing run keeps only its job summary and annotations. The weekly accessibility monitor keeps its own report upload at 14 days. GitHub deletes artifacts at the retention limit; no cleanup job exists.
 - **Creative Workbench:** `/workbench/creative`, development only (`CREATIVE_WORKBENCH=1` opts a production-like review environment in). It publishes `window.__creativeWorkbench` version 3: the version 2 inspection/capture surface plus an `audioQuality` group.
@@ -785,3 +786,10 @@ GitHub Actions is the authorized project verification environment for this PR an
   only when `allowSpeculativeAudio()` permits, is skipped under reduced motion, and relies on the
   home-page press resuming the shared Howler context; a direct visit stays silent rather than fighting
   the autoplay policy.
+
+## Visual QA sharding facts (2026-12-20, Spec 325 follow-up)
+
+- Regular Visual QA runs six shards `Visual QA (shard 1/6)`..`(6/6)`, two workers per four-vCPU runner; `lucky-meter-daily-resonance.spec.ts` stays on its dedicated single-worker cinematic job.
+- `tests/visual/shard-plan.json` version 2 stores per-project pass medians (`desktop`, `mobile-390`, `mobile-412`) under `weights_ms` with `shards: 6`, `workers: 2`; the planner models whole-file assignment by two-worker LPT makespan and keeps exact-coverage/unknown-select guards.
+- `summarize-playwright-timings.mjs` writes compact `test-results/timings.json` (uploaded always, 30 days); bulky Playwright reports stay failure-only (3 days). Failed attempts never contribute duration; retried tests are named in the warning.
+- Heavy Resonance Card coverage lives in `helpers/lucky-meter-resonance-card.ts` plus `lucky-meter-resonance-card.spec.ts` (renders), `-sharing.spec.ts` (native/encode/File/repeated activation) and `-recovery.spec.ts` (cancel/slow/stage failure/expensive worker), preserving all 12 tests.
