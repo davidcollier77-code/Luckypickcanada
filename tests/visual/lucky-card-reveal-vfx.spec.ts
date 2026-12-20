@@ -935,6 +935,264 @@ test('context loss before reveal fails open at the flip boundary and ignores a l
   expect(pageErrors).toEqual([]);
 });
 
+type DepthSampleState = {
+  active: boolean;
+  sampleCount: number;
+  maxBackShade: number;
+  maxFrontShade: number;
+  maxBackPlasma: number;
+  maxFrontPlasma: number;
+  maxMoltenLight: number;
+  minShadowOpacity: number;
+  minShadowScaleX: number;
+  intermediateRotation: boolean;
+};
+
+async function installDepthSampler(page: Page) {
+  await page.evaluate(() => {
+    const state: DepthSampleState & { frame: number } = {
+      frame: 0,
+      active: true,
+      sampleCount: 0,
+      maxBackShade: 0,
+      maxFrontShade: 0,
+      maxBackPlasma: 0,
+      maxFrontPlasma: 0,
+      maxMoltenLight: 0,
+      minShadowOpacity: 1,
+      minShadowScaleX: 1,
+      intermediateRotation: false,
+    };
+    (window as unknown as { __revealDepth?: typeof state }).__revealDepth =
+      state;
+    const readOpacity = (selector: string) => {
+      const element = document.querySelector(selector);
+      if (!element) return 0;
+      const value = Number.parseFloat(getComputedStyle(element).opacity);
+      return Number.isFinite(value) ? value : 0;
+    };
+    const tick = () => {
+      if (!state.active) return;
+      state.sampleCount += 1;
+      state.maxBackShade = Math.max(
+        state.maxBackShade,
+        readOpacity('[data-card-lighting="back-shade"]'),
+      );
+      state.maxFrontShade = Math.max(
+        state.maxFrontShade,
+        readOpacity('[data-card-lighting="front-shade"]'),
+      );
+      state.maxBackPlasma = Math.max(
+        state.maxBackPlasma,
+        readOpacity('[data-card-lighting="back-plasma"]'),
+      );
+      state.maxFrontPlasma = Math.max(
+        state.maxFrontPlasma,
+        readOpacity('[data-card-lighting="front-plasma"]'),
+      );
+      state.maxMoltenLight = Math.max(
+        state.maxMoltenLight,
+        readOpacity('[data-card-lighting="front-molten"]'),
+      );
+      const shadow = document.querySelector('[data-card-shadow="contact"]');
+      if (shadow) {
+        const style = getComputedStyle(shadow);
+        const opacity = Number.parseFloat(style.opacity);
+        if (Number.isFinite(opacity)) {
+          state.minShadowOpacity = Math.min(state.minShadowOpacity, opacity);
+        }
+        const matrix = style.transform.match(/matrix\(([^)]+)\)/);
+        if (matrix) {
+          const scaleX = Number.parseFloat(matrix[1].split(',')[0]);
+          if (Number.isFinite(scaleX) && scaleX > 0.1) {
+            state.minShadowScaleX = Math.min(state.minShadowScaleX, scaleX);
+          }
+        }
+      }
+      const card = document.querySelector('.card-container');
+      if (card && !state.intermediateRotation) {
+        for (const element of Array.from(card.querySelectorAll('*'))) {
+          const transform = getComputedStyle(element).transform;
+          if (!transform.startsWith('matrix3d(')) continue;
+          const m11 = Number.parseFloat(transform.slice(9).split(',')[0]);
+          if (Number.isFinite(m11) && Math.abs(m11) < 0.96) {
+            state.intermediateRotation = true;
+            break;
+          }
+        }
+      }
+      state.frame = requestAnimationFrame(tick);
+    };
+    state.frame = requestAnimationFrame(tick);
+    window.__revealCleanups ??= [];
+    window.__revealCleanups.push(() => {
+      state.active = false;
+      cancelAnimationFrame(state.frame);
+    });
+  });
+}
+
+test('card body thickness, directional lighting and contact shadow add physical depth', async ({
+  page,
+}) => {
+  test.setTimeout(40_000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const button = await openReveal(page);
+  await installProbes(page);
+  await stubRevealRandomness(page, TIERS[1].roll);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  await installDepthSampler(page);
+  await clickReveal(page, button, true);
+  await expect(page.locator('[data-motion-phase="charging"]')).toHaveCount(1, {
+    timeout: 4_000,
+  });
+  await expect.poll(() => page.locator('canvas').count()).toBe(2);
+
+  // Card body: seven edge slices with distinct depth offsets sit between the
+  // two backface-hidden art faces inside the preserve-3d flip container.
+  const body = await page.evaluate(() => {
+    const card = document.querySelector('.card-container');
+    const flipPerspectiveWrapper = card?.firstElementChild;
+    const stack = document.querySelector('[data-card-edge="stack"]');
+    const slices = Array.from(
+      document.querySelectorAll('[data-card-edge-slice]'),
+    );
+    const backfaceHidden = Array.from(card?.querySelectorAll('div') ?? [])
+      .filter(
+        (element) => getComputedStyle(element).backfaceVisibility === 'hidden',
+      )
+      .map((element) => getComputedStyle(element).transform);
+    const lightingMarkers = [
+      'back-plasma',
+      'back-shade',
+      'front-plasma',
+      'front-molten',
+      'front-shade',
+    ].filter((name) =>
+      document.querySelector(`[data-card-lighting="${name}"]`),
+    );
+    const plasmaAngles = ['back', 'front'].map((name) => {
+      const element = document.querySelector(
+        `[data-card-lighting="${name}-plasma"]`,
+      );
+      const background = element
+        ? getComputedStyle(element).backgroundImage
+        : '';
+      const match = background.match(/^linear-gradient\(([^,]+),/);
+      return match ? Number.parseFloat(match[1]) : null;
+    });
+    return {
+      plasmaAngles,
+      slices: slices.length,
+      sliceTransforms: slices.map((el) => getComputedStyle(el).transform),
+      slicePointerEvents: slices.map(
+        (el) => getComputedStyle(el).pointerEvents,
+      ),
+      thickness: stack?.getAttribute('data-card-thickness'),
+      stackTransformStyle: stack ? getComputedStyle(stack).transformStyle : '',
+      flipPerspective: flipPerspectiveWrapper
+        ? getComputedStyle(flipPerspectiveWrapper).perspective
+        : '',
+      backfaceHidden,
+      shadowPresent: Boolean(
+        document.querySelector('[data-card-shadow="contact"]'),
+      ),
+      lightingMarkers,
+    };
+  });
+  expect(body.slices).toBe(7);
+  expect(body.thickness).toBe('8');
+  expect(body.stackTransformStyle).toBe('preserve-3d');
+  expect(body.flipPerspective).toBe('1100px');
+  expect(new Set(body.sliceTransforms).size).toBe(7);
+  expect(body.sliceTransforms.every((transform) => transform !== 'none')).toBe(
+    true,
+  );
+  // The middle slice sits on z = 0 and computes as a 2D matrix; the other six
+  // report their depth offset as matrix3d.
+  expect(
+    body.sliceTransforms.filter((transform) =>
+      transform.startsWith('matrix3d('),
+    ),
+  ).toHaveLength(6);
+  expect(body.slicePointerEvents.every((value) => value === 'none')).toBe(true);
+  expect(body.backfaceHidden).toHaveLength(2);
+  expect(
+    body.backfaceHidden.some((transform) =>
+      transform.startsWith('matrix3d(1,'),
+    ),
+  ).toBe(true);
+  expect(
+    body.backfaceHidden.some((transform) =>
+      transform.startsWith('matrix3d(-1,'),
+    ),
+  ).toBe(true);
+  expect(body.shadowPresent).toBe(true);
+  expect(body.lightingMarkers).toEqual([
+    'back-plasma',
+    'back-shade',
+    'front-plasma',
+    'front-molten',
+    'front-shade',
+  ]);
+  // Premium's final beam sits at the top-right (225deg); the revealed front is
+  // not mirrored, so both faces share the same screen-space beam angle.
+  expect(body.plasmaAngles[0]).toBeCloseTo(225, 0);
+  expect(body.plasmaAngles[1]).toBeCloseTo(225, 0);
+
+  // Natural completion, tier reflection and one storage write.
+  await expect(page.locator('[data-reveal-stage="premium"]')).toBeVisible({
+    timeout: 18_000,
+  });
+  await expect(
+    page.getByRole('heading', { name: TIERS[1].title }),
+  ).toBeVisible();
+  await expect
+    .poll(() => page.locator('canvas').count(), { timeout: 7_000 })
+    .toBe(0);
+  await expect(page.locator('[data-reveal-stage="premium"]')).toBeVisible();
+  await expect(page.locator('[data-card-reflection="premium"]')).toBeVisible();
+  await expectSingleRevealStorage(page, TIERS[1].cardId);
+
+  const collected = await page.evaluate(() => {
+    const state = (window as unknown as { __revealDepth?: DepthSampleState })
+      .__revealDepth;
+    const read = (selector: string) => {
+      const element = document.querySelector(selector);
+      if (!element) return 0;
+      return Number.parseFloat(getComputedStyle(element).opacity) || 0;
+    };
+    return {
+      state: state ? { ...state } : null,
+      finalMolten: read('[data-card-lighting="front-molten"]'),
+      finalPlasma: read('[data-card-lighting="front-plasma"]'),
+      finalBackPlasma: read('[data-card-lighting="back-plasma"]'),
+      finalFrontShade: read('[data-card-lighting="front-shade"]'),
+      finalBackShade: read('[data-card-lighting="back-shade"]'),
+    };
+  });
+  expect(collected.state).not.toBeNull();
+  const depth = collected.state!;
+  expect(depth.sampleCount).toBeGreaterThan(30);
+  expect(depth.intermediateRotation, 'card turns through 3D').toBe(true);
+  expect(depth.maxBackShade, 'back-face shade peaks').toBeGreaterThan(0.4);
+  expect(depth.maxFrontShade, 'front-face shade peaks').toBeGreaterThan(0.4);
+  expect(depth.maxBackPlasma, 'back plasma light peaks').toBeGreaterThan(0.4);
+  expect(depth.maxFrontPlasma, 'front plasma light peaks').toBeGreaterThan(0.4);
+  expect(depth.maxMoltenLight, 'molten under-light peaks').toBeGreaterThan(0.5);
+  expect(depth.minShadowOpacity, 'contact shadow lifts').toBeLessThan(0.4);
+  expect(depth.minShadowScaleX, 'contact shadow shrinks').toBeLessThan(0.8);
+  // Every lighting overlay returns to rest once the sequence ends.
+  expect(collected.finalMolten).toBeLessThan(0.1);
+  expect(collected.finalPlasma).toBeLessThan(0.1);
+  expect(collected.finalBackPlasma).toBeLessThan(0.1);
+  expect(collected.finalFrontShade).toBeLessThan(0.1);
+  expect(collected.finalBackShade).toBeLessThan(0.1);
+  expect(pageErrors).toEqual([]);
+});
+
 test('context loss after reveal completes immediately without a second write', async ({
   page,
 }) => {
