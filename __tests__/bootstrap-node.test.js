@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 // scripts/bootstrap-node.sh is what makes the documented startup command work on an
@@ -43,6 +43,16 @@ function createFixture({ withNode26 = false } = {}) {
 
   const node24 = writeFakeNode(join(root, 'node-24'), '24.22.1');
   const node26 = withNode26 ? writeFakeNode(join(root, 'node-26'), '26.14.0') : '';
+  if (withNode26) {
+    for (const name of ['npm', 'npx']) {
+      const command = join(node26, name);
+      writeFileSync(
+        command,
+        ['#!/bin/bash', `printf '${name}-node:%s\\n' "$(node --version)"`, 'exit 0'].join('\n')
+      );
+      chmodSync(command, 0o755);
+    }
+  }
 
   const env = {
     ...process.env,
@@ -71,7 +81,7 @@ describe('Node.js bootstrap', () => {
         'source "$BOOTSTRAP_SCRIPT" || exit $?; ' +
           'printf "NODE_VERSION:%s\\n" "$(node --version)"; ' +
           'printf "NODE_PATH:%s\\n" "$(command -v node)"; ' +
-          'declare -F _bootstrap_node_entry >/dev/null && exit 91; true',
+          '(declare -F _bootstrap_node_entry >/dev/null || declare -F _bootstrap_node_expose_bins >/dev/null) && exit 91; true',
       ],
       { cwd: fixture.root, env: fixture.env, encoding: 'utf8' }
     );
@@ -81,6 +91,201 @@ describe('Node.js bootstrap', () => {
     expect(result.stdout).toContain(`NODE_PATH:${join(fixture.node26, 'node')}`);
     // The helper is not leaked into the caller's namespace.
     expect(result.status).not.toBe(91);
+  });
+
+  it('exposes the validated Node 26 commands to later non-interactive shells', () => {
+    const fixture = createFixture({ withNode26: true });
+    const localBin = join(fixture.env.HOME, '.local', 'bin');
+    const started = spawnSync('/bin/bash', ['-c', 'source "$BOOTSTRAP_SCRIPT" || exit $?'], {
+      cwd: fixture.root,
+      env: fixture.env,
+      encoding: 'utf8',
+    });
+
+    expect(started.status, `stdout:\n${started.stdout}\nstderr:\n${started.stderr}`).toBe(0);
+    expect(readlinkSync(join(localBin, 'node'))).toBe(join(fixture.node26, 'node'));
+    expect(readlinkSync(join(localBin, 'npm'))).toBe(join(fixture.node26, 'npm'));
+    expect(readlinkSync(join(localBin, 'npx'))).toBe(join(fixture.node26, 'npx'));
+
+    // Simulate the pnpm executable installed into the same PATH directory.
+    const pnpm = join(localBin, 'pnpm');
+    writeFileSync(
+      pnpm,
+      ['#!/bin/bash', 'printf "PNPM_NODE_VERSION:%s\\n" "$(node --version)"', 'exit 0'].join('\n')
+    );
+    chmodSync(pnpm, 0o755);
+
+    // A later tool shell has Node 24 later on PATH but does not source the bootstrap.
+    const later = spawnSync(
+      '/bin/bash',
+      [
+        '-c',
+        [
+          'printf "NODE_PATH:%s\\n" "$(command -v node)"',
+          'printf "NODE_VERSION:%s\\n" "$(node --version)"',
+          'printf "NPM_PATH:%s\\n" "$(command -v npm)"',
+          'printf "NPM_OUTPUT:%s\\n" "$(npm --version)"',
+          'printf "NPX_PATH:%s\\n" "$(command -v npx)"',
+          'printf "NPX_OUTPUT:%s\\n" "$(npx --version)"',
+          'printf "PNPM_PATH:%s\\n" "$(command -v pnpm)"',
+          'printf "PNPM_OUTPUT:%s\\n" "$(pnpm --version)"',
+        ].join('; '),
+      ],
+      {
+        cwd: fixture.root,
+        env: {
+          ...fixture.env,
+          PATH: [localBin, join(fixture.root, 'node-24'), '/usr/bin', '/bin'].join(delimiter),
+        },
+        encoding: 'utf8',
+      }
+    );
+
+    expect(later.status, `stdout:\n${later.stdout}\nstderr:\n${later.stderr}`).toBe(0);
+    expect(later.stdout).toContain(`NODE_PATH:${join(localBin, 'node')}`);
+    expect(later.stdout).toContain('NODE_VERSION:v26.14.0');
+    expect(later.stdout).toContain(`NPM_PATH:${join(localBin, 'npm')}`);
+    expect(later.stdout).toContain('NPM_OUTPUT:npm-node:v26.14.0');
+    expect(later.stdout).toContain(`NPX_PATH:${join(localBin, 'npx')}`);
+    expect(later.stdout).toContain('NPX_OUTPUT:npx-node:v26.14.0');
+    expect(later.stdout).toContain(`PNPM_PATH:${join(localBin, 'pnpm')}`);
+    expect(later.stdout).toContain('PNPM_OUTPUT:PNPM_NODE_VERSION:v26.14.0');
+  });
+
+  it('keeps existing links when the bootstrap runs again', () => {
+    const fixture = createFixture({ withNode26: true });
+    const localBin = join(fixture.env.HOME, '.local', 'bin');
+    const command = 'source "$BOOTSTRAP_SCRIPT" || exit $?';
+    const first = spawnSync('/bin/bash', ['-c', command], {
+      cwd: fixture.root,
+      env: fixture.env,
+      encoding: 'utf8',
+    });
+
+    expect(first.status, `stdout:\n${first.stdout}\nstderr:\n${first.stderr}`).toBe(0);
+    const expected = ['node', 'npm', 'npx'].map((name) => [name, join(fixture.node26, name)]);
+    for (const [name, target] of expected) {
+      expect(readlinkSync(join(localBin, name))).toBe(target);
+    }
+
+    const second = spawnSync('/bin/bash', ['-c', command], {
+      cwd: fixture.root,
+      env: fixture.env,
+      encoding: 'utf8',
+    });
+
+    expect(second.status, `stdout:\n${second.stdout}\nstderr:\n${second.stderr}`).toBe(0);
+    for (const [name, target] of expected) {
+      expect(readlinkSync(join(localBin, name))).toBe(target);
+    }
+  });
+
+  it('accepts existing relative symlinks that resolve to the validated Node 26 commands', () => {
+    const fixture = createFixture({ withNode26: true });
+    const localBin = join(fixture.env.HOME, '.local', 'bin');
+    mkdirSync(localBin, { recursive: true });
+    const expected = ['node', 'npm', 'npx'].map((name) => [
+      name,
+      relative(localBin, join(fixture.node26, name)),
+    ]);
+    for (const [name, target] of expected) {
+      symlinkSync(target, join(localBin, name));
+    }
+
+    const result = spawnSync('/bin/bash', ['-c', 'source "$BOOTSTRAP_SCRIPT" || exit $?'], {
+      cwd: fixture.root,
+      env: fixture.env,
+      encoding: 'utf8',
+    });
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0);
+    for (const [name, target] of expected) {
+      expect(readlinkSync(join(localBin, name))).toBe(target);
+    }
+  });
+
+  it('refuses conflicting pre-existing paths without partial links', () => {
+    const fileFixture = createFixture({ withNode26: true });
+    const fileLocalBin = join(fileFixture.env.HOME, '.local', 'bin');
+    mkdirSync(fileLocalBin, { recursive: true });
+    const nodePath = join(fileLocalBin, 'node');
+    const nodeContent = '#!/bin/bash\nprintf "CUSTOM_NODE\\n"\n';
+    writeFileSync(nodePath, nodeContent);
+    chmodSync(nodePath, 0o755);
+
+    const fileResult = spawnSync('/bin/bash', ['-c', 'source "$BOOTSTRAP_SCRIPT" || exit $?'], {
+      cwd: fileFixture.root,
+      env: fileFixture.env,
+      encoding: 'utf8',
+    });
+
+    expect(fileResult.status).toBe(1);
+    expect(fileResult.stderr).toContain('refusing to overwrite existing path');
+    expect(fileResult.stderr).toContain(nodePath);
+    expect(readFileSync(nodePath, 'utf8')).toBe(nodeContent);
+    expect(existsSync(join(fileLocalBin, 'npm'))).toBe(false);
+    expect(existsSync(join(fileLocalBin, 'npx'))).toBe(false);
+
+    const linkFixture = createFixture({ withNode26: true });
+    const linkLocalBin = join(linkFixture.env.HOME, '.local', 'bin');
+    mkdirSync(linkLocalBin, { recursive: true });
+    const unrelatedTarget = join(linkFixture.root, 'node-24', 'node');
+    symlinkSync(unrelatedTarget, join(linkLocalBin, 'npm'));
+
+    const linkResult = spawnSync('/bin/bash', ['-c', 'source "$BOOTSTRAP_SCRIPT" || exit $?'], {
+      cwd: linkFixture.root,
+      env: linkFixture.env,
+      encoding: 'utf8',
+    });
+
+    expect(linkResult.status).toBe(1);
+    expect(linkResult.stderr).toContain('refusing to overwrite existing symlink');
+    expect(linkResult.stderr).toContain(join(linkLocalBin, 'npm'));
+    expect(readlinkSync(join(linkLocalBin, 'npm'))).toBe(unrelatedTarget);
+    expect(existsSync(join(linkLocalBin, 'node'))).toBe(false);
+    expect(existsSync(join(linkLocalBin, 'npx'))).toBe(false);
+  });
+
+  it('rejects unrelated commands when PATH already finds Node 26 through .local/bin', () => {
+    const fixture = createFixture({ withNode26: true });
+    const localBin = join(fixture.env.HOME, '.local', 'bin');
+    mkdirSync(localBin, { recursive: true });
+    symlinkSync(join(fixture.node26, 'node'), join(localBin, 'node'));
+    symlinkSync(join(fixture.node26, 'npx'), join(localBin, 'npx'));
+    const npmPath = join(localBin, 'npm');
+    const npmContent = '#!/bin/bash\nprintf "UNRELATED_NPM\\n"\n';
+    writeFileSync(npmPath, npmContent);
+    chmodSync(npmPath, 0o755);
+
+    const result = spawnSync('/bin/bash', ['-c', 'source "$BOOTSTRAP_SCRIPT" || exit $?'], {
+      cwd: fixture.root,
+      env: {
+        ...fixture.env,
+        PATH: [localBin, join(fixture.root, 'node-24'), '/usr/bin', '/bin'].join(delimiter),
+      },
+      encoding: 'utf8',
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('refusing to overwrite existing path');
+    expect(result.stderr).toContain(npmPath);
+    expect(readFileSync(npmPath, 'utf8')).toBe(npmContent);
+  });
+
+  it('fails without exposing a partial toolchain when a Node 26 command is missing', () => {
+    const fixture = createFixture({ withNode26: true });
+    rmSync(join(fixture.node26, 'npx'));
+    const localBin = join(fixture.env.HOME, '.local', 'bin');
+    const result = spawnSync('/bin/bash', ['-c', 'source "$BOOTSTRAP_SCRIPT" || exit $?'], {
+      cwd: fixture.root,
+      env: fixture.env,
+      encoding: 'utf8',
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('missing executable');
+    expect(result.stderr).toContain(join(fixture.node26, 'npx'));
+    expect(existsSync(localBin)).toBe(false);
   });
 
   it('fails with one actionable message and leaves the caller running when it cannot install', () => {

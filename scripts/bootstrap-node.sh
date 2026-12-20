@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Ensure Node.js 26.x — the major package.json#engines pins and the one
 # scripts/setup-playwright-agent.sh accepts — is available.
-# Source this file to add the validated Node.js bin directory to the caller's PATH.
+# Source this file to add the validated Node.js bin directory to the caller's PATH
+# and expose its node, npm and npx commands in $HOME/.local/bin for later
+# non-interactive tool shells.
 #
 # A workspace image that ships another major, or no Node.js at all, installs the
 # official Node.js 26 tarball into $HOME/.local/node-v26. The download is verified
@@ -17,6 +19,79 @@
 #   NODE26_BIN_DIR         an existing Node.js 26 bin directory to prefer
 #   NODE26_REQUIRED_MAJOR  expected major (default 26)
 #   NVM_DIR                nvm root probed for an existing install (default ~/.nvm)
+
+_bootstrap_node_expose_bins() {
+  local node_bin_dir="$1"
+  local home_dir="${HOME%/}"
+  local local_bin_dir link_name src dest existing_target existing_real source_real
+  local -a link_names=(node npm npx)
+
+  if [[ -z "$node_bin_dir" || "$node_bin_dir" != /* ]]; then
+    printf '❌ Node.js bootstrap: refusing unsafe Node.js binary directory (%s)\n' "$node_bin_dir" >&2
+    return 1
+  fi
+  if [[ -z "$home_dir" || "$home_dir" != /* ]]; then
+    printf '❌ Node.js bootstrap: cannot expose Node.js without an absolute HOME\n' >&2
+    return 1
+  fi
+
+  for link_name in "${link_names[@]}"; do
+    src="$node_bin_dir/$link_name"
+    if [[ ! -f "$src" || ! -x "$src" ]]; then
+      printf '❌ Node.js bootstrap: validated Node.js %s install is missing executable %s\n' "${NODE26_REQUIRED_MAJOR:-26}" "$src" >&2
+      return 1
+    fi
+  done
+
+  local_bin_dir="$home_dir/.local/bin"
+  if ! mkdir -p "$local_bin_dir"; then
+    printf '❌ Node.js bootstrap: could not create %s\n' "$local_bin_dir" >&2
+    return 1
+  fi
+  local_bin_dir="$(cd -- "$local_bin_dir" && pwd -P)" || {
+    printf '❌ Node.js bootstrap: could not resolve %s\n' "$local_bin_dir" >&2
+    return 1
+  }
+  if [[ -z "$local_bin_dir" || "$local_bin_dir" != /* ]]; then
+    printf '❌ Node.js bootstrap: refusing unsafe binary directory (%s)\n' "$local_bin_dir" >&2
+    return 1
+  fi
+  if [[ "$local_bin_dir" == "$node_bin_dir" ]]; then
+    return 0
+  fi
+
+  # Preflight every destination before creating any link. A conflict must leave
+  # all existing paths untouched and must not create a partial toolchain.
+  for link_name in "${link_names[@]}"; do
+    src="$node_bin_dir/$link_name"
+    dest="$local_bin_dir/$link_name"
+    if [[ -L "$dest" ]]; then
+      existing_target="$(readlink -- "$dest" 2>/dev/null || true)"
+      if [[ "$existing_target" != "$src" ]]; then
+        existing_real="$(readlink -f -- "$dest" 2>/dev/null || true)"
+        source_real="$(readlink -f -- "$src" 2>/dev/null || true)"
+        if [[ -z "$existing_real" || -z "$source_real" || "$existing_real" != "$source_real" ]]; then
+          printf '❌ Node.js bootstrap: refusing to overwrite existing symlink %s (points to %s); move it or remove it before retrying\n' "$dest" "${existing_target:-unresolved}" >&2
+          return 1
+        fi
+      fi
+    elif [[ -e "$dest" ]]; then
+      printf '❌ Node.js bootstrap: refusing to overwrite existing path %s; move it or remove it before retrying\n' "$dest" >&2
+      return 1
+    fi
+  done
+
+  for link_name in "${link_names[@]}"; do
+    src="$node_bin_dir/$link_name"
+    dest="$local_bin_dir/$link_name"
+    [[ -L "$dest" ]] && continue
+    if ! ln -s -- "$src" "$dest"; then
+      printf '❌ Node.js bootstrap: could not link %s to %s\n' "$dest" "$src" >&2
+      return 1
+    fi
+  done
+  return 0
+}
 
 _bootstrap_node_entry() {
   local required_major="${NODE26_REQUIRED_MAJOR:-26}"
@@ -43,6 +118,16 @@ _bootstrap_node_entry() {
   if [[ -n "$path_node" && "$path_node" == /* && -x "$path_node" ]] \
     && candidate_major="$("$path_node" -p 'process.versions.node.split(".")[0]' 2>/dev/null)" \
     && [[ "$candidate_major" == "$required_major" ]]; then
+    node_bin_dir="$(readlink -f -- "$path_node" 2>/dev/null || true)"
+    if [[ -z "$node_bin_dir" || "$node_bin_dir" != /* ]]; then
+      printf '❌ Node.js bootstrap: could not resolve %s\n' "$path_node" >&2
+      return 1
+    fi
+    node_bin_dir="${node_bin_dir%/*}"
+    [[ -n "$node_bin_dir" ]] || node_bin_dir="/"
+    if ! _bootstrap_node_expose_bins "$node_bin_dir"; then
+      return 1
+    fi
     printf '✅ Using Node.js %s (%s)\n' "$("$path_node" --version)" "$path_node"
     return 0
   fi
@@ -168,6 +253,9 @@ _bootstrap_node_entry() {
     printf '❌ Node.js bootstrap: refusing unsafe Node.js binary directory (%s)\n' "$node_bin_dir" >&2
     return 1
   fi
+  if ! _bootstrap_node_expose_bins "$node_bin_dir"; then
+    return 1
+  fi
 
   if [[ -z "$PATH" ]]; then
     export PATH="$node_bin_dir"
@@ -183,13 +271,13 @@ _bootstrap_node_entry() {
 
 # Keep helper state private to the function; remove it before returning to a sourced caller.
 if _bootstrap_node_entry; then
-  unset -f _bootstrap_node_entry
+  unset -f _bootstrap_node_entry _bootstrap_node_expose_bins
   if [[ "${BASH_SOURCE[0]}" != "${0}" ]]; then
     return 0
   fi
   exit 0
 else
-  unset -f _bootstrap_node_entry
+  unset -f _bootstrap_node_entry _bootstrap_node_expose_bins
   if [[ "${BASH_SOURCE[0]}" != "${0}" ]]; then
     return 1
   fi
