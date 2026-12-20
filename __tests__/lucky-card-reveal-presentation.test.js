@@ -318,3 +318,119 @@ describe('Lucky Card reveal VFX and lifecycle contract', () => {
     expect(source).toContain('readCardMetrics(cardRef.current)');
   });
 });
+
+describe('Lucky Card reveal physical depth contract', () => {
+  it('gives the card an 8 px edge body between two backface-hidden art faces', () => {
+    expect(source).toContain('const CARD_THICKNESS_PX = 8;');
+    expect(source).toContain('const CARD_EDGE_SLICES = 7;');
+    expect(source).toContain(
+      'const CARD_FACE_BACK_TRANSFORM = `translateZ(${CARD_THICKNESS_PX / 2}px)`;',
+    );
+    expect(source).toContain(
+      'const CARD_FACE_FRONT_TRANSFORM = `rotateY(180deg) translateZ(${CARD_THICKNESS_PX / 2}px)`;',
+    );
+    expect(source).toContain(
+      'function getCardEdgeSliceStyle(index, accentRgb) {',
+    );
+    expect(source).toContain('const sliceDepth = CARD_THICKNESS_PX / 2 - 0.6;');
+    expect(source).toContain('data-card-edge="stack"');
+    expect(source).toContain('data-card-thickness={CARD_THICKNESS_PX}');
+    expect(source).toContain('data-card-edge-slice={slice.index}');
+    expect(source).toContain('transform: CARD_FACE_BACK_TRANSFORM,');
+    expect(source).toContain('transform: CARD_FACE_FRONT_TRANSFORM,');
+    expect(source).toContain("perspective: '1100px'");
+    expect(source).toMatch(/transformStyle: 'preserve-3d'/);
+
+    // Both art faces stay backface-hidden and the artwork delivery is untouched.
+    expect(source.match(/backfaceVisibility: 'hidden'/g) || []).toHaveLength(2);
+    expect(source).toContain('srcSet="/IMG_20260728_220305_112042.avif"');
+    expect(source).toContain('srcSet={selectedCard.image}');
+  });
+
+  it('adds directional lighting, shadows, reflections and light-reactive overlays', () => {
+    for (const marker of [
+      'data-card-shadow="contact"',
+      'data-card-reflection={tierPresentation.id}',
+      'data-card-lighting="back-plasma"',
+      'data-card-lighting="back-shade"',
+      'data-card-lighting="front-plasma"',
+      'data-card-lighting="front-molten"',
+      'data-card-lighting="front-shade"',
+    ]) {
+      expect(source).toContain(marker);
+    }
+    expect(source).toContain('function getBeamKnockDirection(hitIndex) {');
+    expect(source).toContain('function getBeamLightDirection(tier) {');
+    expect(source).toContain('function getCardPlasmaLightStyles(beamLight) {');
+    expect(source).toContain(
+      'const cardBeamLight = getBeamLightDirection(selectedCard?.tier);',
+    );
+    expect(source).toContain('const drawCardStrikeLighting = ({');
+    expect(source).toContain(
+      'const traceRoundedRectPath = (ctx, x, y, width, height, radius) => {',
+    );
+    expect(source).toContain('drawCardStrikeLighting({');
+
+    // Overlays and the lift shadow ride the existing one-shot sequence.
+    expect(source).toContain(
+      'const finalContactAbs = finalHitStartTime + HIT_CONTACT_OFFSET;',
+    );
+    expect(source).toContain(
+      'const flipEndAbs = flipAbsTime + FINAL_FLIP_DURATION;',
+    );
+    expect(source).toContain(
+      "{ at: flipEndAbs, duration: POST_FLIP_DISSIPATION, ease: 'linear' },",
+    );
+    expect(source).toContain(
+      "{ at: flipAbsTime, duration: FINAL_FLIP_DURATION, ease: 'linear' },",
+    );
+  });
+
+  it('renders tapered discharges, depth-separated arcs and lightning-lit molten metal', () => {
+    expect(source).toContain('const shape = points.map((_, index) => {');
+    expect(source).toContain('pass(5.4, ELECTRIC.deep, a * 0.14);');
+    expect(source).toContain(
+      'if (options.hotCore !== false) pass(0.27, ELECTRIC.white, a);',
+    );
+    expect(source).toContain('taper: 0.86, pinchSeed: branch');
+    expect(source).toContain('const depthScale = arc.behind ? 1.055 : 1;');
+    expect(source).toContain('const depthShiftY = arc.behind ? 3 : 0;');
+    expect(source).toContain('hotCore: !arc.behind && arc.width > 1.2,');
+    expect(source).toContain('const sparkDepth = spark.behind ? 1.06 : 1;');
+    expect(source).toContain('const metalArcTemplates = [');
+    expect(source).toContain(
+      'metalArcs: metalArcSelection.map((index) => metalArcTemplates[index]),',
+    );
+    expect(source).toContain('const drawMetalArc = (link) => {');
+    expect(source).toContain('material.metalArcs.forEach(drawMetalArc);');
+    expect(source).toContain(
+      'const floorAlpha = clamp01(moltenFade * floorProgress * 0.36);',
+    );
+    expect(source).toContain('const cardSpill =');
+    expect(source).toContain('mixRgb(sheenRgb, ELECTRIC.hot, 0.55)');
+
+    // Electrical identity and tier metal palettes stay unchanged.
+    expect(source).not.toContain('217, 70, 239');
+    expect(source).toContain('const ELECTRIC = {');
+    expect(source).toContain('const TIER_METAL = {');
+  });
+
+  it('keeps impact reactions directional and every timing unchanged', () => {
+    expect(source).toContain(
+      'const { knockX, knockY } = getBeamKnockDirection(i);',
+    );
+    expect(source).toContain('x: [0, 13 * knockX, -7 * knockX, 5 * knockX],');
+    expect(source).toContain(
+      'rotateY: [0, -8 * knockX, 5 * knockX, -2 * knockX],',
+    );
+    expect(source).toContain(
+      'const finalKnock = getBeamLightDirection(card.tier);',
+    );
+    expect(source).toContain('x: 8 * finalKnock.knockX,');
+    expect(source).toContain('rotateY: 6 * finalKnock.knockX,');
+    expect(source).toContain('at: finalHitStartTime + HIT_CONTACT_OFFSET,');
+    expect(source).toContain('const FINAL_FLIP_TIME = 0.6;');
+    expect(source).toContain('const FINAL_FLIP_DURATION = 1.2;');
+    expect(source).toContain('const POST_FLIP_DISSIPATION = 4.2;');
+  });
+});

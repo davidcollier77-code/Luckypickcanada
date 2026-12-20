@@ -83,6 +83,76 @@ const FINAL_FLIP_END = FINAL_FLIP_TIME + FINAL_FLIP_DURATION;
 const POST_FLIP_DISSIPATION = 4.2;
 const FINAL_HIT_DISSIPATE = FINAL_FLIP_END + POST_FLIP_DISSIPATION;
 
+// Physical card body for the CSS 3D flip. The two art faces sit on the front
+// and back of an 8 px body built from thin edge slices; the slices catch the
+// key light as the card turns, so the flip reads as a solid object with real
+// thickness. Presentation only: artwork, frames and card data are untouched.
+const CARD_THICKNESS_PX = 8;
+const CARD_EDGE_SLICES = 7;
+const CARD_FACE_BACK_TRANSFORM = `translateZ(${CARD_THICKNESS_PX / 2}px)`;
+const CARD_FACE_FRONT_TRANSFORM = `rotateY(180deg) translateZ(${CARD_THICKNESS_PX / 2}px)`;
+
+// Knock-back direction for a beam fired from a screen corner: the card is
+// pushed away from that corner. Origin -1 is left/top, 1 is right/bottom.
+function getBeamKnockDirection(hitIndex) {
+  const originX = hitIndex % 2 === 0 ? -1 : 1;
+  const originY = hitIndex % 3 === 0 ? -1 : hitIndex % 3 === 1 ? 1 : 0;
+  return { knockX: -originX, knockY: -originY };
+}
+
+// Returns the real final-beam corner for a tier so card lighting, impact
+// kick-back and the back/front gradient angles all aim from the same side.
+function getBeamLightDirection(tier) {
+  const hits = Object.hasOwn(TIER_HITS, tier) ? TIER_HITS[tier] : 3;
+  const finalIndex = Math.max(0, hits - 1);
+  const { knockX, knockY } = getBeamKnockDirection(finalIndex);
+  const angle = ((Math.atan2(knockX, -knockY) * 180) / Math.PI + 360) % 360;
+  return {
+    originX: -knockX,
+    originY: -knockY,
+    knockX,
+    knockY,
+    angle,
+    // The front face is mirrored by rotateY(180deg), so its local gradient
+    // angle is the horizontal mirror of the back-face angle.
+    frontAngle: (360 - angle) % 360,
+  };
+}
+
+// Blue-white plasma wash used on both faces during the final charge and flip.
+function getCardPlasmaLightStyles(beamLight) {
+  const gradient = (angle) =>
+    `linear-gradient(${angle.toFixed(1)}deg, rgba(226, 249, 255, 0.9) 0%, rgba(78, 196, 255, 0.52) 14%, rgba(14, 165, 233, 0.18) 36%, rgba(14, 165, 233, 0) 60%)`;
+  return {
+    back: gradient(beamLight.angle),
+    front: gradient(beamLight.frontAngle),
+  };
+}
+
+// One layer of the card body. Outer slices are tier-tinted foil rims; inner
+// slices are the paper core, lit from the top-left key light.
+function getCardEdgeSliceStyle(index, accentRgb) {
+  const last = CARD_EDGE_SLICES - 1;
+  // Keep the slices 0.6 px clear of the art faces so they never share a plane.
+  const sliceDepth = CARD_THICKNESS_PX / 2 - 0.6;
+  const z = -sliceDepth + (sliceDepth * 2 * index) / last;
+  const isRim = index === 0 || index === last;
+  const shade = 0.86 + 0.14 * (Math.abs(index - last / 2) / (last / 2));
+  if (isRim) {
+    const rimLight =
+      index === last ? 'rgba(255, 255, 255, 0.94)' : 'rgba(255, 255, 255, 0.5)';
+    return {
+      transform: `translateZ(${z.toFixed(2)}px)`,
+      background: `linear-gradient(180deg, ${rimLight} 0%, rgba(${accentRgb}, 0.96) 20%, rgba(${accentRgb}, 0.7) 54%, rgba(18, 14, 10, 0.86) 100%)`,
+    };
+  }
+  const light = Math.round(252 * shade);
+  return {
+    transform: `translateZ(${z.toFixed(2)}px)`,
+    background: `linear-gradient(180deg, rgb(${light}, ${light - 6}, ${light - 18}) 0%, rgb(${light - 24}, ${light - 32}, ${light - 48}) 32%, rgb(${light - 74}, ${light - 84}, ${light - 100}) 68%, rgb(${light - 148}, ${light - 150}, ${light - 144}) 100%)`,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Premium card finish and cinematic stage (specs/101-lucky-card-reveal-cinematics)
 //
@@ -259,6 +329,12 @@ export default function LuckyCardReveal() {
   const cardRef = useRef(null);
   const cardFrontRef = useRef(null);
   const cardFlipRef = useRef(null);
+  const cardShadowRef = useRef(null);
+  const backShadeRef = useRef(null);
+  const frontShadeRef = useRef(null);
+  const backPlasmaRef = useRef(null);
+  const plasmaLightRef = useRef(null);
+  const moltenLightRef = useRef(null);
 
   const bgCanvasRef = useRef(null);
   const fgCanvasRef = useRef(null);
@@ -859,43 +935,40 @@ export default function LuckyCardReveal() {
     return points;
   };
 
+  // Real lightning channels narrow toward their tips and carry a hot filament
+  // inside a wider body. Each stroke is filled as a variable-width ribbon with
+  // layered additive passes instead of constant-width round strokes.
   const strokeElectricalPoints = (ctx, points, width, alpha, options = {}) => {
     if (!ctx || points.length < 2 || alpha <= 0.01 || width <= 0) return;
     const composite = options.composite ?? 'screen';
+    const a = clampAlpha(alpha);
+    const taperEnd = options.taper ?? 0.6;
+    const pinchSeed = options.pinchSeed ?? 0;
+    const lastIndex = points.length - 1;
+    const shape = points.map((_, index) => {
+      const q = lastIndex > 0 ? index / lastIndex : 0;
+      const taper = 1 - taperEnd * smoothstep(0.12, 1, q);
+      const pinch =
+        1 - 0.14 * Math.abs(Math.sin(q * Math.PI * 2.6 + pinchSeed));
+      return Math.max(0.2, taper * pinch);
+    });
     ctx.save();
     ctx.globalCompositeOperation = composite;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    const trace = () => {
-      ctx.beginPath();
-      ctx.moveTo(points[0].x, points[0].y);
-      for (let i = 1; i < points.length; i += 1) {
-        ctx.lineTo(points[i].x, points[i].y);
-      }
+    const pass = (scale, color, passAlpha) => {
+      if (passAlpha <= 0.008) return;
+      ctx.fillStyle = rgbaRgb(color, clampAlpha(passAlpha));
+      traceVariableRibbon(
+        ctx,
+        points,
+        shape.map((factor) => Math.max(0.3, factor * width * scale)),
+      );
+      ctx.fill();
     };
-    const a = clampAlpha(alpha);
-    trace();
-    ctx.lineWidth = width * 5.6;
-    ctx.strokeStyle = rgbaRgb(ELECTRIC.deep, a * 0.14);
-    ctx.stroke();
-    trace();
-    ctx.lineWidth = width * 3.1;
-    ctx.strokeStyle = rgbaRgb(ELECTRIC.blue, a * 0.34);
-    ctx.stroke();
-    trace();
-    ctx.lineWidth = Math.max(0.9, width * 1.25);
-    ctx.strokeStyle = rgbaRgb(ELECTRIC.cyan, a * 0.82);
-    ctx.stroke();
-    trace();
-    ctx.lineWidth = Math.max(0.75, width * 0.5);
-    ctx.strokeStyle = rgbaRgb(ELECTRIC.hot, a * 0.95);
-    ctx.stroke();
-    if (options.hotCore !== false) {
-      trace();
-      ctx.lineWidth = Math.max(0.65, width * 0.2);
-      ctx.strokeStyle = rgbaRgb(ELECTRIC.white, a);
-      ctx.stroke();
-    }
+    pass(5.4, ELECTRIC.deep, a * 0.14);
+    pass(3.0, ELECTRIC.blue, a * 0.3);
+    pass(1.42, ELECTRIC.cyan, a * 0.78);
+    pass(0.64, ELECTRIC.hot, a * 0.92);
+    if (options.hotCore !== false) pass(0.27, ELECTRIC.white, a);
     ctx.restore();
   };
 
@@ -1078,7 +1151,7 @@ export default function LuckyCardReveal() {
           branchPoints,
           boltWidth * 0.52,
           boltAlpha * 0.72,
-          { hotCore: false },
+          { hotCore: false, taper: 0.86, pinchSeed: branch },
         );
       }
     };
@@ -1306,6 +1379,112 @@ export default function LuckyCardReveal() {
     return t * t * (3 - 2 * t);
   };
 
+  const traceRoundedRectPath = (ctx, x, y, width, height, radius) => {
+    const r = Math.min(radius, width / 2, height / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + width - r, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+    ctx.lineTo(x + width, y + height - r);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+    ctx.lineTo(x + r, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  };
+
+  // Environmental lighting for an active strike. The card edge that faces the
+  // beam catches a blue-white rim on the foreground pass; the backdrop on the
+  // beam side and the floor below the card catch a bounded pool of the same
+  // light on the background pass. Every shape is bounded around the card.
+  const drawCardStrikeLighting = ({
+    bgCtx,
+    fgCtx,
+    cx,
+    cy,
+    w: cardW,
+    h: cardH,
+    originX,
+    originY,
+    energy,
+  }) => {
+    if (energy <= 0.015) return;
+    const e = clampAlpha(energy);
+    const halfW = cardW / 2;
+    const halfH = cardH / 2;
+    const dx = cx - originX;
+    const dy = cy - originY;
+    const length = Math.hypot(dx, dy) || 1;
+    const ux = dx / length;
+    const uy = dy / length;
+    if (fgCtx) {
+      fgCtx.save();
+      fgCtx.globalCompositeOperation = 'screen';
+      const rimGradient = fgCtx.createLinearGradient(
+        cx - ux * halfW * 0.92,
+        cy - uy * halfH * 0.92,
+        cx + ux * halfW * 0.92,
+        cy + uy * halfH * 0.92,
+      );
+      rimGradient.addColorStop(0, rgbaRgb(ELECTRIC.hot, e * 0.92));
+      rimGradient.addColorStop(0.28, rgbaRgb(ELECTRIC.cyan, e * 0.5));
+      rimGradient.addColorStop(0.62, rgbaRgb(ELECTRIC.blue, e * 0.14));
+      rimGradient.addColorStop(1, rgbaRgb(ELECTRIC.blue, 0));
+      traceRoundedRectPath(fgCtx, cx - halfW, cy - halfH, cardW, cardH, 16);
+      fgCtx.lineJoin = 'round';
+      fgCtx.strokeStyle = rimGradient;
+      fgCtx.lineWidth = 9;
+      fgCtx.stroke();
+      fgCtx.lineWidth = 2.4;
+      fgCtx.stroke();
+      fgCtx.restore();
+    }
+    if (bgCtx) {
+      bgCtx.save();
+      bgCtx.globalCompositeOperation = 'screen';
+      const haloX = cx - ux * halfW * 0.85;
+      const haloY = cy - uy * halfH * 0.85;
+      const haloRadius = cardW * 0.92;
+      const halo = bgCtx.createRadialGradient(
+        haloX,
+        haloY,
+        0,
+        haloX,
+        haloY,
+        haloRadius,
+      );
+      halo.addColorStop(0, rgbaRgb(ELECTRIC.cyan, e * 0.34));
+      halo.addColorStop(0.45, rgbaRgb(ELECTRIC.blue, e * 0.18));
+      halo.addColorStop(1, rgbaRgb(ELECTRIC.deep, 0));
+      bgCtx.fillStyle = halo;
+      bgCtx.fillRect(
+        haloX - haloRadius,
+        haloY - haloRadius,
+        haloRadius * 2,
+        haloRadius * 2,
+      );
+      const floorY = cy + halfH + 58;
+      const floorRadius = cardW * 1.35;
+      bgCtx.save();
+      bgCtx.translate(cx, floorY);
+      bgCtx.scale(1, 0.26);
+      const floor = bgCtx.createRadialGradient(0, 0, 0, 0, 0, floorRadius);
+      floor.addColorStop(0, rgbaRgb(ELECTRIC.cyan, e * 0.34));
+      floor.addColorStop(0.42, rgbaRgb(ELECTRIC.blue, e * 0.16));
+      floor.addColorStop(1, rgbaRgb(ELECTRIC.deep, 0));
+      bgCtx.fillStyle = floor;
+      bgCtx.fillRect(
+        -floorRadius,
+        -floorRadius,
+        floorRadius * 2,
+        floorRadius * 2,
+      );
+      bgCtx.restore();
+      bgCtx.restore();
+    }
+  };
+
   const traceVariableRibbon = (
     ctx,
     points,
@@ -1410,10 +1589,20 @@ export default function LuckyCardReveal() {
       const alpha = strength * fadeOut * flicker * arc.opacity;
       if (alpha <= 0.012) return;
 
-      const startX = cx + halfW * arc.startU;
-      const startY = cy + halfH * arc.startV;
-      const endX = cx + halfW * (arc.startU + (arc.endU - arc.startU) * reveal);
-      const endY = cy + halfH * (arc.startV + (arc.endV - arc.startV) * reveal);
+      // Rear arcs sit on a farther plane: slightly larger, shifted down and
+      // drawn softer. Near arcs stay crisp with a white-hot core.
+      const depthScale = arc.behind ? 1.055 : 1;
+      const depthShiftY = arc.behind ? 3 : 0;
+      const startX = cx + halfW * arc.startU * depthScale;
+      const startY = cy + halfH * arc.startV * depthScale + depthShiftY;
+      const endX =
+        cx +
+        halfW * (arc.startU + (arc.endU - arc.startU) * reveal) * depthScale;
+      const endY =
+        cy +
+        halfH * (arc.startV + (arc.endV - arc.startV) * reveal) * depthScale +
+        depthShiftY;
+      const arcAlpha = alpha * (arc.behind ? 0.86 : 1);
       const points = makeBoltPoints({
         startX,
         startY,
@@ -1427,10 +1616,57 @@ export default function LuckyCardReveal() {
       strokeElectricalPoints(
         ctx,
         points,
-        arc.width * (0.86 + 0.14 * Math.abs(Math.sin(sec * 52 + arc.phase))),
-        alpha,
-        { composite: 'screen', hotCore: arc.width > 1.35 },
+        arc.width *
+          (0.86 + 0.14 * Math.abs(Math.sin(sec * 52 + arc.phase))) *
+          (arc.behind ? 1.2 : 0.98),
+        arcAlpha,
+        {
+          composite: 'screen',
+          hotCore: !arc.behind && arc.width > 1.2,
+          taper: arc.behind ? 0.42 : 0.62,
+          pinchSeed: arc.phase,
+        },
       );
+      if (!arc.behind) {
+        // Where a near arc attaches to the card edge, the edge catches a
+        // blue-white contact glint that fades as the arc lets go.
+        const anchorAlpha =
+          arcAlpha *
+          0.62 *
+          smoothstep(0, 0.14, progress) *
+          (1 - smoothstep(0.7, 1, progress));
+        if (anchorAlpha > 0.02) {
+          const anchorRadius = Math.max(8, Math.min(22, arc.width * 11));
+          const anchorGlow = ctx.createRadialGradient(
+            startX,
+            startY,
+            0,
+            startX,
+            startY,
+            anchorRadius,
+          );
+          anchorGlow.addColorStop(0, rgbaRgb(ELECTRIC.white, anchorAlpha));
+          anchorGlow.addColorStop(
+            0.3,
+            rgbaRgb(ELECTRIC.hot, anchorAlpha * 0.62),
+          );
+          anchorGlow.addColorStop(
+            0.68,
+            rgbaRgb(ELECTRIC.cyan, anchorAlpha * 0.24),
+          );
+          anchorGlow.addColorStop(1, rgbaRgb(ELECTRIC.blue, 0));
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          ctx.fillStyle = anchorGlow;
+          ctx.fillRect(
+            startX - anchorRadius,
+            startY - anchorRadius,
+            anchorRadius * 2,
+            anchorRadius * 2,
+          );
+          ctx.restore();
+        }
+      }
 
       const branchCount = Math.max(1, Math.round(arc.branches * detail));
       for (let branch = 0; branch < branchCount; branch += 1) {
@@ -1466,10 +1702,12 @@ export default function LuckyCardReveal() {
           ctx,
           branchPoints,
           Math.max(0.8, arc.width * 0.55),
-          alpha * 0.72,
+          arcAlpha * 0.72,
           {
             composite: 'screen',
             hotCore: false,
+            taper: 0.88,
+            pinchSeed: branch,
           },
         );
       }
@@ -1505,8 +1743,10 @@ export default function LuckyCardReveal() {
       const raw = (sec - spark.delay) / Math.max(0.001, spark.life);
       if (raw <= 0 || raw >= 1) return;
       const age = raw * spark.life;
-      const startX = cx + halfW * spark.startU;
-      const startY = cy + halfH * spark.startV;
+      const sparkDepth = spark.behind ? 1.06 : 1;
+      const startX = cx + halfW * spark.startU * sparkDepth;
+      const startY =
+        cy + halfH * spark.startV * sparkDepth + (spark.behind ? 3 : 0);
       const travel = spark.distance * (1 - Math.pow(1 - raw, 2.1));
       const x = startX + Math.cos(spark.angle) * travel;
       const y =
@@ -1519,7 +1759,11 @@ export default function LuckyCardReveal() {
       const flicker =
         0.62 + 0.38 * Math.abs(Math.sin(sec * spark.flickerRate + spark.phase));
       const alpha =
-        shellAlpha * spark.opacity * (1 - smoothstep(0.55, 1, raw)) * flicker;
+        shellAlpha *
+        spark.opacity *
+        (spark.behind ? 0.82 : 1) *
+        (1 - smoothstep(0.55, 1, raw)) *
+        flicker;
       strokeElectricalPoints(
         ctx,
         [
@@ -1711,6 +1955,20 @@ export default function LuckyCardReveal() {
           rgbaRgb(palette.hot, 0.52),
           side * Math.min(2.4, flow.width * 0.18),
           0.4,
+        );
+      }
+      if (isSide && energyFade > 0.03) {
+        // Plasma light catches a narrow specular line on the cooling metal.
+        fillVariableRibbon(
+          ctx,
+          points,
+          widths.map((width) => Math.max(0.55, width * 0.1)),
+          rgbaRgb(
+            mixRgb(sheenRgb, ELECTRIC.hot, 0.55),
+            0.46 * energyFade * (0.7 + 0.3 * Math.sin(sec * 24 + flow.phase)),
+          ),
+          -side * Math.min(3.8, flow.width * 0.24),
+          -1.0,
         );
       }
 
@@ -1935,6 +2193,29 @@ export default function LuckyCardReveal() {
         ctx.strokeStyle = rgbaRgb(palette.hot, 0.85 * p);
         ctx.lineWidth = Math.max(0.9, 1.1 * volume);
         ctx.stroke();
+        if (energyFade > 0.03) {
+          // Blue-white plasma reflection running across the hot pool surface.
+          ctx.beginPath();
+          ctx.ellipse(
+            x - rx * 0.06,
+            y - ry * 0.06,
+            rx * 0.5,
+            Math.max(1.2, ry * 0.14),
+            -0.05,
+            Math.PI * 1.12,
+            Math.PI * 1.86,
+          );
+          ctx.strokeStyle = rgbaRgb(
+            ELECTRIC.hot,
+            0.52 *
+              energyFade *
+              p *
+              (0.7 + 0.3 * Math.sin(sec * 28 + pool.phase)),
+          );
+          ctx.lineWidth = Math.max(0.9, 1.0 * volume);
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
       });
 
       const seamGradient = ctx.createLinearGradient(
@@ -2145,6 +2426,25 @@ export default function LuckyCardReveal() {
         );
         ctx.restore();
       });
+      // Tier-colored reflection pool on the floor under the card, as if the
+      // molten light were catching a surface below it.
+      const floorProgress = smoothstep(0.28, 1.35, sec);
+      const floorAlpha = clamp01(moltenFade * floorProgress * 0.36);
+      if (floorAlpha > 0.01) {
+        const floorY = cy + halfH + 40 * volume;
+        const floorRx = cardW * 1.12;
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.translate(cx, floorY);
+        ctx.scale(1, 0.26);
+        const floorGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, floorRx);
+        floorGlow.addColorStop(0, rgbaRgb(palette.mid, floorAlpha * 0.72));
+        floorGlow.addColorStop(0.42, rgbaRgb(palette.base, floorAlpha * 0.36));
+        floorGlow.addColorStop(1, rgbaRgb(palette.deep, 0));
+        ctx.fillStyle = floorGlow;
+        ctx.fillRect(-floorRx, -floorRx, floorRx * 2, floorRx * 2);
+        ctx.restore();
+      }
       material.splatter.filter((drop) => drop.behind).forEach(drawMetalSplash);
       return;
     }
@@ -2157,6 +2457,52 @@ export default function LuckyCardReveal() {
       .forEach(drawPostSpark);
 
     if (moltenAlpha <= 0.008) return;
+
+    // The gathering pool lights the bottom of the card and its lower rim.
+    const cardSpill =
+      smoothstep(0.18, 1.15, sec) * (1 - 0.4 * cool) * moltenFade;
+    if (cardSpill > 0.01) {
+      const spillHeight = cardH * 0.44;
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const spillGradient = ctx.createLinearGradient(
+        0,
+        cy + halfH,
+        0,
+        cy + halfH - spillHeight,
+      );
+      spillGradient.addColorStop(0, rgbaRgb(palette.mid, 0.3 * cardSpill));
+      spillGradient.addColorStop(0.3, rgbaRgb(palette.base, 0.14 * cardSpill));
+      spillGradient.addColorStop(1, rgbaRgb(palette.deep, 0));
+      ctx.fillStyle = spillGradient;
+      traceRoundedRectPath(
+        ctx,
+        cx - halfW + 2,
+        cy + halfH - spillHeight,
+        cardW - 4,
+        spillHeight,
+        14,
+      );
+      ctx.fill();
+      const rimGradient = ctx.createLinearGradient(
+        cx - halfW,
+        0,
+        cx + halfW,
+        0,
+      );
+      rimGradient.addColorStop(0, rgbaRgb(palette.base, 0.55 * cardSpill));
+      rimGradient.addColorStop(0.5, rgbaRgb(palette.hot, 0.82 * cardSpill));
+      rimGradient.addColorStop(1, rgbaRgb(palette.base, 0.55 * cardSpill));
+      ctx.strokeStyle = rimGradient;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW + 14, cy + halfH + 1.5);
+      ctx.lineTo(cx + halfW - 14, cy + halfH + 1.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = moltenAlpha;
@@ -2167,6 +2513,70 @@ export default function LuckyCardReveal() {
     material.splatter.filter((drop) => !drop.behind).forEach(drawMetalSplash);
 
     ctx.restore();
+
+    // Electric arcs that bridge the molten metal: a short blue-white channel
+    // between two metal anchors, a contact glint and a local tier-metal
+    // re-ignition glow where the discharge lands.
+    const drawMetalArc = (link) => {
+      const raw = (sec - link.delay) / Math.max(0.001, link.duration);
+      if (raw <= 0 || raw >= 1) return;
+      const env = Math.sin(Math.PI * clamp01(raw));
+      const flicker =
+        0.6 + 0.4 * Math.abs(Math.sin(sec * link.flickerRate + link.phase));
+      const alpha = env * flicker * shellAlpha * link.opacity;
+      if (alpha <= 0.02) return;
+      const fromX = cx + halfW * link.startU;
+      const fromY = cy + halfH * link.startV;
+      const toX = cx + halfW * (link.startU + (link.endU - link.startU) * env);
+      const toY = cy + halfH * (link.startV + (link.endV - link.startV) * env);
+      const points = makeBoltPoints({
+        startX: fromX,
+        startY: fromY,
+        endX: toX,
+        endY: toY,
+        segments: 6,
+        jitter: link.jag,
+        phase: sec * link.flickerRate * 0.3 + link.phase,
+        seed: material.seed + link.phase,
+      });
+      strokeElectricalPoints(ctx, points, link.width, alpha, {
+        composite: 'screen',
+        hotCore: true,
+        taper: 0.78,
+        pinchSeed: link.phase,
+      });
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const radius = 13 + 5 * flicker;
+      const glint = ctx.createRadialGradient(toX, toY, 0, toX, toY, radius);
+      glint.addColorStop(0, rgbaRgb(ELECTRIC.white, alpha * 0.95));
+      glint.addColorStop(0.28, rgbaRgb(ELECTRIC.hot, alpha * 0.6));
+      glint.addColorStop(0.62, rgbaRgb(ELECTRIC.cyan, alpha * 0.24));
+      glint.addColorStop(1, rgbaRgb(ELECTRIC.blue, 0));
+      ctx.fillStyle = glint;
+      ctx.fillRect(toX - radius, toY - radius, radius * 2, radius * 2);
+      const hotRadius = radius * 1.9;
+      const hotSpot = ctx.createRadialGradient(
+        toX,
+        toY,
+        0,
+        toX,
+        toY,
+        hotRadius,
+      );
+      hotSpot.addColorStop(0, rgbaRgb(palette.hot, alpha * 0.5));
+      hotSpot.addColorStop(0.5, rgbaRgb(bodyRgb, alpha * 0.22));
+      hotSpot.addColorStop(1, rgbaRgb(palette.base, 0));
+      ctx.fillStyle = hotSpot;
+      ctx.fillRect(
+        toX - hotRadius,
+        toY - hotRadius,
+        hotRadius * 2,
+        hotRadius * 2,
+      );
+      ctx.restore();
+    };
+    material.metalArcs.forEach(drawMetalArc);
   };
 
   const renderCanvas = (timestamp) => {
@@ -2351,6 +2761,22 @@ export default function LuckyCardReveal() {
                   hitLocalTime,
                   seed: hitSeed + 3.1,
                 });
+                // Rim light follows the card's live box during the shake.
+                const liveMetrics =
+                  readCardMetrics(cardRef.current) ?? cardMetricsRef.current;
+                const strikeEnergy =
+                  hitLocalTime < P_WRAP
+                    ? smoothstep(P_ENTER * 0.5, P_WRAP, hitLocalTime) * 0.55
+                    : (1 - smoothstep(P_HOLD + 0.1, P_RETRACT, hitLocalTime)) *
+                      alpha;
+                drawCardStrikeLighting({
+                  bgCtx,
+                  fgCtx,
+                  ...liveMetrics,
+                  originX,
+                  originY,
+                  energy: strikeEnergy,
+                });
               }
             }
           } else {
@@ -2442,6 +2868,21 @@ export default function LuckyCardReveal() {
                 timestamp,
                 hitLocalTime,
                 seed: hitSeed + 4.2,
+              });
+              const liveMetrics =
+                readCardMetrics(cardRef.current) ?? cardMetricsRef.current;
+              const finalEnergy =
+                (hitLocalTime < F_WRAP
+                  ? smoothstep(F_ENTER * 0.5, F_WRAP, hitLocalTime) * 0.6
+                  : 0.62 + 0.38 * Math.abs(Math.sin(elapsed * 7.5 + 1.3))) *
+                Math.min(1.25, alpha);
+              drawCardStrikeLighting({
+                bgCtx,
+                fgCtx,
+                ...liveMetrics,
+                originX,
+                originY,
+                energy: finalEnergy,
               });
             } else {
               const afterglowTime = hitLocalTime - F_AFTERGLOW_START;
@@ -3127,6 +3568,97 @@ export default function LuckyCardReveal() {
         phase: 2.5,
       },
     ];
+    // Short arcs that bridge molten-metal anchors while the electrical
+    // aftermath is still alive. Standard keeps three, Premium five, Flagship
+    // all six; the condensed profile keeps three.
+    const metalArcTemplates = [
+      {
+        startU: 1.01,
+        startV: 0.86,
+        endU: 0.56,
+        endV: 1.03,
+        delay: 0.98,
+        duration: 0.36,
+        phase: 0.7,
+        flickerRate: 52,
+        width: 1.5,
+        jag: 7,
+        opacity: 0.95,
+      },
+      {
+        startU: -1.01,
+        startV: 0.84,
+        endU: -0.52,
+        endV: 1.03,
+        delay: 1.18,
+        duration: 0.34,
+        phase: 2.3,
+        flickerRate: 47,
+        width: 1.45,
+        jag: 7,
+        opacity: 0.92,
+      },
+      {
+        startU: -0.3,
+        startV: 1.05,
+        endU: 0.1,
+        endV: 1.02,
+        delay: 1.34,
+        duration: 0.34,
+        phase: 3.6,
+        flickerRate: 58,
+        width: 1.55,
+        jag: 6,
+        opacity: 0.96,
+      },
+      {
+        startU: 0.44,
+        startV: 1.07,
+        endU: 0.8,
+        endV: 0.99,
+        delay: 1.62,
+        duration: 0.32,
+        phase: 4.4,
+        flickerRate: 50,
+        width: 1.4,
+        jag: 6,
+        opacity: 0.9,
+      },
+      {
+        startU: -1.01,
+        startV: 0.62,
+        endU: -0.22,
+        endV: 1.03,
+        delay: 1.86,
+        duration: 0.34,
+        phase: 5.3,
+        flickerRate: 55,
+        width: 1.5,
+        jag: 9,
+        opacity: 0.9,
+      },
+      {
+        startU: 1.01,
+        startV: 0.58,
+        endU: 0.3,
+        endV: 1.03,
+        delay: 2.02,
+        duration: 0.32,
+        phase: 2.9,
+        flickerRate: 60,
+        width: 1.45,
+        jag: 9,
+        opacity: 0.88,
+      },
+    ];
+    const metalArcSelection =
+      detail < 0.9
+        ? [0, 2, 4]
+        : resolvedTier === 'flagship'
+          ? [0, 1, 2, 3, 4, 5]
+          : resolvedTier === 'premium'
+            ? [0, 1, 2, 3, 4]
+            : [0, 2, 4];
     particlesRef.current = {
       seed: Math.random() * Math.PI * 2,
       tier: resolvedTier,
@@ -3300,6 +3832,7 @@ export default function LuckyCardReveal() {
           behind: index % 4 === 0,
         };
       }),
+      metalArcs: metalArcSelection.map((index) => metalArcTemplates[index]),
       drips: resolvedTier === 'standard' ? [allDrips[0]] : allDrips,
       splatter: Array.from({ length: splashCount }, (_, index) => {
         const [au, av, side] = splashAnchors[index % splashAnchors.length];
@@ -3770,7 +4303,9 @@ export default function LuckyCardReveal() {
       }
     }
 
-    // Non-final hits choreography
+    // Non-final hits choreography. Each contact is a directional force: the
+    // card is knocked away from the beam corner, then the wrap pulls it toward
+    // the beam with damped tremors and a small 3D tilt before it settles.
     for (let i = 0; i < totalHits - 1; i++) {
       // Timeline for this hit
       const hitStart = i * HIT_DURATION;
@@ -3778,38 +4313,101 @@ export default function LuckyCardReveal() {
       const P_WRAP = 0.4;
       const P_HOLD = 1.0;
       const P_SHAKE = 1.2;
+      const { knockX, knockY } = getBeamKnockDirection(i);
 
-      // Card reaction on EVERY IMPACT (wrap/hit moment) - perfectly synchronized with contact
-      // Contact occurs at P_WRAP
+      // Contact occurs at P_WRAP: impulse away from the beam corner with a
+      // rebound, a squash and a brief tilt into depth.
       sequence.push([
         cardRef.current,
         {
-          filter: 'brightness(1.5)',
-          scale: 0.98,
-          x: [-8, 8, -4, 4, 0],
-          rotateZ: [-1.5, 1.5, -0.5, 0.5, 0],
+          filter: ['brightness(1.3)', 'brightness(1.6)', 'brightness(1.35)'],
+          scale: [1, 0.955, 1.012, 0.985],
+          x: [0, 13 * knockX, -7 * knockX, 5 * knockX],
+          y: [0, 5 * knockY, -2.5 * knockY, 2 * knockY],
+          rotateZ: [0, 2.4 * knockX, -1.4 * knockX, 0.9 * knockX],
+          rotateY: [0, -8 * knockX, 5 * knockX, -2 * knockX],
         },
-        { at: hitStart + P_WRAP, duration: 0.2, ease: 'easeInOut' },
+        { at: hitStart + P_WRAP, duration: 0.2, ease: 'easeOut' },
       ]);
 
-      // Card fights the grip starting exactly at contact (P_WRAP) until release (P_SHAKE)
-      // Wrap phase starts at P_WRAP and holds until P_SHAKE
-      const fightDuration = P_SHAKE - P_WRAP;
+      // The wrap pulls the card toward the beam while it fights the grip until
+      // release (P_SHAKE); the tremor damps into a beam-side lean.
+      const fightDuration = P_SHAKE - P_WRAP - 0.2;
       sequence.push([
         cardRef.current,
         {
-          x: [-6, 6, -5, 5, -7, 7, -4, 4, -2, 2, 0],
-          y: [-2, 2, -1, 1, -2, 2, -1, 1, 0, 0, 0],
-          rotateZ: [-1.2, 1.2, -0.8, 0.8, -1.5, 1.5, -0.5, 0.5, 0],
+          x: [
+            5 * knockX,
+            1 * knockX,
+            -4 * knockX,
+            -2.5 * knockX,
+            -5.5 * knockX,
+            -3.5 * knockX,
+            -5 * knockX,
+            -3 * knockX,
+            -2 * knockX,
+            -1 * knockX,
+            0,
+          ],
+          y: [
+            2 * knockY,
+            0,
+            -2 * knockY,
+            -1 * knockY,
+            -3 * knockY,
+            -1.5 * knockY,
+            -2 * knockY,
+            -1 * knockY,
+            0,
+            0,
+            0,
+          ],
+          rotateZ: [
+            -1 * knockX,
+            0.6 * knockX,
+            -1.6 * knockX,
+            -0.8 * knockX,
+            -2 * knockX,
+            -1 * knockX,
+            -1.4 * knockX,
+            -0.7 * knockX,
+            -0.3 * knockX,
+            -0.1 * knockX,
+            0,
+          ],
+          rotateY: [
+            -2 * knockX,
+            1.5 * knockX,
+            -1.2 * knockX,
+            0.8 * knockX,
+            -0.5 * knockX,
+            0.3 * knockX,
+            0,
+            0,
+            0,
+            0,
+            0,
+          ],
           filter: 'brightness(1.2)',
         },
-        { at: hitStart + P_WRAP, duration: fightDuration, ease: 'linear' },
+        {
+          at: hitStart + P_WRAP + 0.2,
+          duration: fightDuration,
+          ease: 'linear',
+        },
       ]);
 
-      // Relax after release
+      // Relax after release.
       sequence.push([
         cardRef.current,
-        { scale: 1.0, filter: 'brightness(0.7)' },
+        {
+          scale: 1.0,
+          x: 0,
+          y: 0,
+          rotateZ: 0,
+          rotateY: 0,
+          filter: 'brightness(0.7)',
+        },
         { at: hitStart + P_SHAKE, duration: 0.2 },
       ]);
     }
@@ -3818,10 +4416,19 @@ export default function LuckyCardReveal() {
     const F_ENTER = 0.2;
     const F_FLIP_TIME = FINAL_FLIP_TIME; // exact lock and start of flip
 
-    // Final Impact - tension grab (Energy Transfer)
+    // Final Impact - tension grab (Energy Transfer). The kick is directed away
+    // from the real final-beam corner with a slight tilt into depth.
+    const finalKnock = getBeamLightDirection(card.tier);
     sequence.push([
       cardRef.current,
-      { filter: 'brightness(2.5)', scale: 0.91, y: 18, rotateZ: -1 },
+      {
+        filter: 'brightness(2.6)',
+        scale: 0.91,
+        x: 8 * finalKnock.knockX,
+        y: 18 + 6 * finalKnock.knockY,
+        rotateZ: -1.3 - 0.7 * finalKnock.knockX,
+        rotateY: 6 * finalKnock.knockX,
+      },
       {
         at: finalHitStartTime + HIT_CONTACT_OFFSET,
         duration: 0.2,
@@ -3836,6 +4443,8 @@ export default function LuckyCardReveal() {
     sequence.push([
       cardRef.current,
       {
+        x: 0,
+        rotateY: 0,
         y: -60,
         scale: 1.08,
         rotateZ: 2,
@@ -3872,6 +4481,66 @@ export default function LuckyCardReveal() {
       { at: flipAbsTime, duration: 1.2, ease: 'circOut' },
     ]);
 
+    // Directional lighting, face shading and grounding reactions. These ride
+    // the same one-shot sequence at the existing contact, flip and post-flip
+    // milestones, so no timing or clock changes.
+    const finalContactAbs = finalHitStartTime + HIT_CONTACT_OFFSET;
+    const flipEndAbs = flipAbsTime + FINAL_FLIP_DURATION;
+    if (backShadeRef.current) {
+      sequence.push([
+        backShadeRef.current,
+        { opacity: [0, 0.92, 0.5, 0] },
+        { at: flipAbsTime, duration: FINAL_FLIP_DURATION, ease: 'linear' },
+      ]);
+    }
+    if (frontShadeRef.current) {
+      sequence.push([
+        frontShadeRef.current,
+        { opacity: [0, 0.92, 0.5, 0] },
+        { at: flipAbsTime, duration: FINAL_FLIP_DURATION, ease: 'linear' },
+      ]);
+    }
+    if (backPlasmaRef.current) {
+      sequence.push([
+        backPlasmaRef.current,
+        { opacity: [0, 0.92, 0.72, 0.2] },
+        {
+          at: finalContactAbs,
+          duration: flipAbsTime + 0.9 - finalContactAbs,
+          ease: 'easeOut',
+        },
+      ]);
+    }
+    if (plasmaLightRef.current) {
+      sequence.push([
+        plasmaLightRef.current,
+        { opacity: [0, 0.9, 0.66, 0] },
+        {
+          at: finalContactAbs,
+          duration: flipEndAbs + 0.45 - finalContactAbs,
+          ease: 'linear',
+        },
+      ]);
+    }
+    if (moltenLightRef.current) {
+      sequence.push([
+        moltenLightRef.current,
+        { opacity: [0, 0.82, 1, 0.55, 0] },
+        { at: flipEndAbs, duration: POST_FLIP_DISSIPATION, ease: 'linear' },
+      ]);
+    }
+    if (cardShadowRef.current) {
+      sequence.push([
+        cardShadowRef.current,
+        {
+          scaleX: [1, 0.7, 1],
+          scaleY: [1, 0.84, 1],
+          opacity: [0.5, 0.26, 0.5],
+        },
+        { at: flipAbsTime, duration: FINAL_FLIP_DURATION, ease: 'easeInOut' },
+      ]);
+    }
+
     if (!shouldReduceMotion) {
       animationControlsRef.current = animate(sequence, { autoplay: true });
     } else {
@@ -3892,7 +4561,7 @@ export default function LuckyCardReveal() {
   const cardPolishFrameStyle = {
     border: '1px solid rgba(255, 255, 255, 0.14)',
     boxShadow:
-      '0 24px 48px rgba(0, 0, 0, 0.48), 0 8px 18px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(255, 255, 255, 0.08)',
+      '0 30px 60px -14px rgba(0, 0, 0, 0.64), 0 14px 26px rgba(0, 0, 0, 0.42), 6px 10px 22px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.07)',
   };
 
   const preserveCoastToCoastPolish = selectedCard?.id === 'coast-to-coast-tale';
@@ -3900,6 +4569,16 @@ export default function LuckyCardReveal() {
   // Tier presentation for the revealed card: chip, name caption, halo and frame.
   // Values come from the shared tier module so all three tiers stay in one place.
   const tierPresentation = getLuckyCardTierPresentation(selectedCard?.tier);
+  const tierMetal = TIER_METAL[tierPresentation.id] || TIER_METAL.standard;
+  const cardBeamLight = getBeamLightDirection(selectedCard?.tier);
+  const cardPlasmaLight = getCardPlasmaLightStyles(cardBeamLight);
+  const cardEdgeSlices = Array.from(
+    { length: CARD_EDGE_SLICES },
+    (_, index) => ({
+      index,
+      style: getCardEdgeSliceStyle(index, tierPresentation.accentRgb),
+    }),
+  );
 
   return (
     <div
@@ -4021,6 +4700,41 @@ export default function LuckyCardReveal() {
         className="relative flex w-full flex-shrink-0 justify-center pt-6 pb-2 md:pt-16 md:pb-4"
         style={{ perspective: '1200px' }}
       >
+        {/* Grounding contact shadow: the card sits in front of its own shadow,
+            and the shadow lifts, shrinks and fades with the flip throw. */}
+        <motion.div
+          ref={cardShadowRef}
+          aria-hidden="true"
+          data-card-shadow="contact"
+          className="pointer-events-none absolute bottom-1 left-1/2 z-0 h-8 w-[248px] rounded-[50%]"
+          style={{
+            marginLeft: -124,
+            background:
+              'radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.42) 46%, rgba(0, 0, 0, 0) 78%)',
+            filter: 'blur(5px)',
+            opacity: 0.5,
+            willChange: 'transform, opacity',
+          }}
+        />
+        {isRevealed && selectedCard && (
+          <motion.div
+            aria-hidden="true"
+            data-card-reflection={tierPresentation.id}
+            className="pointer-events-none absolute -bottom-3 left-1/2 z-0 h-12 w-[264px] rounded-[50%]"
+            style={{
+              marginLeft: -132,
+              background: `radial-gradient(50% 50% at 50% 50%, rgba(${tierMetal.mid.join(', ')}, 0.28) 0%, rgba(${tierPresentation.accentRgb}, 0.14) 44%, rgba(${tierPresentation.accentRgb}, 0) 80%)`,
+              filter: 'blur(7px)',
+            }}
+            {...entranceMotion(
+              shouldReduceMotion,
+              { opacity: 0 },
+              { duration: 0.9 },
+            )}
+            animate={{ opacity: 1 }}
+          />
+        )}
+
         {/* Tier-tinted charging aura while the beams strike. Decorative only. */}
         {isGenerating && selectedCard && (
           <div
@@ -4265,7 +4979,10 @@ export default function LuckyCardReveal() {
           ref={cardRef}
           className="card-container [WebkitTapHighlightColor:transparent] relative z-20 mx-auto h-[405px] w-[280px] flex-shrink-0 cursor-pointer rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-400"
         >
-          <div className="relative h-full w-full">
+          <div
+            className="relative h-full w-full"
+            style={{ perspective: '1100px' }}
+          >
             <div
               ref={cardFlipRef}
               className="relative h-full w-full"
@@ -4273,9 +4990,33 @@ export default function LuckyCardReveal() {
                 transformStyle: 'preserve-3d',
               }}
             >
+              {/* Card body thickness: seven lit slices span the 8 px between
+                  the back and front faces, so the flip shows a real card edge.
+                  Decorative only; the art faces sit in front of and behind it. */}
+              <div
+                aria-hidden="true"
+                data-card-edge="stack"
+                data-card-thickness={CARD_THICKNESS_PX}
+                className="pointer-events-none absolute inset-0"
+                style={{ transformStyle: 'preserve-3d' }}
+              >
+                {cardEdgeSlices.map((slice) => (
+                  <div
+                    key={slice.index}
+                    aria-hidden="true"
+                    data-card-edge-slice={slice.index}
+                    className="pointer-events-none absolute inset-0 rounded-2xl"
+                    style={slice.style}
+                  />
+                ))}
+              </div>
+
               <div
                 className="absolute inset-0"
-                style={{ backfaceVisibility: 'hidden' }}
+                style={{
+                  backfaceVisibility: 'hidden',
+                  transform: CARD_FACE_BACK_TRANSFORM,
+                }}
               >
                 <div
                   className="absolute inset-0 overflow-hidden rounded-2xl shadow-2xl"
@@ -4301,6 +5042,30 @@ export default function LuckyCardReveal() {
                     revealed={false}
                     shouldReduceMotion={shouldReduceMotion}
                   />
+                  <motion.div
+                    ref={backPlasmaRef}
+                    aria-hidden="true"
+                    data-card-lighting="back-plasma"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      borderRadius: 'inherit',
+                      background: cardPlasmaLight.back,
+                      mixBlendMode: 'screen',
+                    }}
+                    initial={{ opacity: 0 }}
+                  />
+                  <motion.div
+                    ref={backShadeRef}
+                    aria-hidden="true"
+                    data-card-lighting="back-shade"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      borderRadius: 'inherit',
+                      background:
+                        'linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 28%, rgba(0, 0, 0, 0.34) 68%, rgba(0, 0, 0, 0.8) 100%)',
+                    }}
+                    initial={{ opacity: 0 }}
+                  />
                 </div>
               </div>
 
@@ -4309,7 +5074,7 @@ export default function LuckyCardReveal() {
                 className={`absolute inset-0 rounded-2xl transition-shadow duration-700`}
                 style={{
                   backfaceVisibility: 'hidden',
-                  transform: 'rotateY(180deg)',
+                  transform: CARD_FACE_FRONT_TRANSFORM,
                 }}
               >
                 <div
@@ -4346,6 +5111,44 @@ export default function LuckyCardReveal() {
                     tierPresentation={tierPresentation}
                     revealed={isRevealed}
                     shouldReduceMotion={shouldReduceMotion}
+                  />
+                  {/* Directional light on the revealed face: blue-white plasma
+                      from the beam corner, then the warm tier pool below. */}
+                  <motion.div
+                    ref={plasmaLightRef}
+                    aria-hidden="true"
+                    data-card-lighting="front-plasma"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      borderRadius: 'inherit',
+                      background: cardPlasmaLight.front,
+                      mixBlendMode: 'screen',
+                    }}
+                    initial={{ opacity: 0 }}
+                  />
+                  <motion.div
+                    ref={moltenLightRef}
+                    aria-hidden="true"
+                    data-card-lighting="front-molten"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      borderRadius: 'inherit',
+                      background: `linear-gradient(0deg, rgba(${tierMetal.mid.join(', ')}, 0.64) 0%, rgba(${tierMetal.base.join(', ')}, 0.32) 18%, rgba(${tierMetal.deep.join(', ')}, 0.12) 40%, rgba(${tierMetal.deep.join(', ')}, 0) 62%)`,
+                      mixBlendMode: 'screen',
+                    }}
+                    initial={{ opacity: 0 }}
+                  />
+                  <motion.div
+                    ref={frontShadeRef}
+                    aria-hidden="true"
+                    data-card-lighting="front-shade"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      borderRadius: 'inherit',
+                      background:
+                        'linear-gradient(90deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.34) 34%, rgba(255, 255, 255, 0.04) 70%, rgba(255, 255, 255, 0.16) 100%)',
+                    }}
+                    initial={{ opacity: 0 }}
                   />
                   {isRevealed && (
                     <div

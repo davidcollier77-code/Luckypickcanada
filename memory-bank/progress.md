@@ -1,5 +1,12 @@
 # Project Progress — Significant Milestones
 
+## 2026-12-20 — Lucky Card Reveal physical depth and realism (Spec 327)
+
+- Added real card body thickness and flip perspective in `app/lucky-card-reveal.js` only: `CARD_THICKNESS_PX = 8`, 7 rounded-2xl edge slices (foil rims + lit paper core, `z -3.4 .. +3.4 px`), back/front faces at `translateZ(±4 px)`/`rotateY(180deg) translateZ(4px)`, and `perspective: 1100px` on the flip wrapper; artwork, `<picture>` blocks, `CardFinish`, tier ring string and frame border untouched.
+- Added directional presentation: `getBeamLightDirection(tier)` and `getBeamKnockDirection(hitIndex)` drive directional knock/grip/relax and final kick; `back-shade`/`front-shade`, `back-plasma`/`front-plasma`, `front-molten` overlays and the lifting `data-card-shadow` ride the existing one-shot Motion sequence; revealed tier reflection pool added; all timings unchanged.
+- Upgraded Canvas 2D in place: tapered variable-ribbon `strokeElectricalPoints` discharges, `drawCardStrikeLighting` (card rim gradient + beam-side halo + floor pool), depth-separated rear arcs/sparks vs. front hot-core arcs with contact glints, tier floor reflection pool, front card under-spill/lower rim, six seeded `metalArcTemplates` with glints and re-ignition, plasma specular glints on rim flows and pools.
+- Tests: new depth contract block in `__tests__/lucky-card-reveal-presentation.test.js` (4 tests) and new real-flow Playwright depth test in `tests/visual/lucky-card-reveal-vfx.spec.ts` (now 12 tests × 3 projects = 36). Verified locally (2026-12-20): focused Vitest 9 files / 162 tests PASS; `tsc --noEmit` PASS; Prettier PASS; clean production build 460,439,119 B (439.11 MiB < 495 MiB); production Playwright reveal spec 36/36 PASS with existing pixel thresholds; captures reviewed and temporary probes removed. Evidence: `specs/327-lucky-card-reveal-depth-realism/evidence/measurements.md`.
+
 ## 2026-12-20 — Spec 325 six-shard Visual QA follow-up (PR #2217)
 
 - All-green Visual QA run `50613043906` showed the four-shard plan was imbalanced by the heavy Resonance Card spec: desktop 869,800 ms, mobile-390 388,900 ms, mobile-412 212,300 ms; shard 2/4 took 1,109 s of tests and its mobile-390 native-share test failed once at `openShareOnSeededPage` (60 s preview wait after a previous share reopen) before passing on retry.
