@@ -296,8 +296,8 @@ class CurrentHeadAuditTests(unittest.TestCase):
 
     def test_parallel_visual_qa_shards_must_all_pass(self):
         runs = green_checks() + [
-            check_run("Visual QA (shard 1/2)", run_id=21),
-            check_run("Visual QA (shard 2/2)", run_id=22),
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
         ]
         report = auditor.audit_verification(
             pull_request(), [commit(HEAD, "test: visual change")], runs
@@ -307,11 +307,69 @@ class CurrentHeadAuditTests(unittest.TestCase):
         self.assertEqual(conditional["status"], "PASS")
         self.assertEqual(report["other_checks"], [])
 
+    def test_missing_visual_qa_shard_is_not_run_and_not_verified(self):
+        runs = green_checks() + [
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 6)
+        ]
+        report = auditor.audit_verification(
+            pull_request(),
+            [commit(HEAD, "test: visual change")],
+            runs,
+            build_required="true",
+            visual_required="true",
+            visual_cinematic_required="false",
+        )
+
+        conditional = report["conditional_checks"][0]
+        self.assertEqual(conditional["status"], "NOT RUN")
+        self.assertIn("Visual QA (shard 6/6)", conditional["detail"])
+        self.assertTrue(conditional["blocking"])
+        self.assertEqual(report["overall_status"], "NOT VERIFIED")
+        self.assertIn("shard 6/6", " ".join(report["blocking_reasons"]))
+
+    def test_all_six_visual_qa_shards_are_audited_together(self):
+        base = green_checks()
+        pending = base + [
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            if shard != 4
+            else check_run(
+                "Visual QA (shard 4/6)", status="in_progress", conclusion="", run_id=24
+            )
+            for shard in range(1, 7)
+        ]
+        report = auditor.audit_verification(
+            pull_request(), [commit(HEAD, "test: visual change")], pending
+        )
+        self.assertEqual(report["conditional_checks"][0]["status"], "PENDING")
+
+        failed = base + [
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            if shard != 4
+            else check_run("Visual QA (shard 4/6)", conclusion="failure", run_id=24)
+            for shard in range(1, 7)
+        ]
+        report = auditor.audit_verification(
+            pull_request(), [commit(HEAD, "test: visual change")], failed
+        )
+        self.assertEqual(report["conditional_checks"][0]["status"], "FAIL")
+        self.assertIn("shard 4/6", report["conditional_checks"][0]["detail"])
+
+        passed = base + [
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
+        ]
+        report = auditor.audit_verification(
+            pull_request(), [commit(HEAD, "test: visual change")], passed
+        )
+        self.assertEqual(report["conditional_checks"][0]["status"], "PASS")
+        self.assertEqual(report["other_checks"], [])
+
     def test_one_failed_visual_qa_shard_cannot_hide_behind_a_green_sibling(self):
         runs = green_checks() + [
-            check_run("Visual QA (shard 1/2)", run_id=21),
+            check_run("Visual QA (shard 1/6)", run_id=21),
             check_run(
-                "Visual QA (shard 2/2)", conclusion="failure", run_id=22
+                "Visual QA (shard 2/6)", conclusion="failure", run_id=22
             ),
         ]
         report = auditor.audit_verification(
@@ -320,14 +378,14 @@ class CurrentHeadAuditTests(unittest.TestCase):
 
         conditional = report["conditional_checks"][0]
         self.assertEqual(conditional["status"], "FAIL")
-        self.assertIn("shard 2/2", conditional["detail"])
+        self.assertIn("shard 2/6", conditional["detail"])
         self.assertEqual(report["other_checks"], [])
 
     def test_a_pending_visual_qa_shard_is_not_reported_as_passed(self):
         runs = green_checks() + [
-            check_run("Visual QA (shard 1/2)", run_id=21),
+            check_run("Visual QA (shard 1/6)", run_id=21),
             check_run(
-                "Visual QA (shard 2/2)", status="in_progress", conclusion="", run_id=22
+                "Visual QA (shard 2/6)", status="in_progress", conclusion="", run_id=22
             ),
         ]
         report = auditor.audit_verification(
@@ -399,7 +457,7 @@ class ApplicabilityAuditTests(unittest.TestCase):
             )
             for index, name in enumerate(auditor.REQUIRED_CHECKS, start=1)
         ]
-        runs.append(check_run("Visual QA (shard 1/2)", conclusion="failure", run_id=20))
+        runs.append(check_run("Visual QA (shard 1/6)", conclusion="failure", run_id=20))
         report = auditor.audit_verification(
             pull_request(),
             [commit(HEAD, "docs: readme")],
@@ -442,8 +500,8 @@ class ApplicabilityAuditTests(unittest.TestCase):
 
     def test_applicable_visual_qa_shards_must_all_pass(self):
         runs = green_checks() + [
-            check_run("Visual QA (shard 1/2)", run_id=21),
-            check_run("Visual QA (shard 2/2)", run_id=22),
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
         ]
         report = auditor.audit_verification(
             pull_request(),
@@ -458,7 +516,7 @@ class ApplicabilityAuditTests(unittest.TestCase):
 
         self.assertEqual(report["conditional_checks"][0]["status"], "PASS")
         self.assertEqual(report["overall_status"], "VERIFIED")
-        runs[-1] = check_run("Visual QA (shard 2/2)", conclusion="failure", run_id=22)
+        runs[-1] = check_run("Visual QA (shard 6/6)", conclusion="failure", run_id=26)
         report = auditor.audit_verification(
             pull_request(),
             [commit(HEAD, "fix: render")],
@@ -478,8 +536,8 @@ class CinematicApplicabilityTests(unittest.TestCase):
 
     def _shards(self):
         return [
-            check_run("Visual QA (shard 1/2)", run_id=21),
-            check_run("Visual QA (shard 2/2)", run_id=22),
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
         ]
 
     def _audit(self, runs, **applicability):
@@ -952,8 +1010,8 @@ class SettlingWaitTests(unittest.TestCase):
         # pending yet, or the audit reports a green application as NOT RUN.
         green_required = green_checks()
         with_shards = green_required + [
-            check_run("Visual QA (shard 1/2)", run_id=21),
-            check_run("Visual QA (shard 2/2)", run_id=22),
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
         ]
         snapshot = (pull_request(), [commit(HEAD, "test: visual")], green_required)
         settled = (pull_request(), [commit(HEAD, "test: visual")], with_shards)
@@ -1019,25 +1077,68 @@ class SettlingWaitTests(unittest.TestCase):
         self.assertEqual(run["sleeps"], [])
 
     def test_a_pending_visual_qa_shard_keeps_the_wait_alive(self):
-        pending = green_checks() + [
-            check_run(
-                "Visual QA (shard 1/2)", status="in_progress", conclusion=None, run_id=21
-            ),
-            check_run("Visual QA (shard 2/2)", run_id=22),
-        ]
+        pending = (
+            green_checks()
+            + [
+                check_run(
+                    "Visual QA (shard 1/6)",
+                    status="in_progress",
+                    conclusion=None,
+                    run_id=21,
+                )
+            ]
+            + [
+                check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+                for shard in range(2, 7)
+            ]
+        )
         settled = green_checks() + [
-            check_run("Visual QA (shard 1/2)", run_id=21),
-            check_run("Visual QA (shard 2/2)", run_id=22),
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
         ]
         run = self._harness(
             [
                 (pull_request(), [commit(HEAD, "test: visual")], pending),
                 (pull_request(), [commit(HEAD, "test: visual")], settled),
-            ]
+            ],
+            visual_required="true",
+            visual_cinematic_required="false",
         )
 
         self.assertEqual(len(run["polls"]), 2)
 
+    def test_a_required_visual_group_waits_until_all_six_shards_exist(self):
+        partial = green_checks() + [
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 3)
+        ]
+        settled = green_checks() + [
+            check_run("Visual QA (shard %d/6)" % shard, run_id=20 + shard)
+            for shard in range(1, 7)
+        ]
+        run = self._harness(
+            [
+                (pull_request(), [commit(HEAD, "test: visual")], partial),
+                (pull_request(), [commit(HEAD, "test: visual")], settled),
+            ],
+            timeout=600,
+            visual_required="true",
+            visual_cinematic_required="false",
+        )
+
+        self.assertEqual(len(run["polls"]), 2)
+        self.assertEqual(len(run["sleeps"]), 1)
+        self.assertEqual(
+            auditor.audit_verification(
+                pull_request(),
+                [commit(HEAD, "test: visual")],
+                settled,
+                build_required="true",
+                visual_required="true",
+                visual_cinematic_required="false",
+            )["overall_status"],
+            "VERIFIED",
+        )
     def test_deadline_returns_pending_evidence_instead_of_hanging(self):
         pending = (pull_request(), [commit(HEAD, "fix: head")], self._pending_required())
 
@@ -1166,12 +1267,14 @@ class CommandLineTests(unittest.TestCase):
 
 
 class WorkflowGuardTests(unittest.TestCase):
-    def test_audit_wait_outlasts_the_visual_shard_timeout(self):
-        """The audit cannot expire while an applicable shard may still run.
+    def test_audit_wait_is_bounded_to_the_fifteen_minute_deadline(self):
+        """The audit must produce a truthful result within 15 minutes.
 
-        A browser shard is bounded by its own job timeout. If the audit's wait
-        were shorter, a slow-but-healthy shard would be reported NOT RUN purely
-        because the audit stopped looking, which is the race this pins.
+        The wait is bounded to 810 s with 10-second polling inside a 15-minute
+        job budget, while the browser and application jobs keep generous own
+        timeouts so valid work is not killed. If a check has not settled at the
+        deadline the audit reports NOT VERIFIED with honest PENDING/NOT RUN
+        evidence instead of holding the PR for 30 minutes.
         """
         integrity = (
             REPO_ROOT / ".github" / "workflows" / "verification-integrity.yml"
@@ -1181,16 +1284,37 @@ class WorkflowGuardTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
         wait_seconds = int(re.search(r"--wait-seconds\s+(\d+)", integrity).group(1))
-        visual_job = visual_workflow.split("\n  visual:\n", 1)[1]
-        shard_timeout_minutes = int(
-            re.search(r"timeout-minutes:\s*(\d+)", visual_job).group(1)
-        )
+        poll_seconds = int(re.search(r"--poll-interval\s+(\d+)", integrity).group(1))
         job_timeout_minutes = int(
             re.search(r"timeout-minutes:\s*(\d+)", integrity).group(1)
         )
+        verify_job = visual_workflow.split("\n  verify:\n", 1)[1].split(
+            "\n  visual:\n", 1
+        )[0]
+        visual_job = visual_workflow.split("\n  visual:\n", 1)[1].split(
+            "\n  visual-cinematic:\n", 1
+        )[0]
+        cinematic_job = visual_workflow.split("\n  visual-cinematic:\n", 1)[1]
+        verify_timeout_minutes = int(
+            re.search(r"timeout-minutes:\s*(\d+)", verify_job).group(1)
+        )
+        shard_timeout_minutes = int(
+            re.search(r"timeout-minutes:\s*(\d+)", visual_job).group(1)
+        )
+        cinematic_timeout_minutes = int(
+            re.search(r"timeout-minutes:\s*(\d+)", cinematic_job).group(1)
+        )
 
-        self.assertGreaterEqual(wait_seconds, shard_timeout_minutes * 60)
-        self.assertGreater(job_timeout_minutes * 60, wait_seconds)
+        self.assertEqual(wait_seconds, 810)
+        self.assertEqual(poll_seconds, 10)
+        self.assertEqual(job_timeout_minutes, 15)
+        self.assertGreater(job_timeout_minutes * 60, wait_seconds + 60)
+        # Check jobs keep their own generous bounds: the shorter audit wait must
+        # never kill valid browser/application work.
+        self.assertEqual(verify_timeout_minutes, 25)
+        self.assertEqual(shard_timeout_minutes, 25)
+        self.assertEqual(cinematic_timeout_minutes, 20)
+        self.assertNotIn("--wait-seconds 1800", integrity)
 
     def test_audit_workflow_cannot_be_silenced_by_skip_ci(self):
         workflow = (
@@ -1203,6 +1327,35 @@ class WorkflowGuardTests(unittest.TestCase):
         self.assertIn("pull-requests: read", workflow)
         self.assertIn("checks: read", workflow)
 
+    def test_audit_has_no_default_branch_refresh_that_cannot_update_head(self):
+        """Only the head-bound run can settle the PR head's integrity check.
+
+        A workflow_run refresh attaches its own check to the default branch and
+        cannot update a closed PR-head check; sharing a cancelling concurrency
+        group with it also lets a late upstream completion cancel the
+        head-bound audit. Late upstream completions therefore refresh only the
+        report comment via pr-verification-report.yml, never this audit.
+        """
+        workflow = (
+            REPO_ROOT / ".github" / "workflows" / "verification-integrity.yml"
+        ).read_text(encoding="utf-8")
+        report_workflow = (
+            REPO_ROOT / ".github" / "workflows" / "pr-verification-report.yml"
+        ).read_text(encoding="utf-8")
+
+        self.assertNotIn("workflow_run:", workflow)
+        self.assertNotIn("checks: write", workflow)
+        concurrency = workflow.split("concurrency:", 1)[1].split("jobs:", 1)[0]
+        self.assertIn(
+            "verification-integrity-${{ github.event_name }}-"
+            "${{ github.event.pull_request.number || github.event.issue.number }}-"
+            "${{ github.event.comment.id || 'pr' }}",
+            concurrency,
+        )
+        self.assertIn("cancel-in-progress: true", concurrency)
+        # The report workflow remains the late-comment refresh path.
+        self.assertIn("workflow_run:", report_workflow)
+        self.assertIn("cancel-in-progress: false", report_workflow)
 
 if __name__ == "__main__":
     unittest.main()

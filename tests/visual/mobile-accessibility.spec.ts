@@ -3,7 +3,14 @@ import { expect, test } from '@playwright/test';
 
 import { visitRoute } from './helpers/navigation';
 
-const ROUTES = ['/', '/reveal', '/crystal-ball', '/map', '/about', '/lucky-meter'];
+const ROUTES = [
+  '/',
+  '/reveal',
+  '/crystal-ball',
+  '/map',
+  '/about',
+  '/lucky-meter',
+];
 
 /**
  * WCAG 2.2 Level A and AA tags.
@@ -13,7 +20,13 @@ const ROUTES = ['/', '/reveal', '/crystal-ball', '/map', '/about', '/lucky-meter
  * pinning an arbitrary rule list. No rule is disabled: the site is corrected
  * where a rule applies.
  */
-const WCAG_22_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const WCAG_22_AA_TAGS = [
+  'wcag2a',
+  'wcag2aa',
+  'wcag21a',
+  'wcag21aa',
+  'wcag22aa',
+];
 
 /**
  * The only third-party element the audit excludes, and only the element itself.
@@ -25,29 +38,38 @@ const WCAG_22_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
  */
 const THIRD_PARTY_EXCLUSIONS = ['iframe[src*="challenges.cloudflare.com"]'];
 
-test('all audited routes render one main landmark and uniquely named navigation regions', async ({ page }) => {
+test('all audited routes render one main landmark and uniquely named navigation regions', async ({
+  page,
+}) => {
   for (const route of ROUTES) {
     await visitRoute(page, route);
     await expect(page.locator('main')).toHaveCount(1);
     await expect(page.locator('main#main-content')).toHaveCount(1);
-    const labels = await page.locator('nav').evaluateAll((navs) =>
-      navs.map((nav) => nav.getAttribute('aria-label')?.trim() ?? ''),
-    );
+    const labels = await page
+      .locator('nav')
+      .evaluateAll((navs) =>
+        navs.map((nav) => nav.getAttribute('aria-label')?.trim() ?? ''),
+      );
     expect(labels.length).toBeGreaterThan(0);
     expect(labels.every(Boolean)).toBe(true);
     expect(new Set(labels).size).toBe(labels.length);
   }
 });
 
-test('Lucky Meter begins with an H1 in the rendered heading sequence', async ({ page }) => {
+test('Lucky Meter begins with an H1 in the rendered heading sequence', async ({
+  page,
+}) => {
   await visitRoute(page, '/lucky-meter');
-  const firstLevel = await page.locator('h1,h2,h3,h4,h5,h6').first().evaluate((heading) =>
-    Number(heading.tagName.slice(1)),
-  );
+  const firstLevel = await page
+    .locator('h1,h2,h3,h4,h5,h6')
+    .first()
+    .evaluate((heading) => Number(heading.tagName.slice(1)));
   expect(firstLevel).toBe(1);
 });
 
-test('skip link is keyboard-visible and moves focus to the shared main landmark', async ({ page }) => {
+test('skip link is keyboard-visible and moves focus to the shared main landmark', async ({
+  page,
+}) => {
   // A route load, a Tab press and the settle poll below; keep headroom for a
   // loaded runner without loosening the settle bound.
   test.slow();
@@ -74,19 +96,52 @@ test('skip link is keyboard-visible and moves focus to the shared main landmark'
    * poll attempt below reads one renderer frame, so the settle still waits for
    * the element's own animation list to report nothing running *and* for the
    * rectangle to hold still across consecutive frames, while Playwright - not
-   * the page - owns the deadline.
+   * the page - owns the deadline. If a loaded renderer does not deliver an
+   * animation frame promptly, a short timer fallback lets the poll retry
+   * instead of leaving one evaluate pending for the rest of the deadline.
    */
-  const readState = () => skipLink.evaluate(async (element) => {
-    // Read only after the renderer produced a frame: the transition advances on
-    // frames, not on the wall clock.
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    const rect = element.getBoundingClientRect();
-    const style = getComputedStyle(element);
-    const running = element.getAnimations().some((animation) => animation.playState === 'running');
-    const onScreen = rect.width > 0 && rect.height > 0 && rect.top >= 0 &&
-      rect.bottom <= window.innerHeight && style.visibility !== 'hidden' && style.display !== 'none';
-    return { top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height, running, onScreen };
-  });
+  const readState = () =>
+    skipLink.evaluate(async (element) => {
+      // Read after the renderer produced a frame when it can, with a bounded
+      // fallback so the poll can retry while a starved renderer catches up.
+      // Report whether a real animation frame arrived so timer-only retries
+      // never count toward the consecutive rendered-frame assertion.
+      const deliveredFrame = await new Promise<boolean>((resolve) => {
+        let finished = false;
+        let timer: ReturnType<typeof setTimeout>;
+        let frame = 0;
+        const finish = (fromFrame: boolean) => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          cancelAnimationFrame(frame);
+          resolve(fromFrame);
+        };
+        timer = setTimeout(() => finish(false), 100);
+        frame = requestAnimationFrame(() => finish(true));
+      });
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const running = element
+        .getAnimations()
+        .some((animation) => animation.playState === 'running');
+      const onScreen =
+        rect.width > 0 &&
+        rect.height > 0 &&
+        rect.top >= 0 &&
+        rect.bottom <= window.innerHeight &&
+        style.visibility !== 'hidden' &&
+        style.display !== 'none';
+      return {
+        top: rect.top,
+        bottom: rect.bottom,
+        width: rect.width,
+        height: rect.height,
+        running,
+        onScreen,
+        frame: deliveredFrame,
+      };
+    });
 
   // `expect.poll` owns the clock. Every attempt reads one frame, so the reading
   // is still frame-driven, but the wait is bounded by Playwright: a starved or
@@ -97,22 +152,29 @@ test('skip link is keyboard-visible and moves focus to the shared main landmark'
   let settled: Awaited<ReturnType<typeof readState>> | undefined;
 
   await expect
-    .poll(async () => {
-      const current = await readState();
-      const held = previous !== undefined &&
-        Math.abs(current.top - previous.top) <= 0.5 &&
-        Math.abs(current.bottom - previous.bottom) <= 0.5 &&
-        Math.abs(current.width - previous.width) <= 0.5 &&
-        Math.abs(current.height - previous.height) <= 0.5;
-      stableFrames = held ? stableFrames + 1 : 0;
-      previous = current;
-      settled = current;
-      return { running: current.running, stable: stableFrames >= 2 };
-    }, {
-      message: 'skip link should finish its focus transition and hold a stable position',
-      timeout: 15_000,
-      intervals: [50, 100, 100, 250],
-    })
+    .poll(
+      async () => {
+        const current = await readState();
+        const held =
+          previous !== undefined &&
+          current.frame &&
+          previous.frame &&
+          Math.abs(current.top - previous.top) <= 0.5 &&
+          Math.abs(current.bottom - previous.bottom) <= 0.5 &&
+          Math.abs(current.width - previous.width) <= 0.5 &&
+          Math.abs(current.height - previous.height) <= 0.5;
+        stableFrames = held ? stableFrames + 1 : 0;
+        previous = current;
+        settled = current;
+        return { running: current.running, stable: stableFrames >= 2 };
+      },
+      {
+        message:
+          'skip link should finish its focus transition and hold a stable position',
+        timeout: 30_000,
+        intervals: [50, 100, 100, 250],
+      },
+    )
     .toEqual({ running: false, stable: true });
 
   // The requirement is unchanged: the link must end up fully inside the viewport
@@ -122,7 +184,9 @@ test('skip link is keyboard-visible and moves focus to the shared main landmark'
   await expect(page.locator('main#main-content')).toBeFocused();
 });
 
-test('footer and homepage navigation targets stay at least 24px and do not overlap', async ({ page }) => {
+test('footer and homepage navigation targets stay at least 24px and do not overlap', async ({
+  page,
+}) => {
   await visitRoute(page, '/');
   const footer = await page.locator('footer nav a').evaluateAll((anchors) =>
     anchors.map((anchor) => {
@@ -132,7 +196,12 @@ test('footer and homepage navigation targets stay at least 24px and do not overl
         width: rect.width,
         height: rect.height,
         inset: [before.top, before.right, before.bottom, before.left],
-        box: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
+        box: {
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+          bottom: rect.bottom,
+        },
       };
     }),
   );
@@ -146,19 +215,26 @@ test('footer and homepage navigation targets stay at least 24px and do not overl
     for (let j = i + 1; j < footer.length; j += 1) {
       const a = footer[i].box;
       const b = footer[j].box;
-      const overlaps = Math.min(a.right, b.right) > Math.max(a.left, b.left) &&
+      const overlaps =
+        Math.min(a.right, b.right) > Math.max(a.left, b.left) &&
         Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top);
       expect(overlaps).toBe(false);
     }
   }
   if ((page.viewportSize()?.width ?? 0) <= 620) {
-    const header = await page.locator('.homepage-main-nav a').evaluateAll((anchors) =>
-      anchors.map((anchor) => {
-        const rect = anchor.getBoundingClientRect();
-        const before = getComputedStyle(anchor, '::before');
-        return { width: rect.width, height: rect.height, inset: [before.top, before.right, before.bottom, before.left] };
-      }),
-    );
+    const header = await page
+      .locator('.homepage-main-nav a')
+      .evaluateAll((anchors) =>
+        anchors.map((anchor) => {
+          const rect = anchor.getBoundingClientRect();
+          const before = getComputedStyle(anchor, '::before');
+          return {
+            width: rect.width,
+            height: rect.height,
+            inset: [before.top, before.right, before.bottom, before.left],
+          };
+        }),
+      );
     expect(header.length).toBeGreaterThan(0);
     for (const target of header) {
       expect(target.width).toBeGreaterThanOrEqual(24);
@@ -168,8 +244,13 @@ test('footer and homepage navigation targets stay at least 24px and do not overl
   }
 });
 
-test('mobile audited routes expose no visible reading text below 12px', async ({ page }) => {
-  test.skip((page.viewportSize()?.width ?? 0) > 620, 'Mobile caption floor only.');
+test('mobile audited routes expose no visible reading text below 12px', async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) > 620,
+    'Mobile caption floor only.',
+  );
   for (const route of ROUTES) {
     await visitRoute(page, route);
     const undersized = await page.evaluate(() => {
@@ -178,42 +259,67 @@ test('mobile audited routes expose no visible reading text below 12px', async ({
         if (element.closest('[aria-hidden="true"], .sr-only')) continue;
         const rect = element.getBoundingClientRect();
         const style = getComputedStyle(element);
-        if (rect.width <= 0 || rect.height <= 0 || style.display === 'none' || style.visibility === 'hidden' ||
-            Number(style.opacity) <= 0.05) continue;
+        if (
+          rect.width <= 0 ||
+          rect.height <= 0 ||
+          style.display === 'none' ||
+          style.visibility === 'hidden' ||
+          Number(style.opacity) <= 0.05
+        )
+          continue;
         const directText = Array.from(element.childNodes)
           .filter((node) => node.nodeType === Node.TEXT_NODE)
           .map((node) => node.textContent?.replace(/\s+/g, ' ').trim() ?? '')
           .filter(Boolean)
           .join(' ');
         const fontSize = Number.parseFloat(style.fontSize);
-        if (directText && fontSize < 12) results.push({ fontSize, tag: element.tagName.toLowerCase(), text: directText.slice(0, 60) });
+        if (directText && fontSize < 12)
+          results.push({
+            fontSize,
+            tag: element.tagName.toLowerCase(),
+            text: directText.slice(0, 60),
+          });
       }
       return results;
     });
-    expect(undersized, 'Visible text below 12px on ' + route + ': ' + JSON.stringify(undersized)).toEqual([]);
+    expect(
+      undersized,
+      'Visible text below 12px on ' + route + ': ' + JSON.stringify(undersized),
+    ).toEqual([]);
   }
 });
 
-test('keyboard focus walk visits each map control once and every visited control has a visible ring', async ({ page }) => {
+test('keyboard focus walk visits each map control once and every visited control has a visible ring', async ({
+  page,
+}) => {
   test.setTimeout(45_000);
   await visitRoute(page, '/map');
-  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  await page.evaluate(
+    () =>
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement.blur(),
+  );
   const seen = new Set();
   let visited = 0;
   for (let i = 0; i < 100; i += 1) {
     await page.keyboard.press('Tab');
     const focused = await page.evaluate(() => {
       const element = document.activeElement;
-      if (!(element instanceof HTMLElement) || element === document.body) return null;
-      const candidates = Array.from(document.querySelectorAll(
-        'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
-      ));
+      if (!(element instanceof HTMLElement) || element === document.body)
+        return null;
+      const candidates = Array.from(
+        document.querySelectorAll(
+          'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
+        ),
+      );
       const index = candidates.indexOf(element);
       if (index < 0) return null;
       const style = getComputedStyle(element);
       return {
         index,
-        visibleRing: style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0,
+        visibleRing:
+          style.outlineStyle !== 'none' &&
+          Number.parseFloat(style.outlineWidth) > 0,
         outlineStyle: style.outlineStyle,
         outlineWidth: style.outlineWidth,
       };
@@ -221,8 +327,16 @@ test('keyboard focus walk visits each map control once and every visited control
     if (!focused || seen.has(focused.index)) break;
     seen.add(focused.index);
     visited += 1;
-    expect(focused.visibleRing, 'Focus stop ' + focused.index + ' has no visible ring (' +
-      focused.outlineStyle + ' ' + focused.outlineWidth + ')').toBe(true);
+    expect(
+      focused.visibleRing,
+      'Focus stop ' +
+        focused.index +
+        ' has no visible ring (' +
+        focused.outlineStyle +
+        ' ' +
+        focused.outlineWidth +
+        ')',
+    ).toBe(true);
   }
   expect(visited).toBeGreaterThan(0);
 });
@@ -249,7 +363,10 @@ function describeViolations(
     lines.push(
       `  • ${violation.id} — ${violation.impact ?? 'unknown'} impact: ${violation.help}`,
       `    Affected: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`,
-      `    Detail: ${violation.nodes.map((node) => node.failureSummary ?? '').filter(Boolean).join(' | ')}`,
+      `    Detail: ${violation.nodes
+        .map((node) => node.failureSummary ?? '')
+        .filter(Boolean)
+        .join(' | ')}`,
       `    Fix: ${violation.description}`,
       `    Guidance: ${violation.helpUrl}`,
     );
@@ -260,12 +377,15 @@ function describeViolations(
 expect(ROUTES.length).toBeGreaterThan(0);
 
 for (const route of ROUTES) {
-  test(`audited route ${route} has no automatically detectable WCAG 2.2 A/AA violations`, async ({ page }, testInfo) => {
+  test(`audited route ${route} has no automatically detectable WCAG 2.2 A/AA violations`, async ({
+    page,
+  }, testInfo) => {
     // A dev-mode route compile plus one axe injection and scan.
     test.setTimeout(180_000);
     await visitRoute(page, route);
     let audit = new AxeBuilder({ page }).withTags(WCAG_22_AA_TAGS);
-    for (const selector of THIRD_PARTY_EXCLUSIONS) audit = audit.exclude(selector);
+    for (const selector of THIRD_PARTY_EXCLUSIONS)
+      audit = audit.exclude(selector);
     const results = await audit.analyze();
     expect(
       results.violations,

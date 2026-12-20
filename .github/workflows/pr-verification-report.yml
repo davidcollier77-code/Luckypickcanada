@@ -11,7 +11,7 @@ name: PR Verification Report
 # The report is updated in place (one sticky comment) and always describes the
 # current pull request HEAD. Supporting results keep their detailed findings:
 # changed-code review, test quality, performance, the full unit suite, the
-# TypeScript check, the production build, both Playwright shards and CodeQL's
+# TypeScript check, the production build, all six Playwright shards and CodeQL's
 # code-scanning evidence, which is reported inside QA Checker.
 #
 # pull_request_target, issue_comment and workflow_run only: the pull request's
@@ -70,13 +70,14 @@ jobs:
   report:
     name: PR verification report
     runs-on: ubuntu-latest
-    # The wait below must outlast a Playwright shard's own 25-minute bound, so
-    # the job budget has to cover the wait plus checkout, evidence collection,
-    # rendering and publishing. A job timeout shorter than the shard bound made
-    # the head's check settle as `failure` while the report later published a
-    # pass from the workflow_run refresh (#2095), which left a merged head with
-    # a red required check against a PASSED report.
-    timeout-minutes: 35
+    # The owner deadline is 15 minutes. The bounded wait below is 13.5 minutes
+    # (810 s, polling every 10 s), leaving about 90 seconds for checkout,
+    # evidence collection, rendering and publishing inside this job budget.
+    # Browser and application jobs keep their own generous timeouts so valid
+    # work is not killed; if a check has not settled by the deadline, the report
+    # publishes the truthful incomplete current-head result instead of holding
+    # the PR for 26+ minutes. A later workflow_run refresh can update it.
+    timeout-minutes: 15
     # An issue_comment refresh is owner-only and must be one of the digest
     # approval commands; every other comment leaves the report untouched.
     if: >-
@@ -149,16 +150,19 @@ jobs:
         shell: bash
         run: |
           set +e
-          # 1560 s covers the 25-minute Playwright shard timeout plus one poll
-          # interval, so a head whose browser work is still running is waited
-          # for instead of being published as FAILED and then contradicted by
-          # the workflow_run refresh. The audit still decides the result; this
-          # only stops the report from reading unsettled evidence.
+          # 810 s (13.5 minutes) at a 10-second poll interval leaves about 90
+          # seconds inside the 15-minute job budget for the evidence fetch,
+          # audit, render and publish below. It covers the expected six-shard
+          # and cinematic completion times under normal runner availability. If
+          # a check is still pending or missing at the deadline, the audit and
+          # renderer publish that truthful current-head result (NOT RUN/PENDING/
+          # FAILED, never PASSED); the audit still decides the result and a later
+          # workflow_run refresh updates the report when checks settle.
           python3 .github/scripts/verify_pr_verification_status.py \
             --repo "$REPOSITORY" \
             --pr "$PR_NUMBER" \
-            --wait-seconds 1560 \
-            --poll-interval 15 \
+            --wait-seconds 810 \
+            --poll-interval 10 \
             > "$RUNNER_TEMP/wait.md" 2>&1
           status=$?
           set -e

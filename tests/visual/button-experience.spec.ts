@@ -34,16 +34,26 @@ async function waitForHydration(page: Page, selector: string) {
 
 async function openHomepage(page: Page) {
   await page.route('**/api/visits', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ visits: 12345 }) }),
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ visits: 12345 }),
+    }),
   );
   await page.route('**/api/lucky-reveals-count', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ total: 4321 }) }),
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ total: 4321 }),
+    }),
   );
   await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await expect(page.locator('main')).toBeVisible({ timeout: 30_000 });
   // Measure a settled element: the site's smooth scroll can otherwise move the
   // target between the box measurement and the press.
-  await page.addStyleTag({ content: 'html, body { scroll-behavior: auto !important; }' });
+  await page.addStyleTag({
+    content: 'html, body { scroll-behavior: auto !important; }',
+  });
   await waitForHydration(page, '#faq-btn-0');
 }
 
@@ -63,7 +73,9 @@ async function boxNow(locator: ReturnType<Page['locator']>) {
 async function pointAt(locator: ReturnType<Page['locator']>) {
   // Centre the control and let any smooth scroll settle before measuring. A
   // stale box after a viewport change was pressing the wrong element at 768.
-  await locator.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'center' }));
+  await locator.evaluate((element) =>
+    element.scrollIntoView({ block: 'center', inline: 'center' }),
+  );
   await locator.page().waitForTimeout(250);
   const box = await boxOf(locator);
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -99,16 +111,44 @@ async function readPressedStyle(locator: ReturnType<Page['locator']>) {
   });
 }
 
+async function waitForPressedStyle(
+  locator: ReturnType<Page['locator']>,
+  settled: (style: Awaited<ReturnType<typeof readPressedStyle>>) => boolean,
+  message: string,
+) {
+  // Press styles transition in 60 ms, but a loaded CI renderer can delay the
+  // style update past any fixed sleep. Poll the computed style while the key or
+  // pointer is still held instead of sampling one arbitrary frame.
+  await expect
+    .poll(async () => settled(await readPressedStyle(locator)), {
+      message,
+      timeout: 5_000,
+      intervals: [50, 100, 150, 250],
+    })
+    .toBe(true);
+  return readPressedStyle(locator);
+}
+
 test.describe('press response', () => {
-  test('gold and plain buttons press 2 px with reduced shadow at 360, 768 and 1440', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop', 'The explicit viewport matrix runs once.');
+  test('gold and plain buttons press 2 px with reduced shadow at 360, 768 and 1440', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop',
+      'The explicit viewport matrix runs once.',
+    );
     await openHomepage(page);
 
-    const gold = page.locator('.homepage-experience button.gold-3d-btn', { hasText: 'Open the tip jar' });
+    const gold = page.locator('.homepage-experience button.gold-3d-btn', {
+      hasText: 'Open the tip jar',
+    });
     const plain = page.locator('#faq-btn-0');
 
     for (const viewport of VIEWPORTS) {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      });
       await expect(gold).toBeVisible();
 
       // Plain buttons use the shared `translate` press so their own transform
@@ -119,23 +159,39 @@ test.describe('press response', () => {
       const plainPoint = await pointAt(plain);
       await page.mouse.move(plainPoint.x, plainPoint.y);
       await page.mouse.down();
-      await page.waitForTimeout(90);
-      const plainPressed = await readPressedStyle(plain);
+      const plainPressed = await waitForPressedStyle(
+        plain,
+        (style) =>
+          style.translate.replace(/\s+/g, ' ') === '0px 2px' &&
+          style.boxShadow.includes('inset'),
+        `plain ${viewport.name} should settle into its pressed state`,
+      );
       await page.mouse.up();
-      expect(plainPressed.translate.replace(/\s+/g, ' '), `plain ${viewport.name}`).toBe('0px 2px');
+      expect(
+        plainPressed.translate.replace(/\s+/g, ' '),
+        `plain ${viewport.name}`,
+      ).toBe('0px 2px');
       expect(plainPressed.boxShadow).toContain('inset');
 
       // Keyboard activation must show the same press state. Use a different
       // FAQ row so its open/closed state is independent of the mouse probe.
       const keyboardPlain = page.locator('#faq-btn-1');
-      await keyboardPlain.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      await keyboardPlain.evaluate((element) =>
+        element.scrollIntoView({ block: 'center' }),
+      );
       await page.waitForTimeout(100);
       await keyboardPlain.focus();
       await page.keyboard.down('Space');
-      await page.waitForTimeout(90);
-      const keyboardPressed = await readPressedStyle(keyboardPlain);
+      const keyboardPressed = await waitForPressedStyle(
+        keyboardPlain,
+        (style) => style.translate.replace(/\s+/g, ' ') === '0px 2px',
+        `keyboard ${viewport.name} should settle into its pressed state`,
+      );
       await page.keyboard.up('Space');
-      expect(keyboardPressed.translate.replace(/\s+/g, ' '), `keyboard ${viewport.name}`).toBe('0px 2px');
+      expect(
+        keyboardPressed.translate.replace(/\s+/g, ' '),
+        `keyboard ${viewport.name}`,
+      ).toBe('0px 2px');
 
       // Gold keeps its machined shape, drops its shadow and moves down 2 px.
       const goldRest = await readPressedStyle(gold);
@@ -143,14 +199,32 @@ test.describe('press response', () => {
       const goldPoint = await pointAt(gold);
       await page.mouse.move(goldPoint.x, goldPoint.y);
       await page.mouse.down();
-      await page.waitForTimeout(90);
-      const goldPressed = await readPressedStyle(gold);
+      const goldPressed = await waitForPressedStyle(
+        gold,
+        (style) => {
+          const matrix = style.transform.match(/matrix\(([^)]+)\)/);
+          if (!matrix) return false;
+          const translateY = Number(matrix[1].split(',')[5]);
+          return (
+            Math.abs(translateY - 2) < 0.05 &&
+            style.boxShadow !== goldRest.boxShadow &&
+            style.boxShadow.includes('inset')
+          );
+        },
+        `gold ${viewport.name} should settle 2 px down with an inset shadow`,
+      );
       await page.mouse.up();
 
       const matrix = goldPressed.transform.match(/matrix\(([^)]+)\)/);
-      expect(matrix, `gold ${viewport.name} should keep a transform`).not.toBeNull();
+      expect(
+        matrix,
+        `gold ${viewport.name} should keep a transform`,
+      ).not.toBeNull();
       const values = matrix![1].split(',').map(Number);
-      expect(values[5], `gold ${viewport.name} should move down 2 px`).toBeCloseTo(2, 1);
+      expect(
+        values[5],
+        `gold ${viewport.name} should move down 2 px`,
+      ).toBeCloseTo(2, 1);
       expect(goldPressed.boxShadow).not.toBe(goldRest.boxShadow);
       expect(goldPressed.boxShadow).toContain('inset');
 
@@ -167,24 +241,32 @@ test.describe('press response', () => {
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
       }));
-      expect(overflow.scrollWidth, `no horizontal overflow at ${viewport.width}`).toBeLessThanOrEqual(
-        overflow.innerWidth + 1,
-      );
+      expect(
+        overflow.scrollWidth,
+        `no horizontal overflow at ${viewport.width}`,
+      ).toBeLessThanOrEqual(overflow.innerWidth + 1);
     }
   });
 
-  test('reduced motion keeps a static, darker pressed state', async ({ page }, testInfo) => {
+  test('reduced motion keeps a static, darker pressed state', async ({
+    page,
+  }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'Runs once.');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHomepage(page);
-    const gold = page.locator('.homepage-experience button.gold-3d-btn', { hasText: 'Open the tip jar' });
+    const gold = page.locator('.homepage-experience button.gold-3d-btn', {
+      hasText: 'Open the tip jar',
+    });
     const point = await pointAt(gold);
     await page.mouse.move(point.x, point.y);
     await page.waitForTimeout(120);
     const rest = await readPressedStyle(gold);
     await page.mouse.down();
-    await page.waitForTimeout(90);
-    const pressed = await readPressedStyle(gold);
+    const pressed = await waitForPressedStyle(
+      gold,
+      (style) => style.filter !== rest.filter,
+      'reduced-motion gold should settle into its pressed state',
+    );
     await page.mouse.up();
     expect(pressed.transform).toBe(rest.transform);
     expect(pressed.scale).toBe(rest.scale);
@@ -194,11 +276,18 @@ test.describe('press response', () => {
 });
 
 test.describe('Crystal Ball actions', () => {
-  test('keeps compact Share and Home at the top and removes the two shortcuts', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop', 'The explicit viewport matrix runs once.');
+  test('keeps compact Share and Home at the top and removes the two shortcuts', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop',
+      'The explicit viewport matrix runs once.',
+    );
 
     await page.goto('/crystal-ball', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Crystal Ball' })).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.getByRole('heading', { name: 'Crystal Ball' }),
+    ).toBeVisible({ timeout: 30_000 });
     // Let the greeting typewriter finish; it re-renders the scene and can detach
     // a node between a scroll request and its box measurement.
     await page.waitForTimeout(1_800);
@@ -206,26 +295,46 @@ test.describe('Crystal Ball actions', () => {
     const home = page.getByRole('link', { name: 'Return to Home' });
 
     for (const viewport of VIEWPORTS) {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      });
       await expect(share).toBeVisible();
       await expect(home).toBeVisible();
       const shareBox = await boxNow(share);
       const homeBox = await boxNow(home);
 
-      expect(shareBox.x, `${viewport.name}: Share is left`).toBeLessThan(homeBox.x);
-      expect(Math.abs(shareBox.y - homeBox.y), `${viewport.name}: one row`).toBeLessThanOrEqual(2);
-      expect(Math.abs(shareBox.height - homeBox.height), `${viewport.name}: one scale`).toBeLessThanOrEqual(2);
-      expect(shareBox.height, `${viewport.name}: compact height`).toBeGreaterThanOrEqual(30);
-      expect(shareBox.height, `${viewport.name}: compact height`).toBeLessThanOrEqual(46);
-      expect(homeBox.width, `${viewport.name}: compact width`).toBeLessThan(160);
+      expect(shareBox.x, `${viewport.name}: Share is left`).toBeLessThan(
+        homeBox.x,
+      );
+      expect(
+        Math.abs(shareBox.y - homeBox.y),
+        `${viewport.name}: one row`,
+      ).toBeLessThanOrEqual(2);
+      expect(
+        Math.abs(shareBox.height - homeBox.height),
+        `${viewport.name}: one scale`,
+      ).toBeLessThanOrEqual(2);
+      expect(
+        shareBox.height,
+        `${viewport.name}: compact height`,
+      ).toBeGreaterThanOrEqual(30);
+      expect(
+        shareBox.height,
+        `${viewport.name}: compact height`,
+      ).toBeLessThanOrEqual(46);
+      expect(homeBox.width, `${viewport.name}: compact width`).toBeLessThan(
+        160,
+      );
 
       const overflow = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
       }));
-      expect(overflow.scrollWidth, `${viewport.name}: no horizontal overflow`).toBeLessThanOrEqual(
-        overflow.innerWidth + 1,
-      );
+      expect(
+        overflow.scrollWidth,
+        `${viewport.name}: no horizontal overflow`,
+      ).toBeLessThanOrEqual(overflow.innerWidth + 1);
     }
 
     // The Lucky Meter Home is the agreed reference; compare the rendered scale.
@@ -241,22 +350,35 @@ test.describe('Crystal Ball actions', () => {
       // The meter dock adds a 0.35rem block padding to the shared pill, so the
       // reference and Crystal Ball differ by about 3.4 px at 1440. Both remain
       // in the same compact 30-46 px band and use the same `.lucky-home-btn`.
-      expect(Math.abs(crystalBox!.height - meterBox!.height)).toBeLessThanOrEqual(5);
+      expect(
+        Math.abs(crystalBox!.height - meterBox!.height),
+      ).toBeLessThanOrEqual(5);
     } finally {
       await meter.close();
     }
 
-    await expect(page.getByRole('navigation', { name: 'Crystal Ball navigation' })).toHaveCount(0);
+    await expect(
+      page.getByRole('navigation', { name: 'Crystal Ball navigation' }),
+    ).toHaveCount(0);
     const topActions = share.locator('xpath=..');
-    await expect(topActions.getByRole('link', { name: 'Community Map' })).toHaveCount(0);
-    await expect(topActions.getByRole('link', { name: 'Luck Generator' })).toHaveCount(0);
+    await expect(
+      topActions.getByRole('link', { name: 'Community Map' }),
+    ).toHaveCount(0);
+    await expect(
+      topActions.getByRole('link', { name: 'Luck Generator' }),
+    ).toHaveCount(0);
 
     // Share must report a result without navigating away.
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+    await page
+      .context()
+      .grantPermissions(['clipboard-read', 'clipboard-write'])
+      .catch(() => {});
     page.on('dialog', (dialog) => dialog.dismiss().catch(() => {}));
     await page.setViewportSize({ width: 360, height: 780 });
     await share.click();
-    const status = page.locator('[role="status"]').filter({ hasText: /copied|Share panel|Copy the link|Unable/ });
+    const status = page
+      .locator('[role="status"]')
+      .filter({ hasText: /copied|Share panel|Copy the link|Unable/ });
     await expect(status.first()).toBeVisible({ timeout: 5_000 });
     await expect(page).toHaveURL(/\/crystal-ball$/);
 
@@ -267,30 +389,53 @@ test.describe('Crystal Ball actions', () => {
 
   test('has no broken X link in the footer', async ({ page }) => {
     await openHomepage(page);
-    await expect(page.locator('footer a[href*="x.com"], footer a[href*="twitter.com"]')).toHaveCount(0);
-    await expect(page.locator('footer a[href*="facebook.com"], footer a[href*="instagram.com"], footer a[href*="tiktok.com"]').first()).toBeVisible();
+    await expect(
+      page.locator('footer a[href*="x.com"], footer a[href*="twitter.com"]'),
+    ).toHaveCount(0);
+    await expect(
+      page
+        .locator(
+          'footer a[href*="facebook.com"], footer a[href*="instagram.com"], footer a[href*="tiktok.com"]',
+        )
+        .first(),
+    ).toBeVisible();
   });
 
-  test('legacy map URLs keep their query string when redirecting to /map', async ({ request }) => {
-    for (const source of ['/lucky-map-of-canada', '/where-luck-has-been-found-in-canada']) {
-      const response = await request.get(`${source}?story=1&ref=legacy`, { maxRedirects: 0 });
+  test('legacy map URLs keep their query string when redirecting to /map', async ({
+    request,
+  }) => {
+    for (const source of [
+      '/lucky-map-of-canada',
+      '/where-luck-has-been-found-in-canada',
+    ]) {
+      const response = await request.get(`${source}?story=1&ref=legacy`, {
+        maxRedirects: 0,
+      });
       expect(response.status(), source).toBe(308);
-      expect(response.headers()['location'], source).toContain('/map?story=1&ref=legacy');
+      expect(response.headers()['location'], source).toContain(
+        '/map?story=1&ref=legacy',
+      );
     }
   });
 });
 
 test.describe('dialog containment', () => {
-  test('checkout keeps focus inside, has a 44 px close target and restores the opener', async ({ page }) => {
+  test('checkout keeps focus inside, has a 44 px close target and restores the opener', async ({
+    page,
+  }) => {
     await openHomepage(page);
-    const opener = page.locator('#personalized button.gold-3d-btn', { hasText: 'Choose Your Reveal' });
+    const opener = page.locator('#personalized button.gold-3d-btn', {
+      hasText: 'Choose Your Reveal',
+    });
     await opener.scrollIntoViewIfNeeded();
     await opener.click();
 
     const dialog = page.getByRole('dialog', { name: 'Lucky Reveal' });
     await expect(dialog).toBeVisible({ timeout: 10_000 });
 
-    const close = dialog.getByRole('button', { name: 'Close checkout options' });
+    const close = dialog.getByRole('button', {
+      name: 'Close checkout options',
+    });
     const closeBox = await close.boundingBox();
     expect(closeBox).not.toBeNull();
     expect(closeBox!.width).toBeGreaterThanOrEqual(44);
@@ -307,12 +452,18 @@ test.describe('dialog containment', () => {
 
     for (let index = 0; index < 24; index += 1) {
       await page.keyboard.press('Tab');
-      const inside = await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
+      const inside = await page.evaluate(() =>
+        Boolean(document.activeElement?.closest('[role="dialog"]')),
+      );
       expect(inside, `Tab ${index + 1} should stay in the checkout`).toBe(true);
     }
 
-    await page.evaluate(() => document.querySelector<HTMLAnchorElement>('footer a')?.focus());
-    const afterBackgroundFocus = await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
+    await page.evaluate(() =>
+      document.querySelector<HTMLAnchorElement>('footer a')?.focus(),
+    );
+    const afterBackgroundFocus = await page.evaluate(() =>
+      Boolean(document.activeElement?.closest('[role="dialog"]')),
+    );
     expect(afterBackgroundFocus).toBe(true);
 
     await page.keyboard.press('Escape');
@@ -320,9 +471,16 @@ test.describe('dialog containment', () => {
     await expect(opener).toBeFocused();
   });
 
-  test('collection binder is a named dialog with initial focus, containment and restoration', async ({ page }) => {
-    await page.goto('/reveal', { waitUntil: 'domcontentloaded', timeout: 60_000 });
-    const opener = page.getByRole('button', { name: /View Collection/i }).first();
+  test('collection binder is a named dialog with initial focus, containment and restoration', async ({
+    page,
+  }) => {
+    await page.goto('/reveal', {
+      waitUntil: 'domcontentloaded',
+      timeout: 60_000,
+    });
+    const opener = page
+      .getByRole('button', { name: /View Collection/i })
+      .first();
     await expect(opener).toBeVisible({ timeout: 30_000 });
     const dialog = page.getByRole('dialog', { name: 'Series 1 Binder' });
 
@@ -334,11 +492,15 @@ test.describe('dialog containment', () => {
       }
       await expect(dialog).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000, intervals: [250, 500, 1_000] });
-    await expect(dialog.getByRole('button', { name: 'Close collection binder' })).toBeFocused();
+    await expect(
+      dialog.getByRole('button', { name: 'Close collection binder' }),
+    ).toBeFocused();
 
     for (let index = 0; index < 20; index += 1) {
       await page.keyboard.press('Tab');
-      const inside = await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
+      const inside = await page.evaluate(() =>
+        Boolean(document.activeElement?.closest('[role="dialog"]')),
+      );
       expect(inside, `Tab ${index + 1} should stay in the binder`).toBe(true);
     }
 
@@ -347,10 +509,20 @@ test.describe('dialog containment', () => {
     await expect(opener).toBeFocused();
   });
 
-  test('map form contains focus and the filters expose their selected state', async ({ page }) => {
-    const response = await page.goto('/map', { waitUntil: 'domcontentloaded', timeout: 60_000 });
-    test.skip(!response || response.status() >= 400, 'The map route is unavailable in this environment.');
-    await expect(page.locator('#lucky-story-map')).toBeVisible({ timeout: 30_000 });
+  test('map form contains focus and the filters expose their selected state', async ({
+    page,
+  }) => {
+    const response = await page.goto('/map', {
+      waitUntil: 'domcontentloaded',
+      timeout: 60_000,
+    });
+    test.skip(
+      !response || response.status() >= 400,
+      'The map route is unavailable in this environment.',
+    );
+    await expect(page.locator('#lucky-story-map')).toBeVisible({
+      timeout: 30_000,
+    });
 
     const allTime = page.getByRole('button', { name: 'All-Time' });
     const lastDay = page.getByRole('button', { name: 'Last 24 Hours' });
@@ -360,12 +532,19 @@ test.describe('dialog containment', () => {
     // Province markers must use the same 60 ms press response as the other
     // families, while keeping their centring transform.
     const marker = page.locator('.province-marker').first();
-    const markerBox = (await marker.isVisible().catch(() => false)) ? await marker.boundingBox() : null;
+    const markerBox = (await marker.isVisible().catch(() => false))
+      ? await marker.boundingBox()
+      : null;
     if (markerBox) {
-      await page.mouse.move(markerBox.x + markerBox.width / 2, markerBox.y + markerBox.height / 2);
+      await page.mouse.move(
+        markerBox.x + markerBox.width / 2,
+        markerBox.y + markerBox.height / 2,
+      );
       await page.mouse.down();
       await page.waitForTimeout(50);
-      const markerDuration = await marker.evaluate((element) => getComputedStyle(element).transitionDuration);
+      const markerDuration = await marker.evaluate(
+        (element) => getComputedStyle(element).transitionDuration,
+      );
       await page.mouse.up();
       expect(markerDuration.split(',')[0].trim()).toBe('0.06s');
     }
@@ -374,11 +553,17 @@ test.describe('dialog containment', () => {
     // handlers attach. A repeated idempotent tap is safe.
     await expect(async () => {
       await lastDay.click();
-      await expect(allTime).toHaveAttribute('aria-pressed', 'false', { timeout: 2_000 });
-      await expect(lastDay).toHaveAttribute('aria-pressed', 'true', { timeout: 2_000 });
+      await expect(allTime).toHaveAttribute('aria-pressed', 'false', {
+        timeout: 2_000,
+      });
+      await expect(lastDay).toHaveAttribute('aria-pressed', 'true', {
+        timeout: 2_000,
+      });
     }).toPass({ timeout: 20_000, intervals: [250, 500, 1_000] });
 
-    const opener = page.locator('button.gold-3d-btn', { hasText: 'Share your lucky story' }).first();
+    const opener = page
+      .locator('button.gold-3d-btn', { hasText: 'Share your lucky story' })
+      .first();
     const dialog = page.getByRole('dialog', { name: 'Community Stories' });
     await expect(async () => {
       if (!(await dialog.isVisible())) {
@@ -389,8 +574,12 @@ test.describe('dialog containment', () => {
 
     for (let index = 0; index < 20; index += 1) {
       await page.keyboard.press('Tab');
-      const inside = await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
-      expect(inside, `Tab ${index + 1} should stay in the story form`).toBe(true);
+      const inside = await page.evaluate(() =>
+        Boolean(document.activeElement?.closest('[role="dialog"]')),
+      );
+      expect(inside, `Tab ${index + 1} should stay in the story form`).toBe(
+        true,
+      );
     }
 
     await page.keyboard.press('Escape');
@@ -398,11 +587,20 @@ test.describe('dialog containment', () => {
     await expect(opener).toBeFocused();
   });
 
-  test('Lucky Meter hides the footer from the keyboard while the intro is locked', async ({ page }) => {
-    await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded', timeout: 60_000 });
-    await expect(page.locator('html')).toHaveAttribute('data-lucky-meter-scroll-locked', 'true', {
-      timeout: 20_000,
+  test('Lucky Meter hides the footer from the keyboard while the intro is locked', async ({
+    page,
+  }) => {
+    await page.goto('/lucky-meter', {
+      waitUntil: 'domcontentloaded',
+      timeout: 60_000,
     });
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-lucky-meter-scroll-locked',
+      'true',
+      {
+        timeout: 20_000,
+      },
+    );
 
     const state = await page.evaluate(() => {
       const footer = document.querySelector<HTMLElement>('footer');
@@ -425,15 +623,24 @@ test.describe('dialog containment', () => {
 });
 
 test.describe('recorded click audio', () => {
-  test('starts once from a real press, not on hover, and collapses rapid presses', async ({ page, browserName }) => {
-    test.skip(browserName !== 'chromium', 'Web Audio instrumentation is Chromium-only.');
+  test('starts once from a real press, not on hover, and collapses rapid presses', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'Web Audio instrumentation is Chromium-only.',
+    );
     await page.addInitScript(() => {
       const target = window as typeof window & { __clickStarts?: number[] };
       target.__clickStarts = [];
       const proto = window.AudioBufferSourceNode?.prototype;
       if (!proto) return;
       const original = proto.start;
-      proto.start = function patchedStart(this: AudioBufferSourceNode, ...args: Parameters<AudioBufferSourceNode['start']>) {
+      proto.start = function patchedStart(
+        this: AudioBufferSourceNode,
+        ...args: Parameters<AudioBufferSourceNode['start']>
+      ) {
         target.__clickStarts?.push(performance.now());
         return original.apply(this, args);
       };
@@ -441,7 +648,12 @@ test.describe('recorded click audio', () => {
 
     await openHomepage(page);
     const first = page.locator('#faq-btn-0');
-    const starts = () => page.evaluate(() => (window as typeof window & { __clickStarts?: number[] }).__clickStarts?.length ?? 0);
+    const starts = () =>
+      page.evaluate(
+        () =>
+          (window as typeof window & { __clickStarts?: number[] }).__clickStarts
+            ?.length ?? 0,
+      );
 
     // Hover is silent.
     await first.hover();
@@ -450,7 +662,10 @@ test.describe('recorded click audio', () => {
 
     await first.click();
     await expect
-      .poll(starts, { timeout: 5_000, message: 'the first press should load and start the sound' })
+      .poll(starts, {
+        timeout: 5_000,
+        message: 'the first press should load and start the sound',
+      })
       .toBeGreaterThanOrEqual(1);
     await page.waitForTimeout(300);
 
@@ -463,6 +678,9 @@ test.describe('recorded click audio', () => {
     });
     await page.waitForTimeout(250);
     const after = await starts();
-    expect(after - before, 'three clicks inside 45 ms should start at most one sound').toBeLessThanOrEqual(1);
+    expect(
+      after - before,
+      'three clicks inside 45 ms should start at most one sound',
+    ).toBeLessThanOrEqual(1);
   });
 });

@@ -4,6 +4,13 @@
 
 **Base:** main at `6a87b923def75128e739b18c9507e5a3c2451348` (Spec 323 merged as PR #2212 as `6a87b92`; Spec 322 merged earlier as PR #2211; Spec 321 merged earlier as PR #2210). Current task branch: `freebuff/922a6a8739ab3b2d14baeef8`.
 
+## Latest follow-up — Spec 325 PR #2217 six-shard Visual QA fix (2026-12-20)
+
+- All-green run `50613043906` evidence: shard 2/4 tests 1,109 s; Resonance Card per-project desktop 869.8 s, mobile-390 388.9 s (1 retry after 60 s preview timeout on native share reopen), mobile-412 212.3 s.
+- Six regular shards (`Visual QA (shard n/6)`) with two workers each; version 2 per-project green weights; planner minimizes simulated two-worker makespan; compact timing artifacts upload always, bulky reports failure-only; summarizer excludes failed attempts and names retried tests.
+- Resonance Card spec split into helper + renders/sharing/recovery specs (12 tests preserved); share-preview helper recovers once from explicit `timeout` error via Retry without weakening assertions; impact map updated.
+- PR #2217 stays open, regular, non-draft, unmerged; fresh current-head report + governance digest must be reported after the follow-up push.
+
 ## Current task — Lucky Card Reveal electrical-plasma strike and molten-metal runoff (Spec 323)
 
 **Owner request:** refine `/reveal` post-flip effects so electrical energy/impact stays blue-white plasma and a separate tier-colored molten metal flows down the card edges into connected pools and one or two attached bulb drips before cooling/fading; preserve selection, weighting, anti-repeat, daily/collection state, card data/artwork, wording/quotes, sharing, navigation, flip timing and all audio files/cues/scheduling; make every completion/fallback path reveal and finish exactly once; add real-flow desktop/mobile Playwright coverage across all tiers and fallback paths plus impact-map/shard coverage; implement after Spec Kit investigation/planning and open one regular PR.
@@ -84,7 +91,7 @@
 
 ## Recently completed — Resonance Card reliability, preview and sharing (Spec 316; merged as PR #2197 at `6e669e2`)
 
-*Historical details below describe the Spec 316 PR before merge; follow-up work is tracked in Spec 318 above.*
+_Historical details below describe the Spec 316 PR before merge; follow-up work is tracked in Spec 318 above._
 
 **Confirmed root cause:** the 15,000 ms `GENERATION_TIMEOUT_MS` in `app/lib/lucky-meter/share-card.js` expired during software-WebGL scene rendering and PNG encoding, not clipboard access. At 4× CPU throttle with SwiftShader, the scene rendered/disposed at 12.383 s, `toBlob` started at 12.403 s, and the 15 s timeout fired at ~15.236 s before `toBlob` returned; the dialog showed the generic preview error and the old auto text fallback could not share an image. Unthrottled SwiftShader baseline was 10.3–14.7 s (scene 7.5–11.7 s, encode 2.5–2.9 s), standard flags ~5.3 s, fonts/assets 0.1–0.4 s.
 
@@ -498,11 +505,11 @@ PR #2171's review found one failed test and four valid findings. All are fixed:
 
 ## Measured (production build, SwiftShader, 2026-12-14)
 
-| Size | Renderer | Canvas CSS | Buffer | Ratio |
-| --- | --- | --- | --- | --- |
-| 390 × 844 DPR 3 | three | 359 × 472 | 1077 × 1416 | 3.0× |
-| 820 × 1180 DPR 2 | three | 480 × 632 | 960 × 1264 | 2.0× |
-| 1440 × 900 DPR 2 | three | 480 × 632 | 960 × 1264 | 2.0× |
+| Size             | Renderer | Canvas CSS | Buffer      | Ratio |
+| ---------------- | -------- | ---------- | ----------- | ----- |
+| 390 × 844 DPR 3  | three    | 359 × 472  | 1077 × 1416 | 3.0×  |
+| 820 × 1180 DPR 2 | three    | 480 × 632  | 960 × 1264  | 2.0×  |
+| 1440 × 900 DPR 2 | three    | 480 × 632  | 960 × 1264  | 2.0×  |
 
 - First ready time: 13,051 ms at 390 × 844 DPR 3 and 9,663 ms at DPR 1 — both
   would have been forced to the CSS meter by the removed limits.
@@ -520,11 +527,11 @@ PR #2171's review found one failed test and four valid findings. All are fixed:
   reading and the number plaque was still empty. The final frame showed the
   stored number in its own plaque.
 
-| Size | Stored reading | Mid-pour angle / percentage / colour | Final number |
-| --- | --- | --- | --- |
-| 390 × 844 DPR 3 | 49 %, 7, Forest Green `#405B42` | 345° / 49 / Forest Green | 7 |
-| 820 × 1180 DPR 2 | 68 %, 47, Burnt Orange `#C45A24` | 195° / 68 / Burnt Orange | 47 |
-| 1440 × 900 DPR 2 | 11 %, 26, Burnt Orange `#C45A24` | 195° / 11 / Burnt Orange | 26 |
+| Size             | Stored reading                   | Mid-pour angle / percentage / colour | Final number |
+| ---------------- | -------------------------------- | ------------------------------------ | ------------ |
+| 390 × 844 DPR 3  | 49 %, 7, Forest Green `#405B42`  | 345° / 49 / Forest Green             | 7            |
+| 820 × 1180 DPR 2 | 68 %, 47, Burnt Orange `#C45A24` | 195° / 68 / Burnt Orange             | 47           |
+| 1440 × 900 DPR 2 | 11 %, 26, Burnt Orange `#C45A24` | 195° / 11 / Burnt Orange             | 26           |
 
 ## Verification
 

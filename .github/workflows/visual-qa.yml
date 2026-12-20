@@ -152,7 +152,7 @@ jobs:
 
       # The single spec decision every downstream job consumes. It fails closed
       # at each level: an unreadable file list, a selector error or a missing
-      # output leaves `mode=all`, so both shards plan the complete suite and the
+      # output leaves `mode=all`, so every shard plans the complete suite and the
       # cinematic job stays required. Only a positive `mode=subset` narrows a
       # run, and the selector itself returns `all` for unmapped paths, shared
       # code and any spec the impact map cannot reach.
@@ -274,15 +274,18 @@ jobs:
       - name: Run standalone TypeScript check
         run: pnpm exec tsc --noEmit
 
-  # Browser verification runs in two Playwright-native shards, only when the
+  # Browser verification runs in six Playwright-native shards, only when the
   # change set can affect rendered output or the visual tests. Documentation,
-  # CI, backend-only and other non-rendering changes skip both shards. The
+  # CI, backend-only and other non-rendering changes skip all shards. The
   # planning step assigns only the selected spec files, so an isolated change
   # runs the specs that cover it while the always-run homepage and accessibility
-  # specs still run. Both shards must pass; the verification-integrity audit
-  # treats any failed shard as a failed group.
+  # specs still run. Six shards on separate runners shorten the wall-clock time
+  # of the full suite while each runner keeps the proven two-worker limit, and
+  # the planner simulates that two-worker makespan from per-project green
+  # timings. Every shard must pass; the verification-integrity audit treats any failed shard as
+  # a failed group.
   visual:
-    name: Visual QA (shard ${{ matrix.shard }}/2)
+    name: Visual QA (shard ${{ matrix.shard }}/6)
     needs: changes
     if: needs.changes.outputs.visual_required == 'true'
     runs-on: ubuntu-latest
@@ -290,7 +293,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -321,7 +324,7 @@ jobs:
           fi
           node .github/scripts/plan-playwright-shards.mjs \
             --shard "${{ matrix.shard }}" \
-            --shards 2 \
+            --shards 6 \
             --exclude lucky-meter-daily-resonance.spec.ts \
             --summary "$GITHUB_STEP_SUMMARY" \
             ${select_args[@]+"${select_args[@]}"}
@@ -418,7 +421,7 @@ jobs:
         if: steps.shard-plan.outputs.spec_count != '0'
         run: pnpm run build
 
-      - name: Run visual regression tests (shard ${{ matrix.shard }} of 2)
+      - name: Run visual regression tests (shard ${{ matrix.shard }} of 6)
         if: steps.shard-plan.outputs.spec_count != '0'
         env:
           # The json reporter writes the per-spec timings summarized below. The
@@ -435,7 +438,7 @@ jobs:
         run: >-
           node .github/scripts/summarize-playwright-timings.mjs
           --results test-results/results.json
-          --shard "${{ matrix.shard }}/2"
+          --shard "${{ matrix.shard }}/6"
           --json test-results/timings.json
 
       # Diagnostics are uploaded only for a failure. A passing shard keeps its
@@ -453,12 +456,24 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
 
+      # The compact timing rows upload even for a red shard so green weights
+      # can be refreshed from the next all-green run. The bulky report above
+      # stays failure-only: this file is only the summarized JSON, a few KiB.
+      - name: Upload Playwright timing weights
+        if: always() && steps.shard-plan.outputs.spec_count != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-timings-shard-${{ matrix.shard }}
+          path: test-results/timings.json
+          retention-days: 30
+          if-no-files-found: warn
+
   # The cinematic suite animates on a wall clock, so its assertions sample
   # requestAnimationFrame and CSS transitions while the page is starved only by
   # the browser it owns. Sharing a runner with a second browser made one of them
   # pass only on retry in every run, before and after the spec was split. This
   # job gives the suite a dedicated 4-vCPU runner and a single worker, so its
-  # three projects run one after another instead of competing. Both shards
+  # three projects run one after another instead of competing. All six shards
   # exclude this file, and the planner refuses an exclusion that matches nothing,
   # so the suite still runs exactly once per pull request.
   #
@@ -569,4 +584,13 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 3
+          if-no-files-found: warn
+
+      - name: Upload Playwright timing weights
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-timings-cinematic
+          path: test-results/timings.json
+          retention-days: 30
           if-no-files-found: warn

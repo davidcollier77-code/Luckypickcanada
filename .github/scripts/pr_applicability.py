@@ -18,9 +18,43 @@ import os
 import subprocess
 import sys
 
+# Exact reviewed maintenance, tooling, test and diagnostic scripts under
+# scripts/. None is imported by the application or production build, and
+# Application Verification runs their unit tests separately. The list mirrors
+# NON_RENDERING_SCRIPTS in select-visual-specs.mjs and the case list in
+# classify-visual-changes.sh; new, renamed or unknown scripts fail closed.
+BUILD_EXEMPT_PATHS = frozenset(
+    {
+        "scripts/act/install-act.sh",
+        "scripts/act/run-act.sh",
+        "scripts/apply-optimizations.js",
+        "scripts/bootstrap-node.sh",
+        "scripts/bootstrap-pnpm.sh",
+        "scripts/cloudflare/workers-issues-to-github-setup.sh",
+        "scripts/inspect-media.py",
+        "scripts/optimize-fb.js",
+        "scripts/optimize-images.js",
+        "scripts/playwright-cli.sh",
+        "scripts/prepare-docs-refresh-baseline.js",
+        "scripts/rebase-speckit-customizations.sh",
+        "scripts/refresh-docs.js",
+        "scripts/setup-chromium-libs.sh",
+        "scripts/setup-media-tools.sh",
+        "scripts/setup-playwright-agent.sh",
+        "scripts/test-rebase-speckit-customizations.sh",
+        "scripts/test-refresh-docs-e2e.js",
+        "scripts/test-refresh-docs.js",
+        "scripts/test-support/mock-refresh-https.js",
+        "scripts/test-verify-speckit-task.sh",
+        "scripts/update-spec-kit-safely.sh",
+        "scripts/verify-deployed-lucky-meter-css.mjs",
+        "scripts/verify-speckit-task.sh",
+        "scripts/verify-startup.sh",
+    }
+)
 # Directories that are never bundled by the production build. Anything not
 # positively listed here requires the build: app code, components, configs,
-# dependencies, styles, public assets, scripts and unknown paths.
+# dependencies, styles, public assets, unknown scripts and unknown paths.
 BUILD_EXEMPT_DIRECTORIES = (
     ".agents/",
     ".docs/",
@@ -90,7 +124,7 @@ def build_exempt(path):
     candidate = _normalized(path)
     if not candidate:
         return False
-    if candidate in BUILD_EXEMPT_NAMES:
+    if candidate in BUILD_EXEMPT_NAMES or candidate in BUILD_EXEMPT_PATHS:
         return True
     if candidate.endswith(BUILD_EXEMPT_SUFFIXES):
         return True
@@ -107,7 +141,7 @@ def classify_build(paths):
         shown = ", ".join(affecting[:5])
         more = "" if len(affecting) <= 5 else " (+%d more)" % (len(affecting) - 5)
         return True, "build input(s) changed: %s%s" % (shown, more)
-    return False, "every changed path is documentation, Spec Kit, Memory Bank, CI, test or agent metadata"
+    return False, "every changed path is documentation, Spec Kit, Memory Bank, CI, test, reviewed maintenance script or agent metadata"
 
 
 def classify_visual(paths, package_json_scripts_only=False, declared_required=False, script_dir=None):

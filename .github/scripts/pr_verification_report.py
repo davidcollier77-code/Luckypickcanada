@@ -70,12 +70,28 @@ QA_SUPPORTING_CHECKS = (
         "full unit test suite and standalone TypeScript check",
     ),
     (
-        "Visual QA (shard 1/2)",
-        "Playwright visual regression shard 1",
+        "Visual QA (shard 1/6)",
+        "Playwright visual regression shard 1 of 6",
     ),
     (
-        "Visual QA (shard 2/2)",
-        "Playwright visual regression shard 2",
+        "Visual QA (shard 2/6)",
+        "Playwright visual regression shard 2 of 6",
+    ),
+    (
+        "Visual QA (shard 3/6)",
+        "Playwright visual regression shard 3 of 6",
+    ),
+    (
+        "Visual QA (shard 4/6)",
+        "Playwright visual regression shard 4 of 6",
+    ),
+    (
+        "Visual QA (shard 5/6)",
+        "Playwright visual regression shard 5 of 6",
+    ),
+    (
+        "Visual QA (shard 6/6)",
+        "Playwright visual regression shard 6 of 6",
     ),
     (
         "Visual QA (cinematic)",
@@ -318,7 +334,7 @@ def _supporting_rows(evidence):
         status, detail, run = _check_state(evidence, name)
         # The audit records the browser group once as "Visual QA"; its shard
         # rows inherit that applicability so a docs-only change does not warn
-        # merely because both shards are absent.
+        # merely because every shard is absent.
         record = audited.get(name) or (
             audited.get("Visual QA") if name.startswith("Visual QA") else None
         ) or {}

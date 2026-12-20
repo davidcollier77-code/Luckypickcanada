@@ -12,16 +12,19 @@
 # The classifier fails closed. Known non-rendering paths may skip visual QA:
 # documentation/task records, agent skill and Playwright documentation, CI
 # configuration and scripts, OpenNext queue/runtime configuration, backend API route handlers,
-# the classifier itself,
-# unit tests directly under __tests__/, root-level maintenance shell scripts, and
-# standalone Playwright configuration files that CI visual QA does not use.
-# Frontend application paths, browser/e2e tests, the QA Playwright
+# the classifier itself, all unit tests and test support under __tests__/, an exact
+# allowlist of reviewed maintenance scripts under scripts/, root-level maintenance
+# shell scripts, and standalone Playwright configuration files that CI visual QA
+# does not use. Frontend application paths, browser/e2e tests, the QA Playwright
 # configuration, visual assets and unknown paths still request visual QA.
 #
 # The root-level shell-script exemption is deliberately narrow: only a file that
-# sits at the repository root and ends in .sh. `scripts/**` stays fail-closed,
-# because a repository script can render, capture or measure the application and
-# nothing positively proves it cannot.
+# sits at the repository root and ends in .sh. Under scripts/, only the exact
+# reviewed paths listed below are exempt; every other or new script stays
+# fail-closed, because an unreviewed script can render, capture or measure the
+# application and nothing positively proves it cannot. The list is mirrored in
+# select-visual-specs.mjs and pr_applicability.py (build), and regression tests
+# guard their parity.
 #
 # package.json is never exempt by path. It is non-rendering only when the caller
 # positively establishes, with PACKAGE_JSON_SCRIPTS_ONLY=true, that the manifest
@@ -53,15 +56,34 @@ non_rendering_path() {
     # Repository automation, QA checkers and backend API route handlers.
     .specify/feature.json | .github/* | app/api/* | pages/api/*) return 0 ;;
 
-    # These two reviewed scripts validate Spec Kit task artifacts and their isolated regression fixtures;
-    # neither can change application rendering. Every other scripts/** path remains fail-closed.
-    scripts/verify-speckit-task.sh | scripts/test-verify-speckit-task.sh) return 0 ;;
+    # Exact reviewed maintenance, tooling, test and diagnostic scripts. None is
+    # imported by the application, production build or visual QA browser job;
+    # Application Verification still runs their unit tests. Every other
+    # scripts/** path, including new or renamed scripts, remains fail-closed.
+    scripts/act/install-act.sh | scripts/act/run-act.sh | \
+    scripts/apply-optimizations.js | scripts/bootstrap-node.sh | \
+    scripts/bootstrap-pnpm.sh | \
+    scripts/cloudflare/workers-issues-to-github-setup.sh | \
+    scripts/inspect-media.py | scripts/optimize-fb.js | \
+    scripts/optimize-images.js | scripts/playwright-cli.sh | \
+    scripts/prepare-docs-refresh-baseline.js | \
+    scripts/rebase-speckit-customizations.sh | scripts/refresh-docs.js | \
+    scripts/setup-chromium-libs.sh | scripts/setup-media-tools.sh | \
+    scripts/setup-playwright-agent.sh | \
+    scripts/test-rebase-speckit-customizations.sh | \
+    scripts/test-refresh-docs-e2e.js | scripts/test-refresh-docs.js | \
+    scripts/test-support/mock-refresh-https.js | \
+    scripts/test-verify-speckit-task.sh | scripts/update-spec-kit-safely.sh | \
+    scripts/verify-deployed-lucky-meter-css.mjs | \
+    scripts/verify-speckit-task.sh | scripts/verify-startup.sh) return 0 ;;
 
     # OpenNext queue/cache runtime configuration does not change rendered output.
     open-next.config.ts) return 0 ;;
 
-    # Unit-test-only changes under __tests__/.
-    __tests__/*.test.js | __tests__/*.test.jsx | __tests__/*.test.ts | __tests__/*.test.tsx) return 0 ;;
+    # All unit tests, helpers and fixtures under __tests__/. The application
+    # and production build never import this directory, and Application
+    # Verification runs the Vitest suite separately.
+    __tests__/*) return 0 ;;
 
     # The Playwright configuration the visual QA job runs stays on the visual
     # path: a change there changes how the committed baselines are produced.

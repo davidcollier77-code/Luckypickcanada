@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pr_applicability as applicability  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parent / "pr_applicability.py"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def selector_script_allowlist():
+    text = (REPO_ROOT / ".github" / "scripts" / "select-visual-specs.mjs").read_text(
+        encoding="utf-8"
+    )
+    match = re.search(r"export const NON_RENDERING_SCRIPTS = \[(.*?)\];", text, re.S)
+    if not match:
+        raise AssertionError("NON_RENDERING_SCRIPTS was not found in the selector")
+    return set(re.findall(r"'([^']+)'", match.group(1)))
 
 
 class BuildApplicabilityTests(unittest.TestCase):
@@ -47,10 +59,28 @@ class BuildApplicabilityTests(unittest.TestCase):
             "middleware.ts",
             "tailwind.config.js",
             "scripts/measure-performance.mjs",
+            "scripts/new-maintenance.sh",
         ):
             with self.subTest(path=path):
                 required, _reason = applicability.classify_build([path])
                 self.assertTrue(required)
+
+    def test_reviewed_maintenance_scripts_and_unit_tests_skip_the_build(self):
+        for path in (
+            "scripts/bootstrap-node.sh",
+            "scripts/bootstrap-pnpm.sh",
+            "scripts/playwright-cli.sh",
+            "scripts/setup-chromium-libs.sh",
+            "scripts/refresh-docs.js",
+            "scripts/verify-startup.sh",
+            "scripts/verify-speckit-task.sh",
+            "__tests__/bootstrap-node.test.js",
+            "__tests__/components/fixture.ts",
+            "__tests__/test-support/setup.js",
+        ):
+            with self.subTest(path=path):
+                required, _reason = applicability.classify_build([path])
+                self.assertFalse(required)
 
     def test_mixed_and_unknown_change_sets_require_the_build(self):
         required, _reason = applicability.classify_build(
@@ -113,6 +143,16 @@ class VisualApplicabilityTests(unittest.TestCase):
         )
         return payload
 
+    def test_reviewed_script_allowlist_matches_selector_and_classifier(self):
+        selector_paths = selector_script_allowlist()
+        self.assertEqual(selector_paths, set(applicability.BUILD_EXEMPT_PATHS))
+        self.assertGreaterEqual(len(selector_paths), 10)
+        for path in sorted(selector_paths):
+            with self.subTest(path=path):
+                payload = self._classify([path])
+                self.assertEqual(payload["build_required"], "false", path)
+                self.assertEqual(payload["visual_required"], "false", path)
+
     def test_documentation_changes_skip_visual_qa(self):
         payload = self._classify(["README.md", "specs/211-x/tasks.md", ".github/workflows/x.yml"])
         self.assertEqual(payload["visual_required"], "false")
@@ -126,6 +166,33 @@ class VisualApplicabilityTests(unittest.TestCase):
     def test_declared_visual_impact_forces_visual_qa(self):
         payload = self._classify(["README.md"], "--declared-visual-required")
         self.assertEqual(payload["visual_required"], "true")
+
+    def test_reviewed_scripts_and_all_unit_test_paths_skip_build_and_visual(self):
+        payload = self._classify(
+            [
+                "scripts/bootstrap-node.sh",
+                "scripts/setup-chromium-libs.sh",
+                "scripts/refresh-docs.js",
+                "__tests__/components/fixture.ts",
+                "__tests__/test-support/setup.js",
+            ]
+        )
+        self.assertEqual(payload["visual_required"], "false")
+        self.assertEqual(payload["build_required"], "false")
+
+    def test_unknown_or_mixed_changes_keep_build_and_visual_required(self):
+        payload = self._classify(["scripts/new-maintenance.sh"])
+        self.assertEqual(payload["visual_required"], "true")
+        self.assertEqual(payload["build_required"], "true")
+        mixed = self._classify(["scripts/bootstrap-node.sh", "components/Hero.jsx"])
+        self.assertEqual(mixed["visual_required"], "true")
+        self.assertEqual(mixed["build_required"], "true")
+        visual_test = self._classify(
+            ["__tests__/bootstrap-node.test.js", "tests/visual/homepage.spec.ts"]
+        )
+        self.assertEqual(visual_test["visual_required"], "true")
+        # Test paths were already build-exempt; visual QA is the check they need.
+        self.assertEqual(visual_test["build_required"], "false")
 
     def test_empty_change_set_fails_closed_for_both_checks(self):
         payload = self._classify([])

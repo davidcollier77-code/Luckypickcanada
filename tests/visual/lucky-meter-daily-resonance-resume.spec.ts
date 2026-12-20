@@ -353,14 +353,20 @@ test.describe('Daily Resonance resume points', () => {
   test('shows a completed reading without replaying the cinematic', async ({
     page,
   }) => {
+    // A loaded mobile runner can spend more than the 5-second expect default
+    // hydrating the route before the restored finale mounts.
+    test.slow();
     await pinNoon(page);
     await seed(page, buildState({ tierId: 'high', started: true }));
 
     await expect(page.getByTestId('lucky-spark-finale')).toHaveAttribute(
       'data-state',
       'written',
+      { timeout: 30_000 },
     );
-    await expect(page.getByTestId('lucky-meter-home')).toBeVisible();
+    await expect(page.getByTestId('lucky-meter-home')).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(page.getByTestId('lucky-meter-countdown')).toBeVisible();
     await expect(page.getByTestId('cosmic-event-stage')).toHaveCount(0);
     await expect(page.getByTestId('lucky-colour-panel')).toHaveAttribute(

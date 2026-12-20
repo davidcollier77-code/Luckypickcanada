@@ -29,6 +29,39 @@ import { discoverSpecFiles } from './plan-playwright-shards.mjs';
 export const DEFAULT_MAP_PATH = 'tests/visual/impact-map.json';
 export const DEFAULT_MODE = 'shadow';
 const SELECTION_CONFIG_PATHS = new Set([DEFAULT_MAP_PATH]);
+// Exact reviewed maintenance, tooling, test and diagnostic scripts. None is
+// imported by the application, production build or visual QA browser job;
+// Application Verification still runs their unit tests. Mirrored in
+// classify-visual-changes.sh and pr_applicability.py (BUILD_EXEMPT_PATHS), and
+// regression tests guard their parity. New or renamed scripts fail closed.
+export const NON_RENDERING_SCRIPTS = [
+  'scripts/act/install-act.sh',
+  'scripts/act/run-act.sh',
+  'scripts/apply-optimizations.js',
+  'scripts/bootstrap-node.sh',
+  'scripts/bootstrap-pnpm.sh',
+  'scripts/cloudflare/workers-issues-to-github-setup.sh',
+  'scripts/inspect-media.py',
+  'scripts/optimize-fb.js',
+  'scripts/optimize-images.js',
+  'scripts/playwright-cli.sh',
+  'scripts/prepare-docs-refresh-baseline.js',
+  'scripts/rebase-speckit-customizations.sh',
+  'scripts/refresh-docs.js',
+  'scripts/setup-chromium-libs.sh',
+  'scripts/setup-media-tools.sh',
+  'scripts/setup-playwright-agent.sh',
+  'scripts/test-rebase-speckit-customizations.sh',
+  'scripts/test-refresh-docs-e2e.js',
+  'scripts/test-refresh-docs.js',
+  'scripts/test-support/mock-refresh-https.js',
+  'scripts/test-verify-speckit-task.sh',
+  'scripts/update-spec-kit-safely.sh',
+  'scripts/verify-deployed-lucky-meter-css.mjs',
+  'scripts/verify-speckit-task.sh',
+  'scripts/verify-startup.sh',
+];
+const NON_RENDERING_SCRIPT_SET = new Set(NON_RENDERING_SCRIPTS);
 // The one spec that runs in its own dedicated job. The regular shards exclude
 // it, so the selection decides whether that job is required.
 export const CINEMATIC_SPEC = 'lucky-meter-daily-resonance.spec.ts';
@@ -39,15 +72,26 @@ export function cinematicRequired(specs) {
 }
 
 export function loadImpactMap(path = DEFAULT_MAP_PATH) {
-  if (!existsSync(path)) return { map: null, problem: `no impact map at ${path}` };
+  if (!existsSync(path))
+    return { map: null, problem: `no impact map at ${path}` };
   try {
     const payload = JSON.parse(readFileSync(path, 'utf8'));
-    if (!payload || typeof payload !== 'object' || !Array.isArray(payload.rules)) {
-      return { map: null, problem: 'impact map must be an object with a rules array' };
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      !Array.isArray(payload.rules)
+    ) {
+      return {
+        map: null,
+        problem: 'impact map must be an object with a rules array',
+      };
     }
     return { map: payload, problem: null };
   } catch (error) {
-    return { map: null, problem: `impact map is not valid JSON: ${error.message}` };
+    return {
+      map: null,
+      problem: `impact map is not valid JSON: ${error.message}`,
+    };
   }
 }
 
@@ -55,16 +99,16 @@ export function isNonRenderingPath(path) {
   if (typeof path !== 'string' || !path) return false;
   // Root-level maintenance shell scripts only; scripts/** stays visual.
   if (!path.includes('/') && path.endsWith('.sh')) return true;
-  // These exact, reviewed Spec Kit scripts validate task artifacts or isolated temporary Git fixtures;
-  // they do not render the app. All other scripts/** paths remain fail-closed.
-  if (
-    path === 'scripts/verify-speckit-task.sh' ||
-    path === 'scripts/test-verify-speckit-task.sh'
-  ) {
-    return true;
-  }
+  // Only the exact reviewed scripts are non-rendering. Every other scripts/**
+  // path, including new or renamed scripts, remains fail-closed.
+  if (NON_RENDERING_SCRIPT_SET.has(path)) return true;
   if (path.endsWith('.md')) return true;
-  if (path.startsWith('specs/') || path.startsWith('memory-bank/') || path.startsWith('.docs/')) return true;
+  if (
+    path.startsWith('specs/') ||
+    path.startsWith('memory-bank/') ||
+    path.startsWith('.docs/')
+  )
+    return true;
   if (path.startsWith('.agents/skills/')) return true;
   if (
     path === '.specify/feature.json' ||
@@ -75,12 +119,9 @@ export function isNonRenderingPath(path) {
   ) {
     return true;
   }
-  if (
-    path.startsWith('__tests__/') &&
-    /\.test\.(?:js|jsx|ts|tsx)$/.test(path)
-  ) {
-    return true;
-  }
+  // All unit tests, helpers and fixtures under __tests__/; the application and
+  // production build never import this directory and Vitest runs separately.
+  if (path.startsWith('__tests__/')) return true;
   // Standalone Playwright configurations are not used by the CI visual job.
   if (
     /^playwright\..*\.config\.ts$/.test(path) ||
@@ -100,7 +141,12 @@ function globToRegExp(pattern) {
   return new RegExp(`^${escaped}$`);
 }
 
-export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE, fullSweep = false } = {}) {
+export function selectSpecs(
+  changedPaths,
+  map,
+  discovered,
+  { mode = DEFAULT_MODE, fullSweep = false } = {},
+) {
   const all = [...new Set(discovered)].sort();
   const everything = (reason) => ({
     mode: 'all',
@@ -109,9 +155,12 @@ export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE
     reason,
   });
   if (!SELECTION_MODES.includes(mode)) {
-    return everything(`the selection mode '${mode}' is not recognised; fail-closed`);
+    return everything(
+      `the selection mode '${mode}' is not recognised; fail-closed`,
+    );
   }
-  if (fullSweep) return everything('a full Playwright sweep is required for this event');
+  if (fullSweep)
+    return everything('a full Playwright sweep is required for this event');
   if (!map) return everything('the impact map is unavailable; fail-closed');
   if (!Array.isArray(changedPaths) || changedPaths.length === 0) {
     return everything('the change set is empty or unreadable; fail-closed');
@@ -123,7 +172,9 @@ export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE
     (path) => !isNonRenderingPath(path),
   );
   if (renderingPaths.length === 0) {
-    return everything('the change set contains only non-rendering paths; fail-closed');
+    return everything(
+      'the change set contains only non-rendering paths; fail-closed',
+    );
   }
 
   const always = new Set(
@@ -161,7 +212,8 @@ export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE
     }
     for (const rule of map.rules) {
       const patterns = Array.isArray(rule.match) ? rule.match : [];
-      if (!patterns.some((pattern) => globToRegExp(pattern).test(path))) continue;
+      if (!patterns.some((pattern) => globToRegExp(pattern).test(path)))
+        continue;
       matched = true;
       if (rule.specs === 'all') {
         selectAll = true;
@@ -174,10 +226,15 @@ export function selectSpecs(changedPaths, map, discovered, { mode = DEFAULT_MODE
     if (isRendering && !matched) unmatched = true;
   }
 
-  if (selectAll) return everything('a changed path affects shared chrome or global styling');
-  if (unmatched) return everything('a changed path is not mapped to any visual spec; fail-closed');
+  if (selectAll)
+    return everything('a changed path affects shared chrome or global styling');
+  if (unmatched)
+    return everything(
+      'a changed path is not mapped to any visual spec; fail-closed',
+    );
   const specs = all.filter((spec) => selected.has(spec));
-  if (specs.length === 0) return everything('the selection is empty; fail-closed');
+  if (specs.length === 0)
+    return everything('the selection is empty; fail-closed');
   if (mode !== 'subset') {
     return {
       mode: 'shadow',
@@ -207,7 +264,9 @@ export function renderSummary(selection, discovered) {
       `Shadow mode: all ${selection.specs.length} specs still run.`,
     );
   } else {
-    lines.push(`Specs (${selection.specs.length}/${discovered.length}): ${selection.specs.join(', ')}`);
+    lines.push(
+      `Specs (${selection.specs.length}/${discovered.length}): ${selection.specs.join(', ')}`,
+    );
   }
   lines.push(
     '',
@@ -217,7 +276,12 @@ export function renderSummary(selection, discovered) {
 }
 
 function parseArguments(argv) {
-  const options = { files: null, map: DEFAULT_MAP_PATH, mode: DEFAULT_MODE, fullSweep: false };
+  const options = {
+    files: null,
+    map: DEFAULT_MAP_PATH,
+    mode: DEFAULT_MODE,
+    fullSweep: false,
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--files') options.files = argv[++index];
@@ -237,16 +301,24 @@ function main() {
     .map((line) => line.trim())
     .filter(Boolean);
   const discovered = discoverSpecFiles();
-  if (!discovered.length) throw new Error('no Playwright spec files were discovered');
+  if (!discovered.length)
+    throw new Error('no Playwright spec files were discovered');
   const { map, problem } = loadImpactMap(options.map);
   if (problem) console.warn(`::warning::Visual spec selection: ${problem}`);
-  const selection = selectSpecs(changed, map, discovered, { mode: options.mode, fullSweep: options.fullSweep });
+  const selection = selectSpecs(changed, map, discovered, {
+    mode: options.mode,
+    fullSweep: options.fullSweep,
+  });
   const lines = renderSummary(selection, discovered);
   console.log(lines.join('\n'));
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+  if (process.env.GITHUB_STEP_SUMMARY)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `mode=${selection.mode}\n`);
-    appendFileSync(process.env.GITHUB_OUTPUT, `specs=${selection.specs.join(' ')}\n`);
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `specs=${selection.specs.join(' ')}\n`,
+    );
     appendFileSync(
       process.env.GITHUB_OUTPUT,
       `cinematic_required=${selection.cinematic_required ? 'true' : 'false'}\n`,

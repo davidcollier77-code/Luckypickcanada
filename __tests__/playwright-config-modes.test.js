@@ -1,7 +1,10 @@
 // @vitest-environment node
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import standardConfig from '../playwright.config.ts';
+import standardConfig, {
+  RESPONSIVE_COMPOSITION_SPEC,
+  mobileProjectTestIgnore,
+} from '../playwright.config.ts';
 import swiftshaderConfig from '../playwright.swiftshader.config.ts';
 
 const standardConfigSource = fs.readFileSync(
@@ -62,7 +65,9 @@ describe('Playwright configuration modes', () => {
   });
 
   it('runs viewport-independent specs only in the desktop project', () => {
-    const desktop = standardConfig.projects?.find((project) => project.name === 'desktop');
+    const desktop = standardConfig.projects?.find(
+      (project) => project.name === 'desktop',
+    );
     expect(desktop?.testIgnore).toBeUndefined();
 
     const mobile = standardConfig.projects?.filter((project) =>
@@ -70,12 +75,14 @@ describe('Playwright configuration modes', () => {
     );
     expect(mobile).toHaveLength(2);
 
-    // These assert state, storage or HTTP contracts, or create their own browser
-    // context with its own viewport and device hints, so they do not read the
-    // project's layout and would otherwise repeat exactly in every project. Each
-    // one must stay scoped; the list must not grow to a spec that depends on the
-    // project's viewport.
-    const expected = [
+    // State/storage/HTTP specs create their own context or never read the
+    // project's layout, so they do not depend on the project viewport. The
+    // responsive composition spec is different: every layout test sets its
+    // own explicit viewport matrix and its mobile-emulation test creates its
+    // own mobile contexts, so running it under the mobile projects repeated
+    // the identical matrix three times. Both groups run once; the list must
+    // not grow to a spec that silently depends on the project's viewport.
+    const stateSpecs = [
       'crystal-ball-daily-limit.spec.ts',
       'crystal-ball-follow-up-outage.spec.ts',
       'crystal-ball-greeting.spec.ts',
@@ -84,19 +91,57 @@ describe('Playwright configuration modes', () => {
       'lucky-reveal-selection.spec.ts',
       'security-headers.spec.ts',
     ];
-    expect(expected).toHaveLength(7);
+    const explicitViewportSpec = 'lucky-meter-responsive-composition.spec.ts';
+    const expected = [...stateSpecs, explicitViewportSpec].sort();
+    expect(expected).toHaveLength(8);
     for (const project of mobile) {
       const ignored = (project.testIgnore ?? []).map((pattern) =>
         String(pattern).replace(/^\*\*\//, ''),
       );
       expect(ignored.sort()).toEqual(expected);
+      expect(mobileProjectTestIgnore(false)).toEqual(
+        expect.arrayContaining(expected.map((spec) => `**/${spec}`)),
+      );
     }
 
-    for (const spec of expected) {
-      const source = fs.readFileSync(new URL(`../tests/visual/${spec}`, import.meta.url), 'utf8');
-      expect(source, spec).not.toMatch(/page\.setViewportSize|testInfo\.project\.name/);
+    for (const spec of stateSpecs) {
+      const source = fs.readFileSync(
+        new URL(`../tests/visual/${spec}`, import.meta.url),
+        'utf8',
+      );
+      expect(source, spec).not.toMatch(
+        /page\.setViewportSize|testInfo\.project\.name/,
+      );
       expect(source, spec).not.toMatch(/test\.use\(\{\s*viewport/);
     }
+
+    // The responsive composition spec must keep every explicit viewport it
+    // covers even though it now runs once.
+    const responsive = fs.readFileSync(
+      new URL(`../tests/visual/${explicitViewportSpec}`, import.meta.url),
+      'utf8',
+    );
+    expect(responsive).toContain('await page.setViewportSize');
+    expect(responsive).not.toMatch(/test\.use\(\{\s*viewport/);
+    for (const width of [1440, 820, 844, 320, 360, 390, 412, 430]) {
+      expect(responsive, `missing explicit viewport width ${width}`).toContain(
+        `width: ${width}`,
+      );
+    }
+    // Removing duplicate project runs must not drop mobile emulation or the
+    // opt-in project-specific evidence captures.
+    expect(responsive).toContain('isMobile: true');
+    expect(responsive).toContain('hasTouch: true');
+    expect(responsive).toContain('testInfo.project.name');
+    expect(mobileProjectTestIgnore(true).sort()).toEqual(
+      stateSpecs.map((spec) => `**/${spec}`).sort(),
+    );
+    expect(mobileProjectTestIgnore(true)).not.toContain(
+      RESPONSIVE_COMPOSITION_SPEC,
+    );
+    expect(mobileProjectTestIgnore(false)).toContain(
+      RESPONSIVE_COMPOSITION_SPEC,
+    );
   });
 
   it('inherits the standard test directory, web server and projects', () => {
@@ -106,5 +151,4 @@ describe('Playwright configuration modes', () => {
       standardConfig.projects?.map((project) => project.name),
     );
   });
-
 });
