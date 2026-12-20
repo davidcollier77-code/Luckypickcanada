@@ -4,7 +4,7 @@
   "generated_from": [
     "Visual QA run 50252240934 (2026-12-18, head 78a4e3e): per-spec durations summed across the desktop, mobile-390 and mobile-412 projects from the run's shard timing summaries",
     "Each non-cinematic weight is the summed duration from that full green run, rounded to whole milliseconds. The cinematic lucky-meter-daily-resonance entry is kept from the previous plan for reference only because the cinematic job excludes it from both shards. lucky-meter-resonance-card uses its measured 1,151,200 ms CI duration rather than the prior 1,600,000 ms scheduling allowance: Visual QA run 50339145585 (2026-12-18, head 10c3b75) showed that the inflated weight left shard 1 (with the card spec) completing in 18.3 min while shard 2 (without the card spec) hit the 25-minute timeout. With the measured weight both shard estimates balance at 2,376,100 ms (12 specs / 13 specs).",
-    "Spec 323 adds lucky-card-reveal-vfx.spec.ts with its measured 139,499 ms local production-build Playwright duration (24 tests across the desktop, mobile-390 and mobile-412 projects, 2026-12-19, refreshed after the PR #2212 review follow-up)."
+    "Spec 323 adds lucky-card-reveal-vfx.spec.ts with its measured 178,540 ms local production-build Playwright duration (33 tests across the desktop, mobile-390 and mobile-412 projects, 2026-12-19, refreshed after permanent regression coverage for the PR #2212 review fixes)."
   ],
   "note": "Non-cinematic weights are per-spec durations measured in Visual QA run 50252240934 (head 78a4e3e), summed across the desktop, mobile-390 and mobile-412 projects and rounded to whole milliseconds. The Resonance Card weight is its measured 1,151,200 ms duration in that run; the earlier 1,600,000 ms scheduling allowance made shard 1 finish in 18.3 min while shard 2, which did not contain the card spec, exceeded the 25-minute timeout in run 50339145585 (head 10c3b75). With the measured weight both recorded-weight estimates balance at 2,376,100 ms (ratio 1.0000, inside the scheduler test's 1.1 tolerance): the card spec stays in shard 1 with complete-entry, button-experience, gold/sitewide, map-marker, mobile-accessibility, a17-render-quality, audio-mix, reveal-selection and the small follow-up/interaction specs; shard 2 contains arrival-entry, resume, responsive-composition, evidence, homepage, card-fit, stories and small specs. The cinematic entry is kept for reference only; the scheduler excludes lucky-meter-daily-resonance.spec.ts from both shards. Spec 323 adds lucky-card-reveal-vfx.spec.ts with its measured local three-project duration; the recorded-weight estimates remain balanced within the scheduler test's 1.1 tolerance. Refresh with .github/scripts/update-playwright-shard-plan.mjs when new run timing artifacts are available.",
   "weights_ms": {
@@ -17,7 +17,7 @@
     "gold-cta.spec.ts": 40700,
     "homepage-content-refresh.spec.ts": 55900,
     "homepage.spec.ts": 97000,
-    "lucky-card-reveal-vfx.spec.ts": 139499,
+    "lucky-card-reveal-vfx.spec.ts": 178540,
     "lucky-meter-a17-render-quality.spec.ts": 105700,
     "lucky-meter-arrival-entry.spec.ts": 844100,
     "lucky-meter-audio-mix.spec.ts": 13300,

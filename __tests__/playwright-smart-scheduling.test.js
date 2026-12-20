@@ -672,6 +672,41 @@ describe('visual spec selection', () => {
     expect(helper.cinematic_required).toBe(true);
   });
 
+  it('keeps shard-plan edits from widening selection beside a changed visual spec', () => {
+    const selection = selectSpecs(
+      [
+        'tests/visual/shard-plan.json',
+        'tests/visual/lucky-card-reveal-vfx.spec.ts',
+      ],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    expect(selection.mode).toBe('subset');
+    expect(selection.specs).toEqual([
+      'homepage-content-refresh.spec.ts',
+      'homepage.spec.ts',
+      'lucky-card-reveal-vfx.spec.ts',
+      'mobile-accessibility.spec.ts',
+    ]);
+    expect(selection.cinematic_required).toBe(false);
+
+    // A change set containing only the shard plan still runs the always-run specs.
+    const planOnly = selectSpecs(
+      ['tests/visual/shard-plan.json'],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    expect(planOnly.mode).toBe('subset');
+    expect(planOnly.specs).toEqual([
+      'homepage-content-refresh.spec.ts',
+      'homepage.spec.ts',
+      'mobile-accessibility.spec.ts',
+    ]);
+    expect(planOnly.cinematic_required).toBe(false);
+  });
+
   it('sends a finale change to the finale specs and the cinematic suite', () => {
     // The finale and its daily-resonance wrappers are the components the four
     // specs exercise. They are not the isolated map experience and not the
