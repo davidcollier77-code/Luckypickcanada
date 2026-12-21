@@ -40,6 +40,7 @@ const TIERS = [
 
 type TierConfig = (typeof TIERS)[number];
 type RevealWrite = { key: string; value: string; at: number };
+const EXPECTED_SLICE_DEPTHS = [-3.4, -2.27, -1.13, 0, 1.13, 2.27, 3.4];
 
 declare global {
   interface Window {
@@ -399,25 +400,6 @@ type KickSampleState = {
   samples: KickSample[];
 };
 
-type LightingOverlaySnapshot = {
-  name: string;
-  present: boolean;
-  ariaHidden: string | null;
-  pointerEvents: string;
-  borderRadius: number;
-  parentBorderRadius: number;
-  mixBlendMode: string;
-  backgroundImage: string;
-  rect: {
-    left: number;
-    top: number;
-    right: number;
-    bottom: number;
-    width: number;
-    height: number;
-  };
-};
-
 async function installKickSampler(page: Page) {
   await page.evaluate(() => {
     const started = performance.now();
@@ -561,10 +543,19 @@ async function expectTierLightingGeometry(page: Page, tier: TierConfig) {
     const cardRect = card.getBoundingClientRect();
     const stack = document.querySelector('[data-card-edge="stack"]');
     const flipWrapper = card.firstElementChild;
+    const flipElement = stack?.parentElement ?? null;
     const slices = Array.from(
       document.querySelectorAll('[data-card-edge-slice]'),
     );
-    const backfaceHidden = Array.from(card.querySelectorAll('div')).filter(
+    const readMatrix = (element: Element | null) => {
+      const transform = element ? getComputedStyle(element).transform : '';
+      if (!transform || transform === 'none') {
+        return { m11: 1, m43: 0 };
+      }
+      const matrix = new DOMMatrixReadOnly(transform);
+      return { m11: matrix.m11, m43: matrix.m43 };
+    };
+    const faceElements = Array.from(card.querySelectorAll('div')).filter(
       (element) => getComputedStyle(element).backfaceVisibility === 'hidden',
     );
     const names = [
@@ -628,16 +619,24 @@ async function expectTierLightingGeometry(page: Page, tier: TierConfig) {
         height: cardRect.height,
       },
       slices: slices.length,
+      sliceIndexes: slices.map((slice) =>
+        Number(slice.getAttribute('data-card-edge-slice')),
+      ),
       thickness: stack?.getAttribute('data-card-thickness') ?? null,
       stackTransformStyle: stack ? getComputedStyle(stack).transformStyle : '',
+      flipTransformStyle: flipElement
+        ? getComputedStyle(flipElement).transformStyle
+        : '',
       flipPerspective: flipWrapper
         ? getComputedStyle(flipWrapper).perspective
         : '',
       sliceTransforms: slices.map((slice) => getComputedStyle(slice).transform),
+      sliceDepths: slices.map((slice) => readMatrix(slice).m43),
       slicePointerEvents: slices.map(
         (slice) => getComputedStyle(slice).pointerEvents,
       ),
-      backfaceHiddenCount: backfaceHidden.length,
+      backfaceHiddenCount: faceElements.length,
+      faces: faceElements.map(readMatrix),
       overlays,
       shadow:
         shadowElement && shadowRect
@@ -653,17 +652,62 @@ async function expectTierLightingGeometry(page: Page, tier: TierConfig) {
     };
   });
   expect(geometry.slices, `${tier.tier} edge slices`).toBe(7);
+  expect(geometry.sliceIndexes, `${tier.tier} edge slice order`).toEqual([
+    0, 1, 2, 3, 4, 5, 6,
+  ]);
   expect(geometry.thickness, `${tier.tier} thickness`).toBe('8');
   expect(geometry.stackTransformStyle).toBe('preserve-3d');
+  expect(geometry.flipTransformStyle, `${tier.tier} flip transform style`).toBe(
+    'preserve-3d',
+  );
   expect(geometry.flipPerspective).toBe('1100px');
   expect(new Set(geometry.sliceTransforms).size).toBe(7);
   expect(geometry.sliceTransforms.every((value) => value !== 'none')).toBe(
     true,
   );
+  expect(geometry.sliceDepths, `${tier.tier} edge slice depths`).toHaveLength(
+    7,
+  );
+  geometry.sliceDepths.forEach((depth, index) => {
+    expect(
+      Math.abs(depth - EXPECTED_SLICE_DEPTHS[index]),
+      `${tier.tier} edge slice ${index} depth ${depth}`,
+    ).toBeLessThan(0.02);
+    if (index > 0) {
+      expect(
+        depth,
+        `${tier.tier} edge slice ${index} depth order`,
+      ).toBeGreaterThan(geometry.sliceDepths[index - 1]);
+    }
+  });
+  expect(
+    Math.abs(
+      geometry.sliceDepths[geometry.sliceDepths.length - 1] -
+        geometry.sliceDepths[0] -
+        6.8,
+    ),
+    `${tier.tier} rendered edge stack depth span`,
+  ).toBeLessThan(0.02);
   expect(geometry.slicePointerEvents.every((value) => value === 'none')).toBe(
     true,
   );
   expect(geometry.backfaceHiddenCount).toBe(2);
+  expect(geometry.faces, `${tier.tier} face transforms`).toHaveLength(2);
+  const backFace = geometry.faces.find((face) => Math.abs(face.m43 - 4) < 0.02);
+  const frontFace = geometry.faces.find(
+    (face) => Math.abs(face.m43 + 4) < 0.02,
+  );
+  expect(backFace, `${tier.tier} back face at +4 px`).toBeDefined();
+  expect(frontFace, `${tier.tier} front face at -4 px`).toBeDefined();
+  expect(backFace!.m11, `${tier.tier} back face orientation`).toBeCloseTo(1, 2);
+  expect(frontFace!.m11, `${tier.tier} front face orientation`).toBeCloseTo(
+    -1,
+    2,
+  );
+  expect(
+    Math.abs(Math.abs(frontFace!.m43 - backFace!.m43) - 8),
+    `${tier.tier} rendered face separation`,
+  ).toBeLessThan(0.02);
   expect(geometry.overlays.map((overlay) => overlay.name)).toEqual([
     'back-plasma',
     'back-shade',
@@ -1299,8 +1343,9 @@ test('reduced motion reveals the card immediately, clears generating state and w
     };
   });
   expect(reduced.guard, 'reduced-motion guard state').not.toBeNull();
-  // The canvases can mount briefly while audio preparation resolves, but
-  // reduced motion must never request a 2D context or start a draw loop.
+  // Reduced motion never mounts a canvas, requests a 2D context or starts a
+  // draw loop.
+  expect(reduced.guard!.addedCanvases, 'Canvas elements added').toBe(0);
   expect(
     reduced.guard!.twoDContextRequests,
     'Canvas 2D contexts requested',
@@ -1809,14 +1854,26 @@ test('card body thickness, directional lighting and contact shadow add physical 
     const card = document.querySelector('.card-container');
     const flipPerspectiveWrapper = card?.firstElementChild;
     const stack = document.querySelector('[data-card-edge="stack"]');
+    const flipElement = stack?.parentElement ?? null;
     const slices = Array.from(
       document.querySelectorAll('[data-card-edge-slice]'),
     );
-    const backfaceHidden = Array.from(card?.querySelectorAll('div') ?? [])
-      .filter(
-        (element) => getComputedStyle(element).backfaceVisibility === 'hidden',
-      )
-      .map((element) => getComputedStyle(element).transform);
+    const readMatrix = (element: Element | null) => {
+      const transform = element ? getComputedStyle(element).transform : '';
+      if (!transform || transform === 'none') {
+        return { m11: 1, m43: 0 };
+      }
+      const matrix = new DOMMatrixReadOnly(transform);
+      return { m11: matrix.m11, m43: matrix.m43 };
+    };
+    const backfaceElements = Array.from(
+      card?.querySelectorAll('div') ?? [],
+    ).filter(
+      (element) => getComputedStyle(element).backfaceVisibility === 'hidden',
+    );
+    const backfaceHidden = backfaceElements.map(
+      (element) => getComputedStyle(element).transform,
+    );
     const lightingMarkers = [
       'back-plasma',
       'back-shade',
@@ -1840,15 +1897,20 @@ test('card body thickness, directional lighting and contact shadow add physical 
       plasmaAngles,
       slices: slices.length,
       sliceTransforms: slices.map((el) => getComputedStyle(el).transform),
+      sliceDepths: slices.map((el) => readMatrix(el).m43),
       slicePointerEvents: slices.map(
         (el) => getComputedStyle(el).pointerEvents,
       ),
       thickness: stack?.getAttribute('data-card-thickness'),
       stackTransformStyle: stack ? getComputedStyle(stack).transformStyle : '',
+      flipTransformStyle: flipElement
+        ? getComputedStyle(flipElement).transformStyle
+        : '',
       flipPerspective: flipPerspectiveWrapper
         ? getComputedStyle(flipPerspectiveWrapper).perspective
         : '',
       backfaceHidden,
+      backfaceMatrices: backfaceElements.map(readMatrix),
       shadowPresent: Boolean(
         document.querySelector('[data-card-shadow="contact"]'),
       ),
@@ -1858,11 +1920,30 @@ test('card body thickness, directional lighting and contact shadow add physical 
   expect(body.slices).toBe(7);
   expect(body.thickness).toBe('8');
   expect(body.stackTransformStyle).toBe('preserve-3d');
+  expect(body.flipTransformStyle).toBe('preserve-3d');
   expect(body.flipPerspective).toBe('1100px');
   expect(new Set(body.sliceTransforms).size).toBe(7);
   expect(body.sliceTransforms.every((transform) => transform !== 'none')).toBe(
     true,
   );
+  expect(body.sliceDepths).toHaveLength(7);
+  EXPECTED_SLICE_DEPTHS.forEach((expectedDepth, index) => {
+    expect(
+      Math.abs(body.sliceDepths[index] - expectedDepth),
+      `Premium edge slice ${index} depth`,
+    ).toBeLessThan(0.02);
+  });
+  expect(body.backfaceMatrices).toHaveLength(2);
+  expect(
+    body.backfaceMatrices.some(
+      (face) => Math.abs(face.m43 - 4) < 0.02 && Math.abs(face.m11 - 1) < 0.02,
+    ),
+  ).toBe(true);
+  expect(
+    body.backfaceMatrices.some(
+      (face) => Math.abs(face.m43 + 4) < 0.02 && Math.abs(face.m11 + 1) < 0.02,
+    ),
+  ).toBe(true);
   // The middle slice sits on z = 0 and computes as a 2D matrix; the other six
   // report their depth offset as matrix3d.
   expect(

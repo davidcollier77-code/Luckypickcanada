@@ -4722,14 +4722,14 @@ export default function LuckyCardReveal() {
 
       {/* Existing Background Canvas */}
 
-      {isGenerating && (
+      {isGenerating && !shouldReduceMotion && (
         <canvas
           ref={bgCanvasRef}
           className="pointer-events-none fixed inset-0 z-[-10] h-full w-full"
           style={{ mixBlendMode: 'screen' }}
         />
       )}
-      {isGenerating && (
+      {isGenerating && !shouldReduceMotion && (
         <canvas
           ref={fgCanvasRef}
           className="pointer-events-none fixed inset-0 z-[30] h-full w-full"

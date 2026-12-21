@@ -100,6 +100,14 @@ describe('Lucky Card reveal presentation markup', () => {
     expect(source).not.toContain('cardPolishSheenStyle');
     expect(source).not.toContain('{!preserveCoastToCoastPolish && (');
 
+    // Reduced motion never mounts the reveal canvases.
+    expect(source).toMatch(
+      /\{isGenerating && !shouldReduceMotion && \(\s*<canvas\s+ref=\{bgCanvasRef\}/,
+    );
+    expect(source).toMatch(
+      /\{isGenerating && !shouldReduceMotion && \(\s*<canvas\s+ref=\{fgCanvasRef\}/,
+    );
+
     // Coast-to-Coast Tale keeps its authored frame and still gets the finish and
     // the tier ring, so all eleven cards share one presentation.
     expect(source).toContain(
@@ -339,7 +347,10 @@ describe('Lucky Card reveal physical depth contract', () => {
     expect(source).toContain('transform: CARD_FACE_BACK_TRANSFORM,');
     expect(source).toContain('transform: CARD_FACE_FRONT_TRANSFORM,');
     expect(source).toContain("perspective: '1100px'");
-    expect(source).toMatch(/transformStyle: 'preserve-3d'/);
+    // Both the flip container and the edge stack must preserve 3D.
+    expect(source.match(/transformStyle: 'preserve-3d'/g) || []).toHaveLength(
+      2,
+    );
 
     // Both art faces stay backface-hidden and the artwork delivery is untouched.
     expect(source.match(/backfaceVisibility: 'hidden'/g) || []).toHaveLength(2);
