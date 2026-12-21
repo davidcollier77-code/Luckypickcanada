@@ -36,6 +36,16 @@
     },
     {
       "match": [
+        "public/standard-card-*",
+        "public/premium-card-*",
+        "public/flagship-card-*",
+        "public/a_polished_high_detail_card_illustration_poster_i.*",
+        "public/IMG_20260728_220305_112042.*"
+      ],
+      "specs": ["lucky-card-reveal-vfx.spec.ts"]
+    },
+    {
+      "match": [
         "app/lucky-meter/**",
         "app/lucky-meter-client/**",
         "app/lib/lucky-meter/**",

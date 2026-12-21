@@ -798,6 +798,12 @@ async function expectRevealedTierLighting(page: Page, tier: TierConfig) {
         width: cardRect.width,
         height: cardRect.height,
       },
+      cardOffsetX: (() => {
+        const transform = card ? getComputedStyle(card).transform : '';
+        return transform && transform !== 'none'
+          ? new DOMMatrixReadOnly(transform).m41
+          : 0;
+      })(),
       reflection:
         reflection && reflectionRect
           ? {
@@ -831,6 +837,10 @@ async function expectRevealedTierLighting(page: Page, tier: TierConfig) {
   // h-12 is rem-based, so its pixel height differs with the root font size.
   expect(reflection.height).toBeGreaterThan(40);
   expect(reflection.height).toBeLessThan(52);
+  expect(
+    Math.abs(revealed.cardOffsetX),
+    `${tier.tier} card returns to horizontal center after the throw`,
+  ).toBeLessThan(0.05);
   const cardCenterX = revealed.card.left + revealed.card.width / 2;
   const reflectionCenterX = reflection.left + reflection.width / 2;
   expect(Math.abs(reflectionCenterX - cardCenterX)).toBeLessThanOrEqual(4);
@@ -1191,6 +1201,16 @@ test('tab hide/show reconciles reveal and completion deadlines once', async ({
     timeout: 4_000,
   });
   await expect.poll(() => page.locator('canvas').count()).toBe(2);
+  // Wait for audio preparation to finish and the Motion sequence to start, so
+  // its re-anchored deadlines use real elapsed time before the virtual jump.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const card = document.querySelector('.card-container');
+        return card ? getComputedStyle(card).filter : 'none';
+      }),
+    )
+    .not.toBe('none');
 
   // Hide while charging and move virtual time past the reveal deadline. No
   // reconciliation may happen until the document becomes visible again.
@@ -1337,12 +1357,46 @@ test('reduced motion reveals the card immediately, clears generating state and w
       opacity: Number.parseFloat(getComputedStyle(element).opacity) || 0,
     }));
     const shadow = document.querySelector('[data-card-shadow="contact"]');
+    const coreShadow = document.querySelector(
+      '[data-card-shadow="contact-core"]',
+    );
     const reflection = document.querySelector(
       '[data-card-reflection="standard"]',
+    );
+    const finishCounts = Object.fromEntries(
+      [
+        'gloss',
+        'specular',
+        'bevel',
+        'brushed',
+        'engrave',
+        'rim-light',
+        'metal-sweep',
+        'metal-rim',
+      ].map((layer) => [
+        layer,
+        document.querySelectorAll(`[data-card-finish-layer="${layer}"]`).length,
+      ]),
+    );
+    const metalMotionOpacities = Array.from(
+      document.querySelectorAll(
+        '[data-card-finish-layer="metal-sweep"], [data-card-finish-layer="metal-rim"]',
+      ),
+    ).map(
+      (element) => Number.parseFloat(getComputedStyle(element).opacity) || 0,
     );
     return {
       guard: guard ? { ...guard } : null,
       overlays,
+      finishCounts,
+      metalMotionOpacities,
+      coreShadow: coreShadow
+        ? {
+            opacity:
+              Number.parseFloat(getComputedStyle(coreShadow).opacity) || 0,
+            width: coreShadow.getBoundingClientRect().width,
+          }
+        : null,
       shadow: shadow
         ? {
             opacity: Number.parseFloat(getComputedStyle(shadow).opacity) || 0,
@@ -1387,6 +1441,25 @@ test('reduced motion reveals the card immediately, clears generating state and w
   expect(reduced.shadow, 'static contact shadow').not.toBeNull();
   expect(reduced.shadow!.opacity).toBeCloseTo(0.5, 2);
   expect(reduced.shadow!.width).toBeCloseTo(248, 0);
+  expect(reduced.coreShadow, 'static core contact shadow').not.toBeNull();
+  expect(reduced.coreShadow!.opacity).toBeCloseTo(0.55, 2);
+  expect(reduced.coreShadow!.width).toBeCloseTo(180, 0);
+  // Both faces keep the shared metal finish, while every one-shot metal
+  // sweep/rim layer stays clear under reduced motion.
+  expect(reduced.finishCounts).toEqual({
+    gloss: 2,
+    specular: 2,
+    bevel: 2,
+    brushed: 2,
+    engrave: 2,
+    'rim-light': 2,
+    'metal-sweep': 2,
+    'metal-rim': 2,
+  });
+  expect(reduced.metalMotionOpacities).toHaveLength(4);
+  for (const opacity of reduced.metalMotionOpacities) {
+    expect(opacity).toBeLessThanOrEqual(0.01);
+  }
   expect(reduced.reflection, 'static tier reflection').not.toBeNull();
   expect(reduced.reflection!.opacity).toBeGreaterThan(0.9);
   expect(reduced.reflection!.width).toBeCloseTo(264, 0);
@@ -1757,8 +1830,14 @@ type DepthSampleState = {
   maxBackPlasma: number;
   maxFrontPlasma: number;
   maxMoltenLight: number;
+  maxBackMetalSweep: number;
+  maxFrontMetalSweep: number;
+  maxBackMetalRim: number;
+  maxFrontMetalRim: number;
   minShadowOpacity: number;
   minShadowScaleX: number;
+  minCoreShadowOpacity: number;
+  minCoreShadowScaleX: number;
   intermediateRotation: boolean;
 };
 
@@ -1773,8 +1852,14 @@ async function installDepthSampler(page: Page) {
       maxBackPlasma: 0,
       maxFrontPlasma: 0,
       maxMoltenLight: 0,
+      maxBackMetalSweep: 0,
+      maxFrontMetalSweep: 0,
+      maxBackMetalRim: 0,
+      maxFrontMetalRim: 0,
       minShadowOpacity: 1,
       minShadowScaleX: 1,
+      minCoreShadowOpacity: 1,
+      minCoreShadowScaleX: 1,
       intermediateRotation: false,
     };
     (window as unknown as { __revealDepth?: typeof state }).__revealDepth =
@@ -1808,6 +1893,53 @@ async function installDepthSampler(page: Page) {
         state.maxMoltenLight,
         readOpacity('[data-card-lighting="front-molten"]'),
       );
+      state.maxBackMetalSweep = Math.max(
+        state.maxBackMetalSweep,
+        readOpacity(
+          '[data-card-finish-layer="metal-sweep"][data-card-metal-face="back"]',
+        ),
+      );
+      state.maxFrontMetalSweep = Math.max(
+        state.maxFrontMetalSweep,
+        readOpacity(
+          '[data-card-finish-layer="metal-sweep"][data-card-metal-face="front"]',
+        ),
+      );
+      state.maxBackMetalRim = Math.max(
+        state.maxBackMetalRim,
+        readOpacity(
+          '[data-card-finish-layer="metal-rim"][data-card-metal-face="back"]',
+        ),
+      );
+      state.maxFrontMetalRim = Math.max(
+        state.maxFrontMetalRim,
+        readOpacity(
+          '[data-card-finish-layer="metal-rim"][data-card-metal-face="front"]',
+        ),
+      );
+      const coreShadow = document.querySelector(
+        '[data-card-shadow="contact-core"]',
+      );
+      if (coreShadow) {
+        const style = getComputedStyle(coreShadow);
+        const opacity = Number.parseFloat(style.opacity);
+        if (Number.isFinite(opacity)) {
+          state.minCoreShadowOpacity = Math.min(
+            state.minCoreShadowOpacity,
+            opacity,
+          );
+        }
+        const matrix = style.transform.match(/matrix\(([^)]+)\)/);
+        if (matrix) {
+          const scaleX = Number.parseFloat(matrix[1].split(',')[0]);
+          if (Number.isFinite(scaleX) && scaleX > 0.1) {
+            state.minCoreShadowScaleX = Math.min(
+              state.minCoreShadowScaleX,
+              scaleX,
+            );
+          }
+        }
+      }
       const shadow = document.querySelector('[data-card-shadow="contact"]');
       if (shadow) {
         const style = getComputedStyle(shadow);
@@ -2062,6 +2194,18 @@ test('card body thickness, directional lighting and contact shadow add physical 
   expect(depth.maxMoltenLight, 'molten under-light peaks').toBeGreaterThan(0.5);
   expect(depth.minShadowOpacity, 'contact shadow lifts').toBeLessThan(0.4);
   expect(depth.minShadowScaleX, 'contact shadow shrinks').toBeLessThan(0.8);
+  expect(depth.minCoreShadowOpacity, 'core shadow lifts').toBeLessThan(0.3);
+  expect(depth.minCoreShadowScaleX, 'core shadow shrinks').toBeLessThan(0.72);
+  expect(depth.maxBackMetalSweep, 'back metal sheen travels').toBeGreaterThan(
+    0.25,
+  );
+  expect(depth.maxFrontMetalSweep, 'front metal sheen travels').toBeGreaterThan(
+    0.3,
+  );
+  expect(depth.maxBackMetalRim, 'back rim catches light').toBeGreaterThan(0.3);
+  expect(depth.maxFrontMetalRim, 'front rim catches light').toBeGreaterThan(
+    0.35,
+  );
   // Every lighting overlay returns to rest once the sequence ends.
   expect(collected.finalMolten).toBeLessThan(0.1);
   expect(collected.finalPlasma).toBeLessThan(0.1);
@@ -2112,4 +2256,783 @@ test('context loss after reveal completes immediately without a second write', a
   );
   expect(collectionEvents).toBe(1);
   expect(pageErrors).toEqual([]);
+});
+
+type FrontCardFixture = {
+  id: string;
+  title: string;
+  tier: 'standard' | 'premium' | 'flagship';
+  image: string;
+};
+
+const ALL_FRONT_CARD_ASSETS: FrontCardFixture[] = [
+  {
+    id: 'number-seeker',
+    title: 'The Number Seeker',
+    tier: 'standard',
+    image: '/standard-card-number-seeker.avif',
+  },
+  {
+    id: 'iron-horseshoe',
+    title: 'The Iron Horseshoe',
+    tier: 'standard',
+    image: '/standard-card-iron-horseshoe.avif',
+  },
+  {
+    id: 'emerald-clover',
+    title: 'The Emerald Four-Leaf',
+    tier: 'standard',
+    image: '/standard-card-emerald-four-leaf.avif',
+  },
+  {
+    id: 'guiding-star',
+    title: 'The Guiding Star',
+    tier: 'standard',
+    image: '/standard-card-guiding-star.avif',
+  },
+  {
+    id: 'optimists-path',
+    title: "The Optimist's Path",
+    tier: 'standard',
+    image: '/standard-card-optimists-path.avif',
+  },
+  {
+    id: 'cosmic-flow',
+    title: 'Cosmic Flow',
+    tier: 'standard',
+    image: '/standard-card-cosmic-flow.avif',
+  },
+  {
+    id: 'northern-lights',
+    title: 'The Northern Lights',
+    tier: 'premium',
+    image: '/premium-card-northern-lights.avif',
+  },
+  {
+    id: 'coast-to-coast-tale',
+    title: 'Coast-to-Coast Tale',
+    tier: 'premium',
+    image: '/premium-card-coast-to-coast-tale.avif',
+  },
+  {
+    id: 'lucky-canadian-moose',
+    title: 'Lucky Canadian Moose',
+    tier: 'premium',
+    image: '/a_polished_high_detail_card_illustration_poster_i.avif',
+  },
+  {
+    id: 'flagship-card',
+    title: 'The Flagship Card',
+    tier: 'flagship',
+    image: '/flagship-card-golden-maple-clover.avif',
+  },
+  {
+    id: 'lucky-golden-pick',
+    title: 'Lucky Golden Pick',
+    tier: 'flagship',
+    image: '/flagship-card-lucky-golden-pick.avif',
+  },
+];
+
+async function currentLocalDateKey(page: Page) {
+  return page.evaluate(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+      2,
+      '0',
+    )}-${String(now.getDate()).padStart(2, '0')}`;
+  });
+}
+
+async function seedStoredReveal(
+  page: Page,
+  card: FrontCardFixture,
+  quote = 'Stored metal collectible reveal check.',
+) {
+  if (!page.url().startsWith('http')) {
+    await page.goto('/reveal', {
+      waitUntil: 'domcontentloaded',
+      timeout: 60_000,
+    });
+  }
+  const dateKey = await currentLocalDateKey(page);
+  await page.evaluate(
+    ({ selected, revealDate, storedQuote }) => {
+      localStorage.setItem(
+        'lucky-pick-canada-todays-lucky-moment',
+        JSON.stringify({
+          cardId: selected.id,
+          quote: storedQuote,
+          revealDate,
+        }),
+      );
+      localStorage.setItem('unlockedCards', JSON.stringify([selected.id]));
+    },
+    { selected: card, revealDate: dateKey, storedQuote: quote },
+  );
+  await page.goto('/reveal', {
+    waitUntil: 'domcontentloaded',
+    timeout: 60_000,
+  });
+  await expect(page.locator(`[data-reveal-stage="${card.tier}"]`)).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(
+    page.getByRole('heading', { name: card.title, exact: true }),
+  ).toBeVisible();
+  const frontImage = page.locator(`[data-card-front-image="${card.id}"]`);
+  await expect(frontImage).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(
+      () =>
+        page.evaluate((id) => {
+          const image = document.querySelector(
+            `[data-card-front-image="${id}"]`,
+          ) as HTMLImageElement | null;
+          return image ? image.complete && image.naturalWidth > 0 : false;
+        }, card.id),
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+}
+
+test('all 11 front-card assets render with unified metal construction and tier materials', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.goto('/reveal', {
+    waitUntil: 'domcontentloaded',
+    timeout: 60_000,
+  });
+
+  for (const card of ALL_FRONT_CARD_ASSETS) {
+    await seedStoredReveal(page, card);
+    const inspection = await page.evaluate((selected) => {
+      const container = document.querySelector(
+        '.card-container',
+      ) as HTMLElement | null;
+      if (!container) throw new Error('card-container missing');
+      const stack = document.querySelector(
+        '[data-card-edge="stack"]',
+      ) as HTMLElement | null;
+      const flip = stack?.parentElement as HTMLElement | null;
+      const frontFrame = container.querySelector(
+        '[data-card-frame="polish"]',
+      ) as HTMLElement | null;
+      const frontFace = frontFrame?.parentElement as HTMLElement | null;
+      const frontImage = container.querySelector(
+        `[data-card-front-image="${selected.id}"]`,
+      ) as HTMLImageElement | null;
+      const backArt = container.querySelector(
+        '[data-card-back-art="fitted"]',
+      ) as HTMLElement | null;
+      const backImage = backArt?.querySelector(
+        'img',
+      ) as HTMLImageElement | null;
+      const containerRect = container.getBoundingClientRect();
+      const frontFrameRect = frontFrame?.getBoundingClientRect();
+      const frontImageRect = frontImage?.getBoundingClientRect();
+      const backRect = backImage?.getBoundingClientRect();
+      const backArtRect = backArt?.getBoundingClientRect();
+      const flipTransform = flip ? getComputedStyle(flip).transform : 'none';
+      const flipMatrix =
+        flipTransform && flipTransform !== 'none'
+          ? new DOMMatrixReadOnly(flipTransform)
+          : null;
+      const finishLayers = Object.fromEntries(
+        [
+          'gloss',
+          'specular',
+          'bevel',
+          'brushed',
+          'engrave',
+          'rim-light',
+          'metal-sweep',
+          'metal-rim',
+        ].map((layer) => [
+          layer,
+          frontFrame?.querySelectorAll(`[data-card-finish-layer="${layer}"]`)
+            .length ?? 0,
+        ]),
+      );
+      const slices = Array.from(
+        container.querySelectorAll('[data-card-edge-slice]'),
+      ).map((element) => {
+        const style = getComputedStyle(element);
+        const backgroundImage = style.backgroundImage;
+        const match = backgroundImage.match(/rgb\((\d+), (\d+), (\d+)\)/);
+        const repeatingIndex = backgroundImage.indexOf(
+          'repeating-linear-gradient(',
+        );
+        const baseMatch = /(?:^|,\s*)linear-gradient\(/.exec(backgroundImage);
+        return {
+          index: Number(element.getAttribute('data-card-edge-slice')),
+          transform: style.transform,
+          backgroundImage,
+          grainFirst:
+            repeatingIndex >= 0 &&
+            (!baseMatch || repeatingIndex < baseMatch.index),
+          firstRgb: match
+            ? [Number(match[1]), Number(match[2]), Number(match[3])]
+            : null,
+        };
+      });
+      let assetSample: {
+        corners: number[];
+        edgeMids: number[];
+        centerAlpha: number;
+        bezelAverage: { r: number; g: number; b: number; count: number };
+      } | null = null;
+      if (frontImage && frontImage.complete && frontImage.naturalWidth > 0) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 560;
+        canvas.height = 810;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('2d context unavailable');
+        context.drawImage(frontImage, 0, 0, 560, 810);
+        const { data } = context.getImageData(0, 0, 560, 810);
+        const alphaAt = (x: number, y: number) => data[(y * 560 + x) * 4 + 3];
+        let red = 0;
+        let green = 0;
+        let blue = 0;
+        let count = 0;
+        for (let y = 0; y < 810; y += 2) {
+          for (let x = 0; x < 560; x += 2) {
+            if (x >= 18 && x < 542 && y >= 26 && y < 772) continue;
+            const index = (y * 560 + x) * 4;
+            if (data[index + 3] < 250) continue;
+            red += data[index];
+            green += data[index + 1];
+            blue += data[index + 2];
+            count += 1;
+          }
+        }
+        assetSample = {
+          corners: [
+            alphaAt(0, 0),
+            alphaAt(559, 0),
+            alphaAt(0, 809),
+            alphaAt(559, 809),
+          ],
+          edgeMids: [
+            alphaAt(0, 405),
+            alphaAt(559, 405),
+            alphaAt(280, 0),
+            alphaAt(280, 809),
+          ],
+          centerAlpha: alphaAt(280, 405),
+          bezelAverage: {
+            r: red / count,
+            g: green / count,
+            b: blue / count,
+            count,
+          },
+        };
+      }
+      const daily = JSON.parse(
+        localStorage.getItem('lucky-pick-canada-todays-lucky-moment') ?? '{}',
+      ) as { cardId?: string; revealDate?: string };
+      return {
+        container: {
+          width: containerRect.width,
+          height: containerRect.height,
+          left: containerRect.left,
+          right: containerRect.right,
+        },
+        frontFrame: frontFrame
+          ? {
+              width: frontFrameRect?.width ?? 0,
+              height: frontFrameRect?.height ?? 0,
+              backgroundImage: getComputedStyle(frontFrame).backgroundImage,
+              backgroundColor: getComputedStyle(frontFrame).backgroundColor,
+              frame: frontFrame.getAttribute('data-card-frame'),
+              surface: frontFrame.getAttribute('data-card-surface'),
+              tierRingCount: frontFrame.querySelectorAll('[data-tier]').length,
+            }
+          : null,
+        frontFace: frontFace
+          ? {
+              backfaceVisibility:
+                getComputedStyle(frontFace).backfaceVisibility,
+            }
+          : null,
+        flipM11: flipMatrix?.m11 ?? null,
+        frontImage: frontImage
+          ? {
+              alt: frontImage.alt,
+              src: frontImage.currentSrc,
+              complete: frontImage.complete,
+              naturalWidth: frontImage.naturalWidth,
+              naturalHeight: frontImage.naturalHeight,
+              objectFit: getComputedStyle(frontImage).objectFit,
+              visible: frontImage.getClientRects().length > 0,
+              rect: frontImageRect
+                ? {
+                    left: frontImageRect.left,
+                    top: frontImageRect.top,
+                    width: frontImageRect.width,
+                    height: frontImageRect.height,
+                  }
+                : null,
+            }
+          : null,
+        assetSample,
+        edgeMaterial: stack?.getAttribute('data-card-edge-material'),
+        bodyTier: container.getAttribute('data-card-body'),
+        silhouette: container.getAttribute('data-card-silhouette'),
+        finishLayers,
+        slices,
+        backArt: backArt
+          ? {
+              fitted: backArt.getAttribute('data-card-back-art'),
+              imgSrc: backImage?.currentSrc ?? '',
+              naturalWidth: backImage?.naturalWidth ?? 0,
+              naturalHeight: backImage?.naturalHeight ?? 0,
+              inlineWidth: backImage?.style.width ?? '',
+              inlineLeft: backImage?.style.left ?? '',
+              inlineTop: backImage?.style.top ?? '',
+              rect: backRect
+                ? {
+                    left: backRect.left - containerRect.left,
+                    top: backRect.top - containerRect.top,
+                    width: backRect.width,
+                    height: backRect.height,
+                  }
+                : null,
+              artRect: backArtRect
+                ? {
+                    left: backArtRect.left - containerRect.left,
+                    top: backArtRect.top - containerRect.top,
+                    width: backArtRect.width,
+                    height: backArtRect.height,
+                  }
+                : null,
+            }
+          : null,
+        dailyCardId: daily.cardId,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    }, card);
+
+    expect(inspection.container.width, `${card.id} width`).toBeCloseTo(280, 0);
+    expect(inspection.container.height, `${card.id} height`).toBeCloseTo(
+      405,
+      0,
+    );
+    expect(
+      inspection.flipM11,
+      `${card.id} stored front orientation`,
+    ).toBeCloseTo(-1, 2);
+    expect(inspection.frontFace?.backfaceVisibility).toBe('hidden');
+    expect(inspection.frontFrame, `${card.id} shared frame`).not.toBeNull();
+    expect(inspection.frontFrame!.frame).toBe('polish');
+    expect(inspection.frontFrame!.surface).toBe(card.tier);
+    // The front face sits 4 px in front of the card's mid-plane inside the
+    // 1100 px perspective, so its projected size differs by under 0.4%.
+    expect(
+      Math.abs(inspection.frontFrame!.width - inspection.container.width) /
+        inspection.container.width,
+      `${card.id} frame width fit`,
+    ).toBeLessThan(0.01);
+    expect(
+      Math.abs(inspection.frontFrame!.height - inspection.container.height) /
+        inspection.container.height,
+      `${card.id} frame height fit`,
+    ).toBeLessThan(0.01);
+    expect(inspection.frontFrame!.backgroundImage).toContain('linear-gradient');
+    expect(inspection.frontFrame!.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(inspection.frontFrame!.tierRingCount).toBe(1);
+    expect(inspection.bodyTier).toBe(card.tier);
+    expect(inspection.edgeMaterial).toBe(card.tier);
+    expect(inspection.silhouette).toBe('machined-metal');
+
+    expect(inspection.frontImage, `${card.id} front image`).not.toBeNull();
+    const front = inspection.frontImage!;
+    expect(front.alt).toBe(card.title);
+    expect(front.src).toMatch(new RegExp(`${card.image.replace('.', '\\.')}$`));
+    expect(front.complete).toBe(true);
+    expect(front.naturalWidth).toBe(560);
+    expect(front.naturalHeight).toBe(810);
+    expect(front.objectFit).toBe('cover');
+    expect(front.visible).toBe(true);
+    expect(Math.abs(front.rect!.width - 280) / 280).toBeLessThan(0.01);
+    expect(Math.abs(front.rect!.height - 405) / 405).toBeLessThan(0.01);
+
+    // The actual loaded artwork covers the full canvas with transparent corners
+    // and opaque metal perimeter, so no transparent margin exposes a backing.
+    expect(inspection.assetSample, `${card.id} asset pixels`).not.toBeNull();
+    const sample = inspection.assetSample!;
+    for (const corner of sample.corners) {
+      expect(corner, `${card.id} transparent corner`).toBeLessThanOrEqual(6);
+    }
+    for (const edge of sample.edgeMids) {
+      expect(edge, `${card.id} opaque perimeter`).toBeGreaterThanOrEqual(240);
+    }
+    expect(sample.centerAlpha).toBeGreaterThanOrEqual(250);
+    expect(sample.bezelAverage.count).toBeGreaterThan(1000);
+    const { r, g, b } = sample.bezelAverage;
+    if (card.tier === 'standard') {
+      expect(r, `${card.id} bronze warmth`).toBeGreaterThan(g);
+      expect(g).toBeGreaterThan(b);
+      expect(r - b).toBeGreaterThanOrEqual(18);
+      expect(r - b).toBeLessThan(42);
+      expect(g / r).toBeLessThan(0.81);
+    } else if (card.tier === 'premium') {
+      expect(b, `${card.id} cool pewter`).toBeGreaterThan(r);
+      expect(b - r).toBeLessThanOrEqual(28);
+      expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(28);
+    } else {
+      expect(r, `${card.id} rich gold`).toBeGreaterThan(g);
+      expect(g).toBeGreaterThan(b);
+      expect(r - b).toBeGreaterThanOrEqual(38);
+      expect(g / r).toBeGreaterThanOrEqual(0.77);
+    }
+
+    expect(inspection.finishLayers).toEqual({
+      gloss: 1,
+      specular: 1,
+      bevel: 1,
+      brushed: 1,
+      engrave: 1,
+      'rim-light': 1,
+      'metal-sweep': 1,
+      'metal-rim': 1,
+    });
+    expect(inspection.slices, `${card.id} edge stack`).toHaveLength(7);
+    expect(
+      new Set(inspection.slices.map((slice) => slice.transform)).size,
+    ).toBe(7);
+    for (const slice of inspection.slices.filter(
+      (item) => item.index > 0 && item.index < 6,
+    )) {
+      expect(slice.firstRgb, `${card.id} dark metal slice`).not.toBeNull();
+      const maxChannel = Math.max(...slice.firstRgb!);
+      expect(
+        maxChannel,
+        `${card.id} slice ${slice.index} not cream`,
+      ).toBeLessThan(190);
+      expect(slice.backgroundImage).toContain('repeating-linear-gradient');
+      expect(
+        slice.grainFirst,
+        `${card.id} slice ${slice.index} brushed grain paints above metal`,
+      ).toBe(true);
+    }
+
+    expect(inspection.backArt, `${card.id} fitted back art`).not.toBeNull();
+    const back = inspection.backArt!;
+    expect(back.fitted).toBe('fitted');
+    expect(back.naturalWidth).toBe(512);
+    expect(back.naturalHeight).toBe(512);
+    expect(back.imgSrc).toContain('IMG_20260728_220305_112042');
+    expect(back.rect).not.toBeNull();
+    expect(back.artRect).not.toBeNull();
+    // The fitted 512/309 image width is relative to the rendered face, which
+    // is perspective-projected inside the 1100 px flip scene.
+    expect(
+      back.rect!.width / back.artRect!.width,
+      `${card.id} fitted back scale`,
+    ).toBeCloseTo(512 / 309, 2);
+    expect(Math.abs(back.rect!.width - back.rect!.height)).toBeLessThan(1);
+    // Map the measured visible back-card bounds ([101,44]-[410,466] of the
+    // 512x512 file) onto the rendered face: full width, no crop, centred.
+    const visibleLeft =
+      back.rect!.left + (101 / 512) * back.rect!.width - back.artRect!.left;
+    const visibleRight =
+      back.rect!.left + (410 / 512) * back.rect!.width - back.artRect!.left;
+    const visibleTop =
+      back.rect!.top + (44 / 512) * back.rect!.height - back.artRect!.top;
+    const visibleBottom =
+      back.rect!.top + (466 / 512) * back.rect!.height - back.artRect!.top;
+    expect(Math.abs(visibleLeft), `${card.id} back left fit`).toBeLessThan(1);
+    expect(
+      Math.abs(visibleRight - back.artRect!.width),
+      `${card.id} back right fit`,
+    ).toBeLessThan(1);
+    expect(visibleTop, `${card.id} back top rail`).toBeGreaterThan(8);
+    expect(visibleTop, `${card.id} back top rail`).toBeLessThan(15);
+    expect(
+      back.artRect!.height - visibleBottom,
+      `${card.id} back bottom rail`,
+    ).toBeGreaterThan(8);
+    expect(
+      back.artRect!.height - visibleBottom,
+      `${card.id} back bottom rail`,
+    ).toBeLessThan(15);
+
+    expect(inspection.dailyCardId).toBe(card.id);
+    expect(
+      inspection.overflow,
+      `${card.id} horizontal overflow`,
+    ).toBeLessThanOrEqual(1);
+  }
+
+  expect(pageErrors).toEqual([]);
+});
+
+test('back presentation fits the untouched artwork and stored reveals show the front', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.goto('/reveal', {
+    waitUntil: 'domcontentloaded',
+    timeout: 60_000,
+  });
+  await expect(
+    page.getByRole('button', { name: "Reveal Today's Luck" }),
+  ).toBeVisible({ timeout: 30_000 });
+  const initial = await page.evaluate(() => {
+    const container = document.querySelector('.card-container') as HTMLElement;
+    const stack = document.querySelector(
+      '[data-card-edge="stack"]',
+    ) as HTMLElement;
+    const flip = stack.parentElement as HTMLElement;
+    const transform = getComputedStyle(flip).transform;
+    const matrix =
+      transform && transform !== 'none'
+        ? new DOMMatrixReadOnly(transform)
+        : null;
+    const back = document.querySelector(
+      '[data-card-back-art="fitted"] img',
+    ) as HTMLImageElement;
+    const backRect = back.getBoundingClientRect();
+    const cardRect = container.getBoundingClientRect();
+    return {
+      flipM11: matrix?.m11 ?? 1,
+      backLoaded: back.complete && back.naturalWidth === 512,
+      backAlt: back.alt,
+      fitsWidth: backRect.left + (101 / 512) * backRect.width - cardRect.left,
+      fitsRight:
+        cardRect.right - (backRect.left + (410 / 512) * backRect.width),
+      topRail: backRect.top + (44 / 512) * backRect.height - cardRect.top,
+      bottomRail:
+        cardRect.bottom - (backRect.top + (466 / 512) * backRect.height),
+    };
+  });
+  expect(initial.flipM11).toBeCloseTo(1, 2);
+  expect(initial.backLoaded).toBe(true);
+  expect(initial.backAlt).toBe('Card Back Face');
+  expect(Math.abs(initial.fitsWidth)).toBeLessThan(1.2);
+  expect(Math.abs(initial.fitsRight)).toBeLessThan(1.2);
+  expect(initial.topRail).toBeGreaterThan(8);
+  expect(initial.topRail).toBeLessThan(15);
+  expect(initial.bottomRail).toBeGreaterThan(8);
+  expect(initial.bottomRail).toBeLessThan(15);
+
+  const goldenPick = ALL_FRONT_CARD_ASSETS.find(
+    (card) => card.id === 'flagship-card',
+  )!;
+  await seedStoredReveal(page, goldenPick);
+  const stored = await page.evaluate(() => {
+    const stack = document.querySelector(
+      '[data-card-edge="stack"]',
+    ) as HTMLElement;
+    const flip = stack.parentElement as HTMLElement;
+    const transform = getComputedStyle(flip).transform;
+    const matrix =
+      transform && transform !== 'none'
+        ? new DOMMatrixReadOnly(transform)
+        : null;
+    const front = document.querySelector(
+      '[data-card-front-image="flagship-card"]',
+    ) as HTMLImageElement | null;
+    return {
+      flipM11: matrix?.m11 ?? 0,
+      frontSrc: front?.currentSrc ?? '',
+      frontWidth: front?.naturalWidth ?? 0,
+      frontAlt: front?.alt ?? '',
+    };
+  });
+  expect(stored.flipM11).toBeCloseTo(-1, 2);
+  expect(stored.frontSrc).toMatch(/flagship-card-golden-maple-clover\.avif$/);
+  expect(stored.frontWidth).toBe(560);
+  expect(stored.frontAlt).toBe('The Flagship Card');
+  expect(pageErrors).toEqual([]);
+});
+
+test('failed front artwork keeps the shared metal body and never exposes a backing slab', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.goto('/reveal', {
+    waitUntil: 'domcontentloaded',
+    timeout: 60_000,
+  });
+  const goldenPick = ALL_FRONT_CARD_ASSETS.find(
+    (card) => card.id === 'lucky-golden-pick',
+  )!;
+  const dateKey = await currentLocalDateKey(page);
+  await page.evaluate(
+    ({ selected, revealDate }) => {
+      localStorage.setItem(
+        'lucky-pick-canada-todays-lucky-moment',
+        JSON.stringify({
+          cardId: selected.id,
+          quote: 'Image failure fallback check.',
+          revealDate,
+        }),
+      );
+      localStorage.setItem('unlockedCards', JSON.stringify([selected.id]));
+    },
+    { selected: goldenPick, revealDate: dateKey },
+  );
+  await page.route('**/flagship-card-lucky-golden-pick.*', (route) =>
+    route.abort(),
+  );
+  await page.goto('/reveal', {
+    waitUntil: 'domcontentloaded',
+    timeout: 60_000,
+  });
+  await expect(page.locator('[data-reveal-stage="flagship"]')).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(
+    page.getByRole('heading', { name: 'Lucky Golden Pick', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('[data-card-fallback="metal"]')).toBeVisible({
+    timeout: 15_000,
+  });
+  const fallback = await page.evaluate(() => {
+    const container = document.querySelector('.card-container') as HTMLElement;
+    const frame = container.querySelector(
+      '[data-card-frame="polish"]',
+    ) as HTMLElement;
+    const fallbackElement = container.querySelector(
+      '[data-card-fallback="metal"]',
+    ) as HTMLElement;
+    const stack = container.querySelector(
+      '[data-card-edge="stack"]',
+    ) as HTMLElement;
+    const flip = stack.parentElement as HTMLElement;
+    const transform = getComputedStyle(flip).transform;
+    const matrix =
+      transform && transform !== 'none'
+        ? new DOMMatrixReadOnly(transform)
+        : null;
+    const rect = container.getBoundingClientRect();
+    const frameRect = frame.getBoundingClientRect();
+    const layers = [
+      'gloss',
+      'specular',
+      'bevel',
+      'brushed',
+      'engrave',
+      'rim-light',
+      'metal-sweep',
+      'metal-rim',
+    ];
+    return {
+      width: rect.width,
+      height: rect.height,
+      frameMatchesCard:
+        Math.abs(frameRect.width - rect.width) < 2 &&
+        Math.abs(frameRect.height - rect.height) < 2,
+      frameBackground: getComputedStyle(frame).backgroundImage,
+      frameColor: getComputedStyle(frame).backgroundColor,
+      fallbackText: fallbackElement.textContent?.trim() ?? '',
+      frontImageCount: container.querySelectorAll('[data-card-front-image]')
+        .length,
+      finishLayers: Object.fromEntries(
+        layers.map((layer) => [
+          layer,
+          frame.querySelectorAll(`[data-card-finish-layer="${layer}"]`).length,
+        ]),
+      ),
+      reflection: Boolean(
+        container.parentElement?.querySelector(
+          '[data-card-reflection="flagship"]',
+        ),
+      ),
+      flipM11: matrix?.m11 ?? 0,
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+    };
+  });
+  expect(fallback.width).toBeCloseTo(280, 0);
+  expect(fallback.height).toBeCloseTo(405, 0);
+  expect(fallback.frameMatchesCard).toBe(true);
+  expect(fallback.frameBackground).toContain('linear-gradient');
+  expect(fallback.frameColor).not.toBe('rgba(0, 0, 0, 0)');
+  expect(fallback.fallbackText).toContain('Lucky Pick');
+  expect(fallback.frontImageCount).toBe(0);
+  expect(fallback.finishLayers).toEqual({
+    gloss: 1,
+    specular: 1,
+    bevel: 1,
+    brushed: 1,
+    engrave: 1,
+    'rim-light': 1,
+    'metal-sweep': 1,
+    'metal-rim': 1,
+  });
+  expect(fallback.reflection).toBe(true);
+  expect(fallback.flipM11).toBeCloseTo(-1, 2);
+  expect(fallback.overflow).toBeLessThanOrEqual(1);
+  expect(pageErrors).toEqual([]);
+});
+
+test('a 360 px phone viewport keeps the metal card fitted without horizontal overflow', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 360, height: 740 });
+  const goldenPick = ALL_FRONT_CARD_ASSETS.find(
+    (card) => card.id === 'lucky-golden-pick',
+  )!;
+  await seedStoredReveal(page, goldenPick);
+  const layout = await page.evaluate(() => {
+    const container = document.querySelector('.card-container') as HTMLElement;
+    const image = container.querySelector(
+      '[data-card-front-image="lucky-golden-pick"]',
+    ) as HTMLImageElement;
+    const rect = container.getBoundingClientRect();
+    const imageRect = image.getBoundingClientRect();
+    return {
+      innerWidth: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      bodyScrollWidth: document.body.scrollWidth,
+      card: {
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      },
+      image: {
+        left: imageRect.left,
+        right: imageRect.right,
+        width: imageRect.width,
+        height: imageRect.height,
+        naturalWidth: image.naturalWidth,
+        naturalHeight: image.naturalHeight,
+      },
+    };
+  });
+  expect(layout.innerWidth).toBe(360);
+  expect(layout.scrollWidth).toBeLessThanOrEqual(361);
+  expect(layout.bodyScrollWidth).toBeLessThanOrEqual(361);
+  expect(layout.card.left).toBeGreaterThanOrEqual(-1);
+  expect(layout.card.right).toBeLessThanOrEqual(361);
+  expect(layout.card.width).toBeGreaterThanOrEqual(240);
+  expect(layout.card.width).toBeLessThanOrEqual(300);
+  expect(layout.card.height / layout.card.width).toBeCloseTo(405 / 280, 2);
+  expect(layout.card.left + layout.card.width / 2).toBeCloseTo(180, 0);
+  // Perspective projection changes the 4 px-offset face by under 0.4%; the
+  // artwork still fills the visible metal silhouette with no layout overflow.
+  expect(
+    Math.abs(layout.image.width - layout.card.width) / layout.card.width,
+  ).toBeLessThan(0.01);
+  expect(
+    Math.abs(layout.image.height - layout.card.height) / layout.card.height,
+  ).toBeLessThan(0.01);
+  expect(Math.abs(layout.image.left - layout.card.left)).toBeLessThan(1.5);
+  expect(Math.abs(layout.image.right - layout.card.right)).toBeLessThan(1.5);
+  expect(layout.image.width / layout.image.naturalWidth).toBeCloseTo(
+    layout.card.height / layout.image.naturalHeight,
+    2,
+  );
 });
