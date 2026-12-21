@@ -558,6 +558,18 @@ async function expectTierLightingGeometry(page: Page, tier: TierConfig) {
     const faceElements = Array.from(card.querySelectorAll('div')).filter(
       (element) => getComputedStyle(element).backfaceVisibility === 'hidden',
     );
+    const findFace = (marker: string) => {
+      let element = document.querySelector(
+        `[data-card-lighting="${marker}"]`,
+      )?.parentElement;
+      while (element && element !== card) {
+        if (getComputedStyle(element).backfaceVisibility === 'hidden') {
+          return element;
+        }
+        element = element.parentElement;
+      }
+      return null;
+    };
     const names = [
       'back-plasma',
       'back-shade',
@@ -636,7 +648,12 @@ async function expectTierLightingGeometry(page: Page, tier: TierConfig) {
         (slice) => getComputedStyle(slice).pointerEvents,
       ),
       backfaceHiddenCount: faceElements.length,
-      faces: faceElements.map(readMatrix),
+      backFace: findFace('back-plasma')
+        ? readMatrix(findFace('back-plasma'))
+        : null,
+      frontFace: findFace('front-plasma')
+        ? readMatrix(findFace('front-plasma'))
+        : null,
       overlays,
       shadow:
         shadowElement && shadowRect
@@ -692,20 +709,19 @@ async function expectTierLightingGeometry(page: Page, tier: TierConfig) {
     true,
   );
   expect(geometry.backfaceHiddenCount).toBe(2);
-  expect(geometry.faces, `${tier.tier} face transforms`).toHaveLength(2);
-  const backFace = geometry.faces.find((face) => Math.abs(face.m43 - 4) < 0.02);
-  const frontFace = geometry.faces.find(
-    (face) => Math.abs(face.m43 + 4) < 0.02,
-  );
-  expect(backFace, `${tier.tier} back face at +4 px`).toBeDefined();
-  expect(frontFace, `${tier.tier} front face at -4 px`).toBeDefined();
-  expect(backFace!.m11, `${tier.tier} back face orientation`).toBeCloseTo(1, 2);
-  expect(frontFace!.m11, `${tier.tier} front face orientation`).toBeCloseTo(
+  expect(geometry.backFace, `${tier.tier} back face`).not.toBeNull();
+  expect(geometry.frontFace, `${tier.tier} front face`).not.toBeNull();
+  const backFace = geometry.backFace!;
+  const frontFace = geometry.frontFace!;
+  expect(backFace.m43, `${tier.tier} back face at +4 px`).toBeCloseTo(4, 2);
+  expect(frontFace.m43, `${tier.tier} front face at -4 px`).toBeCloseTo(-4, 2);
+  expect(backFace.m11, `${tier.tier} back face orientation`).toBeCloseTo(1, 2);
+  expect(frontFace.m11, `${tier.tier} front face orientation`).toBeCloseTo(
     -1,
     2,
   );
   expect(
-    Math.abs(Math.abs(frontFace!.m43 - backFace!.m43) - 8),
+    Math.abs(Math.abs(frontFace.m43 - backFace.m43) - 8),
     `${tier.tier} rendered face separation`,
   ).toBeLessThan(0.02);
   expect(geometry.overlays.map((overlay) => overlay.name)).toEqual([
@@ -1874,6 +1890,20 @@ test('card body thickness, directional lighting and contact shadow add physical 
     const backfaceHidden = backfaceElements.map(
       (element) => getComputedStyle(element).transform,
     );
+    const findFace = (marker: string) => {
+      let element = document.querySelector(
+        `[data-card-lighting="${marker}"]`,
+      )?.parentElement;
+      while (element && element !== card) {
+        if (getComputedStyle(element).backfaceVisibility === 'hidden') {
+          return element;
+        }
+        element = element.parentElement;
+      }
+      return null;
+    };
+    const backFace = findFace('back-plasma');
+    const frontFace = findFace('front-plasma');
     const lightingMarkers = [
       'back-plasma',
       'back-shade',
@@ -1910,7 +1940,8 @@ test('card body thickness, directional lighting and contact shadow add physical 
         ? getComputedStyle(flipPerspectiveWrapper).perspective
         : '',
       backfaceHidden,
-      backfaceMatrices: backfaceElements.map(readMatrix),
+      backFaceMatrix: backFace ? readMatrix(backFace) : null,
+      frontFaceMatrix: frontFace ? readMatrix(frontFace) : null,
       shadowPresent: Boolean(
         document.querySelector('[data-card-shadow="contact"]'),
       ),
@@ -1933,17 +1964,30 @@ test('card body thickness, directional lighting and contact shadow add physical 
       `Premium edge slice ${index} depth`,
     ).toBeLessThan(0.02);
   });
-  expect(body.backfaceMatrices).toHaveLength(2);
+  expect(body.backFaceMatrix, 'Premium back face').not.toBeNull();
+  expect(body.frontFaceMatrix, 'Premium front face').not.toBeNull();
+  expect(body.backFaceMatrix!.m43, 'Premium back face at +4 px').toBeCloseTo(
+    4,
+    2,
+  );
+  expect(body.frontFaceMatrix!.m43, 'Premium front face at -4 px').toBeCloseTo(
+    -4,
+    2,
+  );
+  expect(body.backFaceMatrix!.m11, 'Premium back face orientation').toBeCloseTo(
+    1,
+    2,
+  );
   expect(
-    body.backfaceMatrices.some(
-      (face) => Math.abs(face.m43 - 4) < 0.02 && Math.abs(face.m11 - 1) < 0.02,
-    ),
-  ).toBe(true);
+    body.frontFaceMatrix!.m11,
+    'Premium front face orientation',
+  ).toBeCloseTo(-1, 2);
   expect(
-    body.backfaceMatrices.some(
-      (face) => Math.abs(face.m43 + 4) < 0.02 && Math.abs(face.m11 + 1) < 0.02,
+    Math.abs(
+      Math.abs(body.frontFaceMatrix!.m43 - body.backFaceMatrix!.m43) - 8,
     ),
-  ).toBe(true);
+    'Premium rendered face separation',
+  ).toBeLessThan(0.02);
   // The middle slice sits on z = 0 and computes as a 2D matrix; the other six
   // report their depth offset as matrix3d.
   expect(
