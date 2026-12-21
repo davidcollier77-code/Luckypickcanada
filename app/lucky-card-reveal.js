@@ -220,6 +220,9 @@ const PLASMA_CAPTURE_SITES = [
   { u: 0.008, v: 0.68, corner: false },
   { u: 0.008, v: 0.27, corner: false },
 ];
+const PLASMA_CAPTURE_CORNER_SITES = PLASMA_CAPTURE_SITES.filter(
+  (site) => site.corner,
+);
 // Short post-flip handoff window before the unchanged molten aftermath owns the stage.
 const PLASMA_CAPTURE_RELEASE_SECONDS = 0.55;
 
@@ -1341,6 +1344,16 @@ export default function LuckyCardReveal() {
         : targetY +
           sinR * radiusX * Math.cos(hitAngle) +
           cosR * radiusY * Math.sin(hitAngle);
+    // Start the split-depth wrap currents at the live contact point's angle in
+    // the rotated ellipse space, so the wrap always joins the strike endpoint.
+    const contactLocalX = contactX - targetX;
+    const contactLocalY = contactY - targetY;
+    const contactEllipseX = contactLocalX * cosR + contactLocalY * sinR;
+    const contactEllipseY = -contactLocalX * sinR + contactLocalY * cosR;
+    const wrapStartAngle = Math.atan2(
+      contactEllipseY / radiusY,
+      contactEllipseX / radiusX,
+    );
 
     const drawBranches = (points, boltWidth, boltAlpha) => {
       if (points.length < 5) return;
@@ -1490,9 +1503,9 @@ export default function LuckyCardReveal() {
     // Jagged perimeter currents replace the smooth wrap ring; the top half
     // renders behind the card and the bottom half in front for real depth.
     const wrapEndAngle =
-      hitAngle + (isSecondary ? -1 : 1) * Math.PI * 2 * wrapProgress;
-    const startA = isSecondary ? wrapEndAngle : hitAngle;
-    const endA = isSecondary ? hitAngle : wrapEndAngle;
+      wrapStartAngle + (isSecondary ? -1 : 1) * Math.PI * 2 * wrapProgress;
+    const startA = isSecondary ? wrapEndAngle : wrapStartAngle;
+    const endA = isSecondary ? wrapStartAngle : wrapEndAngle;
     const currentLayers = isSecondary
       ? 1
       : profileScale < 0.9
@@ -1515,6 +1528,16 @@ export default function LuckyCardReveal() {
         phase: time * 30 + seed + layer * 2.17,
         seed: seed + layer * 0.9,
       });
+      // Pin the leading end of the wrap to the real contact point so the
+      // current visibly joins the strike endpoint on every layer.
+      const attachPoint = isSecondary
+        ? currentPoints[currentPoints.length - 1]
+        : currentPoints[0];
+      if (attachPoint) {
+        attachPoint.x = contactX;
+        attachPoint.y = contactY;
+        attachPoint.front = Math.sin(wrapStartAngle) >= 0;
+      }
       strokeElectricalCurrents(
         bgCtx,
         fgCtx,
@@ -2477,8 +2500,12 @@ export default function LuckyCardReveal() {
         { hotCore: i % 4 === 0 },
       );
     }
-    for (let corner = 0; corner < 4; corner += 1) {
-      const site = PLASMA_CAPTURE_SITES[corner * 3];
+    for (
+      let corner = 0;
+      corner < PLASMA_CAPTURE_CORNER_SITES.length;
+      corner += 1
+    ) {
+      const site = PLASMA_CAPTURE_CORNER_SITES[corner];
       const point = plasmaPerimeterPoint(frame, site.u, site.v, 2);
       drawContactFlare(
         fgCtx,
@@ -5462,7 +5489,7 @@ export default function LuckyCardReveal() {
         }
       }
     } else {
-      // Premium / Flagship: preserve the verified current choreography unchanged.
+      // Unrecognized tiers: preserve the existing legacy audio choreography unchanged.
       for (let i = 0; i < totalHitsForAudio; i += 1) {
         const hitStart = i * HIT_DURATION;
         const contact = hitStart + HIT_CONTACT_OFFSET;

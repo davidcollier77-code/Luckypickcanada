@@ -59,6 +59,30 @@ Temporary full-resolution captures and the capture script were deleted before co
 
 `specs/329-lucky-card-plasma-capture/` contains the Spec Kit documents plus six referenced JPEG contact sheets (1,047,007 B). No duplicated or superseded captures remain, and temporary captures (`artifacts/`-equivalent `.tmp-captures/`) are removed. Memory Bank files retain prior Spec 323/327/328 history; only the new current-task sections were added.
 
+## Post-submission review repairs (PR #2224; 2026-12-21)
+
+After the first PR verification report, the owner directed review and repair of every reviewer finding. All findings were checked against the live code and re-verified:
+
+- **CI Visual QA shard 1 failure (valid):** `flagship no strong overlay covers artwork` failed on mobile-390 with bright-foreground core ratios 0.2324 and 0.2139 against the unchanged `< 0.2` bound. Root cause was the test's pre-flip window (`firstMoveT + (totalHits - 1) * 1600 + 180`), which drifted past the detected flip start when sparse software-rendered frames delayed the first motion sample. Local instrumentation showed the new wash stays at 0.019–0.034 pre-flip, while mid-flip frames (flip 95–124°) reach 0.45–0.50 because the existing strike contact flare concentrates on the narrowed edge-on card. The pre-flip wash check now uses samples with `flip < 0.5` up to the detected flip start; the `< 0.9` translucent and `< 0.2` strong-overlay bounds are unchanged. Contact, persistence, grip, flip and release windows were also widened/anchored for sparse frames after a two-worker local run missed one contact window.
+- **HeyDeer medium — wrap currents started at the old hit angle (valid):** `drawElectricalStrike` now derives `wrapStartAngle` from the live contact point in the rotated ellipse space and pins each layer's leading wrap point to that contact, so the wrap joins the strike endpoint on ordinary and final hits. A structural guard pins the calculation and attachment.
+- **HeyDeer low — flip tracking test measured the outer card box (valid):** `installCaptureSampler` now records the actual projected width and foreground electric energy in a 30 px band around the projected card edges. The test requires a same-frame substantially rotated, narrowed sample (`flip >= 25°`, `projected <= 0.7`) with foreground projected-edge energy > 200; observed maxima were 795–2,455 across all tiers and viewports.
+- **Amazon Q — legacy audio branch comment / dead branch:** routing was already correct (recognized tiers use the shared Web Audio or Howler fallback; the legacy `audioRefs` path handles unrecognized tiers). The misleading `Premium / Flagship` comment was corrected to `Unrecognized tiers`, pinned by a guard; the fallback branch is intentionally retained for unknown tiers.
+- **Amazon Q — corner site indexing (valid maintainability):** `drawCaptureRelease` now iterates `PLASMA_CAPTURE_CORNER_SITES = PLASMA_CAPTURE_SITES.filter((site) => site.corner)` instead of `PLASMA_CAPTURE_SITES[corner * 3]`; guarded.
+- **Amazon Q — Web Audio probe cleanup (partially valid):** tier iterations already receive a fresh page and probe log via `resetRevealPage`, so stale records could not carry across tiers; the probe now also registers a cleanup that restores the patched `AudioContext`/`AudioParam` prototype methods after each iteration.
+- **Amazon Q — gather and capture both active during the flip (validated intentional):** FR-001 requires gathering to stay painted through flip end and FR-004/FR-006 require the capture to follow the card through the flip; the two helpers draw distinct core/filament/tendril and hook/tether/outline/wash layers and the bounded-wash and projected-tracking checks confirm they do not obscure the artwork.
+- **Pullfrog:** no actionable issues; code-only review reported no bugs, regressions or missing test updates.
+- **Shard timing warning:** the reveal spec grew from ~90 s to ~137–176 s per project after adding the real-flow tests, so its committed weights are stale. The warning appears in this PR because subset selection assigns the heavy reveal spec alone to shard 1 (8 selected specs total); the warning is advisory, does not fail the shard, and the saved file cannot be refreshed from a partial subset run. Refresh weights from the next all-green full-suite timing artifact is the documented follow-up.
+
+Re-verification after the repairs (Node v26.15.1, pnpm 10.30.3):
+
+- Prettier check PASS on `app/lucky-card-reveal.js`, `tests/visual/lucky-card-reveal-vfx.spec.ts` and `__tests__/lucky-card-reveal-presentation.test.js`; `tsc --noEmit` PASS; `git diff --check` PASS.
+- Focused Vitest `__tests__/lucky-card-reveal-presentation.test.js` + `__tests__/reveal-audio-delivery.test.js`: **31/31 passed**.
+- Clean production build: `.next` 422,769,844 B + `public` 43,543,123 B = **466,312,967 B = 444.711 MiB** (< 495 MiB, 50.289 MiB headroom).
+- Full production `tests/visual/lucky-card-reveal-vfx.spec.ts`: **57/57 passed** (5.8 min, 2 workers, no retries), including new capture 3/3 and audio schedule 3/3 across desktop, mobile-390 and mobile-412.
+- Adjacent `tests/visual/lucky-reveal-selection.spec.ts` + `tests/visual/crystal-ball-daily-limit.spec.ts`: **13/13 passed** (25.6 s).
+- `SPEC_KIT_BASE_REF=e64c4caad0b54089abc6a979ee487488b0ebbb97 ./freebuff-verify.sh --pre-submit`: PASS (exit 0; Spec Kit gate, `git diff --check`, 454 Python QA-checker tests OK; only the pre-existing unrelated `__tests__/hero.test.js` focus advisory).
+- Limitations remain as below (`11253.mp4` absent; headless Chromium software rendering only; no hardware GPU/physical device/audible listening/WebKit check).
+
 ## Limitations
 
 - The supplied reference `11253.mp4` was not present in the workspace; no frame-level comparison against it was possible.

@@ -57,6 +57,8 @@ type CaptureSample = {
   fgCoreBright: number;
   coreTotal: number;
   fgCoreTotal: number;
+  projected: number;
+  fgProjectedRing: number;
   stage: boolean;
 };
 
@@ -93,6 +95,7 @@ declare global {
     __revealTestSetVisibility?: (hidden: boolean, offsetMs?: number) => void;
     __revealCapture?: CaptureSampleState;
     __revealAudioProbe?: AudioProbeState;
+    __revealAudioProbeCleanup?: () => void;
   }
 }
 
@@ -3109,6 +3112,7 @@ async function installCaptureSampler(page: Page) {
           const stack = document.querySelector('[data-card-edge="stack"]');
           const flipElement = stack?.parentElement ?? null;
           let flip = 0;
+          let projected = 1;
           if (flipElement) {
             const flipTransform = getComputedStyle(flipElement).transform;
             if (flipTransform && flipTransform !== 'none') {
@@ -3116,8 +3120,12 @@ async function installCaptureSampler(page: Page) {
               flip = Math.abs(
                 (Math.atan2(flipMatrix.m31, flipMatrix.m11) * 180) / Math.PI,
               );
+              projected = Math.min(1, Math.abs(flipMatrix.m11));
             }
           }
+          const projectedWidth = Math.max(8, rect.width * projected);
+          const projectedLeft = rect.left + (rect.width - projectedWidth) / 2;
+          const projectedRight = projectedLeft + projectedWidth;
           let ring = 0;
           let fgRing = 0;
           let inner = 0;
@@ -3127,6 +3135,7 @@ async function installCaptureSampler(page: Page) {
           let fgCoreBright = 0;
           let coreTotal = 0;
           let fgCoreTotal = 0;
+          let fgProjectedRing = 0;
           const pad = 46;
           for (const canvas of canvases) {
             const context = canvas.getContext('2d');
@@ -3176,6 +3185,18 @@ async function installCaptureSampler(page: Page) {
                   data[index + 1],
                   data[index + 2],
                 );
+                if (electric && alpha >= 24 && isForeground) {
+                  const projectedEdgeBand =
+                    viewX > projectedLeft - 30 &&
+                    viewX < projectedRight + 30 &&
+                    viewY > rect.top - 30 &&
+                    viewY < rect.bottom + 30 &&
+                    (viewX < projectedLeft ||
+                      viewX > projectedRight ||
+                      viewY < rect.top ||
+                      viewY > rect.bottom);
+                  if (projectedEdgeBand) fgProjectedRing += 1;
+                }
                 // Translucent foreground wash echoes count inside the face even
                 // when they are below the stronger electric-layer threshold.
                 if (electric && inCard && inCore && isForeground) {
@@ -3215,6 +3236,8 @@ async function installCaptureSampler(page: Page) {
             fgCoreBright,
             coreTotal,
             fgCoreTotal,
+            projected: Math.round(projected * 1000) / 1000,
+            fgProjectedRing,
             stage: document.querySelectorAll('[data-reveal-stage]').length > 0,
           });
         }
@@ -3248,6 +3271,7 @@ async function clearRevealProbes(page: Page) {
 
 async function installWebAudioScheduleProbe(page: Page) {
   await page.evaluate(() => {
+    window.__revealAudioProbeCleanup?.();
     const log: AudioProbeState = { sources: [], gains: [] };
     window.__revealAudioProbe = log;
     const gainRecords = new WeakMap<
@@ -3327,6 +3351,15 @@ async function installWebAudioScheduleProbe(page: Page) {
       if (record) record.events.push({ method: 'ramp', value, time });
       return originalRamp.call(this, value, time);
     };
+    window.__revealAudioProbeCleanup = () => {
+      AudioContext.prototype.createGain = originalGain;
+      AudioContext.prototype.createBufferSource = originalSource;
+      AudioParam.prototype.setValueAtTime = originalSet;
+      AudioParam.prototype.linearRampToValueAtTime = originalRamp;
+      window.__revealAudioProbeCleanup = undefined;
+    };
+    window.__revealCleanups ??= [];
+    window.__revealCleanups.push(() => window.__revealAudioProbeCleanup?.());
   });
 }
 
@@ -3421,7 +3454,9 @@ test('plasma gathers, latches perimeter sites progressively and tracks the card 
     let contactCorePeak = 0;
     for (let i = 0; i < totalHits - 1; i += 1) {
       const contact = firstMoveT + i * 1600;
-      const strikeWindow = win(contact - 100, contact + 480);
+      // Keep the contact window wide enough for sparse software-rendered
+      // mobile frames while staying clear of the neighbouring hit's contact.
+      const strikeWindow = win(contact - 500, contact + 800);
       expect(
         strikeWindow.length,
         `${tier.tier} hit ${i} contact samples`,
@@ -3453,8 +3488,8 @@ test('plasma gathers, latches perimeter sites progressively and tracks the card 
     ).toBeGreaterThan(300);
 
     // 3. Attachments persist after beams retract and accumulate across hits.
-    const gap0 = win(firstMoveT + 1020, firstMoveT + 1195);
-    const gap1 = win(firstMoveT + 1600 + 1020, firstMoveT + 1600 + 1195);
+    const gap0 = win(firstMoveT + 1000, firstMoveT + 1350);
+    const gap1 = win(firstMoveT + 1600 + 1000, firstMoveT + 1600 + 1350);
     expect(
       gap0.length,
       `${tier.tier} post-hit 0 persistence samples`,
@@ -3482,10 +3517,13 @@ test('plasma gathers, latches perimeter sites progressively and tracks the card 
       `${tier.tier} post-hit wash clears from card face`,
     ).toBeLessThan(contactCorePeak * 0.5);
     // Review the capture itself (before the flip); the existing post-flip
-    // molten/electrical aftermath keeps its own authored behaviour.
-    const preFlipCutoff = firstMoveT + (totalHits - 1) * 1600 + 180;
+    // molten/electrical aftermath keeps its own authored behaviour. Anchor to
+    // the detected flip rotation, not a fixed offset from the first movement
+    // sample, so sparse software-rendered frames cannot pull the flip or
+    // aftermath into the pre-flip wash check.
+    const flipStart = samples.find((sample) => sample.flip > 0.5);
     const preFlipSamples = samples.filter(
-      (sample) => sample.t <= preFlipCutoff,
+      (sample) => sample.flip < 0.5 && (!flipStart || sample.t <= flipStart.t),
     );
     const maxCoreRatio = Math.max(
       ...preFlipSamples.map((sample) =>
@@ -3510,10 +3548,9 @@ test('plasma gathers, latches perimeter sites progressively and tracks the card 
 
     // 4. The final latch tightens before the flip, then the capture tracks the
     //    real moving/projected card through the 3D turn and hands off.
-    const flipStart = samples.find((sample) => sample.flip > 0.5);
     expect(flipStart, `${tier.tier} flip start`).toBeTruthy();
     const flipStartT = flipStart!.t;
-    const grip = win(flipStartT - 230, flipStartT - 10);
+    const grip = win(flipStartT - 650, flipStartT - 10);
     expect(grip.length, `${tier.tier} final grip samples`).toBeGreaterThan(0);
     expect(
       maxOf(grip, 'fgRing'),
@@ -3523,7 +3560,7 @@ test('plasma gathers, latches perimeter sites progressively and tracks the card 
       maxOf(grip, 'ring'),
       `${tier.tier} final grip energy`,
     ).toBeGreaterThan(gap0Ring * 0.75);
-    const flipWindow = win(flipStartT + 180, flipStartT + 1050);
+    const flipWindow = win(flipStartT + 120, flipStartT + 1150);
     const movedFlip = flipWindow.filter((sample) => Math.abs(sample.y) > 8);
     expect(
       movedFlip.length,
@@ -3541,6 +3578,24 @@ test('plasma gathers, latches perimeter sites progressively and tracks the card 
       maxOf(movedFlip, 'fgRing'),
       `${tier.tier} foreground capture follows flipped card`,
     ).toBeGreaterThan(80);
+    // Projected-edge tracking on the same substantially rotated frame: at
+    // projected width <= 0.7 the static full-width edges sit >30 px outside
+    // this sampling band, so only capture that follows the narrowed projected
+    // card edges can supply the foreground energy on that frame.
+    const projectedFrames = movedFlip.filter(
+      (sample) => sample.flip >= 25 && sample.projected <= 0.7,
+    );
+    expect(
+      projectedFrames.length,
+      `${tier.tier} projected-width flip samples`,
+    ).toBeGreaterThan(0);
+    const projectedEdgeFrame = projectedFrames.reduce((best, sample) =>
+      sample.fgProjectedRing > best.fgProjectedRing ? sample : best,
+    );
+    expect(
+      projectedEdgeFrame.fgProjectedRing,
+      `${tier.tier} same-frame capture follows projected card edges`,
+    ).toBeGreaterThan(200);
     const stage = samples.find((sample) => sample.stage);
     expect(stage, `${tier.tier} reveal stage sample`).toBeTruthy();
     expect(
@@ -3551,7 +3606,9 @@ test('plasma gathers, latches perimeter sites progressively and tracks the card 
       stage!.t - flipStartT,
       `${tier.tier} stage appears at flip end`,
     ).toBeLessThan(1900);
-    const release = win(flipStartT + 1200, flipStartT + 1750);
+    // The reveal stage mounts at flip end, when the short release handoff
+    // starts; anchor the release window to that sample.
+    const release = win(stage!.t, stage!.t + 650);
     expect(
       release.length,
       `${tier.tier} post-flip release samples`,

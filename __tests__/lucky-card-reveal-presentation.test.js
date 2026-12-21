@@ -680,6 +680,18 @@ describe('Lucky Card reveal plasma capture choreography contract', () => {
     expect(source).toContain('contactY: contactPoint.y,');
     expect(source).toContain('radiusY: radiusYOverride = null,');
     expect(source).toContain('contactX: contactOverrideX = null,');
+    // Wrap currents start from the live contact's ellipse angle and attach to
+    // the real endpoint instead of the legacy fixed hit angle.
+    expect(source).toContain('const wrapStartAngle = Math.atan2(');
+    expect(source).toContain('contactEllipseY / radiusY,');
+    expect(source).toContain('contactEllipseX / radiusX,');
+    expect(source).toContain('attachPoint.x = contactX;');
+    expect(source).toContain('attachPoint.y = contactY;');
+    // Corner release sites are derived from the site flag, not index stride.
+    expect(source).toContain(
+      'const PLASMA_CAPTURE_CORNER_SITES = PLASMA_CAPTURE_SITES.filter(',
+    );
+    expect(source).not.toContain('PLASMA_CAPTURE_SITES[corner * 3]');
     // No hand-computed final tracking curve remains: the live card frame drives it.
     expect(source).not.toContain('let trackingY = currentTargetY;');
     expect(source).not.toContain('trackingY = cy - 60 * easeOut;');
@@ -766,6 +778,15 @@ describe('Lucky Card reveal plasma capture audio sync contract', () => {
     expect(source).toContain(
       '            Math.max(0, finalFlipEndForAudio - 0.62),\n            0.28,\n            0.25,\n            0.6,\n            0.85,',
     );
+    // Recognized tiers share the Howler fallback; unrecognized tiers keep the
+    // legacy audio path with an accurate comment.
+    expect(source).toContain(
+      '} else if (hasTier && Number.isInteger(tierHits) && tierHits > 0) {',
+    );
+    expect(source).toContain(
+      '// Unrecognized tiers: preserve the existing legacy audio choreography unchanged.',
+    );
+    expect(source).not.toContain('Premium / Flagship: preserve');
     // Howler fallback mirrors the offsets, seeks and delayed fades.
     expect(source).toContain('(contact - 0.02) * 1000,');
     expect(source).toContain('(contact - 0.03) * 1000,');
