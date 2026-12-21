@@ -92,6 +92,75 @@ const CARD_EDGE_SLICES = 7;
 const CARD_FACE_BACK_TRANSFORM = `translateZ(${CARD_THICKNESS_PX / 2}px)`;
 const CARD_FACE_FRONT_TRANSFORM = `rotateY(180deg) translateZ(${CARD_THICKNESS_PX / 2}px)`;
 
+// Dark metallic side material for the inner body slices. The outer slices stay
+// bright tier-tinted foils so the 8 px perimeter catches light, but the core is
+// solid metal rather than a lit paper/cream layer.
+const CARD_SIDE_METAL = {
+  standard: { light: [136, 100, 68], mid: [78, 55, 37], deep: [32, 22, 15] },
+  premium: { light: [150, 167, 180], mid: [82, 98, 111], deep: [30, 39, 47] },
+  flagship: { light: [178, 137, 62], mid: [105, 76, 29], deep: [38, 26, 8] },
+};
+
+// Shared face/body surfaces. Every card gets the same construction; only the
+// tier metal changes. The dark base also shows behind a failed card image.
+const CARD_METAL_SURFACES = {
+  standard: {
+    body: 'linear-gradient(135deg, rgb(46, 35, 28) 0%, rgb(24, 18, 15) 52%, rgb(11, 9, 8) 100%)',
+    base: 'rgb(20, 15, 12)',
+  },
+  premium: {
+    body: 'linear-gradient(135deg, rgb(42, 53, 62) 0%, rgb(21, 29, 35) 52%, rgb(8, 12, 16) 100%)',
+    base: 'rgb(17, 24, 30)',
+  },
+  flagship: {
+    body: 'linear-gradient(135deg, rgb(67, 49, 17) 0%, rgb(32, 23, 8) 52%, rgb(11, 7, 2) 100%)',
+    base: 'rgb(26, 18, 6)',
+  },
+};
+
+// The untouched 512x512 card-back file contains a 309x422 visible card
+// ([101,44]-[409,465]). Scale and offset that visible card to fit the 280x405
+// body at full width, centred vertically, so no card-back artwork is cropped and
+// the narrow top/bottom rails show the shared dark metal body instead of a
+// transparent-margin slab.
+const CARD_BACK_ART_STYLE = {
+  position: 'absolute',
+  width: `${((512 / 309) * 100).toFixed(4)}%`,
+  maxWidth: 'none',
+  height: 'auto',
+  left: `${((-101 / 309) * 100).toFixed(4)}%`,
+  top: '-7.072%',
+};
+
+// Shared finish layers that make the printed metal read as a manufactured
+// object: fine brushed grain, recessed/engraved edge shading and a machined rim
+// highlight. The sweep and rim layers are animated by the existing one-shot
+// Motion sequence on each face.
+const CARD_BRUSHED_STYLE = {
+  pointerEvents: 'none',
+  borderRadius: 'inherit',
+  background:
+    'repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.055) 0px, rgba(255, 255, 255, 0.055) 1px, rgba(255, 255, 255, 0) 1px, rgba(255, 255, 255, 0) 3px, rgba(0, 0, 0, 0.07) 3px, rgba(0, 0, 0, 0.07) 4px, rgba(0, 0, 0, 0) 4px, rgba(0, 0, 0, 0) 6px)',
+  mixBlendMode: 'overlay',
+  opacity: 0.7,
+};
+
+const CARD_ENGRAVE_STYLE = {
+  pointerEvents: 'none',
+  borderRadius: 'inherit',
+  background:
+    'radial-gradient(120% 90% at 18% 8%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 40%), linear-gradient(160deg, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, 0.16) 100%)',
+  boxShadow:
+    'inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 0 0 2px rgba(0, 0, 0, 0.34), inset 0 0 20px rgba(0, 0, 0, 0.24)',
+};
+
+const CARD_RIM_LIGHT_STYLE = {
+  pointerEvents: 'none',
+  borderRadius: 'inherit',
+  boxShadow:
+    'inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 1px 0 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(0, 0, 0, 0.52), inset -1px 0 0 rgba(0, 0, 0, 0.36)',
+};
+
 // Shared blue-white electrical palette used by the Canvas passes and the DOM
 // plasma gradient, so both lighting layers read one colour source.
 const ELECTRIC = {
@@ -189,26 +258,40 @@ function getCardPlasmaLightStyles(beamLight) {
 }
 
 // One layer of the card body. Outer slices are tier-tinted foil rims; inner
-// slices are the paper core, lit from the top-left key light.
-function getCardEdgeSliceStyle(index, accentRgb) {
+// slices are dark brushed metal, lit from the top-left key light with a narrow
+// machined highlight so the edge reads as solid metal during the flip.
+function getCardEdgeSliceStyle(index, accentRgb, tierId = 'standard') {
   const last = CARD_EDGE_SLICES - 1;
   // Keep the slices 0.6 px clear of the art faces so they never share a plane.
   const sliceDepth = CARD_THICKNESS_PX / 2 - 0.6;
   const z = -sliceDepth + (sliceDepth * 2 * index) / last;
   const isRim = index === 0 || index === last;
   const shade = 0.86 + 0.14 * (Math.abs(index - last / 2) / (last / 2));
+  const side = Object.hasOwn(CARD_SIDE_METAL, tierId)
+    ? CARD_SIDE_METAL[tierId]
+    : CARD_SIDE_METAL.standard;
   if (isRim) {
     const rimLight =
       index === last ? 'rgba(255, 255, 255, 0.94)' : 'rgba(255, 255, 255, 0.5)';
     return {
       transform: `translateZ(${z.toFixed(2)}px)`,
-      background: `linear-gradient(180deg, ${rimLight} 0%, rgba(${accentRgb}, 0.96) 20%, rgba(${accentRgb}, 0.7) 54%, rgba(18, 14, 10, 0.86) 100%)`,
+      background: `linear-gradient(180deg, ${rimLight} 0%, rgba(${accentRgb}, 0.96) 20%, rgba(${accentRgb}, 0.7) 54%, rgb(${side.deep.join(', ')}) 100%)`,
+      boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.16)',
     };
   }
-  const light = Math.round(252 * shade);
+  const lift = 1 - shade;
+  const topLight = side.mid.map((value, channel) =>
+    Math.round(value + (side.light[channel] - value) * 0.55 + lift * 80),
+  );
+  const midTone = side.mid.map((value) =>
+    Math.max(0, Math.round(value - 8 + lift * 30)),
+  );
+  const lowTone = side.deep.map((value) => Math.round(value * 1.1 + lift * 40));
+  const deepTone = side.deep.map((value) => Math.round(value * 0.55));
   return {
     transform: `translateZ(${z.toFixed(2)}px)`,
-    background: `linear-gradient(180deg, rgb(${light}, ${light - 6}, ${light - 18}) 0%, rgb(${light - 24}, ${light - 32}, ${light - 48}) 32%, rgb(${light - 74}, ${light - 84}, ${light - 100}) 68%, rgb(${light - 148}, ${light - 150}, ${light - 144}) 100%)`,
+    background: `linear-gradient(180deg, rgb(${topLight.join(', ')}) 0%, rgb(${midTone.join(', ')}) 26%, rgb(${side.deep.join(', ')}) 66%, rgb(${lowTone.join(', ')}) 88%, rgb(${deepTone.join(', ')}) 100%), repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0px, rgba(255, 255, 255, 0.07) 1px, rgba(0, 0, 0, 0.14) 1px, rgba(0, 0, 0, 0.14) 3px)`,
+    boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.05)',
   };
 }
 
@@ -261,8 +344,17 @@ const REVEAL_EMBERS = [
  * front, so the back never gives the pull away. Under reduced motion the static
  * layers still read as gloss and no one-shot animation is mounted.
  */
-function CardFinish({ tierPresentation, revealed, shouldReduceMotion }) {
+function CardFinish({
+  tierPresentation,
+  revealed,
+  shouldReduceMotion,
+  face = 'front',
+  beamAngle = 0,
+  metalSweepRef,
+  metalRimRef,
+}) {
   const accent = tierPresentation.accentRgb;
+  const beamGradientAngle = (beamAngle + 180).toFixed(1);
 
   return (
     <div
@@ -286,6 +378,26 @@ function CardFinish({ tierPresentation, revealed, shouldReduceMotion }) {
         data-card-finish-layer="bevel"
         className="absolute inset-0"
         style={CARD_BEVEL_STYLE}
+      />
+      <div
+        data-card-finish-layer="brushed"
+        className="absolute inset-0"
+        style={CARD_BRUSHED_STYLE}
+      />
+      <div
+        data-card-finish-layer="engrave"
+        className="absolute inset-0"
+        style={CARD_ENGRAVE_STYLE}
+      />
+      <div
+        data-card-finish-layer="rim-light"
+        className="absolute inset-0"
+        style={{
+          ...CARD_RIM_LIGHT_STYLE,
+          background: `linear-gradient(${beamGradientAngle}deg, rgba(${accent}, 0) 26%, rgba(${accent}, 0.16) 41%, rgba(255, 255, 255, 0.36) 49%, rgba(${accent}, 0.18) 57%, rgba(${accent}, 0) 72%)`,
+          mixBlendMode: 'screen',
+          opacity: 0.58,
+        }}
       />
 
       {revealed && (
@@ -315,8 +427,7 @@ function CardFinish({ tierPresentation, revealed, shouldReduceMotion }) {
           className="absolute -inset-y-6 w-1/2"
           style={{
             left: '-40%',
-            background:
-              'linear-gradient(104deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.32) 44%, rgba(255, 255, 255, 0.08) 58%, rgba(255, 255, 255, 0) 100%)',
+            background: `linear-gradient(104deg, rgba(255, 255, 255, 0) 0%, rgba(${accent}, 0.2) 30%, rgba(255, 255, 255, 0.46) 46%, rgba(${accent}, 0.22) 56%, rgba(255, 255, 255, 0) 82%)`,
             filter: 'blur(1px)',
             willChange: 'transform, opacity',
           }}
@@ -329,6 +440,37 @@ function CardFinish({ tierPresentation, revealed, shouldReduceMotion }) {
           }}
         />
       )}
+
+      {/* Orientation-reactive metallic reflection for each face. The one-shot
+          reveal sequence moves x/opacity with the flip; at rest it is clear. */}
+      <div
+        ref={metalSweepRef}
+        data-card-finish-layer="metal-sweep"
+        data-card-metal-face={face}
+        className="pointer-events-none absolute -inset-y-6 left-[-70%] w-[58%]"
+        style={{
+          background: `linear-gradient(104deg, rgba(255, 255, 255, 0) 0%, rgba(${accent}, 0.18) 24%, rgba(255, 255, 255, 0.54) 48%, rgba(${accent}, 0.22) 64%, rgba(255, 255, 255, 0) 100%)`,
+          filter: 'blur(1.5px)',
+          mixBlendMode: 'screen',
+          opacity: 0,
+          transform: 'translateX(0%)',
+          willChange: 'transform, opacity',
+        }}
+      />
+      <div
+        ref={metalRimRef}
+        data-card-finish-layer="metal-rim"
+        data-card-metal-face={face}
+        className="absolute inset-0"
+        style={{
+          pointerEvents: 'none',
+          borderRadius: 'inherit',
+          background: `linear-gradient(${beamGradientAngle}deg, rgba(${accent}, 0) 22%, rgba(${accent}, 0.32) 39%, rgba(255, 255, 255, 0.8) 49%, rgba(${accent}, 0.36) 57%, rgba(${accent}, 0) 74%)`,
+          boxShadow: `inset 0 0 0 1px rgba(255, 255, 255, 0.38), inset 0 0 14px rgba(${accent}, 0.24)`,
+          mixBlendMode: 'screen',
+          opacity: 0,
+        }}
+      />
     </div>
   );
 }
@@ -389,11 +531,16 @@ export default function LuckyCardReveal() {
   const cardFrontRef = useRef(null);
   const cardFlipRef = useRef(null);
   const cardShadowRef = useRef(null);
+  const cardCoreShadowRef = useRef(null);
   const backShadeRef = useRef(null);
   const frontShadeRef = useRef(null);
   const backPlasmaRef = useRef(null);
   const plasmaLightRef = useRef(null);
   const moltenLightRef = useRef(null);
+  const backMetalSweepRef = useRef(null);
+  const frontMetalSweepRef = useRef(null);
+  const backMetalRimRef = useRef(null);
+  const frontMetalRimRef = useRef(null);
 
   const bgCanvasRef = useRef(null);
   const fgCanvasRef = useRef(null);
@@ -3959,6 +4106,23 @@ export default function LuckyCardReveal() {
         { duration: 0 },
       ]);
     }
+    [
+      backMetalSweepRef,
+      frontMetalSweepRef,
+      backMetalRimRef,
+      frontMetalRimRef,
+    ].forEach((ref) => {
+      if (ref.current) {
+        sequence.push([ref.current, { opacity: 0, x: '0%' }, { duration: 0 }]);
+      }
+    });
+    if (cardCoreShadowRef.current) {
+      sequence.push([
+        cardCoreShadowRef.current,
+        { opacity: 0.55, scaleX: 1, scaleY: 1 },
+        { duration: 0 },
+      ]);
+    }
 
     // Recognized-tier Web Audio scheduling treats audio as a single physical/cinematic
     // sound event rather than isolated MP3 triggers, with the existing Howler path
@@ -4515,6 +4679,30 @@ export default function LuckyCardReveal() {
     // from below therefore kicks the card upward.
     const finalKnock = getBeamLightDirection(card.tier);
     const finalKickY = 18 + 6 * finalKnock.knockY;
+
+    // Anticipation: the card coils away from the beam and compresses for a
+    // beat before the final kick throws it into the flip. This gives the lift
+    // visible weight without changing the contact or flip milestones. Every
+    // kicked axis stays on the kick's side of rest so sparse mobile frames
+    // cannot sample a zero-crossing instead of the directional reaction.
+    sequence.push([
+      cardRef.current,
+      {
+        scale: 0.94,
+        y: finalKickY * 0.22,
+        x: 2.4 * finalKnock.knockX,
+        rotateZ: 1.4 * finalKnock.knockX,
+        rotateX: -5,
+        rotateY: 2.4 * finalKnock.knockX,
+        filter: 'brightness(0.9)',
+      },
+      {
+        at: Math.max(0, finalContactAbs - 0.3),
+        duration: 0.3,
+        ease: 'easeInOut',
+      },
+    ]);
+
     sequence.push([
       cardRef.current,
       {
@@ -4541,13 +4729,13 @@ export default function LuckyCardReveal() {
     sequence.push([
       cardRef.current,
       {
-        x: 0,
-        rotateY: 0,
+        x: 2.5 * finalKnock.knockX,
+        rotateY: 3.2 * finalKnock.knockX,
         y: -60,
-        scale: 1.08,
-        rotateZ: 2,
-        rotateX: 10,
-        filter: 'brightness(1.5)',
+        scale: 1.085,
+        rotateZ: 2.4 + 1.1 * finalKnock.knockX,
+        rotateX: 11,
+        filter: 'brightness(1.55)',
       },
       { at: flipAbsTime, duration: 0.4, ease: 'easeOut' },
     ]);
@@ -4560,6 +4748,7 @@ export default function LuckyCardReveal() {
         scale: 1.0,
         rotateZ: -1,
         rotateX: -5,
+        rotateY: 0,
         filter: 'brightness(1.1)',
       },
       { at: flipAbsTime + 0.4, duration: 0.8, ease: 'easeInOut' },
@@ -4568,15 +4757,20 @@ export default function LuckyCardReveal() {
     // Continuous slow drift during the post-flip dissipation
     sequence.push([
       cardRef.current,
-      { y: 0, rotateZ: 0, rotateX: 0, filter: 'brightness(1)' },
+      { y: 0, rotateZ: 0, rotateX: 0, rotateY: 0, filter: 'brightness(1)' },
       { at: flipAbsTime + 1.2, duration: 3.0, ease: 'easeOut' },
     ]);
 
-    // Flip with overshoot
+    // Flip with overshoot plus a small off-axis tumble so the card turns
+    // through three-dimensional perspective instead of a flat Y rotation.
     sequence.push([
       cardFlipRef.current,
-      { rotateY: 180 },
-      { at: flipAbsTime, duration: 1.2, ease: 'circOut' },
+      {
+        rotateY: 180,
+        rotateX: [0, 6, 2.5, 0],
+        rotateZ: [0, -2, 1.1, 0],
+      },
+      { at: flipAbsTime, duration: FINAL_FLIP_DURATION, ease: 'circOut' },
     ]);
 
     // Directional lighting, face shading and grounding reactions. These ride
@@ -4643,6 +4837,58 @@ export default function LuckyCardReveal() {
         { at: flipAbsTime, duration: FINAL_FLIP_DURATION, ease: 'easeInOut' },
       ]);
     }
+    if (cardCoreShadowRef.current) {
+      sequence.push([
+        cardCoreShadowRef.current,
+        {
+          scaleX: [1, 0.56, 1],
+          scaleY: [1, 0.72, 1],
+          opacity: [0.55, 0.18, 0.55],
+        },
+        { at: flipAbsTime, duration: FINAL_FLIP_DURATION, ease: 'easeInOut' },
+      ]);
+    }
+
+    // Traveling metallic reflections and machined-rim highlights. The back
+    // sweep catches the coiled card before the flip; the front sweep crosses
+    // the face as it arrives; the rim highlights trace the perimeter. All end
+    // at zero so the settled artwork stays crisp and readable.
+    if (backMetalSweepRef.current) {
+      sequence.push([
+        backMetalSweepRef.current,
+        { x: ['0%', '330%'], opacity: [0, 0.58, 0.4, 0] },
+        {
+          at: Math.max(0, finalContactAbs - 0.18),
+          duration: 0.78,
+          ease: 'easeInOut',
+        },
+      ]);
+    }
+    if (backMetalRimRef.current) {
+      sequence.push([
+        backMetalRimRef.current,
+        { opacity: [0, 0.68, 0.3, 0] },
+        { at: finalContactAbs, duration: 0.62, ease: 'easeOut' },
+      ]);
+    }
+    if (frontMetalSweepRef.current) {
+      sequence.push([
+        frontMetalSweepRef.current,
+        { x: ['0%', '330%'], opacity: [0, 0.72, 0.55, 0] },
+        { at: flipAbsTime + 0.34, duration: 0.72, ease: 'easeInOut' },
+      ]);
+    }
+    if (frontMetalRimRef.current) {
+      sequence.push([
+        frontMetalRimRef.current,
+        { opacity: [0, 0.8, 0.52, 0] },
+        {
+          at: flipAbsTime + 0.5,
+          duration: FINAL_FLIP_DURATION - 0.5,
+          ease: 'easeOut',
+        },
+      ]);
+    }
 
     if (!shouldReduceMotion) {
       animationControlsRef.current = animate(sequence, { autoplay: true });
@@ -4659,27 +4905,32 @@ export default function LuckyCardReveal() {
     }
   };
 
-  // Neutral material polish applied at the presentation layer only.
-  // Existing card image assets, colors, artwork, and copy remain untouched.
+  // Shared metal frame finish applied at the presentation layer to every card
+  // face; only the tier metal surface changes between cards.
   const cardPolishFrameStyle = {
+    boxSizing: 'border-box',
     border: '1px solid rgba(255, 255, 255, 0.14)',
     boxShadow:
       '0 30px 60px -14px rgba(0, 0, 0, 0.64), 0 14px 26px rgba(0, 0, 0, 0.42), 6px 10px 22px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.07)',
   };
 
-  const preserveCoastToCoastPolish = selectedCard?.id === 'coast-to-coast-tale';
-
   // Tier presentation for the revealed card: chip, name caption, halo and frame.
   // Values come from the shared tier module so all three tiers stay in one place.
   const tierPresentation = getLuckyCardTierPresentation(selectedCard?.tier);
   const tierMetal = TIER_METAL[tierPresentation.id] || TIER_METAL.standard;
+  const cardMetalSurface =
+    CARD_METAL_SURFACES[tierPresentation.id] || CARD_METAL_SURFACES.standard;
   const cardBeamLight = getBeamLightDirection(selectedCard?.tier);
   const cardPlasmaLight = getCardPlasmaLightStyles(cardBeamLight);
   const cardEdgeSlices = Array.from(
     { length: CARD_EDGE_SLICES },
     (_, index) => ({
       index,
-      style: getCardEdgeSliceStyle(index, tierPresentation.accentRgb),
+      style: getCardEdgeSliceStyle(
+        index,
+        tierPresentation.accentRgb,
+        tierPresentation.id,
+      ),
     }),
   );
 
@@ -4819,6 +5070,21 @@ export default function LuckyCardReveal() {
             willChange: 'transform, opacity',
           }}
         />
+        {/* Tight inner contact shadow that collapses faster as the card lifts. */}
+        <motion.div
+          ref={cardCoreShadowRef}
+          aria-hidden="true"
+          data-card-shadow="contact-core"
+          className="pointer-events-none absolute bottom-1 left-1/2 z-0 h-4 w-[180px] rounded-[50%]"
+          style={{
+            marginLeft: -90,
+            background:
+              'radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.55) 48%, rgba(0, 0, 0, 0) 82%)',
+            filter: 'blur(3px)',
+            opacity: 0.55,
+            willChange: 'transform, opacity',
+          }}
+        />
         {isRevealed && selectedCard && (
           <motion.div
             aria-hidden="true"
@@ -4826,8 +5092,8 @@ export default function LuckyCardReveal() {
             className="pointer-events-none absolute -bottom-3 left-1/2 z-0 h-12 w-[264px] rounded-[50%]"
             style={{
               marginLeft: -132,
-              background: `radial-gradient(50% 50% at 50% 50%, rgba(${tierMetal.mid.join(', ')}, 0.28) 0%, rgba(${tierPresentation.accentRgb}, 0.14) 44%, rgba(${tierPresentation.accentRgb}, 0) 80%)`,
-              filter: 'blur(7px)',
+              background: `radial-gradient(50% 50% at 50% 50%, rgba(${tierMetal.hot.join(', ')}, 0.34) 0%, rgba(${tierMetal.mid.join(', ')}, 0.26) 30%, rgba(${tierPresentation.accentRgb}, 0.13) 56%, rgba(${tierPresentation.accentRgb}, 0) 82%)`,
+              filter: 'blur(6px)',
             }}
             {...entranceMotion(
               shouldReduceMotion,
@@ -5080,6 +5346,8 @@ export default function LuckyCardReveal() {
 
         <motion.div
           ref={cardRef}
+          data-card-body={tierPresentation.id}
+          data-card-silhouette="machined-metal"
           className="card-container [WebkitTapHighlightColor:transparent] relative z-20 mx-auto h-[405px] w-[280px] flex-shrink-0 cursor-pointer rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-400"
         >
           <div
@@ -5091,15 +5359,23 @@ export default function LuckyCardReveal() {
               className="relative h-full w-full"
               style={{
                 transformStyle: 'preserve-3d',
+                // A stored same-day reveal mounts directly in the revealed
+                // state without running the flip timeline. Keep the front face
+                // toward the viewer then; during generation Motion owns this.
+                transform:
+                  isReady && isRevealed && !isGenerating
+                    ? 'rotateY(180deg)'
+                    : undefined,
               }}
             >
-              {/* Card body thickness: seven lit slices span the 8 px between
+              {/* Card body thickness: seven metal slices span the 8 px between
                   the back and front faces, so the flip shows a real card edge.
                   Decorative only; the art faces sit in front of and behind it. */}
               <div
                 aria-hidden="true"
                 data-card-edge="stack"
                 data-card-thickness={CARD_THICKNESS_PX}
+                data-card-edge-material={tierPresentation.id}
                 className="pointer-events-none absolute inset-0"
                 style={{ transformStyle: 'preserve-3d' }}
               >
@@ -5123,9 +5399,18 @@ export default function LuckyCardReveal() {
               >
                 <div
                   className="absolute inset-0 overflow-hidden rounded-2xl shadow-2xl"
-                  style={cardPolishFrameStyle}
+                  style={{
+                    ...cardPolishFrameStyle,
+                    backgroundColor: cardMetalSurface.base,
+                    backgroundImage: cardMetalSurface.body,
+                  }}
                 >
-                  <picture className="absolute inset-0 h-full w-full">
+                  {/* Untouched back artwork fitted inside the shared body: full
+                      visible width, centred vertically with narrow metal rails. */}
+                  <picture
+                    data-card-back-art="fitted"
+                    className="absolute inset-0 block overflow-hidden rounded-2xl"
+                  >
                     <source
                       type="image/avif"
                       srcSet="/IMG_20260728_220305_112042.avif"
@@ -5136,7 +5421,8 @@ export default function LuckyCardReveal() {
                     />
                     <img
                       alt="Card Back Face"
-                      className="h-full w-full rounded-2xl object-cover"
+                      className="absolute"
+                      style={CARD_BACK_ART_STYLE}
                       src="/IMG_20260728_220305_112042.webp"
                     />
                   </picture>
@@ -5144,6 +5430,10 @@ export default function LuckyCardReveal() {
                     tierPresentation={tierPresentation}
                     revealed={false}
                     shouldReduceMotion={shouldReduceMotion}
+                    face="back"
+                    beamAngle={cardBeamLight.angle}
+                    metalSweepRef={backMetalSweepRef}
+                    metalRimRef={backMetalRimRef}
                   />
                   <motion.div
                     ref={backPlasmaRef}
@@ -5180,18 +5470,20 @@ export default function LuckyCardReveal() {
                 }}
               >
                 <div
-                  data-card-frame={
-                    preserveCoastToCoastPolish ? 'authored' : 'polish'
-                  }
+                  data-card-frame="polish"
+                  data-card-surface={tierPresentation.id}
                   className="absolute inset-0 overflow-hidden rounded-2xl shadow-2xl"
-                  style={
-                    preserveCoastToCoastPolish
-                      ? undefined
-                      : cardPolishFrameStyle
-                  }
+                  style={{
+                    ...cardPolishFrameStyle,
+                    backgroundColor: cardMetalSurface.base,
+                    backgroundImage: cardMetalSurface.body,
+                  }}
                 >
                   {selectedCard && selectedCard.image && !imageError ? (
-                    <picture className="absolute inset-0 h-full w-full">
+                    <picture
+                      data-card-front-art={selectedCard.id}
+                      className="absolute inset-0 block h-full w-full overflow-hidden rounded-2xl"
+                    >
                       <source type="image/avif" srcSet={selectedCard.image} />
                       <source
                         type="image/webp"
@@ -5199,13 +5491,17 @@ export default function LuckyCardReveal() {
                       />
                       <img
                         alt={selectedCard.title || 'Revealed Card'}
+                        data-card-front-image={selectedCard.id}
                         className="h-full w-full rounded-2xl object-cover"
                         onError={() => setImageError(true)}
                         src={selectedCard.image.replace('.avif', '.webp')}
                       />
                     </picture>
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center p-4 text-center text-amber-200">
+                    <div
+                      data-card-fallback="metal"
+                      className="flex h-full w-full items-center justify-center p-4 text-center text-amber-200"
+                    >
                       Lucky Pick 🍁 Canada.ca
                     </div>
                   )}
@@ -5213,6 +5509,10 @@ export default function LuckyCardReveal() {
                     tierPresentation={tierPresentation}
                     revealed={isRevealed}
                     shouldReduceMotion={shouldReduceMotion}
+                    face="front"
+                    beamAngle={cardBeamLight.frontAngle}
+                    metalSweepRef={frontMetalSweepRef}
+                    metalRimRef={frontMetalRimRef}
                   />
                   {/* Directional light on the revealed face: blue-white plasma
                       from the beam corner, then the warm tier pool below. */}

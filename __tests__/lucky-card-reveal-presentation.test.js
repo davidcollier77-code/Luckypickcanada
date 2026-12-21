@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
+import { LUCKY_CARDS } from '../app/lucky-card-data';
 
 /**
  * Structural guard for `specs/094-lucky-card-reveal-polish` (entry affordance,
@@ -92,9 +94,26 @@ describe('Lucky Card reveal presentation markup', () => {
           [],
       ).toHaveLength(1);
     }
+    // Shared manufactured-metal layers on both faces, driven by the same
+    // CardFinish component and the existing one-shot Motion sequence.
+    for (const layer of [
+      'brushed',
+      'engrave',
+      'rim-light',
+      'metal-sweep',
+      'metal-rim',
+    ]) {
+      expect(
+        source.match(new RegExp(`data-card-finish-layer="${layer}"`, 'g')) ||
+          [],
+      ).toHaveLength(1);
+    }
     expect(source).toContain('CARD_GLOSS_STYLE');
     expect(source).toContain('CARD_SPECULAR_STYLE');
     expect(source).toContain('CARD_BEVEL_STYLE');
+    expect(source).toContain('CARD_BRUSHED_STYLE');
+    expect(source).toContain('CARD_ENGRAVE_STYLE');
+    expect(source).toContain('CARD_RIM_LIGHT_STYLE');
 
     // The old single flat sheen is gone, so no card can fall back to it.
     expect(source).not.toContain('cardPolishSheenStyle');
@@ -108,14 +127,15 @@ describe('Lucky Card reveal presentation markup', () => {
       /\{isGenerating && !shouldReduceMotion && \(\s*<canvas\s+ref=\{fgCanvasRef\}/,
     );
 
-    // Coast-to-Coast Tale keeps its authored frame and still gets the finish and
-    // the tier ring, so all eleven cards share one presentation.
-    expect(source).toContain(
-      "const preserveCoastToCoastPolish = selectedCard?.id === 'coast-to-coast-tale';",
-    );
-    expect(source).toMatch(
-      /style=\{\s*preserveCoastToCoastPolish\s*\?\s*undefined\s*:\s*cardPolishFrameStyle\s*\}/,
-    );
+    // Every card, including Coast-to-Coast Tale, receives the same shared
+    // frame, dark metal surface and finish; there is no per-card styling bypass.
+    expect(source).not.toContain('preserveCoastToCoastPolish');
+    expect(source).toContain('data-card-frame="polish"');
+    expect(
+      source.match(
+        /\.\.\.cardPolishFrameStyle,\s*backgroundColor: cardMetalSurface\.base,\s*backgroundImage: cardMetalSurface\.body,/g,
+      ) || [],
+    ).toHaveLength(2);
   });
 
   it('adds a cinematic, tier-scaled stage behind the revealed card', () => {
@@ -338,12 +358,24 @@ describe('Lucky Card reveal physical depth contract', () => {
       'const CARD_FACE_FRONT_TRANSFORM = `rotateY(180deg) translateZ(${CARD_THICKNESS_PX / 2}px)`;',
     );
     expect(source).toContain(
-      'function getCardEdgeSliceStyle(index, accentRgb) {',
+      "function getCardEdgeSliceStyle(index, accentRgb, tierId = 'standard') {",
     );
     expect(source).toContain('const sliceDepth = CARD_THICKNESS_PX / 2 - 0.6;');
+    expect(source).toContain('const CARD_SIDE_METAL = {');
+    expect(source).toContain('const CARD_METAL_SURFACES = {');
     expect(source).toContain('data-card-edge="stack"');
     expect(source).toContain('data-card-thickness={CARD_THICKNESS_PX}');
+    expect(source).toContain('data-card-edge-material={tierPresentation.id}');
     expect(source).toContain('data-card-edge-slice={slice.index}');
+    expect(source).toContain('data-card-silhouette="machined-metal"');
+    expect(source).toContain('data-card-body={tierPresentation.id}');
+    expect(source).toContain('data-card-surface={tierPresentation.id}');
+    expect(source).toMatch(
+      /getCardEdgeSliceStyle\(\s*index,\s*tierPresentation\.accentRgb,\s*tierPresentation\.id,?\s*\)/,
+    );
+    // The old lit paper/cream core is gone: inner slices now use dark metal.
+    expect(source).not.toContain('const light = Math.round(252 * shade);');
+    expect(source).not.toContain('rgb(${light}, ${light - 6}, ${light - 18})');
     expect(source).toContain('transform: CARD_FACE_BACK_TRANSFORM,');
     expect(source).toContain('transform: CARD_FACE_FRONT_TRANSFORM,');
     expect(source).toContain("perspective: '1100px'");
@@ -501,5 +533,270 @@ describe('Lucky Card reveal physical depth contract', () => {
     expect(source).toContain('const FINAL_FLIP_TIME = 0.6;');
     expect(source).toContain('const FINAL_FLIP_DURATION = 1.2;');
     expect(source).toContain('const POST_FLIP_DISSIPATION = 4.2;');
+  });
+
+  it('fits the untouched card back inside the metal body and shows the front on stored reveals', () => {
+    expect(source).toContain('const CARD_BACK_ART_STYLE = {');
+    expect(source).toContain('512 / 309');
+    expect(source).toContain('data-card-back-art="fitted"');
+    expect(source).toContain('style={CARD_BACK_ART_STYLE}');
+    // The back artwork file names are unchanged; presentation alone fits the
+    // visible card, with no object-cover crop of the back design.
+    expect(source).toContain('srcSet="/IMG_20260728_220305_112042.avif"');
+    expect(source).toContain('src="/IMG_20260728_220305_112042.webp"');
+    expect(source).toContain('className="absolute"');
+    expect(source).not.toContain(
+      'className="h-full w-full rounded-2xl object-cover"\n                      src="/IMG_20260728_220305_112042.webp"',
+    );
+    // A same-day stored reveal mounts without the timeline; the flip wrapper
+    // renders the revealed orientation statically instead of exposing the back.
+    expect(source).toContain('isReady && isRevealed && !isGenerating');
+    expect(source).toContain("? 'rotateY(180deg)'");
+    expect(source).toContain('data-card-front-art={selectedCard.id}');
+    expect(source).toContain('data-card-front-image={selectedCard.id}');
+    expect(source).toContain('data-card-fallback="metal"');
+  });
+
+  it('choreographs anticipation, traveling metal reflections and a deeper lift shadow', () => {
+    // Coil/anticipation before the final kick, on the existing milestones.
+    expect(source).toContain(
+      '// Anticipation: the card coils away from the beam',
+    );
+    expect(source).toContain('at: Math.max(0, finalContactAbs - 0.3),');
+    expect(source).toContain('scale: 0.94,');
+    expect(source).toContain('rotateX: -5,');
+    // Anticipation and throw stay on the kick's side of rest on every kicked
+    // axis, so sparse mobile frames cannot sample a zero-crossing.
+    expect(source).toContain('y: finalKickY * 0.22,');
+    expect(source).toContain('x: 2.4 * finalKnock.knockX,');
+    expect(source).toContain('rotateY: 2.4 * finalKnock.knockX,');
+
+    // Off-axis tumble adds perspective depth to the 180-degree flip.
+    expect(source).toContain('rotateX: [0, 6, 2.5, 0],');
+    expect(source).toContain('rotateZ: [0, -2, 1.1, 0],');
+    // The throw keeps the kick's tilt direction so sparse mobile frames cannot
+    // sample a zero-crossing instead of the authored directional reaction.
+    expect(source).toContain('rotateY: 3.2 * finalKnock.knockX,');
+    expect(source).toContain('x: 2.5 * finalKnock.knockX,');
+
+    // Traveling sheen and rim highlights on both faces; all end clear so the
+    // settled artwork stays the focal point.
+    for (const ref of [
+      'backMetalSweepRef',
+      'frontMetalSweepRef',
+      'backMetalRimRef',
+      'frontMetalRimRef',
+    ]) {
+      expect(source).toContain(`const ${ref} = useRef(null);`);
+    }
+    expect(source).toContain(
+      "{ x: ['0%', '330%'], opacity: [0, 0.58, 0.4, 0] },",
+    );
+    expect(source).toContain(
+      "{ x: ['0%', '330%'], opacity: [0, 0.72, 0.55, 0] },",
+    );
+    expect(source).toContain('{ opacity: [0, 0.68, 0.3, 0] },');
+    expect(source).toContain('{ opacity: [0, 0.8, 0.52, 0] },');
+    expect(source).toContain('metalSweepRef={backMetalSweepRef}');
+    expect(source).toContain('metalSweepRef={frontMetalSweepRef}');
+    expect(source).toContain('metalRimRef={backMetalRimRef}');
+    expect(source).toContain('metalRimRef={frontMetalRimRef}');
+
+    // Tighter core contact shadow adds weight to the lift and landing.
+    expect(source).toContain('const cardCoreShadowRef = useRef(null);');
+    expect(source).toContain('data-card-shadow="contact-core"');
+    expect(source).toContain('scaleX: [1, 0.56, 1],');
+    expect(source).toContain('opacity: [0.55, 0.18, 0.55],');
+  });
+});
+
+const FRONT_CARD_ASSETS = LUCKY_CARDS.map((card) => {
+  const avifPath = resolve(
+    process.cwd(),
+    'public',
+    card.image.replace(/^\//, ''),
+  );
+  return {
+    id: card.id,
+    tier: card.tier,
+    avifPath,
+    basePath: avifPath.replace(/\.avif$/, ''),
+  };
+});
+
+function readAlphaBounds(data, width, height, threshold = 10) {
+  let x0 = width;
+  let y0 = height;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (data[(y * width + x) * 4 + 3] > threshold) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  return { x0, y0, x1, y1 };
+}
+
+describe('Lucky Card engraved metal asset family', () => {
+  it('ships every front as PNG, WebP and AVIF in the shared 560x810 silhouette', async () => {
+    expect(FRONT_CARD_ASSETS).toHaveLength(11);
+
+    for (const card of FRONT_CARD_ASSETS) {
+      for (const extension of ['png', 'webp', 'avif']) {
+        const file = `${card.basePath}.${extension}`;
+        const metadata = await sharp(file).metadata();
+        expect(metadata.width, `${card.id}.${extension} width`).toBe(560);
+        expect(metadata.height, `${card.id}.${extension} height`).toBe(810);
+        expect(metadata.hasAlpha, `${card.id}.${extension} alpha`).toBe(true);
+
+        const { data, info } = await sharp(file)
+          .ensureAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        const alphaAt = (x, y) => data[(y * info.width + x) * 4 + 3];
+        // Rounded corners are transparent; edge midpoints are opaque, so the
+        // visible card spans the full 560x810 canvas with no stray margin.
+        for (const [x, y] of [
+          [0, 0],
+          [559, 0],
+          [0, 809],
+          [559, 809],
+        ]) {
+          expect(
+            alphaAt(x, y),
+            `${card.id}.${extension} corner ${x},${y}`,
+          ).toBeLessThanOrEqual(4);
+        }
+        for (const [x, y] of [
+          [0, 405],
+          [559, 405],
+          [280, 0],
+          [280, 809],
+        ]) {
+          expect(
+            alphaAt(x, y),
+            `${card.id}.${extension} edge midpoint ${x},${y}`,
+          ).toBeGreaterThanOrEqual(240);
+        }
+        const bounds = readAlphaBounds(data, info.width, info.height);
+        expect(bounds, `${card.id}.${extension} visible bounds`).toEqual({
+          x0: 0,
+          y0: 0,
+          x1: 559,
+          y1: 809,
+        });
+        // No transparent hole inside the rounded card or the art aperture.
+        let interiorOpaque = true;
+        const step = extension === 'png' ? 1 : 13;
+        for (let y = 20; y <= 789 && interiorOpaque; y += step) {
+          for (let x = 20; x <= 539; x += step) {
+            if (alphaAt(x, y) < 250) {
+              interiorOpaque = false;
+              break;
+            }
+          }
+        }
+        expect(
+          interiorOpaque,
+          `${card.id}.${extension} has a transparent interior hole`,
+        ).toBe(true);
+        expect(alphaAt(280, 405)).toBeGreaterThanOrEqual(250);
+        expect(alphaAt(2, 2)).toBeLessThanOrEqual(6);
+        expect(alphaAt(280, 10)).toBeGreaterThanOrEqual(250);
+      }
+
+      // The old transparent-margin canvases were wide landscape or tall
+      // portraits; the normalized assets are local and reasonably sized.
+      expect(statSync(`${card.basePath}.png`).size).toBeLessThan(1_600_000);
+      expect(statSync(`${card.basePath}.webp`).size).toBeLessThan(220_000);
+      expect(statSync(`${card.basePath}.avif`).size).toBeLessThan(120_000);
+    }
+  });
+
+  it('keeps Standard bronze, Premium pewter and Flagship gold material identities', async () => {
+    const averages = [];
+    for (const card of FRONT_CARD_ASSETS) {
+      const { data, info } = await sharp(`${card.basePath}.png`)
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      let red = 0;
+      let green = 0;
+      let blue = 0;
+      let count = 0;
+      for (let y = 0; y < info.height; y += 1) {
+        for (let x = 0; x < info.width; x += 1) {
+          if (x >= 18 && x < 542 && y >= 26 && y < 772) continue;
+          const index = (y * info.width + x) * 4;
+          if (data[index + 3] < 250) continue;
+          red += data[index];
+          green += data[index + 1];
+          blue += data[index + 2];
+          count += 1;
+        }
+      }
+      const average = {
+        id: card.id,
+        tier: card.tier,
+        r: red / count,
+        g: green / count,
+        b: blue / count,
+        count,
+      };
+      averages.push(average);
+    }
+
+    const standard = averages.filter((item) => item.tier === 'standard');
+    const premium = averages.filter((item) => item.tier === 'premium');
+    const flagship = averages.filter((item) => item.tier === 'flagship');
+    expect(standard).toHaveLength(6);
+    expect(premium).toHaveLength(3);
+    expect(flagship).toHaveLength(2);
+
+    for (const item of standard) {
+      expect(item.r, `${item.id} warm bronze`).toBeGreaterThan(item.g);
+      expect(item.g).toBeGreaterThan(item.b);
+      expect(
+        item.r - item.b,
+        `${item.id} bronze chroma`,
+      ).toBeGreaterThanOrEqual(20);
+      expect(item.r - item.b, `${item.id} not flagship gold`).toBeLessThan(40);
+      expect(item.g / item.r).toBeLessThan(0.8);
+    }
+    for (const item of premium) {
+      expect(item.b, `${item.id} cool pewter`).toBeGreaterThan(item.r);
+      expect(item.b - item.r, `${item.id} cool cast`).toBeLessThanOrEqual(25);
+      expect(
+        Math.max(item.r, item.g, item.b) - Math.min(item.r, item.g, item.b),
+      ).toBeLessThanOrEqual(25);
+    }
+    for (const item of flagship) {
+      expect(item.r, `${item.id} rich gold`).toBeGreaterThan(item.g);
+      expect(item.g).toBeGreaterThan(item.b);
+      expect(item.r - item.b, `${item.id} gold chroma`).toBeGreaterThanOrEqual(
+        40,
+      );
+      expect(item.g / item.r, `${item.id} gold balance`).toBeGreaterThanOrEqual(
+        0.78,
+      );
+    }
+  });
+
+  it('keeps the untouched card back outside the 11-asset front normalization', async () => {
+    for (const extension of ['png', 'webp', 'avif']) {
+      const metadata = await sharp(
+        resolve(
+          process.cwd(),
+          `public/IMG_20260728_220305_112042.${extension}`,
+        ),
+      ).metadata();
+      expect(metadata.width).toBe(512);
+      expect(metadata.height).toBe(512);
+    }
   });
 });

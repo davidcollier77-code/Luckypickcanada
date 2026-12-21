@@ -631,6 +631,36 @@ describe('visual spec selection', () => {
     }
   });
 
+  it('routes Lucky Card artwork asset changes to the real reveal VFX spec only', () => {
+    const assetPaths = [
+      'public/standard-card-number-seeker.png',
+      'public/standard-card-iron-horseshoe.webp',
+      'public/standard-card-emerald-four-leaf.avif',
+      'public/standard-card-optimists-path.avif',
+      'public/standard-card-cosmic-flow.webp',
+      'public/standard-card-guiding-star.png',
+      'public/premium-card-northern-lights.avif',
+      'public/premium-card-coast-to-coast-tale.webp',
+      'public/a_polished_high_detail_card_illustration_poster_i.avif',
+      'public/flagship-card-golden-maple-clover.png',
+      'public/flagship-card-lucky-golden-pick.webp',
+      'public/IMG_20260728_220305_112042.avif',
+    ];
+    for (const path of assetPaths) {
+      const selection = selectSpecs([path], map, discovered, {
+        mode: 'subset',
+      });
+      expect(selection.mode, path).toBe('subset');
+      expect(selection.specs, path).toContain('lucky-card-reveal-vfx.spec.ts');
+      expect(selection.specs, path).toContain('homepage.spec.ts');
+      expect(selection.specs, path).not.toContain('crystal-ball.spec.ts');
+      expect(selection.specs, path).not.toContain(
+        'lucky-reveal-selection.spec.ts',
+      );
+      expect(selection.cinematic_required, path).toBe(false);
+    }
+  });
+
   it('keeps the isolated map experience on its own specs', () => {
     // The pagination spec drives the real map component and its province feed,
     // so a map change selects it as well as the marker spec. Nothing else. The
