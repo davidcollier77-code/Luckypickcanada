@@ -9,9 +9,9 @@
 ## Context and audit findings
 
 - All four required Memory Bank files were read in full and compared with the live `main` branch and current governance.
-- Before this change, `activeContext.md` was 577 lines and approximately 101 KB. It described Spec 328's PR #2221 as open/unmerged and retained the pre-merge base SHA, although GitHub showed that PR merged into `main` at 2026-12-21 12:42:11 UTC.
-- Before this change, `techContext.md` was 819 lines and approximately 124 KB. It mixed durable architecture with lengthy per-feature implementation detail, repeated measurements and historical verification transcripts.
-- Before this change, `progress.md` was 863 lines and approximately 121 KB. It repeated detailed implementation and verification narratives already retained in the relevant Spec Kit records, including volatile PR/branch status.
+- Before this change, `activeContext.md` was 576 lines and approximately 101 KB. It described Spec 328's PR #2221 as open/unmerged and retained the pre-merge base SHA, although GitHub showed that PR merged into `main` at 2026-12-21 12:42:11 UTC.
+- Before this change, `techContext.md` was 818 lines and approximately 124 KB. It mixed durable architecture with lengthy per-feature implementation detail, repeated measurements and historical verification transcripts.
+- Before this change, `progress.md` was 862 lines and approximately 121 KB. It repeated detailed implementation and verification narratives already retained in the relevant Spec Kit records, including volatile PR/branch status.
 - `projectBrief.md` was concise and correctly focused on project identity, user-facing boundaries, platform context and the separation between Memory Bank files. It is intentionally preserved without cosmetic rewriting.
 - The live `AGENTS.md` already defines the four files' responsibilities, requires freshness/duplication/staleness checks, prohibits arbitrary byte/line caps and requires collection-accumulation measurement. No governance change is required.
 
