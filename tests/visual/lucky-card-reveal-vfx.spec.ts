@@ -3550,14 +3550,28 @@ test('plasma gathers, latches perimeter sites progressively and tracks the card 
     //    real moving/projected card through the 3D turn and hands off.
     expect(flipStart, `${tier.tier} flip start`).toBeTruthy();
     const flipStartT = flipStart!.t;
-    const grip = win(flipStartT - 650, flipStartT - 10);
-    expect(grip.length, `${tier.tier} final grip samples`).toBeGreaterThan(0);
+    // The final latch is the fixed 200 ms between the final contact
+    // (HIT_CONTACT_OFFSET) and the flip start (FINAL_FLIP_TIME). Because
+    // `flipStartT` is the first sampled rotation past 0.5 degrees, any
+    // zero-rotation sample within 200 ms before it is guaranteed to lie
+    // between final contact and flip start instead of in the earlier beam
+    // approach or gap, even on sparse software-rendered frames.
+    const latchGrip = samples.filter(
+      (sample) =>
+        sample.flip === 0 &&
+        sample.t >= flipStartT - 200 &&
+        sample.t <= flipStartT,
+    );
     expect(
-      maxOf(grip, 'fgRing'),
+      latchGrip.length,
+      `${tier.tier} final latch samples before flip`,
+    ).toBeGreaterThan(0);
+    expect(
+      maxOf(latchGrip, 'fgRing'),
       `${tier.tier} final grip foreground latch`,
     ).toBeGreaterThan(800);
     expect(
-      maxOf(grip, 'ring'),
+      maxOf(latchGrip, 'ring'),
       `${tier.tier} final grip energy`,
     ).toBeGreaterThan(gap0Ring * 0.75);
     const flipWindow = win(flipStartT + 120, flipStartT + 1150);
