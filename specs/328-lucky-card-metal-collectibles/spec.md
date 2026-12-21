@@ -36,7 +36,7 @@ The reveal card is a single physical metal object: a visible metallic perimeter,
 
 **Acceptance scenarios**
 
-1. The card container is `280x405` with a rounded silhouette and a `preserve-3d` body whose front face sits at `translateZ(+4px)` and back face at `rotateY(180deg) translateZ(+4px)`.
+1. The card container is `280x405` with a rounded silhouette and a `preserve-3d` body whose back face sits at `translateZ(+4px)` and front face at `rotateY(180deg) translateZ(+4px)`.
 2. The edge stack uses dark tier-metal side slices with narrow bright rim highlights and no paper/cream core.
 3. Front assets use the shared full-bleed silhouette; the untouched card back is fitted by presentation so its visible bounds sit inside the same body with no cropped card-back artwork.
 4. Stored same-day reveal, replay and reduced-motion paths show the front face, not the back face.

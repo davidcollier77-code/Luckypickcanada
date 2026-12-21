@@ -290,7 +290,9 @@ function getCardEdgeSliceStyle(index, accentRgb, tierId = 'standard') {
   const deepTone = side.deep.map((value) => Math.round(value * 0.55));
   return {
     transform: `translateZ(${z.toFixed(2)}px)`,
-    background: `linear-gradient(180deg, rgb(${topLight.join(', ')}) 0%, rgb(${midTone.join(', ')}) 26%, rgb(${side.deep.join(', ')}) 66%, rgb(${lowTone.join(', ')}) 88%, rgb(${deepTone.join(', ')}) 100%), repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0px, rgba(255, 255, 255, 0.07) 1px, rgba(0, 0, 0, 0.14) 1px, rgba(0, 0, 0, 0.14) 3px)`,
+    // The brushed grain is the top background layer; its transparent gaps let
+    // the opaque tier-metal gradient below show through.
+    background: `repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0px, rgba(255, 255, 255, 0.07) 1px, rgba(0, 0, 0, 0.14) 1px, rgba(0, 0, 0, 0.14) 3px), linear-gradient(180deg, rgb(${topLight.join(', ')}) 0%, rgb(${midTone.join(', ')}) 26%, rgb(${side.deep.join(', ')}) 66%, rgb(${lowTone.join(', ')}) 88%, rgb(${deepTone.join(', ')}) 100%)`,
     boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.05)',
   };
 }
@@ -3161,10 +3163,14 @@ export default function LuckyCardReveal() {
     stopAll();
     playButtonClick();
 
-    const card = selectWeightedLuckyCard(previousCardId);
+    // Copy the shared card definition before attaching this draw's quote so
+    // repeated draws never mutate the LUCKY_CARDS inventory record.
+    const card = {
+      ...selectWeightedLuckyCard(previousCardId),
+      quote: selectRandomQuote(previousQuote),
+    };
     activeTierRef.current = card.tier;
     activeCardRef.current = card;
-    card.quote = selectRandomQuote(previousQuote);
     isRevealedRef.current = false;
 
     setSelectedCard(card);
@@ -4744,6 +4750,7 @@ export default function LuckyCardReveal() {
     sequence.push([
       cardRef.current,
       {
+        x: 0,
         y: -5,
         scale: 1.0,
         rotateZ: -1,

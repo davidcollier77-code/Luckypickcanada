@@ -798,6 +798,12 @@ async function expectRevealedTierLighting(page: Page, tier: TierConfig) {
         width: cardRect.width,
         height: cardRect.height,
       },
+      cardOffsetX: (() => {
+        const transform = card ? getComputedStyle(card).transform : '';
+        return transform && transform !== 'none'
+          ? new DOMMatrixReadOnly(transform).m41
+          : 0;
+      })(),
       reflection:
         reflection && reflectionRect
           ? {
@@ -831,6 +837,10 @@ async function expectRevealedTierLighting(page: Page, tier: TierConfig) {
   // h-12 is rem-based, so its pixel height differs with the root font size.
   expect(reflection.height).toBeGreaterThan(40);
   expect(reflection.height).toBeLessThan(52);
+  expect(
+    Math.abs(revealed.cardOffsetX),
+    `${tier.tier} card returns to horizontal center after the throw`,
+  ).toBeLessThan(0.05);
   const cardCenterX = revealed.card.left + revealed.card.width / 2;
   const reflectionCenterX = reflection.left + reflection.width / 2;
   expect(Math.abs(reflectionCenterX - cardCenterX)).toBeLessThanOrEqual(4);
@@ -2451,11 +2461,19 @@ test('all 11 front-card assets render with unified metal construction and tier m
         container.querySelectorAll('[data-card-edge-slice]'),
       ).map((element) => {
         const style = getComputedStyle(element);
-        const match = style.backgroundImage.match(/rgb\((\d+), (\d+), (\d+)\)/);
+        const backgroundImage = style.backgroundImage;
+        const match = backgroundImage.match(/rgb\((\d+), (\d+), (\d+)\)/);
+        const repeatingIndex = backgroundImage.indexOf(
+          'repeating-linear-gradient(',
+        );
+        const baseMatch = /(?:^|,\s*)linear-gradient\(/.exec(backgroundImage);
         return {
           index: Number(element.getAttribute('data-card-edge-slice')),
           transform: style.transform,
-          backgroundImage: style.backgroundImage,
+          backgroundImage,
+          grainFirst:
+            repeatingIndex >= 0 &&
+            (!baseMatch || repeatingIndex < baseMatch.index),
           firstRgb: match
             ? [Number(match[1]), Number(match[2]), Number(match[3])]
             : null,
@@ -2696,6 +2714,10 @@ test('all 11 front-card assets render with unified metal construction and tier m
         `${card.id} slice ${slice.index} not cream`,
       ).toBeLessThan(190);
       expect(slice.backgroundImage).toContain('repeating-linear-gradient');
+      expect(
+        slice.grainFirst,
+        `${card.id} slice ${slice.index} brushed grain paints above metal`,
+      ).toBe(true);
     }
 
     expect(inspection.backArt, `${card.id} fitted back art`).not.toBeNull();

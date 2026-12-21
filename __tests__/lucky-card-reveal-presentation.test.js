@@ -3,6 +3,10 @@ import { resolve } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { LUCKY_CARDS } from '../app/lucky-card-data';
+import {
+  SHARE_ARTWORK_BOX,
+  getContainedImageRect,
+} from '../app/lib/lucky-card-share-layout';
 
 /**
  * Structural guard for `specs/094-lucky-card-reveal-polish` (entry affordance,
@@ -223,6 +227,9 @@ describe('Lucky Card reveal presentation markup', () => {
     );
     expect(source).toContain('selectWeightedLuckyCard(previousCardId)');
     expect(source).toContain('selectRandomQuote(previousQuote)');
+    // The quote is attached to a copy, never by mutating the shared card record.
+    expect(source).not.toContain('card.quote = selectRandomQuote');
+    expect(source).toMatch(/quote: selectRandomQuote\(previousQuote\),/);
     expect(source).toMatch(
       /window\.localStorage\.setItem\(\s*'unlockedCards',\s*JSON\.stringify\(collection\),?\s*\);/,
     );
@@ -798,5 +805,58 @@ describe('Lucky Card engraved metal asset family', () => {
       expect(metadata.width).toBe(512);
       expect(metadata.height).toBe(512);
     }
+  });
+});
+
+describe('Lucky Card share image layout', () => {
+  const shareSource = readFileSync(
+    resolve(process.cwd(), 'app/lucky-card-share.js'),
+    'utf8',
+  );
+
+  it('contains the complete 560x810 portrait card inside the share artwork box', () => {
+    const placement = getContainedImageRect(560, 810);
+    expect(placement).not.toBeNull();
+    const box = SHARE_ARTWORK_BOX;
+    expect(placement.x).toBeGreaterThanOrEqual(box.x);
+    expect(placement.x + placement.width).toBeLessThanOrEqual(
+      box.x + box.width,
+    );
+    expect(placement.y).toBeGreaterThanOrEqual(box.y);
+    expect(placement.y + placement.height).toBeLessThanOrEqual(
+      box.y + box.height,
+    );
+    expect(placement.width / placement.height).toBeCloseTo(560 / 810, 5);
+    // The full card spans the box height: title top and bottom hallmark remain
+    // inside the share artwork area instead of being cover-cropped.
+    expect(placement.y).toBeCloseTo(box.y, 5);
+    expect(placement.height).toBeCloseTo(box.height, 5);
+    expect(placement.x).toBeGreaterThan(box.x);
+    expect(placement.x + placement.width).toBeLessThan(box.x + box.width);
+  });
+
+  it('fits the share canvas through the contained placement helper', () => {
+    expect(shareSource).toContain("from './lib/lucky-card-share-layout'");
+    expect(shareSource).toContain('getContainedImageRect(');
+    expect(shareSource).not.toContain('drawCoverImage');
+    for (const [width, height] of [
+      [560, 810],
+      [704, 384],
+      [512, 512],
+    ]) {
+      const placement = getContainedImageRect(width, height);
+      expect(placement).not.toBeNull();
+      expect(placement.width / placement.height).toBeCloseTo(width / height, 5);
+      expect(placement.x).toBeGreaterThanOrEqual(SHARE_ARTWORK_BOX.x);
+      expect(placement.y).toBeGreaterThanOrEqual(SHARE_ARTWORK_BOX.y);
+      expect(placement.x + placement.width).toBeLessThanOrEqual(
+        SHARE_ARTWORK_BOX.x + SHARE_ARTWORK_BOX.width,
+      );
+      expect(placement.y + placement.height).toBeLessThanOrEqual(
+        SHARE_ARTWORK_BOX.y + SHARE_ARTWORK_BOX.height,
+      );
+    }
+    expect(getContainedImageRect(0, 810)).toBeNull();
+    expect(getContainedImageRect(560, 0)).toBeNull();
   });
 });
