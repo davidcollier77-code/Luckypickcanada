@@ -42,6 +42,47 @@ type TierConfig = (typeof TIERS)[number];
 type RevealWrite = { key: string; value: string; at: number };
 const EXPECTED_SLICE_DEPTHS = [-3.4, -2.27, -1.13, 0, 1.13, 2.27, 3.4];
 
+type CaptureSample = {
+  t: number;
+  flip: number;
+  x: number;
+  y: number;
+  cy: number;
+  ring: number;
+  fgRing: number;
+  inner: number;
+  core: number;
+  coreBright: number;
+  fgCore: number;
+  fgCoreBright: number;
+  coreTotal: number;
+  fgCoreTotal: number;
+  stage: boolean;
+};
+
+type CaptureSampleState = {
+  active: boolean;
+  frame: number;
+  startedAt: number;
+  samples: CaptureSample[];
+};
+
+type AudioProbeEvent = { method: string; value: number; time: number };
+
+type AudioProbeSource = {
+  bufferDuration: number | null;
+  when: number | null;
+  callTime: number | null;
+  offset: number;
+  playDuration: number | null;
+  gain: { events: AudioProbeEvent[] } | null;
+};
+
+type AudioProbeState = {
+  sources: AudioProbeSource[];
+  gains: Array<{ events: AudioProbeEvent[] }>;
+};
+
 declare global {
   interface Window {
     __revealStorageWrites?: RevealWrite[];
@@ -50,6 +91,8 @@ declare global {
     __revealRandomnessCleanup?: () => void;
     __revealCleanups?: Array<() => void>;
     __revealTestSetVisibility?: (hidden: boolean, offsetMs?: number) => void;
+    __revealCapture?: CaptureSampleState;
+    __revealAudioProbe?: AudioProbeState;
   }
 }
 
@@ -3035,4 +3078,706 @@ test('a 360 px phone viewport keeps the metal card fitted without horizontal ove
     layout.card.height / layout.image.naturalHeight,
     2,
   );
+});
+async function installCaptureSampler(page: Page) {
+  await page.evaluate(() => {
+    const state: CaptureSampleState = {
+      active: true,
+      frame: 0,
+      startedAt: 0,
+      samples: [],
+    };
+    window.__revealCapture = state;
+    const isElectric = (red: number, green: number, blue: number) =>
+      (blue > 145 && blue > red + 45 && green > 66) ||
+      (blue > 210 && green > 190 && red > 150 && blue - red > 18);
+    let lastSample = 0;
+    const tick = () => {
+      if (!state.active) return;
+      const canvases = Array.from(document.querySelectorAll('canvas'));
+      const card = document.querySelector('.card-container');
+      if (canvases.length === 2 && card) {
+        const now = performance.now();
+        if (!state.startedAt) state.startedAt = now;
+        if (now - lastSample >= 60) {
+          lastSample = now;
+          const rect = card.getBoundingClientRect();
+          const style = getComputedStyle(card);
+          const matrix = new DOMMatrixReadOnly(
+            style.transform === 'none' ? undefined : style.transform,
+          );
+          const stack = document.querySelector('[data-card-edge="stack"]');
+          const flipElement = stack?.parentElement ?? null;
+          let flip = 0;
+          if (flipElement) {
+            const flipTransform = getComputedStyle(flipElement).transform;
+            if (flipTransform && flipTransform !== 'none') {
+              const flipMatrix = new DOMMatrixReadOnly(flipTransform);
+              flip = Math.abs(
+                (Math.atan2(flipMatrix.m31, flipMatrix.m11) * 180) / Math.PI,
+              );
+            }
+          }
+          let ring = 0;
+          let fgRing = 0;
+          let inner = 0;
+          let core = 0;
+          let coreBright = 0;
+          let fgCore = 0;
+          let fgCoreBright = 0;
+          let coreTotal = 0;
+          let fgCoreTotal = 0;
+          const pad = 46;
+          for (const canvas of canvases) {
+            const context = canvas.getContext('2d');
+            if (!context || canvas.width === 0 || canvas.height === 0) continue;
+            const scaleX = canvas.width / window.innerWidth;
+            const scaleY = canvas.height / window.innerHeight;
+            const x0 = Math.max(0, Math.floor((rect.left - pad) * scaleX));
+            const y0 = Math.max(0, Math.floor((rect.top - pad) * scaleY));
+            const x1 = Math.min(
+              canvas.width,
+              Math.ceil((rect.right + pad) * scaleX),
+            );
+            const y1 = Math.min(
+              canvas.height,
+              Math.ceil((rect.bottom + pad) * scaleY),
+            );
+            if (x1 <= x0 || y1 <= y0) continue;
+            const { data, width, height } = context.getImageData(
+              x0,
+              y0,
+              x1 - x0,
+              y1 - y0,
+            );
+            const isForeground = getComputedStyle(canvas).zIndex === '30';
+            for (let y = 0; y < height; y += 3) {
+              for (let x = 0; x < width; x += 3) {
+                const viewX = (x + x0) / scaleX;
+                const viewY = (y + y0) / scaleY;
+                const inCard =
+                  viewX > rect.left + 8 &&
+                  viewX < rect.right - 8 &&
+                  viewY > rect.top + 8 &&
+                  viewY < rect.bottom - 8;
+                const inCore =
+                  viewX > rect.left + rect.width * 0.25 &&
+                  viewX < rect.right - rect.width * 0.25 &&
+                  viewY > rect.top + rect.height * 0.22 &&
+                  viewY < rect.bottom - rect.height * 0.22;
+                if (inCore) {
+                  coreTotal += 1;
+                  if (isForeground) fgCoreTotal += 1;
+                }
+                const index = (y * width + x) * 4;
+                const alpha = data[index + 3];
+                const electric = isElectric(
+                  data[index],
+                  data[index + 1],
+                  data[index + 2],
+                );
+                // Translucent foreground wash echoes count inside the face even
+                // when they are below the stronger electric-layer threshold.
+                if (electric && inCard && inCore && isForeground) {
+                  if (alpha >= 12) {
+                    fgCore += 1;
+                    if (alpha >= 110) fgCoreBright += 1;
+                  }
+                  continue;
+                }
+                if (alpha < 24) continue;
+                if (!electric) continue;
+                if (inCard) {
+                  inner += 1;
+                  if (inCore) {
+                    core += 1;
+                    if (alpha >= 110) coreBright += 1;
+                  }
+                } else {
+                  ring += 1;
+                  if (isForeground) fgRing += 1;
+                }
+              }
+            }
+          }
+          state.samples.push({
+            t: Math.round(now - state.startedAt),
+            flip: Math.round(flip * 10) / 10,
+            x: Math.round(matrix.m41 * 10) / 10,
+            y: Math.round(matrix.m42 * 10) / 10,
+            cy: Math.round(rect.top + rect.height / 2),
+            ring,
+            fgRing,
+            inner,
+            core,
+            coreBright,
+            fgCore,
+            fgCoreBright,
+            coreTotal,
+            fgCoreTotal,
+            stage: document.querySelectorAll('[data-reveal-stage]').length > 0,
+          });
+        }
+      }
+      state.frame = requestAnimationFrame(tick);
+    };
+    state.frame = requestAnimationFrame(tick);
+    window.__revealCleanups ??= [];
+    window.__revealCleanups.push(() => {
+      state.active = false;
+      cancelAnimationFrame(state.frame);
+    });
+  });
+}
+
+async function resetRevealPage(page: Page) {
+  await page.goto('/reveal', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const button = page.getByRole('button', { name: "Reveal Today's Luck" });
+  await expect(button).toBeVisible({ timeout: 30_000 });
+  return button;
+}
+
+async function clearRevealProbes(page: Page) {
+  await page.evaluate(() => {
+    window.__revealCleanups?.forEach((cleanup) => cleanup());
+    window.__revealCleanups = [];
+  });
+}
+
+async function installWebAudioScheduleProbe(page: Page) {
+  await page.evaluate(() => {
+    const log: AudioProbeState = { sources: [], gains: [] };
+    window.__revealAudioProbe = log;
+    const gainRecords = new WeakMap<
+      AudioParam,
+      { events: AudioProbeEvent[] }
+    >();
+    const originalGain = AudioContext.prototype.createGain;
+    AudioContext.prototype.createGain = function patchedCreateGain(
+      this: AudioContext,
+    ) {
+      const node = originalGain.call(this);
+      const record = { events: [] as AudioProbeEvent[] };
+      log.gains.push(record);
+      gainRecords.set(node.gain, record);
+      return node;
+    };
+    const originalSource = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function patchedCreateSource(
+      this: AudioContext,
+    ) {
+      const node = originalSource.call(this);
+      const record: AudioProbeSource = {
+        bufferDuration: null,
+        when: null,
+        callTime: null,
+        offset: 0,
+        playDuration: null,
+        gain: null,
+      };
+      log.sources.push(record);
+      const originalConnect = node.connect.bind(node);
+      node.connect = function patchedConnect(
+        destination: AudioNode,
+        ...rest: unknown[]
+      ) {
+        if (
+          destination &&
+          'gain' in destination &&
+          gainRecords.has(destination.gain as AudioParam)
+        ) {
+          record.gain = gainRecords.get(destination.gain as AudioParam) ?? null;
+        }
+        return originalConnect.apply(node, [destination, ...rest] as Parameters<
+          typeof originalConnect
+        >);
+      } as typeof node.connect;
+      const originalStart = node.start.bind(node);
+      node.start = function patchedStart(
+        when = 0,
+        offset = 0,
+        duration?: number,
+      ) {
+        record.when = typeof when === 'number' ? when : 0;
+        record.callTime = this.context.currentTime;
+        record.offset = offset;
+        record.playDuration = duration === undefined ? null : duration;
+        record.bufferDuration = this.buffer ? this.buffer.duration : null;
+        return originalStart(when, offset, duration);
+      };
+      return node;
+    };
+    const originalSet = AudioParam.prototype.setValueAtTime;
+    AudioParam.prototype.setValueAtTime = function patchedSet(
+      value: number,
+      time: number,
+    ) {
+      const record = gainRecords.get(this);
+      if (record) record.events.push({ method: 'set', value, time });
+      return originalSet.call(this, value, time);
+    };
+    const originalRamp = AudioParam.prototype.linearRampToValueAtTime;
+    AudioParam.prototype.linearRampToValueAtTime = function patchedRamp(
+      value: number,
+      time: number,
+    ) {
+      const record = gainRecords.get(this);
+      if (record) record.events.push({ method: 'ramp', value, time });
+      return originalRamp.call(this, value, time);
+    };
+  });
+}
+
+const CUE_DURATIONS: Record<string, number> = {
+  cardShake: 0.9,
+  finalBeam: 3.11,
+  beamShot: 1.35,
+  revealSnap: 1.45,
+  electricalArc: 2.81,
+  finalLock: 1.1,
+  beamImpact: 6.04,
+  finalDischarge: 6.83,
+  plasmaCharge: 12.06,
+};
+
+function cueForDuration(duration: number | null) {
+  if (duration === null) return null;
+  let best: [string, number] | null = null;
+  for (const [cue, expected] of Object.entries(CUE_DURATIONS)) {
+    const delta = Math.abs(duration - expected);
+    if (delta < 0.08 && (!best || delta < best[1])) best = [cue, delta];
+  }
+  return best ? best[0] : null;
+}
+
+test('plasma gathers, latches perimeter sites progressively and tracks the card through the final capture and flip', async ({
+  page,
+}) => {
+  test.setTimeout(130_000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  for (const tier of TIERS) {
+    const button = await resetRevealPage(page);
+    await installProbes(page);
+    await stubRevealRandomness(page, tier.roll);
+    await installCaptureSampler(page);
+    await clickReveal(page, button, true);
+    await expect(
+      page.locator(`[data-reveal-stage="${tier.tier}"]`),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect
+      .poll(() => page.locator('canvas').count(), { timeout: 8_000 })
+      .toBe(0);
+    await expectSingleRevealStorage(page, tier.cardId);
+    const samples = await page.evaluate(
+      () => window.__revealCapture?.samples ?? [],
+    );
+    await clearRevealProbes(page);
+
+    const totalHits = { standard: 3, premium: 4, flagship: 5 }[tier.tier];
+    const win = (from: number, to: number) =>
+      samples.filter((sample) => sample.t >= from && sample.t <= to);
+    const maxOf = (items: CaptureSample[], key: keyof CaptureSample) =>
+      items.reduce((max, sample) => Math.max(max, Number(sample[key])), 0);
+    const avgOf = (items: CaptureSample[], key: keyof CaptureSample) =>
+      items.length
+        ? items.reduce((sum, sample) => sum + Number(sample[key]), 0) /
+          items.length
+        : 0;
+    const maxAbs = (items: CaptureSample[], key: 'x' | 'y') =>
+      items.reduce((max, sample) => Math.max(max, Math.abs(sample[key])), 0);
+
+    expect(samples.length, `${tier.tier} capture samples`).toBeGreaterThan(40);
+    const firstMove = samples.find(
+      (sample) => Math.abs(sample.x) > 0.5 || Math.abs(sample.y) > 0.5,
+    );
+    expect(firstMove, `${tier.tier} first strike reaction`).toBeTruthy();
+    const firstMoveT = firstMove!.t;
+
+    // 1. The plasma is already gathering and painted outside the card before
+    //    the first contact lands; the artwork face stays clear.
+    const gatherSamples = samples.filter(
+      (sample) => sample.t <= firstMoveT + 40 && sample.ring > 200,
+    );
+    expect(
+      gatherSamples.length,
+      `${tier.tier} gathering plasma before first contact`,
+    ).toBeGreaterThan(0);
+    expect(
+      gatherSamples.some(
+        (sample) =>
+          sample.fgCoreTotal > 0 && sample.fgCore <= sample.fgCoreTotal * 0.12,
+      ),
+      `${tier.tier} pre-contact artwork face stays clear`,
+    ).toBe(true);
+
+    // 2. Every non-final strike connects on its contact milestone, paints wrap
+    //    energy around the live card and moves it in the beam direction.
+    let contactInnerPeak = 0;
+    let contactCorePeak = 0;
+    for (let i = 0; i < totalHits - 1; i += 1) {
+      const contact = firstMoveT + i * 1600;
+      const strikeWindow = win(contact - 100, contact + 480);
+      expect(
+        strikeWindow.length,
+        `${tier.tier} hit ${i} contact samples`,
+      ).toBeGreaterThan(0);
+      expect(
+        maxOf(strikeWindow, 'ring'),
+        `${tier.tier} hit ${i} live contact energy`,
+      ).toBeGreaterThan(1500);
+      expect(
+        maxAbs(strikeWindow, 'x') + maxAbs(strikeWindow, 'y'),
+        `${tier.tier} hit ${i} directional card reaction`,
+      ).toBeGreaterThan(1);
+      contactInnerPeak = Math.max(
+        contactInnerPeak,
+        maxOf(strikeWindow, 'inner'),
+      );
+      contactCorePeak = Math.max(
+        contactCorePeak,
+        maxOf(strikeWindow, 'fgCore'),
+      );
+    }
+    expect(
+      contactInnerPeak,
+      `${tier.tier} contact energy at card edges`,
+    ).toBeGreaterThan(800);
+    expect(
+      contactCorePeak,
+      `${tier.tier} brief contact wash crosses card face`,
+    ).toBeGreaterThan(300);
+
+    // 3. Attachments persist after beams retract and accumulate across hits.
+    const gap0 = win(firstMoveT + 1020, firstMoveT + 1195);
+    const gap1 = win(firstMoveT + 1600 + 1020, firstMoveT + 1600 + 1195);
+    expect(
+      gap0.length,
+      `${tier.tier} post-hit 0 persistence samples`,
+    ).toBeGreaterThan(0);
+    expect(
+      gap1.length,
+      `${tier.tier} post-hit 1 persistence samples`,
+    ).toBeGreaterThan(0);
+    const gap0Ring = avgOf(gap0, 'ring');
+    const gap1Ring = avgOf(gap1, 'ring');
+    expect(
+      gap0Ring,
+      `${tier.tier} persistent capture after hit 0`,
+    ).toBeGreaterThan(800);
+    expect(
+      gap1Ring,
+      `${tier.tier} persistent capture after hit 1`,
+    ).toBeGreaterThan(800);
+    expect(
+      gap1Ring,
+      `${tier.tier} capture grows with hits`,
+    ).toBeGreaterThanOrEqual(gap0Ring * 0.85);
+    expect(
+      avgOf(gap0, 'fgCore'),
+      `${tier.tier} post-hit wash clears from card face`,
+    ).toBeLessThan(contactCorePeak * 0.5);
+    // Review the capture itself (before the flip); the existing post-flip
+    // molten/electrical aftermath keeps its own authored behaviour.
+    const preFlipCutoff = firstMoveT + (totalHits - 1) * 1600 + 180;
+    const preFlipSamples = samples.filter(
+      (sample) => sample.t <= preFlipCutoff,
+    );
+    const maxCoreRatio = Math.max(
+      ...preFlipSamples.map((sample) =>
+        sample.fgCoreTotal > 0 ? sample.fgCore / sample.fgCoreTotal : 0,
+      ),
+    );
+    const maxCoreBrightRatio = Math.max(
+      ...preFlipSamples.map((sample) =>
+        sample.fgCoreTotal > 0 ? sample.fgCoreBright / sample.fgCoreTotal : 0,
+      ),
+    );
+    // The brief wash is translucent: even at its peak most of the face is not
+    // tinted, and no strong/opaque electric layer ever covers the artwork.
+    expect(
+      maxCoreRatio,
+      `${tier.tier} translucent wash stays bounded`,
+    ).toBeLessThan(0.9);
+    expect(
+      maxCoreBrightRatio,
+      `${tier.tier} no strong overlay covers artwork`,
+    ).toBeLessThan(0.2);
+
+    // 4. The final latch tightens before the flip, then the capture tracks the
+    //    real moving/projected card through the 3D turn and hands off.
+    const flipStart = samples.find((sample) => sample.flip > 0.5);
+    expect(flipStart, `${tier.tier} flip start`).toBeTruthy();
+    const flipStartT = flipStart!.t;
+    const grip = win(flipStartT - 230, flipStartT - 10);
+    expect(grip.length, `${tier.tier} final grip samples`).toBeGreaterThan(0);
+    expect(
+      maxOf(grip, 'fgRing'),
+      `${tier.tier} final grip foreground latch`,
+    ).toBeGreaterThan(800);
+    expect(
+      maxOf(grip, 'ring'),
+      `${tier.tier} final grip energy`,
+    ).toBeGreaterThan(gap0Ring * 0.75);
+    const flipWindow = win(flipStartT + 180, flipStartT + 1050);
+    const movedFlip = flipWindow.filter((sample) => Math.abs(sample.y) > 8);
+    expect(
+      movedFlip.length,
+      `${tier.tier} mid-flip movement samples`,
+    ).toBeGreaterThan(0);
+    expect(
+      maxOf(movedFlip, 'flip'),
+      `${tier.tier} mid-flip rotation`,
+    ).toBeGreaterThan(25);
+    expect(
+      maxOf(movedFlip, 'ring'),
+      `${tier.tier} capture follows flipped card`,
+    ).toBeGreaterThan(300);
+    expect(
+      maxOf(movedFlip, 'fgRing'),
+      `${tier.tier} foreground capture follows flipped card`,
+    ).toBeGreaterThan(80);
+    const stage = samples.find((sample) => sample.stage);
+    expect(stage, `${tier.tier} reveal stage sample`).toBeTruthy();
+    expect(
+      stage!.t - flipStartT,
+      `${tier.tier} stage appears at flip end`,
+    ).toBeGreaterThan(800);
+    expect(
+      stage!.t - flipStartT,
+      `${tier.tier} stage appears at flip end`,
+    ).toBeLessThan(1900);
+    const release = win(flipStartT + 1200, flipStartT + 1750);
+    expect(
+      release.length,
+      `${tier.tier} post-flip release samples`,
+    ).toBeGreaterThan(0);
+    expect(
+      maxOf(release, 'fgRing'),
+      `${tier.tier} capture releases into revealed card`,
+    ).toBeGreaterThan(60);
+  }
+  expect(pageErrors).toEqual([]);
+});
+
+test('reveal audio schedules crisp contacts, a ramping plasma charge, latch and flip cues in sync for every tier', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  for (const tier of TIERS) {
+    const button = await resetRevealPage(page);
+    await installWebAudioScheduleProbe(page);
+    await stubRevealRandomness(page, tier.roll);
+    await button.click();
+    await page.waitForFunction(
+      () => {
+        const sources = window.__revealAudioProbe?.sources ?? [];
+        return sources.some(
+          (source) =>
+            source.bufferDuration !== null &&
+            Math.abs(source.bufferDuration - 6.83) < 0.08 &&
+            source.callTime !== null &&
+            source.playDuration !== null &&
+            Math.abs(source.playDuration - 2.7) < 0.05,
+        );
+      },
+      null,
+      { timeout: 10_000 },
+    );
+    const records = await page.evaluate(() =>
+      (window.__revealAudioProbe?.sources ?? [])
+        .filter(
+          (source) =>
+            source.bufferDuration !== null && source.callTime !== null,
+        )
+        .map((source) => ({
+          duration: source.bufferDuration,
+          delay: (source.when ?? 0) - (source.callTime ?? 0),
+          offset: source.offset,
+          playDuration: source.playDuration,
+          events: (source.gain?.events ?? []).map((event) => ({
+            method: event.method,
+            value: event.value,
+            at: event.time - (source.callTime ?? 0),
+          })),
+        })),
+    );
+    await clearRevealProbes(page);
+
+    const byCue = new Map<string, typeof records>();
+    for (const record of records) {
+      const cue = cueForDuration(record.duration);
+      if (!cue) continue;
+      const list = byCue.get(cue) ?? [];
+      list.push(record);
+      byCue.set(cue, list);
+    }
+    const expectClose = (
+      actual: number,
+      expected: number,
+      label: string,
+      tolerance = 0.06,
+    ) => {
+      expect(
+        Math.abs(actual - expected),
+        `${tier.tier} ${label} (got ${actual.toFixed(3)}, expected ${expected.toFixed(3)})`,
+      ).toBeLessThan(tolerance);
+    };
+    const totalHits = { standard: 3, premium: 4, flagship: 5 }[tier.tier];
+    const finalHitStart = (totalHits - 1) * 1.6;
+    const finalContact = finalHitStart + 0.4;
+    const flipStart = finalHitStart + 0.6;
+    const flipEnd = finalHitStart + 1.8;
+    const peak = { standard: 0.46, premium: 0.52, flagship: 0.58 }[tier.tier];
+
+    // Continuous plasma charge bed: local cue, gain ramp to tier peak at final
+    // contact, held through latch, fade across the flip.
+    const charge = byCue.get('plasmaCharge') ?? [];
+    expect(charge, `${tier.tier} plasma charge cue`).toHaveLength(1);
+    const chargeRecord = charge[0];
+    expectClose(chargeRecord.delay, 0, 'plasma charge start');
+    expect(chargeRecord.offset).toBe(0);
+    expectClose(
+      chargeRecord.playDuration ?? -1,
+      flipEnd + 0.4,
+      'plasma charge duration',
+    );
+    const chargePeakEvent = chargeRecord.events.find(
+      (event) =>
+        event.method === 'ramp' && Math.abs(event.value - peak) < 0.002,
+    );
+    expect(
+      chargePeakEvent,
+      `${tier.tier} plasma charge ramp peak`,
+    ).toBeTruthy();
+    expectClose(chargePeakEvent!.at, finalContact, 'plasma charge peak time');
+    const chargeHold = chargeRecord.events.find(
+      (event) =>
+        event.method === 'set' &&
+        Math.abs(event.value - peak) < 0.002 &&
+        event.at > finalContact,
+    );
+    expect(
+      chargeHold,
+      `${tier.tier} plasma charge hold through latch`,
+    ).toBeTruthy();
+    expectClose(chargeHold!.at, flipStart, 'plasma charge fade start');
+    const chargeEnd = chargeRecord.events.find(
+      (event) => event.method === 'ramp' && event.value < 0.01,
+    );
+    expect(chargeEnd, `${tier.tier} plasma charge fade end`).toBeTruthy();
+    expectClose(chargeEnd!.at, flipEnd + 0.4, 'plasma charge fade end');
+
+    // Physical impacts: onset-aligned to every contact milestone.
+    const impacts = byCue.get('beamImpact') ?? [];
+    expect(impacts, `${tier.tier} impact cue count`).toHaveLength(totalHits);
+    for (let i = 0; i < totalHits; i += 1) {
+      const record = impacts[i];
+      const contact = i * 1.6 + 0.4;
+      const volume = i === totalHits - 1 ? 0.88 : 0.66 + i * 0.04;
+      expectClose(record.delay, contact - 0.02, `hit ${i} impact delay`);
+      expectClose(record.offset, 0.24, `hit ${i} impact onset seek`);
+      expectClose(record.playDuration ?? -1, 1.2, `hit ${i} impact duration`);
+      const attack = record.events.find(
+        (event) =>
+          event.method === 'ramp' && Math.abs(event.value - volume) < 0.003,
+      );
+      expect(attack, `${tier.tier} hit ${i} impact volume`).toBeTruthy();
+      const end = record.events.find(
+        (event) => event.method === 'ramp' && event.value < 0.01,
+      );
+      expectClose(end!.at, contact - 0.02 + 1.2, `hit ${i} impact fade end`);
+    }
+
+    const beams = byCue.get('beamShot') ?? [];
+    expect(beams, `${tier.tier} strike beam count`).toHaveLength(totalHits - 1);
+    beams.forEach((record, i) => {
+      expectClose(record.delay, i * 1.6, `hit ${i} beam delay`);
+      expect(record.offset).toBe(0);
+      expectClose(record.playDuration ?? -1, 0.75, `hit ${i} beam duration`);
+    });
+    const finalBeam = byCue.get('finalBeam') ?? [];
+    expect(finalBeam, `${tier.tier} final beam count`).toHaveLength(1);
+    expectClose(finalBeam[0].delay, finalHitStart, 'final beam delay');
+    expectClose(finalBeam[0].offset, 0.45, 'final beam seek');
+    expectClose(finalBeam[0].playDuration ?? -1, 1.45, 'final beam duration');
+
+    const shakes = byCue.get('cardShake') ?? [];
+    expect(shakes, `${tier.tier} card shake count`).toHaveLength(totalHits - 1);
+    shakes.forEach((record, i) => {
+      expectClose(record.delay, i * 1.6 + 0.37, `hit ${i} shake delay`);
+      expectClose(record.playDuration ?? -1, 0.62, `hit ${i} shake duration`);
+      const attack = record.events.find(
+        (event) =>
+          event.method === 'ramp' &&
+          Math.abs(event.value - (0.15 + i * 0.02)) < 0.003,
+      );
+      expect(attack, `${tier.tier} hit ${i} shake volume`).toBeTruthy();
+    });
+
+    // Mechanical lock clicks: contact and pull into the flip.
+    const lock = byCue.get('finalLock') ?? [];
+    expect(lock, `${tier.tier} final lock count`).toHaveLength(1);
+    expectClose(lock[0].delay, finalContact - 0.04, 'final lock delay');
+    expect(lock[0].offset).toBe(0);
+    expectClose(lock[0].playDuration ?? -1, 0.85, 'final lock duration');
+    const lockFade = lock[0].events.find(
+      (event) => event.method === 'set' && event.value > 0.7,
+    );
+    expect(lockFade, `${tier.tier} final lock hold`).toBeTruthy();
+    expectClose(
+      lockFade!.at,
+      finalContact - 0.04 + 0.7,
+      'final lock fade start',
+    );
+
+    // Discharge swell begins at the flip and lands as the card lands.
+    const discharge = byCue.get('finalDischarge') ?? [];
+    expect(discharge, `${tier.tier} discharge count`).toHaveLength(1);
+    expectClose(discharge[0].delay, flipStart, 'discharge delay');
+    expectClose(discharge[0].offset, 1.45, 'discharge seek');
+    expectClose(discharge[0].playDuration ?? -1, 2.7, 'discharge duration');
+    const dischargeFade = discharge[0].events.find(
+      (event) => event.method === 'set' && event.value > 0.7,
+    );
+    expect(dischargeFade, `${tier.tier} discharge hold`).toBeTruthy();
+    expectClose(dischargeFade!.at, flipStart + 1.2, 'discharge fade start');
+
+    // Reveal snap peak lands on flip end.
+    const snap = byCue.get('revealSnap') ?? [];
+    expect(snap, `${tier.tier} reveal snap count`).toHaveLength(1);
+    expectClose(snap[0].delay, flipEnd - 0.62, 'reveal snap delay');
+    expectClose(snap[0].offset, 0.6, 'reveal snap seek');
+    expectClose(snap[0].playDuration ?? -1, 0.85, 'reveal snap duration');
+
+    // Existing flicker texture and post-flip electrical residue remain.
+    const arcs = byCue.get('electricalArc') ?? [];
+    expect(arcs, `${tier.tier} electrical arc count`).toHaveLength(5);
+    const expectedFlickers = [
+      { delay: 0.2, offset: 0.08, duration: 0.18 },
+      { delay: 0.52, offset: 0.42, duration: 0.15 },
+      { delay: 0.87, offset: 0.74, duration: 0.21 },
+      { delay: 1.18, offset: 1.02, duration: 0.17 },
+    ];
+    expectedFlickers.forEach((flicker, index) => {
+      expectClose(
+        arcs[index].delay,
+        flipStart + flicker.delay,
+        `flicker ${index} delay`,
+      );
+      expectClose(arcs[index].offset, flicker.offset, `flicker ${index} seek`);
+      expectClose(
+        arcs[index].playDuration ?? -1,
+        flicker.duration,
+        `flicker ${index} duration`,
+      );
+    });
+    expectClose(arcs[4].delay, flipEnd + 0.05, 'post-flip arc delay');
+    expect(arcs[4].offset).toBe(0);
+    expectClose(arcs[4].playDuration ?? -1, 2.0, 'post-flip arc duration');
+  }
 });
