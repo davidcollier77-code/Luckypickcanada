@@ -121,6 +121,24 @@ Existing structural, lifecycle, audio and QA contracts stay green, a new real-fl
 
 ---
 
+### User Story 7 — Focused regression coverage and shared lighting definitions (Priority: P2)
+
+Browser tests protect the depth work against reduced-motion leaks, replay state leaks and per-tier lighting/geometry drift across Standard, Premium and Flagship, while genuinely shared DOM/Canvas lighting definitions live in named constants without changing any rendered value or timing.
+
+**Why this priority**: The original PR review found per-tier errors that only real browser rendering could catch, and duplicated lighting literals make those errors easy to reintroduce.
+
+**Independent Test**: Run the extended production Playwright reveal spec on desktop and both mobile projects, plus the updated structural guards: reduced motion exercises all five overlays as disabled with no canvas created or 2D context requested, a next-day replay resets the reveal and completes a new draw, each tier proves its rendered geometry, plasma gradient angle and final-impact kick, and shared constants produce identical computed CSS/Canvas values.
+
+**Acceptance Scenarios**:
+
+1. **Given** reduced motion is emulated, **When** the visitor draws, **Then** all five `[data-card-lighting]` overlays exist with computed opacity `<= 0.01` and never rise during the observation window, zero canvases are added and zero 2D contexts are requested after the click, and the static contact shadow and tier reflection ground the revealed card.
+2. **Given** a completed Standard reveal stored for yesterday, **When** the page reloads and the visitor draws again, **Then** the page mounts at a clean baseline (draw button visible, no stage/reflection/canvas, five overlays at `<= 0.01`, card and flip transforms at rest) and the second Premium draw completes a full reveal with depth peaks, final 180° flip, reflection, replaced daily record, appended collection entry, one collection event and no page errors.
+3. **Given** each tier is drawing, **When** the browser renders the card, **Then** the seven-slice thickness stack, `preserve-3d`, `1100px` perspective, five overlays covering the card with expected blend modes, and contact-shadow placement are verified from computed styles and rects; both plasma face gradients use the tier's screen-space angle (Standard 90°, Premium 225°, Flagship 45°) with identical stops; and rAF samples in the 200 ms before the flip prove the rendered final-impact kick direction (Standard +x/+y/+rotateY, Premium -x/+y/-rotateY, Flagship +x/-y/+rotateY).
+4. **Given** any tier completes, **When** the reveal settles, **Then** all five lighting overlays return to `< 0.1` and the revealed tier reflection sits centered below the card.
+5. **Given** the shared lighting constants, **When** the component renders and runs, **Then** the DOM plasma gradient text and Canvas palette values are byte-identical to the previous implementation, the shared overlay style, floor ellipse squash, lighting keyframes and post-flip fade offsets are used by both DOM and Canvas consumers where shared, and no card artwork, tier identity, timing or animation aesthetic changes.
+
+---
+
 ### Edge Cases
 
 - Reduced motion: edge slices, resting shadow and tier reflection render statically; all lighting overlays stay at opacity 0; no RAF or canvas loop starts.
@@ -152,6 +170,10 @@ Existing structural, lifecycle, audio and QA contracts stay green, a new real-fl
 - **FR-013**: The refinement MUST preserve selection, weighting, anti-repeat, daily/collection storage, wording, sharing, navigation, audio files/cues/scheduling, lifecycle fallbacks, accessibility and reduced-motion behaviour.
 - **FR-014**: Structural guards MUST pin the new depth contract, and a new real-flow Playwright test MUST verify the thickness stack, perspective, face shading, contact shadow lift, plasma/molten overlays, tier reflection and clean completion on desktop and both mobile projects.
 - **FR-015**: Changed supported files MUST pass Prettier; `tsc --noEmit` MUST pass; the production build MUST be strictly below 495 MiB; `./freebuff-verify.sh --pre-submit` MUST pass; Spec Kit artifacts, evidence and Memory Bank MUST be updated.
+- **FR-016**: Reduced-motion browser coverage MUST prove all five lighting overlays stay disabled (`<= 0.01` computed opacity and never rising), no canvas element is added and no 2D context is requested after the draw, the static shadow/reflection remain, and the reveal completes once.
+- **FR-017**: Replay browser coverage MUST prove that a stored previous-day reveal resets on reload (no stage, reflection or canvas; overlays disabled; card and flip transforms at rest; draw button available) and that the second draw produces a complete reveal with depth peaks, final 180° flip, reflection, replaced daily storage, appended collection and no errors. The test must state that the supported next-day flow is used because the UI has no in-place redraw before the stored date rolls over.
+- **FR-018**: Three-tier browser coverage MUST verify actual rendered geometry (seven edge slices, thickness/perspective, both backface-hidden faces, five overlays covering the card with expected blend modes, contact-shadow placement), the rendered plasma gradient angle and identical stops on both faces (Standard 90°, Premium 225°, Flagship 45°), the rendered final-impact kick direction from rAF samples before the flip (Standard `+x/+y/+rotateY`, Premium `-x/+y/-rotateY`, Flagship `+x/-y/+rotateY`), final overlay opacities `< 0.1` and reflection placement after completion.
+- **FR-019**: Shared lighting definitions MUST be consolidated only where genuinely shared: module-level `ELECTRIC` palette feeding the DOM plasma gradient stops and Canvas stops, shared blue RGB literal, `CARD_LIGHT_OVERLAY_STYLE`/base overlay style, `LIGHT_FLOOR_ELLIPSE_SQUASH`, `CARD_LIGHTING_KEYFRAMES` and `CARD_LIGHTING_FADE_AFTER_FLIP`. Computed DOM strings, Canvas colors, timings and animation aesthetics MUST remain identical.
 
 ### Key Entities
 
@@ -169,6 +191,10 @@ Existing structural, lifecycle, audio and QA contracts stay green, a new real-fl
 - **SC-003**: The full Lucky Card reveal Playwright spec (existing 11 tests plus the new depth test) passes in the desktop, mobile-390 and mobile-412 projects against a production build, including the unchanged electric/metal pixel thresholds.
 - **SC-004**: Focused Vitest guards pass, `tsc --noEmit` passes, Prettier check passes on changed supported files, the production build size is measured below 495 MiB, and `./freebuff-verify.sh --pre-submit` passes.
 - **SC-005**: Frame captures of the real reveal show the visible card edge during the flip, directional card/floor lighting and metal-attached arcs without card artwork changes.
+- **SC-006**: The reduced-motion browser test proves all five overlays are disabled (`<= 0.01`), zero canvas additions and zero 2D context requests occur, and the static shadow/reflection stay present.
+- **SC-007**: The replay browser test proves the previous-day reset baseline and a complete second reveal on the production build across desktop and both mobile projects.
+- **SC-008**: The per-tier browser checks pass for Standard, Premium and Flagship on desktop and both mobile projects, including rendered geometry, plasma angles, kick direction, final overlay return and reflection placement.
+- **SC-009**: Structural guards pass with shared lighting constants pinned and no weakened prior assertions; Prettier, focused Vitest, TypeScript, production build size, Playwright and `freebuff-verify.sh --pre-submit` pass.
 
 ## Assumptions
 
