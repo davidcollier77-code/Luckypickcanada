@@ -359,16 +359,6 @@ function selectImageCandidate(resource) {
 }
 
 /**
- * Every derivative of one identity that is already decoded somewhere: loaded by
- * the hub, painted by the page, or delivered according to resource timing.
- * Width comes from the decoded image when available, otherwise from the URL's
- * own token or from the registered candidate that names that URL.
- *
- * @param {string|null} identity
- * @param {Array<{ url: string, width: number }>} candidates
- * @returns {Array<{ url: string, width: number|null }>}
- */
-/**
  * The source-pixel width of an image URL: the registered candidate's declared
  * width first, then a width token in the URL. `naturalWidth` is density-
  * corrected CSS pixels (the HTML Standard), so it must never be compared with
@@ -386,6 +376,62 @@ function declaredImageWidth(url, candidates) {
   return candidate?.width ?? imageVariantWidth(path);
 }
 
+/**
+ * The source-pixel width the rendered image's own `srcset` or `<picture>`
+ * sources declare for the painted URL. A base file with no width token still
+ * declares its true width there; `naturalWidth` alone cannot supply it.
+ *
+ * @param {HTMLImageElement} image
+ * @param {string} url
+ * @returns {number|null}
+ */
+function renderedImageWidth(image, url) {
+  const path = imagePath(url);
+  if (!path) return null;
+  const srcsets = [];
+  if (typeof image?.srcset === 'string' && image.srcset.trim()) {
+    srcsets.push(image.srcset);
+  }
+  const picture =
+    typeof image?.closest === 'function'
+      ? image.closest('picture')
+      : image?.parentElement;
+  if (
+    picture?.tagName === 'PICTURE' &&
+    typeof picture.querySelectorAll === 'function'
+  ) {
+    for (const source of Array.from(picture.querySelectorAll('source'))) {
+      const srcset =
+        typeof source.srcset === 'string' && source.srcset.trim()
+          ? source.srcset
+          : source.getAttribute?.('srcset');
+      if (srcset) srcsets.push(srcset);
+    }
+  }
+  for (const srcset of srcsets) {
+    for (const part of srcset.split(',')) {
+      const [candidate, descriptor] = part.trim().split(/\s+/);
+      if (!candidate || !descriptor || !/^\d+(?:\.\d+)?w$/i.test(descriptor))
+        continue;
+      if (imagePath(candidate) !== path) continue;
+      const width = Math.round(Number(descriptor.slice(0, -1)));
+      if (Number.isFinite(width) && width > 0) return width;
+    }
+  }
+  return null;
+}
+
+/**
+ * Every derivative of one identity that is already decoded somewhere: loaded by
+ * the hub, painted by the page, or delivered according to resource timing.
+ * Width comes from the registered candidate or URL token first, then from the
+ * rendered image's own srcset or picture sources for painted images, otherwise
+ * from the decoded image when available.
+ *
+ * @param {string|null} identity
+ * @param {Array<{ url: string, width: number }>} candidates
+ * @returns {Array<{ url: string, width: number|null }>}
+ */
 function loadedDerivatives(identity, candidates) {
   if (!identity) return [];
   const found = [];
@@ -407,8 +453,10 @@ function loadedDerivatives(identity, candidates) {
 
   if (typeof document !== 'undefined' && document.images) {
     for (const image of Array.from(document.images)) {
-      if (!image || image.complete !== true || !(image.naturalWidth > 0)) continue;
-      record(image.currentSrc || image.src, image.naturalWidth);
+      if (!image || image.complete !== true || !(image.naturalWidth > 0))
+        continue;
+      const source = image.currentSrc || image.src;
+      record(source, renderedImageWidth(image, source) ?? image.naturalWidth);
     }
   }
 

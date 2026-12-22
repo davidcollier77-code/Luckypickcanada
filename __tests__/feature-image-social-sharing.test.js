@@ -251,6 +251,70 @@ describe('Feature-page image derivatives (F-H2)', () => {
   });
 });
 
+describe('Map logo and card-share logo delivery', () => {
+  it('serves the map logo in AVIF then WebP and keeps the PNG fallback', async () => {
+    const logoMarkup = slice(
+      mapSource,
+      '<nav aria-label="Lucky Community Stories navigation"',
+      '</nav>',
+    );
+    expect(logoMarkup).toContain("<picture style={{ display: 'contents' }}>");
+    expect(logoMarkup).toContain(
+      'type="image/avif" srcSet="/map-logo-small.avif"',
+    );
+    expect(logoMarkup).toContain(
+      'type="image/webp" srcSet="/map-logo-small.webp"',
+    );
+    expect(logoMarkup).toContain('src="/map-logo-small.png"');
+    expect(logoMarkup).toContain('alt="LuckyPickCanada logo with maple leaf"');
+    expect(logoMarkup).toContain(
+      "height: 40, width: 'auto', objectFit: 'contain'",
+    );
+    expect(logoMarkup.indexOf('/map-logo-small.avif')).toBeLessThan(
+      logoMarkup.indexOf('/map-logo-small.webp'),
+    );
+    expect(logoMarkup.indexOf('/map-logo-small.webp')).toBeLessThan(
+      logoMarkup.indexOf('/map-logo-small.png'),
+    );
+
+    const png = 'public/map-logo-small.png';
+    const avif = 'public/map-logo-small.avif';
+    const webp = 'public/map-logo-small.webp';
+    for (const file of [png, avif, webp]) {
+      const metadata = await metadataOf(file);
+      expect(metadata.width, file).toBe(160);
+      expect(metadata.height, file).toBe(346);
+      expect(metadata.hasAlpha, file).toBe(true);
+    }
+    expect(bytes(avif)).toBeLessThan(bytes(webp));
+    expect(bytes(webp)).toBeLessThan(bytes(png));
+    expect(bytes(avif)).toBeLessThan(bytes(png) / 3);
+    expect(bytes(webp)).toBeLessThan(bytes(png) / 2);
+  });
+
+  it('uses the 232px logo variants for the card share canvas', () => {
+    const cardShareSource = read('app/lucky-card-share.js');
+    expect(cardShareSource).toContain("'/assets/lucky-reveal-logo-232.avif'");
+    expect(cardShareSource).toContain("'/assets/lucky-reveal-logo-232.webp'");
+    expect(cardShareSource).toContain("'/assets/lucky-reveal-logo-232.png'");
+    expect(cardShareSource.indexOf('lucky-reveal-logo-232.avif')).toBeLessThan(
+      cardShareSource.indexOf('lucky-reveal-logo-232.webp'),
+    );
+    expect(cardShareSource.indexOf('lucky-reveal-logo-232.webp')).toBeLessThan(
+      cardShareSource.indexOf('lucky-reveal-logo-232.png'),
+    );
+    expect(cardShareSource).not.toContain(
+      'BackgroundEraser_20260724_163638777',
+    );
+
+    const original = 'public/BackgroundEraser_20260724_163638777.png';
+    const smallAvif = 'public/assets/lucky-reveal-logo-232.avif';
+    expect(exists(original)).toBe(true);
+    expect(exists(smallAvif)).toBe(true);
+    expect(bytes(smallAvif)).toBeLessThan(bytes(original) / 100);
+  });
+});
+
 describe('Preserved artwork originals', () => {
   it('keeps every source PNG/JPEG at its original dimensions', async () => {
     const originals = [

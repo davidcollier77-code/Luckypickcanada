@@ -32,6 +32,27 @@ function renderedImage(loadedSrc, naturalWidth = 1024) {
   return image;
 }
 
+function renderedPicture(srcset, loadedSrc, naturalWidth = 309) {
+  const picture = document.createElement('picture');
+  const source = document.createElement('source');
+  source.setAttribute('srcset', srcset);
+  picture.appendChild(source);
+  const image = document.createElement('img');
+  image.src = loadedSrc;
+  Object.defineProperty(image, 'complete', { value: true, configurable: true });
+  Object.defineProperty(image, 'naturalWidth', {
+    value: naturalWidth,
+    configurable: true,
+  });
+  Object.defineProperty(image, 'currentSrc', {
+    value: loadedSrc,
+    configurable: true,
+  });
+  picture.appendChild(image);
+  document.body.appendChild(picture);
+  return image;
+}
+
 function registerImageExperience(id, image) {
   return hub.registerExperienceResources({
     id,
@@ -203,6 +224,27 @@ describe('responsive image selection', () => {
     // A 716w source file painted in a 75vw slot reports naturalWidth 300. It
     // still covers the 420w requirement of the requested derivative.
     renderedImage('/assets/crystal-ball-pedestal-716w.avif', 300);
+    registerImageExperience('crystal-ball', {
+      url: '/assets/crystal-ball-pedestal-420w.avif',
+    });
+
+    const snapshot = await hub.prepareExperience('crystal-ball');
+
+    expect(images).toHaveLength(0);
+    expect(snapshot.state).toBe('ready');
+  });
+
+  it('reads a painted master file width from its picture srcset', async () => {
+    useViewport(412, 1.75);
+    const images = trackImages();
+    // On a phone the 75vw slot paints the 716w master URL, which has no width
+    // token; naturalWidth reports only the density-corrected slot width (309).
+    // Its picture srcset still declares the true 716w source width.
+    renderedPicture(
+      '/assets/crystal-ball-pedestal-420w.avif 420w, /assets/crystal-ball-pedestal.avif 716w',
+      '/assets/crystal-ball-pedestal.avif',
+      309,
+    );
     registerImageExperience('crystal-ball', {
       url: '/assets/crystal-ball-pedestal-420w.avif',
     });

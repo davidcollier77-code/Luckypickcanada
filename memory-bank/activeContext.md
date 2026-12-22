@@ -11,10 +11,11 @@ This file is a dated handoff snapshot, not a live branch or pull-request tracker
 - Spec 328 standardized all 11 card fronts into one three-tier engraved-metal family and refined the physical reveal using the existing Motion, Canvas 2D and CSS 3D systems. Card backs, card identities, selection data, audio scheduling, storage and daily limits were preserved. Detailed decisions, measurements, test results and limitations belong in [Spec 328](../specs/328-lucky-card-metal-collectibles/), not repeated here.
 - Memory Bank consolidation separated this dated snapshot, cross-cutting technical context and durable milestone history while retaining task-specific detail in the Spec Kit records (`specs/329-memory-bank-health/`).
 
-## Current task — Crystal Ball reading share (Spec 330)
+## Current task — Image delivery optimization (Spec 331)
 
-- The current task record is `specs/330-crystal-ball-reading-share/`; read its specification, plan, tasks and checklist for requirements, decisions, verification and limitations.
-- Implementation adds a conditional, visually secondary "Share This Reading" button inside the completed fortune panel in `app/components/CrystalBall/CrystalBall.tsx` and `app/components/CrystalBall/CrystalBall.module.css`. It shares only the normalized reading with a Lucky Pick Canada introduction, title and canonical URL, uses native share, clipboard and visible prompt fallbacks, and treats cancellation quietly. Fortune and follow-up generation, storage, restore, daily limits and the top-level page share are preserved; Playwright and Visual QA selector coverage are extended in `tests/visual/crystal-ball-interactions.spec.ts`, `tests/visual/crystal-ball.spec.ts`, `tests/visual/impact-map.json` and `__tests__/playwright-smart-scheduling.test.js`.
+- The current task record is `specs/331-image-delivery-optimization/`; read its specification, plan, tasks and checklist for requirements, decisions, verification and limitations.
+- Implementation resolves three verified image-delivery findings: the hub now reads a painted image's `<picture>`/`srcset` width descriptors so the Crystal Ball 716w pedestal master satisfies the 420w phone prep without a duplicate request; the Lucky Map logo has AVIF and WebP derivatives at its original 160x346 transparent dimensions with the PNG fallback kept; and the Lucky Card share canvas uses the existing 232px logo AVIF/WebP/PNG chain instead of the 2.6 MB original. Existing responsive AVIF/WebP ladders, sky modal prep, source masters, card fallbacks, configuration and graphics systems are unchanged.
+- The preceding task record remains at `specs/330-crystal-ball-reading-share/` for the Crystal Ball reading share action.
 
 ## Current direction and boundaries
 
