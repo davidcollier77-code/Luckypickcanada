@@ -169,7 +169,7 @@ S3-compatible object storage that branches with your projects.
 
 Access frontier and open-source models through a single API. Requests need prepaid AI Gateway credits ($5 minimum, any plan), which a person buys in the Neon Console.
 
-- [All 30 AI Gateway pages](https://neon.com/docs/ai-gateway/llms.txt) — key pages below
+- [All 31 AI Gateway pages](https://neon.com/docs/ai-gateway/llms.txt) — key pages below
 
 - [Neon AI Gateway](https://neon.com/docs/ai-gateway/overview.md): One API for open-weight and foundation models from OpenAI, Google, and more. Built into your Neon project.
 - [Get started with Neon AI Gateway](https://neon.com/docs/ai-gateway/get-started.md): Make your first inference request in minutes
@@ -192,7 +192,7 @@ PostgREST-style REST interface for your Neon database.
 
 Realtime reactivity on standard Postgres. Live SQL API makes any SQL query live (full support for joins, aggregates, ordering, extensions, UDFs). Plus end-to-end reactive DX: live queries and optimistic mutations as type-safe client primitives, on standard Neon Postgres.
 
-- [All 24 Realtime pages](https://neon.com/docs/realtime/llms.txt) — key pages below
+- [All 25 Realtime pages](https://neon.com/docs/realtime/llms.txt) — key pages below
 
 - [Neon Realtime](https://neon.com/docs/realtime/overview.md): Live queries that update your app's UI the moment your data changes.
 - [Quickstart](https://neon.com/docs/realtime/quickstart.md): Get started with Realtime.
@@ -307,7 +307,8 @@ Compliance certifications (SOC 2 Type 1 and Type 2, SOC 3, ISO 27001, ISO 27701,
 - [AI use in Neon](https://neon.com/docs/security/ai-use-in-neon.md): How Neon integrates AI into its platform
 - [Compliance](https://neon.com/docs/security/compliance.md)
 - [HIPAA Compliance](https://neon.com/docs/security/hipaa.md)
-- [Security overview](https://neon.com/docs/security/security-overview.md)
+- [Security checklist](https://neon.com/docs/security/security-checklist.md): Lock down your Neon account, projects, and data before you go to production
+- [Security overview](https://neon.com/docs/security/security-overview.md): The controls you use to secure your Neon account, projects, and data
 - [Security reporting](https://neon.com/docs/security/security-reporting.md)
 
 ## Extensions
