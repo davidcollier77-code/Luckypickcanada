@@ -1,22 +1,21 @@
 # Active Context
 
 **Snapshot date:** 2026-12-22
-**Verified base:** `c54ec699bb94c0d906e6f3c33d696af662f4123b` (`main`)
+**Verified base:** `2888e15025785c89620dc0403810d87ea9114d3e` (`main`)
 
 This file is a dated handoff snapshot, not a live branch or pull-request tracker. Query GitHub for current branches, pull requests, reviews and checks before relying on status.
 
 ## Latest verified project state
 
-- The latest main-branch milestones at this snapshot are **Spec 329 — Lucky Card Reveal plasma capture** (PR #2224) and the upstream documentation snapshot refresh (PR #2226); the preceding milestones were **Spec 329 — Memory Bank health and context consolidation** (PR #2223) and **Spec 328 — Lucky Pick Canada engraved metal collectible cards** (PR #2221).
+- Main at this snapshot includes **Spec 331 — Image delivery optimization** (PR #2231), **Spec 332 — Community Map query timeout** (PR #2233), the upstream documentation snapshot refreshes through PR #2234 and **Spec 333 — Homepage Page Analysis findings**.
 - Spec 328 standardized all 11 card fronts into one three-tier engraved-metal family and refined the physical reveal using the existing Motion, Canvas 2D and CSS 3D systems. Card backs, card identities, selection data, audio scheduling, storage and daily limits were preserved. Detailed decisions, measurements, test results and limitations belong in [Spec 328](../specs/328-lucky-card-metal-collectibles/), not repeated here.
 - Memory Bank consolidation separated this dated snapshot, cross-cutting technical context and durable milestone history while retaining task-specific detail in the Spec Kit records (`specs/329-memory-bank-health/`).
 
-## Current task — Community Map Worker cancellation (Issue #2230 / Spec 332)
+## Current task — Homepage Page Analysis findings (Spec 333)
 
-- **Current task record**: `specs/332-lucky-map-query-timeout/` bounds the live province-page Neon HTTP query in `fetchStoryPage()` to 8 seconds with a per-query AbortSignal. The live read, SQL, parameters, pagination and Spec 321 contract remain unchanged.
-- **Evidence boundary**: Issue #2230's historical canceled invocations had tracing disabled and their missing spans cannot be recovered. A subsequent successful `GET /map` trace provided a baseline but did not reproduce the cancellation. Spec 332 records the evidence and limits the change to fail-fast behavior for the post-summary live page query.
-- **Verification status**: Startup preflight was run as prescribed. Local project tests/builds were not run; they remain blocked by the current ChatGPT runtime gate. GitHub PR checks must provide the full unit, type, build-size, OpenNext and Visual QA evidence before the change is considered verified.
-- **Preservation**: No database schema or story data, cache policy, page size, API contract, credentials, Cloudflare deployment configuration, security control, dependency or unrelated integration is changed.
+- **Task record**: `specs/333-homepage-page-analysis-findings/` covers only the three reviewed Page Analysis findings: the three "Play & Explore" card headings in `app/homepage/HomePage.js` are now H3 under the section H2 "Play & Explore", the `.homepage-community-card h2` selectors in `themes/default/homepage.css` also match H3, and `__tests__/homepage-heading-structure.test.js` guards the heading outline. All 12 reported heading texts, wording, layout, artwork and interactions are unchanged.
+- **Left unchanged with evidence**: the 10% text-to-HTML ratio (the live homepage HTML contains the complete meaningful copy; the gap is mostly the Next.js inline script/RSC payload), the WCAG configuration and the Spec 002 unclosed `<li>` false positive (the homepage HTML contains no `<li>` elements). The supplied Page Analysis screenshots were not available in the working context, so the findings were verified from the owner's written summary, the live homepage HTML and the existing axe-core WCAG 2.2 A/AA check.
+- **Verification**: focused Vitest heading guards pass, the homepage axe-core WCAG 2.2 A/AA scan passes with zero violations, the production build prerenders 1 H1, 9 H2 and 4 H3 headings with combined `.next` + `public` size 445.04 MiB, and computed card-heading styles match the live production H2 version at 1440×900 and 390×844.
 
 ## Current direction and boundaries
 
