@@ -89,6 +89,78 @@ test('Crystal Ball serves transparent AVIF artwork with WebP and PNG fallbacks a
   ).toBeVisible();
 });
 
+test('a restored Crystal Ball fortune shows an accessible Share This Reading control that fits mobile widths', async ({ page }) => {
+  const fortune = 'A restored reading is ready to share from the glass.';
+  await page.addInitScript(
+    ({ key, reading }) => {
+      const now = new Date();
+      const date = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0'),
+      ].join('-');
+      window.localStorage.setItem(
+        key,
+        JSON.stringify({
+          date,
+          fortuneUsed: true,
+          fortune: reading,
+          followUpUsed: false,
+        }),
+      );
+    },
+    { key: 'luckyPickCanada:crystalBallDailyFortune:v1', reading: fortune },
+  );
+
+  await page.goto('/crystal-ball', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+
+  const shareReading = page.getByRole('button', { name: 'Share This Reading' });
+  await expect(shareReading).toBeVisible({ timeout: 10_000 });
+  await expect(shareReading).toBeEnabled();
+  await expect(shareReading).toHaveAccessibleName('Share This Reading');
+  await expect(page.getByRole('button', { name: 'Share the Crystal Ball' })).toBeVisible();
+  await expect(page.locator('div[class*="fortunePanel"] .sr-only')).toHaveText(fortune);
+
+  // The fortune panel's entrance scales the whole box briefly; wait for the
+  // button to reach its settled 44 px minimum touch target before measuring.
+  await expect
+    .poll(async () => (await shareReading.boundingBox())?.height ?? 0, {
+      timeout: 5_000,
+      intervals: [50, 100, 150],
+    })
+    .toBeGreaterThanOrEqual(44);
+
+  const layout = await shareReading.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const panel = element.closest('[class*="fortunePanel"]');
+    const panelRect = panel?.getBoundingClientRect();
+    return {
+      tag: element.tagName,
+      type: element.getAttribute('type'),
+      width: rect.width,
+      height: rect.height,
+      left: rect.left,
+      right: rect.right,
+      panelLeft: panelRect?.left ?? null,
+      panelRight: panelRect?.right ?? null,
+      viewportWidth: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    };
+  });
+
+  expect(layout.tag).toBe('BUTTON');
+  expect(layout.type).toBe('button');
+  expect(layout.width).toBeGreaterThanOrEqual(44);
+  expect(layout.height).toBeGreaterThanOrEqual(44);
+  expect(layout.left).toBeGreaterThanOrEqual(0);
+  expect(layout.right).toBeLessThanOrEqual(layout.viewportWidth + 0.5);
+  expect(layout.panelLeft).not.toBeNull();
+  expect(layout.panelRight).not.toBeNull();
+  expect(layout.left).toBeGreaterThanOrEqual((layout.panelLeft ?? 0) - 1);
+  expect(layout.right).toBeLessThanOrEqual((layout.panelRight ?? 0) + 1);
+  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.viewportWidth + 1);
+});
+
 test('the greeting sits above the title and the page carries no separate Canadian quote', async ({ page }) => {
   await page.goto('/crystal-ball', { waitUntil: 'domcontentloaded', timeout: 30_000 });
 

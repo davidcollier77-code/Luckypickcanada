@@ -481,6 +481,41 @@ describe('visual spec selection', () => {
     expect(selection.specs).toContain('homepage.spec.ts');
   });
 
+  it('routes Crystal Ball component changes to the Crystal Ball visual specs', () => {
+    for (const path of [
+      'app/components/CrystalBall/CrystalBall.tsx',
+      'app/components/CrystalBall/CrystalBall.module.css',
+    ]) {
+      const selection = selectSpecs([path], map, discovered, {
+        mode: 'subset',
+      });
+      expect(selection.mode, path).toBe('subset');
+      expect(selection.specs, path).toEqual([
+        'button-experience.spec.ts',
+        'crystal-ball-daily-limit.spec.ts',
+        'crystal-ball-follow-up-outage.spec.ts',
+        'crystal-ball-greeting.spec.ts',
+        'crystal-ball-interactions.spec.ts',
+        'crystal-ball.spec.ts',
+        'homepage-content-refresh.spec.ts',
+        'homepage.spec.ts',
+        'mobile-accessibility.spec.ts',
+      ]);
+      expect(selection.cinematic_required, path).toBe(false);
+    }
+
+    // A sibling directory with a similar name is still unknown and fail-closed.
+    const unknown = selectSpecs(
+      ['app/components/CrystalBallPreview/Widget.tsx'],
+      map,
+      discovered,
+      { mode: 'subset' },
+    );
+    expect(unknown.mode).toBe('all');
+    expect(unknown.specs).toEqual([...discovered].sort());
+    expect(unknown.cinematic_required).toBe(true);
+  });
+
   it('fails closed to every spec for unmapped paths, shared chrome and full sweeps', () => {
     for (const [paths, options] of [
       [['data/unknown.bin'], {}],

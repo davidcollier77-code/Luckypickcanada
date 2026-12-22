@@ -1,20 +1,20 @@
 # Active Context
 
-**Snapshot date:** 2026-12-21
-**Verified base:** `221a823088c2370a22568ede0865983f0697b455` (`main`)
+**Snapshot date:** 2026-12-22
+**Verified base:** `c54ec699bb94c0d906e6f3c33d696af662f4123b` (`main`)
 
 This file is a dated handoff snapshot, not a live branch or pull-request tracker. Query GitHub for current branches, pull requests, reviews and checks before relying on status.
 
 ## Latest verified project state
 
-- The latest main-branch milestone at this snapshot is **Spec 329 — Memory Bank health and context consolidation** (PR #2223); the preceding milestone was **Spec 328 — Lucky Pick Canada engraved metal collectible cards** (PR #2221).
+- The latest main-branch milestones at this snapshot are **Spec 329 — Lucky Card Reveal plasma capture** (PR #2224) and the upstream documentation snapshot refresh (PR #2226); the preceding milestones were **Spec 329 — Memory Bank health and context consolidation** (PR #2223) and **Spec 328 — Lucky Pick Canada engraved metal collectible cards** (PR #2221).
 - Spec 328 standardized all 11 card fronts into one three-tier engraved-metal family and refined the physical reveal using the existing Motion, Canvas 2D and CSS 3D systems. Card backs, card identities, selection data, audio scheduling, storage and daily limits were preserved. Detailed decisions, measurements, test results and limitations belong in [Spec 328](../specs/328-lucky-card-metal-collectibles/), not repeated here.
 - Memory Bank consolidation separated this dated snapshot, cross-cutting technical context and durable milestone history while retaining task-specific detail in the Spec Kit records (`specs/329-memory-bank-health/`).
 
-## Current task — Lucky Card plasma capture (Spec 329)
+## Current task — Crystal Ball reading share (Spec 330)
 
-- The current task record is `specs/329-lucky-card-plasma-capture/`; read its specification, plan, tasks and evidence for requirements, decisions, measurements, verification and limitations.
-- Implementation stays in `app/lucky-card-reveal.js` on the existing Motion, CSS 3D, two-canvas and audio systems: live card-box/projected flip-width sampling, plasma gather/capture/release helpers, final latch tracking and synchronized audio with one licensed local recording. Artwork, tier identities, timings, lifecycle, storage/navigation and reduced-motion/fallback guards are preserved.
+- The current task record is `specs/330-crystal-ball-reading-share/`; read its specification, plan, tasks and checklist for requirements, decisions, verification and limitations.
+- Implementation adds a conditional, visually secondary "Share This Reading" button inside the completed fortune panel in `app/components/CrystalBall/CrystalBall.tsx` and `app/components/CrystalBall/CrystalBall.module.css`. It shares only the normalized reading with a Lucky Pick Canada introduction, title and canonical URL, uses native share, clipboard and visible prompt fallbacks, and treats cancellation quietly. Fortune and follow-up generation, storage, restore, daily limits and the top-level page share are preserved; Playwright and Visual QA selector coverage are extended in `tests/visual/crystal-ball-interactions.spec.ts`, `tests/visual/crystal-ball.spec.ts`, `tests/visual/impact-map.json` and `__tests__/playwright-smart-scheduling.test.js`.
 
 ## Current direction and boundaries
 
