@@ -660,4 +660,74 @@ describe('getLuckyStoryMap paging', () => {
     expect(last.pageStoryCount).toBe(1);
     expect(last.hasMore).toBe(false);
   });
+  it('passes an abort signal to the live province-page query and clears its timer after success', async () => {
+    vi.useFakeTimers();
+    try {
+      const mapData = await getLuckyStoryMap({ province: 'ON', offset: 0, limit: 3 });
+      const feedCall = mocks.query.mock.calls.find(([text]) => text.includes('ls.approved = true and ('));
+      const signal = feedCall?.[2]?.fetchOptions?.signal;
+
+      expect(mapData.isConfigured).toBe(true);
+      expect(signal).toBeInstanceOf(AbortSignal);
+      expect(signal.aborted).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect(signal.aborted).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('aborts a stalled province-page SQL request after eight seconds and returns the existing safe error payload', async () => {
+    vi.useFakeTimers();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let feedSignal;
+
+    mocks.query.mockImplementation(async (text, params, options) => {
+      if (text.includes('count(*) as total')) return [countsRow];
+      if (text.includes('row_number() over')) return [];
+      if (text.includes('ls.approved = true and (')) {
+        feedSignal = options?.fetchOptions?.signal;
+        return new Promise((resolve, reject) => {
+          if (!feedSignal) {
+            reject(new Error('The map feed query did not receive an abort signal.'));
+            return;
+          }
+          if (feedSignal.aborted) {
+            reject(feedSignal.reason || new Error('The map feed query was aborted.'));
+            return;
+          }
+          feedSignal.addEventListener(
+            'abort',
+            () => reject(feedSignal.reason || new Error('The map feed query was aborted.')),
+            { once: true },
+          );
+        });
+      }
+      return [];
+    });
+
+    try {
+      const pending = getLuckyStoryMap({ province: 'ON', offset: 0, limit: 3 });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(feedSignal).toBeInstanceOf(AbortSignal);
+      expect(feedSignal.aborted).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(8_000);
+      const mapData = await pending;
+
+      expect(feedSignal.aborted).toBe(true);
+      expect(mapData).toMatchObject({
+        isConfigured: false,
+        stories: [],
+        pageStoryCount: 0,
+        hasMore: false,
+      });
+    } finally {
+      vi.useRealTimers();
+      consoleError.mockRestore();
+    }
+  });
+
 });

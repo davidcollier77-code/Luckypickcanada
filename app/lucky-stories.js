@@ -20,6 +20,7 @@ const ALL_TIME_SUMMARY_CACHE_KEY = cacheKey(SUMMARY_CACHE_NAMESPACE);
 /** Legacy rolling-window key, deleted on invalidation so old snapshots cannot be reused. */
 const LEGACY_24H_SUMMARY_CACHE_KEY = cacheKey(SUMMARY_CACHE_NAMESPACE, { window: '24h' });
 const HOUR_IN_MS = 60 * 60 * 1000;
+const LUCKY_STORIES_PAGE_QUERY_TIMEOUT_MS = 8_000;
 
 // Stable IDs identify the twenty starter stories. New visitor submissions
 // receive different IDs and keep the existing first-name-only display.
@@ -408,6 +409,22 @@ async function fetchRecentStories(database, { hours = null } = {}) {
   return rows.map(toLuckyStory).filter(Boolean);
 }
 
+/** Bounds the live province-page Neon HTTP request and releases its timer on settlement. */
+async function queryWithTimeout(database, sql, params) {
+  const abortController = new AbortController();
+  const timeoutId = setTimeout(() => {
+    abortController.abort(new Error('Lucky Stories province-page query timed out'));
+  }, LUCKY_STORIES_PAGE_QUERY_TIMEOUT_MS);
+
+  try {
+    return await database.query(sql, params, {
+      fetchOptions: { signal: abortController.signal },
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 /**
  * Reads one province-scoped page of published stories. Province filtering and
  * the optional time window are applied in SQL, so no other province's stories
@@ -431,7 +448,8 @@ async function fetchStoryPage(database, { province, offset, limit, hours }) {
 
   params.push(limit, offset);
 
-  const rows = await database.query(
+  const rows = await queryWithTimeout(
+    database,
     `
       select ls.id, ls.display_name, ls.location, ls.story, ls.created_at, count(lr.id) as reaction_count
       from lucky_stories ls
