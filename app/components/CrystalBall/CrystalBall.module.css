@@ -215,6 +215,59 @@
   overflow: hidden;
 }
 
+.fortuneShare {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 1.1rem;
+}
+
+.fortuneShareButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.55rem 1.05rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 196, 101, 0.38);
+  background: rgba(10, 13, 28, 0.55);
+  color: var(--brass-100);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  letter-spacing: 0.025em;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.fortuneShareButton:hover {
+  border-color: rgba(249, 215, 127, 0.68);
+  background: rgba(232, 196, 101, 0.12);
+}
+
+.fortuneShareButton:active {
+  transform: translateY(1px);
+}
+
+.fortuneShareButton:focus-visible {
+  outline: 2px solid var(--brass-100);
+  outline-offset: 3px;
+}
+
+.fortuneShareIcon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: 0 0 auto;
+}
+
 .fortuneTextResult {
   font-family: var(--font-fortune);
   font-size: clamp(1.15rem, 4.5vw, 1.4rem);
@@ -775,5 +828,11 @@
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+  .fortuneShareButton {
+    transition: none;
+  }
+  .fortuneShareButton:active {
+    transform: none;
   }
 }

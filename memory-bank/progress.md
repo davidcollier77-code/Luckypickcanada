@@ -1,11 +1,12 @@
 # Project Progress — Durable Milestones
 
-**Updated:** 2026-12-21
+**Updated:** 2026-12-22
 
 This is a compact index of completed project milestones, not a chronological transcript of every implementation session. Each linked Spec Kit directory retains the full requirements, plan, tasks, evidence, verification results and limitations.
 
 ## December 2026
 
+- **2026-12-22 — Spec 330, Crystal Ball reading share:** added a secondary "Share This Reading" action for settled and restored fortunes with reading-only native sharing, clipboard and visible prompt fallbacks, quiet cancellation, Playwright coverage and Crystal Ball component routing in the Visual QA impact map. Evidence: `specs/330-crystal-ball-reading-share/`.
 - **2026-12-21 — Spec 329, Lucky Card Reveal plasma capture:** added gathering, progressive capture, final latch, live/projected flip tracking and release-handoff plasma choreography with synchronized audio and one licensed local recording, plus structural guards and real-flow capture/audio coverage. Evidence: `specs/329-lucky-card-plasma-capture/`.
 - **2026-12-21 — Spec 329, Memory Bank health and context consolidation:** separated current handoff, cross-cutting technical context and durable milestone history; retained detailed implementation and evidence in Spec Kit rather than duplicating transcripts. Evidence: `specs/329-memory-bank-health/`.
 

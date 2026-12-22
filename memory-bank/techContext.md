@@ -1,7 +1,7 @@
 # Technical Context
 
-**Verified against:** `main` at `221a823088c2370a22568ede0865983f0697b455`
-**Reviewed:** 2026-12-21
+**Verified against:** `main` at `c54ec699bb94c0d906e6f3c33d696af662f4123b`
+**Reviewed:** 2026-12-22
 
 This file records stable architecture and technical entry points. It is not an instruction source: use the live `AGENTS.md`, current source and applicable feature specifications for permissions, implementation details and task-specific constraints.
 
@@ -35,6 +35,11 @@ This file records stable architecture and technical entry points. It is not an i
 - Spec 328 documents the current 11-front metal-card family, tier finishes, physical edge construction, fitted unchanged back artwork, stored-state orientation and regression coverage. Its measurements and visual evidence are the detailed source for that change.
 - Spec 329 `specs/329-lucky-card-plasma-capture/` documents the plasma gather/capture/release choreography (live card box and projected flip width, 12 perimeter capture sites, bounded wash, wrap currents from the live contact, final latch and release handoff) and synchronized audio (gain ramp, licensed local `public/sounds/lucky-card-plasma-charge.mp3` through the existing Web Audio/Howler fallback). Task-specific measurements, QA contracts and review dispositions live in that Spec Kit record; real-flow capture and Web Audio probes are in `tests/visual/lucky-card-reveal-vfx.spec.ts`.
 - Keep front artwork, backs, tier identity, wording, selection weights, probabilities, storage, daily limits, sharing and navigation separate from visual presentation changes.
+
+## Crystal Ball
+
+- The page implementation is `app/components/CrystalBall/CrystalBall.tsx` with styles in `app/components/CrystalBall/CrystalBall.module.css`; the daily fortune record uses the existing `luckyPickCanada:crystalBallDailyFortune:v1` localStorage key.
+- Spec 330 `specs/330-crystal-ball-reading-share/` adds the reading-specific share action inside the fortune panel. The top-level "Share the Crystal Ball" button remains the generic page share, and the reading share message excludes the follow-up question and answer.
 
 ## Data and trust boundaries
 

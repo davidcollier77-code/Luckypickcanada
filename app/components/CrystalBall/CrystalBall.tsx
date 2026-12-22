@@ -34,6 +34,15 @@ const PLACEHOLDER_FORTUNES = [
 
 const GREETING_CHAR_DELAY_MS = 32;
 const FOLLOW_UP_ANSWER_CHAR_DELAY_MS = 26;
+const CRYSTAL_BALL_SHARE_URL = 'https://luckypickcanada.ca/crystal-ball';
+
+function isShareAbortError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { name?: unknown }).name === 'AbortError'
+  );
+}
 
 /**
  * The Crystal Ball's interface progression. The existing `status` state remains
@@ -242,6 +251,7 @@ export default function CrystalBall({
   const [followUpError, setFollowUpError] = useState<string | null>(null);
   const [followUpPanelOpen, setFollowUpPanelOpen] = useState(false);
   const [shareStatus, setShareStatus] = useState('');
+  const [readingShareStatus, setReadingShareStatus] = useState('');
   const [answerRevealedCount, setAnswerRevealedCount] = useState<number>(
     initialFollowUp?.answer ? Array.from(initialFollowUp.answer).length : 0,
   );
@@ -274,6 +284,7 @@ export default function CrystalBall({
   );
 
   const fortuneChars = useMemo(() => currentFortune ? Array.from(currentFortune) : [], [currentFortune]);
+  const shareableReading = currentFortune?.trim() ?? '';
   const greetingChars = useMemo(() => (greeting ? Array.from(greeting) : []), [greeting]);
   const answerChars = useMemo(() => (followUpAnswer ? Array.from(followUpAnswer) : []), [followUpAnswer]);
 
@@ -540,6 +551,7 @@ export default function CrystalBall({
     setFollowUpError(null);
     setFollowUpPanelOpen(false);
     setAnswerRevealedCount(0);
+    setReadingShareStatus('');
     answerShouldTypeRef.current = false;
 
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -676,6 +688,69 @@ export default function CrystalBall({
         setShareStatus('Unable to open sharing. Copy the page link from your browser.');
       }
     }
+  }
+
+  /**
+   * Shares the completed reading itself. Only `currentFortune` enters the
+   * message; follow-up questions and answers are never included. The native
+   * share call happens synchronously in the click handler so mobile browsers
+   * keep the visitor's tap activation.
+   */
+  function handleShareReading() {
+    if (!shareableReading || status !== 'idle') return;
+
+    playButtonClick();
+    setReadingShareStatus('');
+
+    const title = 'My Crystal Ball Reading — Lucky Pick Canada';
+    const text = `I asked the Crystal Ball on Lucky Pick Canada and received this fortune:\n\n“${shareableReading}”\n\nAsk the Crystal Ball for your own fortune:`;
+    const url = CRYSTAL_BALL_SHARE_URL;
+    const message = `${text}\n${url}`;
+
+    const showCopyFallback = () => {
+      window.prompt('Copy your Crystal Ball reading:', message);
+      setReadingShareStatus('Copy your reading to share it.');
+    };
+
+    if (typeof navigator.share === 'function') {
+      let shareResult: Promise<void>;
+      try {
+        shareResult = navigator.share({ title, text, url });
+      } catch (error) {
+        if (isShareAbortError(error)) return;
+        setReadingShareStatus(
+          'Unable to open sharing. Copy your reading from the page.',
+        );
+        return;
+      }
+
+      Promise.resolve(shareResult)
+        .then(() => setReadingShareStatus('Crystal Ball reading shared.'))
+        .catch((error: unknown) => {
+          if (isShareAbortError(error)) return;
+          setReadingShareStatus(
+            'Unable to open sharing. Copy your reading from the page.',
+          );
+        });
+      return;
+    }
+
+    if (typeof navigator.clipboard?.writeText === 'function') {
+      let copyResult: Promise<void>;
+      try {
+        copyResult = navigator.clipboard.writeText(message);
+      } catch {
+        showCopyFallback();
+        return;
+      }
+
+      Promise.resolve(copyResult)
+        .then(() => setReadingShareStatus('Crystal Ball reading copied.'))
+        .catch(showCopyFallback);
+      return;
+    }
+
+    showCopyFallback();
   }
 
   return (
@@ -841,6 +916,37 @@ export default function CrystalBall({
                   className={styles.fortuneTextResult}
                 />
               </motion.div>
+              {shareableReading && status === 'idle' && (
+                <div className={styles.fortuneShare}>
+                  <button
+                    type="button"
+                    className={styles.fortuneShareButton}
+                    onClick={handleShareReading}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className={styles.fortuneShareIcon}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="18" cy="5" r="3" />
+                      <circle cx="6" cy="12" r="3" />
+                      <circle cx="18" cy="19" r="3" />
+                      <path d="M8.6 10.7 15.4 6.3M8.6 13.3l6.8 4.4" />
+                    </svg>
+                    <span>Share This Reading</span>
+                  </button>
+                  {readingShareStatus ? (
+                    <p className={styles.shareStatus} role="status">
+                      {readingShareStatus}
+                    </p>
+                  ) : null}
+                </div>
+              )}
             </div>
           )}
 

@@ -10,6 +10,7 @@
       "match": [
         "app/crystal-ball/**",
         "app/api/oracle/**",
+        "app/components/CrystalBall/**",
         "components/crystal-ball/**",
         "components/CrystalBall*"
       ],
