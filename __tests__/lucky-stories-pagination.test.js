@@ -682,6 +682,7 @@ describe('getLuckyStoryMap paging', () => {
     vi.useFakeTimers();
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     let feedSignal;
+    let abortHandler;
 
     mocks.query.mockImplementation(async (text, params, options) => {
       if (text.includes('count(*) as total')) return [countsRow];
@@ -697,11 +698,11 @@ describe('getLuckyStoryMap paging', () => {
             reject(feedSignal.reason || new Error('The map feed query was aborted.'));
             return;
           }
-          feedSignal.addEventListener(
-            'abort',
-            () => reject(feedSignal.reason || new Error('The map feed query was aborted.')),
-            { once: true },
-          );
+          abortHandler = () => {
+            feedSignal.removeEventListener('abort', abortHandler);
+            reject(feedSignal.reason || new Error('The map feed query was aborted.'));
+          };
+          feedSignal.addEventListener('abort', abortHandler, { once: true });
         });
       }
       return [];
@@ -714,7 +715,10 @@ describe('getLuckyStoryMap paging', () => {
       expect(feedSignal).toBeInstanceOf(AbortSignal);
       expect(feedSignal.aborted).toBe(false);
 
-      await vi.advanceTimersByTimeAsync(8_000);
+      await vi.advanceTimersByTimeAsync(7_999);
+      expect(feedSignal.aborted).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
       const mapData = await pending;
 
       expect(feedSignal.aborted).toBe(true);
@@ -725,6 +729,9 @@ describe('getLuckyStoryMap paging', () => {
         hasMore: false,
       });
     } finally {
+      if (feedSignal && abortHandler) {
+        feedSignal.removeEventListener('abort', abortHandler);
+      }
       vi.useRealTimers();
       consoleError.mockRestore();
     }
