@@ -47,7 +47,7 @@ Neon docs are available as markdown. Append `.md` to any doc URL or set `Accept:
 
 Architecture, features, autoscaling, branching concepts, billing, and plans.
 
-- [All 36 Introduction pages](https://neon.com/docs/introduction/llms.txt) — key pages below
+- [All 37 Introduction pages](https://neon.com/docs/introduction/llms.txt) — key pages below
 
 - [The lakebase architecture](https://neon.com/docs/introduction/architecture-overview.md): Inside Lakebase Postgres: decoupled compute and durable storage
 - [Plans and billing](https://neon.com/docs/introduction/about-billing.md): Learn about Neon's pricing plans and how to manage billing
