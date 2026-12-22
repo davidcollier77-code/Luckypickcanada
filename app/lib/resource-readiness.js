@@ -359,16 +359,6 @@ function selectImageCandidate(resource) {
 }
 
 /**
- * Every derivative of one identity that is already decoded somewhere: loaded by
- * the hub, painted by the page, or delivered according to resource timing.
- * Width comes from the decoded image when available, otherwise from the URL's
- * own token or from the registered candidate that names that URL.
- *
- * @param {string|null} identity
- * @param {Array<{ url: string, width: number }>} candidates
- * @returns {Array<{ url: string, width: number|null }>}
- */
-/**
  * The source-pixel width of an image URL: the registered candidate's declared
  * width first, then a width token in the URL. `naturalWidth` is density-
  * corrected CSS pixels (the HTML Standard), so it must never be compared with
@@ -431,6 +421,17 @@ function renderedImageWidth(image, url) {
   return null;
 }
 
+/**
+ * Every derivative of one identity that is already decoded somewhere: loaded by
+ * the hub, painted by the page, or delivered according to resource timing.
+ * Width comes from the registered candidate or URL token first, then from the
+ * rendered image's own srcset or picture sources for painted images, otherwise
+ * from the decoded image when available.
+ *
+ * @param {string|null} identity
+ * @param {Array<{ url: string, width: number }>} candidates
+ * @returns {Array<{ url: string, width: number|null }>}
+ */
 function loadedDerivatives(identity, candidates) {
   if (!identity) return [];
   const found = [];
