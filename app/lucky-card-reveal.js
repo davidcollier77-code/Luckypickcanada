@@ -202,6 +202,30 @@ const CARD_LIGHTING_FADE_AFTER_FLIP = {
   frontPlasma: 0.45,
 };
 
+// Capture sites around the live card perimeter, clockwise from the top-left
+// corner. Progressive hits latch them in order and the final grip owns all 12;
+// their coordinates are normalized so hooks follow position, scale and the
+// projected width of the 3D flip.
+const PLASMA_CAPTURE_SITES = [
+  { u: 0.07, v: 0.035, corner: true },
+  { u: 0.3, v: 0.012, corner: false },
+  { u: 0.7, v: 0.012, corner: false },
+  { u: 0.93, v: 0.035, corner: true },
+  { u: 0.992, v: 0.27, corner: false },
+  { u: 0.992, v: 0.68, corner: false },
+  { u: 0.93, v: 0.965, corner: true },
+  { u: 0.7, v: 0.992, corner: false },
+  { u: 0.3, v: 0.992, corner: false },
+  { u: 0.07, v: 0.965, corner: true },
+  { u: 0.008, v: 0.68, corner: false },
+  { u: 0.008, v: 0.27, corner: false },
+];
+const PLASMA_CAPTURE_CORNER_SITES = PLASMA_CAPTURE_SITES.filter(
+  (site) => site.corner,
+);
+// Short post-flip handoff window before the unchanged molten aftermath owns the stage.
+const PLASMA_CAPTURE_RELEASE_SECONDS = 0.55;
+
 // The flip rotates the inner face container, not the outer card box, so the
 // foreground rim follows the projected width of the turning card body.
 function readProjectedCardWidth(cardWidth, flipElement) {
@@ -581,6 +605,7 @@ export default function LuckyCardReveal() {
     revealSnap: null,
     electricalArc: null,
     cardShake: null,
+    plasmaCharge: null,
   });
 
   const audioTimersRef = useRef([]);
@@ -636,6 +661,11 @@ export default function LuckyCardReveal() {
       volume: 0.15,
       preload: true,
     });
+    standardAudioRefs.current.plasmaCharge = new Howl({
+      src: [sources.plasmaCharge],
+      volume: 0.46,
+      preload: true,
+    });
   }, []);
 
   // Fetch each standard-tier cue exactly once. The Web Audio path decodes these
@@ -651,6 +681,7 @@ export default function LuckyCardReveal() {
       revealSnap: '/sounds/standard_reveal_snap.mp3',
       electricalArc: '/sounds/standard_electrical_arc.mp3',
       cardShake: '/sounds/standard_card_shake.mp3',
+      plasmaCharge: '/sounds/lucky-card-plasma-charge.mp3',
     };
     const objectUrls = [];
     let disposed = false;
@@ -1263,6 +1294,10 @@ export default function LuckyCardReveal() {
     targetX,
     targetY,
     radius,
+    radiusY: radiusYOverride = null,
+    minRadius = 40,
+    contactX: contactOverrideX = null,
+    contactY: contactOverrideY = null,
     wrapProgress = 0,
     width = 10,
     alpha = 1,
@@ -1284,8 +1319,9 @@ export default function LuckyCardReveal() {
     const glowCtx = bgCtx && bgCtx !== mainCtx ? bgCtx : null;
     if (!mainCtx) return;
 
-    const radiusX = Math.max(40, radius);
-    const radiusY = radiusX * 0.42;
+    const radiusX = Math.max(minRadius, radius);
+    const radiusY =
+      radiusYOverride !== null ? Math.max(4, radiusYOverride) : radiusX * 0.42;
     const rotation = isSecondary ? -0.16 : 0.14;
     const dx = targetX - originX;
     const dy = targetY - originY;
@@ -1294,14 +1330,30 @@ export default function LuckyCardReveal() {
     const hitAngle = angleToTarget + (isSecondary ? -0.8 : 0.8);
     const cosR = Math.cos(rotation);
     const sinR = Math.sin(rotation);
+    // Optional live contact point lets the strike meet the card's real
+    // perimeter as it jolts and as the flip narrows its projected width.
     const contactX =
-      targetX +
-      cosR * radiusX * Math.cos(hitAngle) -
-      sinR * radiusY * Math.sin(hitAngle);
+      contactOverrideX !== null
+        ? contactOverrideX
+        : targetX +
+          cosR * radiusX * Math.cos(hitAngle) -
+          sinR * radiusY * Math.sin(hitAngle);
     const contactY =
-      targetY +
-      sinR * radiusX * Math.cos(hitAngle) +
-      cosR * radiusY * Math.sin(hitAngle);
+      contactOverrideY !== null
+        ? contactOverrideY
+        : targetY +
+          sinR * radiusX * Math.cos(hitAngle) +
+          cosR * radiusY * Math.sin(hitAngle);
+    // Start the split-depth wrap currents at the live contact point's angle in
+    // the rotated ellipse space, so the wrap always joins the strike endpoint.
+    const contactLocalX = contactX - targetX;
+    const contactLocalY = contactY - targetY;
+    const contactEllipseX = contactLocalX * cosR + contactLocalY * sinR;
+    const contactEllipseY = -contactLocalX * sinR + contactLocalY * cosR;
+    const wrapStartAngle = Math.atan2(
+      contactEllipseY / radiusY,
+      contactEllipseX / radiusX,
+    );
 
     const drawBranches = (points, boltWidth, boltAlpha) => {
       if (points.length < 5) return;
@@ -1451,9 +1503,9 @@ export default function LuckyCardReveal() {
     // Jagged perimeter currents replace the smooth wrap ring; the top half
     // renders behind the card and the bottom half in front for real depth.
     const wrapEndAngle =
-      hitAngle + (isSecondary ? -1 : 1) * Math.PI * 2 * wrapProgress;
-    const startA = isSecondary ? wrapEndAngle : hitAngle;
-    const endA = isSecondary ? hitAngle : wrapEndAngle;
+      wrapStartAngle + (isSecondary ? -1 : 1) * Math.PI * 2 * wrapProgress;
+    const startA = isSecondary ? wrapEndAngle : wrapStartAngle;
+    const endA = isSecondary ? wrapStartAngle : wrapEndAngle;
     const currentLayers = isSecondary
       ? 1
       : profileScale < 0.9
@@ -1476,6 +1528,16 @@ export default function LuckyCardReveal() {
         phase: time * 30 + seed + layer * 2.17,
         seed: seed + layer * 0.9,
       });
+      // Pin the leading end of the wrap to the real contact point so the
+      // current visibly joins the strike endpoint on every layer.
+      const attachPoint = isSecondary
+        ? currentPoints[currentPoints.length - 1]
+        : currentPoints[0];
+      if (attachPoint) {
+        attachPoint.x = contactX;
+        attachPoint.y = contactY;
+        attachPoint.front = Math.sin(wrapStartAngle) >= 0;
+      }
       strokeElectricalCurrents(
         bgCtx,
         fgCtx,
@@ -1693,6 +1755,768 @@ export default function LuckyCardReveal() {
       );
       bgCtx.restore();
       bgCtx.restore();
+    }
+  };
+
+  // Live capture geometry. Sites are normalized perimeter coordinates so the
+  // same hooks wrap the card at any viewport size and collapse with the
+  // projected body width while the card turns through the 3D flip.
+  const plasmaPerimeterPoint = (frame, u, v, push = 0) => {
+    const dx = (u - 0.5) * 2;
+    const dy = (v - 0.5) * 2;
+    const len = Math.hypot(dx, dy) || 1;
+    return {
+      x: frame.cx + (u - 0.5) * frame.w + (dx / len) * push,
+      y: frame.cy + (v - 0.5) * frame.h + (dy / len) * push,
+    };
+  };
+
+  // Ray from the live card centre toward a direction, stopped on its edge.
+  // Used so every beam first touches the real card perimeter it is aimed at.
+  const cardPerimeterPointAtAngle = (frame, angle) => {
+    const ux = Math.cos(angle);
+    const uy = Math.sin(angle);
+    const halfW = Math.max(1, frame.w / 2);
+    const halfH = Math.max(1, frame.h / 2);
+    const scale = 1 / Math.max(Math.abs(ux) / halfW, Math.abs(uy) / halfH);
+    return { x: frame.cx + ux * scale, y: frame.cy + uy * scale };
+  };
+
+  // Clockwise rounded-rectangle perimeter around the live frame starting at
+  // the top-left corner. Positive inset expands outside the card.
+  const buildCardPerimeterPolyline = (frame, inset = 0) => {
+    const halfW = Math.max(1, frame.w / 2 + inset);
+    const halfH = Math.max(1, frame.h / 2 + inset);
+    const r = Math.min(16 + inset, halfW, halfH);
+    const x0 = frame.cx - halfW;
+    const y0 = frame.cy - halfH;
+    const x1 = frame.cx + halfW;
+    const y1 = frame.cy + halfH;
+    const points = [];
+    const pushLine = (fromX, fromY, toX, toY, steps) => {
+      for (let i = 0; i < steps; i += 1) {
+        const q = i / steps;
+        points.push({
+          x: fromX + (toX - fromX) * q,
+          y: fromY + (toY - fromY) * q,
+        });
+      }
+    };
+    const pushArc = (cx, cy, a0, a1, steps) => {
+      for (let i = 0; i < steps; i += 1) {
+        const a = a0 + ((a1 - a0) * i) / steps;
+        points.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+      }
+    };
+    pushArc(x0 + r, y0 + r, Math.PI * 1.25, Math.PI * 1.5, 3);
+    pushLine(x0 + r, y0, x1 - r, y0, 10);
+    pushArc(x1 - r, y0 + r, -Math.PI / 2, 0, 5);
+    pushLine(x1, y0 + r, x1, y1 - r, 10);
+    pushArc(x1 - r, y1 - r, 0, Math.PI / 2, 5);
+    pushLine(x1 - r, y1, x0 + r, y1, 10);
+    pushArc(x0 + r, y1 - r, Math.PI / 2, Math.PI, 5);
+    pushLine(x0, y1 - r, x0, y0 + r, 10);
+    pushArc(x0 + r, y0 + r, Math.PI, Math.PI * 1.25, 3);
+    return points;
+  };
+
+  // Beam-side plasma mass. `pull` moves the core toward the card as the
+  // capture tightens, while keeping it bounded to the card's vicinity.
+  const plasmaCorePoint = (frame, originX, originY, pull = 0.5) => {
+    const dx = originX - frame.cx;
+    const dy = originY - frame.cy;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const span = Math.max(frame.w, frame.h * 0.6);
+    // Keep the gathering core just outside the card silhouette so the artwork
+    // stays clear, pulling in only as the final grip tightens.
+    const reach = Math.min(dist * 0.6, span * (1.36 - 0.55 * clamp01(pull)));
+    return { x: frame.cx + ux * reach, y: frame.cy + uy * reach };
+  };
+
+  // First entry point of a segment into an expanded card box (Liang-Barsky).
+  // Tendrils and tethers stop here so energy reaches the edge without drawing
+  // strings across the card face.
+  const clipSegmentEntry = (x0, y0, x1, y1, minX, minY, maxX, maxY) => {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    let t0 = 0;
+    let t1 = 1;
+    const edges = [
+      [-dx, x0 - minX],
+      [dx, maxX - x0],
+      [-dy, y0 - minY],
+      [dy, maxY - y0],
+    ];
+    for (let i = 0; i < 4; i += 1) {
+      const [p, q] = edges[i];
+      if (Math.abs(p) < 1e-6) {
+        if (q < 0) return null;
+      } else {
+        const ratio = q / p;
+        if (p < 0) {
+          if (ratio > t1) return null;
+          if (ratio > t0) t0 = ratio;
+        } else {
+          if (ratio < t0) return null;
+          if (ratio < t1) t1 = ratio;
+        }
+        if (t0 > t1) return null;
+      }
+    }
+    return { x: x0 + dx * t0, y: y0 + dy * t0, t: t0 };
+  };
+
+  // Continuously present magical force: a concentrated pulsing core, flowing
+  // orbital filaments and probing tendrils that reach for the next uncaptured
+  // perimeter site then withdraw. Runs from reveal start through the flip.
+  const drawPlasmaGather = ({
+    bgCtx,
+    fgCtx,
+    frame,
+    originX,
+    originY,
+    progress,
+    captureLevel,
+    power,
+    detail,
+    time,
+    seed,
+    lock = 0,
+    tracking = 0,
+  }) => {
+    if (!bgCtx || frame.w <= 0) return;
+    const gather = clamp01(progress);
+    const level = clamp01(captureLevel);
+    const breathe = 0.68 + 0.32 * Math.abs(Math.sin(time * 4.2 + seed * 0.7));
+    const strength =
+      (0.34 + 0.66 * gather) *
+      (0.86 + power * 0.16) *
+      breathe *
+      (1 - tracking * 0.25);
+    const core = plasmaCorePoint(
+      frame,
+      originX,
+      originY,
+      0.35 + level * 0.5 + tracking * 0.15,
+    );
+    const span = Math.max(frame.w, 24);
+    const coreRadius = Math.max(
+      16,
+      Math.min(
+        150,
+        span * (0.3 + 0.12 * gather + power * 0.04) * (0.86 + breathe * 0.18),
+      ),
+    );
+    bgCtx.save();
+    bgCtx.globalCompositeOperation = 'screen';
+    const coreHalo = bgCtx.createRadialGradient(
+      core.x,
+      core.y,
+      0,
+      core.x,
+      core.y,
+      coreRadius * 1.9,
+    );
+    coreHalo.addColorStop(
+      0,
+      rgbaRgb(ELECTRIC.white, clampAlpha(0.5 * strength)),
+    );
+    coreHalo.addColorStop(
+      0.22,
+      rgbaRgb(ELECTRIC.hot, clampAlpha(0.42 * strength)),
+    );
+    coreHalo.addColorStop(
+      0.5,
+      rgbaRgb(ELECTRIC.cyan, clampAlpha(0.24 * strength)),
+    );
+    coreHalo.addColorStop(1, rgbaRgb(ELECTRIC.deep, 0));
+    bgCtx.fillStyle = coreHalo;
+    bgCtx.fillRect(
+      core.x - coreRadius * 1.9,
+      core.y - coreRadius * 1.9,
+      coreRadius * 3.8,
+      coreRadius * 3.8,
+    );
+    bgCtx.restore();
+    drawContactFlare(
+      bgCtx,
+      core.x,
+      core.y,
+      coreRadius * 1.15,
+      clampAlpha(strength * 0.5),
+      Math.max(5, Math.round((7 + power * 2) * detail)),
+      seed + 1.7,
+      time,
+    );
+    if (fgCtx) {
+      drawContactFlare(
+        fgCtx,
+        core.x,
+        core.y,
+        coreRadius * 0.5,
+        clampAlpha(strength * 0.34 * (1 - lock * 0.4)),
+        Math.max(4, Math.round(6 * detail)),
+        seed + 4.3,
+        time,
+      );
+    }
+
+    // Flowing halo filaments circle the card outline itself, split behind and
+    // in front by depth, so they never cut across the artwork corners.
+    const filamentCount = Math.max(2, Math.round((4 + power * 1.2) * detail));
+    const haloInset = Math.max(8, Math.min(34, frame.w * 0.12));
+    const halo = buildCardPerimeterPolyline(frame, haloInset);
+    const haloLength = halo.length - 1;
+    for (let i = 0; i < filamentCount; i += 1) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      const speed = 0.16 + i * 0.035 + hash01(seed + i * 3.7) * 0.1;
+      const start = Math.floor(
+        ((((time * speed * dir + i * 0.21 + seed * 0.07) % 1) + 1) % 1) *
+          haloLength,
+      );
+      const arcCount = Math.max(
+        5,
+        Math.round((0.16 + (i % 2) * 0.07 + power * 0.025) * haloLength),
+      );
+      const points = [];
+      for (let s = 0; s <= arcCount; s += 1) {
+        const point =
+          halo[(((start + s * dir) % haloLength) + haloLength) % haloLength];
+        const dxp = point.x - frame.cx;
+        const dyp = point.y - frame.cy;
+        const dpl = Math.hypot(dxp, dyp) || 1;
+        const wobble =
+          Math.sin(time * 20 + s * 0.8 + i * 1.3) * (1.6 + power * 0.7);
+        points.push({
+          x: point.x + (dxp / dpl) * (wobble + 2),
+          y: point.y + (dyp / dpl) * (wobble + 2),
+          front: point.y >= frame.cy,
+        });
+      }
+      strokeElectricalCurrents(
+        bgCtx,
+        fgCtx,
+        points,
+        (1.15 + (i % 2) * 0.35) * (0.92 + power * 0.08),
+        clampAlpha(strength * (0.4 + 0.14 * (i % 2)) * (1 - lock * 0.4)),
+      );
+    }
+
+    // Probing tendrils reach toward the next unclaimed perimeter sites and
+    // withdraw instead of scattering as random ambient sparks.
+    const tendrilCount = Math.max(1, Math.round((2 + power * 0.7) * detail));
+    const siteCount = PLASMA_CAPTURE_SITES.length;
+    for (let t = 0; t < tendrilCount; t += 1) {
+      const site =
+        PLASMA_CAPTURE_SITES[
+          Math.floor(level * siteCount + t * 2 + 1) % siteCount
+        ];
+      const reachWave =
+        0.62 +
+        0.3 * Math.abs(Math.sin(time * (1.9 + t * 0.45) + t * 2.1 + seed));
+      const reach =
+        reachWave *
+        (0.72 + 0.28 * gather) *
+        (1 - lock * 0.55) *
+        (1 - tracking * 0.35);
+      const target = plasmaPerimeterPoint(frame, site.u, site.v, 6);
+      const edgeStop = clipSegmentEntry(
+        core.x,
+        core.y,
+        target.x,
+        target.y,
+        frame.cx - frame.w / 2 - 4,
+        frame.cy - frame.h / 2 - 4,
+        frame.cx + frame.w / 2 + 4,
+        frame.cy + frame.h / 2 + 4,
+      );
+      const reachLimit = edgeStop ? Math.max(0, edgeStop.t - 0.02) : 1;
+      const boundedReach = Math.min(reach, reachLimit);
+      if (boundedReach <= 0.02) continue;
+      const endX = core.x + (target.x - core.x) * boundedReach;
+      const endY = core.y + (target.y - core.y) * boundedReach;
+      const points = makeBoltPoints({
+        startX: core.x,
+        startY: core.y,
+        endX,
+        endY,
+        segments: Math.max(6, Math.round(9 * detail)),
+        jitter: 9 + power * 4,
+        phase: time * 26 + t * 2.4 + seed,
+        seed: seed + t * 4.1,
+      });
+      strokeElectricalPoints(bgCtx, points, 2.2, clampAlpha(strength * 0.32), {
+        hotCore: false,
+      });
+      if (fgCtx) {
+        strokeElectricalPoints(
+          fgCtx,
+          points,
+          1.35,
+          clampAlpha(strength * 0.72),
+          {
+            hotCore: t === 0,
+          },
+        );
+        drawContactFlare(
+          fgCtx,
+          endX,
+          endY,
+          9 + reach * 8,
+          clampAlpha(strength * 0.4),
+          4,
+          seed + t * 2.2,
+          time,
+        );
+      }
+    }
+  };
+
+  // Progressive capture: latched corner/edge hooks, taut tethers pulling
+  // against the card's live movement, a captured perimeter thread with a
+  // travelling outline light, final grip constriction rings and a brief
+  // bounded manifestation wash across the face. Artwork is never altered.
+  const drawPlasmaCapture = ({
+    bgCtx,
+    fgCtx,
+    frame,
+    originX,
+    originY,
+    captureLevel,
+    hitLocalTime,
+    isFinal,
+    power,
+    detail,
+    time,
+    seed,
+    lock = 0,
+  }) => {
+    if (!bgCtx || frame.w <= 0) return;
+    const level = clamp01(captureLevel);
+    const siteCount = PLASMA_CAPTURE_SITES.length;
+    const basePulse = 0.7 + 0.3 * Math.abs(Math.sin(time * 6.4 + seed));
+    const core = plasmaCorePoint(frame, originX, originY, 0.5 + level * 0.42);
+    const perimeter = buildCardPerimeterPolyline(frame, 2);
+    const mainCtx = fgCtx || bgCtx;
+
+    // Captured portion of the perimeter thread, jagged and split in depth.
+    if (level > 0.015) {
+      const capturedCount = Math.max(
+        2,
+        Math.ceil((perimeter.length - 1) * level),
+      );
+      const thread = [];
+      for (let i = 0; i <= capturedCount; i += 1) {
+        const point = perimeter[i];
+        const prev = perimeter[Math.max(0, i - 1)];
+        const next = perimeter[Math.min(perimeter.length - 1, i + 1)];
+        const tx = next.x - prev.x;
+        const ty = next.y - prev.y;
+        const len = Math.hypot(tx, ty) || 1;
+        const flick =
+          Math.sin(time * 17 + i * 0.7 + seed) * (1.6 + power * 0.8);
+        thread.push({
+          x: point.x + (-ty / len) * flick,
+          y: point.y + (tx / len) * flick,
+          front: point.y >= frame.cy,
+        });
+      }
+      strokeElectricalCurrents(
+        bgCtx,
+        fgCtx,
+        thread,
+        1.5 + level * 0.7,
+        clampAlpha((0.36 + 0.46 * level) * basePulse),
+      );
+    }
+
+    // Controlled outline tracer circling the full live perimeter.
+    const tracerFrac = (time * 0.38 + seed * 0.13) % 1;
+    const tracerStart = Math.floor(tracerFrac * (perimeter.length - 1));
+    const tracerSpan = Math.max(
+      3,
+      Math.round(perimeter.length * (0.07 + level * 0.05)),
+    );
+    const tracerPoints = [];
+    for (let i = 0; i <= tracerSpan; i += 1) {
+      const point = perimeter[(tracerStart + i) % (perimeter.length - 1)];
+      tracerPoints.push({
+        x: point.x,
+        y: point.y,
+        front: point.y >= frame.cy,
+      });
+    }
+    strokeElectricalCurrents(
+      bgCtx,
+      fgCtx,
+      tracerPoints,
+      2.1 + level * 0.8,
+      clampAlpha((0.5 + 0.35 * level) * basePulse),
+    );
+
+    for (let index = 0; index < siteCount; index += 1) {
+      const grip = clamp01(level * siteCount - index);
+      if (grip <= 0.02) continue;
+      const site = PLASMA_CAPTURE_SITES[index];
+      const nx = (site.u - 0.5) * 2;
+      const ny = (site.v - 0.5) * 2;
+      const nLen = Math.hypot(nx, ny) || 1;
+      const ux = nx / nLen;
+      const uy = ny / nLen;
+      const point = plasmaPerimeterPoint(frame, site.u, site.v, 1.5);
+      const settle = smoothstep(0, 0.35, grip);
+      const sitePulse =
+        0.62 + 0.38 * Math.abs(Math.sin(time * 8.2 + index * 1.7 + seed));
+      const siteAlpha = clampAlpha(grip * (0.58 + 0.42 * sitePulse));
+
+      // Taut tether from the beam-side core to the latched site. It stretches
+      // and rotates with the card's knock, rebound and flip movement.
+      if (index % 2 === 0 || grip > 0.86) {
+        const bend = 10 + power * 5 + Math.sin(time * 5 + index) * 6;
+        const tetherPoints = makeBoltPoints({
+          startX: core.x,
+          startY: core.y,
+          endX: point.x,
+          endY: point.y,
+          segments: Math.max(7, Math.round(10 * detail)),
+          jitter: 7 + power * 2.5,
+          phase: time * 22 + index * 1.9 + seed,
+          seed: seed + index * 2.7,
+          bow: Math.sin(time * 3.6 + index) * bend,
+        });
+        strokeElectricalPoints(
+          bgCtx,
+          tetherPoints,
+          2.4,
+          clampAlpha(siteAlpha * 0.26),
+          { hotCore: false },
+        );
+        if (fgCtx) {
+          // Foreground tether stops just outside the card edge, so it pulls
+          // visibly against the card without cutting across the artwork.
+          const edgeStop = clipSegmentEntry(
+            core.x,
+            core.y,
+            point.x,
+            point.y,
+            frame.cx - frame.w / 2 - 6,
+            frame.cy - frame.h / 2 - 6,
+            frame.cx + frame.w / 2 + 6,
+            frame.cy + frame.h / 2 + 6,
+          );
+          const spanT = edgeStop ? edgeStop.t : 0;
+          if (spanT > 0.04) {
+            const fgTether = makeBoltPoints({
+              startX: core.x,
+              startY: core.y,
+              endX: core.x + (point.x - core.x) * spanT,
+              endY: core.y + (point.y - core.y) * spanT,
+              segments: Math.max(5, Math.round(7 * detail)),
+              jitter: 6 + power * 2,
+              phase: time * 22 + index * 1.9 + seed,
+              seed: seed + index * 2.7,
+              bow: Math.sin(time * 3.6 + index) * bend * 0.7,
+            });
+            strokeElectricalPoints(
+              fgCtx,
+              fgTether,
+              1.15 + grip * 0.35,
+              clampAlpha(siteAlpha * 0.62),
+              { hotCore: index % 3 === 0, taper: 0.5 },
+            );
+            const anchor = fgTether[fgTether.length - 1];
+            drawContactFlare(
+              fgCtx,
+              anchor.x,
+              anchor.y,
+              6 + grip * 4,
+              clampAlpha(siteAlpha * 0.3),
+              3,
+              seed + index * 1.7,
+              time,
+            );
+          }
+        }
+      }
+
+      // Hook curling from outside the edge onto the card face.
+      const hookReach = (7 + frame.w * 0.022) * settle * (0.85 + grip * 0.3);
+      const sideX = -uy;
+      const sideY = ux;
+      const hookPoints = [
+        {
+          x: point.x + ux * (8 + hookReach * 0.3) + sideX * 4,
+          y: point.y + uy * (8 + hookReach * 0.3) + sideY * 4,
+        },
+        {
+          x: point.x + ux * 2 + sideX * 2,
+          y: point.y + uy * 2 + sideY * 2,
+        },
+        {
+          x:
+            point.x -
+            ux * hookReach * 0.55 +
+            sideX * hookReach * 0.3 +
+            Math.sin(time * 29 + index * 2.1) * 1.4,
+          y:
+            point.y -
+            uy * hookReach * 0.55 +
+            sideY * hookReach * 0.3 +
+            Math.cos(time * 27 + index * 1.7) * 1.4,
+        },
+        {
+          x: point.x - ux * hookReach * 0.2 - sideX * hookReach * 0.25,
+          y: point.y - uy * hookReach * 0.2 - sideY * hookReach * 0.25,
+        },
+      ];
+      strokeElectricalPoints(
+        bgCtx,
+        hookPoints,
+        2.1,
+        clampAlpha(siteAlpha * 0.24),
+        { hotCore: false },
+      );
+      strokeElectricalPoints(
+        mainCtx,
+        hookPoints,
+        1.35 + settle * 0.5,
+        clampAlpha(siteAlpha * 0.82),
+        { hotCore: site.corner, taper: 0.55, pinchSeed: index },
+      );
+
+      // Corner sites grow small wrapping fingers as they tighten.
+      if (site.corner && grip > 0.45) {
+        const fingerSpan = Math.max(8, frame.w * 0.075);
+        const alongX = site.u < 0.5 ? 1 : -1;
+        const alongY = site.v < 0.5 ? 1 : -1;
+        for (let f = 0; f < 2; f += 1) {
+          const dir = f === 0 ? 1 : -1;
+          const finger = [
+            {
+              x: point.x + dir * alongX * fingerSpan,
+              y: point.y + uy * 6,
+            },
+            {
+              x: point.x + dir * alongX * fingerSpan * 0.5 + ux * 7,
+              y: point.y + uy * 7 + dir * alongY * fingerSpan * 0.4,
+            },
+            { x: point.x + ux * 2, y: point.y + uy * 2 },
+            {
+              x: point.x + alongX * fingerSpan * 0.35 - ux * 4,
+              y: point.y + dir * alongY * fingerSpan * 0.35 - uy * 4,
+            },
+          ];
+          strokeElectricalPoints(
+            mainCtx,
+            finger,
+            1.25,
+            clampAlpha(siteAlpha * 0.72),
+            { hotCore: false, taper: 0.7 },
+          );
+        }
+      }
+
+      if (grip > 0.55) {
+        drawContactFlare(
+          mainCtx,
+          point.x,
+          point.y,
+          7 + grip * 6 + power * 2,
+          clampAlpha(grip * 0.42 * sitePulse),
+          5,
+          seed + index * 1.3,
+          time,
+        );
+      }
+    }
+
+    // Final grip: constriction rings collapse onto the live perimeter while the
+    // core pulls in, so the capture reads as decisive before the flip starts.
+    if (lock > 0.01) {
+      const ringScale = 1.22 - 0.2 * lock;
+      const ringCount = detail < 1 ? 1 : 2;
+      const gripFrame = {
+        cx: frame.cx,
+        cy: frame.cy,
+        w: frame.w * ringScale,
+        h: frame.h * ringScale,
+      };
+      for (let ring = 0; ring < ringCount; ring += 1) {
+        const ringPoints = buildCardPerimeterPolyline(
+          gripFrame,
+          2 + ring * 3,
+        ).map((point, i) => ({
+          x: point.x + Math.sin(time * 24 + i + ring * 2) * (2.2 + ring),
+          y: point.y + Math.cos(time * 21 + i * 0.8) * (2.2 + ring),
+          front: point.y >= frame.cy,
+        }));
+        ringPoints.push({ ...ringPoints[0] });
+        strokeElectricalCurrents(
+          bgCtx,
+          fgCtx,
+          ringPoints,
+          2.1 + lock * 1.2,
+          clampAlpha((0.5 - ring * 0.14) * (0.55 + 0.45 * lock) * basePulse),
+        );
+      }
+      if (fgCtx) {
+        drawContactFlare(
+          fgCtx,
+          core.x,
+          core.y,
+          22 + lock * 26 + power * 6,
+          clampAlpha(lock * 0.5 * basePulse),
+          7,
+          seed + 6.4,
+          time,
+        );
+      }
+    }
+
+    // Brief bounded manifestation wash (screen blend, clipped to the card face,
+    // never persistent). Stronger during the final grip but always clears.
+    if (fgCtx && hitLocalTime >= HIT_CONTACT_OFFSET && frame.w > 60) {
+      const washWindow = isFinal ? 0.8 : 0.34;
+      const age = hitLocalTime - HIT_CONTACT_OFFSET;
+      if (age >= 0 && age < washWindow) {
+        const q = age / washWindow;
+        const envelope = Math.sin(Math.PI * q) * (1 - q * 0.35);
+        const x0 = frame.cx - frame.w / 2;
+        const y0 = frame.cy - frame.h / 2;
+        const dx = frame.cx - originX;
+        const dy = frame.cy - originY;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len;
+        const uy = dy / len;
+        const sweep = (q * 1.6 - 0.8) * frame.w;
+        const px = frame.cx + ux * sweep;
+        const py = frame.cy + uy * sweep;
+        fgCtx.save();
+        traceRoundedRectPath(fgCtx, x0, y0, frame.w, frame.h, 18);
+        fgCtx.clip();
+        fgCtx.globalCompositeOperation = 'screen';
+        const band = fgCtx.createLinearGradient(
+          px - ux * frame.w * 0.45,
+          py - uy * frame.w * 0.45,
+          px + ux * frame.w * 0.45,
+          py + uy * frame.w * 0.45,
+        );
+        const peak = (isFinal ? 0.17 : 0.12) * envelope;
+        band.addColorStop(0, rgbaRgb(ELECTRIC.blue, 0));
+        band.addColorStop(0.34, rgbaRgb(ELECTRIC.cyan, peak * 0.55));
+        band.addColorStop(0.5, rgbaRgb(ELECTRIC.hot, peak));
+        band.addColorStop(0.66, rgbaRgb(ELECTRIC.cyan, peak * 0.55));
+        band.addColorStop(1, rgbaRgb(ELECTRIC.blue, 0));
+        fgCtx.fillStyle = band;
+        fgCtx.fillRect(x0, y0, frame.w, frame.h);
+        fgCtx.restore();
+      }
+    }
+  };
+
+  // Short post-flip handoff: the captured outline and site hooks release into
+  // the revealed card edges, feeding the existing tier molten aftermath.
+  const drawCaptureRelease = ({
+    bgCtx,
+    fgCtx,
+    frame,
+    releaseTime,
+    power,
+    detail,
+    time,
+    seed,
+  }) => {
+    if (!bgCtx || frame.w <= 0 || releaseTime < 0) return;
+    const r = clamp01(releaseTime / PLASMA_CAPTURE_RELEASE_SECONDS);
+    if (r >= 1) return;
+    const fade = Math.pow(1 - r, 1.25);
+    const perimeter = buildCardPerimeterPolyline(frame, 2 + r * 10);
+    const releasePoints = perimeter.map((point, i) => {
+      const prev = perimeter[Math.max(0, i - 1)];
+      const next = perimeter[(i + 1) % perimeter.length];
+      const tx = next.x - prev.x;
+      const ty = next.y - prev.y;
+      const len = Math.hypot(tx, ty) || 1;
+      const wobble = Math.sin(time * 28 + i * 0.9 + seed) * (2 + r * 6);
+      return {
+        x: point.x + (-ty / len) * wobble,
+        y: point.y + (tx / len) * wobble,
+        front: point.y >= frame.cy,
+      };
+    });
+    releasePoints.push({ ...releasePoints[0] });
+    strokeElectricalCurrents(
+      bgCtx,
+      fgCtx,
+      releasePoints,
+      Math.max(1, 3.4 * fade),
+      clampAlpha(0.6 * fade),
+    );
+    if (!fgCtx) return;
+    const siteCount = PLASMA_CAPTURE_SITES.length;
+    for (let index = 0; index < siteCount; index += 1) {
+      const site = PLASMA_CAPTURE_SITES[index];
+      const dx = (site.u - 0.5) * 2;
+      const dy = (site.v - 0.5) * 2;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const release = 4 + r * frame.w * 0.14;
+      const point = plasmaPerimeterPoint(frame, site.u, site.v, release);
+      const tail = plasmaPerimeterPoint(frame, site.u, site.v, 2 + r * 4);
+      strokeElectricalPoints(
+        fgCtx,
+        [
+          { x: tail.x, y: tail.y },
+          { x: point.x + ux * 2, y: point.y + uy * 2 },
+        ],
+        1.4 * fade + 0.5,
+        clampAlpha(0.78 * fade),
+        { hotCore: index % 3 === 0, taper: 0.75, pinchSeed: index },
+      );
+    }
+    const sparkCount = Math.max(5, Math.round(9 * detail));
+    for (let i = 0; i < sparkCount; i += 1) {
+      const site = PLASMA_CAPTURE_SITES[(i * 2 + 1) % siteCount];
+      const point = plasmaPerimeterPoint(frame, site.u, site.v, 3);
+      const angle = (i / sparkCount) * Math.PI * 2 + seed * 0.4;
+      const travel = 12 + r * 46 * (0.6 + hash01(seed + i * 3.1) * 0.7);
+      strokeElectricalPoints(
+        fgCtx,
+        [
+          {
+            x: point.x + Math.cos(angle) * travel * 0.4,
+            y: point.y + Math.sin(angle) * travel * 0.4,
+          },
+          {
+            x: point.x + Math.cos(angle) * travel,
+            y: point.y + Math.sin(angle) * travel,
+          },
+        ],
+        1.1,
+        clampAlpha(0.7 * fade),
+        { hotCore: i % 4 === 0 },
+      );
+    }
+    for (
+      let corner = 0;
+      corner < PLASMA_CAPTURE_CORNER_SITES.length;
+      corner += 1
+    ) {
+      const site = PLASMA_CAPTURE_CORNER_SITES[corner];
+      const point = plasmaPerimeterPoint(frame, site.u, site.v, 2);
+      drawContactFlare(
+        fgCtx,
+        point.x,
+        point.y,
+        16 + r * 20,
+        clampAlpha(0.48 * fade),
+        5,
+        seed + corner * 1.7 + 3.2,
+        time,
+      );
     }
   };
 
@@ -2858,29 +3682,77 @@ export default function LuckyCardReveal() {
           const originY =
             activeHitIndex % 3 === 0 ? 0 : activeHitIndex % 3 === 1 ? h : h / 2;
 
-          const P_ENTER = 0.2;
-          const P_WRAP = 0.4;
-          const P_HOLD = 1.0;
-          const P_SHAKE = 1.2;
-          const P_RETRACT = 1.4; // up to 1.6 is idle handoff
+          const profileScale = particlesRef.current?.profileScale ?? 1;
+          const detail = profileScale < 0.9 ? 0.72 : 1;
+          const time = elapsed;
+          const finalContactTime = finalHitStartTime + HIT_CONTACT_OFFSET;
+          const flipEndTime = finalHitStartTime + FINAL_FLIP_END;
+          const fallbackMetrics = { cx, cy, w: cardW, h: cardH };
+          const liveMetrics =
+            readCardMetrics(cardRef.current) ?? fallbackMetrics;
+          const projectedWidth = readProjectedCardWidth(
+            liveMetrics.w,
+            cardFlipRef.current,
+          );
+          // Live capture frame: follows the card's real position, scale and
+          // projected flip width so hooks, tethers and outline light stay
+          // attached through every knock, rebound and the 3D flip.
+          const captureFrame = {
+            cx: liveMetrics.cx,
+            cy: liveMetrics.cy,
+            w: Math.max(
+              CARD_THICKNESS_PX,
+              Math.min(liveMetrics.w, projectedWidth),
+            ),
+            h: liveMetrics.h,
+          };
 
-          // Universal blue-white ambient plasma glow behind the card.
-          if (hitLocalTime > P_ENTER && hitLocalTime < P_RETRACT) {
+          // Progressive capture: completed hits latch perimeter sites in order,
+          // and the final hit completes the grip before the flip starts.
+          const completedBeforeHit = isFinalHit
+            ? totalHits - 1
+            : activeHitIndex;
+          const captureLevel = clamp01(
+            (completedBeforeHit +
+              smoothstep(
+                HIT_CONTACT_OFFSET,
+                isFinalHit ? FINAL_FLIP_TIME : 0.64,
+                hitLocalTime,
+              )) /
+              totalHits,
+          );
+          const gatherProgress = clamp01(
+            elapsed / Math.max(0.4, finalContactTime),
+          );
+          const flipTracking =
+            elapsed > finalContactTime
+              ? smoothstep(finalContactTime, flipEndTime, elapsed)
+              : 0;
+          const lockProgress =
+            isFinalHit && hitLocalTime >= HIT_CONTACT_OFFSET
+              ? clamp01(
+                  (hitLocalTime - HIT_CONTACT_OFFSET) /
+                    Math.max(0.01, FINAL_FLIP_TIME - HIT_CONTACT_OFFSET),
+                )
+              : 0;
+
+          if (elapsed < flipEndTime) {
+            // Universal blue-white ambient plasma glow behind the live card.
+            const ambPulse =
+              0.62 + 0.38 * Math.abs(Math.sin(elapsed * 3.6 + sparkSeed));
             const glowAlpha =
-              Math.sin(
-                ((hitLocalTime - P_ENTER) / (P_RETRACT - P_ENTER)) * Math.PI,
-              ) *
-              0.16 *
+              (0.06 + 0.1 * gatherProgress) *
+              ambPulse *
               (0.9 + intensityMult * 0.25);
             if (glowAlpha > 0.01) {
               bgCtx.save();
-              const envGlowRad = cardW * 1.5;
+              const envGlowRad = liveMetrics.w * 1.5;
               const envGlow = bgCtx.createRadialGradient(
-                cx,
-                cy,
-                cardW * 0.3,
-                cx,
-                cy,
+                liveMetrics.cx,
+                liveMetrics.cy,
+                liveMetrics.w * 0.3,
+                liveMetrics.cx,
+                liveMetrics.cy,
                 envGlowRad,
               );
               envGlow.addColorStop(
@@ -2895,167 +3767,211 @@ export default function LuckyCardReveal() {
               bgCtx.fillStyle = envGlow;
               bgCtx.globalCompositeOperation = 'screen';
               bgCtx.fillRect(
-                cx - envGlowRad,
-                cy - envGlowRad,
+                liveMetrics.cx - envGlowRad,
+                liveMetrics.cy - envGlowRad,
                 envGlowRad * 2,
                 envGlowRad * 2,
               );
               bgCtx.restore();
             }
-          }
 
-          if (!isFinalHit) {
-            if (hitLocalTime < P_RETRACT) {
+            // The magic gathers purposefully around the card before, between
+            // and during strikes, then keeps following the card through the flip.
+            drawPlasmaGather({
+              bgCtx,
+              fgCtx,
+              frame: captureFrame,
+              originX,
+              originY,
+              progress: gatherProgress,
+              captureLevel,
+              power: tierPower,
+              detail,
+              time,
+              seed: sparkSeed + (isFinalHit ? 5.7 : 1.3),
+              lock: lockProgress,
+              tracking: flipTracking,
+            });
+
+            // Persistent capture hooks, tethers, outline light, wash and final grip.
+            drawPlasmaCapture({
+              bgCtx,
+              fgCtx,
+              frame: captureFrame,
+              originX,
+              originY,
+              captureLevel,
+              hitLocalTime,
+              isFinal: isFinalHit,
+              power: tierPower,
+              detail,
+              time,
+              seed: hitSeed,
+              lock: lockProgress,
+            });
+
+            if (!isFinalHit) {
+              // Approach (0 -> 0.4 s) reaches the live card edge exactly on the
+              // existing contact milestone, then wrap currents hug the live box.
+              const P_CONTACT = HIT_CONTACT_OFFSET;
+              const P_WRAP_END = 0.92;
+              const P_FADE_START = 1.06;
+              const P_RETRACT = 1.46;
+              if (hitLocalTime < P_RETRACT) {
+                let alpha = 1;
+                let wrapProgress = 0;
+                let approachParam = 0;
+                if (hitLocalTime < P_CONTACT) {
+                  approachParam = (hitLocalTime / P_CONTACT) * 0.5 - 0.5;
+                } else if (hitLocalTime < P_WRAP_END) {
+                  wrapProgress = smoothstep(
+                    P_CONTACT,
+                    P_WRAP_END,
+                    hitLocalTime,
+                  );
+                } else if (hitLocalTime < P_FADE_START) {
+                  wrapProgress = 1;
+                } else {
+                  wrapProgress = 1;
+                  const t =
+                    (hitLocalTime - P_FADE_START) / (P_RETRACT - P_FADE_START);
+                  alpha = 1 - t;
+                }
+
+                if (alpha > 0) {
+                  const beamWidth = 7.6 + intensityMult * 1.7;
+                  const approachProgress =
+                    hitLocalTime < P_CONTACT ? approachParam : wrapProgress;
+                  const contactAngle = Math.atan2(
+                    originY - captureFrame.cy,
+                    originX - captureFrame.cx,
+                  );
+                  const contactPoint = cardPerimeterPointAtAngle(
+                    captureFrame,
+                    contactAngle,
+                  );
+                  const secondaryPoint = cardPerimeterPointAtAngle(
+                    captureFrame,
+                    contactAngle + 0.42,
+                  );
+                  const radius = captureFrame.w * 0.56;
+                  const radiusY = captureFrame.h * 0.56;
+                  drawElectricalStrike({
+                    bgCtx,
+                    fgCtx,
+                    originX,
+                    originY,
+                    targetX: captureFrame.cx,
+                    targetY: captureFrame.cy,
+                    radius,
+                    radiusY,
+                    minRadius: 12,
+                    contactX: contactPoint.x,
+                    contactY: contactPoint.y,
+                    wrapProgress: approachProgress,
+                    width: beamWidth,
+                    alpha: alpha * 0.96,
+                    intensity: intensityMult,
+                    timestamp,
+                    hitLocalTime,
+                    seed: hitSeed,
+                  });
+                  drawElectricalStrike({
+                    bgCtx,
+                    fgCtx,
+                    originX,
+                    originY,
+                    targetX: captureFrame.cx,
+                    targetY: captureFrame.cy,
+                    radius: radius + 10,
+                    radiusY: radiusY + 10,
+                    minRadius: 12,
+                    contactX: secondaryPoint.x,
+                    contactY: secondaryPoint.y,
+                    wrapProgress: approachProgress * 0.86,
+                    width: beamWidth * 0.55,
+                    alpha: alpha * 0.68,
+                    intensity: intensityMult * 0.9,
+                    isSecondary: true,
+                    timestamp,
+                    hitLocalTime,
+                    seed: hitSeed + 3.1,
+                  });
+                  // Rim light follows the card's live box during the shake.
+                  const strikeEnergy =
+                    hitLocalTime < P_CONTACT
+                      ? smoothstep(P_CONTACT * 0.5, P_CONTACT, hitLocalTime) *
+                        0.6
+                      : (1 -
+                          smoothstep(P_FADE_START, P_RETRACT, hitLocalTime)) *
+                        alpha;
+                  drawCardStrikeLighting({
+                    bgCtx,
+                    fgCtx,
+                    ...liveMetrics,
+                    originX,
+                    originY,
+                    energy: strikeEnergy,
+                  });
+                }
+              }
+            } else {
+              // FINAL HIT: approach -> decisive latch/grip -> live-tracked flip.
+              const F_CONTACT = HIT_CONTACT_OFFSET;
+              const F_GRIP_END = FINAL_FLIP_TIME;
               let alpha = 1;
-              let currentTargetX = cx;
-              let currentTargetY = cy;
               let wrapProgress = 0;
-
-              if (hitLocalTime < P_ENTER) {
-                const t = hitLocalTime / P_ENTER;
-                currentTargetX = originX + (cx - originX) * t;
-                currentTargetY = originY + (cy - originY) * t;
-              } else if (hitLocalTime < P_WRAP) {
-                wrapProgress = (hitLocalTime - P_ENTER) / (P_WRAP - P_ENTER);
-              } else if (hitLocalTime < P_HOLD) {
-                wrapProgress = 1;
-              } else if (hitLocalTime < P_SHAKE) {
-                wrapProgress = 1;
-                currentTargetX = cx;
-                currentTargetY = cy;
-                alpha =
-                  1 - ((hitLocalTime - P_HOLD) / (P_SHAKE - P_HOLD)) * 0.5;
+              let approachParam = 0;
+              if (hitLocalTime < F_CONTACT) {
+                approachParam = (hitLocalTime / F_CONTACT) * 0.5 - 0.5;
               } else {
-                const t = (hitLocalTime - P_SHAKE) / (P_RETRACT - P_SHAKE);
-                currentTargetX = cx + (originX - cx) * t;
-                currentTargetY = cy + (originY - cy) * t;
-                alpha = 1 - t;
-              }
-
-              if (alpha > 0) {
-                const beamWidth = 7.6 + intensityMult * 1.7;
-                const approachProgress =
-                  hitLocalTime < P_ENTER
-                    ? hitLocalTime / P_ENTER - 1
-                    : wrapProgress;
-                const radius = cardW * 0.7;
-                drawElectricalStrike({
-                  bgCtx,
-                  fgCtx,
-                  originX,
-                  originY,
-                  targetX: currentTargetX,
-                  targetY: currentTargetY,
-                  radius,
-                  wrapProgress: approachProgress,
-                  width: beamWidth,
-                  alpha: alpha * 0.96,
-                  intensity: intensityMult,
-                  timestamp,
-                  hitLocalTime,
-                  seed: hitSeed,
-                });
-                drawElectricalStrike({
-                  bgCtx,
-                  fgCtx,
-                  originX,
-                  originY,
-                  targetX: currentTargetX,
-                  targetY: currentTargetY,
-                  radius: radius + 15,
-                  wrapProgress: approachProgress * 0.86,
-                  width: beamWidth * 0.55,
-                  alpha: alpha * 0.68,
-                  intensity: intensityMult * 0.9,
-                  isSecondary: true,
-                  timestamp,
-                  hitLocalTime,
-                  seed: hitSeed + 3.1,
-                });
-                // Rim light follows the card's live box during the shake.
-                const liveMetrics =
-                  readCardMetrics(cardRef.current) ?? cardMetricsRef.current;
-                const strikeEnergy =
-                  hitLocalTime < P_WRAP
-                    ? smoothstep(P_ENTER * 0.5, P_WRAP, hitLocalTime) * 0.55
-                    : (1 - smoothstep(P_HOLD + 0.1, P_RETRACT, hitLocalTime)) *
-                      alpha;
-                drawCardStrikeLighting({
-                  bgCtx,
-                  fgCtx,
-                  ...liveMetrics,
-                  originX,
-                  originY,
-                  energy: strikeEnergy,
-                });
-              }
-            }
-          } else {
-            // FINAL HIT: strong blue-white impact -> wrap -> lock -> flip -> aftermath.
-            const F_ENTER = 0.2;
-            const F_WRAP = 0.4;
-            const F_FLIP_TIME = FINAL_FLIP_TIME;
-            const F_AFTERGLOW_START = FINAL_FLIP_END;
-            let alpha = 1;
-
-            if (hitLocalTime < F_AFTERGLOW_START) {
-              let currentTargetX = cx;
-              let currentTargetY = cy;
-              let wrapProgress = 1;
-
-              if (hitLocalTime < F_ENTER) {
-                const t = hitLocalTime / F_ENTER;
-                currentTargetX = originX + (cx - originX) * t;
-                currentTargetY = originY + (cy - originY) * t;
-              } else if (hitLocalTime < F_WRAP) {
-                wrapProgress = (hitLocalTime - F_ENTER) / (F_WRAP - F_ENTER);
-              } else if (
-                hitLocalTime > F_FLIP_TIME - 0.2 &&
-                hitLocalTime < F_FLIP_TIME
-              ) {
-                alpha = 1 + 0.35 * Math.abs(Math.sin(elapsed * 42));
+                wrapProgress = smoothstep(F_CONTACT, F_GRIP_END, hitLocalTime);
+                if (
+                  hitLocalTime > F_GRIP_END - 0.2 &&
+                  hitLocalTime < F_GRIP_END
+                ) {
+                  alpha = 1 + 0.35 * Math.abs(Math.sin(elapsed * 42));
+                }
               }
 
               const beamWidth = 10.5 * intensityMult + 2;
-              const baseRadius = cardW * 0.7;
               const lockTightness =
-                hitLocalTime > F_FLIP_TIME
-                  ? Math.max(0.4, 1 - (hitLocalTime - F_FLIP_TIME) * 2)
-                  : 1;
-              const radius = baseRadius * lockTightness;
+                1 - 0.09 * lockProgress - 0.05 * flipTracking;
+              const radius = Math.max(
+                CARD_THICKNESS_PX * 0.5,
+                captureFrame.w * 0.56 * lockTightness,
+              );
+              const radiusY = Math.max(
+                20,
+                captureFrame.h * 0.56 * lockTightness,
+              );
               const approachProgress =
-                hitLocalTime < F_ENTER
-                  ? hitLocalTime / F_ENTER - 1
-                  : wrapProgress;
-
-              let trackingY = currentTargetY;
-              if (
-                hitLocalTime >= F_FLIP_TIME &&
-                hitLocalTime < F_FLIP_TIME + 0.4
-              ) {
-                const launchT = (hitLocalTime - F_FLIP_TIME) / 0.4;
-                const easeOut = 1 - Math.pow(1 - launchT, 3);
-                trackingY = cy - 60 * easeOut;
-              } else if (hitLocalTime >= F_FLIP_TIME + 0.4) {
-                const settleT = Math.min(
-                  1,
-                  (hitLocalTime - (F_FLIP_TIME + 0.4)) / 0.8,
-                );
-                const easeInOut = settleT * settleT * (3 - 2 * settleT);
-                trackingY = cy - 60 + 55 * easeInOut;
-              }
-
-              const lockProgress =
-                approachProgress * (lockTightness < 1 ? 1.5 : 1);
+                hitLocalTime < F_CONTACT ? approachParam : wrapProgress;
+              const contactAngle = Math.atan2(
+                originY - captureFrame.cy,
+                originX - captureFrame.cx,
+              );
+              const contactPoint = cardPerimeterPointAtAngle(
+                captureFrame,
+                contactAngle,
+              );
+              const secondaryPoint = cardPerimeterPointAtAngle(
+                captureFrame,
+                contactAngle + 0.42,
+              );
               drawElectricalStrike({
                 bgCtx,
                 fgCtx,
                 originX,
                 originY,
-                targetX: currentTargetX,
-                targetY: trackingY,
+                targetX: captureFrame.cx,
+                targetY: captureFrame.cy,
                 radius,
-                wrapProgress: lockProgress,
+                radiusY,
+                minRadius: 10,
+                contactX: contactPoint.x,
+                contactY: contactPoint.y,
+                wrapProgress: approachProgress,
                 width: beamWidth,
                 alpha: Math.min(1.25, alpha) * 0.98,
                 intensity: intensityMult,
@@ -3068,9 +3984,13 @@ export default function LuckyCardReveal() {
                 fgCtx,
                 originX,
                 originY,
-                targetX: currentTargetX,
-                targetY: trackingY,
-                radius: radius + 20,
+                targetX: captureFrame.cx,
+                targetY: captureFrame.cy,
+                radius: radius + 14,
+                radiusY: radiusY + 14,
+                minRadius: 10,
+                contactX: secondaryPoint.x,
+                contactY: secondaryPoint.y,
                 wrapProgress: approachProgress * 0.84,
                 width: beamWidth * 0.55,
                 alpha: Math.min(1.1, alpha) * 0.7,
@@ -3080,15 +4000,13 @@ export default function LuckyCardReveal() {
                 hitLocalTime,
                 seed: hitSeed + 4.2,
               });
-              const liveMetrics =
-                readCardMetrics(cardRef.current) ?? cardMetricsRef.current;
               const rimWidth = readProjectedCardWidth(
                 liveMetrics.w,
                 cardFlipRef.current,
               );
               const finalEnergy =
-                (hitLocalTime < F_WRAP
-                  ? smoothstep(F_ENTER * 0.5, F_WRAP, hitLocalTime) * 0.6
+                (hitLocalTime < F_CONTACT
+                  ? smoothstep(F_CONTACT * 0.5, F_CONTACT, hitLocalTime) * 0.6
                   : 0.62 + 0.38 * Math.abs(Math.sin(elapsed * 7.5 + 1.3))) *
                 Math.min(1.25, alpha);
               drawCardStrikeLighting({
@@ -3100,35 +4018,61 @@ export default function LuckyCardReveal() {
                 originY,
                 energy: finalEnergy,
               });
-            } else {
-              const afterglowTime = hitLocalTime - F_AFTERGLOW_START;
-              if (afterglowTime >= 0 && afterglowTime < POST_FLIP_DISSIPATION) {
-                const linearT = clamp01(afterglowTime / POST_FLIP_DISSIPATION);
-                // The countdown above the card and page scroll move the card
-                // while the canvases stay fixed. Re-anchor both post-flip
-                // passes to its current viewport box without changing the
-                // pre-flip strike aim or the seeded material progression.
-                const postFlipMetrics =
-                  readCardMetrics(cardRef.current) ?? cardMetricsRef.current;
-                cardMetricsRef.current = postFlipMetrics;
-                drawMoltenBurnout(
+            }
+          } else if (isFinalHit) {
+            const afterglowTime = hitLocalTime - FINAL_FLIP_END;
+            if (afterglowTime >= 0 && afterglowTime < POST_FLIP_DISSIPATION) {
+              const linearT = clamp01(afterglowTime / POST_FLIP_DISSIPATION);
+              // The countdown above the card and page scroll move the card
+              // while the canvases stay fixed. Re-anchor both post-flip
+              // passes to its current viewport box without changing the
+              // pre-flip strike aim or the seeded material progression.
+              const postFlipMetrics =
+                readCardMetrics(cardRef.current) ?? fallbackMetrics;
+              cardMetricsRef.current = postFlipMetrics;
+              // First moments after the flip: hand the captured energy into
+              // the revealed card edges before the tier aftermath takes over.
+              if (afterglowTime < PLASMA_CAPTURE_RELEASE_SECONDS) {
+                const postFlipProjected = readProjectedCardWidth(
+                  postFlipMetrics.w,
+                  cardFlipRef.current,
+                );
+                drawCaptureRelease({
                   bgCtx,
+                  fgCtx,
+                  frame: {
+                    cx: postFlipMetrics.cx,
+                    cy: postFlipMetrics.cy,
+                    w: Math.max(
+                      CARD_THICKNESS_PX,
+                      Math.min(postFlipMetrics.w, postFlipProjected),
+                    ),
+                    h: postFlipMetrics.h,
+                  },
+                  releaseTime: afterglowTime,
+                  power: tierPower,
+                  detail,
+                  time: elapsed,
+                  seed: sparkSeed + 8.4,
+                });
+              }
+              drawMoltenBurnout(
+                bgCtx,
+                postFlipMetrics,
+                tier,
+                linearT,
+                particlesRef.current,
+                'behind',
+              );
+              if (fgCtx) {
+                drawMoltenBurnout(
+                  fgCtx,
                   postFlipMetrics,
                   tier,
                   linearT,
                   particlesRef.current,
-                  'behind',
+                  'front',
                 );
-                if (fgCtx) {
-                  drawMoltenBurnout(
-                    fgCtx,
-                    postFlipMetrics,
-                    tier,
-                    linearT,
-                    particlesRef.current,
-                    'front',
-                  );
-                }
               }
             }
           }
@@ -3289,6 +4233,7 @@ export default function LuckyCardReveal() {
               'revealSnap',
               'electricalArc',
               'cardShake',
+              'plasmaCharge',
             ];
 
             await Promise.all(
@@ -4179,6 +5124,7 @@ export default function LuckyCardReveal() {
         fadeDurationSec = 0,
         seekOffsetSec = 0,
         durationSec = null,
+        ramp = null,
       ) => {
         const ctx = audioCtxRef.current;
         const buffer = audioBuffersRef.current[bufferKey];
@@ -4200,12 +5146,24 @@ export default function LuckyCardReveal() {
         gainNode.gain.setValueAtTime(0, startTime);
         gainNode.gain.linearRampToValueAtTime(volume, startTime + attackSec);
 
+        // Optional tension build (used by the continuous plasma-charge bed):
+        // the bed starts quiet and ramps to its tier peak by the target time.
+        if (ramp) {
+          gainNode.gain.linearRampToValueAtTime(
+            ramp.to,
+            startTime + ramp.duration,
+          );
+        }
+
         if (fadeDurationSec > 0 && durationSec !== null) {
           const fadeStartTime = startTime + durationSec - fadeDurationSec;
           // Hold the sustained volume until the fade starts
           gainNode.gain.setValueAtTime(
-            volume,
-            Math.max(startTime + attackSec, fadeStartTime),
+            ramp ? ramp.to : volume,
+            Math.max(
+              startTime + (ramp ? ramp.duration : attackSec),
+              fadeStartTime,
+            ),
           );
           gainNode.gain.linearRampToValueAtTime(0.001, startTime + durationSec);
         }
@@ -4233,6 +5191,23 @@ export default function LuckyCardReveal() {
         webAudioNodesRef.current.push(nodeRecord);
       };
 
+      // Continuous plasma-charge bed: starts at reveal start, ramps with the
+      // gathering energy to its tier peak at final contact, holds through the
+      // latch and fades across the flip. No new audio system or clock.
+      const finalContactForAudio =
+        finalHitStartTimeForAudio + HIT_CONTACT_OFFSET;
+      const plasmaChargePeak =
+        card.tier === 'flagship' ? 0.58 : card.tier === 'premium' ? 0.52 : 0.46;
+      scheduleWebAudio(
+        'plasmaCharge',
+        0,
+        0.05,
+        1.6,
+        0,
+        finalFlipEndForAudio + 0.4,
+        { to: plasmaChargePeak, duration: Math.max(0.3, finalContactForAudio) },
+      );
+
       for (let i = 0; i < totalHitsForAudio; i += 1) {
         const hitStart = i * HIT_DURATION;
         const contact = hitStart + HIT_CONTACT_OFFSET;
@@ -4253,50 +5228,53 @@ export default function LuckyCardReveal() {
           );
         }
 
-        // Physical card hit: the source is windowed around its measured impact transient.
+        // Physical card hit: start the source at its measured onset ramp so the
+        // transient lands on the visual contact milestone.
         scheduleWebAudio(
           'beamImpact',
-          contact - 0.19,
+          contact - 0.02,
           isFinalHit ? 0.88 : 0.66 + i * 0.04,
-          0.75,
-          0.72,
-          1.0,
+          0.85,
+          0.24,
+          1.2,
         );
 
         // The first two beams physically knock the card and shake it loose.
         if (!isFinalHit) {
           scheduleWebAudio(
             'cardShake',
-            contact - 0.14,
+            contact - 0.03,
             0.15 + i * 0.02,
-            0.45,
+            0.35,
             0,
-            0.6,
+            0.62,
           );
         }
 
         if (isFinalHit) {
-          // Mechanical lock lands on the card at final contact.
-          scheduleWebAudio('finalLock', hitStart + 0.13, 0.8, 0.5, 0, 0.8);
+          // Mechanical lock: its two clicks land on final contact and the pull
+          // into the flip.
+          scheduleWebAudio('finalLock', contact - 0.04, 0.8, 0.15, 0, 0.85);
 
-          // Broad electrical discharge begins with the flip and carries into the payoff.
+          // Broad electrical discharge begins with the flip; the source's
+          // measured swell lands on the flip landing and reveal.
           scheduleWebAudio(
             'finalDischarge',
             finalFlipStartForAudio,
             0.78,
-            1.7,
-            0,
-            2.1,
+            1.5,
+            1.45,
+            2.7,
           );
 
-          // Subtle card/page motion peaks near the end of the physical flip.
+          // Subtle card/page motion snap; the measured peak lands at flip end.
           scheduleWebAudio(
             'revealSnap',
-            Math.max(0, finalFlipEndForAudio - 0.65),
+            Math.max(0, finalFlipEndForAudio - 0.62),
             0.28,
-            0.4,
-            0.65,
-            0.65,
+            0.25,
+            0.6,
+            0.85,
           );
 
           // Add a few irregular, low-gain electrical flickers during the burnout so the
@@ -4344,6 +5322,37 @@ export default function LuckyCardReveal() {
       }
     } else if (hasTier && Number.isInteger(tierHits) && tierHits > 0) {
       // Howler fallback for recognized tiers when native Web Audio is unavailable or not ready
+      // Mirror the plasma-charge tension bed: quiet start, ramp to the tier peak
+      // by final contact, then fade across the flip and stop just after it lands.
+      const finalContactForAudio =
+        finalHitStartTimeForAudio + HIT_CONTACT_OFFSET;
+      const plasmaChargePeak =
+        card.tier === 'flagship' ? 0.58 : card.tier === 'premium' ? 0.52 : 0.46;
+      const plasmaCharge = standardAudioRefs.current.plasmaCharge;
+      if (plasmaCharge) {
+        scheduleAudio(() => {
+          const id = plasmaCharge.play();
+          plasmaCharge.volume(0.05, id);
+          scheduleAudio(
+            () =>
+              plasmaCharge.fade(
+                0.05,
+                plasmaChargePeak,
+                Math.max(300, finalContactForAudio * 1000),
+                id,
+              ),
+            20,
+          );
+          scheduleAudio(
+            () => plasmaCharge.fade(plasmaChargePeak, 0, 1600, id),
+            finalFlipStartForAudio * 1000,
+          );
+          scheduleAudio(
+            () => plasmaCharge.stop(id),
+            (finalFlipEndForAudio + 0.4) * 1000,
+          );
+        }, 0);
+      }
       for (let i = 0; i < totalHitsForAudio; i += 1) {
         const hitStart = i * HIT_DURATION;
         const contact = hitStart + HIT_CONTACT_OFFSET;
@@ -4368,13 +5377,13 @@ export default function LuckyCardReveal() {
           scheduleAudio(
             () => {
               const id = impact.play();
-              impact.seek(0.72, id);
+              impact.seek(0.24, id);
               const volume = isFinalHit ? 0.88 : 0.66 + i * 0.04;
               impact.volume(volume, id);
-              impact.fade(volume, 0, 750, id);
-              scheduleAudio(() => impact.stop(id), 1000);
+              scheduleAudio(() => impact.fade(volume, 0, 850, id), 350);
+              scheduleAudio(() => impact.stop(id), 1200);
             },
-            (contact - 0.19) * 1000,
+            (contact - 0.02) * 1000,
           );
         }
 
@@ -4386,10 +5395,10 @@ export default function LuckyCardReveal() {
                 const id = shake.play();
                 const volume = 0.15 + i * 0.02;
                 shake.volume(volume, id);
-                shake.fade(volume, 0, 450, id);
-                scheduleAudio(() => shake.stop(id), 600);
+                scheduleAudio(() => shake.fade(volume, 0, 350, id), 270);
+                scheduleAudio(() => shake.stop(id), 620);
               },
-              (contact - 0.14) * 1000,
+              (contact - 0.03) * 1000,
             );
           }
         }
@@ -4401,10 +5410,10 @@ export default function LuckyCardReveal() {
               () => {
                 const id = lock.play();
                 lock.volume(0.8, id);
-                lock.fade(0.8, 0, 500, id);
-                scheduleAudio(() => lock.stop(id), 800);
+                scheduleAudio(() => lock.fade(0.8, 0, 150, id), 700);
+                scheduleAudio(() => lock.stop(id), 850);
               },
-              (hitStart + 0.13) * 1000,
+              (contact - 0.04) * 1000,
             );
           }
 
@@ -4412,9 +5421,10 @@ export default function LuckyCardReveal() {
           if (discharge) {
             scheduleAudio(() => {
               const id = discharge.play();
+              discharge.seek(1.45, id);
               discharge.volume(0.78, id);
-              discharge.fade(0.78, 0, 1700, id);
-              scheduleAudio(() => discharge.stop(id), 2100);
+              scheduleAudio(() => discharge.fade(0.78, 0, 1500, id), 1200);
+              scheduleAudio(() => discharge.stop(id), 2700);
             }, finalFlipStartForAudio * 1000);
           }
 
@@ -4423,12 +5433,12 @@ export default function LuckyCardReveal() {
             scheduleAudio(
               () => {
                 const id = snap.play();
-                snap.seek(0.65, id);
+                snap.seek(0.6, id);
                 snap.volume(0.28, id);
-                snap.fade(0.28, 0, 400, id);
-                scheduleAudio(() => snap.stop(id), 650);
+                scheduleAudio(() => snap.fade(0.28, 0, 250, id), 600);
+                scheduleAudio(() => snap.stop(id), 850);
               },
-              Math.max(0, finalFlipEndForAudio - 0.65) * 1000,
+              Math.max(0, finalFlipEndForAudio - 0.62) * 1000,
             );
           }
 
@@ -4479,7 +5489,7 @@ export default function LuckyCardReveal() {
         }
       }
     } else {
-      // Premium / Flagship: preserve the verified current choreography unchanged.
+      // Unrecognized tiers: preserve the existing legacy audio choreography unchanged.
       for (let i = 0; i < totalHitsForAudio; i += 1) {
         const hitStart = i * HIT_DURATION;
         const contact = hitStart + HIT_CONTACT_OFFSET;

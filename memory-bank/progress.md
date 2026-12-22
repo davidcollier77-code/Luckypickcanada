@@ -6,6 +6,7 @@ This is a compact index of completed project milestones, not a chronological tra
 
 ## December 2026
 
+- **2026-12-21 — Spec 329, Lucky Card Reveal plasma capture:** added gathering, progressive capture, final latch, live/projected flip tracking and release-handoff plasma choreography with synchronized audio and one licensed local recording, plus structural guards and real-flow capture/audio coverage. Evidence: `specs/329-lucky-card-plasma-capture/`.
 - **2026-12-21 — Spec 329, Memory Bank health and context consolidation:** separated current handoff, cross-cutting technical context and durable milestone history; retained detailed implementation and evidence in Spec Kit rather than duplicating transcripts. Evidence: `specs/329-memory-bank-health/`.
 
 - **2026-12-21 — Spec 328, engraved metal collectible cards:** standardized all 11 card fronts across Standard, Premium and Flagship finishes and refined the physical reveal while preserving card backs, data, audio and interaction contracts. Evidence: `specs/328-lucky-card-metal-collectibles/`.

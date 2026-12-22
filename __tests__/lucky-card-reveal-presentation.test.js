@@ -617,6 +617,195 @@ describe('Lucky Card reveal physical depth contract', () => {
   });
 });
 
+describe('Lucky Card reveal plasma capture choreography contract', () => {
+  it('keeps a living plasma force gathering with core, filaments and tendrils', () => {
+    expect(source).toContain('const drawPlasmaGather = ({');
+    expect(source).toContain('const drawPlasmaCapture = ({');
+    expect(source).toContain('const drawCaptureRelease = ({');
+    expect(source).toContain(
+      'const plasmaPerimeterPoint = (frame, u, v, push = 0) => {',
+    );
+    expect(source).toContain(
+      'const cardPerimeterPointAtAngle = (frame, angle) => {',
+    );
+    expect(source).toContain(
+      'const buildCardPerimeterPolyline = (frame, inset = 0) => {',
+    );
+    expect(source).toContain(
+      'const plasmaCorePoint = (frame, originX, originY, pull = 0.5) => {',
+    );
+    // Gathering runs from reveal start through the flip, not inside hit windows only.
+    expect(source).toContain('const gatherProgress = clamp01(');
+    expect(source).toContain('progress: gatherProgress,');
+    expect(source).toContain(
+      'const tendrilCount = Math.max(1, Math.round((2 + power * 0.7) * detail));',
+    );
+    expect(source).toContain(
+      'const filamentCount = Math.max(2, Math.round((4 + power * 1.2) * detail));',
+    );
+    expect(source).toContain('const coreHalo = bgCtx.createRadialGradient(');
+    // Gather and capture stay drawn only while the pre-flip stage owns the card.
+    expect(source).toContain('if (elapsed < flipEndTime) {');
+  });
+
+  it('latches progressive perimeter sites that follow the live card and flip', () => {
+    expect(source).toContain('const PLASMA_CAPTURE_SITES = [');
+    const siteBlock = source.slice(
+      source.indexOf('const PLASMA_CAPTURE_SITES = ['),
+      source.indexOf('// Short post-flip handoff'),
+    );
+    expect((siteBlock.match(/\{ u:/g) || []).length).toBe(12);
+    expect(source).toContain('const completedBeforeHit = isFinalHit');
+    expect(source).toContain('const captureLevel = clamp01(');
+    expect(source).toContain(
+      'const grip = clamp01(level * siteCount - index);',
+    );
+    expect(source).toContain('if (index % 2 === 0 || grip > 0.86) {');
+    expect(source).toContain(
+      'const hookReach = (7 + frame.w * 0.022) * settle * (0.85 + grip * 0.3);',
+    );
+    expect(source).toContain('const ringScale = 1.22 - 0.2 * lock;');
+    // Live frame reads position, scale and projected flip width each frame.
+    expect(source).toContain(
+      'readCardMetrics(cardRef.current) ?? fallbackMetrics',
+    );
+    expect(source).toContain('const projectedWidth = readProjectedCardWidth(');
+    expect(source).toContain('const captureFrame = {');
+    expect(source).toContain('const flipTracking =');
+    expect(source).toContain('const lockTightness =');
+    // Contact lands on the existing 0.4 s milestones and beams aim at the perimeter.
+    expect(source).toContain('const P_CONTACT = HIT_CONTACT_OFFSET;');
+    expect(source).toContain('const F_CONTACT = HIT_CONTACT_OFFSET;');
+    expect(source).toContain('contactX: contactPoint.x,');
+    expect(source).toContain('contactY: contactPoint.y,');
+    expect(source).toContain('radiusY: radiusYOverride = null,');
+    expect(source).toContain('contactX: contactOverrideX = null,');
+    // Wrap currents start from the live contact's ellipse angle and attach to
+    // the real endpoint instead of the legacy fixed hit angle.
+    expect(source).toContain('const wrapStartAngle = Math.atan2(');
+    expect(source).toContain('contactEllipseY / radiusY,');
+    expect(source).toContain('contactEllipseX / radiusX,');
+    expect(source).toContain('attachPoint.x = contactX;');
+    expect(source).toContain('attachPoint.y = contactY;');
+    // Corner release sites are derived from the site flag, not index stride.
+    expect(source).toContain(
+      'const PLASMA_CAPTURE_CORNER_SITES = PLASMA_CAPTURE_SITES.filter(',
+    );
+    expect(source).not.toContain('PLASMA_CAPTURE_SITES[corner * 3]');
+    // No hand-computed final tracking curve remains: the live card frame drives it.
+    expect(source).not.toContain('let trackingY = currentTargetY;');
+    expect(source).not.toContain('trackingY = cy - 60 * easeOut;');
+    // Final grip completes before the flip begins.
+    expect(source).toContain('isFinalHit ? FINAL_FLIP_TIME : 0.64,');
+    expect(source).toContain('const F_GRIP_END = FINAL_FLIP_TIME;');
+  });
+
+  it('suggests the hidden card with outline light and a bounded wash without touching artwork', () => {
+    expect(source).toContain(
+      'const tracerFrac = (time * 0.38 + seed * 0.13) % 1;',
+    );
+    expect(source).toContain('const washWindow = isFinal ? 0.8 : 0.34;');
+    expect(source).toContain(
+      'const peak = (isFinal ? 0.17 : 0.12) * envelope;',
+    );
+    expect(source).toContain("fgCtx.globalCompositeOperation = 'screen';");
+    expect(source).toContain(
+      'traceRoundedRectPath(fgCtx, x0, y0, frame.w, frame.h, 18);',
+    );
+    expect(source).toContain('fgCtx.clip();');
+    // Canvas never repaints, replaces or alters the artwork, and the DOM lighting
+    // layers stay the pinned five from Spec 327.
+    expect(source).not.toContain('drawImage');
+    expect((source.match(/data-card-lighting=/g) || []).length).toBe(5);
+  });
+
+  it('hands the capture off into the unchanged post-flip aftermath', () => {
+    expect(source).toContain('const PLASMA_CAPTURE_RELEASE_SECONDS = 0.55;');
+    expect(source).toContain(
+      'if (afterglowTime < PLASMA_CAPTURE_RELEASE_SECONDS) {',
+    );
+    expect(source).toContain('drawCaptureRelease({');
+    expect(source).toContain('drawMoltenBurnout(\n                bgCtx,');
+    expect(source.indexOf('drawCaptureRelease({')).toBeLessThan(
+      source.indexOf('drawMoltenBurnout(\n                bgCtx,'),
+    );
+    // The existing pre/post flip lifecycle, timings and drawing remain intact.
+    expect(source).toContain('drawElectricalStrike({');
+    expect(source).toContain('drawCardStrikeLighting({');
+    expect(source).toContain('const rimWidth = readProjectedCardWidth(');
+    expect(source).toContain('const FINAL_FLIP_TIME = 0.6;');
+    expect(source).toContain('const FINAL_FLIP_DURATION = 1.2;');
+    expect(source).toContain('const POST_FLIP_DISSIPATION = 4.2;');
+  });
+});
+
+describe('Lucky Card reveal plasma capture audio sync contract', () => {
+  it('schedules one local licensed plasma-charge bed through the existing system', () => {
+    expect(source).toContain('/sounds/lucky-card-plasma-charge.mp3');
+    expect(source.match(/lucky-card-plasma-charge\.mp3/g) || []).toHaveLength(
+      1,
+    );
+    expect(source).toContain(
+      'standardAudioRefs.current.plasmaCharge = new Howl({',
+    );
+    expect(source).toContain('plasmaCharge: null,');
+    expect(source).toContain("'plasmaCharge',");
+    expect(source).toContain('const plasmaChargePeak =');
+    expect(source).toContain(
+      "card.tier === 'flagship' ? 0.58 : card.tier === 'premium' ? 0.52 : 0.46;",
+    );
+    expect(source).toContain(
+      '{ to: plasmaChargePeak, duration: Math.max(0.3, finalContactForAudio) },',
+    );
+    expect(source).toContain('finalFlipEndForAudio + 0.4,');
+    expect(source).toContain(
+      '() => plasmaCharge.fade(plasmaChargePeak, 0, 1600, id),',
+    );
+    // Burst cues are retimed to their measured envelopes on the existing milestones.
+    expect(source).toContain('if (ramp) {');
+    expect(source).toContain(
+      "scheduleWebAudio('finalLock', contact - 0.04, 0.8, 0.15, 0, 0.85);",
+    );
+    expect(source).toContain(
+      "          'beamImpact',\n          contact - 0.02,\n          isFinalHit ? 0.88 : 0.66 + i * 0.04,\n          0.85,\n          0.24,\n          1.2,",
+    );
+    expect(source).toContain(
+      "            'cardShake',\n            contact - 0.03,\n            0.15 + i * 0.02,\n            0.35,\n            0,\n            0.62,",
+    );
+    expect(source).toContain(
+      "            'finalDischarge',\n            finalFlipStartForAudio,\n            0.78,\n            1.5,\n            1.45,\n            2.7,",
+    );
+    expect(source).toContain(
+      '            Math.max(0, finalFlipEndForAudio - 0.62),\n            0.28,\n            0.25,\n            0.6,\n            0.85,',
+    );
+    // Recognized tiers share the Howler fallback; unrecognized tiers keep the
+    // legacy audio path with an accurate comment.
+    expect(source).toContain(
+      '} else if (hasTier && Number.isInteger(tierHits) && tierHits > 0) {',
+    );
+    expect(source).toContain(
+      '// Unrecognized tiers: preserve the existing legacy audio choreography unchanged.',
+    );
+    expect(source).not.toContain('Premium / Flagship: preserve');
+    // Howler fallback mirrors the offsets, seeks and delayed fades.
+    expect(source).toContain('(contact - 0.02) * 1000,');
+    expect(source).toContain('(contact - 0.03) * 1000,');
+    expect(source).toContain('(contact - 0.04) * 1000,');
+    expect(source).toContain('impact.seek(0.24, id);');
+    expect(source).toContain('discharge.seek(1.45, id);');
+    expect(source).toContain('snap.seek(0.6, id);');
+    expect(source).toContain('() => discharge.fade(0.78, 0, 1500, id), 1200);');
+    expect(source).toContain(
+      'Math.max(0, finalFlipEndForAudio - 0.62) * 1000,',
+    );
+    // Existing authored flicker texture and post-flip residue stay.
+    expect(source).toContain('const finalFlickers = [');
+    expect(source).toContain(
+      "scheduleWebAudio('electricalArc', postFlipStart, 0.3, 1.8, 0, 2.0);",
+    );
+  });
+});
+
 const FRONT_CARD_ASSETS = LUCKY_CARDS.map((card) => {
   const avifPath = resolve(
     process.cwd(),

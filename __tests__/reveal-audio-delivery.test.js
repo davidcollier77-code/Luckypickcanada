@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -117,5 +117,37 @@ describe('Standard reveal audio delivery', () => {
     }
     expect(source).toContain('audioRefs.current.beamApproach = new Howl({');
     expect(source).toContain('audioRefs.current.electricalArc = new Howl({');
+  });
+});
+
+describe('plasma charge cue delivery', () => {
+  it('bundles one local licensed recording and fetches it once through the shared map', () => {
+    const matches =
+      source.match(/\/sounds\/lucky-card-plasma-charge\.mp3/g) || [];
+    expect(matches).toHaveLength(1);
+    expect(source.match(/await fetch\(url\)/g)).toHaveLength(1);
+    expect(source).toContain(
+      "plasmaCharge: '/sounds/lucky-card-plasma-charge.mp3',",
+    );
+    expect(source).toContain(
+      'standardAudioRefs.current.plasmaCharge = new Howl({\n      src: [sources.plasmaCharge],\n      volume: 0.46,\n      preload: true',
+    );
+    expect(source).toContain("'plasmaCharge',");
+
+    const asset = join(
+      process.cwd(),
+      'public/sounds/lucky-card-plasma-charge.mp3',
+    );
+    const size = statSync(asset).size;
+    expect(size).toBeGreaterThan(300_000);
+    expect(size).toBeLessThan(500_000);
+    const doc = readFileSync(
+      join(process.cwd(), 'public/sounds/lucky-card-audio-sources.md'),
+      'utf8',
+    );
+    expect(doc).toContain('Electricity reactor buzz');
+    expect(doc).toContain('Mixkit Sound Effects Free License');
+    expect(doc).toContain('Mixkit sound effect 904');
+    expect(doc).toContain('lucky-card-plasma-charge.mp3');
   });
 });

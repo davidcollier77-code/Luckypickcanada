@@ -1,15 +1,20 @@
 # Active Context
 
 **Snapshot date:** 2026-12-21
-**Verified base:** `e64c4caad0b54089abc6a979ee487488b0ebbb97` (`main`)
+**Verified base:** `221a823088c2370a22568ede0865983f0697b455` (`main`)
 
 This file is a dated handoff snapshot, not a live branch or pull-request tracker. Query GitHub for current branches, pull requests, reviews and checks before relying on status.
 
 ## Latest verified project state
 
-- The latest main-branch milestone at this snapshot is **Spec 328 — Lucky Pick Canada engraved metal collectible cards**. PR #2221 merged into `main` at 2026-12-21 12:42:11 UTC; the resulting main commit is the verified base above.
-- Spec 328 standardized all 11 card fronts into one three-tier engraved-metal family and refined the physical reveal using the existing Motion, Canvas 2D and CSS 3D systems. Card backs, card identities, selection data, audio scheduling, storage and daily limits were preserved.
-- Detailed implementation decisions, measurements, test results and limitations belong in [Spec 328](../specs/328-lucky-card-metal-collectibles/), not repeated here.
+- The latest main-branch milestone at this snapshot is **Spec 329 — Memory Bank health and context consolidation** (PR #2223); the preceding milestone was **Spec 328 — Lucky Pick Canada engraved metal collectible cards** (PR #2221).
+- Spec 328 standardized all 11 card fronts into one three-tier engraved-metal family and refined the physical reveal using the existing Motion, Canvas 2D and CSS 3D systems. Card backs, card identities, selection data, audio scheduling, storage and daily limits were preserved. Detailed decisions, measurements, test results and limitations belong in [Spec 328](../specs/328-lucky-card-metal-collectibles/), not repeated here.
+- Memory Bank consolidation separated this dated snapshot, cross-cutting technical context and durable milestone history while retaining task-specific detail in the Spec Kit records (`specs/329-memory-bank-health/`).
+
+## Current task — Lucky Card plasma capture (Spec 329)
+
+- The current task record is `specs/329-lucky-card-plasma-capture/`; read its specification, plan, tasks and evidence for requirements, decisions, measurements, verification and limitations.
+- Implementation stays in `app/lucky-card-reveal.js` on the existing Motion, CSS 3D, two-canvas and audio systems: live card-box/projected flip-width sampling, plasma gather/capture/release helpers, final latch tracking and synchronized audio with one licensed local recording. Artwork, tier identities, timings, lifecycle, storage/navigation and reduced-motion/fallback guards are preserved.
 
 ## Current direction and boundaries
 

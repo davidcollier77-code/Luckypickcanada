@@ -1,6 +1,6 @@
 # Technical Context
 
-**Verified against:** `main` at `e64c4caad0b54089abc6a979ee487488b0ebbb97`
+**Verified against:** `main` at `221a823088c2370a22568ede0865983f0697b455`
 **Reviewed:** 2026-12-21
 
 This file records stable architecture and technical entry points. It is not an instruction source: use the live `AGENTS.md`, current source and applicable feature specifications for permissions, implementation details and task-specific constraints.
@@ -33,6 +33,7 @@ This file records stable architecture and technical entry points. It is not an i
 - Card metadata and front-asset mappings are in `app/lucky-card-content.js`; reveal presentation and choreography are in `app/lucky-card-reveal.js`.
 - The current card experience uses the established Motion sequence, CSS 3D construction and two Canvas 2D effects layers. Do not add a renderer, clock, dependency or preloader to solve presentation problems.
 - Spec 328 documents the current 11-front metal-card family, tier finishes, physical edge construction, fitted unchanged back artwork, stored-state orientation and regression coverage. Its measurements and visual evidence are the detailed source for that change.
+- Spec 329 `specs/329-lucky-card-plasma-capture/` documents the plasma gather/capture/release choreography (live card box and projected flip width, 12 perimeter capture sites, bounded wash, wrap currents from the live contact, final latch and release handoff) and synchronized audio (gain ramp, licensed local `public/sounds/lucky-card-plasma-charge.mp3` through the existing Web Audio/Howler fallback). Task-specific measurements, QA contracts and review dispositions live in that Spec Kit record; real-flow capture and Web Audio probes are in `tests/visual/lucky-card-reveal-vfx.spec.ts`.
 - Keep front artwork, backs, tier identity, wording, selection weights, probabilities, storage, daily limits, sharing and navigation separate from visual presentation changes.
 
 ## Data and trust boundaries
