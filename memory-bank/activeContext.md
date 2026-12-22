@@ -11,11 +11,12 @@ This file is a dated handoff snapshot, not a live branch or pull-request tracker
 - Spec 328 standardized all 11 card fronts into one three-tier engraved-metal family and refined the physical reveal using the existing Motion, Canvas 2D and CSS 3D systems. Card backs, card identities, selection data, audio scheduling, storage and daily limits were preserved. Detailed decisions, measurements, test results and limitations belong in [Spec 328](../specs/328-lucky-card-metal-collectibles/), not repeated here.
 - Memory Bank consolidation separated this dated snapshot, cross-cutting technical context and durable milestone history while retaining task-specific detail in the Spec Kit records (`specs/329-memory-bank-health/`).
 
-## Current task — Image delivery optimization (Spec 331)
+## Current task — Community Map Worker cancellation (Issue #2230 / Spec 332)
 
-- The current task record is `specs/331-image-delivery-optimization/`; read its specification, plan, tasks and checklist for requirements, decisions, verification and limitations.
-- Implementation resolves three verified image-delivery findings: the hub now reads a painted image's `<picture>`/`srcset` width descriptors so the Crystal Ball 716w pedestal master satisfies the 420w phone prep without a duplicate request; the Lucky Map logo has AVIF and WebP derivatives at its original 160x346 transparent dimensions with the PNG fallback kept; and the Lucky Card share canvas uses the existing 232px logo AVIF/WebP/PNG chain instead of the 2.6 MB original. Existing responsive AVIF/WebP ladders, sky modal prep, source masters, card fallbacks, configuration and graphics systems are unchanged.
-- The preceding task record remains at `specs/330-crystal-ball-reading-share/` for the Crystal Ball reading share action.
+- **Current task record**: `specs/332-lucky-map-query-timeout/` bounds the live province-page Neon HTTP query in `fetchStoryPage()` to 8 seconds with a per-query AbortSignal. The live read, SQL, parameters, pagination and Spec 321 contract remain unchanged.
+- **Evidence boundary**: Issue #2230's historical canceled invocations had tracing disabled and their missing spans cannot be recovered. A subsequent successful `GET /map` trace provided a baseline but did not reproduce the cancellation. Spec 332 records the evidence and limits the change to fail-fast behavior for the post-summary live page query.
+- **Verification status**: Startup preflight was run as prescribed. Local project tests/builds were not run; they remain blocked by the current ChatGPT runtime gate. GitHub PR checks must provide the full unit, type, build-size, OpenNext and Visual QA evidence before the change is considered verified.
+- **Preservation**: No database schema or story data, cache policy, page size, API contract, credentials, Cloudflare deployment configuration, security control, dependency or unrelated integration is changed.
 
 ## Current direction and boundaries
 
