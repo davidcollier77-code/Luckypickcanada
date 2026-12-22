@@ -9,7 +9,7 @@ With an account, these commands install the Neon CLI, sign in, and run `neon ini
 ```bash
 npm i -g neon
 # oauth signup - use --help for other auth options
-neon auth
+neon login
 # in the project folder init Neon
 neon init
 ```
@@ -131,12 +131,12 @@ Managed authentication built on Better Auth that branches with your database.
 
 Long-running serverless compute, close to your database.
 
-- [All 21 Neon Functions pages](https://neon.com/docs/compute/llms.txt) — key pages below
+- [All 22 Neon Functions pages](https://neon.com/docs/compute/llms.txt) — key pages below
 
 - [Neon Functions](https://neon.com/docs/compute/functions/overview.md): Long-running serverless functions on your Neon branch, next to your data.
 - [Get started with Neon Functions](https://neon.com/docs/compute/functions/get-started.md): Deploy your first Neon Function and call it over HTTP.
 - [Deploy and manage Neon Functions](https://neon.com/docs/compute/functions/deploy.md): CLI and API reference for deploying and managing Neon Functions.
-- [Neon Functions environment variables](https://neon.com/docs/compute/functions/environment-variables.md): Neon-injected variables and how to set your own secrets.
+- [Neon Functions environment variables](https://neon.com/docs/compute/functions/environment-variables.md): Neon-injected variables, and how to set your own secrets and config variables.
 - [Function Triggers](https://neon.com/docs/compute/functions/triggers/overview.md): Let Neon invoke a function for you.
 - [Neon Functions runtime limits](https://neon.com/docs/compute/functions/reference/runtime-limits.md): Hard constraints for Neon Functions.
 
@@ -144,6 +144,7 @@ Long-running serverless compute, close to your database.
 
 S3-compatible object storage that branches with your projects.
 
+- [Authorize user access to files](https://neon.com/docs/storage/user-files.md): Patterns for letting signed-in users upload, view, share, and delete files in Object Storage
 - [Buckets](https://neon.com/docs/storage/buckets.md): Create and manage storage buckets
 - [Get started with Object Storage](https://neon.com/docs/storage/get-started.md): Upload your first file in minutes
 - [Neon Object Storage](https://neon.com/docs/storage/overview.md): Branch-aware object storage in the Neon backend
@@ -152,6 +153,7 @@ S3-compatible object storage that branches with your projects.
 - [Object storage troubleshooting](https://neon.com/docs/storage/troubleshooting.md): Common errors and how to fix them
 - [Objects](https://neon.com/docs/storage/objects.md): Upload, download, list, and delete files
 - [S3 compatibility](https://neon.com/docs/storage/s3-compatibility.md): Which S3 operations Neon Object Storage supports
+- [Use rclone with Neon Object Storage](https://neon.com/docs/storage/rclone.md): Sync files, migrate buckets, rehearse changes on branches, and mount storage locally
 
 ### Uploads
 
@@ -167,12 +169,13 @@ S3-compatible object storage that branches with your projects.
 
 Access frontier and open-source models through a single API. Requests need prepaid AI Gateway credits ($5 minimum, any plan), which a person buys in the Neon Console.
 
-- [All 28 AI Gateway pages](https://neon.com/docs/ai-gateway/llms.txt) — key pages below
+- [All 30 AI Gateway pages](https://neon.com/docs/ai-gateway/llms.txt) — key pages below
 
 - [Neon AI Gateway](https://neon.com/docs/ai-gateway/overview.md): One API for open-weight and foundation models from OpenAI, Google, and more. Built into your Neon project.
 - [Get started with Neon AI Gateway](https://neon.com/docs/ai-gateway/get-started.md): Make your first inference request in minutes
 - [Model reference](https://neon.com/docs/ai-gateway/models.md): How to call models through AI Gateway, with the endpoints, limits, and rules that apply
 - [Chat completions](https://neon.com/docs/ai-gateway/chat-completions.md): The OpenAI-compatible unified endpoint
+- [Use coding agents with Neon AI Gateway](https://neon.com/docs/ai-gateway/coding-agents.md): Connect Claude Code, Codex CLI, OpenCode, and other coding agents to AI Gateway with one Neon credential.
 
 ## Data API
 
@@ -230,7 +233,7 @@ Projects, branches, computes, roles, databases, and organization settings.
 
 Step-by-step integration guides for frameworks, ORMs, auth providers, and deployment platforms.
 
-- [All 166 Guides pages](https://neon.com/docs/guides/llms.txt) — key pages below
+- [All 168 Guides pages](https://neon.com/docs/guides/llms.txt) — key pages below
 
 - [Connect a Next.js application to Neon](https://neon.com/docs/guides/nextjs.md): Connect a Next.js app to Lakebase Postgres on Neon, query it from a Server Component, a Server Action, and a Route Handler, develop on a branch, deploy, and add the rest of your backend
 - [Connect from Prisma to Neon](https://neon.com/docs/guides/prisma.md): Create a Neon project, link it with neon link, and query Lakebase Postgres through Prisma 7 with the Neon driver adapter
