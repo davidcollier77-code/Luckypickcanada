@@ -8,6 +8,14 @@ import {
 } from './lib/lucky-card-share-layout';
 
 const SHARE_TEXT = 'I revealed a Lucky Card from LuckyPickCanada.ca.';
+// The card share canvas draws the mark at 104px. These variants are the same
+// artwork at 232px wide (over 2x the drawn size), so the renderer no longer
+// downloads the 1920x4152 original: AVIF first, WebP then PNG fallback.
+const LOGO_SOURCES = [
+  '/assets/lucky-reveal-logo-232.avif',
+  '/assets/lucky-reveal-logo-232.webp',
+  '/assets/lucky-reveal-logo-232.png',
+];
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -16,6 +24,17 @@ function loadImage(src) {
     image.onerror = reject;
     image.src = src;
   });
+}
+
+async function loadLogo() {
+  for (const src of LOGO_SOURCES) {
+    try {
+      return await loadImage(src);
+    } catch {
+      // Try the next format; the text branding covers a total failure.
+    }
+  }
+  return null;
 }
 
 function drawRoundedRect(context, x, y, width, height, radius) {
@@ -96,8 +115,8 @@ async function createShareImage(card) {
   context.fillText('My Lucky Card', padding, 202);
 
   try {
-    const logo = await loadImage('/BackgroundEraser_20260724_163638777.png');
-    context.drawImage(logo, width - padding - 104, 74, 104, 104);
+    const logo = await loadLogo();
+    if (logo) context.drawImage(logo, width - padding - 104, 74, 104, 104);
   } catch {
     // The text branding remains visible if the logo cannot be loaded.
   }
