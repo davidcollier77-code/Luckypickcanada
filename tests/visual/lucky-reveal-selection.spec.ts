@@ -31,7 +31,7 @@ const COMBINATIONS = [
   { game: '7', delivery: 'Gift Reveal', checkoutType: 'gift_package', amount: 'CAD $1.99' },
 ];
 
-async function openHomepage(page: Page) {
+async function mockHomepageCounters(page: Page) {
   await page.route('**/api/visits', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ visits: 12345 }) }),
   );
@@ -39,6 +39,10 @@ async function openHomepage(page: Page) {
   await page.route('**/api/lucky-reveals-count', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ total: 4321 }) }),
   );
+}
+
+async function openHomepage(page: Page) {
+  await mockHomepageCounters(page);
   await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await expect(page.locator('main')).toBeVisible({ timeout: 30_000 });
 }
@@ -374,6 +378,37 @@ async function readScrollLockState(page: Page) {
     scrollX: window.scrollX,
     scrollY: window.scrollY,
   }));
+}
+
+async function readRevealInertState(page: Page) {
+  return page.evaluate(() => {
+    const main = document.getElementById('main-content') as
+      | (HTMLElement & { inert: boolean })
+      | null;
+    const skipLink = document.querySelector('.skip-link') as
+      | (HTMLElement & { inert: boolean })
+      | null;
+    return {
+      mainConnected: Boolean(main),
+      skipLinkConnected: Boolean(skipLink),
+      mainInert: main?.inert ?? null,
+      skipLinkInert: skipLink?.inert ?? null,
+    };
+  });
+}
+
+async function readActiveDialogFocus(page: Page) {
+  return page.evaluate(() => {
+    const dialog = document.querySelector(
+      '[role="dialog"][aria-labelledby="lucky-reveal-title"]',
+    );
+    const active = document.activeElement;
+    return {
+      inside: Boolean(dialog && active && dialog.contains(active)),
+      tagName: active?.tagName ?? null,
+      label: active?.getAttribute('aria-label') ?? active?.textContent?.trim().slice(0, 80) ?? null,
+    };
+  });
 }
 
 /** Real touch drag through the mobile Chromium CDP input domain. */
@@ -747,6 +782,41 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
 
         const reveal = page.getByRole('dialog', { name: 'Your lucky reveal is here' });
         await expect(reveal).toBeVisible({ timeout: 15_000 });
+        await expect(reveal).toHaveAttribute('aria-modal', 'true');
+        await expect(reveal).toHaveAttribute('aria-labelledby', 'lucky-reveal-title');
+        await expect(page.locator('#lucky-reveal-title')).toBeVisible();
+        const closeButton = reveal.getByRole('button', { name: /Close lucky reveal/i });
+        await expect(closeButton).toBeFocused();
+
+        const inertWhileOpen = await readRevealInertState(page);
+        expect(inertWhileOpen.mainConnected).toBe(true);
+        expect(inertWhileOpen.skipLinkConnected).toBe(true);
+        expect(inertWhileOpen.mainInert).toBe(true);
+        expect(inertWhileOpen.skipLinkInert).toBe(true);
+
+        for (let index = 0; index < 16; index += 1) {
+          await page.keyboard.press('Tab');
+          expect(
+            (await readActiveDialogFocus(page)).inside,
+            `Tab ${index + 1} escaped the paid reveal at ${viewport.name}`,
+          ).toBe(true);
+        }
+        for (let index = 0; index < 16; index += 1) {
+          await page.keyboard.press('Shift+Tab');
+          expect(
+            (await readActiveDialogFocus(page)).inside,
+            `Shift+Tab ${index + 1} escaped the paid reveal at ${viewport.name}`,
+          ).toBe(true);
+        }
+
+        await page.evaluate(() => {
+          const backgroundControl = document.querySelector<HTMLElement>(
+            '#main-content button',
+          );
+          backgroundControl?.focus();
+        });
+        await expect.poll(async () => (await readActiveDialogFocus(page)).inside).toBe(true);
+
         await expect.poll(() => page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
         expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
         expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeOpen.y);
@@ -787,7 +857,6 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
         expect(locked.bodyOverflow).toBe('hidden');
 
         // The close control still receives real pointer input after the scroll attempts.
-        const closeButton = reveal.getByRole('button', { name: /Close lucky reveal/i });
         await expect(closeButton).toBeVisible();
         const closeHit = await closeButton.evaluate((element) => {
           const box = element.getBoundingClientRect();
@@ -797,6 +866,11 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
         expect(closeHit).toBe(true);
         await closeButton.click();
         await expect(reveal).toHaveCount(0);
+        const opener = page.locator('#personalized button.gold-3d-btn', { hasText: OPEN_LABEL });
+        await expect(opener).toBeFocused();
+        const inertAfterClose = await readRevealInertState(page);
+        expect(inertAfterClose.mainInert).toBe(false);
+        expect(inertAfterClose.skipLinkInert).toBe(false);
         await expect.poll(() => page.evaluate(() => document.documentElement.style.overflow)).toBe('');
         const restored = await readScrollLockState(page);
         expect(restored.documentOverflow).toBe('');
@@ -819,6 +893,119 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
           await page.mouse.wheel(0, 500);
         }
         await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5_000 }).toBeGreaterThan(0);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  for (const viewport of OVERLAY_VIEWPORTS) {
+    test(`paid reveal at ${viewport.name} closes once on Escape and restores the homepage opener`, async ({ browser }, testInfo) => {
+      test.setTimeout(90_000);
+      const { context, page } = await openOverlayContext(browser, testInfo, viewport);
+
+      try {
+        await mockPaidRevealSession(page);
+        await openHomepage(page);
+        await page.goto('/?payment=success&session_id=cs_test_paid_reveal_escape', {
+          waitUntil: 'domcontentloaded',
+          timeout: 60_000,
+        });
+        await expect(page.locator('main')).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('button[data-hydrated="true"]').first()).toBeVisible({ timeout: 30_000 });
+
+        const reveal = page.getByRole('dialog', { name: 'Your lucky reveal is here' });
+        await expect(reveal).toBeVisible({ timeout: 15_000 });
+        const closeButton = reveal.getByRole('button', { name: /Close lucky reveal/i });
+        await expect(closeButton).toBeFocused();
+        await expect.poll(() => page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
+
+        const inertWhileOpen = await readRevealInertState(page);
+        expect(inertWhileOpen.mainInert).toBe(true);
+        expect(inertWhileOpen.skipLinkInert).toBe(true);
+
+        await page.evaluate(() => {
+          const testWindow = window as typeof window & { __lpcReplaceStateCount?: number };
+          const originalReplaceState = window.history.replaceState.bind(window.history);
+          testWindow.__lpcReplaceStateCount = 0;
+          window.history.replaceState = (...args: Parameters<History['replaceState']>) => {
+            testWindow.__lpcReplaceStateCount = (testWindow.__lpcReplaceStateCount ?? 0) + 1;
+            return originalReplaceState(...args);
+          };
+        });
+
+        await page.keyboard.press('Escape');
+        await expect(reveal).toHaveCount(0);
+        const opener = page.locator('#personalized button.gold-3d-btn', { hasText: OPEN_LABEL });
+        await expect(opener).toBeFocused();
+
+        const replaceStateCount = await page.evaluate(() => {
+          const testWindow = window as typeof window & { __lpcReplaceStateCount?: number };
+          return testWindow.__lpcReplaceStateCount ?? 0;
+        });
+        expect(replaceStateCount).toBe(1);
+
+        const inertAfterClose = await readRevealInertState(page);
+        expect(inertAfterClose.mainInert).toBe(false);
+        expect(inertAfterClose.skipLinkInert).toBe(false);
+        const restored = await readScrollLockState(page);
+        expect(restored.documentOverflow).toBe('');
+        expect(restored.bodyOverflow).toBe('');
+        expect(restored.documentOverscroll).toBe('');
+        expect(restored.bodyOverscroll).toBe('');
+        expect(restored.bodyPaddingRight).toBe('');
+
+        const urlAfterEscape = page.url();
+        await page.keyboard.press('Escape');
+        await expect(reveal).toHaveCount(0);
+        await expect(opener).toBeFocused();
+        expect(page.url()).toBe(urlAfterEscape);
+        const replaceStateCountAfterSecondEscape = await page.evaluate(() => {
+          const testWindow = window as typeof window & { __lpcReplaceStateCount?: number };
+          return testWindow.__lpcReplaceStateCount ?? 0;
+        });
+        expect(replaceStateCountAfterSecondEscape).toBe(1);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  for (const viewport of OVERLAY_VIEWPORTS) {
+    test(`reveal route at ${viewport.name} keeps focus contained and navigates home on close`, async ({ browser }, testInfo) => {
+      test.setTimeout(90_000);
+      const { context, page } = await openOverlayContext(browser, testInfo, viewport);
+
+      try {
+        await mockPaidRevealSession(page);
+        await mockHomepageCounters(page);
+        await page.goto('/reveal/cs_test_paid_reveal_route', {
+          waitUntil: 'domcontentloaded',
+          timeout: 60_000,
+        });
+
+        const reveal = page.getByRole('dialog', { name: 'Your lucky reveal is here' });
+        await expect(reveal).toBeVisible({ timeout: 15_000 });
+        await expect(reveal).toHaveAttribute('aria-modal', 'true');
+        const closeButton = reveal.getByRole('button', { name: /Close lucky reveal/i });
+        await expect(closeButton).toBeFocused();
+
+        const inertWhileOpen = await readRevealInertState(page);
+        expect(inertWhileOpen.mainConnected).toBe(true);
+        expect(inertWhileOpen.skipLinkConnected).toBe(true);
+        expect(inertWhileOpen.mainInert).toBe(true);
+        expect(inertWhileOpen.skipLinkInert).toBe(true);
+
+        await closeButton.click();
+        await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
+        await expect(page.locator('main')).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('dialog', { name: 'Your lucky reveal is here' })).toHaveCount(0);
+        const inertAfterNavigation = await readRevealInertState(page);
+        expect(inertAfterNavigation.mainInert).toBe(false);
+        expect(inertAfterNavigation.skipLinkInert).toBe(false);
+        const restored = await readScrollLockState(page);
+        expect(restored.documentOverflow).toBe('');
+        expect(restored.bodyOverflow).toBe('');
       } finally {
         await context.close();
       }

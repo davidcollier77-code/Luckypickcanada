@@ -171,6 +171,38 @@ describe('activateFocusTrap', () => {
     view.unmount();
   });
 
+  it('uses a connected fallback opener when the return ref target is disconnected', () => {
+    const fallback = document.createElement('button');
+    fallback.type = 'button';
+    fallback.textContent = 'Main content fallback';
+    document.body.appendChild(fallback);
+    const detached = document.createElement('button');
+    detached.type = 'button';
+    detached.textContent = 'Detached opener';
+    const returnFocusRef = { current: detached };
+
+    function FallbackOpenerDialog() {
+      const dialogRef = React.useRef(null);
+      useFocusTrap({
+        active: true,
+        containerRef: dialogRef,
+        returnFocusRef,
+        returnFocusElement: fallback,
+      });
+      return React.createElement(
+        'div',
+        { ref: dialogRef, role: 'dialog', 'aria-label': 'Fallback dialog' },
+        React.createElement('button', { type: 'button' }, 'First action'),
+      );
+    }
+
+    const view = render(React.createElement(FallbackOpenerDialog));
+    expect(screen.getByRole('button', { name: 'First action' })).toHaveFocus();
+
+    view.unmount();
+    expect(document.activeElement).toBe(fallback);
+  });
+
   it('does not steal focus already inside the dialog before the first frame', () => {
     const { opener, dialog, second } = buildDialog();
     let frame = null;

@@ -226,13 +226,23 @@ export function useFocusTrap({
     const container = containerRef?.current;
     if (!container) return undefined;
 
+    // Read the opener now, not during the render that called the hook. A
+    // trigger stores its element in a ref during the click, and that mutation
+    // does not cause a render, so the activation effect must read `.current`.
+    // A disconnected ref target cannot receive focus, so prefer a connected
+    // fallback element instead of silently losing focus restoration.
+    const refTarget = returnFocusRef?.current ?? null;
+    const fallbackTarget = returnFocusElement ?? null;
+    const connectedReturnFocusElement = refTarget?.isConnected
+      ? refTarget
+      : fallbackTarget?.isConnected
+        ? fallbackTarget
+        : null;
+
     return activateFocusTrap({
       container,
       initialFocus: initialFocusTargetRef.current?.current ?? null,
-      // Read the opener now, not during the render that called the hook. A
-      // trigger stores its element in a ref during the click, and that mutation
-      // does not cause a render, so the activation effect must read `.current`.
-      returnFocusElement: returnFocusRef?.current ?? returnFocusElement,
+      returnFocusElement: connectedReturnFocusElement,
       onEscape: () => escapeRef.current?.(),
     });
   }, [active, containerRef, returnFocusRef, returnFocusElement]);
