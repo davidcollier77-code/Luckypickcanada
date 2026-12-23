@@ -54,3 +54,7 @@
 - [x] T022 Strengthen `tests/visual/lucky-reveal-selection.spec.ts` with settled pre-open scroll baselines for checkout and Tip Jar, post-close paid-reveal position checks and exact overscroll/padding restoration checks.
 - [x] T023 Re-run focused Vitest, TypeScript, Prettier checks, the full `lucky-reveal-selection` Playwright suite, existing checkout focus-containment tests, `./freebuff-verify.sh --pre-submit`, a fresh clean production build size check, then update the PR description and memory records for the new head.
 - [x] T024 Push the remediation, allow the PR Verification Report workflow to refresh for the new head, inspect all six categories and hand off the merge-ready PR without merging.
+- [x] T025 Review the HeyDeer review on `e31cc08`: accept its low-severity correctness finding that the paid-reveal tests captured `before` after the document was already locked, so an open-time scroll shift could pass unnoticed.
+- [x] T026 Update `tests/visual/lucky-reveal-selection.spec.ts` to hold the mocked `/api/verify-session` response until hydration, scroll the page to a known nonzero position, capture the pre-open position, and assert the locked and restored positions against that baseline.
+- [x] T027 Re-run the focused paid-reveal Playwright tests for both 1280x720 and 360x780 plus `tsc --noEmit` after the test change.
+- [x] T028 Commit and push the test remeasurement, update the PR description for the new head, and confirm the refreshed consolidated report shows all six categories PASSED before handoff.

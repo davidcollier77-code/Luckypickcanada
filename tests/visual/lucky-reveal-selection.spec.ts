@@ -343,9 +343,10 @@ async function openOverlayContext(
   return { context, page };
 }
 
-async function mockPaidRevealSession(page: Page) {
-  await page.route('**/api/verify-session**', (route) =>
-    route.fulfill({
+async function mockPaidRevealSession(page: Page, holdUntil?: Promise<void>) {
+  await page.route('**/api/verify-session**', async (route) => {
+    if (holdUntil) await holdUntil;
+    await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
@@ -359,8 +360,8 @@ async function mockPaidRevealSession(page: Page) {
           luckyDay: 'Friday',
         },
       }),
-    }),
-  );
+    });
+  });
 }
 
 async function readScrollLockState(page: Page) {
@@ -720,17 +721,35 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
       const { context, page } = await openOverlayContext(browser, testInfo, viewport);
 
       try {
-        await mockPaidRevealSession(page);
+        let releaseVerification = () => {};
+        const verificationGate = new Promise<void>((resolve) => {
+          releaseVerification = resolve;
+        });
+        await mockPaidRevealSession(page, verificationGate);
         await openHomepage(page);
         await page.goto('/?payment=success&session_id=cs_test_modal_scroll_lock', {
           waitUntil: 'domcontentloaded',
           timeout: 60_000,
         });
+        await expect(page.locator('main')).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('button[data-hydrated="true"]').first()).toBeVisible({ timeout: 30_000 });
+
+        // Hold the mocked verification response so the page has a known nonzero
+        // scroll position before the paid reveal opens and locks the document.
+        await page.evaluate(() => window.scrollTo({ top: 600, left: 0, behavior: 'instant' }));
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+        const scrollBeforeOpen = await page.evaluate(() => ({
+          x: window.scrollX,
+          y: window.scrollY,
+        }));
+        expect(scrollBeforeOpen.y).toBeGreaterThan(0);
+        releaseVerification();
 
         const reveal = page.getByRole('dialog', { name: 'Your lucky reveal is here' });
         await expect(reveal).toBeVisible({ timeout: 15_000 });
         await expect.poll(() => page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
         expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+        expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeOpen.y);
 
         const portal = await reveal.evaluate((element) => ({
           overlayParentIsBody: element.parentElement?.parentElement === document.body,
@@ -749,7 +768,6 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
         });
         await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 
-        const before = await readScrollLockState(page);
         await page.mouse.move(6, Math.round(viewport.height / 2));
         await page.mouse.wheel(0, 900);
         await page.keyboard.press('PageDown');
@@ -763,8 +781,8 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
         }
 
         const locked = await readScrollLockState(page);
-        expect(locked.scrollX).toBe(before.scrollX);
-        expect(locked.scrollY).toBe(before.scrollY);
+        expect(locked.scrollX).toBe(scrollBeforeOpen.x);
+        expect(locked.scrollY).toBe(scrollBeforeOpen.y);
         expect(locked.documentOverflow).toBe('hidden');
         expect(locked.bodyOverflow).toBe('hidden');
 
@@ -786,8 +804,8 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
         expect(restored.documentOverscroll).toBe('');
         expect(restored.bodyOverscroll).toBe('');
         expect(restored.bodyPaddingRight).toBe('');
-        expect(restored.scrollX).toBe(before.scrollX);
-        expect(restored.scrollY).toBe(before.scrollY);
+        expect(restored.scrollX).toBe(scrollBeforeOpen.x);
+        expect(restored.scrollY).toBe(scrollBeforeOpen.y);
 
         // The homepage scrolls normally again after the paid reveal closes.
         if (viewport.mobile) {
