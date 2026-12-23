@@ -177,7 +177,11 @@ describe('shared modal document scroll lock', () => {
     release();
 
     expect(window.scrollTo).toHaveBeenCalledTimes(1);
-    expect(window.scrollTo).toHaveBeenCalledWith(0, 420);
+    expect(window.scrollTo).toHaveBeenCalledWith({
+      left: 0,
+      top: 420,
+      behavior: 'instant',
+    });
   });
 
   it('keeps the page locked until every overlapping lock is released', () => {

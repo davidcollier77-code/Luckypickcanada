@@ -112,7 +112,11 @@ function restoreDocumentLock(state) {
   // browser moved the page while locked, restore the exact saved position.
   if (window.scrollX !== state.scrollX || window.scrollY !== state.scrollY) {
     try {
-      window.scrollTo(state.scrollX, state.scrollY);
+      window.scrollTo({
+        left: state.scrollX,
+        top: state.scrollY,
+        behavior: 'instant',
+      });
     } catch {
       // The styles are already restored; a refused scroll call must not
       // leave the document locked.

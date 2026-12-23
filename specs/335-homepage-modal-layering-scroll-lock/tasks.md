@@ -58,3 +58,7 @@
 - [x] T026 Update `tests/visual/lucky-reveal-selection.spec.ts` to hold the mocked `/api/verify-session` response until hydration, scroll the page to a known nonzero position, capture the pre-open position, and assert the locked and restored positions against that baseline.
 - [x] T027 Re-run the focused paid-reveal Playwright tests for both 1280x720 and 360x780 plus `tsc --noEmit` after the test change.
 - [x] T028 Commit and push the test remeasurement, update the PR description for the new head, and confirm the refreshed consolidated report shows all six categories PASSED before handoff.
+- [x] T029 Review the pullfrog review on `c166f85` (APPROVED, one low-severity finding): accept that the scroll-position restoration fallback uses two-argument `window.scrollTo`, which honours `html { scroll-behavior: smooth }` and can animate instead of restoring immediately.
+- [x] T030 Change `app/lib/scroll-lock.js` to call `window.scrollTo({ left, top, behavior: 'instant' })` and update `__tests__/scroll-lock.test.js` to assert the instant options on the drift-restoration branch.
+- [x] T031 Re-run focused Vitest, TypeScript, Prettier, `git diff --check` and pre-submit checks, commit and push the final head, and update the PR description for that head.
+- [x] T032 Confirm the refreshed consolidated PR Verification Report shows all six categories PASSED for the final head before handoff.
