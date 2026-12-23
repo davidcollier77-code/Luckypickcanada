@@ -43,10 +43,14 @@ async function openHomepage(page: Page) {
   await expect(page.locator('main')).toBeVisible({ timeout: 30_000 });
 }
 
-async function openSelectionPopup(page: Page) {
+async function openSelectionPopup(
+  page: Page,
+  beforeFirstOpen?: () => Promise<void>,
+) {
   const button = page.locator('#personalized button.gold-3d-btn', { hasText: OPEN_LABEL });
   await button.scrollIntoViewIfNeeded();
   await expect(button).toBeVisible();
+  if (beforeFirstOpen) await beforeFirstOpen();
 
   const dialog = page.getByRole('dialog', { name: 'Lucky Reveal' });
 
@@ -473,10 +477,13 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
         document.body.style.overflow = 'auto';
       });
 
-      const dialog = await openSelectionPopup(page);
+      let scrollBeforeOpen = 0;
+      const dialog = await openSelectionPopup(page, async () => {
+        scrollBeforeOpen = await page.evaluate(() => window.scrollY);
+      });
       await expect.poll(() => page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
       expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
-      const scrollWhileOpen = await page.evaluate(() => window.scrollY);
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeOpen);
 
       const stack = await readCheckoutStack(dialog);
       expect(stack.backdropParentTag).toBe('BODY');
@@ -525,7 +532,7 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
 
       // Wheel and keyboard scrolling cannot move the page or let the hero cover the dialog.
       await attemptWheelAndKeyboardScroll(page);
-      expect((await readScrollLockState(page)).scrollY).toBe(scrollWhileOpen);
+      expect((await readScrollLockState(page)).scrollY).toBe(scrollBeforeOpen);
       // Keyboard keys can scroll the dialog body itself; return its top to the
       // viewport and confirm the hero still cannot cover any modal control.
       await dialog.evaluate((element) => {
@@ -546,16 +553,18 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
       expect(restored.documentOverscroll).toBe('');
       expect(restored.bodyOverscroll).toBe('');
       expect(restored.bodyPaddingRight).toBe('');
-      expect(restored.scrollY).toBe(scrollWhileOpen);
+      expect(restored.scrollY).toBe(scrollBeforeOpen);
 
       // The Tip Jar uses the same CheckoutModal and must stay layered and locked.
       const tipOpener = page.locator('#tip-jar-section button.gold-3d-btn', { hasText: 'Open the tip jar' });
       await tipOpener.scrollIntoViewIfNeeded();
+      await expect(tipOpener).toBeVisible();
+      const tipScrollBeforeOpen = await page.evaluate(() => window.scrollY);
       await tipOpener.click();
       const tipDialog = page.getByRole('dialog', { name: 'Leave a tip' });
       await expect(tipDialog).toBeVisible({ timeout: 10_000 });
       await expect.poll(() => page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
-      const tipScroll = await page.evaluate(() => window.scrollY);
+      expect(await page.evaluate(() => window.scrollY)).toBe(tipScrollBeforeOpen);
       const tipStack = await readCheckoutStack(tipDialog);
       expect(tipStack.backdropParentTag).toBe('BODY');
       expect(tipStack.insideShell).toBe(false);
@@ -569,7 +578,10 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
       const tipRestored = await readScrollLockState(page);
       expect(tipRestored.documentOverflow).toBe('auto');
       expect(tipRestored.bodyOverflow).toBe('auto');
-      expect(tipRestored.scrollY).toBe(tipScroll);
+      expect(tipRestored.documentOverscroll).toBe('');
+      expect(tipRestored.bodyOverscroll).toBe('');
+      expect(tipRestored.bodyPaddingRight).toBe('');
+      expect(tipRestored.scrollY).toBe(tipScrollBeforeOpen);
 
       // Opening again after cleanup works and the paid form still posts its existing payload.
       const reopened = await openSelectionPopup(page);
@@ -609,10 +621,13 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
         document.body.style.overflow = 'auto';
       });
 
-      const dialog = await openSelectionPopup(page);
+      let scrollBeforeOpen = 0;
+      const dialog = await openSelectionPopup(page, async () => {
+        scrollBeforeOpen = await page.evaluate(() => window.scrollY);
+      });
       await expect.poll(() => page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
       expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
-      const scrollWhileOpen = await page.evaluate(() => window.scrollY);
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeOpen);
 
       const stack = await readCheckoutStack(dialog);
       expect(stack.backdropParentTag).toBe('BODY');
@@ -633,7 +648,7 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
       // A touch drag inside the dialog scrolls the dialog only.
       await touchSwipe(context, page, { x: 30, y: 640, yDistance: -360 });
       await expect.poll(() => dialog.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-      expect((await readScrollLockState(page)).scrollY).toBe(scrollWhileOpen);
+      expect((await readScrollLockState(page)).scrollY).toBe(scrollBeforeOpen);
 
       // At the dialog boundary, more dialog and backdrop swipes chain nowhere.
       await dialog.evaluate((element) => {
@@ -643,7 +658,7 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
       await touchSwipe(context, page, { x: 5, y: 650, yDistance: -420 });
       await touchSwipe(context, page, { x: 5, y: 200, yDistance: 420 });
       await attemptWheelAndKeyboardScroll(page);
-      expect((await readScrollLockState(page)).scrollY).toBe(scrollWhileOpen);
+      expect((await readScrollLockState(page)).scrollY).toBe(scrollBeforeOpen);
 
       // The bottom of the long form is reachable and its controls stay usable.
       const submit = dialog.getByRole('button', { name: /Continue to secure checkout/i });
@@ -682,8 +697,10 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
       const restored = await readScrollLockState(page);
       expect(restored.documentOverflow).toBe('auto');
       expect(restored.bodyOverflow).toBe('auto');
+      expect(restored.documentOverscroll).toBe('');
+      expect(restored.bodyOverscroll).toBe('');
       expect(restored.bodyPaddingRight).toBe('');
-      expect(restored.scrollY).toBe(scrollWhileOpen);
+      expect(restored.scrollY).toBe(scrollBeforeOpen);
 
       // The background scrolls again once the lock releases.
       await touchSwipe(context, page, {
@@ -691,7 +708,7 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
         y: Math.round(viewport.height * 0.7),
         yDistance: -300,
       });
-      await expect.poll(() => page.evaluate(() => window.scrollY)).not.toBe(scrollWhileOpen);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).not.toBe(scrollBeforeOpen);
     } finally {
       await context.close();
     }
@@ -763,7 +780,14 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
         await closeButton.click();
         await expect(reveal).toHaveCount(0);
         await expect.poll(() => page.evaluate(() => document.documentElement.style.overflow)).toBe('');
-        expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+        const restored = await readScrollLockState(page);
+        expect(restored.documentOverflow).toBe('');
+        expect(restored.bodyOverflow).toBe('');
+        expect(restored.documentOverscroll).toBe('');
+        expect(restored.bodyOverscroll).toBe('');
+        expect(restored.bodyPaddingRight).toBe('');
+        expect(restored.scrollX).toBe(before.scrollX);
+        expect(restored.scrollY).toBe(before.scrollY);
 
         // The homepage scrolls normally again after the paid reveal closes.
         if (viewport.mobile) {

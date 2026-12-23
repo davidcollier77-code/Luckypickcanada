@@ -19,10 +19,19 @@ let originalInnerWidth;
 let originalClientWidth;
 let originalScrollXDescriptor;
 let originalScrollYDescriptor;
+const activeReleases = new Set();
 
 function setScrollPosition(x, y) {
   Object.defineProperty(window, 'scrollX', { configurable: true, value: x });
   Object.defineProperty(window, 'scrollY', { configurable: true, value: y });
+}
+
+// Track direct locks so a failed assertion cannot leave the module-level
+// reference count elevated for the following tests.
+function acquireLock() {
+  const release = lockDocumentScroll();
+  activeReleases.add(release);
+  return release;
 }
 
 beforeEach(() => {
@@ -53,6 +62,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  for (const release of Array.from(activeReleases)) release();
+  activeReleases.clear();
   window.scrollTo = originalScrollTo;
   Object.defineProperty(window, 'innerWidth', {
     configurable: true,
@@ -86,7 +97,7 @@ describe('shared modal document scroll lock', () => {
     document.body.style.paddingRight = '6px';
     setScrollPosition(12, 340);
 
-    const release = lockDocumentScroll();
+    const release = acquireLock();
 
     expect(document.documentElement.style.overflow).toBe('hidden');
     expect(document.documentElement.style.overscrollBehavior).toBe('none');
@@ -105,9 +116,58 @@ describe('shared modal document scroll lock', () => {
     expect(document.body.style.paddingRight).toBe('6px');
   });
 
+  it('restores single-axis declarations, priorities and unrelated inline styles exactly', () => {
+    const html = document.documentElement;
+    const body = document.body;
+    html.style.setProperty('overflow-y', 'clip', 'important');
+    html.style.setProperty('overscroll-behavior-x', 'contain');
+    body.style.setProperty('overflow-y', 'scroll');
+    body.style.setProperty('overflow-x', 'auto', 'important');
+    body.style.setProperty('overscroll-behavior-y', 'none', 'important');
+    body.style.setProperty('padding-right', '6px', 'important');
+    body.style.setProperty('color', 'red');
+
+    const release = acquireLock();
+
+    expect(html.style.getPropertyValue('overflow-x')).toBe('hidden');
+    expect(html.style.getPropertyValue('overflow-y')).toBe('hidden');
+    expect(body.style.getPropertyValue('overflow-x')).toBe('hidden');
+    expect(body.style.getPropertyValue('overflow-y')).toBe('hidden');
+    expect(body.style.getPropertyValue('overscroll-behavior-x')).toBe('none');
+    expect(body.style.getPropertyValue('overscroll-behavior-y')).toBe('none');
+    expect(body.style.paddingRight).toBe('21px');
+    expect(body.style.getPropertyValue('color')).toBe('red');
+    // Unrelated inline edits made while locked remain after restoration.
+    body.style.setProperty('background-color', 'blue');
+
+    release();
+
+    expect(html.style.getPropertyValue('overflow-x')).toBe('');
+    expect(html.style.getPropertyValue('overflow-y')).toBe('clip');
+    expect(html.style.getPropertyPriority('overflow-y')).toBe('important');
+    expect(html.style.getPropertyValue('overscroll-behavior-x')).toBe(
+      'contain',
+    );
+    expect(html.style.getPropertyPriority('overscroll-behavior-x')).toBe('');
+    expect(html.style.getPropertyValue('overscroll-behavior-y')).toBe('');
+    expect(body.style.getPropertyValue('overflow-x')).toBe('auto');
+    expect(body.style.getPropertyPriority('overflow-x')).toBe('important');
+    expect(body.style.getPropertyValue('overflow-y')).toBe('scroll');
+    expect(body.style.getPropertyPriority('overflow-y')).toBe('');
+    expect(body.style.getPropertyValue('overscroll-behavior-x')).toBe('');
+    expect(body.style.getPropertyValue('overscroll-behavior-y')).toBe('none');
+    expect(body.style.getPropertyPriority('overscroll-behavior-y')).toBe(
+      'important',
+    );
+    expect(body.style.getPropertyValue('padding-right')).toBe('6px');
+    expect(body.style.getPropertyPriority('padding-right')).toBe('important');
+    expect(body.style.getPropertyValue('color')).toBe('red');
+    expect(body.style.getPropertyValue('background-color')).toBe('blue');
+  });
+
   it('does not change scroll position while locked and restores it if the browser moves it', () => {
     setScrollPosition(0, 420);
-    const release = lockDocumentScroll();
+    const release = acquireLock();
 
     // The overflow lock itself leaves the page where it was.
     expect(window.scrollTo).not.toHaveBeenCalled();
@@ -121,8 +181,8 @@ describe('shared modal document scroll lock', () => {
   });
 
   it('keeps the page locked until every overlapping lock is released', () => {
-    const first = lockDocumentScroll();
-    const second = lockDocumentScroll();
+    const first = acquireLock();
+    const second = acquireLock();
 
     // A duplicate release from one owner must not unlock another owner's lock.
     first();
@@ -130,7 +190,7 @@ describe('shared modal document scroll lock', () => {
     expect(document.documentElement.style.overflow).toBe('hidden');
     expect(document.body.style.overflow).toBe('hidden');
 
-    const third = lockDocumentScroll();
+    const third = acquireLock();
     second();
     expect(document.documentElement.style.overflow).toBe('hidden');
 
@@ -141,7 +201,7 @@ describe('shared modal document scroll lock', () => {
 
   it('supports repeated open and close cycles with exact cleanup', () => {
     for (let cycle = 0; cycle < 3; cycle += 1) {
-      const release = lockDocumentScroll();
+      const release = acquireLock();
       expect(document.documentElement.style.overflow).toBe('hidden');
       expect(document.body.style.overflow).toBe('hidden');
       release();

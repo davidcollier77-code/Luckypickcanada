@@ -71,6 +71,7 @@ Existing checkout selections, payloads, focus containment, Escape/close behaviou
 - Scroll-lock release is idempotent and reference-counted; a second modal or a duplicate cleanup cannot unlock the page while another lock is held.
 - A browser that moves the scroll offset while locked has the saved offset restored when the final lock releases.
 - Locking hides the desktop scrollbar; body padding compensation prevents a sideways layout shift and is restored exactly.
+- Inline document styles may set only one overflow or overscroll longhand, use `!important` priorities, or contain unrelated declarations. The lock must restore each affected longhand value and priority independently, re-remove unset axes, and leave unrelated inline changes untouched.
 - The checkout modal no longer inherits `.lucky-site-shell` form rules; its input transition and focus ring rules are explicitly included for `.checkout-modal`.
 - D2 and D4 remain open: the paid reveal does not add a focus trap, and the checkout close control still scrolls with a tall form. The new checkout tests scroll the dialog back to its top before asserting the close control's hit target.
 
@@ -83,7 +84,7 @@ Existing checkout selections, payloads, focus containment, Escape/close behaviou
 - **FR-003**: The existing checkout focus trap, initial focus, Escape dismissal, backdrop dismissal, close control, and opener focus restoration MUST continue to work after the portal.
 - **FR-004**: CSS rules that depended on `.lucky-site-shell` ancestry for checkout form fields MUST still apply to the portaled `.checkout-modal`; the stale checkout exception in the `.homepage-experience` direct-child rule MUST be removed.
 - **FR-005**: A shared background scroll-lock mechanism MUST lock document scrolling while either `CheckoutModal` or `LuckyRevealPopup` is open, without blocking scrolling inside either dialog.
-- **FR-006**: The scroll lock MUST restore the exact previous inline document overflow, overscroll, and padding styles and the previous scroll position when the modal closes or unmounts.
+- **FR-006**: The scroll lock MUST restore the exact previous inline document overflow, overscroll, and padding styles and the previous scroll position when the modal closes or unmounts. Each affected longhand value and priority MUST be restored independently, unset axes MUST stay absent, and unrelated inline changes made while locked MUST remain.
 - **FR-007**: Scroll-lock release MUST be idempotent and reference-counted so overlapping modals cannot unlock the page while another modal remains open; repeated open/close cycles and unexpected unmounts MUST clean up safely.
 - **FR-008**: Paid reveal presentation, artwork, animations, celebration effects, audio, results, stored reading data, sharing, download, payment, verification, and close/URL-cleanup flow MUST remain unchanged, apart from using the shared scroll lock.
 - **FR-009**: Focused Playwright regression tests MUST cover 1280x720 and 360x780: checkout layering above the hero after background scroll attempts, visible/clickable/functional checkout controls for Personal Reveal, Gift Reveal, and Tip Jar flows, long-form independent scrolling, background scroll prevention for both modals, exact style and scroll restoration after close, paid reveal open/display/close, and preserved focus management and form styling.

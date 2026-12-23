@@ -45,3 +45,12 @@
 - T005-T006 resolve D1; T007 blocks T008 and T009.
 - T010-T013 follow the implementation changes.
 - T014-T018 follow all edits.
+
+## Phase 6: Review remediation
+
+- [x] T019 Review the PR #2237 reviewer findings: preserve single-axis overflow/overscroll declarations and priorities (valid), keep paid-reveal post-close position checks and pre-open checkout scroll baselines (valid), isolate test lock state after a failed assertion (valid), remove the split count/saved-state invariant risk (valid hardening), and reject the advisory animation-frame-without-cancel note because the helper waits for one frame and has no loop to cancel.
+- [x] T020 Update `app/lib/scroll-lock.js` to capture and restore each affected inline longhand and priority independently, preserve unrelated inline changes and unset axes, and hold the reference count and saved state in one active-lock object.
+- [x] T021 Update `__tests__/scroll-lock.test.js` with tracked release cleanup and a single-axis/priority/unrelated-style regression test.
+- [x] T022 Strengthen `tests/visual/lucky-reveal-selection.spec.ts` with settled pre-open scroll baselines for checkout and Tip Jar, post-close paid-reveal position checks and exact overscroll/padding restoration checks.
+- [x] T023 Re-run focused Vitest, TypeScript, Prettier checks, the full `lucky-reveal-selection` Playwright suite, existing checkout focus-containment tests, `./freebuff-verify.sh --pre-submit`, a fresh clean production build size check, then update the PR description and memory records for the new head.
+- [x] T024 Push the remediation, allow the PR Verification Report workflow to refresh for the new head, inspect all six categories and hand off the merge-ready PR without merging.
