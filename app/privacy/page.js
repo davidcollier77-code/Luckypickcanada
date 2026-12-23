@@ -19,7 +19,7 @@ export default function PrivacyPolicy() {
         ← Back to Home
       </IntentPrefetchLink>
       <h1 className="legal-title">Privacy Policy</h1>
-      <p className="legal-meta">Last Updated: August 10, 2026</p>
+      <p className="legal-meta">Last Updated: December 23, 2026</p>
 
       <div className="legal-surface">
         <section className="legal-section">
@@ -32,7 +32,7 @@ export default function PrivacyPolicy() {
         <section className="legal-section">
           <h2 className="legal-section-title">Information Collection</h2>
           <p>
-            We believe in keeping things simple and secure. We do not require account creation for the core features of Lucky Pick Canada. To optimize the mobile experience and improve our platform, we only collect standard, non-identifying analytics data. This data helps us understand how our site is used so we can make it better for everyone.
+            We believe in keeping things simple and secure. We do not require account creation for the core features of Lucky Pick Canada. We use Google Analytics 4 to understand how visitors use our website, measure engagement and improve our platform. Google Analytics collects information such as the pages you view, your interactions with site features, browser and device information, an approximate location derived from your IP address, and identifiers stored in first-party cookies. We use this information in aggregate to understand how our site is used and make it better for everyone. We do not send names, email addresses or payment details to Google Analytics.
           </p>
         </section>
 
@@ -46,7 +46,7 @@ export default function PrivacyPolicy() {
         <section className="legal-section">
           <h2 className="legal-section-title">Third-Party Services</h2>
           <p>
-            To deliver our website quickly and reliably across Canada, we use standard edge-caching and analytics services. These third-party services may collect standard web log information (such as IP addresses and browser types) necessary for providing their technical infrastructure and security services.
+            To deliver our website quickly and reliably across Canada, we use standard edge-caching and security services together with Google Analytics 4. These third-party services may collect standard web log information (such as IP addresses and browser types) necessary for providing their technical infrastructure, security and analytics services. Google Analytics uses first-party cookies (such as _ga and _ga_KJ761JL5FD) to distinguish visitors and sessions. Google processes this information on our behalf as described in Google's Privacy Policy (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">https://policies.google.com/privacy</a>). You can block or delete cookies in your browser settings.
           </p>
         </section>
       </div>

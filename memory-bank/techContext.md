@@ -1,7 +1,7 @@
 # Technical Context
 
-**Verified against:** `main` at `c54ec699bb94c0d906e6f3c33d696af662f4123b`
-**Reviewed:** 2026-12-22
+**Verified against:** `main` at `8a8ec18334552f91c611da5b4edb818ca12c11ec`
+**Reviewed:** 2026-12-23
 
 This file records stable architecture and technical entry points. It is not an instruction source: use the live `AGENTS.md`, current source and applicable feature specifications for permissions, implementation details and task-specific constraints.
 
@@ -46,6 +46,14 @@ This file records stable architecture and technical entry points. It is not an i
 - Neon is the existing PostgreSQL provider; Stripe Checkout handles digital-experience payments; Resend sends email; Turnstile protects public forms.
 - Treat credentials and secret values as opaque. Never copy them into source, Memory Bank files, test fixtures, logs or evidence.
 - The project is not affiliated with lottery organizations and does not sell lottery tickets or accept wagers. Preserve the entertainment-only boundary.
+
+## Analytics, privacy and CSP
+
+- Google Analytics 4 is the only analytics provider; there is no consent banner or second tag. The measurement ID comes from the public build-time variable `NEXT_PUBLIC_GA_MEASUREMENT_ID`; `.github/workflows/deploy-open-next.yml` validates it before the build, forwards it to the OpenNext build and verifies the compiled output contains the loader and config.
+- `app/layout.js` renders one `next/script` loader and one inline `gtag('config')` through `app/lib/google-analytics.js`, which accepts only IDs matching `^G-[A-Z0-9]+$` and renders nothing when the value is absent or malformed.
+- GA4 Enhanced Measurement history tracking owns client-side page views, including back and forward navigation; do not add a manual route-change `page_view` event or disable the initial page view.
+- The CSP in `next.config.mjs` allows the core GA4 collection hosts (`www.google-analytics.com`, `region1.google-analytics.com`, `analytics.google.com`, `region1.analytics.google.com`) plus `googletagmanager.com` for the loader; it does not allow advertising endpoints such as `stats.g.doubleclick.net` or `www.google.*/ads/ga-audiences`.
+- The Privacy Policy at `/privacy` discloses Google Analytics 4 collection, first-party `_ga`/`_ga_KJ761JL5FD` cookies and the link to Google's privacy policy.
 
 ## Testing, CI and visual evidence
 

@@ -1,21 +1,22 @@
 # Active Context
 
-**Snapshot date:** 2026-12-22
-**Verified base:** `2888e15025785c89620dc0403810d87ea9114d3e` (`main`)
+**Snapshot date:** 2026-12-23
+**Verified base:** `8a8ec18334552f91c611da5b4edb818ca12c11ec` (`main`)
 
 This file is a dated handoff snapshot, not a live branch or pull-request tracker. Query GitHub for current branches, pull requests, reviews and checks before relying on status.
 
 ## Latest verified project state
 
-- Main at this snapshot includes **Spec 331 — Image delivery optimization** (PR #2231), **Spec 332 — Community Map query timeout** (PR #2233) and the upstream documentation snapshot refreshes through PR #2234. **Spec 333 — Homepage Page Analysis findings** is not in this verified base; it is the current task on the feature branch, described below.
+- Main at this snapshot includes **Spec 331 — Image delivery optimization** (PR #2231), **Spec 332 — Community Map query timeout** (PR #2233), the upstream documentation snapshot refreshes through PR #2234 and **Spec 333 — Homepage Page Analysis findings** (PR #2235). **Spec 334 — Google Analytics 4 restoration** is not in this verified base; it is the current task on the feature branch, described below.
 - Spec 328 standardized all 11 card fronts into one three-tier engraved-metal family and refined the physical reveal using the existing Motion, Canvas 2D and CSS 3D systems. Card backs, card identities, selection data, audio scheduling, storage and daily limits were preserved. Detailed decisions, measurements, test results and limitations belong in [Spec 328](../specs/328-lucky-card-metal-collectibles/), not repeated here.
 - Memory Bank consolidation separated this dated snapshot, cross-cutting technical context and durable milestone history while retaining task-specific detail in the Spec Kit records (`specs/329-memory-bank-health/`).
 
-## Current task — Homepage Page Analysis findings (Spec 333)
+## Current task — Google Analytics 4 restoration (Spec 334)
 
-- **Task record**: `specs/333-homepage-page-analysis-findings/` covers only the three reviewed Page Analysis findings: the three "Play & Explore" card headings in `app/homepage/HomePage.js` are now H3 under the section H2 "Play & Explore", the `.homepage-community-card h2` selectors in `themes/default/homepage.css` also match H3, and `__tests__/homepage-heading-structure.test.js` guards the heading outline. All 12 reported heading texts, wording, layout, artwork and interactions are unchanged.
-- **Left unchanged with evidence**: the 10% text-to-HTML ratio (the live homepage HTML contains the complete meaningful copy; the gap is mostly the Next.js inline script/RSC payload), the WCAG configuration and the Spec 002 unclosed `<li>` false positive (the homepage HTML contains no `<li>` elements). The supplied Page Analysis screenshots were not available in the working context, so the findings were verified from the owner's written summary, the live homepage HTML and the existing axe-core WCAG 2.2 A/AA check.
-- **Verification**: focused Vitest heading guards pass, the homepage axe-core WCAG 2.2 A/AA scan passes with zero violations, the production build prerenders 1 H1, 9 H2 and 4 H3 headings with combined `.next` + `public` size 445.04 MiB, and computed card-heading styles match the live production H2 version at 1440×900 and 390×844.
+- **Task record**: `specs/334-google-analytics-restoration/` restores the existing GA4 property (`G-KJ761JL5FD`) without adding a second analytics system, dependency or consent platform.
+- **Root cause**: the `NEXT_PUBLIC_GA_MEASUREMENT_ID` repository variable was absent, `.github/workflows/deploy-open-next.yml` did not forward it into the OpenNext build, and the CSP blocked the GA4 collection host observed in the browser (`https://region1.analytics.google.com`). The existing `app/layout.js` integration had never reached production HTML.
+- **Implementation**: created and verified the repository variable; the deploy workflow now validates the ID before building, forwards it to `opennextjs-cloudflare build` and checks the compiled `.open-next` output; `app/lib/google-analytics.js` validates the ID and feeds one loader/config pair in `app/layout.js`; the CSP allows the exact GA4 collection hosts; `/privacy` describes GA4 data collection and first-party cookies. No manual route-change tracker is added: the property's Enhanced Measurement history tracking records one `page_view` per genuine navigation.
+- **Verification**: the clean production build measured 445.26 MiB (`.next` + `public`); the OpenNext build succeeded with the ID and the compiled-output checks matched; a real-browser probe against the production server recorded one `page_view` per initial load, client-side navigation, back and forward with correct titles and paths, one loader/config and `_ga` cookies. Core GA4 collection succeeds; gtag's optional advertising pings to `stats.g.doubleclick.net` and locale-specific `www.google.*/ads/ga-audiences` remain blocked by the strict CSP. Live post-merge deployment verification remains for the owner because the PR is left unmerged.
 
 ## Current direction and boundaries
 
