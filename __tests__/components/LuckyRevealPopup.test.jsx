@@ -36,7 +36,7 @@ const REVEAL = {
 const DIALOG_NAME = 'Your lucky reveal is here';
 
 function mountPage() {
-  document.body.innerHTML = '';
+  document.body.replaceChildren();
 
   const skipLink = document.createElement('a');
   skipLink.className = 'skip-link';
@@ -120,7 +120,7 @@ describe('LuckyRevealPopup focus containment and restoration', () => {
     globalThis.requestAnimationFrame = originalRaf;
     globalThis.cancelAnimationFrame = originalCancelRaf;
     vi.restoreAllMocks();
-    document.body.innerHTML = '';
+    document.body.replaceChildren();
     document.body.removeAttribute('style');
     document.documentElement.removeAttribute('style');
   });
@@ -224,8 +224,10 @@ describe('LuckyRevealPopup focus containment and restoration', () => {
     const alreadyInert = document.createElement('div');
     alreadyInert.id = 'already-inert';
     alreadyInert.inert = true;
-    alreadyInert.innerHTML =
-      '<button type="button">Already inert control</button>';
+    const alreadyInertControl = document.createElement('button');
+    alreadyInertControl.type = 'button';
+    alreadyInertControl.textContent = 'Already inert control';
+    alreadyInert.appendChild(alreadyInertControl);
     document.body.appendChild(alreadyInert);
     const { onClose } = renderPopup({ returnFocusRef: { current: opener } });
 

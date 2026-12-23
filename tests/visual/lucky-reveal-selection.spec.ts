@@ -23,6 +23,7 @@ import {
  */
 
 const OPEN_LABEL = 'Choose Your Reveal';
+const PAID_REVEAL_ROUTE = '/reveal/cs_test_paid_reveal_route';
 
 const COMBINATIONS = [
   { game: '6', delivery: 'Personal Reveal', checkoutType: 'lucky_pick', amount: 'CAD $1.00' },
@@ -979,7 +980,7 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
       try {
         await mockPaidRevealSession(page);
         await mockHomepageCounters(page);
-        await page.goto('/reveal/cs_test_paid_reveal_route', {
+        await page.goto(PAID_REVEAL_ROUTE, {
           waitUntil: 'domcontentloaded',
           timeout: 60_000,
         });

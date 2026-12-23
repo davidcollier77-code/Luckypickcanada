@@ -38,6 +38,7 @@
 - [x] T016 Run `./freebuff-verify.sh --pre-submit`, a fresh production build and size measurement to confirm output is strictly below 495 MiB; record exact commands and results.
 - [x] T017 Health-check and update relevant Memory Bank files (`activeContext.md`, `techContext.md`, `progress.md`; keep `projectBrief.md` stable unless needed), update Spec Kit status/tasks, measure accumulation, review the complete final diff and confirm a clean working tree.
 - [x] T018 Commit and push the new branch, prepare and open one regular, non-draft PR against `main` following `PR_SUBMISSION.md`, then allow the automated checks to run and inspect the consolidated six-category PR Verification Report against the exact live PR HEAD SHA. Leave the PR open and unmerged for owner review.
+- [x] T019 Remediate the PR #2238 Application Verification failure: keep the mocked reveal address in a Playwright route constant so the static dev-route graph does not treat it as a real route, replace test-only `innerHTML` in the popup component test with DOM APIs, and rerun `__tests__/dev-route-graph.test.js`, affected Vitest suites, `pnpm exec tsc --noEmit`, full `lucky-reveal-selection.spec.ts`, `./freebuff-verify.sh --pre-submit` and Prettier checks before pushing the fix to the existing PR.
 
 ## Dependencies and execution order
 
