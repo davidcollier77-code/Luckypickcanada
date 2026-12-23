@@ -86,7 +86,7 @@ describe('Cloudflare Analytics CSP', () => {
 
 describe('approved experience names', () => {
   it('uses the approved section names on the homepage', () => {
-    expect(homePageSource).toContain('>LUCK GENERATOR</h2>');
+    expect(homePageSource).toContain('>LUCK GENERATOR</h3>');
     expect(homePageSource).toContain('Lucky Community Stories');
     expect(homePageSource).toContain('Lucky Reveals — Your Little Touch of Luck');
     expect(homePageSource).toContain('Personal Reveal · CAD $1.00');
