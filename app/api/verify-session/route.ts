@@ -237,6 +237,7 @@ export async function GET(request: Request) {
         giftNumbers: m.giftNumbers || '',
         giftLuckyColor: m.giftLuckyColor || '',
         giftLuckyDay: m.giftLuckyDay || '',
+        recipientEmail: checkoutType === 'gift_package' ? m.recipientEmail || '' : '',
       },
       ...(reveal ? { reveal } : {}),
     });

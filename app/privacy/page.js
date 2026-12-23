@@ -32,7 +32,7 @@ export default function PrivacyPolicy() {
         <section className="legal-section">
           <h2 className="legal-section-title">Information Collection</h2>
           <p>
-            We believe in keeping things simple and secure. We do not require account creation for the core features of Lucky Pick Canada. We use Google Analytics 4 to understand how visitors use our website, measure engagement and improve our platform. Google Analytics collects information such as the pages you view, your interactions with site features, browser and device information, an approximate location derived from your IP address, and identifiers stored in first-party cookies. We use this information in aggregate to understand how our site is used and make it better for everyone. We do not send names, email addresses or payment details to Google Analytics.
+            We believe in keeping things simple and secure. We do not require account creation for the core features of Lucky Pick Canada. We use Google Analytics 4 to understand how visitors use our website, measure engagement and improve our platform. Google Analytics collects information such as the pages you view, your interactions with site features, browser and device information, an approximate location derived from your IP address, and identifiers stored in first-party cookies. We use this information in aggregate to understand how our site is used and make it better for everyone. We do not send names, email addresses or payment details to Google Analytics. We also remove payment identifiers and recipient email addresses from the page URLs and referrers sent to Google Analytics.
           </p>
         </section>
 

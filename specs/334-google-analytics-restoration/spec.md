@@ -64,9 +64,14 @@ The Privacy Policy accurately describes Google Analytics data collection and coo
 1. **Given** the CSP, **When** it is inspected, **Then** `connect-src` and `img-src` include the GA4 collection hosts `https://analytics.google.com` and `https://region1.analytics.google.com`, while script-src, frame-src, object-src, base-uri, form-action, frame-ancestors and all other existing origins remain intact and no wildcard is introduced.
 2. **Given** `/privacy`, **When** it is inspected, **Then** it describes Google Analytics 4, the categories of information collected (page views, interactions, browser/device information, approximate location from IP address, first-party cookie identifiers such as `_ga` and `_ga_KJ761JL5FD`), Google's processing role and how visitors can control cookies.
 3. **Given** the change set, **When** it is reviewed, **Then** no consent system, dependency, analytics provider, tracking script, layout or visual change is introduced.
+4. **Given** a paid homepage return with `payment=success&session_id=...`, **When** the page loads, **Then** the address bar is cleaned before hydration and analytics load, the session id is kept only in `history.state` for verification, and no analytics request contains the session id or Stripe identifier.
+5. **Given** a gift reveal URL with `recipientEmail` or a Stripe reveal path such as `/reveal/cs_...` or `/reveal/pi_...`, **When** the visitor loads, scrolls, or leaves the page, **Then** GA4 receives only sanitized page locations and referrers (for example `/reveal` and `/`), and the gift banner still reads the recipient email from the verified server response.
+6. **Given** an internal link clicked while the address bar still contains a sensitive reveal path, **When** the link is activated, **Then** a full document navigation occurs so client-side history tracking cannot send the sensitive URL as a referrer.
 
 ### Edge Cases
 
+- Enhanced Measurement history `page_view` events ignore `config`/`gtag('set')` page overrides and send the raw URL and previous URL, so sensitive URLs must be cleaned before history tracking can see them, and sensitive link clicks must use full document navigation.
+- A same-URL `history.replaceState` after closing the paid reveal clears the stored session id without producing a GA4 history `page_view`.
 - When `NEXT_PUBLIC_GA_MEASUREMENT_ID` is absent or malformed, the layout renders no GA script and the deploy workflow fails its preflight check.
 - GA4 batches multiple events in one `/g/collect` POST body separated by CRLF; verification must parse every event in the body and wait for the batch to flush.
 - The property's Enhanced Measurement history tracking is already enabled. Setting `send_page_view: false` alone would not disable history-based page views, so manual route tracking must not be added.
@@ -87,6 +92,7 @@ The Privacy Policy accurately describes Google Analytics data collection and coo
 - **FR-007**: Automated regression tests MUST cover the configured, missing and malformed measurement-ID scenarios, the deploy workflow's environment binding, guard and compiled-output verification, the CSP origins and the Privacy Policy disclosure.
 - **FR-008**: Existing Node.js 26, pnpm 10.30.3, concurrency, retry, safeguards, verification steps, visuals, functionality, performance, accessibility and SEO MUST be preserved; no new dependency or consent system may be introduced.
 - **FR-009**: The production build output MUST remain strictly below 495 MiB.
+- **FR-010**: GA4 page locations and referrers MUST NOT contain checkout session ids, Stripe payment/reveal identifiers, payment ids or recipient email addresses. A pre-hydration URL guard MUST sanitize sensitive URLs and move the homepage checkout session id into history state; the GA initializer MUST set sanitized `page_location`/`page_referrer` values before the single `config` call; internal navigation from a sensitive URL MUST use full document navigation; gift-delivery redirects and the reveal page MUST NOT pass recipient email addresses in URLs.
 
 ## Success Criteria _(mandatory)_
 

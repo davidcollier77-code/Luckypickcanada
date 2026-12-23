@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useReducedMotionPreference } from '../../lib/motion';
 import LuckyRevealPopup from '../../lucky-reveal-popup';
 import { buildLuckyReveal, LUCKY_COLORS, LUCKY_DAYS } from '../../lucky-reveal';
@@ -52,14 +52,11 @@ function createRevealFromId(revealId: string) {
 function RevealPageContent() {
   const prefersReducedMotion = useReducedMotionPreference();
   const params = useParams();
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const revealId = params?.revealId as string;
   const [reveal, setReveal] = useState<any>(null);
   const [giftDelivered, setGiftDelivered] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState('');
   const [authError, setAuthError] = useState<string>('');
-  
-  const recipientEmail = searchParams?.get('recipientEmail') || '';
 
   useEffect(() => {
     if (revealId) {
@@ -98,6 +95,9 @@ function RevealPageContent() {
             if (verifiedReveal) {
               setReveal(verifiedReveal);
               setGiftDelivered(Boolean(metadata.giftDeliveredAt));
+              setRecipientEmail(
+                typeof metadata.recipientEmail === 'string' ? metadata.recipientEmail : '',
+              );
             } else {
               // Never substitute a locally derived pick for a paid reveal.
               setAuthError('Unable to verify this gift delivery.');
@@ -121,7 +121,9 @@ function RevealPageContent() {
   const showGiftBanner = giftDelivered && recipientEmail.trim() !== '';
   
   const handleClose = () => {
-    router.push('/');
+    // Use a full document navigation so GA4 history tracking never records the
+    // Stripe reveal URL as a referrer when the visitor returns home.
+    window.location.assign('/');
   };
   
   if (authError) {
@@ -204,9 +206,5 @@ function RevealPageContent() {
 }
 
 export default function RevealPage() {
-  return (
-    <Suspense fallback={null}>
-      <RevealPageContent />
-    </Suspense>
-  );
+  return <RevealPageContent />;
 }

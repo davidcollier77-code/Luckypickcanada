@@ -36,8 +36,17 @@
 
 - [x] T015 Format the new files with Prettier and check them clean; existing edited files retain pre-existing Prettier deviations (not reformatted wholesale) and `git diff --check` passes.
 - [x] T016 Run the focused Vitest files, `tsc --noEmit`, and `./freebuff-verify.sh --pre-submit` (after refreshing the stale local `origin/main` tracking ref).
-- [x] T017 Run the clean production build with the measurement ID (445.26 MiB, below 495 MiB), run the OpenNext build and its GA compiled-output checks against `.open-next`, and confirm the served production HTML includes the GA4 markup.
+- [x] T017 Run the clean production build with the measurement ID (initial 445.26 MiB; after review remediation 445.83 MiB, below 495 MiB), run the OpenNext build and its GA compiled-output checks against `.open-next`, and confirm the served production HTML includes the GA4 markup.
 - [x] T018 Update the Memory Bank, commit and push the branch, and prepare the complete `PR_SUBMISSION.md` body with the protected-file declaration for the unmerged PR.
+
+## Phase 6: Review remediation - protect sensitive URLs from GA4
+
+- [x] T019 Confirm the valid reviewer finding: raw checkout/reveal URLs and recipient emails can reach GA4 as page locations or referrers, and Enhanced Measurement history page views ignore `config`/`gtag('set')` page overrides and send raw previous URLs.
+- [x] T020 Add `PENDING_CHECKOUT_SESSION_STATE_KEY`, `sanitizeAnalyticsUrl`, `applySensitiveUrlGuard` and `buildSensitiveUrlGuardScript` to `app/lib/google-analytics.js`; render the guard in `app/layout.js` before hydration and set sanitized `page_location`/`page_referrer` before the single `gtag('config', ...)` call.
+- [x] T021 Update `app/homepage/HomePage.js` to read the pending session id from the URL or history state, preserve it during suggestion cleanup and clear it with a same-URL `replaceState`; update `app/api/gift-delivery/route.js`, `app/api/verify-session/route.ts` and `app/reveal/[revealId]/page.tsx` so gift-banner email comes from verified metadata and reveal close uses full document navigation; update `app/privacy/page.js`.
+- [x] T022 Extend `__tests__/google-analytics.test.js` with sanitizer, inline initializer, guard cleanup/link-interception, self-contained script and source-contract regression tests.
+- [x] T023 Re-run focused Vitest (54 passed across 4 files), `tsc --noEmit`, clean production build (445.83 MiB), and the production-build Playwright probe: payment return, gift reveal, sensitive-link guard and ordinary routes all recorded sanitized locations/referrers, one `page_view` per ordinary navigation, preserved gift banner and cleared close state.
+- [x] T024 Re-run `./freebuff-verify.sh --pre-submit`, OpenNext build and workflow grep checks, commit and push the remediation to the same branch, refresh the PR description and QA scope JSON, and leave the PR unmerged for owner review and protected-file approval.
 
 ## Dependencies and execution order
 

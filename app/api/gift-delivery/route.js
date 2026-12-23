@@ -83,11 +83,10 @@ export async function GET(request) {
     }
 
     if (isDelivered) {
-      const recipientEmail = metadata.recipientEmail || session.metadata?.recipientEmail || '';
+      // Keep recipient email addresses and checkout identifiers out of the
+      // reveal URL; the reveal page receives the verified email from the
+      // server-side session metadata instead.
       const url = new URL(`/reveal/${session.id}`, request.url);
-      if (recipientEmail) {
-        url.searchParams.set('recipientEmail', recipientEmail);
-      }
       return Response.redirect(url, 303);
     }
 

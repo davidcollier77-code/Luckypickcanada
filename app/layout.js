@@ -1,5 +1,8 @@
 import Script from 'next/script';
-import { buildGoogleAnalyticsConfig } from './lib/google-analytics';
+import {
+  buildGoogleAnalyticsConfig,
+  buildSensitiveUrlGuardScript,
+} from './lib/google-analytics';
 import IntentPrefetchLink from '../components/IntentPrefetchLink';
 import { inter, manrope, playfair, cinzel } from './fonts';
 import JsonLd from './components/JsonLd';
@@ -62,6 +65,7 @@ export default function RootLayout({ children }) {
   const googleAnalytics = buildGoogleAnalyticsConfig(
     process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
   );
+  const sensitiveUrlGuardScript = buildSensitiveUrlGuardScript();
   const websiteSchema = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
@@ -73,6 +77,13 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en-CA" className={`m-0 p-0 ${inter.variable} ${manrope.variable} ${playfair.variable} ${cinzel.variable}`}>
       <head>
+        {/* Removes sensitive checkout identifiers and recipient email addresses
+            from the address bar before hydration and analytics load, so they
+            cannot reach GA4 page locations or referrers. */}
+        <script
+          id="sensitive-url-guard"
+          dangerouslySetInnerHTML={{ __html: sensitiveUrlGuardScript }}
+        />
         {/* The Turnstile runtime is requested only when a protected field
             approaches the viewport, so no third-party connection is opened
             during the initial load of any route. */}
