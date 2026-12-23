@@ -136,6 +136,8 @@
         "app/checkout-modal.jsx",
         "app/collection-binder.js",
         "app/lib/focus-trap.js",
+        "app/lib/scroll-lock.js",
+        "app/lucky-reveal-popup.js",
         "components/ResourceReadiness.jsx",
         "app/homepage/**",
         "public/sounds/**"

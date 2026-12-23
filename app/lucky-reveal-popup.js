@@ -12,6 +12,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { useReducedMotionPreference } from './lib/motion';
+import { useDocumentScrollLock } from './lib/scroll-lock';
 import LuckyRevealCelebration from './lucky-reveal-celebration';
 import ShareLuckyPickButton from './share-lucky-pick-button';
 import {
@@ -232,6 +233,10 @@ export default function LuckyRevealPopup({ reveal, onClose }) {
   useEffect(() => {
     setPortalMounted(true);
   }, []);
+
+  // Keep the page behind the paid reveal from scrolling while it is open.
+  // The lock releases on close or unmount and restores the exact prior styles.
+  useDocumentScrollLock(isOpen && Boolean(reveal));
 
   useEffect(() => {
     if (!isOpen) return;

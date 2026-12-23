@@ -78,10 +78,15 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(255, 226, 136, 0
   background-attachment: fixed !important;
 }
 .lucky-site-shell :is(section, article, form, footer) { scroll-margin-top: 7.5rem; }
-.lucky-site-shell :is(input, select, textarea) {
+/* The portaled checkout modal is no longer a descendant of `.lucky-site-shell`,
+   so it carries the same shell form rules explicitly to keep its field focus
+   ring and transitions unchanged. */
+.lucky-site-shell :is(input, select, textarea),
+.checkout-modal :is(input, select, textarea) {
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
-.lucky-site-shell :is(input, select, textarea):focus {
+.lucky-site-shell :is(input, select, textarea):focus,
+.checkout-modal :is(input, select, textarea):focus {
   border-color: rgba(255, 227, 129, 0.88) !important;
   box-shadow: 0 0 0 4px rgba(92, 226, 190, 0.16), 0 14px 30px rgba(0, 0, 0, 0.2) !important;
 }

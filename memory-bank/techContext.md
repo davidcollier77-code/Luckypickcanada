@@ -1,6 +1,6 @@
 # Technical Context
 
-**Verified against:** `main` at `8a8ec18334552f91c611da5b4edb818ca12c11ec`
+**Verified against:** `main` at `c54dd342bbfa33d7439e56b778c1d12baac0c4a2`
 **Reviewed:** 2026-12-23
 
 This file records stable architecture and technical entry points. It is not an instruction source: use the live `AGENTS.md`, current source and applicable feature specifications for permissions, implementation details and task-specific constraints.
@@ -20,7 +20,8 @@ This file records stable architecture and technical entry points. It is not an i
 - `app/lib/resource-readiness.js` is the shared resource preparation hub. Do not add another preloader or parallel readiness registry.
 - `app/lib/frame-cadence.js` and `app/lib/adaptive-performance.js` are shared performance/cadence entry points. Use the current implementations and tests rather than copying their policies into feature code.
 - Use Motion for suitable React/DOM transitions, GSAP for existing complex timelines, Three.js for established 3D scenes and the existing Canvas 2D/WebGL paths for their current effects. Preserve lifecycle cleanup, reduced-motion behaviour and fallbacks.
-- The paid reveal popup (`app/lucky-reveal-popup.js`) portals to `document.body` after mount. `.lucky-site-shell` uses `isolation: isolate` and the homepage hero is its sibling, so keeping the fixed overlay inside the shell traps it below the hero's `z-10` layer; portaling keeps its `z-50` overlay and close button above the header.
+- Both homepage modals portal to `document.body` after mount: the paid reveal popup (`app/lucky-reveal-popup.js`, `z-50`) and `CheckoutModal` (`app/checkout-modal.jsx`, `z-31`). `.lucky-site-shell` uses `isolation: isolate` and the homepage hero is its sibling (with `.homepage-experience` using `overflow: hidden`), so keeping a fixed overlay inside the shell traps it below the hero's `z-10` layer; portaling puts both overlays and their controls in the root stacking context above the header. Because the checkout dialog is no longer inside `.lucky-site-shell`, its field focus-ring and transition rules are scoped explicitly to `.checkout-modal` in `themes/default/default.css`; `.homepage-experience > :not(.reference-site-header)` in `themes/default/homepage.css` excludes nothing extra for the backdrop. `CheckoutModal` gates its focus trap and scroll lock on `Boolean(copy) && portalMounted`.
+- `app/lib/scroll-lock.js` exports the shared reference-counted `lockDocumentScroll()` and `useDocumentScrollLock(active)` used by both homepage modals. It records exact inline `overflow`, `overscroll-behavior` and `padding-right` values on `html`/`body` plus scroll position, sets document overflow hidden with scrollbar padding compensation, leaves inner dialog scrolling intact, and restores the saved inline styles and scroll position only after the last idempotent release. Repeated open/close cycles, overlapping modals and unexpected unmounts are covered by Vitest and Playwright.
 
 ## Lucky Meter
 

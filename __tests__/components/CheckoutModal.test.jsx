@@ -52,8 +52,9 @@ describe('Checkout modal paywall', () => {
   });
 
   it('keeps the paid submit scoped to /api/checkout with no client fetch', () => {
-    const { container } = renderModal('gift_package');
-    const form = container.querySelector('form');
+    renderModal('gift_package');
+    // The dialog is portaled to document.body, so query the document.
+    const form = document.querySelector('form');
 
     fireEvent.submit(form);
 
@@ -61,50 +62,65 @@ describe('Checkout modal paywall', () => {
     expect(screen.getByRole('button', { name: /Please wait/i })).toBeDisabled();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it('portals the dialog to the document body and releases the scroll lock on unmount', () => {
+    const { container, unmount } = renderModal('lucky_reveal');
+    const dialog = screen.getByRole('dialog', { name: 'Lucky Reveal' });
+
+    expect(container.contains(dialog)).toBe(false);
+    expect(dialog.closest('.checkout-modal-backdrop')?.parentElement).toBe(document.body);
+    expect(document.documentElement.style.overflow).toBe('hidden');
+    expect(document.body.style.overflow).toBe('hidden');
+
+    unmount();
+
+    expect(document.documentElement.style.overflow).toBe('');
+    expect(document.body.style.overflow).toBe('');
+  });
 });
 
 describe('Unified Lucky Reveal selection popup', () => {
   it('offers both delivery choices with the official prices and starts on Personal', () => {
-    const { container } = renderModal('lucky_reveal');
+    renderModal('lucky_reveal');
 
-    expect(container.querySelector('input[name="checkoutType"]')).toHaveValue('lucky_pick');
+    expect(document.querySelector('input[name="checkoutType"]')).toHaveValue('lucky_pick');
     expect(screen.getByRole('radio', { name: /Personal Reveal — CAD \$1\.00/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /Gift Reveal — CAD \$1\.99/ })).not.toBeChecked();
-    expect(container.querySelector('.checkout-modal-summary')).toHaveTextContent('Personal Reveal — CAD $1.00');
+    expect(document.querySelector('.checkout-modal-summary')).toHaveTextContent('Personal Reveal — CAD $1.00');
     expect(screen.queryByLabelText(/Recipient email/i)).not.toBeInTheDocument();
   });
 
   it('switches the posted checkout type to the gift and asks for recipient details', () => {
-    const { container } = renderModal('lucky_reveal');
+    renderModal('lucky_reveal');
 
     fireEvent.click(screen.getByRole('radio', { name: /Gift Reveal/ }));
 
-    expect(container.querySelector('input[name="checkoutType"]')).toHaveValue('gift_package');
-    expect(container.querySelector('.checkout-modal-summary')).toHaveTextContent('Gift Reveal — CAD $1.99');
+    expect(document.querySelector('input[name="checkoutType"]')).toHaveValue('gift_package');
+    expect(document.querySelector('.checkout-modal-summary')).toHaveTextContent('Gift Reveal — CAD $1.99');
     expect(screen.getByLabelText(/Recipient email/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Recipient name/i)).toBeRequired();
   });
 
   it('removes the gift fields again when Personal is reselected', () => {
-    const { container } = renderModal('lucky_reveal');
+    renderModal('lucky_reveal');
 
     fireEvent.click(screen.getByRole('radio', { name: /Gift Reveal/ }));
     fireEvent.click(screen.getByRole('radio', { name: /Personal Reveal/ }));
 
-    expect(container.querySelector('input[name="checkoutType"]')).toHaveValue('lucky_pick');
+    expect(document.querySelector('input[name="checkoutType"]')).toHaveValue('lucky_pick');
     expect(screen.queryByLabelText(/Recipient name/i)).not.toBeInTheDocument();
-    expect(container.querySelector('textarea[name="giftMessage"]')).toBeNull();
+    expect(document.querySelector('textarea[name="giftMessage"]')).toBeNull();
   });
 
   it('keeps the 6 Pick or 7 Pick choice for both delivery types', () => {
-    const { container } = renderModal('lucky_reveal');
+    renderModal('lucky_reveal');
 
     fireEvent.click(screen.getByRole('radio', { name: /7 Pick/i }));
-    expect(container.querySelector('input[name="luckyPickGame"][value="7"]')).toBeChecked();
+    expect(document.querySelector('input[name="luckyPickGame"][value="7"]')).toBeChecked();
 
     fireEvent.click(screen.getByRole('radio', { name: /Gift Reveal/ }));
-    expect(container.querySelector('input[name="checkoutType"]')).toHaveValue('gift_package');
-    expect(container.querySelector('input[name="luckyPickGame"][value="7"]')).toBeChecked();
+    expect(document.querySelector('input[name="checkoutType"]')).toHaveValue('gift_package');
+    expect(document.querySelector('input[name="luckyPickGame"][value="7"]')).toBeChecked();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
