@@ -20,6 +20,7 @@ This file records stable architecture and technical entry points. It is not an i
 - `app/lib/resource-readiness.js` is the shared resource preparation hub. Do not add another preloader or parallel readiness registry.
 - `app/lib/frame-cadence.js` and `app/lib/adaptive-performance.js` are shared performance/cadence entry points. Use the current implementations and tests rather than copying their policies into feature code.
 - Use Motion for suitable React/DOM transitions, GSAP for existing complex timelines, Three.js for established 3D scenes and the existing Canvas 2D/WebGL paths for their current effects. Preserve lifecycle cleanup, reduced-motion behaviour and fallbacks.
+- The paid reveal popup (`app/lucky-reveal-popup.js`) portals to `document.body` after mount. `.lucky-site-shell` uses `isolation: isolate` and the homepage hero is its sibling, so keeping the fixed overlay inside the shell traps it below the hero's `z-10` layer; portaling keeps its `z-50` overlay and close button above the header.
 
 ## Lucky Meter
 

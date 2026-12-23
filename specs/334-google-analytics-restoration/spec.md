@@ -14,6 +14,7 @@
 - Live `https://luckypickcanada.ca/` and `/lucky-meter` returned no GA loader and no measurement ID before this task.
 - The Content Security Policy allowed `https://www.googletagmanager.com` for the script but did not allow the GA4 collection host `https://region1.analytics.google.com`, which gtag.js actually uses for this property; the browser blocked the collection request.
 - No manual route-change tracker exists. The existing GA4 property's Enhanced Measurement history tracking is active (verified by intercepting real GA4 `/g/collect` requests: a synthetic `history.pushState` produced a `page_view`), and real Next.js navigations, including browser back/forward, produced exactly one `page_view` each with the correct page title and URL. Adding a manual `page_view` listener while this property setting is enabled would double count because `send_page_view: false` does not disable history-based page views.
+- **Close-button follow-up**: at 1280x720 the paid reveal's close button was covered by the homepage hero header. The popup rendered inside `.lucky-site-shell`, whose `isolation: isolate` traps the fixed `z-50` overlay below the hero's sibling `z-10` layer, while Escape still worked because it only used the keyboard listener. The popup now portals to `document.body` after mount so it sits in the root stacking context above the header, and a Playwright regression test clicks the close button at 1280x720.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -78,6 +79,7 @@ The Privacy Policy accurately describes Google Analytics data collection and coo
 - Existing homepage and map `history.replaceState` calls for URL cleanup and shareable story URLs are unchanged.
 - Existing CSP tests forbid wildcard sources; the fix uses exact GA4 host origins.
 - With the real measurement ID, gtag also attempts optional advertising pings to `stats.g.doubleclick.net` (`connect-src`) and a locale-specific `www.google.*/ads/ga-audiences` image (`img-src`). These are outside the analytics hosts, remain blocked by the strict CSP and do not affect GA4 page-view or engagement collection. Do not widen the CSP to advertising hosts.
+- The paid reveal popup must be portaled out of the homepage shell's stacking context; the close button must receive a real pointer click at 1280x720 rather than relying on the Escape-key path.
 
 ## Requirements _(mandatory)_
 
@@ -93,6 +95,7 @@ The Privacy Policy accurately describes Google Analytics data collection and coo
 - **FR-008**: Existing Node.js 26, pnpm 10.30.3, concurrency, retry, safeguards, verification steps, visuals, functionality, performance, accessibility and SEO MUST be preserved; no new dependency or consent system may be introduced.
 - **FR-009**: The production build output MUST remain strictly below 495 MiB.
 - **FR-010**: GA4 page locations and referrers MUST NOT contain checkout session ids, Stripe payment/reveal identifiers, payment ids or recipient email addresses. A pre-hydration URL guard MUST sanitize sensitive URLs and move the homepage checkout session id into history state; the GA initializer MUST set sanitized `page_location`/`page_referrer` values before the single `config` call; internal navigation from a sensitive URL MUST use full document navigation; gift-delivery redirects and the reveal page MUST NOT pass recipient email addresses in URLs.
+- **FR-011**: The paid reveal popup MUST portal to `document.body` so its overlay is not trapped below the homepage hero header; the close button MUST be clickable with a real pointer at 1280x720 and MUST close the dialog. A Playwright regression test MUST cover that click path.
 
 ## Success Criteria _(mandatory)_
 
@@ -104,6 +107,7 @@ The Privacy Policy accurately describes Google Analytics data collection and coo
 - **SC-004**: Regression tests fail if the measurement-ID forwarding, deploy guard, compiled-output check, valid-ID gating, CSP origins or Privacy Policy disclosure is removed.
 - **SC-005**: The measured combined `.next` + `public` production build size remains strictly below 495 MiB.
 - **SC-006**: The Privacy Policy accurately describes Google Analytics 4 data collection and cookies.
+- **SC-007**: At 1280x720, clicking the paid reveal close button closes the popup without keyboard input, and the visual regression test fails if the button is covered or not clickable.
 
 ## Assumptions
 

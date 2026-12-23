@@ -54,4 +54,14 @@
 - T006 blocks T007 and T009.
 - T008 and T009 are independent of T007.
 - T012 and T013 are independent; T014 covers both.
+## Phase 7: Review follow-up - paid-reveal close button at 1280x720
+
+- [x] T025 Confirm the close button hit-test failure at 1280x720: the fixed `z-50` overlay inside `.lucky-site-shell` is trapped by its `isolation: isolate` below the homepage hero's sibling `z-10` layer while Escape works independently.
+- [x] T026 Portal `app/lucky-reveal-popup.js` to `document.body` after mount so the modal paints in the root stacking context above the homepage header without changing its visuals or Escape path.
+- [x] T027 Add a Playwright regression test in `tests/visual/lucky-reveal-selection.spec.ts` that sets 1280x720, opens the mocked paid reveal, performs a real click on `Close lucky reveal`, and asserts the dialog is removed.
+- [x] T028 Run the focused paid-reveal Playwright tests, `tsc --noEmit`, production build with measurement ID (453.46 MiB, below 495 MiB), browser hit-stack probe, `./freebuff-verify.sh --pre-submit`, and update PR scope/evidence before pushing.
+
+## Dependencies and execution order
+
 - T015-T017 follow all code, workflow and test edits; T018 follows verification.
+- T028 follows T025-T027.

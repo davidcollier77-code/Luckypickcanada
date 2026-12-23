@@ -12,9 +12,9 @@ Restore the existing GA4 integration without adding a new analytics system. Set 
 
 - **Language/Version**: JavaScript/TypeScript, React 19 and Next.js 16 App Router; Node.js 26.x and pnpm 10.30.3.
 - **Primary Dependencies**: None added or changed; existing `next/script` is used.
-- **Testing**: Vitest helper/contract tests, existing security-header unit and Playwright checks, production build and browser request interception.
+- **Testing**: Vitest helper/contract tests, existing security-header unit and Playwright checks, paid-reveal close-button Playwright regression at 1280x720, production build and browser request interception.
 - **Constraints**: No duplicate Google tag, manual page-view tracker, analytics provider, dependency, consent system, visual or layout change. Preserve existing deploy safeguards and the 495 MiB production build cap.
-- **Scale/Scope**: `app/layout.js`, `app/lib/google-analytics.js`, `next.config.mjs`, `.github/workflows/deploy-open-next.yml`, `app/privacy/page.js`, `app/homepage/HomePage.js`, `app/reveal/[revealId]/page.tsx`, `app/api/gift-delivery/route.js`, `app/api/verify-session/route.ts`, tests, Spec Kit artifacts and Memory Bank records.
+- **Scale/Scope**: `app/layout.js`, `app/lib/google-analytics.js`, `next.config.mjs`, `.github/workflows/deploy-open-next.yml`, `app/privacy/page.js`, `app/homepage/HomePage.js`, `app/reveal/[revealId]/page.tsx`, `app/api/gift-delivery/route.js`, `app/api/verify-session/route.ts`, `app/lucky-reveal-popup.js`, `tests/visual/lucky-reveal-selection.spec.ts`, tests, Spec Kit artifacts and Memory Bank records.
 
 ## Constitution Check
 
@@ -41,6 +41,7 @@ Restore the existing GA4 integration without adding a new analytics system. Set 
 5. **Regression coverage**: Add `__tests__/google-analytics.test.js` covering the helper's configured/missing/malformed cases, layout wiring and no-manual-page_view contract, the deploy workflow's env binding, preflight guard and post-build check, CSP origins and the Privacy Policy disclosure. Extend `__tests__/security-headers.test.js` and `tests/visual/security-headers.spec.ts` for the new origins.
 6. **Sensitive URL privacy (review remediation)**: Add `sanitizeAnalyticsUrl`, `applySensitiveUrlGuard` and `buildSensitiveUrlGuardScript` to `app/lib/google-analytics.js`. `app/layout.js` renders the self-contained guard as an inline `<head>` script before hydration and analytics: it removes `session_id`, `payment_id` and `recipientEmail`, moves the homepage payment session id into `history.state.lpcCheckoutSessionId`, masks `/reveal/cs_...` and `/reveal/pi_...` paths for analytics, and forces full document navigation for same-origin link clicks while the address bar remains sensitive. The GA inline initializer sets sanitized `page_location`/`page_referrer` values before the single `gtag('config', ...)` call when they differ. `app/homepage/HomePage.js` reads the pending session id from the URL or history state, preserves it during suggestion cleanup and clears it with a same-URL `replaceState` on close; `app/api/gift-delivery/route.js` no longer adds `recipientEmail` to reveal redirects; `app/api/verify-session/route.ts` returns `recipientEmail` only for `gift_package` sessions; `app/reveal/[revealId]/page.tsx` reads the email from verified metadata and closes with a full document navigation. `app/privacy/page.js` states that payment identifiers and recipient emails are removed from page URLs and referrers sent to Google Analytics.
 7. **Verification**: Run focused Vitest tests, Prettier on new files (existing files have pre-existing formatting deviations and are not reformatted wholesale), `tsc --noEmit`, the production build with the variable and size measurement, the OpenNext build and its GA grep, a production-build Playwright probe with GA request interception covering ordinary routes plus payment-return, gift-reveal and sensitive-link flows, the security-header unit tests (the Playwright spec runs in PR Visual QA), and `./freebuff-verify.sh --pre-submit`.
+8. **Close-button portal follow-up**: `app/lucky-reveal-popup.js` renders the modal through `createPortal(..., document.body)` after mount, escaping the `.lucky-site-shell` isolation/overflow trap so the fixed overlay's `z-50` paints above the homepage hero's `z-10` layer at 1280x720. The existing Escape path and visual presentation stay unchanged. `tests/visual/lucky-reveal-selection.spec.ts` adds a 1280x720 paid-reveal test that performs a real click on `Close lucky reveal` and asserts the dialog is removed.
 
 ## Project Structure
 
@@ -66,9 +67,11 @@ app/api/gift-delivery/route.js             # redirect to reveal without recipien
 app/api/verify-session/route.ts            # return recipient email only for gift package sessions
 next.config.mjs                            # allow exact GA4 collection hosts in CSP
 app/privacy/page.js                        # accurate Google Analytics, cookie and URL-sanitization disclosure
+app/lucky-reveal-popup.js                  # portal the paid reveal modal to body so z-50 sits above the homepage header
 __tests__/google-analytics.test.js         # GA4 configuration, URL privacy, workflow, CSP and privacy regression tests
 __tests__/security-headers.test.js         # extend CSP assertions for GA4 hosts
 tests/visual/security-headers.spec.ts      # extend served-policy assertions for GA4 hosts
+tests/visual/lucky-reveal-selection.spec.ts # paid-reveal close-button click regression at 1280x720
 .specify/feature.json                      # current Spec Kit feature pointer
 memory-bank/activeContext.md               # current task handoff
 memory-bank/progress.md                    # durable milestone entry
