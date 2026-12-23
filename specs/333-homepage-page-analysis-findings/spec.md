@@ -59,7 +59,7 @@ The owner sees a WCAG compliance summary with three warnings and zero issues. Ea
 
 ### Edge Cases
 
-- A scanner may count the three moved card headings as fewer H2 headings; all 13 heading texts (1 H1, 9 H2, 4 H3) must remain, and count reduction is not a goal.
+- A scanner may count the three moved card headings as fewer H2 headings; all 14 homepage headings (1 H1, 9 H2, 4 H3) must remain — the 13 section and card headings plus the hero H1 — and count reduction is not a goal.
 - Card heading styles depend on `.homepage-community-card h2` selectors in `themes/default/homepage.css`; changing the tag without extending those selectors would alter colour, font, size, margins or text shadow.
 - The homepage FAQ answers are collapsed with `hidden` until a question is opened; they stay in the rendered HTML and in the FAQPage structured data, so no change is needed.
 - The two supplied Page Analysis screenshots were not available in the agent's working context; the findings were taken from the owner's written summary and verified against the live production homepage and repository tooling.
@@ -82,7 +82,7 @@ The owner sees a WCAG compliance summary with three warnings and zero issues. Ea
 ### Measurable Outcomes
 
 - **SC-001**: The rendered homepage heading outline contains one H1, nine H2 section headings and four H3 card headings; the three Play & Explore cards are H3.
-- **SC-002**: All 12 previously reported H2 heading texts remain visible with identical wording, plus the existing H3 "Lucky Reveals" (13 headings total, unchanged from before).
+- **SC-002**: All 12 previously reported H2 heading texts remain visible with identical wording, plus the existing H3 "Lucky Reveals" (13 section and card headings, unchanged from before; 14 homepage headings overall with the hero H1).
 - **SC-003**: The three card headings keep identical computed styles (font family, size, weight, colour, margins, line height and text shadow) at desktop and mobile widths, so committed visual baselines need no update.
 - **SC-004**: The rendered homepage HTML still contains every meaningful homepage section's copy, with no added filler or hidden text.
 - **SC-005**: Focused unit tests, Prettier checks, TypeScript and the production build pass, with production output strictly below 495 MiB.

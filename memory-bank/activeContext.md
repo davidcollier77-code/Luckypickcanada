@@ -7,7 +7,7 @@ This file is a dated handoff snapshot, not a live branch or pull-request tracker
 
 ## Latest verified project state
 
-- Main at this snapshot includes **Spec 331 — Image delivery optimization** (PR #2231), **Spec 332 — Community Map query timeout** (PR #2233), the upstream documentation snapshot refreshes through PR #2234 and **Spec 333 — Homepage Page Analysis findings**.
+- Main at this snapshot includes **Spec 331 — Image delivery optimization** (PR #2231), **Spec 332 — Community Map query timeout** (PR #2233) and the upstream documentation snapshot refreshes through PR #2234. **Spec 333 — Homepage Page Analysis findings** is not in this verified base; it is the current task on the feature branch, described below.
 - Spec 328 standardized all 11 card fronts into one three-tier engraved-metal family and refined the physical reveal using the existing Motion, Canvas 2D and CSS 3D systems. Card backs, card identities, selection data, audio scheduling, storage and daily limits were preserved. Detailed decisions, measurements, test results and limitations belong in [Spec 328](../specs/328-lucky-card-metal-collectibles/), not repeated here.
 - Memory Bank consolidation separated this dated snapshot, cross-cutting technical context and durable milestone history while retaining task-specific detail in the Spec Kit records (`specs/329-memory-bank-health/`).
 

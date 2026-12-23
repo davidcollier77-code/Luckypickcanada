@@ -66,7 +66,7 @@ describe('homepage heading structure', () => {
     expect(playExplore).toContain('<article id="crystal-ball"');
   });
 
-  it('keeps all 13 homepage heading texts with unchanged wording', () => {
+  it('keeps the 13 section and card heading texts with unchanged wording', () => {
     const sectionHeadings = [
       [homePageSource, 'id="play-explore-heading" title="Play & Explore"'],
       [
@@ -128,21 +128,34 @@ describe('homepage heading structure', () => {
     expect((homePageSource.match(/<SectionHeading\b/g) ?? []).length).toBe(2);
   });
 
-  it('keeps every section label reference pointing at an existing heading id', () => {
-    const combined = Object.values(homepageSources).join('\n');
-    const ids = new Set(
-      [...combined.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]),
-    );
-    const labelledBy = [...combined.matchAll(/aria-labelledby="([^"]+)"/g)].map(
-      (match) => match[1],
-    );
+  it('keeps every section label reference pointing at its own heading id', () => {
+    // SectionHeading forwards its id prop to the rendered H2 element.
+    expect(homePageSource).toContain('<h2 id={id}>{title}</h2>');
 
-    expect(labelledBy.length).toBeGreaterThan(0);
-    for (const id of labelledBy) {
-      expect(ids.has(id), `aria-labelledby target #${id} must exist`).toBe(
-        true,
+    let referenceCount = 0;
+    for (const [path, source] of Object.entries(homepageSources)) {
+      const headingIds = new Set(
+        [...source.matchAll(/<h[1-6]\b[^>]*\bid="([^"]+)"/g)].map(
+          (match) => match[1],
+        ),
       );
+      if (path === 'app/homepage/HomePage.js') {
+        for (const match of source.matchAll(
+          /<SectionHeading\b[^>]*\bid="([^"]+)"/g,
+        )) {
+          headingIds.add(match[1]);
+        }
+      }
+
+      for (const match of source.matchAll(/aria-labelledby="([^"]+)"/g)) {
+        referenceCount += 1;
+        expect(
+          headingIds.has(match[1]),
+          `${path}: aria-labelledby target #${match[1]} must be a heading id`,
+        ).toBe(true);
+      }
     }
+    expect(referenceCount).toBeGreaterThan(0);
   });
 
   it('keeps the card heading typography rules for the H3 headings', () => {

@@ -10,7 +10,7 @@ Review the three Page Analysis findings against the rendered homepage and reposi
 
 ## Technical Context
 
-- **Language/Version**: JavaScript/TypeScript, React 19 and Next.js 16 App Router; Node.js 26.x and pnpm 10.30.30.
+- **Language/Version**: JavaScript/TypeScript, React 19 and Next.js 16 App Router; Node.js 26.x and pnpm 10.30.3.
 - **Primary Dependencies**: None added or changed.
 - **Testing**: Vitest source guards in `__tests__/first-screen-and-naming.test.js` and new `__tests__/homepage-heading-structure.test.js`; existing Playwright visual and accessibility suites run in CI.
 - **Constraints**: No wording, navigation, buttons, artwork, animation, audio, interactive feature, WCAG rule, `app/globals.css`, protected file, dependency or configuration change. Production build strictly below 495 MiB.
@@ -30,7 +30,7 @@ Review the three Page Analysis findings against the rendered homepage and reposi
 2. **Preserve computed styles**: `themes/default/homepage.css` styles card headings through `.homepage-community-card h2` rules for typography, size, mobile size and text shadow. Add `.homepage-community-card h3` alongside each existing selector so the three H3 titles match their previous computed styles while the Community Stories H2 card heading keeps its existing rule.
 3. **Keep every legitimate heading**: All 12 reported H2 heading texts remain visible; nine stay H2 section headings and three become H3 card headings. The "Lucky Reveals" H3 stays. Count reduction is not a goal.
 4. **Leave the ratio and WCAG findings alone**: The live homepage HTML contains the complete meaningful copy (1,667 words, ~9,804 characters of visible text across a 95,972-byte response; the difference is mostly the Next.js inline script/RSC payload). The homepage has no `<li>`, no duplicate IDs, no missing `alt`, no unnamed controls and the existing axe-core WCAG 2.2 A/AA suites remain unchanged. No filler or accessibility configuration change is made.
-5. **Regression guards**: Extend `__tests__/first-screen-and-naming.test.js` for the H3 "LUCK GENERATOR" heading and add `__tests__/homepage-heading-structure.test.js` covering the H3 card headings, the 13 preserved heading texts, one H1, valid `aria-labelledby` targets and the preserved card-heading CSS selectors. No additional research was needed because the live HTML, source and existing style rules answered every question.
+5. **Regression guards**: Extend `__tests__/first-screen-and-naming.test.js` for the H3 "LUCK GENERATOR" heading and add `__tests__/homepage-heading-structure.test.js` covering the H3 card headings, the 13 preserved section and card heading texts, one H1, `aria-labelledby` targets that resolve to their section headings and the preserved card-heading CSS selectors. No additional research was needed because the live HTML, source and existing style rules answered every question.
 
 ## Project Structure
 

@@ -21,7 +21,7 @@
 ## Phase 3: User Story 2 - Text-to-HTML ratio and content preservation (Priority: P1)
 
 - [x] T007 [US2] Confirm from the live homepage HTML and source that all meaningful homepage copy and FAQ answers remain server-rendered with no added filler, keywords or hidden text; record the measured ratio without changing content.
-- [x] T008 [US2] Add `__tests__/homepage-heading-structure.test.js` covering the single H1, the H3 card headings, all 13 preserved heading texts, resolving `aria-labelledby` targets and the preserved card-heading CSS selectors.
+- [x] T008 [US2] Add `__tests__/homepage-heading-structure.test.js` covering the single H1, the H3 card headings, all 13 preserved section and card heading texts, `aria-labelledby` targets that resolve to their section headings and the preserved card-heading CSS selectors.
 
 ## Phase 4: User Story 3 - WCAG warnings verification (Priority: P2)
 
