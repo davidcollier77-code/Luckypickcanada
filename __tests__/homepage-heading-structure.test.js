@@ -134,24 +134,30 @@ describe('homepage heading structure', () => {
 
     let referenceCount = 0;
     for (const [path, source] of Object.entries(homepageSources)) {
-      const headingIds = new Set(
-        [...source.matchAll(/<h[1-6]\b[^>]*\bid="([^"]+)"/g)].map(
-          (match) => match[1],
-        ),
-      );
-      if (path === 'app/homepage/HomePage.js') {
-        for (const match of source.matchAll(
-          /<SectionHeading\b[^>]*\bid="([^"]+)"/g,
-        )) {
-          headingIds.add(match[1]);
-        }
-      }
+      const literalLabels = [...source.matchAll(/aria-labelledby="([^"]+)"/g)];
+      const sectionLabels = [
+        ...source.matchAll(/<section\b[^>]*\baria-labelledby="([^"]+)"/g),
+      ];
+      expect(
+        literalLabels.length,
+        `${path}: every literal aria-labelledby must belong to a section`,
+      ).toBe(sectionLabels.length);
 
-      for (const match of source.matchAll(/aria-labelledby="([^"]+)"/g)) {
+      for (const match of sectionLabels) {
         referenceCount += 1;
+        const id = match[1];
+        const sectionEnd = source.indexOf('</section>', match.index);
         expect(
-          headingIds.has(match[1]),
-          `${path}: aria-labelledby target #${match[1]} must be a heading id`,
+          sectionEnd,
+          `${path}: section labelled by #${id} must close`,
+        ).toBeGreaterThan(match.index);
+        const section = source.slice(match.index, sectionEnd);
+        const ownHeading = new RegExp(
+          `<(?:h[1-6]\\b[^>]*|SectionHeading\\b[^>]*)\\bid="${id}"`,
+        );
+        expect(
+          ownHeading.test(section),
+          `${path}: section labelled by #${id} must contain its own heading`,
         ).toBe(true);
       }
     }
