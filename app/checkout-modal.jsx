@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useFocusTrap } from './lib/focus-trap';
+import { useDocumentScrollLock } from './lib/scroll-lock';
 
 const COPY = {
   lucky_reveal: {
@@ -45,8 +47,15 @@ export default function CheckoutModal({ type, onClose, openerElement = null }) {
   const [luckyPickGame, setLuckyPickGame] = useState('6');
   const [deliveryType, setDeliveryType] = useState('lucky_pick');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // The homepage hero is a sibling of `.lucky-site-shell`, whose `isolation:
+  // isolate` and `overflow: hidden` trap the fixed overlay below the hero's
+  // z-10 layer. Portaling the modal to `document.body` puts it in the root
+  // stacking context so its z-31 backdrop sits above the header at every
+  // viewport, matching the paid reveal popup.
+  const [portalMounted, setPortalMounted] = useState(false);
   const dialogRef = useRef(null);
   const copy = COPY[type];
+  const isModalOpen = Boolean(copy) && portalMounted;
 
   // The dialog owns the keyboard while it is open: focus starts on the close
   // control, Tab cannot reach the page behind it, Escape closes it, and the
@@ -54,11 +63,19 @@ export default function CheckoutModal({ type, onClose, openerElement = null }) {
   // that control from the click, before the lazy modal mounts and before Tab
   // can move focus.
   useFocusTrap({
-    active: Boolean(copy),
+    active: isModalOpen,
     containerRef: dialogRef,
     returnFocusElement: openerElement,
     onEscape: onClose,
   });
+
+  // Both homepage modals use the shared background scroll lock, so the page
+  // behind the dialog stays in place through wheel, keyboard and touch input.
+  useDocumentScrollLock(isModalOpen);
+
+  useEffect(() => {
+    setPortalMounted(true);
+  }, []);
 
   // The unified popup resolves its delivery choice into the existing checkout
   // type; the direct Lucky Pick, Gift and Tip flows keep their own type.
@@ -77,7 +94,7 @@ export default function CheckoutModal({ type, onClose, openerElement = null }) {
     return () => window.removeEventListener('pageshow', handlePageShow);
   }, []);
 
-  if (!copy) {
+  if (!copy || !portalMounted) {
     return null;
   }
 
@@ -98,7 +115,7 @@ export default function CheckoutModal({ type, onClose, openerElement = null }) {
     setTimeout(resetSubmitting, 8000);
   }
 
-  return (
+  return createPortal(
     <div className="checkout-modal-backdrop" role="presentation" onMouseDown={onClose}>
       <section ref={dialogRef} className={`checkout-modal checkout-modal-${type}`} role="dialog" aria-modal="true" aria-labelledby="checkout-modal-title" onMouseDown={(event) => event.stopPropagation()}>
         <button type="button" className="checkout-modal-close focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" onClick={onClose} aria-label="Close checkout options">×</button>
@@ -143,6 +160,7 @@ export default function CheckoutModal({ type, onClose, openerElement = null }) {
           <button type="submit" disabled={isSubmitting} className="gold-3d-btn checkout-modal-submit focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"><span className="gold-cta-emoji" aria-hidden="true">🔒</span>{isSubmitting ? 'Please wait...' : 'Continue to secure checkout'}</button>
         </form>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
