@@ -69,6 +69,30 @@ function markBackgroundInert(container) {
 }
 
 /**
+ * Focuses a control inside the dialog and brings it into view within the
+ * dialog's own scrollable region when needed. The document scroll position is
+ * not changed because the modal owns the viewport while it is open.
+ *
+ * @param {HTMLElement} element The control receiving focus.
+ * @returns {void}
+ */
+function focusWithinDialog(element) {
+  element.focus({ preventScroll: true });
+  if (typeof element.scrollIntoView !== 'function') return;
+
+  const pageX = window.scrollX;
+  const pageY = window.scrollY;
+  element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (window.scrollX !== pageX || window.scrollY !== pageY) {
+    try {
+      window.scrollTo({ left: pageX, top: pageY, behavior: 'instant' });
+    } catch {
+      // The dialog's scroll lock restores the page position when it closes.
+    }
+  }
+}
+
+/**
  * Contains keyboard focus inside one open dialog, blocks background focus, and
  * restores focus to the control that opened it.
  *
@@ -76,6 +100,7 @@ function markBackgroundInert(container) {
  * @param {HTMLElement | null} options.container The dialog element.
  * @param {HTMLElement | null} [options.initialFocus] Element to focus first.
  * @param {HTMLElement | null} [options.returnFocusElement] Explicit opener.
+ * @param {HTMLElement | null} [options.fallbackReturnFocusElement] Fallback target used when the explicit opener is disconnected before restoration.
  * @param {() => void} [options.onEscape] Called when Escape is pressed.
  * @returns {() => void} Deactivates the trap and restores focus and inert state.
  */
@@ -83,6 +108,7 @@ export function activateFocusTrap({
   container,
   initialFocus = null,
   returnFocusElement = null,
+  fallbackReturnFocusElement = null,
   onEscape,
 }) {
   if (typeof document === 'undefined' || !container) return () => {};
@@ -93,6 +119,7 @@ export function activateFocusTrap({
   const opener =
     returnFocusElement ??
     (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const fallbackOpener = fallbackReturnFocusElement;
   const restoreInert = markBackgroundInert(container);
   let addedContainerTabIndex = false;
 
@@ -115,7 +142,7 @@ export function activateFocusTrap({
       container.setAttribute('tabindex', '-1');
       addedContainerTabIndex = true;
     }
-    target.focus({ preventScroll: true });
+    focusWithinDialog(target);
   };
 
   // One frame lets React's entrance render and any native autoFocus settle
@@ -148,14 +175,14 @@ export function activateFocusTrap({
     if (event.shiftKey) {
       if (active === first || !container.contains(active)) {
         event.preventDefault();
-        last.focus({ preventScroll: true });
+        focusWithinDialog(last);
       }
       return;
     }
 
     if (active === last || !container.contains(active)) {
       event.preventDefault();
-      first.focus({ preventScroll: true });
+      focusWithinDialog(first);
     }
   };
 
@@ -163,7 +190,7 @@ export function activateFocusTrap({
     if (container.contains(event.target)) return;
     const focusables = focusableIn(container);
     if (focusables.length > 0) {
-      focusables[0].focus({ preventScroll: true });
+      focusWithinDialog(focusables[0]);
       return;
     }
     // Match the Tab/no-focusables path: focusFirst adds a temporary tabindex
@@ -187,7 +214,11 @@ export function activateFocusTrap({
     restoreInert();
 
     if (addedContainerTabIndex) container.removeAttribute('tabindex');
-    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    if (opener?.isConnected) {
+      opener.focus({ preventScroll: true });
+    } else if (fallbackOpener?.isConnected) {
+      fallbackOpener.focus({ preventScroll: true });
+    }
   };
 }
 
@@ -230,7 +261,9 @@ export function useFocusTrap({
     // trigger stores its element in a ref during the click, and that mutation
     // does not cause a render, so the activation effect must read `.current`.
     // A disconnected ref target cannot receive focus, so prefer a connected
-    // fallback element instead of silently losing focus restoration.
+    // fallback element instead of silently losing focus restoration. Keep that
+    // fallback so cleanup can still use it if the primary opener disconnects
+    // while the dialog is open.
     const refTarget = returnFocusRef?.current ?? null;
     const fallbackTarget = returnFocusElement ?? null;
     const connectedReturnFocusElement = refTarget?.isConnected
@@ -243,6 +276,7 @@ export function useFocusTrap({
       container,
       initialFocus: initialFocusTargetRef.current?.current ?? null,
       returnFocusElement: connectedReturnFocusElement,
+      fallbackReturnFocusElement: fallbackTarget,
       onEscape: () => escapeRef.current?.(),
     });
   }, [active, containerRef, returnFocusRef, returnFocusElement]);

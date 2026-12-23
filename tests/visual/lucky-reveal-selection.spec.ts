@@ -795,6 +795,44 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
         expect(inertWhileOpen.mainInert).toBe(true);
         expect(inertWhileOpen.skipLinkInert).toBe(true);
 
+        // Reverse tabbing from Close wraps to the last control in the reveal
+        // body and brings it into view inside that scroller without moving the
+        // locked page.
+        const scroller = reveal.locator('.lucky-reveal-scroll');
+        expect(
+          await scroller.evaluate(
+            (element) => element.scrollHeight > element.clientHeight,
+          ),
+        ).toBe(true);
+        expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
+        await page.keyboard.press('Shift+Tab');
+        const downloadButton = reveal.getByRole('button', {
+          name: 'Download the image',
+          exact: true,
+        });
+        await expect(downloadButton).toBeFocused();
+        await expect
+          .poll(() =>
+            downloadButton.evaluate((element) => {
+              const box = element.getBoundingClientRect();
+              const scrollRegion = element.closest('.lucky-reveal-scroll');
+              if (!scrollRegion) return false;
+              const clip = scrollRegion.getBoundingClientRect();
+              return (
+                box.height > 0 &&
+                box.top >= Math.max(0, clip.top) &&
+                box.bottom <= Math.min(window.innerHeight, clip.bottom)
+              );
+            }),
+          )
+          .toBe(true);
+        expect(
+          await scroller.evaluate((element) => element.scrollTop),
+        ).toBeGreaterThan(0);
+        expect(await page.evaluate(() => window.scrollY)).toBe(
+          scrollBeforeOpen.y,
+        );
+
         for (let index = 0; index < 16; index += 1) {
           await page.keyboard.press('Tab');
           expect(
@@ -832,8 +870,6 @@ test.describe('Homepage modal layering and scroll lock (audit D1 and D3)', () =>
         expect(portal.overlayZIndex).toBe('50');
 
         // The paid reveal body keeps its own scroll while the page stays put.
-        const scroller = reveal.locator('.lucky-reveal-scroll');
-        expect(await scroller.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
         await scroller.evaluate((element) => {
           element.scrollTop = 180;
         });

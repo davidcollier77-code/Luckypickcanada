@@ -219,6 +219,30 @@ describe('LuckyRevealPopup focus containment and restoration', () => {
     expect(document.activeElement).toBe(main);
   });
 
+  it('falls back to #main-content when the connected opener disconnects before Escape close', () => {
+    const { main, opener } = mountPage();
+    const { onClose } = renderPopup({ returnFocusRef: { current: opener } });
+
+    expect(getCloseButton()).toHaveFocus();
+    opener.remove();
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(main);
+  });
+
+  it('falls back to #main-content when the connected opener disconnects before an unexpected unmount', () => {
+    const { main, opener } = mountPage();
+    const { unmount } = renderPopup({ returnFocusRef: { current: opener } });
+
+    expect(getCloseButton()).toHaveFocus();
+    opener.remove();
+    unmount();
+
+    expect(document.activeElement).toBe(main);
+  });
+
   it('preserves regions that were already inert before opening', () => {
     const { skipLink, main, opener } = mountPage();
     const alreadyInert = document.createElement('div');

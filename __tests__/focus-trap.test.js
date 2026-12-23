@@ -171,6 +171,65 @@ describe('activateFocusTrap', () => {
     view.unmount();
   });
 
+  it('brings wrapped focus targets into view', () => {
+    const { opener, dialog, first, last } = buildDialog();
+    const firstIntoView = vi.fn();
+    const lastIntoView = vi.fn();
+    first.scrollIntoView = firstIntoView;
+    last.scrollIntoView = lastIntoView;
+    opener.focus();
+
+    restoreDeactivate = activateFocusTrap({ container: dialog });
+    expect(firstIntoView).toHaveBeenCalledWith({
+      block: 'nearest',
+      inline: 'nearest',
+    });
+
+    first.focus();
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey: true,
+        bubbles: true,
+      }),
+    );
+    expect(document.activeElement).toBe(last);
+    expect(lastIntoView).toHaveBeenCalledWith({
+      block: 'nearest',
+      inline: 'nearest',
+    });
+
+    last.focus();
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }),
+    );
+    expect(document.activeElement).toBe(first);
+    expect(firstIntoView).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses a connected fallback when the explicit opener disconnects before restoration', () => {
+    const { opener, dialog, first } = buildDialog();
+    const fallback = document.createElement('button');
+    fallback.type = 'button';
+    fallback.textContent = 'Main content fallback';
+    document.body.appendChild(fallback);
+    opener.focus();
+
+    const deactivate = activateFocusTrap({
+      container: dialog,
+      returnFocusElement: opener,
+      fallbackReturnFocusElement: fallback,
+    });
+    restoreDeactivate = deactivate;
+    expect(document.activeElement).toBe(first);
+
+    opener.remove();
+    deactivate();
+    restoreDeactivate = null;
+
+    expect(document.activeElement).toBe(fallback);
+  });
+
   it('uses a connected fallback opener when the return ref target is disconnected', () => {
     const fallback = document.createElement('button');
     fallback.type = 'button';
@@ -199,6 +258,45 @@ describe('activateFocusTrap', () => {
     const view = render(React.createElement(FallbackOpenerDialog));
     expect(screen.getByRole('button', { name: 'First action' })).toHaveFocus();
 
+    view.unmount();
+    expect(document.activeElement).toBe(fallback);
+  });
+
+  it('keeps the fallback when a connected return ref target disconnects while open', () => {
+    const opener = document.createElement('button');
+    opener.type = 'button';
+    opener.textContent = 'Connected opener';
+    document.body.appendChild(opener);
+    const fallback = document.createElement('button');
+    fallback.type = 'button';
+    fallback.textContent = 'Main content fallback';
+    document.body.appendChild(fallback);
+    opener.focus();
+    const returnFocusRef = { current: opener };
+
+    function DisconnectFallbackDialog() {
+      const dialogRef = React.useRef(null);
+      useFocusTrap({
+        active: true,
+        containerRef: dialogRef,
+        returnFocusRef,
+        returnFocusElement: fallback,
+      });
+      return React.createElement(
+        'div',
+        {
+          ref: dialogRef,
+          role: 'dialog',
+          'aria-label': 'Disconnect fallback dialog',
+        },
+        React.createElement('button', { type: 'button' }, 'First action'),
+      );
+    }
+
+    const view = render(React.createElement(DisconnectFallbackDialog));
+    expect(screen.getByRole('button', { name: 'First action' })).toHaveFocus();
+
+    opener.remove();
     view.unmount();
     expect(document.activeElement).toBe(fallback);
   });

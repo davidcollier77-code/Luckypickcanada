@@ -29,7 +29,7 @@ A visitor receives the paid Lucky Reveal on the homepage or on `/reveal/[revealI
 **Acceptance Scenarios**:
 
 1. **Given** a verified paid reveal opens on the homepage or `/reveal/[revealId]`, **When** the portal is mounted and the reveal data exists, **Then** the dialog exposes `role="dialog"`, `aria-modal="true"` and its labelled heading, and the Close button receives initial focus.
-2. **Given** the paid reveal is open, **When** the visitor presses Tab or Shift+Tab through every control, **Then** focus wraps within the dialog and never moves to the background, `.skip-link` or browser chrome controls outside the trapped order.
+2. **Given** the paid reveal is open, **When** the visitor presses Tab or Shift+Tab through every control, **Then** focus wraps within the dialog and never moves to the background, `.skip-link` or browser chrome controls outside the trapped order, and a wrapped focus target is brought into view inside the reveal body without moving the locked page.
 3. **Given** the paid reveal is open, **When** a script tries to focus a background control, **Then** focus remains on a control inside the dialog.
 4. **Given** the paid reveal is open, **When** the background is inspected, **Then** `#main-content` and the first-in-body `.skip-link` are inert, and any region that was already inert before opening stays inert.
 
@@ -45,7 +45,7 @@ Pressing Escape closes the paid reveal through one Escape handler. Focus returns
 
 1. **Given** the paid reveal is open, **When** the visitor presses Escape, **Then** the close handler runs exactly once and the dialog closes.
 2. **Given** the paid reveal opened on the homepage, **When** it closes, **Then** focus returns to the connected **Choose Your Reveal** opener control without moving the restored page scroll position.
-3. **Given** an explicit return target is unavailable or disconnected, **When** the paid reveal closes, **Then** focus returns to the existing `#main-content` element (`tabIndex={-1}` in `app/layout.js`).
+3. **Given** an explicit return target is unavailable or disconnected (at open or before close), **When** the paid reveal closes, **Then** focus returns to the existing `#main-content` element (`tabIndex={-1}` in `app/layout.js`).
 4. **Given** a region was already inert before the reveal opened, **When** the reveal closes or unexpectedly unmounts, **Then** that region remains inert while every newly inert region returns to its exact prior state, focus is restored, and no Escape listener or focus trap cleanup remains.
 5. **Given** the visitor closes the reveal on `/reveal/[revealId]`, **When** the close handler runs, **Then** the existing full navigation back to the homepage still completes and focus restoration does not block or delay it.
 
@@ -81,8 +81,8 @@ The paid reveal keeps its current `document.body` portal, background scroll lock
 - **FR-001**: `app/lucky-reveal-popup.js` MUST reuse `useFocusTrap` from `app/lib/focus-trap.js` with a dialog ref, a Close-button initial-focus ref, `returnFocusRef`/`returnFocusElement` support and `onEscape: closeReveal`. The trap MUST activate only when the reveal is open, reveal data exists and the body portal is mounted.
 - **FR-002**: Native `autoFocus` and the duplicate custom window-level Escape listener MUST be removed from `app/lucky-reveal-popup.js`; the shared focus trap MUST be the single owner of focus containment, background inert handling and Escape handling.
 - **FR-003**: The existing `document.body` portal, document scroll lock, `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, labelled heading, Close button behaviour and absence of backdrop dismissal MUST be preserved.
-- **FR-004**: `app/homepage/HomePage.js` MUST provide a ref for the existing **Choose Your Reveal** opener control and pass it to the paid reveal popup through the existing `returnFocusRef` API. The `#main-content` element MUST be the fallback return target when the explicit target is unavailable or disconnected.
-- **FR-005**: The shared focus trap MUST keep focus inside the dialog for Tab, Shift+Tab and programmatic focus attempts.
+- **FR-004**: `app/homepage/HomePage.js` MUST provide a ref for the existing **Choose Your Reveal** opener control and pass it to the paid reveal popup through the existing `returnFocusRef` API. The `#main-content` element MUST be the fallback return target when the explicit target is unavailable or disconnected, including when it disconnects while the reveal is open.
+- **FR-005**: The shared focus trap MUST keep focus inside the dialog for Tab, Shift+Tab and programmatic focus attempts, and bring a wrapped or redirected focus target into view within the dialog's own scrollable region without moving the locked page.
 - **FR-006**: The shared focus trap MUST make both `#main-content` and the `.skip-link` inert while the paid reveal is open, preserve regions that were already inert, and restore the exact prior inert state when the dialog closes or unexpectedly unmounts.
 - **FR-007**: `app/lib/focus-trap.js` SHOULD remain unchanged unless a regression test establishes an actual defect in its return-target handling; any justified change MUST be minimal and covered by a regression test.
 - **FR-008**: `__tests__/lucky-reveal-followup.test.js` MUST replace its `autoFocus` and custom Escape expectations with the new focus-trap contract while retaining the existing visual, styling, close-button and presentation checks.
