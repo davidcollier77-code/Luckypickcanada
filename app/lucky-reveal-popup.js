@@ -9,6 +9,7 @@ import {
 } from './lib/audio';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { useReducedMotionPreference } from './lib/motion';
 import LuckyRevealCelebration from './lucky-reveal-celebration';
@@ -179,6 +180,11 @@ function SlowWords({ children, startDelay = 0 }) {
 export default function LuckyRevealPopup({ reveal, onClose }) {
   const prefersReducedMotion = useReducedMotionPreference();
   const [isOpen, setIsOpen] = useState(Boolean(reveal));
+  // The homepage hero is a sibling of `.lucky-site-shell`, whose `isolation:
+  // isolate` and `overflow: hidden` trap the fixed overlay below the hero's
+  // z-10 layer. Portaling the modal to `document.body` puts it in the root
+  // stacking context so its z-50 sits above the header at every viewport.
+  const [portalMounted, setPortalMounted] = useState(false);
   // Set only after the celebration reports that the confetti has completely
   // disappeared, so the four pulses can never start over falling leaves.
   const [isNumberFinishActive, setIsNumberFinishActive] = useState(false);
@@ -222,6 +228,10 @@ export default function LuckyRevealPopup({ reveal, onClose }) {
     const timer = window.setTimeout(() => setIsNumberFinishActive(false), NUMBER_FINISH_TOTAL_MS);
     return () => window.clearTimeout(timer);
   }, [isNumberFinishActive]);
+
+  useEffect(() => {
+    setPortalMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -277,7 +287,7 @@ export default function LuckyRevealPopup({ reveal, onClose }) {
     };
   }, [isOpen]);
 
-  if (!isOpen || !reveal) {
+  if (!isOpen || !reveal || !portalMounted) {
     return null;
   }
 
@@ -313,7 +323,7 @@ export default function LuckyRevealPopup({ reveal, onClose }) {
   const colorSwatch = getLuckyColorSwatch(reveal.luckyColor);
   const colorSwatchGradient = getLuckyColorSwatchGradient(reveal.luckyColor);
 
-  return (
+  return createPortal(
     <motion.div
       role="presentation"
       style={overlayStyle}
@@ -651,6 +661,7 @@ export default function LuckyRevealPopup({ reveal, onClose }) {
         onConfettiFinishing={startFinishingApplause}
         onConfettiSettled={startNumberFinish}
       />
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }

@@ -65,10 +65,18 @@ describe('content security policy', () => {
         'https://challenges.cloudflare.com',
         'https://www.google-analytics.com',
         'https://region1.google-analytics.com',
+        'https://analytics.google.com',
+        'https://region1.analytics.google.com',
       ])
     );
     expect(directives['frame-src']).toContain('https://challenges.cloudflare.com');
-    expect(directives['img-src']).toContain('https://www.google-analytics.com');
+    expect(directives['img-src']).toEqual(
+      expect.arrayContaining([
+        'https://www.google-analytics.com',
+        'https://analytics.google.com',
+        'https://region1.analytics.google.com',
+      ])
+    );
     // The checkout form posts to /api/checkout, which redirects to Stripe.
     expect(directives['form-action']).toEqual(['\'self\'', 'https://checkout.stripe.com']);
   });

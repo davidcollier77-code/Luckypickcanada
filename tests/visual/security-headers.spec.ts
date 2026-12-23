@@ -39,6 +39,21 @@ test('delivers exactly one hardened policy with the required origins', async ({ 
       'https://static.cloudflareinsights.com',
     ])
   );
+  expect(directives['img-src']).toEqual(
+    expect.arrayContaining([
+      'https://www.google-analytics.com',
+      'https://analytics.google.com',
+      'https://region1.analytics.google.com',
+    ])
+  );
+  expect(directives['connect-src']).toEqual(
+    expect.arrayContaining([
+      'https://www.google-analytics.com',
+      'https://region1.google-analytics.com',
+      'https://analytics.google.com',
+      'https://region1.analytics.google.com',
+    ])
+  );
   expect(directives['style-src']).not.toContain('https://fonts.googleapis.com');
   expect(directives['font-src']).toEqual(["'self'"]);
   expect(directives['img-src']).not.toContain('https://images.pexels.com');

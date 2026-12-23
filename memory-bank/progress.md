@@ -1,11 +1,12 @@
 # Project Progress — Durable Milestones
 
-**Updated:** 2026-12-22
+**Updated:** 2026-12-23
 
 This is a compact index of completed project milestones, not a chronological transcript of every implementation session. Each linked Spec Kit directory retains the full requirements, plan, tasks, evidence, verification results and limitations.
 
 ## December 2026
 
+- **2026-12-23 — Spec 334, Google Analytics 4 restoration:** reconnected the existing GA4 property `G-KJ761JL5FD` by creating the repository variable, forwarding the measurement ID through the OpenNext deploy workflow with pre-build and compiled-output guards, validating the single loader/config pair in `app/layout.js`, allowing the exact GA4 collection hosts in the CSP, and updating the Privacy Policy and cookie disclosures; verified one page view per initial load, client-side navigation, back and forward in the production build. Review remediation added a pre-hydration sensitive-URL guard and sanitized GA4 page locations/referrers so checkout session ids, Stripe reveal ids and recipient emails cannot reach analytics. A close-button follow-up portaled the paid reveal popup to `document.body` so it paints above the homepage hero at 1280x720 and added a real-click Playwright regression. PR left open for owner review. Evidence: `specs/334-google-analytics-restoration/`.
 - **2026-12-22 — Spec 333, Homepage Page Analysis findings:** nested the three "Play & Explore" card headings as H3 under their section H2 while keeping their computed styles, all 12 reported heading texts and the site's wording, artwork and interactions unchanged; verified the 10% text-to-HTML ratio and WCAG configuration against the live homepage HTML and existing axe checks and left them unchanged; added heading-structure regression coverage. Evidence: `specs/333-homepage-page-analysis-findings/`.
 - **2026-12-22 — Spec 331, Image delivery optimization:** removed the duplicate Crystal Ball pedestal request by reading painted `<picture>` width descriptors in the resource-readiness hub, added AVIF/WebP derivatives for the Lucky Map logo while keeping the PNG fallback and layout, and switched the Lucky Card share canvas to the existing 232px logo chain instead of the 2.6 MB original. Evidence: `specs/331-image-delivery-optimization/`.
 - **2026-12-22 — Spec 330, Crystal Ball reading share:** added a secondary "Share This Reading" action for settled and restored fortunes with reading-only native sharing, clipboard and visible prompt fallbacks, quiet cancellation, Playwright coverage and Crystal Ball component routing in the Visual QA impact map. Evidence: `specs/330-crystal-ball-reading-share/`.

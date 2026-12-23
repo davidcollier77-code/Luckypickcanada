@@ -47,6 +47,18 @@ jobs:
       - name: Clear cache directories
         run: rm -rf .next/cache .open-next
 
+      # Fail closed instead of deploying a build that silently omits GA4. The
+      # measured ID is not printed; the guard only reports whether it is valid.
+      - name: Verify Google Analytics measurement ID
+        env:
+          NEXT_PUBLIC_GA_MEASUREMENT_ID: ${{ vars.NEXT_PUBLIC_GA_MEASUREMENT_ID }}
+        run: |
+          if [[ ! "${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}" =~ ^G-[A-Z0-9]+$ ]]; then
+            echo "NEXT_PUBLIC_GA_MEASUREMENT_ID repository variable is missing or invalid; refusing to deploy without Google Analytics 4.";
+            exit 1
+          fi
+          echo "GOOGLE ANALYTICS MEASUREMENT ID IS CONFIGURED"
+
       # Build once. OpenNext runs the configured `next build --webpack` itself;
       # a second build in this job used to run without GITHUB_SHA and could
       # leave the uploaded stylesheets and the HTML from different builds.
@@ -54,7 +66,26 @@ jobs:
         env:
           GITHUB_SHA: ${{ github.sha }}
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+          NEXT_PUBLIC_GA_MEASUREMENT_ID: ${{ vars.NEXT_PUBLIC_GA_MEASUREMENT_ID }}
         run: pnpm exec opennextjs-cloudflare build
+
+      - name: Verify Google Analytics in the compiled build
+        env:
+          NEXT_PUBLIC_GA_MEASUREMENT_ID: ${{ vars.NEXT_PUBLIC_GA_MEASUREMENT_ID }}
+        run: |
+          if [ -z "${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}" ]; then
+            echo "NEXT_PUBLIC_GA_MEASUREMENT_ID IS NOT AVAILABLE; THE GA4 CONFIGURATION CANNOT BE VERIFIED";
+            exit 1
+          fi
+          if ! grep -R -q -F "googletagmanager.com/gtag/js?id=${NEXT_PUBLIC_GA_MEASUREMENT_ID}" .open-next; then
+            echo "GOOGLE ANALYTICS LOADER MISSING FROM THE COMPILED BUILD";
+            exit 1
+          fi
+          if ! grep -R -q -F "gtag('config', '${NEXT_PUBLIC_GA_MEASUREMENT_ID}')" .open-next; then
+            echo "GOOGLE ANALYTICS CONFIG MISSING FROM THE COMPILED BUILD";
+            exit 1
+          fi
+          echo "GOOGLE ANALYTICS LOADER AND CONFIG PRESENT IN THE COMPILED BUILD"
 
       - name: Verify compiled CSS and build identity
         env:

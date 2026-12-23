@@ -1,7 +1,7 @@
 # Technical Context
 
-**Verified against:** `main` at `c54ec699bb94c0d906e6f3c33d696af662f4123b`
-**Reviewed:** 2026-12-22
+**Verified against:** `main` at `8a8ec18334552f91c611da5b4edb818ca12c11ec`
+**Reviewed:** 2026-12-23
 
 This file records stable architecture and technical entry points. It is not an instruction source: use the live `AGENTS.md`, current source and applicable feature specifications for permissions, implementation details and task-specific constraints.
 
@@ -20,6 +20,7 @@ This file records stable architecture and technical entry points. It is not an i
 - `app/lib/resource-readiness.js` is the shared resource preparation hub. Do not add another preloader or parallel readiness registry.
 - `app/lib/frame-cadence.js` and `app/lib/adaptive-performance.js` are shared performance/cadence entry points. Use the current implementations and tests rather than copying their policies into feature code.
 - Use Motion for suitable React/DOM transitions, GSAP for existing complex timelines, Three.js for established 3D scenes and the existing Canvas 2D/WebGL paths for their current effects. Preserve lifecycle cleanup, reduced-motion behaviour and fallbacks.
+- The paid reveal popup (`app/lucky-reveal-popup.js`) portals to `document.body` after mount. `.lucky-site-shell` uses `isolation: isolate` and the homepage hero is its sibling, so keeping the fixed overlay inside the shell traps it below the hero's `z-10` layer; portaling keeps its `z-50` overlay and close button above the header.
 
 ## Lucky Meter
 
@@ -46,6 +47,15 @@ This file records stable architecture and technical entry points. It is not an i
 - Neon is the existing PostgreSQL provider; Stripe Checkout handles digital-experience payments; Resend sends email; Turnstile protects public forms.
 - Treat credentials and secret values as opaque. Never copy them into source, Memory Bank files, test fixtures, logs or evidence.
 - The project is not affiliated with lottery organizations and does not sell lottery tickets or accept wagers. Preserve the entertainment-only boundary.
+
+## Analytics, privacy and CSP
+
+- Google Analytics 4 is the only analytics provider; there is no consent banner or second tag. The measurement ID comes from the public build-time variable `NEXT_PUBLIC_GA_MEASUREMENT_ID`; `.github/workflows/deploy-open-next.yml` validates it before the build, forwards it to the OpenNext build and verifies the compiled output contains the loader and config.
+- `app/layout.js` renders one `next/script` loader and one inline `gtag('config')` through `app/lib/google-analytics.js`, which accepts only IDs matching `^G-[A-Z0-9]+$` and renders nothing when the value is absent or malformed.
+- GA4 Enhanced Measurement history tracking owns client-side page views, including back and forward navigation; do not add a manual route-change `page_view` event or disable the initial page view. Enhanced Measurement history page views use raw URLs and previous URLs, so sensitive URLs must be cleaned before hydration and analytics load and sensitive link clicks must use full document navigation.
+- `app/lib/google-analytics.js` also exports `sanitizeAnalyticsUrl`, `applySensitiveUrlGuard`, `buildSensitiveUrlGuardScript` and `PENDING_CHECKOUT_SESSION_STATE_KEY`. The root layout's inline guard removes `session_id`, `payment_id` and `recipientEmail`, stores the homepage payment session id in `history.state.lpcCheckoutSessionId`, masks Stripe reveal paths for analytics and forces full navigation for same-origin links from sensitive URLs; the GA inline initializer sets sanitized `page_location`/`page_referrer` before `gtag('config')`. Gift-delivery redirects do not include recipient email; the reveal page reads it from verified `/api/verify-session` metadata (returned only for gift packages) and closes with full navigation.
+- The CSP in `next.config.mjs` allows the core GA4 collection hosts (`www.google-analytics.com`, `region1.google-analytics.com`, `analytics.google.com`, `region1.analytics.google.com`) plus `googletagmanager.com` for the loader; it does not allow advertising endpoints such as `stats.g.doubleclick.net` or `www.google.*/ads/ga-audiences`.
+- The Privacy Policy at `/privacy` discloses Google Analytics 4 collection, first-party `_ga`/`_ga_KJ761JL5FD` cookies, the link to Google's privacy policy, and that payment identifiers and recipient email addresses are removed from page URLs and referrers sent to Google Analytics.
 
 ## Testing, CI and visual evidence
 

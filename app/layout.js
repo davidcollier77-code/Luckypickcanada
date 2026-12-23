@@ -1,4 +1,8 @@
 import Script from 'next/script';
+import {
+  buildGoogleAnalyticsConfig,
+  buildSensitiveUrlGuardScript,
+} from './lib/google-analytics';
 import IntentPrefetchLink from '../components/IntentPrefetchLink';
 import { inter, manrope, playfair, cinzel } from './fonts';
 import JsonLd from './components/JsonLd';
@@ -58,6 +62,10 @@ export const viewport = {
  * @returns {import('react').ReactElement} The document wrapping the route content.
  */
 export default function RootLayout({ children }) {
+  const googleAnalytics = buildGoogleAnalyticsConfig(
+    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
+  );
+  const sensitiveUrlGuardScript = buildSensitiveUrlGuardScript();
   const websiteSchema = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
@@ -69,6 +77,13 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en-CA" className={`m-0 p-0 ${inter.variable} ${manrope.variable} ${playfair.variable} ${cinzel.variable}`}>
       <head>
+        {/* Removes sensitive checkout identifiers and recipient email addresses
+            from the address bar before hydration and analytics load, so they
+            cannot reach GA4 page locations or referrers. */}
+        <script
+          id="sensitive-url-guard"
+          dangerouslySetInnerHTML={{ __html: sensitiveUrlGuardScript }}
+        />
         {/* The Turnstile runtime is requested only when a protected field
             approaches the viewport, so no third-party connection is opened
             during the initial load of any route. */}
@@ -90,18 +105,18 @@ export default function RootLayout({ children }) {
           tabIndex={-1}
           className="relative z-10 w-full overflow-x-hidden max-w-[100vw] pt-0 mt-0 flex flex-col min-h-screen"
         >
-          {process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && (
+          {googleAnalytics && (
             <>
+              {/* GA4 Enhanced Measurement records client-side history navigations.
+                  Do not add a manual page-view event here; it would double-count. */}
               <Script
-                src={`https://www.googletagmanager.com/gtag/js?id=${process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}`}
+                id="google-analytics-src"
+                src={googleAnalytics.scriptSrc}
                 strategy="afterInteractive"
               />
-              <Script id="google-analytics" strategy="afterInteractive">{`
-                window.dataLayer = window.dataLayer || [];
-                function gtag(){window.dataLayer.push(arguments);}
-                gtag('js', new Date());
-                gtag('config', '${process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}');
-              `}</Script>
+              <Script id="google-analytics" strategy="afterInteractive">
+                {googleAnalytics.inlineScript}
+              </Script>
             </>
           )}
           <div className="flex-grow">

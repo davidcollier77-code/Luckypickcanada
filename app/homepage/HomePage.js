@@ -21,6 +21,7 @@ import { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import IntentPrefetchLink from '../../components/IntentPrefetchLink';
 import { buildLuckyReveal } from '../lucky-reveal';
+import { PENDING_CHECKOUT_SESSION_STATE_KEY } from '../lib/google-analytics';
 const FAQSection = dynamic(() => import('./FAQSection'));
 
 // PERFORMANCE OPTIMIZATION (Bolt ⚡):
@@ -120,11 +121,22 @@ export default function HomePage({ slots }) {
 
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
+    const urlSessionId =
+      searchParams.get('payment') === 'success' ? searchParams.get('session_id') : null;
+    const historyState = window.history.state;
+    const stateSessionId =
+      historyState && typeof historyState === 'object'
+        ? historyState[PENDING_CHECKOUT_SESSION_STATE_KEY]
+        : null;
+    const sessionId =
+      (typeof urlSessionId === 'string' && urlSessionId) ||
+      (typeof stateSessionId === 'string' && stateSessionId) ||
+      null;
 
-    if (searchParams.get('payment') === 'success' && searchParams.get('session_id')) {
-      const sessionId = searchParams.get('session_id');
-
-      // SECURITY HARDENING: Verify the paid session server-side and use the
+    if (sessionId) {
+      // SECURITY HARDENING AND ANALYTICS PRIVACY: The pre-hydration URL guard
+      // moves the checkout session id out of the address bar into history
+      // state before GA4 loads. Verify the paid session server-side and use the
       // persisted server-generated reveal for this specific checkout session.
       fetchVerifiedSession(sessionId)
         .then(data => {
@@ -164,7 +176,16 @@ export default function HomePage({ slots }) {
       const newUrl = new URL(window.location.href);
       newUrl.searchParams.delete('suggested');
       newUrl.searchParams.delete('suggestionError');
-      window.history.replaceState(null, '', newUrl.toString());
+      const preservedState =
+        historyState &&
+        typeof historyState === 'object' &&
+        PENDING_CHECKOUT_SESSION_STATE_KEY in historyState
+          ? {
+              [PENDING_CHECKOUT_SESSION_STATE_KEY]:
+                historyState[PENDING_CHECKOUT_SESSION_STATE_KEY],
+            }
+          : null;
+      window.history.replaceState(preservedState, '', newUrl.toString());
     }
   }, []);
 
@@ -553,10 +574,24 @@ export default function HomePage({ slots }) {
 
   function closeLuckyReveal() {
     setLuckyReveal(null);
+    const historyState = window.history.state;
+    if (
+      historyState &&
+      typeof historyState === 'object' &&
+      PENDING_CHECKOUT_SESSION_STATE_KEY in historyState
+    ) {
+      const nextState = { ...historyState };
+      delete nextState[PENDING_CHECKOUT_SESSION_STATE_KEY];
+      window.history.replaceState(nextState, '', window.location.href);
+    }
     const url = new URL(window.location.href);
-    url.searchParams.delete('payment');
-    url.searchParams.delete('session_id');
-    window.history.replaceState(null, '', url);
+    if (url.searchParams.has('payment') || url.searchParams.has('session_id')) {
+      // If the pre-hydration guard could not clean the URL, leave with a full
+      // navigation so no history event records the checkout session id.
+      url.searchParams.delete('payment');
+      url.searchParams.delete('session_id');
+      window.location.replace(url.toString());
+    }
   }
 
   return (

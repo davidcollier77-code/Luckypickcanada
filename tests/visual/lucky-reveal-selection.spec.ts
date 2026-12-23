@@ -250,4 +250,53 @@ test.describe('Unified Lucky Reveal selection', () => {
     await page.keyboard.press('Escape');
     await expect(reveal).toHaveCount(0);
   });
+
+  test('paid reveal close button is clickable at 1280x720', async ({ browser }, testInfo) => {
+    // This spec is in VIEWPORT_INDEPENDENT_SPECS, so it uses its own browser
+    // context to pin the reviewed 1280x720 viewport.
+    const context = await browser.newContext({
+      baseURL: testInfo.project.use.baseURL,
+      viewport: { width: 1280, height: 720 },
+      deviceScaleFactor: 1,
+      colorScheme: 'dark',
+      locale: 'en-CA',
+    });
+    const page = await context.newPage();
+
+    try {
+      await page.route('**/api/verify-session**', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            success: true,
+            game: '6',
+            metadata: { checkoutType: 'lucky_pick' },
+            reveal: {
+              game: '6',
+              numbers: [3, 9, 14, 22, 31, 45],
+              luckyColor: 'Star Gold',
+              luckyDay: 'Friday',
+            },
+          }),
+        }),
+      );
+
+      await openHomepage(page);
+      await page.goto('/?payment=success&session_id=cs_test_paid_reveal', {
+        waitUntil: 'domcontentloaded',
+        timeout: 60_000,
+      });
+
+      const reveal = page.getByRole('dialog', { name: 'Your lucky reveal is here' });
+      await expect(reveal).toBeVisible({ timeout: 15_000 });
+      const closeButton = reveal.getByRole('button', { name: /Close lucky reveal/i });
+      await expect(closeButton).toBeVisible();
+
+      await closeButton.click();
+      await expect(reveal).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
 });
