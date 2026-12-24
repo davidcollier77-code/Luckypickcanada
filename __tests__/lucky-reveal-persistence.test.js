@@ -181,6 +181,19 @@ describe('Stripe session lookup logging', () => {
       'Session verification failed:',
       expect.any(Error),
     );
+
+    errorLog.mockClear();
+    mocks.retrieve.mockRejectedValueOnce(
+      new Error('Stripe network unavailable for test-mode session'),
+    );
+    const testModeNetworkResult = await callVerify('cs_test_network_failure');
+    expect(testModeNetworkResult.response.status).toBe(400);
+    expect(testModeNetworkResult.body.error).toBe('Invalid session');
+    expect(errorLog).toHaveBeenCalledWith(
+      'Session verification failed:',
+      expect.any(Error),
+    );
+    expect(infoLog).not.toHaveBeenCalled();
   });
 });
 
