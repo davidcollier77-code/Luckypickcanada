@@ -12,7 +12,7 @@
 
 Cloudflare Workers Observability occurrences for GitHub issues #2244 and #2245 show requests to `GET /api/verify-session` using `cs_test_synthetic_after` and `cs_test_synthetic_click`. Both came from Headless Chrome, returned HTTP 400, and were marked handled. The current route's broad catch logs every Stripe lookup rejection with `console.error`, which turns an expected invalid test-mode identifier into an error-level Workers issue.
 
-This is an observability correction, not a payment-flow defect. The endpoint must continue to reject the session. The change is limited to the exact `No such checkout.session: <same cs_test id>` error for a `cs_test_` request in this route. It does not normalize Cloudflare fingerprints, suppress other Stripe errors, or change other payment/session lookup paths.
+This is an observability correction, not a payment-flow defect. The endpoint must continue to reject the session. Stripe Node 23.3.0 prepends a returned request ID to `error.message` (`[req_...] No such checkout.session: ...`) while keeping the unprefixed text in `error.raw.message`; the reported issue titles include that prefix. The change is limited to the exact `No such checkout.session: <same cs_test id>` error from `stripe.checkout.sessions.retrieve` for a `cs_test_` request in this route. It does not normalize Cloudflare fingerprints, suppress other Stripe errors, or change other payment/session lookup paths.
 
 ## User Scenarios & Testing
 
@@ -26,7 +26,7 @@ A synthetic or otherwise unknown test-mode Checkout Session ID reaches the produ
 
 **Acceptance Scenarios**:
 
-1. **Given** a `cs_test_...` identifier, **When** Stripe reports exactly `No such checkout.session: <same id>`, **Then** the route logs a fixed informational message without the identifier and returns HTTP 400 with `Invalid session`.
+1. **Given** a `cs_test_...` identifier, **When** Stripe reports exactly `No such checkout.session: <same id>` (with or without a Stripe request-ID prefix), **Then** the route logs a fixed informational message without the identifier and returns HTTP 400 with `Invalid session`.
 2. **Given** a synthetic test-mode identifier, **When** the route rejects it, **Then** no paid reveal, gift delivery, persistence, tally or success response is produced.
 
 ### User Story 2 - Genuine and unexpected Stripe failures remain visible (Priority: P1)
@@ -46,6 +46,8 @@ A visitor presents a missing live-mode Checkout Session or Stripe retrieval fail
 ## Edge Cases
 
 - A test-mode identifier with a different Stripe error message remains an error-level event.
+- A Stripe request-ID prefix does not prevent the exact match; the unprefixed SDK message must still match the supplied ID.
+- An error with the matching missing-session text from another operation in the route remains error-level.
 - A live-mode identifier with the exact missing-session message remains an error-level event.
 - A missing `session_id` is still rejected before Stripe retrieval.
 - Rate limiting, database failures, unpaid sessions, invalid checkout types and all existing fail-closed behavior remain unchanged.
@@ -55,12 +57,12 @@ A visitor presents a missing live-mode Checkout Session or Stripe retrieval fail
 
 ### Functional Requirements
 
-- **FR-001**: The route MUST classify only an exact missing Checkout Session error whose message matches the supplied `cs_test_` session ID as expected test-mode input.
+- **FR-001**: The route MUST classify only an exact missing Checkout Session retrieval error whose unprefixed Stripe SDK message matches the supplied `cs_test_` session ID as expected test-mode input.
 - **FR-002**: That one expected case MUST use informational logging with a fixed message that contains no session ID, Stripe error object or secret.
 - **FR-003**: Missing live-mode sessions and all other errors MUST continue to use the existing error-level log.
 - **FR-004**: Every rejected session lookup MUST retain the existing HTTP 400 response and `Invalid session` body.
 - **FR-005**: The change MUST NOT alter payment verification, paid status checks, reveal persistence, gift delivery, tally recording, Stripe configuration, rate limiting or other session lookup routes.
-- **FR-006**: Regression tests MUST cover the expected test-mode case, missing live-mode case and unexpected Stripe failure.
+- **FR-006**: Regression tests MUST cover the expected request-ID-bearing test-mode case, missing live-mode case, unexpected Stripe failure and a matching message from outside the retrieval call.
 
 ## Success Criteria
 
@@ -71,6 +73,6 @@ A visitor presents a missing live-mode Checkout Session or Stripe retrieval fail
 
 ## Assumptions
 
-- The exact Stripe error message observed for these requests is stable for this narrowly scoped classifier.
+- The exact Stripe missing-session message stored in the SDK's raw error is stable for this narrowly scoped classifier; an optional request-ID prefix on `error.message` is not part of the match.
 - A `cs_test_` prefix alone is not sufficient for informational classification; the exact matching missing-session message is also required.
 - Cloudflare Workers Issues are generated from error-level structured logs; informational logging is not intended to create an error issue.
