@@ -24,9 +24,9 @@
 
 - [ ] T008 **BLOCKED in ChatGPT**: run configured Prettier on the changed supported source/test files. The pinned pnpm toolchain is unavailable and repository project commands cannot run under Node.js 22.
 - [ ] T009 **BLOCKED in ChatGPT**: run TypeScript and `./freebuff-verify.sh --pre-submit` in the required Node.js 26 environment. Neither was run; GitHub PR checks remain pending.
-- [x] T010 Build impact is not expected: the changed paths are one backend API route, one unit test, Spec Kit and Memory Bank documentation. The trusted build classifier must confirm applicability on the PR; no local build was run.
-- [ ] T011 Review the complete diff, verify payment/reveal/gift behavior and protected-file scope, update the Memory Bank and Spec Kit task statuses, and prepare the full PR description.
-- [ ] T012 Create one regular non-draft PR against `main` only after required local pre-submit checks can be completed; leave it open and unmerged for owner review.
+- [ ] T010 **NOT RUN**: no production build or build-size measurement was performed. The changed paths are a backend API route, unit test and documentation; the trusted PR classifier must determine build applicability.
+- [x] T011 Reviewed the changed route, regression tests, Spec Kit artifacts and Memory Bank handoff against the narrow scope. Existing HTTP 400 fail-closed behavior is unchanged; paid status checks, reveal persistence, gift delivery, tally and Stripe configuration are untouched.
+- [ ] T012 Open one regular non-draft PR against `main` with all unavailable local checks explicitly marked BLOCKED/NOT RUN and PR-triggered checks PENDING; leave it open and unmerged for owner review.
 
 ## Dependencies
 
