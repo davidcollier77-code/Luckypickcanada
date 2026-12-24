@@ -26,11 +26,13 @@ const root = process.cwd();
 const read = (...parts) => readFileSync(join(root, ...parts), 'utf8');
 
 const layoutSource = read('app', 'layout.js');
+const analyticsSource = read('app', 'lib', 'google-analytics.js');
 const workflow = read('.github', 'workflows', 'deploy-open-next.yml');
 const privacySource = read('app', 'privacy', 'page.js');
 const nextConfigSource = read('next.config.mjs');
 const homepageSource = read('app', 'homepage', 'HomePage.js');
 const revealPageSource = read('app', 'reveal', '[revealId]', 'page.tsx');
+const revealLayoutSource = read('app', 'reveal', '[revealId]', 'layout.js');
 const giftDeliverySource = read('app', 'api', 'gift-delivery', 'route.js');
 const verifySessionSource = read('app', 'api', 'verify-session', 'route.ts');
 
@@ -46,6 +48,7 @@ function runInlineScript(config, { href, referrer = '' }) {
 function createGuardWindow(href, { state = null } = {}) {
   const location = new URL(href);
   const calls = { replaceState: [], assign: [], listeners: [] };
+  const windowListeners = [];
   const win = {
     location: {
       get href() {
@@ -77,8 +80,21 @@ function createGuardWindow(href, { state = null } = {}) {
         calls.listeners.push({ type, handler, capture });
       },
     },
+    addEventListener(type, handler, capture) {
+      windowListeners.push({ type, handler, capture });
+    },
   };
-  return { win, calls, location };
+  return {
+    win,
+    calls,
+    location,
+    windowListeners,
+    dispatchWindowEvent(type, event) {
+      for (const listener of windowListeners) {
+        if (listener.type === type) listener.handler(event);
+      }
+    },
+  };
 }
 
 function workflowStep(name) {
@@ -114,6 +130,20 @@ describe('Google Analytics configuration helper', () => {
     expect(config.inlineScript).not.toContain('send_page_view');
     expect(config.inlineScript).toContain("gtag('set', 'page_location'");
     expect(config.inlineScript).toContain("gtag('set', 'page_referrer'");
+  });
+
+  it('emits static inline scripts that do not depend on minified function serialization', () => {
+    const guardScript = buildSensitiveUrlGuardScript();
+    const config = buildGoogleAnalyticsConfig(MEASUREMENT_ID);
+    expect(config).not.toBeNull();
+    if (!config) return;
+
+    expect(guardScript).not.toMatch(/\b__name\b/);
+    expect(config.inlineScript).not.toMatch(/\b__name\b/);
+    expect(analyticsSource).not.toContain('applySensitiveUrlGuard.toString()');
+    expect(analyticsSource).not.toContain('sanitizeAnalyticsUrl.toString()');
+    expect(guardScript).toContain('window');
+    expect(guardScript).toContain('addEventListener');
   });
 
   it('does not configure Google Analytics when the measurement ID is missing or malformed', () => {
@@ -238,6 +268,32 @@ describe('analytics URL privacy', () => {
     expect(serialized).not.toContain('page_view');
   });
 
+  it('applies the same sanitization rules in the inline script and exported helper', () => {
+    const config = buildGoogleAnalyticsConfig(MEASUREMENT_ID);
+    expect(config).not.toBeNull();
+    if (!config) return;
+
+    const urls = [
+      'https://luckypickcanada.ca/reveal/cs_live_SECRET?recipientEmail=person%40example.com',
+      'https://luckypickcanada.ca/reveal/pi_123?session_id=cs_live_SECRET',
+      'https://luckypickcanada.ca/reveal/abc?x=1&payment_id=pi_123',
+      'https://luckypickcanada.ca/about?x=1&recipientEmail=person%40example.com',
+      'https://luckypickcanada.ca/lucky-meter',
+    ];
+    for (const href of urls) {
+      const entries = runInlineScript(config, { href });
+      const locationEntry = entries.find(
+        (entry) => entry[0] === 'set' && entry[1] === 'page_location',
+      );
+      const expected = sanitizeAnalyticsUrl(href);
+      if (expected === href) {
+        expect(locationEntry, href).toBeUndefined();
+      } else {
+        expect(locationEntry, href).toEqual(['set', 'page_location', expected]);
+      }
+    }
+  });
+
   it('cleans sensitive URLs before hydration and hands a payment return to history state', () => {
     const { win, calls, location } = createGuardWindow(
       'https://luckypickcanada.ca/?payment=success&session_id=cs_live_SECRET&suggested=1#top',
@@ -259,6 +315,52 @@ describe('analytics URL privacy', () => {
     expect(reveal.location.href).toBe(
       'https://luckypickcanada.ca/reveal/cs_live_SECRET#top',
     );
+  });
+
+  it('cleans a restored sensitive address on a persisted pageshow without calling the wrapped history method', () => {
+    const reveal = createGuardWindow(
+      'https://luckypickcanada.ca/reveal/cs_live_SECRET?recipientEmail=person%40example.com&payment_id=pi_live_SECRET&session_id=cs_live_SECRET#top',
+      { state: { keep: 'yes' } },
+    );
+    applySensitiveUrlGuard(reveal.win);
+    expect(reveal.location.href).toBe(
+      'https://luckypickcanada.ca/reveal/cs_live_SECRET#top',
+    );
+    expect(reveal.calls.replaceState).toHaveLength(1);
+
+    // gtag.js wraps history.replaceState after load. The guard captured the
+    // native method before that, so cleanup must not use the wrapped method.
+    reveal.win.history.replaceState = () => {
+      throw new Error('wrapped replaceState must not be called');
+    };
+    const pageshowListeners = reveal.windowListeners.filter(
+      (listener) => listener.type === 'pageshow',
+    );
+    expect(pageshowListeners).toHaveLength(1);
+    expect(pageshowListeners[0].capture).toBe(true);
+    reveal.dispatchWindowEvent('pageshow', { persisted: true });
+    expect(reveal.location.href).toBe('https://luckypickcanada.ca/reveal#top');
+    expect(reveal.calls.replaceState).toHaveLength(2);
+    expect(reveal.win.history.state).toEqual({ keep: 'yes' });
+
+    const freshReveal = createGuardWindow(
+      'https://luckypickcanada.ca/reveal/cs_live_SECRET?payment_id=pi_live_SECRET',
+    );
+    applySensitiveUrlGuard(freshReveal.win);
+    expect(freshReveal.location.href).toBe(
+      'https://luckypickcanada.ca/reveal/cs_live_SECRET',
+    );
+    freshReveal.dispatchWindowEvent('pageshow', { persisted: false });
+    expect(freshReveal.location.href).toBe(
+      'https://luckypickcanada.ca/reveal/cs_live_SECRET',
+    );
+    expect(freshReveal.calls.replaceState).toHaveLength(1);
+
+    const ordinary = createGuardWindow('https://luckypickcanada.ca/about?x=1');
+    applySensitiveUrlGuard(ordinary.win);
+    ordinary.dispatchWindowEvent('pageshow', { persisted: true });
+    expect(ordinary.location.href).toBe('https://luckypickcanada.ca/about?x=1');
+    expect(ordinary.calls.replaceState).toHaveLength(0);
   });
 
   it('builds a self-contained guard script that runs with only window', () => {
@@ -434,6 +536,8 @@ describe('Google Analytics URL privacy integration', () => {
     expect(revealPageSource).toContain('metadata.recipientEmail');
     expect(revealPageSource).toContain("window.location.assign('/')");
     expect(revealPageSource).not.toContain("router.push('/')");
+    expect(revealLayoutSource).toContain("referrer: 'no-referrer'");
+    expect(revealLayoutSource).toContain('return children');
     expect(homepageSource).toContain('PENDING_CHECKOUT_SESSION_STATE_KEY');
     expect(homepageSource).toContain('window.location.replace(url.toString())');
     expect(privacySource).toContain(
