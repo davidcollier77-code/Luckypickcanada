@@ -18,6 +18,7 @@ function readSource(relativePath) {
 }
 
 const popupSource = readSource('app/lucky-reveal-popup.js');
+const homepageSource = readSource('app/homepage/HomePage.js');
 const celebrationSource = readSource('app/lucky-reveal-celebration.jsx');
 const shareImageSource = readSource('app/lucky-reveal-share-image.js');
 const homepageCss = readSource('themes/default/homepage.css');
@@ -55,11 +56,40 @@ describe('Close control', () => {
     expect(wrapper).toContain("padding: 'clamp(1.5rem, 5vw, 2.5rem)'");
   });
 
-  it('keeps the existing close behaviour unchanged', () => {
+  it('keeps the existing close behaviour and delegates containment and Escape to the shared focus trap', () => {
     expect(popupSource).toContain('aria-label="Close lucky reveal"');
     expect(popupSource).toContain('onClick={closeReveal}');
-    expect(popupSource).toContain('autoFocus');
-    expect(popupSource).toContain("if (e.key === 'Escape')");
+    expect(popupSource).not.toContain('autoFocus');
+    expect(popupSource).not.toContain("window.addEventListener('keydown'");
+    expect(popupSource).not.toContain("if (e.key === 'Escape')");
+
+    expect(popupSource).toContain("import { useFocusTrap } from './lib/focus-trap';");
+    expect(popupSource).toContain('const dialogRef = useRef(null);');
+    expect(popupSource).toContain('const closeButtonRef = useRef(null);');
+    expect(popupSource).toContain('ref={dialogRef}');
+    expect(popupSource).toContain('ref={closeButtonRef}');
+    expect(popupSource).toContain('useFocusTrap({');
+    expect(popupSource).toContain('active: isOpen && Boolean(reveal) && portalMounted,');
+    expect(popupSource).toContain('containerRef: dialogRef,');
+    expect(popupSource).toContain('initialFocusRef: closeButtonRef,');
+    expect(popupSource).toContain('returnFocusRef,');
+    expect(popupSource).toContain('returnFocusElement: fallbackReturnFocusElement,');
+    expect(popupSource).toContain('onEscape: closeReveal,');
+    expect(popupSource).toContain('createPortal(');
+    expect(popupSource).toContain('document.body,');
+    expect(popupSource).toContain('useDocumentScrollLock(isOpen && Boolean(reveal));');
+    expect(popupSource).toContain('role="dialog"');
+    expect(popupSource).toContain('aria-modal="true"');
+    expect(popupSource).toContain('aria-labelledby="lucky-reveal-title"');
+    expect(popupSource).toContain('id="lucky-reveal-title"');
+  });
+
+  it('returns focus to the connected homepage opener with a main-content fallback', () => {
+    expect(popupSource).toContain('returnFocusRef = null');
+    expect(popupSource).toContain("document.getElementById('main-content')");
+    expect(homepageSource).toContain('const luckyRevealOpenerRef = useRef(null);');
+    expect(homepageSource).toContain('ref={luckyRevealOpenerRef}');
+    expect(homepageSource).toContain('returnFocusRef={luckyRevealOpenerRef}');
   });
 });
 

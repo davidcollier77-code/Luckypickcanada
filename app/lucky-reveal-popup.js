@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { useReducedMotionPreference } from './lib/motion';
 import { useDocumentScrollLock } from './lib/scroll-lock';
+import { useFocusTrap } from './lib/focus-trap';
 import LuckyRevealCelebration from './lucky-reveal-celebration';
 import ShareLuckyPickButton from './share-lucky-pick-button';
 import {
@@ -178,7 +179,7 @@ function SlowWords({ children, startDelay = 0 }) {
   ));
 }
 
-export default function LuckyRevealPopup({ reveal, onClose }) {
+export default function LuckyRevealPopup({ reveal, onClose, returnFocusRef = null }) {
   const prefersReducedMotion = useReducedMotionPreference();
   const [isOpen, setIsOpen] = useState(Boolean(reveal));
   // The homepage hero is a sibling of `.lucky-site-shell`, whose `isolation:
@@ -192,6 +193,8 @@ export default function LuckyRevealPopup({ reveal, onClose }) {
   // Every reveal owns one audio session, so a late decode or a reopened reveal
   // can never play the previous reveal's applause.
   const revealAudioSessionRef = useRef(null);
+  const dialogRef = useRef(null);
+  const closeButtonRef = useRef(null);
 
   const closeReveal = useCallback(() => {
     setIsOpen(false);
@@ -238,17 +241,21 @@ export default function LuckyRevealPopup({ reveal, onClose }) {
   // The lock releases on close or unmount and restores the exact prior styles.
   useDocumentScrollLock(isOpen && Boolean(reveal));
 
-  useEffect(() => {
-    if (!isOpen) return;
-    
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        closeReveal();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [closeReveal, isOpen]);
+  // The paid reveal owns the keyboard while it is open: focus starts on Close,
+  // Tab cannot reach the page behind it, Escape closes it, and the opener or
+  // the main-content fallback receives focus again on close. The trap activates
+  // only when the reveal data and its body portal both exist.
+  const fallbackReturnFocusElement =
+    typeof document === 'undefined' ? null : document.getElementById('main-content');
+
+  useFocusTrap({
+    active: isOpen && Boolean(reveal) && portalMounted,
+    containerRef: dialogRef,
+    initialFocusRef: closeButtonRef,
+    returnFocusRef,
+    returnFocusElement: fallbackReturnFocusElement,
+    onEscape: closeReveal,
+  });
 
   // Open one audio session per reveal and close it on unmount or close. Ending
   // the session stops anything still playing and invalidates any in-flight
@@ -337,6 +344,7 @@ export default function LuckyRevealPopup({ reveal, onClose }) {
       transition={{ duration: prefersReducedMotion ? 0 : 0.35, ease: 'easeOut' }}
     >
       <motion.section
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="lucky-reveal-title"
@@ -348,7 +356,7 @@ export default function LuckyRevealPopup({ reveal, onClose }) {
           ease: [0.16, 1, 0.3, 1],
         }}
       >
-        <button type="button" aria-label="Close lucky reveal" onClick={closeReveal} style={closeButtonStyle} className="lucky-close-btn-hover" autoFocus>
+        <button ref={closeButtonRef} type="button" aria-label="Close lucky reveal" onClick={closeReveal} style={closeButtonStyle} className="lucky-close-btn-hover">
           <span aria-hidden="true">×</span>
         </button>
 
