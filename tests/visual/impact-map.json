@@ -158,6 +158,10 @@
       "specs": ["security-headers.spec.ts", "turnstile-loading.spec.ts"]
     },
     {
+      "match": ["app/lib/google-analytics.js"],
+      "specs": ["security-headers.spec.ts"]
+    },
+    {
       "match": [
         "app/globals.css",
         "app/layout.js",
