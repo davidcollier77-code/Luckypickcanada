@@ -58,13 +58,13 @@ function verify() {
   return import('../app/api/verify-session/route.ts');
 }
 
-function request() {
-  return new Request(`https://example.test/api/verify-session?session_id=${SESSION_ID}`);
+function request(sessionId = SESSION_ID) {
+  return new Request(`https://example.test/api/verify-session?session_id=${encodeURIComponent(sessionId)}`);
 }
 
-async function callVerify() {
+async function callVerify(sessionId = SESSION_ID) {
   const { GET } = await verify();
-  const response = await GET(request());
+  const response = await GET(request(sessionId));
   return { response, body: await response.json() };
 }
 
@@ -135,6 +135,51 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+});
+
+describe('Stripe session lookup logging', () => {
+  it('logs an unknown test-mode Checkout Session at info level and still rejects it', async () => {
+    const sessionId = 'cs_test_synthetic_logging';
+    mocks.retrieve.mockRejectedValue(new Error(`No such checkout.session: ${sessionId}`));
+    const infoLog = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const { response, body } = await callVerify(sessionId);
+
+    expect(response.status).toBe(400);
+    expect(body.error).toBe('Invalid session');
+    expect(infoLog).toHaveBeenCalledWith(
+      'Rejected an unknown test-mode Checkout Session during verification.',
+    );
+    expect(errorLog).not.toHaveBeenCalled();
+  });
+
+  it('keeps missing live sessions and unexpected Stripe failures at error level', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const infoLog = vi.spyOn(console, 'info').mockImplementation(() => {});
+    mocks.retrieve.mockRejectedValueOnce(
+      new Error('No such checkout.session: cs_live_missing_session'),
+    );
+
+    const liveResult = await callVerify('cs_live_missing_session');
+    expect(liveResult.response.status).toBe(400);
+    expect(liveResult.body.error).toBe('Invalid session');
+    expect(errorLog).toHaveBeenCalledWith(
+      'Session verification failed:',
+      expect.any(Error),
+    );
+    expect(infoLog).not.toHaveBeenCalled();
+
+    errorLog.mockClear();
+    mocks.retrieve.mockRejectedValueOnce(new Error('Stripe network unavailable'));
+    const networkResult = await callVerify('cs_live_network_failure');
+    expect(networkResult.response.status).toBe(400);
+    expect(networkResult.body.error).toBe('Invalid session');
+    expect(errorLog).toHaveBeenCalledWith(
+      'Session verification failed:',
+      expect.any(Error),
+    );
+  });
 });
 
 describe('Paid Lucky Pick reveal persistence', () => {
