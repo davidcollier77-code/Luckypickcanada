@@ -59,7 +59,9 @@ function verify() {
 }
 
 function request(sessionId = SESSION_ID) {
-  return new Request(`https://example.test/api/verify-session?session_id=${encodeURIComponent(sessionId)}`);
+  return new Request(
+    `https://example.test/api/verify-session?session_id=${encodeURIComponent(sessionId)}`,
+  );
 }
 
 async function callVerify(sessionId = SESSION_ID) {
