@@ -19,7 +19,7 @@ const socialImage = '/luckypickcanada-home-1200x630.jpg';
 const socialImageAlt =
   'Lucky Pick Canada homepage: the golden maple leaf and four-leaf clover emblem over a Milky Way sky';
 const siteDescription =
-  'Discover Lucky Pick Canada! Explore daily lucky picks, collectible cards, playful fortune readings and our interactive Community Map. Discover stories shared by people across Canada, share your own lucky story, and explore the experiences of our growing Canadian community. A fun, interactive entertainment experience — no real lottery affiliation or prizes.';
+  'Explore daily luck readings, collectible cards, a playful Crystal Ball and Canadian community stories. Entertainment only; no lottery or gambling affiliation.';
 
 export const metadata = {
   title: 'Lucky Pick Canada | Daily Lucky Picks, Cards & Stories',
