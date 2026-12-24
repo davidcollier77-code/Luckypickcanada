@@ -3,11 +3,13 @@ import { chromium, expect, test, type Page } from '@playwright/test';
 test.describe.configure({ timeout: 120_000 });
 
 const SENSITIVE_REVEAL_ID = 'cs_test_synthetic_guard';
+const SENSITIVE_ENCODED_REVEAL_ID = '%63s_test_synthetic_guard';
 const SENSITIVE_PAYMENT_ID = 'pi_test_synthetic_guard';
 const SENSITIVE_EMAIL = 'synthetic-guard@example.invalid';
 const SENSITIVE_EMAIL_ENCODED = 'synthetic-guard%40example.invalid';
 const SENSITIVE_ANALYTICS_MARKERS = [
   SENSITIVE_REVEAL_ID,
+  SENSITIVE_ENCODED_REVEAL_ID,
   SENSITIVE_PAYMENT_ID,
   'session_id',
   'payment_id',

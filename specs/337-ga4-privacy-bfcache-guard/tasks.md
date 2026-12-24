@@ -44,6 +44,7 @@
 - [x] T019 Extend `__tests__/google-analytics.test.js` (20 tests) and `tests/visual/security-headers.spec.ts` (5 tests) for startup masking/recovery, encoded prefixes, inherited keys, original/encoded session verification, delayed GA page_view checks, bfcache restore without sensitive data, and reload recovery; rerun TypeScript and Prettier.
 - [x] T020 Rebuild fresh with `NEXT_PUBLIC_GA_MEASUREMENT_ID=G-KJ761JL5FD`; verify `tests/visual/security-headers.spec.ts` 5/5, reveal-route tests in `tests/visual/lucky-reveal-selection.spec.ts` 2/2, and a real gtag probe (13 `/g/collect` requests all 204, one `page_view` per recorded phase, zero sensitive hits, empty `pageErrors`, bfcache restore with zero new requests after 7 seconds and clean equal-URL historyChange, reload recovery verified). Measure fresh build excluding `.next/cache`: `104,031,154` bytes total (about 99.2 MiB), below 495 MiB.
 - [x] T021 Update Spec 337 documents, Memory Bank and PR body to replace the old zero-request claim with the corrected bfcache diagnosis and final evidence; run `./freebuff-verify.sh --pre-submit`, commit and push, and leave PR #2246 open and unmerged for owner review.
+- [x] T022 Fix second-round HeyDeer review finding (Medium maintainability): add `SENSITIVE_ENCODED_REVEAL_ID` (`%63s_test_synthetic_guard`) to `SENSITIVE_ANALYTICS_MARKERS` so a single-decoded encoded reveal path in a GA4 collect URL or POST body fails the browser assertions; rerun `tests/visual/security-headers.spec.ts` (5/5 passed), `pnpm exec tsc --noEmit` and Prettier.
 
 ## Dependencies and execution order
 
@@ -51,4 +52,4 @@
 - T004-T005 fix the production guard and inline initializer; T006-T007 add bfcache and referrer protection.
 - T008-T010 follow the implementation and verify the contracts.
 - T011-T015 follow all edits and verification.
-- T016-T021 follow PR review and supersede the earlier bfcache masking approach with startup masking and reload recovery.
+- T016-T022 follow PR review and supersede the earlier bfcache masking approach with startup masking and reload recovery; T022 adds the encoded reveal marker to the GA4 browser payload assertions.
