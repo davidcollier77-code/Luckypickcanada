@@ -38,6 +38,29 @@ const FEATURE_METADATA_FILES = [
 
 const imgTags = (source) => source.match(/<img\b[^>]*>/g) ?? [];
 
+const featureMetadataBlock = (file) => {
+  const source = read(file);
+  expect(source, file).not.toContain('siteDescription');
+  const start = source.indexOf('export const metadata = {');
+  expect(start, `${file} metadata export`).toBeGreaterThan(-1);
+  const end = source.indexOf('\n};', start);
+  expect(end, `${file} metadata end`).toBeGreaterThan(start);
+  return source.slice(start, end);
+};
+
+const nestedMetadataBlock = (block, file, name) => {
+  const start = block.indexOf(`\n  ${name}: {`);
+  expect(start, `${file} ${name} block`).toBeGreaterThan(-1);
+  const open = block.indexOf('{', start);
+  let depth = 0;
+  for (let index = open; index < block.length; index += 1) {
+    if (block[index] === '{') depth += 1;
+    else if (block[index] === '}') depth -= 1;
+    if (depth === 0) return block.slice(open + 1, index);
+  }
+  throw new Error(`${file} ${name} block is not closed`);
+};
+
 describe('homepage description metadata', () => {
   it('publishes the concise approved wording at 158 characters', () => {
     const declaration = layoutSource.match(
@@ -132,7 +155,21 @@ describe('homepage description metadata', () => {
 
   it('keeps feature-page metadata separate from the root constant', () => {
     for (const file of FEATURE_METADATA_FILES) {
-      expect(read(file), file).not.toContain('siteDescription');
+      const block = featureMetadataBlock(file);
+      const standard = block.match(/\n  description: '([^']+)',/)?.[1];
+      expect(standard, `${file} standard description`).toBeTruthy();
+      expect(standard, `${file} standard description`).not.toBe(
+        APPROVED_DESCRIPTION,
+      );
+
+      for (const surface of ['openGraph', 'twitter']) {
+        const nested = nestedMetadataBlock(block, file, surface);
+        const description = nested.match(/description: '([^']+)'/)?.[1];
+        expect(description, `${file} ${surface} description`).toBeTruthy();
+        expect(description, `${file} ${surface} description`).not.toBe(
+          APPROVED_DESCRIPTION,
+        );
+      }
     }
   });
 });
@@ -157,6 +194,9 @@ describe('homepage image alternative text', () => {
 
   it('keeps useful alternatives on the meaningful hero emblem and Facebook cover', () => {
     expect(heroSource).toMatch(/function HeroArtwork\(\{ alt = ''/);
+    const heroImg = imgTags(heroSource)[0];
+    expect(heroImg, 'Hero artwork image').toBeDefined();
+    expect(heroImg).toContain('alt={alt}');
     expect(heroSource).toContain(
       'alt="Lucky Pick Canada emblem with a maple leaf and clover set against a starry sky."',
     );
