@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   PENDING_CHECKOUT_SESSION_STATE_KEY,
+  REVEAL_RECOVERY_STATE_KEY,
   applySensitiveUrlGuard,
   buildGoogleAnalyticsConfig,
   buildSensitiveUrlGuardScript,
@@ -47,7 +48,7 @@ function runInlineScript(config, { href, referrer = '' }) {
 
 function createGuardWindow(href, { state = null } = {}) {
   const location = new URL(href);
-  const calls = { replaceState: [], assign: [], listeners: [] };
+  const calls = { replaceState: [], replace: [], assign: [], listeners: [] };
   const windowListeners = [];
   const win = {
     location: {
@@ -65,6 +66,9 @@ function createGuardWindow(href, { state = null } = {}) {
       },
       assign(target) {
         calls.assign.push(target);
+      },
+      replace(target) {
+        calls.replace.push(target);
       },
     },
     history: {
@@ -144,6 +148,7 @@ describe('Google Analytics configuration helper', () => {
     expect(analyticsSource).not.toContain('sanitizeAnalyticsUrl.toString()');
     expect(guardScript).toContain('window');
     expect(guardScript).toContain('addEventListener');
+    expect(guardScript).toContain(REVEAL_RECOVERY_STATE_KEY);
   });
 
   it('does not configure Google Analytics when the measurement ID is missing or malformed', () => {
@@ -225,6 +230,11 @@ describe('analytics URL privacy', () => {
       ),
     ).toBe('https://luckypickcanada.ca/about?x=1');
     expect(
+      sanitizeAnalyticsUrl(
+        'https://luckypickcanada.ca/about?constructor=1&__proto__=1',
+      ),
+    ).toBe('https://luckypickcanada.ca/about?constructor=1&__proto__=1');
+    expect(
       sanitizeAnalyticsUrl('https://luckypickcanada.ca/reveal/abc?x=1'),
     ).toBe('https://luckypickcanada.ca/reveal/abc?x=1');
     expect(
@@ -278,6 +288,8 @@ describe('analytics URL privacy', () => {
       'https://luckypickcanada.ca/reveal/pi_123?session_id=cs_live_SECRET',
       'https://luckypickcanada.ca/reveal/abc?x=1&payment_id=pi_123',
       'https://luckypickcanada.ca/about?x=1&recipientEmail=person%40example.com',
+      'https://luckypickcanada.ca/about?x=1&constructor=1&__proto__=1',
+      'https://luckypickcanada.ca/reveal/abc?constructor=1&__proto__=1',
       'https://luckypickcanada.ca/lucky-meter',
     ];
     for (const href of urls) {
@@ -312,21 +324,34 @@ describe('analytics URL privacy', () => {
       'https://luckypickcanada.ca/reveal/cs_live_SECRET?recipientEmail=person%40example.com#top',
     );
     applySensitiveUrlGuard(reveal.win);
-    expect(reveal.location.href).toBe(
-      'https://luckypickcanada.ca/reveal/cs_live_SECRET#top',
+    expect(reveal.location.href).toBe('https://luckypickcanada.ca/reveal#top');
+    expect(reveal.calls.replaceState).toEqual([
+      {
+        state: { [REVEAL_RECOVERY_STATE_KEY]: 'cs_live_SECRET' },
+        url: 'https://luckypickcanada.ca/reveal#top',
+      },
+    ]);
+
+    const inheritedKeys = createGuardWindow(
+      'https://luckypickcanada.ca/about?constructor=1&__proto__=1',
     );
+    applySensitiveUrlGuard(inheritedKeys.win);
+    expect(inheritedKeys.location.href).toBe(
+      'https://luckypickcanada.ca/about?constructor=1&__proto__=1',
+    );
+    expect(inheritedKeys.calls.replaceState).toHaveLength(0);
   });
 
   it('cleans a restored sensitive address on a persisted pageshow without calling the wrapped history method', () => {
-    const reveal = createGuardWindow(
-      'https://luckypickcanada.ca/reveal/cs_live_SECRET?recipientEmail=person%40example.com&payment_id=pi_live_SECRET&session_id=cs_live_SECRET#top',
-      { state: { keep: 'yes' } },
-    );
+    // Sensitive URLs are masked at startup; simulate a location that becomes
+    // sensitive after startup (for example a pre-existing bfcache entry) to
+    // verify the pageshow defense as well.
+    const reveal = createGuardWindow('https://luckypickcanada.ca/about');
     applySensitiveUrlGuard(reveal.win);
-    expect(reveal.location.href).toBe(
-      'https://luckypickcanada.ca/reveal/cs_live_SECRET#top',
-    );
-    expect(reveal.calls.replaceState).toHaveLength(1);
+    expect(reveal.calls.replaceState).toHaveLength(0);
+
+    reveal.location.href =
+      'https://luckypickcanada.ca/reveal/cs_live_SECRET?recipientEmail=person%40example.com&payment_id=pi_live_SECRET&session_id=cs_live_SECRET#top';
 
     // gtag.js wraps history.replaceState after load. The guard captured the
     // native method before that, so cleanup must not use the wrapped method.
@@ -340,20 +365,21 @@ describe('analytics URL privacy', () => {
     expect(pageshowListeners[0].capture).toBe(true);
     reveal.dispatchWindowEvent('pageshow', { persisted: true });
     expect(reveal.location.href).toBe('https://luckypickcanada.ca/reveal#top');
-    expect(reveal.calls.replaceState).toHaveLength(2);
-    expect(reveal.win.history.state).toEqual({ keep: 'yes' });
+    expect(reveal.calls.replaceState).toHaveLength(1);
+    expect(reveal.win.history.state).toEqual({
+      [REVEAL_RECOVERY_STATE_KEY]: 'cs_live_SECRET',
+    });
 
     const freshReveal = createGuardWindow(
       'https://luckypickcanada.ca/reveal/cs_live_SECRET?payment_id=pi_live_SECRET',
     );
     applySensitiveUrlGuard(freshReveal.win);
-    expect(freshReveal.location.href).toBe(
-      'https://luckypickcanada.ca/reveal/cs_live_SECRET',
-    );
+    expect(freshReveal.location.href).toBe('https://luckypickcanada.ca/reveal');
+    expect(freshReveal.win.history.state).toEqual({
+      [REVEAL_RECOVERY_STATE_KEY]: 'cs_live_SECRET',
+    });
     freshReveal.dispatchWindowEvent('pageshow', { persisted: false });
-    expect(freshReveal.location.href).toBe(
-      'https://luckypickcanada.ca/reveal/cs_live_SECRET',
-    );
+    expect(freshReveal.location.href).toBe('https://luckypickcanada.ca/reveal');
     expect(freshReveal.calls.replaceState).toHaveLength(1);
 
     const ordinary = createGuardWindow('https://luckypickcanada.ca/about?x=1');
@@ -361,6 +387,146 @@ describe('analytics URL privacy', () => {
     ordinary.dispatchWindowEvent('pageshow', { persisted: true });
     expect(ordinary.location.href).toBe('https://luckypickcanada.ca/about?x=1');
     expect(ordinary.calls.replaceState).toHaveLength(0);
+  });
+
+  it('masks a paid reveal before hydration and recovers it through history state on reload without affecting ordinary /reveal visits', () => {
+    const restored = createGuardWindow(
+      'https://luckypickcanada.ca/reveal/cs_live_SECRET',
+      { state: { keep: 'yes' } },
+    );
+    applySensitiveUrlGuard(restored.win);
+    expect(restored.location.href).toBe('https://luckypickcanada.ca/reveal');
+    expect(restored.win.history.state).toEqual({
+      keep: 'yes',
+      [REVEAL_RECOVERY_STATE_KEY]: 'cs_live_SECRET',
+    });
+    expect(restored.calls.replaceState).toHaveLength(1);
+    restored.dispatchWindowEvent('pageshow', { persisted: true });
+    expect(restored.location.href).toBe('https://luckypickcanada.ca/reveal');
+    expect(restored.calls.replaceState).toHaveLength(1);
+
+    const recovered = createGuardWindow('https://luckypickcanada.ca/reveal', {
+      state: restored.win.history.state,
+    });
+    applySensitiveUrlGuard(recovered.win);
+    expect(recovered.calls.replace).toEqual(['/reveal/cs_live_SECRET']);
+    expect(recovered.calls.replaceState).toHaveLength(0);
+
+    const ordinaryReveal = createGuardWindow(
+      'https://luckypickcanada.ca/reveal',
+      { state: { keep: 'yes' } },
+    );
+    applySensitiveUrlGuard(ordinaryReveal.win);
+    expect(ordinaryReveal.calls.replace).toEqual([]);
+    expect(ordinaryReveal.calls.replaceState).toHaveLength(0);
+
+    const forgedState = createGuardWindow('https://luckypickcanada.ca/reveal', {
+      state: { [REVEAL_RECOVERY_STATE_KEY]: '../about' },
+    });
+    applySensitiveUrlGuard(forgedState.win);
+    expect(forgedState.calls.replace).toEqual([]);
+
+    const directReveal = createGuardWindow(
+      'https://luckypickcanada.ca/reveal/cs_live_SECRET',
+    );
+    applySensitiveUrlGuard(directReveal.win);
+    expect(directReveal.calls.replace).toEqual([]);
+    expect(directReveal.location.href).toBe(
+      'https://luckypickcanada.ca/reveal',
+    );
+    expect(directReveal.win.history.state).toEqual({
+      [REVEAL_RECOVERY_STATE_KEY]: 'cs_live_SECRET',
+    });
+  });
+
+  it('recognizes percent-encoded Stripe reveal prefixes for startup masking, click interception and bfcache cleanup', () => {
+    const encodedReveal = createGuardWindow(
+      'https://luckypickcanada.ca/reveal/%63s_live_SECRET?recipientEmail=person%40example.com',
+    );
+    applySensitiveUrlGuard(encodedReveal.win);
+    expect(encodedReveal.location.href).toBe(
+      'https://luckypickcanada.ca/reveal',
+    );
+    expect(encodedReveal.win.history.state).toEqual({
+      [REVEAL_RECOVERY_STATE_KEY]: 'cs_live_SECRET',
+    });
+    expect(encodedReveal.calls.replaceState).toHaveLength(1);
+
+    // Simulate a percent-encoded reveal URL that becomes current after the
+    // guard initialized, so click interception and bfcache cleanup are still
+    // exercised.
+    const encodedClick = createGuardWindow('https://luckypickcanada.ca/');
+    applySensitiveUrlGuard(encodedClick.win);
+    encodedClick.location.href =
+      'https://luckypickcanada.ca/reveal/%63s_live_SECRET?recipientEmail=person%40example.com';
+    let encodedPrevented = false;
+    let encodedStopped = false;
+    encodedClick.calls.listeners[0].handler({
+      defaultPrevented: false,
+      button: 0,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      target: {
+        closest: () => ({
+          target: '',
+          hasAttribute: () => false,
+          getAttribute: () => '/about',
+          href: 'https://luckypickcanada.ca/about',
+        }),
+      },
+      preventDefault() {
+        encodedPrevented = true;
+      },
+      stopImmediatePropagation() {
+        encodedStopped = true;
+      },
+    });
+    expect(encodedPrevented).toBe(true);
+    expect(encodedStopped).toBe(true);
+    expect(encodedClick.calls.assign).toEqual([
+      'https://luckypickcanada.ca/about',
+    ]);
+
+    encodedClick.dispatchWindowEvent('pageshow', { persisted: true });
+    expect(encodedClick.location.href).toBe(
+      'https://luckypickcanada.ca/reveal',
+    );
+    expect(encodedClick.win.history.state).toEqual({
+      [REVEAL_RECOVERY_STATE_KEY]: 'cs_live_SECRET',
+    });
+
+    const malformed = createGuardWindow(
+      'https://luckypickcanada.ca/reveal/%E0%A4%A',
+    );
+    applySensitiveUrlGuard(malformed.win);
+    expect(malformed.location.href).toBe(
+      'https://luckypickcanada.ca/reveal/%E0%A4%A',
+    );
+    expect(malformed.calls.replaceState).toHaveLength(0);
+    let malformedPrevented = false;
+    malformed.calls.listeners[0].handler({
+      defaultPrevented: false,
+      button: 0,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      target: {
+        closest: () => ({
+          target: '',
+          hasAttribute: () => false,
+          getAttribute: () => '/about',
+          href: 'https://luckypickcanada.ca/about',
+        }),
+      },
+      preventDefault() {
+        malformedPrevented = true;
+      },
+      stopImmediatePropagation() {},
+    });
+    expect(malformedPrevented).toBe(false);
   });
 
   it('builds a self-contained guard script that runs with only window', () => {
@@ -378,10 +544,9 @@ describe('analytics URL privacy', () => {
   });
 
   it('forces full document navigation for internal links on sensitive URLs', () => {
-    const reveal = createGuardWindow(
-      'https://luckypickcanada.ca/reveal/cs_live_SECRET',
-    );
+    const reveal = createGuardWindow('https://luckypickcanada.ca/');
     applySensitiveUrlGuard(reveal.win);
+    reveal.location.href = 'https://luckypickcanada.ca/reveal/cs_live_SECRET';
     expect(reveal.calls.listeners).toHaveLength(1);
     expect(reveal.calls.listeners[0].capture).toBe(true);
 

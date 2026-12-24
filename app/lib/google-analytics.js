@@ -8,10 +8,12 @@
  * property's history tracking enabled, that would record each navigation twice.
  *
  * Automatic history tracking reports the current URL as the page location and
- * the previous URL as the page referrer. Checkout session ids and recipient
- * email addresses must therefore be removed from the address bar before the
- * analytics configuration runs, and Stripe reveal URLs must use a full document
- * navigation when leaving the page.
+ * the previous URL as the page referrer. Checkout session ids, recipient email
+ * addresses and Stripe reveal ids must therefore be removed from the address bar
+ * before the analytics configuration runs. The Stripe reveal id is kept in
+ * private history state so a reload can recover the paid reveal, and any
+ * remaining sensitive location still forces a full document navigation when
+ * leaving the page.
  *
  * Both inline browser scripts are static text instead of serialized functions.
  * Next.js's production minifier injects `__name(...)` calls into named
@@ -22,6 +24,12 @@ const GA4_MEASUREMENT_ID_PATTERN = /^G-[A-Z0-9]+$/;
 
 /** History-state key used to hand a paid checkout session to the homepage. */
 export const PENDING_CHECKOUT_SESSION_STATE_KEY = 'lpcCheckoutSessionId';
+
+/**
+ * History-state key used to keep a masked Stripe reveal id recoverable when the
+ * visitor reloads a bfcache-restored reveal history entry.
+ */
+export const REVEAL_RECOVERY_STATE_KEY = 'lpcRevealRecoveryId';
 
 /**
  * Removes checkout identifiers and recipient email addresses from a URL before
@@ -70,19 +78,40 @@ export function sanitizeAnalyticsUrl(rawUrl) {
 /**
  * Runs before hydration and analytics configuration. It removes sensitive
  * checkout and recipient parameters from the address bar, hands a paid checkout
- * session to the homepage through history state, forces same-origin link
- * clicks on remaining sensitive URLs to use full document navigation so GA4
- * history events cannot record them as page locations or referrers, and cleans
- * a restored sensitive address on bfcache pageshow.
+ * session to the homepage through history state, masks Stripe reveal paths to
+ * `/reveal` before gtag.js can store the raw path while keeping the reveal id
+ * recoverable through private history state, forces same-origin link clicks on
+ * remaining sensitive URLs to use full document navigation so GA4 history
+ * events cannot record them as page locations or referrers, and cleans a
+ * restored sensitive address on bfcache pageshow.
  */
 const SENSITIVE_URL_GUARD_SCRIPT = String.raw`(function (win) {
   if (!win || !win.location) return;
 
   var sensitiveNames = ['session_id', 'payment_id', 'recipientemail'];
+  var revealRecoveryStateKey = 'lpcRevealRecoveryId';
+  var revealIdPattern = /^(?:cs_|pi_)[A-Za-z0-9_]+$/i;
   var nativeReplaceState = win.history && win.history.replaceState;
 
   function isSensitiveParam(name) {
     return sensitiveNames.indexOf(String(name).toLowerCase()) !== -1;
+  }
+
+  function decodePathSegment(segment) {
+    if (typeof segment !== 'string' || segment === '') return '';
+    try {
+      return decodeURIComponent(segment);
+    } catch (error) {
+      // Keep the raw segment when it cannot be decoded.
+      return segment;
+    }
+  }
+
+  function getSensitiveRevealId(rawPath) {
+    var segments = String(rawPath || '').split('/');
+    if (segments[1] !== 'reveal' || !segments[2]) return '';
+    var segment = decodePathSegment(segments[2]);
+    return /^(?:cs_|pi_)/i.test(segment) ? segment : '';
   }
 
   function sanitizeUrl(rawUrl) {
@@ -102,17 +131,8 @@ const SENSITIVE_URL_GUARD_SCRIPT = String.raw`(function (win) {
       }
     }
 
-    var segments = url.pathname.split('/');
-    if (segments[1] === 'reveal' && segments[2]) {
-      var segment = segments[2];
-      try {
-        segment = decodeURIComponent(segment);
-      } catch (error) {
-        // Keep the raw segment when it cannot be decoded.
-      }
-      if (/^(?:cs_|pi_)/i.test(segment)) {
-        url.pathname = '/reveal';
-      }
+    if (getSensitiveRevealId(url.pathname)) {
+      url.pathname = '/reveal';
     }
 
     return url.toString();
@@ -120,7 +140,7 @@ const SENSITIVE_URL_GUARD_SCRIPT = String.raw`(function (win) {
 
   function isSensitiveLocation() {
     var path = win.location.pathname || '';
-    if (/^\/reveal\/(?:cs_|pi_)/i.test(path)) return true;
+    if (getSensitiveRevealId(path)) return true;
 
     try {
       var params = new URLSearchParams(win.location.search || '');
@@ -150,6 +170,21 @@ const SENSITIVE_URL_GUARD_SCRIPT = String.raw`(function (win) {
   try {
     var nextUrl = new URL(win.location.href);
     var currentState = win.history && win.history.state;
+
+    if (
+      nextUrl.pathname === '/reveal' &&
+      currentState &&
+      typeof currentState === 'object' &&
+      typeof currentState[revealRecoveryStateKey] === 'string' &&
+      revealIdPattern.test(currentState[revealRecoveryStateKey]) &&
+      typeof win.location.replace === 'function'
+    ) {
+      win.location.replace(
+        '/reveal/' + encodeURIComponent(currentState[revealRecoveryStateKey]),
+      );
+      return;
+    }
+
     var nextState =
       currentState && typeof currentState === 'object'
         ? Object.assign({}, currentState)
@@ -174,6 +209,17 @@ const SENSITIVE_URL_GUARD_SCRIPT = String.raw`(function (win) {
       if (isSensitiveParam(names[index])) {
         nextUrl.searchParams.delete(names[index]);
       }
+    }
+
+    // Mask the Stripe reveal path before hydration and analytics load so
+    // gtag.js never stores the raw reveal URL as its previous location. The
+    // reveal id stays recoverable through private history state on reload.
+    var revealId = getSensitiveRevealId(nextUrl.pathname);
+    if (revealId) {
+      nextState = nextState || {};
+      nextState[revealRecoveryStateKey] = revealId;
+      nextUrl.pathname = '/reveal';
+      stateChanged = true;
     }
 
     var nextHref = nextUrl.toString();
@@ -246,7 +292,17 @@ const SENSITIVE_URL_GUARD_SCRIPT = String.raw`(function (win) {
         try {
           var cleanUrl = sanitizeUrl(win.location.href);
           if (cleanUrl === win.location.href) return;
-          replaceCurrentUrl(win.history ? win.history.state : null, cleanUrl);
+          var nextState = win.history ? win.history.state : null;
+          var revealId = getSensitiveRevealId(win.location.pathname || '');
+          if (revealId) {
+            var recoveryState =
+              nextState && typeof nextState === 'object'
+                ? Object.assign({}, nextState)
+                : {};
+            recoveryState[revealRecoveryStateKey] = revealId;
+            nextState = recoveryState;
+          }
+          replaceCurrentUrl(nextState, cleanUrl);
         } catch (error) {
           // Ignore malformed URLs; the page must continue to load.
         }
@@ -289,10 +345,10 @@ gtag('js', new Date());
       return rawUrl;
     }
 
-    var sensitiveParams = { session_id: true, payment_id: true, recipientemail: true };
+    var sensitiveNames = ['session_id', 'payment_id', 'recipientemail'];
     var keys = Array.from(url.searchParams.keys());
     for (var index = 0; index < keys.length; index += 1) {
-      if (sensitiveParams[String(keys[index]).toLowerCase()]) {
+      if (sensitiveNames.indexOf(String(keys[index]).toLowerCase()) !== -1) {
         url.searchParams.delete(keys[index]);
       }
     }

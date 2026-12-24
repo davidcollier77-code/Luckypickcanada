@@ -31,5 +31,6 @@
 
 ## Notes
 
-- The specification records the confirmed live `__name` guard crash and click-navigation privacy leak, and distinguishes it from the bfcache P2 finding (gtag bfcache auto-event inactive in observed production, underlying risk hardened defensively).
+- The specification records the confirmed live `__name` guard crash and click-navigation privacy leak. Review remediation corrected the earlier bfcache conclusion: masking only on `pageshow` left gtag's stored previous URL raw, and Next.js's restore `replaceState` emitted a delayed `page_view` leaking the reveal id in `dr`. The final design masks Stripe reveal paths at startup before hydration and analytics load, keeps the id recoverable in private history state, and was verified with a real-tag probe that waited past the GA4 batch window.
+- Valid reviewer findings (masked-reveal reload recovery, percent-encoded prefix decoding, inline sanitizer inherited-key lookup, and the bfcache documentation overclaim) are fixed; the invalid Amazon Q launch-failure concern required no change.
 - Google-side Realtime/DebugView confirmation is an owner-side check because no authorized read-only GA4 connection is available.

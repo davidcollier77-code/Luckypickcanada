@@ -36,9 +36,19 @@
 - [x] T014 Health-check and update relevant Memory Bank files (`activeContext.md`, `techContext.md`, `progress.md`; keep `projectBrief.md` stable), mark Spec 337 tasks complete, update Spec status, measure accumulation, review the final diff and confirm a clean worktree.
 - [x] T015 Commit and push the branch, open one regular non-draft PR against `main` following `PR_SUBMISSION.md`, and report exact evidence, limitations (including Google-side Realtime owner verification), source branch, base and full HEAD SHA; leave the PR open and unmerged.
 
+## Phase 6: PR review remediation (PR #2246)
+
+- [x] T016 Verify all reviewer findings from Amazon Q, HeyDeer and Pullfrog. Valid findings: masked-reveal reload recovery, percent-encoded Stripe prefix bypass, inline sanitizer inherited-key lookup (`constructor`/`__proto__`), and an overclaimed bfcache test result. Invalid finding: Amazon Q's `browser.close()` launch-failure note (launch precedes `try`, so `finally` is not entered); no code change.
+- [x] T017 Add `REVEAL_RECOVERY_STATE_KEY`, decode reveal path segments consistently, recover a reloaded masked reveal through `location.replace('/reveal/<id>')`, and replace the inline GA sanitizer's object lookup with an exact-match array.
+- [x] T018 Reproduce the delayed bfcache `dr` leak with a slower real-tag probe; fix it by masking sensitive reveal paths at startup before hydration and analytics load while storing the decoded id in private history state, so gtag never stores the raw reveal path and Next.js's restore `replaceState` has equal clean `/reveal` old/new URLs.
+- [x] T019 Extend `__tests__/google-analytics.test.js` (20 tests) and `tests/visual/security-headers.spec.ts` (5 tests) for startup masking/recovery, encoded prefixes, inherited keys, original/encoded session verification, delayed GA page_view checks, bfcache restore without sensitive data, and reload recovery; rerun TypeScript and Prettier.
+- [x] T020 Rebuild fresh with `NEXT_PUBLIC_GA_MEASUREMENT_ID=G-KJ761JL5FD`; verify `tests/visual/security-headers.spec.ts` 5/5, reveal-route tests in `tests/visual/lucky-reveal-selection.spec.ts` 2/2, and a real gtag probe (13 `/g/collect` requests all 204, one `page_view` per recorded phase, zero sensitive hits, empty `pageErrors`, bfcache restore with zero new requests after 7 seconds and clean equal-URL historyChange, reload recovery verified). Measure fresh build excluding `.next/cache`: `104,031,154` bytes total (about 99.2 MiB), below 495 MiB.
+- [x] T021 Update Spec 337 documents, Memory Bank and PR body to replace the old zero-request claim with the corrected bfcache diagnosis and final evidence; run `./freebuff-verify.sh --pre-submit`, commit and push, and leave PR #2246 open and unmerged for owner review.
+
 ## Dependencies and execution order
 
 - T003 precedes implementation.
 - T004-T005 fix the production guard and inline initializer; T006-T007 add bfcache and referrer protection.
 - T008-T010 follow the implementation and verify the contracts.
 - T011-T015 follow all edits and verification.
+- T016-T021 follow PR review and supersede the earlier bfcache masking approach with startup masking and reload recovery.

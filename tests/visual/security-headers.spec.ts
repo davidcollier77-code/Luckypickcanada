@@ -1,4 +1,6 @@
-import { chromium, expect, test } from '@playwright/test';
+import { chromium, expect, test, type Page } from '@playwright/test';
+
+test.describe.configure({ timeout: 120_000 });
 
 const SENSITIVE_REVEAL_ID = 'cs_test_synthetic_guard';
 const SENSITIVE_PAYMENT_ID = 'pi_test_synthetic_guard';
@@ -31,6 +33,32 @@ function expectNoSensitiveAnalyticsData(payloads: string[]) {
       ).not.toContain(marker.toLowerCase());
     }
   }
+}
+
+async function waitForAnalyticsPageView(
+  page: Page,
+  payloads: string[],
+  startIndex: number,
+  timeoutMs = 12_000,
+) {
+  const hasAnalytics = await page.evaluate(() =>
+    Boolean(document.querySelector('script#google-analytics-src')),
+  );
+  if (!hasAnalytics) return false;
+
+  const pageViewPattern = /(?:^|[&\r\n])en=page_view(?:[&\r\n]|$)/;
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (
+      payloads
+        .slice(startIndex)
+        .some((payload) => pageViewPattern.test(payload))
+    ) {
+      return true;
+    }
+    await page.waitForTimeout(150);
+  }
+  return false;
 }
 
 /**
@@ -139,6 +167,7 @@ test('runs the production sensitive URL guard and keeps synthetic reveal data ou
 }) => {
   const pageErrors: string[] = [];
   const collectPayloads: string[] = [];
+  const verifySessionRequests: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => {
     if (/__name is not defined|ReferenceError/i.test(message.text())) {
@@ -151,54 +180,97 @@ test('runs the production sensitive URL guard and keeps synthetic reveal data ou
         decodeCollectPayload(request.url(), request.postData()),
       );
     }
+    if (request.url().includes('/api/verify-session')) {
+      verifySessionRequests.push(request.url());
+    }
   });
 
   const sensitivePath = `/reveal/${SENSITIVE_REVEAL_ID}`;
   const sensitiveUrl =
     `${sensitivePath}?recipientEmail=${SENSITIVE_EMAIL_ENCODED}` +
     `&session_id=${SENSITIVE_REVEAL_ID}&payment_id=${SENSITIVE_PAYMENT_ID}`;
+  const revealStart = collectPayloads.length;
   const response = await page.goto(sensitiveUrl, {
     waitUntil: 'domcontentloaded',
   });
   expect(response?.status()).toBe(200);
 
   // The production guard must run without the minifier's undefined __name
-  // helper, and must strip all sensitive query parameters before hydration.
-  await expect(page).toHaveURL(new RegExp(`${sensitivePath}$`));
+  // helper, mask the reveal path and strip all sensitive query parameters
+  // before hydration, and keep the reveal id recoverable in private state.
+  await expect(page).toHaveURL(/\/reveal$/);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window.history.state as { lpcRevealRecoveryId?: string } | null)
+            ?.lpcRevealRecoveryId ?? '',
+      ),
+    )
+    .toBe(SENSITIVE_REVEAL_ID);
   expect(pageErrors).toEqual([]);
 
-  // Mark the current JavaScript heap. Only an SPA history change keeps this
-  // marker; a full document navigation removes it.
-  await page.evaluate(() => {
-    (
-      window as unknown as { __lpcGuardSpaMarker?: string }
-    ).__lpcGuardSpaMarker = 'same-document';
-  });
+  // The server-rendered paid reveal must still verify the original session id
+  // after the address has been masked.
+  await expect
+    .poll(() =>
+      verifySessionRequests.some((url) =>
+        url.includes(`/api/verify-session?session_id=${SENSITIVE_REVEAL_ID}`),
+      ),
+    )
+    .toBe(true);
+  await waitForAnalyticsPageView(page, collectPayloads, revealStart);
 
+  const aboutStart = collectPayloads.length;
   const footerAbout = page.locator('footer a[href="/about"]').first();
   await expect(footerAbout).toBeVisible();
   await footerAbout.click();
   await page.waitForLoadState('load');
   await expect(page).toHaveURL(/\/about$/);
+  await waitForAnalyticsPageView(page, collectPayloads, aboutStart);
 
-  const markerSurvived = await page.evaluate(() =>
-    Boolean(
-      (window as unknown as { __lpcGuardSpaMarker?: string })
-        .__lpcGuardSpaMarker,
-    ),
-  );
-  expect(markerSurvived).toBe(false);
+  // A percent-encoded Stripe prefix must still be recognized, masked and
+  // stored as the decoded reveal id, so verification and analytics both stay
+  // clean on that route too.
+  const encodedPath = '/reveal/%63s_test_synthetic_guard';
+  const encodedUrl =
+    `${encodedPath}?recipientEmail=${SENSITIVE_EMAIL_ENCODED}` +
+    `&session_id=${SENSITIVE_REVEAL_ID}&payment_id=${SENSITIVE_PAYMENT_ID}`;
+  const verifyCountBeforeEncoded = verifySessionRequests.length;
+  const encodedStart = collectPayloads.length;
+  const encodedResponse = await page.goto(encodedUrl, {
+    waitUntil: 'domcontentloaded',
+  });
+  expect(encodedResponse?.status()).toBe(200);
+  await expect(page).toHaveURL(/\/reveal$/);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window.history.state as { lpcRevealRecoveryId?: string } | null)
+            ?.lpcRevealRecoveryId ?? '',
+      ),
+    )
+    .toBe(SENSITIVE_REVEAL_ID);
+  await expect
+    .poll(() =>
+      verifySessionRequests
+        .slice(verifyCountBeforeEncoded)
+        .some((url) =>
+          url.includes(`/api/verify-session?session_id=${SENSITIVE_REVEAL_ID}`),
+        ),
+    )
+    .toBe(true);
+  expect(pageErrors).toEqual([]);
+  await waitForAnalyticsPageView(page, collectPayloads, encodedStart);
 
-  // Wait briefly for the GA4 page_view of the About destination if analytics is
-  // configured; the privacy assertion still runs when analytics is absent.
-  if (collectPayloads.length === 0) {
-    await page
-      .waitForRequest((request) => request.url().includes('/g/collect'), {
-        timeout: 8_000,
-      })
-      .catch(() => null);
-  }
-  await page.waitForTimeout(500);
+  const encodedAboutStart = collectPayloads.length;
+  const encodedFooterAbout = page.locator('footer a[href="/about"]').first();
+  await expect(encodedFooterAbout).toBeVisible();
+  await encodedFooterAbout.click();
+  await page.waitForLoadState('load');
+  await expect(page).toHaveURL(/\/about$/);
+  await waitForAnalyticsPageView(page, collectPayloads, encodedAboutStart);
 
   expectNoSensitiveAnalyticsData(collectPayloads);
   expect(collectPayloads.join('\n')).not.toContain('\/reveal\/cs_');
@@ -233,12 +305,22 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
       }
     });
 
-    const sensitivePath = `/reveal/${SENSITIVE_REVEAL_ID}`;
     const sensitiveUrl =
-      `${origin}${sensitivePath}?recipientEmail=${SENSITIVE_EMAIL_ENCODED}` +
+      `${origin}/reveal/${SENSITIVE_REVEAL_ID}?recipientEmail=${SENSITIVE_EMAIL_ENCODED}` +
       `&session_id=${SENSITIVE_REVEAL_ID}&payment_id=${SENSITIVE_PAYMENT_ID}`;
+    const initialRevealStart = collectPayloads.length;
     await page.goto(sensitiveUrl, { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(new RegExp(`${sensitivePath}$`));
+    await expect(page).toHaveURL(`${origin}/reveal`);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window.history.state as { lpcRevealRecoveryId?: string } | null)
+              ?.lpcRevealRecoveryId ?? '',
+        ),
+      )
+      .toBe(SENSITIVE_REVEAL_ID);
+    await waitForAnalyticsPageView(page, collectPayloads, initialRevealStart);
 
     await page.evaluate(() => {
       const state = window as unknown as {
@@ -254,6 +336,7 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
     });
 
     // Full document navigation, matching the reveal page's Return Home path.
+    const homeStart = collectPayloads.length;
     const returnHome = page.getByRole('button', { name: /return home/i });
     if (
       await returnHome
@@ -268,6 +351,7 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
     await page.waitForURL(`${origin}/`);
     await page.waitForLoadState('load');
     await page.waitForTimeout(500);
+    await waitForAnalyticsPageView(page, collectPayloads, homeStart);
     const homeReferrer = await page.evaluate(() => document.referrer);
     expect(homeReferrer).not.toContain('/reveal/');
     expect(homeReferrer).not.toContain(SENSITIVE_REVEAL_ID);
@@ -289,6 +373,7 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
     });
 
     await page.waitForTimeout(300);
+    const restoreStart = collectPayloads.length;
     await page.goBack({ waitUntil: 'commit', timeout: 3_000 }).catch(() => {});
     await page.waitForFunction(
       () =>
@@ -301,6 +386,9 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
     const restoredReveal = await page.evaluate(() => ({
       href: location.href,
       referrer: document.referrer,
+      recoveryId:
+        (window.history.state as { lpcRevealRecoveryId?: string } | null)
+          ?.lpcRevealRecoveryId ?? '',
       pageshow:
         (
           window as unknown as {
@@ -309,11 +397,15 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
         ).__lpcRevealPageshow ?? [],
     }));
     expect(restoredReveal.href).toBe(`${origin}/reveal`);
+    expect(restoredReveal.recoveryId).toBe(SENSITIVE_REVEAL_ID);
     expect(restoredReveal.referrer).not.toContain(SENSITIVE_REVEAL_ID);
     expect(restoredReveal.referrer).not.toContain('session_id');
     expect(restoredReveal.referrer).not.toContain('payment_id');
     expect(restoredReveal.referrer).not.toContain(SENSITIVE_EMAIL);
     expect(restoredReveal.pageshow.some((event) => event.persisted)).toBe(true);
+    // Wait past the GA4 batch window so any delayed bfcache history event is
+    // captured before the privacy assertion runs.
+    await waitForAnalyticsPageView(page, collectPayloads, restoreStart, 10_000);
 
     await page
       .goForward({ waitUntil: 'commit', timeout: 3_000 })
@@ -339,6 +431,56 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
     expect(restoredHome.referrer).not.toContain('/reveal/');
     expect(restoredHome.referrer).not.toContain(SENSITIVE_REVEAL_ID);
     expect(restoredHome.pageshow.some((event) => event.persisted)).toBe(true);
+
+    // Reloading the masked history entry must reopen the same paid reveal and
+    // repeat server verification through private history state, while an
+    // ordinary /reveal visit still opens the daily card experience.
+    await page.goto(sensitiveUrl, { waitUntil: 'load' });
+    await expect(page).toHaveURL(`${origin}/reveal`);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.location.assign('/')).catch(() => {});
+    await page.waitForURL(`${origin}/`);
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(300);
+    await page.goBack({ waitUntil: 'commit', timeout: 3_000 }).catch(() => {});
+    await page.waitForFunction(
+      () =>
+        window.location.pathname === '/reveal' &&
+        Boolean(
+          (window.history.state as { lpcRevealRecoveryId?: string } | null)
+            ?.lpcRevealRecoveryId,
+        ),
+      null,
+      { timeout: 8_000 },
+    );
+    const recoveryState = await page.evaluate(
+      () =>
+        (window.history.state as { lpcRevealRecoveryId?: string } | null)
+          ?.lpcRevealRecoveryId ?? '',
+    );
+    expect(recoveryState).toBe(SENSITIVE_REVEAL_ID);
+
+    const recoveryStart = collectPayloads.length;
+    const verifyRequestPromise = page.waitForRequest(
+      (request) =>
+        request.url().includes('/api/verify-session') &&
+        request.url().includes(SENSITIVE_REVEAL_ID),
+      { timeout: 10_000 },
+    );
+    await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => null);
+    const verifyRequest = await verifyRequestPromise;
+    expect(verifyRequest.url()).toContain(`session_id=${SENSITIVE_REVEAL_ID}`);
+    await expect(page).toHaveURL(`${origin}/reveal`);
+    await waitForAnalyticsPageView(page, collectPayloads, recoveryStart);
+
+    // Navigate from another document so the ordinary /reveal entry starts
+    // without the private recovery state carried by the masked reveal entry.
+    await page.goto(`${origin}/about`, { waitUntil: 'load' });
+    await page.goto(`${origin}/reveal`, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(`${origin}/reveal`);
+    await expect(
+      page.getByRole('heading', { name: /Today.s Lucky Card/i }),
+    ).toBeVisible();
 
     // Ordinary full-document pages must still be eligible for bfcache.
     await page.goto(`${origin}/about`, { waitUntil: 'load' });
