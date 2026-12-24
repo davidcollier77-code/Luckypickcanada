@@ -5,6 +5,13 @@
 
 This file is a dated handoff snapshot, not a live branch or pull-request tracker. Query GitHub for current branches, pull requests, reviews and checks before relying on status.
 
+## Current task — Spec 338: expected test-mode Stripe session lookup logging
+
+- **Task record**: `specs/338-stripe-test-session-log-noise/`. Current production Workers Issues #2244 and #2245 both identify `GET /api/verify-session` requests using synthetic `cs_test_...` IDs, Headless Chrome, HTTP 400 and handled structured errors. The observed route catch writes every retrieval error through `console.error`.
+- **Implementation branch**: `fix/stripe-test-session-log-noise-338`, based on current `main` at `a5c557bda4f6d06a71078842955b57e16a4cfb35`. The route now classifies only the exact missing-session message matching the same supplied `cs_test_` ID and emits a fixed `console.info` message without the identifier. All other failures retain `console.error`; the existing HTTP 400 `Invalid session` response is unchanged.
+- **Regression coverage**: `__tests__/lucky-reveal-persistence.test.js` covers the expected test-mode missing session, missing live session, unexpected live-mode network failure and unrelated test-mode network failure.
+- **Verification limitation**: Library startup was run and reports Node.js 22.16.0, while the repository requires Node.js 26.x; pnpm 10.30.3 is unavailable. Repository tests, Prettier and `./freebuff-verify.sh --pre-submit` have not been run and must not be reported as passing. GitHub PR checks remain the required independent verification. No production deployment has been made.
+
 ## Latest verified project state
 
 - Main at this snapshot includes **Spec 331 — Image delivery optimization** (PR #2231), **Spec 332 — Community Map query timeout** (PR #2233), the upstream documentation snapshot refreshes through PR #2234, **Spec 333 — Homepage Page Analysis findings** (PR #2235), **Spec 334 — Google Analytics 4 restoration** (PR #2236), **Spec 335 — Homepage modal layering and shared scroll lock** (PR #2237) and **Spec 336 — Paid reveal focus containment, inert background and focus restoration** (PR #2238, merged as `5638893`). **Spec 337 — GA4 sensitive URL guard production fix and bfcache privacy hardening** is the current task, described below.
