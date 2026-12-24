@@ -7,6 +7,14 @@ import { recordLuckyRevealCreated } from '../../lucky-reveal-tally';
 
 export const runtime = 'nodejs';
 
+function isExpectedMissingTestCheckoutSession(error: unknown, sessionId: string) {
+  if (!sessionId.startsWith('cs_test_') || !(error instanceof Error)) {
+    return false;
+  }
+
+  return error.message === `No such checkout.session: ${sessionId}`;
+}
+
 function readStoredLuckyReveal(metadata: Record<string, string>) {
   const game = metadata.luckyPickGame === '7' ? '7' : '6';
   const expectedCount = game === '7' ? 7 : 6;
@@ -242,7 +250,11 @@ export async function GET(request: Request) {
       ...(reveal ? { reveal } : {}),
     });
   } catch (error) {
-    console.error('Session verification failed:', error);
+    if (isExpectedMissingTestCheckoutSession(error, sessionId)) {
+      console.info('Rejected an unknown test-mode Checkout Session during verification.');
+    } else {
+      console.error('Session verification failed:', error);
+    }
     return NextResponse.json({ error: 'Invalid session' }, { status: 400 });
   }
 }
