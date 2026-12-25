@@ -656,7 +656,8 @@ export async function getLuckyStoryMap({
   }
 
   try {
-    await ensureLuckyStoriesTable(database);
+    // getSql() starts the shared initializer; wait for it before map reads.
+    await initializeDatabase();
 
     let summary = await loadStorySummary(database, hours);
     const now = Date.now();
