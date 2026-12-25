@@ -4,7 +4,7 @@ Debian Reference
 
 Copyright © 2013-2026 Osamu Aoki
 
-    This Debian Reference (version 2.156) (2026-12-20 15:04:07 UTC)
+    This Debian Reference (version 2.157) (2026-12-24 03:43:55 UTC)
     is intended to provide a broad overview of the Debian system as a
     post-installation user's guide. It covers many aspects of system
     administration through shell-command examples for non-developers.
@@ -292,8 +292,6 @@ Preface
         8.2.2. The keyboard input for Wayland
         8.2.3. The input method support with IBus
         8.2.4. The input method support with Fcitx
-        8.2.5. The im-config package
-        8.2.6. I18n keyboard IM setup examples for Wayland
     8.3. The display output
         8.3.1. The terminal configuration
         8.3.2. East Asian Ambiguous Character Width Characters
@@ -716,7 +714,7 @@ Table of Contents
 4. Reminders for new users
 5. Some quotes for new users
 
-This Debian Reference (version 2.156) (2026-12-20 15:04:07 UTC) is
+This Debian Reference (version 2.157) (2026-12-24 03:43:55 UTC) is
 intended to provide a broad overview of the Debian system
 administration as a post-installation user guide.
 
@@ -956,13 +954,13 @@ For installation instructions, see:
 3.4. The popcon
 
     The popcon data is presented as the objective measure for the
-    popularity of each package. It was downloaded on 2026-12-19
-    01:20:36 UTC and contains the total submission of 299205 reports
-    over 231864 binary packages and 26 architectures.
+    popularity of each package. It was downloaded on 2026-12-23
+    12:50:00 UTC and contains the total submission of 297798 reports
+    over 230962 binary packages and 26 architectures.
 
     Note
 
-    Please note that the amd64 unstable archive contains only 79246
+    Please note that the amd64 unstable archive contains only 79301
     packages currently. The popcon data contains reports from many
     old system installations.
 
@@ -1308,10 +1306,10 @@ Chapter 1. GNU/Linux tutorials
     | package |popcon|size |              description               |
     |---------+------+-----+----------------------------------------|
     |mc       |V:42, |1590 |A text-mode full-screen file manager    |
-    |         |I:172 |     |                                        |
+    |         |I:173 |     |                                        |
     |---------+------+-----+----------------------------------------|
-    |sudo     |V:768,|6817 |A program to allow limited root         |
-    |         |I:872 |     |privileges to users                     |
+    |sudo     |V:766,|6817 |A program to allow limited root         |
+    |         |I:873 |     |privileges to users                     |
     |---------+------+-----+----------------------------------------|
     |         |V:82, |     |Unix text editor Vi IMproved, a         |
     |vim      |I:332 |4419 |programmers text editor (standard       |
@@ -1321,7 +1319,7 @@ Chapter 1. GNU/Linux tutorials
     |vim-tiny |I:979 |1931 |programmers text editor (compact        |
     |         |      |     |version)                                |
     |---------+------+-----+----------------------------------------|
-    |emacs-nox|V:3,  |46564|GNU project Emacs, the Lisp based       |
+    |emacs-nox|V:3,  |38035|GNU project Emacs, the Lisp based       |
     |         |I:12  |     |extensible text editor                  |
     |---------+------+-----+----------------------------------------|
     |w3m      |V:11, |2853 |Text-mode WWW browsers                  |
@@ -1349,9 +1347,9 @@ Chapter 1. GNU/Linux tutorials
     |developers-reference|V:0.2,|2656 |Guidelines and information   |
     |                    |I:2.1 |     |for Debian developers        |
     |--------------------+------+-----+-----------------------------|
-    |debmake-doc         |I:0.34|11807|Guide for Debian Maintainers |
+    |debmake-doc         |I:0.33|11807|Guide for Debian Maintainers |
     |--------------------+------+-----+-----------------------------|
-    |debian-history      |I:0.49|6513 |History of the Debian Project|
+    |debian-history      |I:0.47|6513 |History of the Debian Project|
     |--------------------+------+-----+-----------------------------|
     |debian-faq          |I:886 |791  |Debian FAQ                   |
     +---------------------------------------------------------------+
@@ -2531,13 +2529,13 @@ Chapter 1. GNU/Linux tutorials
     |    package    |popcon |size|POSIX|        description         |
     |               |       |    |shell|                            |
     |---------------+-------+----+-----+----------------------------|
-    |bash           |V:908, |7309|Yes  |Bash: the GNU Bourne Again  |
+    |bash           |V:910, |7309|Yes  |Bash: the GNU Bourne Again  |
     |               |I:1000 |    |     |SHell (de facto standard)   |
     |---------------+-------+----+-----+----------------------------|
     |bash-completion|V:43,  |1952|N/A  |programmable completion for |
     |               |I:965  |    |     |the bash shell              |
     |---------------+-------+----+-----+----------------------------|
-    |dash           |V:939, |211 |Yes  |Debian Almquist Shell, good |
+    |dash           |V:941, |211 |Yes  |Debian Almquist Shell, good |
     |               |I:999  |    |     |for shell script            |
     |---------------+-------+----+-----+----------------------------|
     |zsh            |V:41,  |2570|Yes  |Z shell: the standard shell |
@@ -2547,7 +2545,7 @@ Chapter 1. GNU/Linux tutorials
     |               |I:14   |    |     |version of Berkeley csh     |
     |---------------+-------+----+-----+----------------------------|
     |mksh           |V:5.0, |8033|Yes  |A version of the Korn shell |
-    |               |I:7.3  |    |     |                            |
+    |               |I:7.2  |    |     |                            |
     |---------------+-------+----+-----+----------------------------|
     |csh            |V:1.0, |348 |No   |OpenBSD C Shell, a version  |
     |               |I:5.0  |    |     |of Berkeley csh             |
@@ -4100,7 +4098,7 @@ Chapter 2. Debian package management
 
     The Debian package management system, when used properly, offers
     the user to install consistent sets of binary packages to the
-    system from the archive. Currently, there are 79246 packages
+    system from the archive. Currently, there are 79301 packages
     available for the amd64 architecture.
 
     The Debian package management system has a rich history and many
@@ -4122,10 +4120,10 @@ Chapter 2. Debian package management
     +---------------------------------------------------------------+
     |      package      |popcon|size|          description          |
     |-------------------+------+----+-------------------------------|
-    |dpkg               |V:915,|5086|low level package management   |
+    |dpkg               |V:917,|5086|low level package management   |
     |                   |I:1000|    |system for Debian (file based) |
     |-------------------+------+----+-------------------------------|
-    |                   |V:896,|    |APT front-end to manage        |
+    |                   |V:898,|    |APT front-end to manage        |
     |apt                |I:1000|5062|packages with CLI: apt/apt-get/|
     |                   |      |    |apt-cache                      |
     |-------------------+------+----+-------------------------------|
@@ -4136,25 +4134,25 @@ Chapter 2. Debian package management
     |tasksel            |V:43, |311 |APT front-end to install       |
     |                   |I:985 |    |selected tasks: tasksel(8)     |
     |-------------------+------+----+-------------------------------|
-    |                   |V:148,|    |enhancement package for APT to |
-    |unattended-upgrades|I:196 |374 |enable automatic installation  |
+    |                   |V:149,|    |enhancement package for APT to |
+    |unattended-upgrades|I:197 |374 |enable automatic installation  |
     |                   |      |    |of security upgrades           |
     |-------------------+------+----+-------------------------------|
-    |gnome-software     |V:157,|4968|Software Center for GNOME (GUI |
-    |                   |I:258 |    |APT front-end)                 |
+    |gnome-software     |V:156,|4968|Software Center for GNOME (GUI |
+    |                   |I:256 |    |APT front-end)                 |
     |-------------------+------+----+-------------------------------|
     |synaptic           |V:30, |7264|graphical package manager (GTK |
-    |                   |I:259 |    |APT front-end)                 |
+    |                   |I:258 |    |APT front-end)                 |
     |-------------------+------+----+-------------------------------|
     |                   |      |    |APT utility programs:          |
-    |apt-utils          |V:417,|1188|apt-extracttemplates(1),       |
+    |apt-utils          |V:419,|1188|apt-extracttemplates(1),       |
     |                   |I:997 |    |apt-ftparchive(1), and         |
     |                   |      |    |apt-sortpkgs(1)                |
     |-------------------+------+----+-------------------------------|
-    |apt-listchanges    |V:441,|563 |package change history         |
-    |                   |I:895 |    |notification tool              |
+    |apt-listchanges    |V:437,|563 |package change history         |
+    |                   |I:896 |    |notification tool              |
     |-------------------+------+----+-------------------------------|
-    |apt-listbugs       |V:4.7,|521 |lists critical bugs before each|
+    |apt-listbugs       |V:4.6,|521 |lists critical bugs before each|
     |                   |I:6.7 |    |APT installation               |
     |-------------------+------+----+-------------------------------|
     |apt-file           |V:14, |76  |APT package searching utility —|
@@ -4514,7 +4512,7 @@ Chapter 2. Debian package management
     |      area       |   of   |   criteria of package component    |
     |                 |packages|                                    |
     |-----------------+--------+------------------------------------|
-    |main             |77774   |DFSG compliant and no dependency to |
+    |main             |77832   |DFSG compliant and no dependency to |
     |                 |        |non-free                            |
     |-----------------+--------+------------------------------------|
     |                 |        |not DFSG compliant, firmware        |
@@ -4524,7 +4522,7 @@ Chapter 2. Debian package management
     |contrib          |366     |DFSG compliant but having dependency|
     |                 |        |to non-free                         |
     |-----------------+--------+------------------------------------|
-    |non-free         |1018    |not DFSG compliant and not in       |
+    |non-free         |1015    |not DFSG compliant and not in       |
     |                 |        |non-free-firmware                   |
     +---------------------------------------------------------------+
 
@@ -7479,7 +7477,7 @@ Chapter 3. The system initialization
     |               |       |    |         |          |This is smart  |
     |               |       |    |         |          |enough to      |
     |               |       |    |         |          |understand disk|
-    |grub-efi-amd64 |I:478  |142 |Supported|GRUB UEFI |partitions and |
+    |grub-efi-amd64 |I:479  |142 |Supported|GRUB UEFI |partitions and |
     |               |       |    |         |          |filesystems    |
     |               |       |    |         |          |such as vfat,  |
     |               |       |    |         |          |ext4, …. (UEFI)|
@@ -7487,14 +7485,14 @@ Chapter 3. The system initialization
     |               |       |    |         |          |This is smart  |
     |               |       |    |         |          |enough to      |
     |               |V:18,  |    |         |          |understand disk|
-    |grub-pc        |I:498  |479 |Supported|GRUB 2    |partitions and |
+    |grub-pc        |I:497  |479 |Supported|GRUB 2    |partitions and |
     |               |       |    |         |          |filesystems    |
     |               |       |    |         |          |such as vfat,  |
     |               |       |    |         |          |ext4, …. (BIOS)|
     |---------------+-------+----+---------+----------+---------------|
     |               |       |    |         |          |This is GRUB 2 |
-    |               |V:0.04,|    |         |          |bootable rescue|
-    |grub-rescue-pc |I:0.54 |7269|Supported|GRUB 2    |images (CD and |
+    |               |V:0.05,|    |         |          |bootable rescue|
+    |grub-rescue-pc |I:0.53 |7269|Supported|GRUB 2    |images (CD and |
     |               |       |    |         |          |floppy) (PC/   |
     |               |       |    |         |          |BIOS version)  |
     |---------------+-------+----+---------+----------+---------------|
@@ -7674,15 +7672,15 @@ Chapter 3. The system initialization
     +---------------------------------------------------------------+
     |      package      |popcon |size |         description         |
     |-------------------+-------+-----+-----------------------------|
-    |                   |V:930, |     |event-based init(8) daemon   |
-    |systemd            |I:980  |11748|for concurrency (alternative |
+    |                   |V:932, |     |event-based init(8) daemon   |
+    |systemd            |I:981  |11748|for concurrency (alternative |
     |                   |       |     |to sysvinit)                 |
     |-------------------+-------+-----+-----------------------------|
-    |                   |V:4.5, |     |initialization system for    |
+    |                   |V:4.4, |     |initialization system for    |
     |cloud-init         |I:6.4  |3268 |infrastructure cloud         |
     |                   |       |     |instances                    |
     |-------------------+-------+-----+-----------------------------|
-    |                   |V:928, |     |the manual pages and links   |
+    |                   |V:929, |     |the manual pages and links   |
     |systemd-sysv       |I:984  |78   |needed for systemd to replace|
     |                   |       |     |sysvinit                     |
     |-------------------+-------+-----+-----------------------------|
@@ -7698,27 +7696,27 @@ Chapter 3. The system initialization
     |sysv-rc            |V:27,  |85   |System-V-like runlevel change|
     |                   |I:51   |     |mechanism                    |
     |-------------------+-------+-----+-----------------------------|
-    |sysvinit-utils     |V:744, |95   |System-V-like utilities      |
+    |sysvinit-utils     |V:745, |95   |System-V-like utilities      |
     |                   |I:1000 |     |(startpar(1), bootlogd(8), …)|
     |-------------------+-------+-----+-----------------------------|
-    |lsb-base           |V:191, |12   |Linux Standard Base 3.2 init |
+    |lsb-base           |V:190, |12   |Linux Standard Base 3.2 init |
     |                   |I:277  |     |script functionality         |
     |-------------------+-------+-----+-----------------------------|
     |                   |V:31,  |     |tool to organize boot        |
     |insserv            |I:50   |132  |sequence using LSB init.d    |
     |                   |       |     |script dependencies          |
     |-------------------+-------+-----+-----------------------------|
-    |kexec-tools        |V:1.6, |320  |kexec tool for kexec(8)      |
+    |kexec-tools        |V:1.5, |320  |kexec tool for kexec(8)      |
     |                   |I:5.3  |     |reboots (warm reboot)        |
     |-------------------+-------+-----+-----------------------------|
-    |systemd-bootchart  |V:0.20,|131  |boot process performance     |
-    |                   |I:0.53 |     |analyser                     |
+    |systemd-bootchart  |V:0.19,|131  |boot process performance     |
+    |                   |I:0.51 |     |analyser                     |
     |-------------------+-------+-----+-----------------------------|
     |mingetty           |V:0.1, |37   |console-only getty(8)        |
     |                   |I:2.2  |     |                             |
     |-------------------+-------+-----+-----------------------------|
     |mgetty             |V:0.14,|329  |smart modem getty(8)         |
-    |                   |I:0.44 |     |replacement                  |
+    |                   |I:0.45 |     |replacement                  |
     +---------------------------------------------------------------+
 
 
@@ -8629,7 +8627,7 @@ Chapter 4. Authentication and access controls
     |whois  |V:25,   |384 |mkpasswd |over-featured front end to the |
     |       |I:201   |    |         |crypt(3) library               |
     |-------+--------+----+---------+-------------------------------|
-    |openssl|V:863,  |2566|openssl  |compute password hashes        |
+    |openssl|V:866,  |2566|openssl  |compute password hashes        |
     |       |I:996   |    |passwd   |(OpenSSL). passwd(1ssl)        |
     +---------------------------------------------------------------+
 
@@ -8657,14 +8655,14 @@ Chapter 4. Authentication and access controls
     +---------------------------------------------------------------+
     |      package      |popcon|size |         description          |
     |-------------------+------+-----+------------------------------|
-    |libpam-modules     |V:949,|892  |Pluggable Authentication      |
+    |libpam-modules     |V:951,|892  |Pluggable Authentication      |
     |                   |I:1000|     |Modules (basic service)       |
     |-------------------+------+-----+------------------------------|
     |                   |V:8,  |     |Pluggable Authentication      |
     |libpam-ldapd       |I:13  |82   |Module allowing LDAP          |
     |                   |      |     |interfaces                    |
     |-------------------+------+-----+------------------------------|
-    |                   |V:793,|     |Pluggable Authentication      |
+    |                   |V:795,|     |Pluggable Authentication      |
     |libpam-systemd     |I:973 |914  |Module to register user       |
     |                   |      |     |sessions for logind           |
     |-------------------+------+-----+------------------------------|
@@ -8672,7 +8670,7 @@ Chapter 4. Authentication and access controls
     |libpam-doc         |I:7.9 |1492 |Modules (documentation in html|
     |                   |      |     |and text)                     |
     |-------------------+------+-----+------------------------------|
-    |                   |V:931,|     |GNU C Library: Shared         |
+    |                   |V:936,|     |GNU C Library: Shared         |
     |libc6              |I:1000|5568 |libraries which also provides |
     |                   |      |     |"Name Service Switch" service |
     |-------------------+------+-----+------------------------------|
@@ -8683,7 +8681,7 @@ Chapter 4. Authentication and access controls
     |                   |      |     |format (non-free)             |
     |-------------------+------+-----+------------------------------|
     |libnss-mdns        |V:320,|135  |NSS module for Multicast DNS  |
-    |                   |I:504 |     |name resolution               |
+    |                   |I:502 |     |name resolution               |
     |-------------------+------+-----+------------------------------|
     |libnss-ldapd       |V:9,  |138  |NSS module for using LDAP as a|
     |                   |I:16  |     |naming service                |
@@ -9223,8 +9221,8 @@ Chapter 5. Network setup
     |      packages       |popcon|size |       type        |  description   |
     |---------------------+------+-----+-------------------+----------------|
     |                     |      |     |                   |NetworkManager  |
-    |network-manager      |V:432,|7366 |config::NM         |(daemon): manage|
-    |                     |I:471 |     |                   |the network     |
+    |network-manager      |V:431,|7366 |config::NM         |(daemon): manage|
+    |                     |I:469 |     |                   |the network     |
     |                     |      |     |                   |automatically   |
     |---------------------+------+-----+-------------------+----------------|
     |network-manager-gnome|V:32, |19   |config::NM         |NetworkManager  |
@@ -9233,15 +9231,15 @@ Chapter 5. Network setup
     |                     |      |     |                   |Netplan         |
     |                     |      |     |                   |(generator):    |
     |                     |      |     |                   |Unified,        |
-    |                     |V:2.4,|     |                   |declarative     |
-    |netplan.io           |I:8.8 |343  |config::NM+networkd|interface to    |
+    |                     |V:2.3,|     |                   |declarative     |
+    |netplan.io           |I:8.7 |343  |config::NM+networkd|interface to    |
     |                     |      |     |                   |NetworkManager  |
     |                     |      |     |                   |and             |
     |                     |      |     |                   |systemd-networkd|
     |                     |      |     |                   |backends        |
     |---------------------+------+-----+-------------------+----------------|
     |                     |      |     |                   |standardized    |
-    |                     |V:685,|     |                   |tool to bring up|
+    |                     |V:683,|     |                   |tool to bring up|
     |ifupdown             |I:973 |204  |config::ifupdown   |and down the    |
     |                     |      |     |                   |network (Debian |
     |                     |      |     |                   |specific)       |
@@ -9250,8 +9248,8 @@ Chapter 5. Network setup
     |pppoeconf            |I:3.6 |176  |config::helper     |helper for PPPoE|
     |                     |      |     |                   |connection      |
     |---------------------+------+-----+-------------------+----------------|
-    |                     |V:415,|     |                   |client support  |
-    |wpasupplicant        |I:518 |4337 |config::helper     |for WPA and WPA2|
+    |                     |V:413,|     |                   |client support  |
+    |wpasupplicant        |I:516 |4337 |config::helper     |for WPA and WPA2|
     |                     |      |     |                   |(IEEE 802.11i)  |
     |---------------------+------+-----+-------------------+----------------|
     |                     |V:0.1,|     |                   |Qt GUI client   |
@@ -9259,13 +9257,13 @@ Chapter 5. Network setup
     |                     |      |     |                   |wpa_supplicant  |
     |---------------------+------+-----+-------------------+----------------|
     |                     |      |     |                   |tools for       |
-    |wireless-tools       |V:196,|232  |config::helper     |manipulating    |
-    |                     |I:263 |     |                   |Linux Wireless  |
+    |wireless-tools       |V:195,|232  |config::helper     |manipulating    |
+    |                     |I:261 |     |                   |Linux Wireless  |
     |                     |      |     |                   |Extensions      |
     |---------------------+------+-----+-------------------+----------------|
     |                     |      |     |                   |tool for        |
     |iw                   |V:43, |332  |config::helper     |configuring     |
-    |                     |I:475 |     |                   |Linux wireless  |
+    |                     |I:473 |     |                   |Linux wireless  |
     |                     |      |     |                   |devices         |
     |---------------------+------+-----+-------------------+----------------|
     |                     |      |     |                   |iproute2, IPv6  |
@@ -9276,8 +9274,8 @@ Chapter 5. Network setup
     |                     |      |     |                   |etc             |
     |---------------------+------+-----+-------------------+----------------|
     |                     |      |     |                   |administration  |
-    |iptables             |V:404,|2408 |config::Netfilter  |tools for packet|
-    |                     |I:641 |     |                   |filtering and   |
+    |iptables             |V:405,|2408 |config::Netfilter  |tools for packet|
+    |                     |I:643 |     |                   |filtering and   |
     |                     |      |     |                   |NAT (Netfilter) |
     |---------------------+------+-----+-------------------+----------------|
     |                     |      |     |                   |administration  |
@@ -9290,13 +9288,13 @@ Chapter 5. Network setup
     |---------------------+------+-----+-------------------+----------------|
     |                     |      |     |                   |test network    |
     |                     |      |     |                   |reachability of |
-    |iputils-ping         |V:225,|188  |test               |a remote host by|
+    |iputils-ping         |V:224,|188  |test               |a remote host by|
     |                     |I:998 |     |                   |hostname or IP  |
     |                     |      |     |                   |address         |
     |                     |      |     |                   |(iproute2)      |
     |---------------------+------+-----+-------------------+----------------|
     |                     |      |     |                   |test network    |
-    |                     |V:2,  |     |                   |reachability of |
+    |                     |V:3,  |     |                   |reachability of |
     |iputils-arping       |I:18  |53   |test               |a remote host   |
     |                     |      |     |                   |specified by the|
     |                     |      |     |                   |ARP address     |
@@ -9326,12 +9324,12 @@ Chapter 5. Network setup
     |                     |      |     |                   |(GNOME)         |
     |---------------------+------+-----+-------------------+----------------|
     |                     |V:28, |     |                   |network mapper /|
-    |nmap                 |I:181 |4946 |test::low-level    |port scanner    |
+    |nmap                 |I:182 |4946 |test::low-level    |port scanner    |
     |                     |      |     |                   |(Nmap, console) |
     |---------------------+------+-----+-------------------+----------------|
     |                     |      |     |                   |network traffic |
     |tcpdump              |V:25, |1418 |test::low-level    |analyzer        |
-    |                     |I:185 |     |                   |(Tcpdump,       |
+    |                     |I:186 |     |                   |(Tcpdump,       |
     |                     |      |     |                   |console)        |
     |---------------------+------+-----+-------------------+----------------|
     |                     |V:4,  |     |                   |network traffic |
@@ -9802,19 +9800,19 @@ Manager
     |iperf    |V:3, I:31|24  |Internet Protocol bandwidth measuring |
     |         |         |    |tool                                  |
     |---------+---------+----+--------------------------------------|
-    |ifstat   |V:0.5,   |52  |InterFace STATistics Monitoring       |
+    |ifstat   |V:0.4,   |52  |InterFace STATistics Monitoring       |
     |         |I:5.0    |    |                                      |
     |---------+---------+----+--------------------------------------|
-    |bmon     |V:2, I:19|154 |portable bandwidth monitor and rate   |
+    |bmon     |V:2, I:20|154 |portable bandwidth monitor and rate   |
     |         |         |    |estimator                             |
     |---------+---------+----+--------------------------------------|
     |ethstatus|V:0.2,   |41  |script that quickly measures network  |
-    |         |I:2.3    |    |device throughput                     |
+    |         |I:2.2    |    |device throughput                     |
     |---------+---------+----+--------------------------------------|
     |bwm-ng   |V:1.1,   |95  |small and simple console-based        |
     |         |I:8.7    |    |bandwidth monitor                     |
     |---------+---------+----+--------------------------------------|
-    |ethstats |V:0.05,  |21  |console-based Ethernet statistics     |
+    |ethstats |V:0.06,  |21  |console-based Ethernet statistics     |
     |         |I:0.36   |    |monitor                               |
     +---------------------------------------------------------------+
 
@@ -9918,8 +9916,8 @@ Manager
     |               |I:892  |    |(successor to {ip,ip6,arp,eb}     |
     |               |       |    |tables)                           |
     |---------------+-------+----+----------------------------------|
-    |               |V:404, |    |administration tools for netfilter|
-    |iptables       |I:641  |2408|(iptables(8) for IPv4, ip6tables  |
+    |               |V:405, |    |administration tools for netfilter|
+    |iptables       |I:643  |2408|(iptables(8) for IPv4, ip6tables  |
     |               |       |    |(8) for IPv6)                     |
     |---------------+-------+----+----------------------------------|
     |arptables      |V:0.1, |102 |administration tools for netfilter|
@@ -9930,13 +9928,13 @@ Manager
     |               |       |    |bridging)                         |
     |---------------+-------+----+----------------------------------|
     |iptstate       |V:0.1, |130 |continuously monitor netfilter    |
-    |               |I:1.5  |    |state (similar to top(1))         |
+    |               |I:1.6  |    |state (similar to top(1))         |
     |---------------+-------+----+----------------------------------|
     |               |V:88,  |    |Uncomplicated Firewall (UFW) is a |
-    |ufw            |I:112  |862 |program for managing a netfilter  |
+    |ufw            |I:113  |862 |program for managing a netfilter  |
     |               |       |    |firewall                          |
     |---------------+-------+----+----------------------------------|
-    |gufw           |V:6,   |3682|graphical user interface for      |
+    |gufw           |V:5,   |3682|graphical user interface for      |
     |               |I:10   |    |Uncomplicated Firewall (UFW)      |
     |---------------+-------+----+----------------------------------|
     |               |V:16,  |    |firewalld is a dynamically managed|
@@ -9949,11 +9947,11 @@ Manager
     |shorewall-init |V:0.14,|88  |Shoreline Firewall initialization |
     |               |I:0.32 |    |                                  |
     |---------------+-------+----+----------------------------------|
-    |shorewall      |V:2.1, |3090|Shoreline Firewall, netfilter     |
+    |shorewall      |V:2.0, |3090|Shoreline Firewall, netfilter     |
     |               |I:4.5  |    |configuration file generator      |
     |---------------+-------+----+----------------------------------|
     |               |V:0.03,|    |Shoreline Firewall, netfilter     |
-    |shorewall-lite |I:0.05 |71  |configuration file generator      |
+    |shorewall-lite |I:0.04 |71  |configuration file generator      |
     |               |       |    |(light version)                   |
     |---------------+-------+----+----------------------------------|
     |               |V:0.7, |    |Shoreline Firewall, netfilter     |
@@ -10020,32 +10018,32 @@ Chapter 6. Network applications
     |    package     |popcon| size |  type  |  description of web   |
     |                |      |      |        |        browser        |
     |----------------+------+------+--------+-----------------------|
-    |chromium        |V:34, |324611|X       |Chromium, (open-source |
+    |chromium        |V:34, |324663|X       |Chromium, (open-source |
     |                |I:103 |      |        |browser from Google)   |
     |----------------+------+------+--------+-----------------------|
     |                |      |      |        |Firefox, (open-source  |
-    |firefox         |V:15, |318232|, ,     |browser from Mozilla,  |
+    |firefox         |V:15, |318302|, ,     |browser from Mozilla,  |
     |                |I:21  |      |        |only available in      |
     |                |      |      |        |Debian Unstable)       |
     |----------------+------+------+--------+-----------------------|
-    |                |V:184,|      |        |Firefox ESR, (Firefox  |
-    |firefox-esr     |I:420 |298948|, ,     |Extended Support       |
+    |                |V:187,|      |        |Firefox ESR, (Firefox  |
+    |firefox-esr     |I:418 |298948|, ,     |Extended Support       |
     |                |      |      |        |Release)               |
     |----------------+------+------+--------+-----------------------|
     |epiphany-browser|V:2.0,|6738  |, ,     |GNOME, HIG compliant,  |
     |                |I:9.7 |      |        |Epiphany               |
     |----------------+------+------+--------+-----------------------|
-    |konqueror       |V:26, |8192  |, ,     |KDE, Konqueror         |
-    |                |I:109 |      |        |                       |
+    |konqueror       |V:25, |8192  |, ,     |KDE, Konqueror         |
+    |                |I:108 |      |        |                       |
     |----------------+------+------+--------+-----------------------|
-    |dillo           |V:0.5,|2203  |, ,     |Dillo, (light weight   |
+    |dillo           |V:0.4,|2199  |, ,     |Dillo, (light weight   |
     |                |I:3.9 |      |        |browser, FLTK based)   |
     |----------------+------+------+--------+-----------------------|
     |w3m             |V:11, |2853  |text    |w3m                    |
     |                |I:125 |      |        |                       |
     |----------------+------+------+--------+-----------------------|
-    |lynx            |V:31, |2031  |, ,     |Lynx                   |
-    |                |I:454 |      |        |                       |
+    |lynx            |V:30, |2031  |, ,     |Lynx                   |
+    |                |I:452 |      |        |                       |
     |----------------+------+------+--------+-----------------------|
     |elinks          |V:2,  |1839  |, ,     |ELinks                 |
     |                |I:15  |      |        |                       |
@@ -10119,7 +10117,7 @@ Chapter 6. Network applications
       * It authenticates itself to the ISP's SMTP and IMAP servers
         using the legacy basic access authentication or modern OAuth
         2.0. (For OAuth 2.0, set it via Desktop environment settings.
-        E.g., "Settings" -> "Online Accounts".)
+        E.g., "Settings" → "Online Accounts".)
 
       * It sends the message to the ISP's smarthost SMTP server
         listening to the message submission port (587).
@@ -10137,10 +10135,10 @@ Chapter 6. Network applications
     +---------------------------------------------------------------+
     |  package  |  popcon  | size |              type               |
     |-----------+----------+------+---------------------------------|
-    |evolution  |V:26,     |523   |X GUI program (GNOME, groupware  |
-    |           |I:225     |      |suite)                           |
+    |evolution  |V:25,     |523   |X GUI program (GNOME, groupware  |
+    |           |I:224     |      |suite)                           |
     |-----------+----------+------+---------------------------------|
-    |thunderbird|V:39,     |303281|X GUI program (GTK, Mozilla      |
+    |thunderbird|V:40,     |303281|X GUI program (GTK, Mozilla      |
     |           |I:100     |      |Thunderbird)                     |
     |-----------+----------+------+---------------------------------|
     |kmail      |V:43,     |25385 |X GUI program (KDE)              |
@@ -10149,7 +10147,7 @@ Chapter 6. Network applications
     |mutt       |V:11, I:78|7378  |character terminal program       |
     |           |          |      |probably used with vim           |
     |-----------+----------+------+---------------------------------|
-    |mew        |V:0.02,   |2319  |character terminal program under |
+    |mew        |V:0.03,   |2319  |character terminal program under |
     |           |I:0.14    |      |(x)emacs                         |
     +---------------------------------------------------------------+
 
@@ -10252,13 +10250,13 @@ Chapter 6. Network applications
     +---------------------------------------------------------------+
     |     package      |popcon|size|          description           |
     |------------------+------+----+--------------------------------|
-    |exim4-daemon-light|V:196,|1773|Exim4 mail transport agent (MTA:|
+    |exim4-daemon-light|V:198,|1773|Exim4 mail transport agent (MTA:|
     |                  |I:207 |    |Debian default)                 |
     |------------------+------+----+--------------------------------|
-    |exim4-daemon-heavy|V:4.5,|1955|Exim4 mail transport agent (MTA:|
+    |exim4-daemon-heavy|V:4.6,|1955|Exim4 mail transport agent (MTA:|
     |                  |I:4.7 |    |flexible alternative)           |
     |------------------+------+----+--------------------------------|
-    |exim4-base        |V:201,|1687|Exim4 documentation (text) and  |
+    |exim4-base        |V:203,|1687|Exim4 documentation (text) and  |
     |                  |I:212 |    |common files                    |
     |------------------+------+----+--------------------------------|
     |exim4-doc-html    |I:0.93|3809|Exim4 documentation (html)      |
@@ -10290,11 +10288,11 @@ Chapter 6. Network applications
     |ssmtp             |V:3.7,|134 |Strip down MTA, no local mail   |
     |                  |I:5.6 |    |                                |
     |------------------+------+----+--------------------------------|
-    |sendmail-bin      |V:9.4,|1954|Full featured MTA (only if you  |
-    |                  |I:9.6 |    |are already familiar)           |
+    |sendmail-bin      |V:9.5,|1954|Full featured MTA (only if you  |
+    |                  |I:9.7 |    |are already familiar)           |
     |------------------+------+----+--------------------------------|
     |git-email         |V:0.4,|1229|git-send-email(1) program for   |
-    |                  |I:8.6 |    |sending series of patch emails  |
+    |                  |I:8.5 |    |sending series of patch emails  |
     +---------------------------------------------------------------+
 
 
@@ -10594,12 +10592,12 @@ Chapter 6. Network applications
     +----------------------------------------------------------------------+
     |       package        |popcon |size|         tool         |description|
     |----------------------+-------+----+----------------------+-----------|
-    |                      |V:725, |    |                      |Secure     |
+    |                      |V:726, |    |                      |Secure     |
     |openssh-client        |I:997  |3611|ssh(1)                |shell      |
     |                      |       |    |                      |client     |
     |----------------------+-------+----+----------------------+-----------|
-    |                      |V:789, |    |                      |Secure     |
-    |openssh-server        |I:828  |3615|sshd(8)               |shell      |
+    |                      |V:792, |    |                      |Secure     |
+    |openssh-server        |I:830  |3615|sshd(8)               |shell      |
     |                      |       |    |                      |server     |
     |----------------------+-------+----+----------------------+-----------|
     |                      |       |    |                      |asks user  |
@@ -10609,22 +10607,22 @@ Chapter 6. Network applications
     |                      |       |    |                      |(plain X)  |
     |----------------------+-------+----+----------------------+-----------|
     |                      |       |    |                      |asks user  |
-    |                      |V:0.4, |    |                      |for a pass |
+    |                      |V:0.5, |    |                      |for a pass |
     |ssh-askpass-gnome     |I:2.9  |46  |gnome-ssh-askpass(1)  |phrase for |
     |                      |       |    |                      |ssh-add    |
     |                      |       |    |                      |(GNOME)    |
     |----------------------+-------+----+----------------------+-----------|
     |                      |       |    |                      |asks user  |
     |                      |       |    |                      |for a pass |
-    |                      |V:0.08,|    |ssh-askpass-fullscreen|phrase for |
-    |ssh-askpass-fullscreen|I:0.38 |41  |(1)                   |ssh-add    |
+    |                      |V:0.09,|    |ssh-askpass-fullscreen|phrase for |
+    |ssh-askpass-fullscreen|I:0.39 |41  |(1)                   |ssh-add    |
     |                      |       |    |                      |(GNOME)    |
     |                      |       |    |                      |with extra |
     |                      |       |    |                      |eye candy  |
     |----------------------+-------+----+----------------------+-----------|
     |                      |       |    |                      |web server |
     |                      |       |    |                      |for browser|
-    |shellinabox           |V:0.59,|528 |shellinaboxd(1)       |accessible |
+    |shellinabox           |V:0.60,|528 |shellinaboxd(1)       |accessible |
     |                      |I:0.87 |    |                      |VT100      |
     |                      |       |    |                      |terminal   |
     |                      |       |    |                      |emulator   |
@@ -10863,15 +10861,15 @@ Chapter 6. Network applications
     |                         |      |    |          |daemon)       |
     |-------------------------+------+----+----------+--------------|
     |                         |V:138,|    |          |Internet      |
-    |cups                     |I:442 |1108|IPP (631) |Printing CUPS |
+    |cups                     |I:440 |1108|IPP (631) |Printing CUPS |
     |                         |      |    |          |server        |
     |-------------------------+------+----+----------+--------------|
     |                         |      |    |          |System V      |
     |                         |      |    |          |printer       |
     |                         |      |    |          |commands for  |
     |                         |      |    |          |CUPS: lp(1),  |
-    |cups-client              |V:146,|434 |, ,       |lpstat(1),    |
-    |                         |I:453 |    |          |lpoptions(1), |
+    |cups-client              |V:145,|434 |, ,       |lpstat(1),    |
+    |                         |I:451 |    |          |lpoptions(1), |
     |                         |      |    |          |cancel(1),    |
     |                         |      |    |          |lpmove(8),    |
     |                         |      |    |          |lpinfo(8),    |
@@ -10879,7 +10877,7 @@ Chapter 6. Network applications
     |-------------------------+------+----+----------+--------------|
     |                         |      |    |          |BSD printer   |
     |                         |V:32, |    |          |commands for  |
-    |cups-bsd                 |I:178 |131 |, ,       |CUPS: lpr(1), |
+    |cups-bsd                 |I:177 |131 |, ,       |CUPS: lpr(1), |
     |                         |      |    |          |lpq(1), lprm  |
     |                         |      |    |          |(1), lpc(8)   |
     |-------------------------+------+----+----------+--------------|
@@ -10907,10 +10905,10 @@ Chapter 6. Network applications
     |                 |I:1.2  |    |        |                       |
     |-----------------+-------+----+--------+-----------------------|
     |nfs-kernel-server|V:47,  |886 |NFS     |Unix file sharing      |
-    |                 |I:53   |    |        |                       |
+    |                 |I:54   |    |        |                       |
     |-----------------+-------+----+--------+-----------------------|
-    |samba            |V:109, |5200|SMB     |Windows file and       |
-    |                 |I:124  |    |        |printer sharing        |
+    |samba            |V:110, |5200|SMB     |Windows file and       |
+    |                 |I:125  |    |        |printer sharing        |
     |-----------------+-------+----+--------+-----------------------|
     |                 |V:0.60,|    |        |Apple/Mac file and     |
     |netatalk         |I:0.80 |933 |ATP     |printer sharing        |
@@ -10919,8 +10917,8 @@ Chapter 6. Network applications
     |proftpd-core     |V:7.6, |5042|FTP     |General file download  |
     |                 |I:8.1  |    |        |                       |
     |-----------------+-------+----+--------+-----------------------|
-    |apache2          |V:161, |596 |HTTP    |General web server     |
-    |                 |I:203  |    |        |                       |
+    |apache2          |V:164, |596 |HTTP    |General web server     |
+    |                 |I:202  |    |        |                       |
     |-----------------+-------+----+--------+-----------------------|
     |squid            |V:8.8, |9585|, ,     |General web proxy      |
     |                 |I:9.2  |    |        |server                 |
@@ -10928,7 +10926,7 @@ Chapter 6. Network applications
     |bind9            |V:32,  |905 |DNS     |IP address for other   |
     |                 |I:34   |    |        |hosts                  |
     |-----------------+-------+----+--------+-----------------------|
-    |kea              |I:0.52 |245 |DHCP    |IP address of client   |
+    |kea              |I:0.53 |245 |DHCP    |IP address of client   |
     |                 |       |    |        |itself                 |
     +---------------------------------------------------------------+
 
@@ -10964,7 +10962,7 @@ Chapter 6. Network applications
     +---------------------------------------------------------------+
     |     package      |popcon|size | protocol |    description     |
     |------------------+------+-----+----------+--------------------|
-    |netcat-traditional|V:62, |138  |TCP/IP    |TCP/IP swiss army   |
+    |netcat-traditional|V:61, |138  |TCP/IP    |TCP/IP swiss army   |
     |                  |I:905 |     |          |knife               |
     |------------------+------+-----+----------+--------------------|
     |                  |      |     |          |TCP/IP swiss army   |
@@ -10973,7 +10971,7 @@ Chapter 6. Network applications
     |                  |      |     |          |and Unix sockets    |
     |------------------+------+-----+----------+--------------------|
     |                  |      |     |          |Secure Socket Layer |
-    |openssl           |V:863,|2566 |SSL       |(SSL) binary and    |
+    |openssl           |V:866,|2566 |SSL       |(SSL) binary and    |
     |                  |I:996 |     |          |related             |
     |                  |      |     |          |cryptographic tools |
     |------------------+------+-----+----------+--------------------|
@@ -10984,27 +10982,27 @@ Chapter 6. Network applications
     |                  |I:783 |     |          |                    |
     |------------------+------+-----+----------+--------------------|
     |nfs-common        |V:152,|1259 |NFS       |Unix file sharing   |
-    |                  |I:188 |     |          |                    |
+    |                  |I:189 |     |          |                    |
     |------------------+------+-----+----------+--------------------|
-    |                  |V:23, |     |          |MS Windows file and |
-    |smbclient         |I:205 |2119 |SMB       |printer sharing     |
+    |                  |V:22, |     |          |MS Windows file and |
+    |smbclient         |I:204 |2119 |SMB       |printer sharing     |
     |                  |      |     |          |client              |
     |------------------+------+-----+----------+--------------------|
     |                  |V:34, |     |          |mount and umount    |
-    |cifs-utils        |I:118 |369  |, ,       |commands for remote |
+    |cifs-utils        |I:119 |369  |, ,       |commands for remote |
     |                  |      |     |          |MS Windows file     |
     |------------------+------+-----+----------+--------------------|
-    |wget              |V:186,|3784 |HTTP and  |web downloader      |
+    |wget              |V:185,|3784 |HTTP and  |web downloader      |
     |                  |I:982 |     |FTP       |                    |
     |------------------+------+-----+----------+--------------------|
-    |curl              |V:308,|526  |, ,       |, ,                 |
-    |                  |I:749 |     |          |                    |
+    |curl              |V:309,|526  |, ,       |, ,                 |
+    |                  |I:751 |     |          |                    |
     |------------------+------+-----+----------+--------------------|
     |transmission-gtk  |V:10, |6715 |BitTorrent|BitTorrent client   |
     |                  |I:132 |     |          |(GTK)               |
     |------------------+------+-----+----------+--------------------|
     |transmission-qt   |V:0.6,|6586 |, ,       |BitTorrent client   |
-    |                  |I:2.7 |     |          |(Qt)                |
+    |                  |I:2.6 |     |          |(Qt)                |
     |------------------+------+-----+----------+--------------------|
     |ktorrent          |V:1.4,|5031 |, ,       |BitTorrent client   |
     |                  |I:5.0 |     |          |(Qt)                |
@@ -11012,13 +11010,13 @@ Chapter 6. Network applications
     |qbittorrent       |V:9,  |16666|, ,       |BitTorrent client   |
     |                  |I:23  |     |          |(Qt)                |
     |------------------+------+-----+----------+--------------------|
-    |bind9-host        |V:151,|137  |DNS       |host(1) from bind9, |
-    |                  |I:940 |     |          |"Priority: standard"|
+    |bind9-host        |V:150,|137  |DNS       |host(1) from bind9, |
+    |                  |I:941 |     |          |"Priority: standard"|
     |------------------+------+-----+----------+--------------------|
-    |bind9-dnsutils    |V:124,|521  |, ,       |dig(1) from bind,   |
-    |                  |I:839 |     |          |"Priority: standard"|
+    |bind9-dnsutils    |V:123,|521  |, ,       |dig(1) from bind,   |
+    |                  |I:840 |     |          |"Priority: standard"|
     |------------------+------+-----+----------+--------------------|
-    |ldap-utils        |V:12, |791  |LDAP      |obtain data from    |
+    |ldap-utils        |V:12, |819  |LDAP      |obtain data from    |
     |                  |I:56  |     |          |LDAP server         |
     +---------------------------------------------------------------+
 
@@ -11081,13 +11079,13 @@ Chapter 7. GUI System
     +---------------------------------------------------------------+
     |        task package        |popcon|size|     description      |
     |----------------------------+------+----+----------------------|
-    |task-gnome-desktop          |I:189 |9   |GNOME desktop         |
+    |task-gnome-desktop          |I:188 |9   |GNOME desktop         |
     |                            |      |    |environment           |
     |----------------------------+------+----+----------------------|
-    |task-xfce-desktop           |I:89  |9   |Xfce desktop          |
+    |task-xfce-desktop           |I:88  |9   |Xfce desktop          |
     |                            |      |    |environment           |
     |----------------------------+------+----+----------------------|
-    |task-kde-desktop            |I:93  |6   |KDE Plasma desktop    |
+    |task-kde-desktop            |I:92  |6   |KDE Plasma desktop    |
     |                            |      |    |environment           |
     |----------------------------+------+----+----------------------|
     |task-mate-desktop           |I:29  |9   |MATE desktop          |
@@ -11102,7 +11100,7 @@ Chapter 7. GUI System
     |task-lxqt-desktop           |I:16  |9   |LXQt desktop          |
     |                            |      |    |environment           |
     |----------------------------+------+----+----------------------|
-    |task-gnome-flashback-desktop|I:9.4 |6   |GNOME Flashback       |
+    |task-gnome-flashback-desktop|I:9.3 |6   |GNOME Flashback       |
     |                            |      |    |desktop environment   |
     +---------------------------------------------------------------+
 
@@ -11214,21 +11212,21 @@ Chapter 7. GUI System
     |mutter                     |I:21  |218    |window manager      |
     |                           |      |       |[auto]              |
     |---------------------------+------+-------+--------------------|
-    |                           |V:258,|       |An X server running |
-    |xwayland                   |I:331 |2680   |on top of wayland   |
+    |                           |V:257,|       |An X server running |
+    |xwayland                   |I:329 |2680   |on top of wayland   |
     |                           |      |       |[auto]              |
     |---------------------------+------+-------+--------------------|
     |                           |      |       |Remote desktop      |
     |gnome-remote-desktop       |V:155,|2780   |daemon for GNOME    |
-    |                           |I:238 |       |using PipeWire      |
+    |                           |I:236 |       |using PipeWire      |
     |                           |      |       |[auto]              |
     |---------------------------+------+-------+--------------------|
-    |                           |V:16, |       |Advanced            |
-    |gnome-tweaks               |I:229 |1145   |configuration       |
+    |                           |V:15, |       |Advanced            |
+    |gnome-tweaks               |I:227 |1145   |configuration       |
     |                           |      |       |settings for GNOME  |
     |---------------------------+------+-------+--------------------|
     |                           |V:7,  |       |Tool to enable /    |
-    |gnome-shell-extension-prefs|I:108 |33     |disable GNOME Shell |
+    |gnome-shell-extension-prefs|I:107 |33     |disable GNOME Shell |
     |                           |      |       |extensions          |
     +---------------------------------------------------------------+
 
@@ -11245,7 +11243,7 @@ Chapter 7. GUI System
         "General".
 
       * You can force "Caps" to become "Esc" from "Keyboard & Mouse"
-        -> "Keyboard" -> "Additional Layout Option".
+        → "Keyboard" → "Additional Layout Option".
 
     Tip
 
@@ -11271,26 +11269,26 @@ Chapter 7. GUI System
     |                   |       | size  |      |                    |
     |-------------------+-------+-------+------+--------------------|
     |                   |       |       |      |Personal information|
-    |evolution          |V:26,  |523    |GNOME |Management          |
-    |                   |I:225  |       |      |(groupware and      |
+    |evolution          |V:25,  |523    |GNOME |Management          |
+    |                   |I:224  |       |      |(groupware and      |
     |                   |       |       |      |email)              |
     |-------------------+-------+-------+------+--------------------|
-    |                   |V:39,  |       |      |Email client        |
+    |                   |V:40,  |       |      |Email client        |
     |thunderbird        |I:100  |303281 |GTK   |(Mozilla            |
     |                   |       |       |      |Thunderbird)        |
     |-------------------+-------+-------+------+--------------------|
     |                   |       |       |      |Personal information|
-    |kontact            |V:1.0, |2416   |KDE   |Management          |
+    |kontact            |V:1.1, |2416   |KDE   |Management          |
     |                   |I:9.7  |       |      |(groupware and      |
     |                   |       |       |      |email)              |
     |-------------------+-------+-------+------+--------------------|
-    |libreoffice-writer |V:103, |34243  |LO    |word processor      |
-    |                   |I:416  |       |      |                    |
+    |libreoffice-writer |V:106, |34403  |LO    |word processor      |
+    |                   |I:414  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
     |abiword            |V:0.8, |3668   |GNOME |word processor      |
     |                   |I:4.6  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
-    |calligrawords      |V:0.3, |7148   |KDE   |word processor      |
+    |calligrawords      |V:0.2, |7148   |KDE   |word processor      |
     |                   |I:2.7  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
     |                   |V:1,   |       |      |desktop publishing  |
@@ -11298,31 +11296,31 @@ Chapter 7. GUI System
     |                   |       |       |      |files               |
     |-------------------+-------+-------+------+--------------------|
     |glabels            |V:0.3, |1295   |GNOME |label editor        |
-    |                   |I:2.5  |       |      |                    |
+    |                   |I:2.4  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
-    |libreoffice-calc   |V:99,  |29622  |LO    |spreadsheet         |
-    |                   |I:412  |       |      |                    |
+    |libreoffice-calc   |V:102, |29761  |LO    |spreadsheet         |
+    |                   |I:411  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
-    |gnumeric           |V:2.9, |10053  |GNOME |spreadsheet         |
+    |gnumeric           |V:2.8, |10053  |GNOME |spreadsheet         |
     |                   |I:9.7  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
     |calligrasheets     |V:0.1, |14014  |KDE   |spreadsheet         |
     |                   |I:1.7  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
-    |libreoffice-impress|V:89,  |2501   |LO    |presentation        |
-    |                   |I:410  |       |      |                    |
+    |libreoffice-impress|V:92,  |2517   |LO    |presentation        |
+    |                   |I:409  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
     |calligrastage      |V:0.1, |6237   |KDE   |presentation        |
-    |                   |I:1.7  |       |      |                    |
+    |                   |I:1.6  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
-    |libreoffice-base   |V:21,  |5136   |LO    |database management |
+    |libreoffice-base   |V:21,  |5172   |LO    |database management |
     |                   |I:66   |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
     |kexi               |V:0.05,|7565   |KDE   |database management |
-    |                   |I:0.81 |       |      |                    |
+    |                   |I:0.78 |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
-    |libreoffice-draw   |V:89,  |11424  |LO    |vector graphics     |
-    |                   |I:411  |       |      |editor (draw)       |
+    |libreoffice-draw   |V:92,  |11509  |LO    |vector graphics     |
+    |                   |I:409  |       |      |editor (draw)       |
     |-------------------+-------+-------+------+--------------------|
     |inkscape           |V:12,  |113369 |GNOME |vector graphics     |
     |                   |I:74   |       |      |editor (draw)       |
@@ -11333,13 +11331,13 @@ Chapter 7. GUI System
     |dia                |V:1,   |3877   |GTK   |flowchart and       |
     |                   |I:16   |       |      |diagram editor      |
     |-------------------+-------+-------+------+--------------------|
-    |gimp               |V:42,  |33386  |GTK   |bitmap graphics     |
+    |gimp               |V:41,  |33386  |GTK   |bitmap graphics     |
     |                   |I:206  |       |      |editor (paint)      |
     |-------------------+-------+-------+------+--------------------|
     |shotwell           |V:14,  |6334   |GTK   |digital photo       |
-    |                   |I:242  |       |      |organizer           |
+    |                   |I:240  |       |      |organizer           |
     |-------------------+-------+-------+------+--------------------|
-    |digikam            |V:1.5, |341    |KDE   |digital photo       |
+    |digikam            |V:1.5, |342    |KDE   |digital photo       |
     |                   |I:8.5  |       |      |organizer           |
     |-------------------+-------+-------+------+--------------------|
     |                   |V:4,   |       |      |lighttable and      |
@@ -11347,15 +11345,15 @@ Chapter 7. GUI System
     |                   |       |       |      |photographers       |
     |-------------------+-------+-------+------+--------------------|
     |gnome-video-trimmer|V:0.1, |1665   |GNOME |lossless cutting of |
-    |                   |I:1.1  |       |      |video files         |
+    |                   |I:1.0  |       |      |video files         |
     |-------------------+-------+-------+------+--------------------|
-    |kdenlive           |V:3,   |22233  |KDE   |non-linear video    |
+    |kdenlive           |V:3,   |23332  |KDE   |non-linear video    |
     |                   |I:21   |       |      |editor              |
     |-------------------+-------+-------+------+--------------------|
     |shotcut            |V:1.1, |8488   |Qt-app|non-linear video    |
-    |                   |I:7.7  |       |      |editor              |
+    |                   |I:7.6  |       |      |editor              |
     |-------------------+-------+-------+------+--------------------|
-    |openshot-qt        |V:0.8, |213580 |Qt-app|non-linear video    |
+    |openshot-qt        |V:0.8, |217064 |Qt-app|non-linear video    |
     |                   |I:8.5  |       |      |editor              |
     |-------------------+-------+-------+------+--------------------|
     |flowblade          |V:0.2, |42213  |GTK   |non-linear video    |
@@ -11365,7 +11363,7 @@ Chapter 7. GUI System
     |                   |I:4.3  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
     |calligraplan       |V:0.1, |23545  |KDE   |project management  |
-    |                   |I:3.0  |       |      |                    |
+    |                   |I:2.9  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
     |gnucash            |V:2.1, |29447  |GNOME |personal accounting |
     |                   |I:6.7  |       |      |                    |
@@ -11374,7 +11372,7 @@ Chapter 7. GUI System
     |                   |I:1.5  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
     |kmymoney           |V:0.4, |19313  |KDE   |personal accounting |
-    |                   |I:1.9  |       |      |                    |
+    |                   |I:1.8  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
     |frescobaldi        |V:0.3, |14150  |Qt-app|LilyPond sheet music|
     |                   |I:1.4  |       |      |text editor         |
@@ -11394,27 +11392,27 @@ Chapter 7. GUI System
     |xsane              |V:9,   |1512   |GTK   |scanner frontend    |
     |                   |I:127  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
-    |                   |V:84,  |       |      |mathematical        |
-    |libreoffice-math   |I:413  |1980   |LO    |equation/formula    |
+    |                   |V:88,  |       |      |mathematical        |
+    |libreoffice-math   |I:412  |1995   |LO    |equation/formula    |
     |                   |       |       |      |editor              |
     |-------------------+-------+-------+------+--------------------|
     |calibre            |V:7,   |76289  |KDE   |e-book converter and|
     |                   |I:24   |       |      |library management  |
     |-------------------+-------+-------+------+--------------------|
     |fbreader           |V:0.6, |4204   |GTK   |e-book reader       |
-    |                   |I:5.3  |       |      |                    |
+    |                   |I:5.4  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
-    |evince             |V:77,  |953    |GNOME |document(pdf) viewer|
-    |                   |I:278  |       |      |                    |
+    |evince             |V:76,  |953    |GNOME |document(pdf) viewer|
+    |                   |I:276  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
-    |okular             |V:37,  |4544   |KDE   |document(pdf) viewer|
-    |                   |I:128  |       |      |                    |
+    |okular             |V:38,  |4544   |KDE   |document(pdf) viewer|
+    |                   |I:127  |       |      |                    |
     |-------------------+-------+-------+------+--------------------|
-    |x11-apps           |V:33,  |2461   |pure  |xeyes(1), etc.      |
-    |                   |I:438  |       |X-app |                    |
+    |x11-apps           |V:32,  |2461   |pure  |xeyes(1), etc.      |
+    |                   |I:436  |       |X-app |                    |
     |-------------------+-------+-------+------+--------------------|
-    |x11-utils          |V:234, |651    |pure  |xev(1), xwininfo(1),|
-    |                   |I:552  |       |X-app |etc.                |
+    |x11-utils          |V:232, |651    |pure  |xev(1), xwininfo(1),|
+    |                   |I:550  |       |X-app |etc.                |
     +---------------------------------------------------------------+
 
 
@@ -11466,18 +11464,18 @@ Chapter 7. GUI System
     +--------------------------------------------------------------------------------+
     |         package         |popcon|size |sans|serif|mono|      note on font       |
     |-------------------------+------+-----+----+-----+----+-------------------------|
-    |fonts-cantarell          |V:173,|224  |59  |-    |-   |Cantarell (GNOME 3,      |
-    |                         |I:283 |     |    |     |    |display)                 |
+    |fonts-cantarell          |V:172,|224  |59  |-    |-   |Cantarell (GNOME 3,      |
+    |                         |I:281 |     |    |     |    |display)                 |
     |-------------------------+------+-----+----+-----+----+-------------------------|
-    |fonts-noto               |I:146 |30   |61  |63   |40  |Noto fonts (Google,      |
+    |fonts-noto               |I:145 |30   |61  |63   |40  |Noto fonts (Google,      |
     |                         |      |     |    |     |    |multi-lingual with CJK)  |
     |-------------------------+------+-----+----+-----+----+-------------------------|
-    |                         |      |     |    |     |    |DejaVu (GNOME 2,         |
-    |fonts-dejavu             |I:379 |34   |58  |68   |40  |MCM:Verdana, extended    |
+    |                         |V:4,  |     |    |     |    |DejaVu (GNOME 2,         |
+    |fonts-dejavu             |I:377 |34   |58  |68   |40  |MCM:Verdana, extended    |
     |                         |      |     |    |     |    |Bitstream Vera)          |
     |-------------------------+------+-----+----+-----+----+-------------------------|
-    |                         |V:35, |     |    |     |    |Liberation fonts for     |
-    |fonts-liberation2        |I:140 |15   |56  |60   |40  |LibreOffice (Red Hat,    |
+    |                         |V:34, |     |    |     |    |Liberation fonts for     |
+    |fonts-liberation2        |I:139 |15   |56  |60   |40  |LibreOffice (Red Hat,    |
     |                         |      |     |    |     |    |MCMATC)                  |
     |-------------------------+------+-----+----+-----+----+-------------------------|
     |                         |V:20, |     |    |     |    |Chrome OS: Arimo, Tinos  |
@@ -11492,14 +11490,14 @@ Chapter 7. GUI System
     |                         |      |     |    |     |    |(Latin only )            |
     |-------------------------+------+-----+----+-----+----+-------------------------|
     |fonts-freefont-ttf       |V:79, |14461|57  |59   |40  |GNU FreeFont (extended   |
-    |                         |I:202 |     |    |     |    |URW Nimbus)              |
+    |                         |I:201 |     |    |     |    |URW Nimbus)              |
     |-------------------------+------+-----+----+-----+----+-------------------------|
-    |                         |V:212,|     |    |     |    |Debian task-desktop,     |
-    |fonts-quicksand          |I:449 |392  |56  |-    |-   |Quicksand (display, Latin|
+    |                         |V:209,|     |    |     |    |Debian task-desktop,     |
+    |fonts-quicksand          |I:447 |392  |56  |-    |-   |Quicksand (display, Latin|
     |                         |      |     |    |     |    |only)                    |
     |-------------------------+------+-----+----+-----+----+-------------------------|
     |                         |V:35, |     |    |     |    |A typeface designed for  |
-    |fonts-hack               |I:135 |2509 |-   |-    |40 P|source code Hack         |
+    |fonts-hack               |I:134 |2509 |-   |-    |40 P|source code Hack         |
     |                         |      |     |    |     |    |(Facebook)               |
     |-------------------------+------+-----+----+-----+----+-------------------------|
     |fonts-sil-gentiumplus    |V:1,  |14345|-   |54   |-   |Gentium SIL              |
@@ -11508,14 +11506,14 @@ Chapter 7. GUI System
     |fonts-sil-charis         |V:2,  |6704 |-   |59   |-   |Charis SIL               |
     |                         |I:27  |     |    |     |    |                         |
     |-------------------------+------+-----+----+-----+----+-------------------------|
-    |                         |V:191,|     |    |     |    |URW Nimbus (Nimbus Sans, |
-    |fonts-urw-base35         |I:533 |15558|56  |60   |40  |Roman No. 9 L, Mono L,   |
+    |                         |V:190,|     |    |     |    |URW Nimbus (Nimbus Sans, |
+    |fonts-urw-base35         |I:531 |15558|56  |60   |40  |Roman No. 9 L, Mono L,   |
     |                         |      |     |    |     |    |MCAHTC)                  |
     |-------------------------+------+-----+----+-----+----+-------------------------|
     |fonts-ubuntu             |V:2.2,|4312 |58  |-    |33 P|Ubuntu fonts (display)   |
     |                         |I:4.6 |     |    |     |    |                         |
     |-------------------------+------+-----+----+-----+----+-------------------------|
-    |fonts-terminus           |V:0.3,|451  |-   |-    |33  |Cool retro terminal fonts|
+    |fonts-terminus           |V:0.4,|452  |-   |-    |33  |Cool retro terminal fonts|
     |                         |I:3.9 |     |    |     |    |                         |
     |-------------------------+------+-----+----+-----+----+-------------------------|
     |                         |V:1,  |     |    |     |    |Downloader of Microsoft  |
@@ -11554,7 +11552,7 @@ Chapter 7. GUI System
 
     If your locale needs fonts not covered well by the above fonts,
     please use aptitude to check under task packages listed under
-    "Tasks" -> "Localization". The font packages listed as "Depends:"
+    "Tasks" → "Localization". The font packages listed as "Depends:"
     or "Recommends:" in the localization task packages are the
     primary candidates.
 
@@ -11569,20 +11567,20 @@ Chapter 7. GUI System
     +---------------------------------------------------------------+
     |       package       | popcon  |size|       description        |
     |---------------------+---------+----+--------------------------|
-    |libfreetype6         |V:594,   |1098|FreeType font             |
-    |                     |I:995    |    |rasterization library     |
+    |libfreetype6         |V:595,   |1098|FreeType font             |
+    |                     |I:996    |    |rasterization library     |
     |---------------------+---------+----+--------------------------|
     |libfontconfig1       |V:584,   |344 |Fontconfig font           |
-    |                     |I:800    |    |configuration library     |
+    |                     |I:799    |    |configuration library     |
     |---------------------+---------+----+--------------------------|
     |fontconfig           |V:482,   |415 |fc-*: CLI commands for    |
-    |                     |I:688    |    |Fontconfig                |
+    |                     |I:687    |    |Fontconfig                |
     |---------------------+---------+----+--------------------------|
     |font-manager         |V:2.2,   |1139|Font Manager: GUI command |
     |                     |I:6.4    |    |for Fontconfig            |
     |---------------------+---------+----+--------------------------|
-    |nautilus-font-manager|V:0.09,  |43  |Nautilus extension for    |
-    |                     |I:0.33   |    |Font Manager              |
+    |nautilus-font-manager|V:0.07,  |43  |Nautilus extension for    |
+    |                     |I:0.32   |    |Font Manager              |
     +---------------------------------------------------------------+
 
 
@@ -11666,16 +11664,16 @@ Chapter 7. GUI System
     |gnome-software-plugin-snap   |V:1.3,|145  |Snap support for    |
     |                             |I:2.0 |     |GNOME Software      |
     |-----------------------------+------+-----+--------------------|
-    |                             |V:379,|     |desktop integration |
-    |xdg-desktop-portal           |I:437 |2291 |portal for Flatpak  |
+    |                             |V:378,|     |desktop integration |
+    |xdg-desktop-portal           |I:435 |2291 |portal for Flatpak  |
     |                             |      |     |and Snap            |
     |-----------------------------+------+-----+--------------------|
-    |                             |V:342,|     |xdg-desktop-portal  |
-    |xdg-desktop-portal-gtk       |I:435 |715  |backend for gtk     |
+    |                             |V:341,|     |xdg-desktop-portal  |
+    |xdg-desktop-portal-gtk       |I:433 |715  |backend for gtk     |
     |                             |      |     |(GNOME)             |
     |-----------------------------+------+-----+--------------------|
-    |xdg-desktop-portal-kde       |V:82, |3333 |xdg-desktop-portal  |
-    |                             |I:111 |     |backend for Qt (KDE)|
+    |xdg-desktop-portal-kde       |V:81, |3333 |xdg-desktop-portal  |
+    |                             |I:110 |     |backend for Qt (KDE)|
     |-----------------------------+------+-----+--------------------|
     |                             |V:2.6,|     |xdg-desktop-portal  |
     |xdg-desktop-portal-wlr       |I:6.9 |167  |backend for wlroots |
@@ -11713,7 +11711,7 @@ Chapter 7. GUI System
     |         package          |popcon|size|protocols| description  |
     |--------------------------+------+----+---------+--------------|
     |gnome-remote-desktop      |V:155,|2780|RDP      |GNOME Remote  |
-    |                          |I:238 |    |         |Desktop server|
+    |                          |I:236 |    |         |Desktop server|
     |--------------------------+------+----+---------+--------------|
     |                          |      |    |         |xrdp, Remote  |
     |xrdp                      |V:30, |4828|RDP      |Desktop       |
@@ -11727,12 +11725,12 @@ Chapter 7. GUI System
     |--------------------------+------+----+---------+--------------|
     |                          |      |    |         |TigerVNC,     |
     |                          |V:6,  |    |         |Remote        |
-    |tigervnc-standalone-server|I:15  |3176|RFB (VNC)|Framebuffer   |
+    |tigervnc-standalone-server|I:16  |3176|RFB (VNC)|Framebuffer   |
     |                          |      |    |         |Protocol (VNC)|
     |                          |      |    |         |server        |
     |--------------------------+------+----+---------+--------------|
     |gnome-connections         |V:7,  |1726|RDP, RFB |GNOME remote  |
-    |                          |I:155 |    |(VNC)    |desktop client|
+    |                          |I:154 |    |(VNC)    |desktop client|
     |--------------------------+------+----+---------+--------------|
     |                          |      |    |RDP, RFB |Remmina: GTK  |
     |remmina                   |V:17, |1046|(VNC),   |remote desktop|
@@ -11761,17 +11759,17 @@ Chapter 7. GUI System
     +---------------------------------------------------------------+
     |     package     |popcon|size|     command     |  description  |
     |-----------------+------+----+-----------------+---------------|
-    |openssh-server   |V:789,|3615|sshd with option |SSH server     |
-    |                 |I:828 |    |X11-forwarding   |(secure)       |
+    |openssh-server   |V:792,|3615|sshd with option |SSH server     |
+    |                 |I:830 |    |X11-forwarding   |(secure)       |
     |-----------------+------+----+-----------------+---------------|
-    |openssh-client   |V:725,|3611|ssh -X           |SSH client     |
+    |openssh-client   |V:726,|3611|ssh -X           |SSH client     |
     |                 |I:997 |    |                 |(secure)       |
     |-----------------+------+----+-----------------+---------------|
-    |xauth            |V:200,|81  |xauth            |X authority    |
+    |xauth            |V:199,|81  |xauth            |X authority    |
     |                 |I:975 |    |                 |file utility   |
     |-----------------+------+----+-----------------+---------------|
-    |x11-xserver-utils|V:377,|559 |xhost            |server access  |
-    |                 |I:531 |    |                 |control for X  |
+    |x11-xserver-utils|V:375,|559 |xhost            |server access  |
+    |                 |I:530 |    |                 |control for X  |
     +---------------------------------------------------------------+
 
 
@@ -11860,7 +11858,7 @@ Chapter 7. GUI System
     |xsel        |V:8,  |55     |X      |command line interface to X|
     |            |I:43  |       |       |selections (clipboard)     |
     |------------+------+-------+-------+---------------------------|
-    |xclip       |V:20, |62     |X      |command line interface to X|
+    |xclip       |V:19, |62     |X      |command line interface to X|
     |            |I:80  |       |       |selections (clipboard)     |
     |------------+------+-------+-------+---------------------------|
     |            |V:11, |       |       |wl-copy wl-paste: command  |
@@ -11927,8 +11925,11 @@ Chapter 8. I18N and L10N
     slightly curly left and right quotation marks are not available
     in ASCII.
 
-    “double quoted text” is not "double quoted ASCII"
+    “double quoted text” is not "double quoted ASCII"
     ‘single quoted text’ is not 'single quoted ASCII'
+    « texte cité » nécessite des caractères UTF-8 en français
+    Il «testo citato» richiede caratteri UTF-8 in italiano
+    „Zitierter Text“ erfordert UTF-8-Zeichen im Deutschen.
 
     In order to support more characters, many character sets and
     encoding systems have been used to support many languages (see
@@ -12021,11 +12022,11 @@ Chapter 8. I18N and L10N
     Note
 
     When auto-mounting a hot-pluggable USB flash drive under modern
-    desktop environment such as GNOME, you may provide such mount
-    option by right clicking the icon on the desktop, click "Drive"
-    tab, click to expand "Setting", and entering "utf8" to "Mount
-    options:". The next time this USB flash drive is mounted, mount
-    with UTF-8 is enabled.
+    desktop environment (DE) such as GNOME, you may provide such
+    mount option by right clicking the icon on the desktop, click
+    "Drive" tab, click to expand "Setting", and entering "utf8" to
+    "Mount options:". The next time this USB flash drive is mounted,
+    mount with UTF-8 is enabled.
 
     Note
 
@@ -12072,8 +12073,8 @@ Chapter 8. I18N and L10N
 
     The sort order of characters with sort(1) and ls(1) are affected
     by the locale. Exporting LANG=en_US.UTF-8 sorts in the dictionary
-    A->a->B->b…->Z->z order, while exporting LANG=C.UTF-8 sorts in
-    ASCII binary A->B->…->Z->a->b… order.
+    A→a→B→b…→Z→z order, while exporting LANG=C.UTF-8 sorts in ASCII
+    binary A→B→…→Z→a→b… order.
 
     The date format of ls(1) is affected by the locale (see
     Section 9.3.4, “Customized display of time and date”).
@@ -12114,37 +12115,55 @@ Chapter 8. I18N and L10N
       * X server: setxkbmap(1), xkeyboard-config(5), environment
         variable XMODIFIERS
    
-      * GUI desktop environment: Input Method framework: ibus, fcitx5
+      * GUI configuration for IM: ibus-setup(1), GNOME "Settings"
+        dialog, fcitx5-configtool, …
 
-      * Application: environment variables to set its input source:
-        GTK_IM_MODULE, QT_IM_MODULE, QT_IM_MODULES, …
+      * Environment variables to set the input source of graphics
+        libraries: GTK_IM_MODULE, QT_IM_MODULE, QT_IM_MODULES, …
 
-    Input method framework (IM) consists of:
+    Here, the use of optional input method (IM) packages facilitates
+    many keyboard arrangements including ones for CJK characters.
+
+    Input method (IM) framework consists of:
 
       * Input method engine (IME): Actual input method
 
-      * Configuration: Handles the configuration for IBus and other
-        services such as IME plugins
+      * Configuration: GUI configuration for IM framework and IMEs
 
       * Panel: User interface such as language bar and candidate
         selection table
 
     Multilingual input to the application is processed roughly as:
 
-    Keyboard        UI panel    Configuration          Application
-    |                  ^ |           |                        ^  ^
-    v                  | v           v                        |  |
-    Linux kernel -> Input method engine (IME) -+-> Gtk, Qt ---+  |
-                       | ^                     |                 |
-                       | |                     +-> X11, Wayland -+
-                       v |
-                    IME plugin (ibus-mozc, …)
+    Keyboard                      Panel    Configuration    Application
+      |      +-→ X11 -----+        ^ |      |                   ^  ^
+      v     /              \       | v      v                   |  |
+    Linux -+--→ (direct) ---+-> Input method (IM) framework -> Gtk, Qt
+    kernel  \              /          | ^          ^
+             +-→ Wayland -+           | |          |  Environment
+                                      v |          +- Variables
+                              IME (ibus-mozc, …)      GTK_IM_MODULE, …
+
+    Tip
+
+    You can change active input source using hot key combinations
+    specific to the desktop environment (DE).
+
+      * GNOME: Type SUPER-SPACE.
+
+      * KDE: Type CTRL-SPACE.
+
+    Tip
+
+    Selecting plain "Japanese" keyboard for the configuration dialog
+    doesn't allow you to enter non-alphabet Japanese characters.
+    Selecting "Mozc" (or "Anthy") offered as IME allows you to type
+    non-alphabet Japanese characters.
 
 8.2.1. The keyboard input for Linux console and X Window
 
-    The Debian system can be configured to work with many
-    international keyboard arrangements using the
-    keyboard-configuration package.
+    The Debian system can be configured to work with basic keyboard
+    arrangements using the keyboard-configuration package.
 
     # dpkg-reconfigure keyboard-configuration
 
@@ -12154,223 +12173,105 @@ Chapter 8. I18N and L10N
     European languages can be made available with dead key, AltGr
     key, and compose key.
 
+    For many classic X Window DEs, keyboard arrangements for many
+    European languages can be configured intuitively by their GUI
+    configuration with the classic "X Keyboard Extension (XKB)".
+    Alternatively, setxkbmap(1) may be used from the terminal
+    console.
+
+    For many classic X Window DEs, keyboard arrangements for CJK
+    characters, which are not supported by the XKB, must be
+    configured using IM packages. This involves 3 steps.
+
+    Here are terse examples to configure keyboard to type Japanese
+    characters on the classic X Window DE under the English locale
+    ("en_US.UTF-8"). These basically involve 3 steps and its detail
+    depends on the choice of IM (Ibus, Fcitx).
+
+     1. Install the IM package specific to your language environment.
+
+          + IBus: Install ibus-mozc (or ibus-anthy).
+
+          + Fcitx: Install fcitx5-mozc (or fcitx5-anthy).
+
+     2. Configure your DE for IM to provide IM indicator icon in the
+        system indicator tray area.
+
+        The im-config package helps to setup UI and environment
+        variables for IM.
+
+          + The im-config package is installed by the package
+            dependency when the IM package specific to your language
+            environment is installed.
+
+          + The GUI menu entry for im-config(8) is "Input method".
+
+          + Alternatively, execute "im-config" from user's shell.
+
+          + im-config(8) behaves differently if command is executed
+            from root or not.
+
+          + im-config(8) enables the best input method on the system
+            as default without any user actions.
+
+     3. Activate the language specific IM engine for IM.
+
+          + Ibus: Select "System" → "IBus Preferences" → "Input
+            Method" → "Add" → "Japanese" → "Mozc" (or "Anthy") →
+            "Add".
+
+              o Alternatively, "IBus Preferences" dialog may be
+                started by executing ibus-setup(1) from the terminal
+                console or by clicking IM indicator icon and
+                selecting "Preference".
+
+          + Fcitx: Right-click IM indicator icon → "Input Method
+            Settings" → Add "Mozc" (or "Anthy") to "Current Input
+            Method" on "Input Method" panel.
+
+              o Alternatively, "Input Method Settings" dialog may be
+                started by executing the fcitx5-configtool command
+                from the terminal console.
+
     Note
 
-    If ibus is active, your classic X keyboard configuration by the
-    setxkbmap may be overridden by ibus even under classic X-based
-    desktop environment. You can disable installed ibus using
-    im-config to set input method to "None". For more, see Debian
-    Wiki on keyboard.
+    If IM is active, your classic XKB configuration may be overridden
+    by IM even under classic X-based DE. You can disable installed IM
+    using im-config to set input method to "None". For more, see
+    Debian Wiki on keyboard.
 
 8.2.2. The keyboard input for Wayland
 
-    Unlike the X Window protocol, the Wayland core protocol doesn't
-    even support the input of accented characters. Popular Wayland
-    Compositors, such as Mutter for GNOME or KWin for KDE, implement
-    extension protocols such as the text-input-unstable-v3 for the
-    text input (see "current Wayland protocols and their support
-    status").
+    The Debian system can be configured to work with many keyboard
+    arrangements.
 
-    The text-input-unstable-v3 protocol works well with Input methods
-    for Wayland (see "Wayland input method project post-mortem").
+      * The Wayland core protocol doesn't even support the input of
+        accented characters previously provided by the X Window with
+        the "X Keyboard Extension (XKB)".
 
-      * Most GUI applications are built with GUI libraries such as
-        GTK or Qt which support this text-input-unstable-v3.
-
-      * Popular Input Method Engines (IME), such as IBus or Fcitx
-        (version 5), can work with this text-input-unstable-v3.
+      * Popular Wayland Compositors, such as Mutter for GNOME or KWin
+        for KDE, implement extension protocols such as the
+        text-input-unstable-v3 protocol (see "current Wayland
+        protocols and their support status" and "Wayland input method
+        project post-mortem").
    
-      * IMEs support text input for many languages with plugins.
+      * Most GUI applications are built with GUI libraries such as
+        GTK or Qt which support the text-input-unstable-v3 protocol.
 
-      * Recent IMEs integrate "X Keyboard Extension (XKB)"
-        functionalities such as setxkbmap previously provided by the
-        X Window to support accented character text input for
+      * IMEs provide support for the input of many languages to the
+        IM framework.
+
+      * Recent IMs also integrate "X Keyboard Extension (XKB)"
+        functionalities to support accented characters text input for
         European languages for Wayland.
 
-8.2.3. The input method support with IBus
+    Here are terse examples to configure keyboard to type Japanese
+    characters on the modern Wayland DE under the English locale
+    ("en_US.UTF-8") using the text-input-unstable-v3 protocol. These
+    basically involve 3 steps and its detail depends on the choice of
+    IM (Ibus, Fcitx) and DE (GNOME, KDE, …).
 
-    For GNOME, "ibus" is the default IME which is automatically
-    installed via its package dependency.
-
-      * Most multilingualized keyboard input features can be
-        configured from "GNOME Settings" or "GNOME Tweaks".
-
-      * Some multilingualized keyboard input features may need to be
-        configured from the ibus-setup(1) command.
-
-      * The emoji keyboard input is available by typing "SUPER-."
-        (Simultaneously type Windows and period keys) followed by a
-        keyword for each emoji and SPACE-keys.
-
-    The list of IBus and its plugin packages are the following.
-
-    Table 8.1. List of IBus and its plugin packages
-
-    +---------------------------------------------------------------+
-    |    package    | popcon  |size |       supported locale        |
-    |---------------+---------+-----+-------------------------------|
-    |ibus           |V:212,   |1884 |input method framework using   |
-    |               |I:250    |     |dbus                           |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-mozc      |V:2.0,   |870  |Japanese                       |
-    |               |I:3.8    |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-anthy     |V:0.4,   |8740 |Japanese                       |
-    |               |I:1.0    |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-skk       |V:0.03,  |242  |Japanese                       |
-    |               |I:0.14   |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-kkc       |V:0.04,  |206  |Japanese                       |
-    |               |I:0.18   |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-libpinyin |V:0.9,   |125  |Chinese (for zh_CN)            |
-    |               |I:4.9    |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-chewing   |V:0.15,  |298  |Chinese (for zh_TW)            |
-    |               |I:0.82   |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-libzhuyin |V:0.00,  |41021|Chinese (for zh_TW)            |
-    |               |I:0.09   |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-rime      |V:0.28,  |76   |Chinese (for zh_CN/zh_TW)      |
-    |               |I:0.48   |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-cangjie   |V:0.02,  |235  |Chinese (for zh_HK)            |
-    |               |I:0.11   |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-hangul    |V:0.4,   |261  |Korean                         |
-    |               |I:2.1    |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-libthai   |V:0.00,  |84   |Thai                           |
-    |               |I:0.04   |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-table-thai|I:0.04   |59   |Thai                           |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-unikey    |V:0.20,  |286  |Vietnamese                     |
-    |               |I:0.42   |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |keyman         |V:0.02,  |507  |Multilingual: Keyman plugin for|
-    |               |I:0.09   |     |over 2000 languages            |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-table     |V:0.05,  |2482 |table plugin for IBus          |
-    |               |I:0.90   |     |                               |
-    |---------------+---------+-----+-------------------------------|
-    |ibus-m17n      |V:0.2,   |373  |Multilingual: Indic, Arabic and|
-    |               |I:1.8    |     |others                         |
-    +---------------------------------------------------------------+
-
-
-8.2.4. The input method support with Fcitx
-
-    The Fcitx (version 5) input method framework is popular with
-    Chinese users and compatible with "ibus".
-
-    The list of "fcitx5" and its plugin packages are the following.
-
-    Table 8.2. List of Fcitx5 and its plugin packages
-
-    +---------------------------------------------------------------+
-    |           package            |popcon | size |supported locale |
-    |------------------------------+-------+------+-----------------|
-    |                              |       |      |input method     |
-    |fcitx5                        |V:8,   |714   |framework        |
-    |                              |I:13   |      |compatible with  |
-    |                              |       |      |"ibus"           |
-    |------------------------------+-------+------+-----------------|
-    |                              |       |      |KDE kimpanel     |
-    |gnome-shell-extension-kimpanel|V:0.16,|102   |protocol         |
-    |                              |I:0.69 |      |extension for    |
-    |                              |       |      |GNOME shell      |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-mozc                   |V:1.2, |1572  |Japanese         |
-    |                              |I:2.0  |      |                 |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-anthy                  |V:0.07,|853   |Japanese         |
-    |                              |I:0.25 |      |                 |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-skk                    |V:0.07,|372   |Japanese         |
-    |                              |I:0.17 |      |                 |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-kkc                    |V:0.00,|418   |Japanese         |
-    |                              |I:0.08 |      |                 |
-    |------------------------------+-------+------+-----------------|
-    |                              |       |      |Chinese          |
-    |fcitx5-chinese-addons         |I:9.0  |17    |(metapackage for |
-    |                              |       |      |zh_*)            |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-pinyin                 |V:4.4, |1005  |Chinese (for     |
-    |                              |I:9.7  |      |zh_CN)           |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-chewing                |V:0.3, |228   |Chinese (for     |
-    |                              |I:1.0  |      |zh_TW)           |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-zhuyin                 |V:0.00,|108535|Chinese (for     |
-    |                              |I:0.09 |      |zh_TW)           |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-rime                   |V:0.5, |393   |Chinese (for     |
-    |                              |I:1.0  |      |zh_CN/zh_TW)     |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-table-cangjie-large    |I:0.15 |1292  |Chinese (for     |
-    |                              |       |      |zh_HK)           |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-hangul                 |V:0.15,|239   |Korean           |
-    |                              |I:0.35 |      |                 |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-libthai                |I:0.06 |119   |Thai             |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-table-thai             |I:0.09 |34    |Thai             |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-unikey                 |V:0.15,|624   |Vietnamese       |
-    |                              |I:0.30 |      |                 |
-    |------------------------------+-------+------+-----------------|
-    |                              |V:0.40,|      |Multilingual:    |
-    |fcitx5-m17n                   |I:0.91 |171   |Indic, Arabic and|
-    |                              |       |      |others           |
-    |------------------------------+-------+------+-----------------|
-    |fcitx5-table                  |V:0.4, |428   |table plugin for |
-    |                              |I:9.6  |      |fcitx5           |
-    |------------------------------+-------+------+-----------------|
-    |                              |       |      |Multilingual:    |
-    |fcitx5-keyman                 |V:0.05,|241   |Keyman plugin for|
-    |                              |I:0.07 |      |over 2000        |
-    |                              |       |      |languages        |
-    +---------------------------------------------------------------+
-
-
-8.2.5. The im-config package
-
-    The input method for older desktop environments based on X Window
-    is supported by the im-config package.
-
-      * Install the im-config package.
-
-      * The GUI menu entry for im-config(8) is "Input method".
-
-      * Alternatively, execute "im-config" from user's shell.
-   
-      * im-config(8) behaves differently if command is executed from
-        root or not.
-
-      * im-config(8) enables the best input method on the system as
-        default without any user actions.
-
-    The input method for new desktop environments based on Wayland is
-    not managed by the im-config package.
-
-      * The im-config package does nothing and can be removed safely.
-
-8.2.6. I18n keyboard IM setup examples for Wayland
-
-    I18n keyboard input method (IM) setup for the modern Wayland
-    desktop environment (DE) basically involves 3 steps and its
-    detail depends on the choice of IM (Ibus, Fcitx) and DE (GNOME,
-    KDE, …).
-
-    Here are terse examples for Japanese under the English
-    environment ("en_US.UTF-8") using the zwp_text_input_v3 protocol.
-
-     1. Install the Japanese IM package.
+     1. Install the IM package specific to your language environment.
 
           + IBus: Install ibus-mozc (or ibus-anthy).
 
@@ -12434,17 +12335,166 @@ Chapter 8. I18N and L10N
 
     Tip
 
-    Selecting plain "Japanese" keyboard for the configuration dialog
-    doesn't allow you to enter non-alphabet Japanese characters.
-    Selecting "Mozc" (or "Anthy") allows you to type non-alphabet
-    Japanese characters.
-
-    Tip
-
     If you need to set environment variables for the backward
     compatibility etc., create a file such as "~/.config/
     environment.d/50-input-method.conf" to set them. See
     environment.d(5)
+
+    Tip
+   
+    The im-config package does nothing and can be removed safely on
+    Wayland.
+
+8.2.3. The input method support with IBus
+
+    For GNOME, IBus is the default IM framework which is
+    automatically installed via its package dependency.
+
+      * Most multilingualized keyboard input features can be
+        configured from "GNOME Settings" or "GNOME Tweaks".
+
+      * Some multilingualized keyboard input features may need to be
+        configured from the ibus-setup(1) command.
+
+      * The emoji keyboard input is available by typing "SUPER-."
+        (Simultaneously type Windows and period keys) followed by a
+        keyword for each emoji and SPACE-keys.
+
+    The list of IBus and its plugin packages are the following.
+
+    Table 8.1. List of IBus and its plugin packages
+
+    +---------------------------------------------------------------+
+    |    package    | popcon  |size |       supported locale        |
+    |---------------+---------+-----+-------------------------------|
+    |ibus           |V:211,   |1884 |input method framework using   |
+    |               |I:249    |     |dbus                           |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-mozc      |V:2.0,   |870  |Japanese                       |
+    |               |I:3.8    |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-anthy     |V:0.5,   |8740 |Japanese                       |
+    |               |I:1.1    |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-skk       |V:0.04,  |242  |Japanese                       |
+    |               |I:0.14   |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-kkc       |V:0.04,  |206  |Japanese                       |
+    |               |I:0.17   |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-libpinyin |V:0.9,   |125  |Chinese (for zh_CN)            |
+    |               |I:4.8    |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-chewing   |V:0.14,  |298  |Chinese (for zh_TW)            |
+    |               |I:0.81   |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-libzhuyin |V:0.00,  |41021|Chinese (for zh_TW)            |
+    |               |I:0.09   |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-rime      |V:0.29,  |76   |Chinese (for zh_CN/zh_TW)      |
+    |               |I:0.48   |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-cangjie   |V:0.02,  |235  |Chinese (for zh_HK)            |
+    |               |I:0.11   |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-hangul    |V:0.4,   |261  |Korean                         |
+    |               |I:2.0    |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-libthai   |V:0.00,  |84   |Thai                           |
+    |               |I:0.04   |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-table-thai|I:0.05   |59   |Thai                           |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-unikey    |V:0.19,  |286  |Vietnamese                     |
+    |               |I:0.43   |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |keyman         |V:0.02,  |507  |Multilingual: Keyman plugin for|
+    |               |I:0.09   |     |over 2000 languages            |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-table     |V:0.05,  |2482 |table plugin for IBus          |
+    |               |I:0.90   |     |                               |
+    |---------------+---------+-----+-------------------------------|
+    |ibus-m17n      |V:0.1,   |373  |Multilingual: Indic, Arabic and|
+    |               |I:1.8    |     |others                         |
+    +---------------------------------------------------------------+
+
+
+8.2.4. The input method support with Fcitx
+
+    The Fcitx (version 5) IM framework is popular with Chinese users
+    and compatible with IBus.
+
+    The list of "fcitx5" and its plugin packages are the following.
+
+    Table 8.2. List of Fcitx5 and its plugin packages
+
+    +---------------------------------------------------------------+
+    |           package            |popcon | size |supported locale |
+    |------------------------------+-------+------+-----------------|
+    |                              |       |      |input method     |
+    |fcitx5                        |V:8,   |714   |framework        |
+    |                              |I:13   |      |compatible with  |
+    |                              |       |      |"ibus"           |
+    |------------------------------+-------+------+-----------------|
+    |                              |       |      |KDE kimpanel     |
+    |gnome-shell-extension-kimpanel|V:0.16,|102   |protocol         |
+    |                              |I:0.69 |      |extension for    |
+    |                              |       |      |GNOME shell      |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-mozc                   |V:1.1, |1572  |Japanese         |
+    |                              |I:2.0  |      |                 |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-anthy                  |V:0.07,|853   |Japanese         |
+    |                              |I:0.25 |      |                 |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-skk                    |V:0.06,|372   |Japanese         |
+    |                              |I:0.16 |      |                 |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-kkc                    |V:0.00,|418   |Japanese         |
+    |                              |I:0.08 |      |                 |
+    |------------------------------+-------+------+-----------------|
+    |                              |       |      |Chinese          |
+    |fcitx5-chinese-addons         |I:8.9  |17    |(metapackage for |
+    |                              |       |      |zh_*)            |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-pinyin                 |V:4.3, |1005  |Chinese (for     |
+    |                              |I:9.6  |      |zh_CN)           |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-chewing                |V:0.29,|228   |Chinese (for     |
+    |                              |I:0.99 |      |zh_TW)           |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-zhuyin                 |V:0.00,|108535|Chinese (for     |
+    |                              |I:0.09 |      |zh_TW)           |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-rime                   |V:0.6, |393   |Chinese (for     |
+    |                              |I:1.0  |      |zh_CN/zh_TW)     |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-table-cangjie-large    |I:0.16 |1292  |Chinese (for     |
+    |                              |       |      |zh_HK)           |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-hangul                 |V:0.14,|239   |Korean           |
+    |                              |I:0.36 |      |                 |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-libthai                |I:0.06 |119   |Thai             |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-table-thai             |I:0.09 |34    |Thai             |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-unikey                 |V:0.14,|624   |Vietnamese       |
+    |                              |I:0.30 |      |                 |
+    |------------------------------+-------+------+-----------------|
+    |                              |V:0.39,|      |Multilingual:    |
+    |fcitx5-m17n                   |I:0.88 |171   |Indic, Arabic and|
+    |                              |       |      |others           |
+    |------------------------------+-------+------+-----------------|
+    |fcitx5-table                  |V:0.4, |428   |table plugin for |
+    |                              |I:9.4  |      |fcitx5           |
+    |------------------------------+-------+------+-----------------|
+    |                              |       |      |Multilingual:    |
+    |fcitx5-keyman                 |V:0.05,|241   |Keyman plugin for|
+    |                              |I:0.07 |      |over 2000        |
+    |                              |       |      |languages        |
+    +---------------------------------------------------------------+
+
 
 8.3. The display output
 
@@ -12460,7 +12510,7 @@ Chapter 8. I18N and L10N
 8.3.1. The terminal configuration
 
     The Debian system can be configured to work with many
-    international console arrangements using the console-setup
+    internationalized console arrangements using the console-setup
     package.
 
     # dpkg-reconfigure console-setup
@@ -12515,19 +12565,19 @@ Chapter 9. System tips
     |package |popcon |size|               description               |
     |--------+-------+----+-----------------------------------------|
     |mc      |V:42,  |1590|See Section 1.3, “Midnight Commander (MC)|
-    |        |I:172  |    |”                                        |
+    |        |I:173  |    |”                                        |
     |--------+-------+----+-----------------------------------------|
-    |bsdutils|V:453, |338 |script(1) command to make a record of    |
+    |bsdutils|V:450, |338 |script(1) command to make a record of    |
     |        |I:1000 |    |terminal session                         |
     |--------+-------+----+-----------------------------------------|
     |screen  |V:50,  |1007|terminal multiplexer with VT100/ANSI     |
     |        |I:188  |    |terminal emulation                       |
     |--------+-------+----+-----------------------------------------|
-    |tmux    |V:120, |1653|terminal multiplexer alternative (Use    |
-    |        |I:176  |    |"Control-B" instead)                     |
+    |tmux    |V:121, |1653|terminal multiplexer alternative (Use    |
+    |        |I:177  |    |"Control-B" instead)                     |
     |--------+-------+----+-----------------------------------------|
     |ripgrep |V:17,  |5368|fast recursive string search in the      |
-    |        |I:50   |    |source code tree with automatic filtering|
+    |        |I:51   |    |source code tree with automatic filtering|
     |--------+-------+----+-----------------------------------------|
     |fzf     |V:10,  |5692|fuzzy text finder                        |
     |        |I:37   |    |                                         |
@@ -12542,7 +12592,7 @@ Chapter 9. System tips
     |        |I:7.2  |    |                                         |
     |--------+-------+----+-----------------------------------------|
     |rlfe    |V:0.03,|45  |readline feature command line wrapper    |
-    |        |I:0.50 |    |                                         |
+    |        |I:0.49 |    |                                         |
     +---------------------------------------------------------------+
 
 
@@ -12998,14 +13048,14 @@ Chapter 9. System tips
     |pflogsumm |V:1.4,   |173 |Postfix log entry summarizer         |
     |          |I:3.3    |    |                                     |
     |----------+---------+----+-------------------------------------|
-    |fwlogwatch|V:0.10,  |487 |firewall log analyzer                |
-    |          |I:0.15   |    |                                     |
+    |fwlogwatch|V:0.09,  |487 |firewall log analyzer                |
+    |          |I:0.14   |    |                                     |
     |----------+---------+----+-------------------------------------|
-    |squidview |V:0.04,  |224 |monitor and analyze squid access.log |
-    |          |I:0.39   |    |files                                |
+    |squidview |V:0.03,  |224 |monitor and analyze squid access.log |
+    |          |I:0.38   |    |files                                |
     |----------+---------+----+-------------------------------------|
     |swatch    |V:0.06,  |99  |log file viewer with regexp matching,|
-    |          |I:0.28   |    |highlighting, and hooks              |
+    |          |I:0.29   |    |highlighting, and hooks              |
     |----------+---------+----+-------------------------------------|
     |crm114    |V:0.06,  |1371|Controllable Regex Mutilator and Spam|
     |          |I:0.31   |    |Filter (CRM114)                      |
@@ -13176,14 +13226,14 @@ Chapter 9. System tips
     |flameshot       |V:7,    |3542 |Wayland |screenshot application |
     |                |I:17    |     |        |on steroid             |
     |----------------+--------+-----+--------+-----------------------|
-    |gimp            |V:42,   |33386|Wayland |screenshot in GUI menu |
+    |gimp            |V:41,   |33386|Wayland |screenshot in GUI menu |
     |                |I:206   |     |+ X     |                       |
     |----------------+--------+-----+--------+-----------------------|
-    |x11-apps        |V:33,   |2461 |X       |xwd(1)                 |
-    |                |I:438   |     |        |                       |
+    |x11-apps        |V:32,   |2461 |X       |xwd(1)                 |
+    |                |I:436   |     |        |                       |
     |----------------+--------+-----+--------+-----------------------|
-    |imagemagick     |V:7,    |82   |X       |import(1)              |
-    |                |I:266   |     |        |                       |
+    |imagemagick     |V:7,    |83   |X       |import(1)              |
+    |                |I:265   |     |        |                       |
     |----------------+--------+-----+--------+-----------------------|
     |scrot           |V:4,    |144  |X       |scrot(1)               |
     |                |I:48    |     |        |                       |
@@ -13208,8 +13258,8 @@ Chapter 9. System tips
     |timeshift|V:7,  |4700|system restore utility using rsync or    |
     |         |I:13  |    |BTRFS snapshots                          |
     |---------+------+----+-----------------------------------------|
-    |snapper  |V:6.5,|2461|Linux filesystem snapshot management tool|
-    |         |I:8.5 |    |                                         |
+    |snapper  |V:6.5,|2836|Linux filesystem snapshot management tool|
+    |         |I:8.4 |    |                                         |
     +---------------------------------------------------------------+
 
 
@@ -13227,23 +13277,23 @@ Chapter 9. System tips
     +---------------------------------------------------------------+
     | package |popcon |size |              description              |
     |---------+-------+-----+---------------------------------------|
-    |coreutils|V:920, |19751|nice(1): run a program with modified   |
+    |coreutils|V:922, |19751|nice(1): run a program with modified   |
     |         |I:1000 |     |scheduling priority                    |
     |---------+-------+-----+---------------------------------------|
-    |bsdutils |V:453, |338  |renice(1): modify the scheduling       |
+    |bsdutils |V:450, |338  |renice(1): modify the scheduling       |
     |         |I:1000 |     |priority of a running process          |
     |---------+-------+-----+---------------------------------------|
-    |procps   |V:872, |2928 |"/proc" filesystem utilities: ps(1),   |
+    |procps   |V:873, |2937 |"/proc" filesystem utilities: ps(1),   |
     |         |I:998  |     |top(1), kill(1), watch(1), …           |
     |---------+-------+-----+---------------------------------------|
-    |psmisc   |V:404, |950  |"/proc" filesystem utilities: killall  |
-    |         |I:703  |     |(1), fuser(1), peekfd(1), pstree(1)    |
+    |psmisc   |V:403, |950  |"/proc" filesystem utilities: killall  |
+    |         |I:701  |     |(1), fuser(1), peekfd(1), pstree(1)    |
     |---------+-------+-----+---------------------------------------|
     |time     |V:7,   |148  |time(1): run a program to report system|
     |         |I:73   |     |resource usages with respect to time   |
     |---------+-------+-----+---------------------------------------|
     |sysstat  |V:112, |1904 |sar(1), iostat(1), mpstat(1), …: system|
-    |         |I:165  |     |performance tools for Linux            |
+    |         |I:166  |     |performance tools for Linux            |
     |---------+-------+-----+---------------------------------------|
     |isag     |V:0.1, |109  |Interactive System Activity Grapher for|
     |         |I:3.1  |     |sysstat                                |
@@ -13252,22 +13302,22 @@ Chapter 9. System tips
     |         |I:949  |     |process using "-p" option              |
     |---------+-------+-----+---------------------------------------|
     |strace   |V:12,  |3250 |strace(1): trace system calls and      |
-    |         |I:100  |     |signals                                |
+    |         |I:101  |     |signals                                |
     |---------+-------+-----+---------------------------------------|
     |ltrace   |V:1,   |420  |ltrace(1): trace library calls         |
     |         |I:11   |     |                                       |
     |---------+-------+-----+---------------------------------------|
-    |xtrace   |V:0.02,|342  |xtrace(1): trace communication between |
+    |xtrace   |V:0.03,|342  |xtrace(1): trace communication between |
     |         |I:0.65 |     |X11 client and server                  |
     |---------+-------+-----+---------------------------------------|
-    |powertop |V:39,  |696  |powertop(1): information about system  |
-    |         |I:230  |     |power use                              |
+    |powertop |V:38,  |696  |powertop(1): information about system  |
+    |         |I:229  |     |power use                              |
     |---------+-------+-----+---------------------------------------|
-    |cron     |V:935, |248  |run processes according to a schedule  |
+    |cron     |V:937, |248  |run processes according to a schedule  |
     |         |I:997  |     |in background from cron(8) daemon      |
     |---------+-------+-----+---------------------------------------|
     |anacron  |V:427, |114  |cron-like command scheduler for systems|
-    |         |I:477  |     |that don't run 24 hours a day          |
+    |         |I:475  |     |that don't run 24 hours a day          |
     |---------+-------+-----+---------------------------------------|
     |         |V:68,  |     |at(1) or batch(1): run a job at a      |
     |at       |I:87   |158  |specified time or below certain load   |
@@ -13765,29 +13815,29 @@ Chapter 9. System tips
     +---------------------------------------------------------------+
     |  package  | popcon |size|             description             |
     |-----------+--------+----+-------------------------------------|
-    |pciutils   |V:282,  |289 |Linux PCI Utilities: lspci(8)        |
+    |pciutils   |V:281,  |289 |Linux PCI Utilities: lspci(8)        |
     |           |I:994   |    |                                     |
     |-----------+--------+----+-------------------------------------|
     |usbutils   |V:151,  |322 |Linux USB utilities: lsusb(8)        |
     |           |I:894   |    |                                     |
     |-----------+--------+----+-------------------------------------|
     |nvme-cli   |V:33,   |2222|NVMe utilities for Linux: nvme(1)    |
-    |           |I:42    |    |                                     |
+    |           |I:43    |    |                                     |
     |-----------+--------+----+-------------------------------------|
     |pcmciautils|V:3.9,  |92  |PCMCIA utilities for Linux: pccardctl|
     |           |I:5.7   |    |(8)                                  |
     |-----------+--------+----+-------------------------------------|
-    |scsitools  |V:0.2,  |261 |collection of tools for SCSI hardware|
+    |scsitools  |V:0.2,  |348 |collection of tools for SCSI hardware|
     |           |I:2.1   |    |management: lsscsi(8)                |
     |-----------+--------+----+-------------------------------------|
-    |procinfo   |V:0.3,  |149 |system information obtained from "/  |
+    |procinfo   |V:0.4,  |149 |system information obtained from "/  |
     |           |I:5.6   |    |proc": lsdev(8)                      |
     |-----------+--------+----+-------------------------------------|
-    |lshw       |V:13,   |971 |information about hardware           |
+    |lshw       |V:12,   |971 |information about hardware           |
     |           |I:88    |    |configuration: lshw(1)               |
     |-----------+--------+----+-------------------------------------|
     |discover   |V:27,   |81  |hardware identification system:      |
-    |           |I:518   |    |discover(8)                          |
+    |           |I:517   |    |discover(8)                          |
     +---------------------------------------------------------------+
 
 
@@ -13806,8 +13856,8 @@ Chapter 9. System tips
     +---------------------------------------------------------------+
     |        package        |popcon |size |       description       |
     |-----------------------+-------+-----+-------------------------|
-    |console-setup          |V:87,  |426  |Linux console font and   |
-    |                       |I:977  |     |keytable utilities       |
+    |console-setup          |V:86,  |426  |Linux console font and   |
+    |                       |I:976  |     |keytable utilities       |
     |-----------------------+-------+-----+-------------------------|
     |                       |       |     |keyboard key remapping   |
     |keyd                   |V:1.9, |1437 |daemon using kernel level|
@@ -13816,11 +13866,11 @@ Chapter 9. System tips
     |-----------------------+-------+-----+-------------------------|
     |                       |       |     |keyboard key remapping   |
     |keyd-application-mapper|V:0.02,|34   |daemon -                 |
-    |                       |I:0.08 |     |application-specific     |
+    |                       |I:0.10 |     |application-specific     |
     |                       |       |     |remapper                 |
     |-----------------------+-------+-----+-------------------------|
-    |x11-xserver-utils      |V:377, |559  |X server utilities: xset |
-    |                       |I:531  |     |(1), xmodmap(1)          |
+    |x11-xserver-utils      |V:375, |559  |X server utilities: xset |
+    |                       |I:530  |     |(1), xmodmap(1)          |
     |-----------------------+-------+-----+-------------------------|
     |                       |       |     |daemon to manage events  |
     |acpid                  |V:50,  |158  |delivered by the Advanced|
@@ -13831,11 +13881,11 @@ Chapter 9. System tips
     |acpi                   |I:69   |49   |information on ACPI      |
     |                       |       |     |devices                  |
     |-----------------------+-------+-----+-------------------------|
-    |sleepd                 |V:0.07,|84   |daemon to put a laptop to|
-    |                       |I:0.09 |     |sleep during inactivity  |
+    |sleepd                 |V:0.08,|84   |daemon to put a laptop to|
+    |                       |I:0.10 |     |sleep during inactivity  |
     |-----------------------+-------+-----+-------------------------|
     |                       |       |     |hard disk access         |
-    |                       |V:112, |     |optimization (see        |
+    |                       |V:111, |     |optimization (see        |
     |hdparm                 |I:191  |246  |Section 9.6.9,           |
     |                       |       |     |“Optimization of hard    |
     |                       |       |     |disk”)                   |
@@ -13848,16 +13898,16 @@ Chapter 9. System tips
     |                       |I:4.8  |     |serial port management   |
     |-----------------------+-------+-----+-------------------------|
     |                       |V:1,   |     |collection of tools for  |
-    |memtest86+             |I:19   |12483|memory hardware          |
+    |memtest86+             |I:20   |12483|memory hardware          |
     |                       |       |     |management               |
     |-----------------------+-------+-----+-------------------------|
-    |scsitools              |V:0.2, |261  |collection of tools for  |
+    |scsitools              |V:0.2, |348  |collection of tools for  |
     |                       |I:2.1  |     |SCSI hardware management |
     |-----------------------+-------+-----+-------------------------|
     |setcd                  |V:0.05,|33   |compact disc drive access|
     |                       |I:0.61 |     |optimization             |
     |-----------------------+-------+-----+-------------------------|
-    |big-cursor             |I:0.58 |26   |larger mouse cursors for |
+    |big-cursor             |I:0.59 |26   |larger mouse cursors for |
     |                       |       |     |X                        |
     +---------------------------------------------------------------+
 
@@ -13943,33 +13993,33 @@ Chapter 9. System tips
     +---------------------------------------------------------------+
     |    package    |popcon|size|            description            |
     |---------------+------+----+-----------------------------------|
-    |alsa-utils     |V:349,|2700|utilities for configuring and using|
-    |               |I:456 |    |ALSA                               |
+    |alsa-utils     |V:347,|2700|utilities for configuring and using|
+    |               |I:454 |    |ALSA                               |
     |---------------+------+----+-----------------------------------|
     |               |V:0.5,|    |OSS compatibility under ALSA       |
     |oss-compat     |I:8.7 |21  |preventing "/dev/dsp not found"    |
     |               |      |    |errors                             |
     |---------------+------+----+-----------------------------------|
-    |pipewire       |V:332,|141 |audio and video processing engine  |
-    |               |I:369 |    |multimedia server - metapackage    |
+    |pipewire       |V:331,|141 |audio and video processing engine  |
+    |               |I:367 |    |multimedia server - metapackage    |
     |---------------+------+----+-----------------------------------|
     |               |V:337,|    |audio and video processing engine  |
-    |pipewire-bin   |I:369 |2255|multimedia server - audio server   |
+    |pipewire-bin   |I:367 |2279|multimedia server - audio server   |
     |               |      |    |and CLI programs                   |
     |---------------+------+----+-----------------------------------|
-    |               |V:175,|    |audio and video processing engine  |
-    |pipewire-alsa  |I:243 |198 |multimedia server - audio server to|
+    |               |V:174,|    |audio and video processing engine  |
+    |pipewire-alsa  |I:242 |198 |multimedia server - audio server to|
     |               |      |    |replace ALSA                       |
     |---------------+------+----+-----------------------------------|
-    |               |V:306,|    |audio and video processing engine  |
-    |pipewire-pulse |I:350 |57  |multimedia server - audio server to|
+    |               |V:305,|    |audio and video processing engine  |
+    |pipewire-pulse |I:348 |57  |multimedia server - audio server to|
     |               |      |    |replace PulseAudio                 |
     |---------------+------+----+-----------------------------------|
-    |pulseaudio     |V:143,|6617|PulseAudio server                  |
+    |pulseaudio     |V:142,|6617|PulseAudio server                  |
     |               |I:164 |    |                                   |
     |---------------+------+----+-----------------------------------|
     |libpulse0      |V:447,|985 |PulseAudio client library          |
-    |               |I:578 |    |                                   |
+    |               |I:576 |    |                                   |
     |---------------+------+----+-----------------------------------|
     |jackd          |V:2,  |8   |JACK Audio Connection Kit. (JACK)  |
     |               |I:14  |    |server (low latency)               |
@@ -14082,7 +14132,7 @@ Chapter 9. System tips
     +---------------------------------------------------------------+
     | package  | popcon |size |             description             |
     |----------+--------+-----+-------------------------------------|
-    |logcheck  |V:4.1,  |120  |daemon to mail anomalies in the      |
+    |logcheck  |V:4.2,  |120  |daemon to mail anomalies in the      |
     |          |I:5.1   |     |system logfiles to the administrator |
     |----------+--------+-----+-------------------------------------|
     |debsums   |V:4,    |108  |utility to verify installed package  |
@@ -14100,7 +14150,7 @@ Chapter 9. System tips
     |tripwire  |V:1.1,  |5060 |file and directory integrity checker |
     |          |I:1.4   |     |                                     |
     |----------+--------+-----+-------------------------------------|
-    |john      |V:1.1,  |469  |active password cracking tool        |
+    |john      |V:1.2,  |469  |active password cracking tool        |
     |          |I:7.3   |     |                                     |
     |----------+--------+-----+-------------------------------------|
     |aide      |V:2.3,  |328  |Advanced Intrusion Detection         |
@@ -14110,7 +14160,7 @@ Chapter 9. System tips
     |          |I:0.15  |     |                                     |
     |----------+--------+-----+-------------------------------------|
     |crack     |V:0.04, |151  |password guessing program            |
-    |          |I:0.52  |     |                                     |
+    |          |I:0.51  |     |                                     |
     +---------------------------------------------------------------+
 
 
@@ -14183,20 +14233,20 @@ Chapter 9. System tips
     +---------------------------------------------------------------+
     | package  | popcon |size|             description              |
     |----------+--------+----+--------------------------------------|
-    |util-linux|V:924,  |4826|miscellaneous system utilities        |
+    |util-linux|V:927,  |4826|miscellaneous system utilities        |
     |          |I:1000  |    |including fdisk(8) and cfdisk(8)      |
     |----------+--------+----+--------------------------------------|
     |parted    |V:452,  |126 |GNU Parted disk partition resizing    |
-    |          |I:565   |    |program                               |
+    |          |I:563   |    |program                               |
     |----------+--------+----+--------------------------------------|
-    |gparted   |V:12,   |2313|GNOME partition editor based on       |
+    |gparted   |V:11,   |2313|GNOME partition editor based on       |
     |          |I:82    |    |libparted                             |
     |----------+--------+----+--------------------------------------|
     |gdisk     |V:20,   |967 |partition editor for the GPT/MBR      |
-    |          |I:238   |    |hybrid disk                           |
+    |          |I:237   |    |hybrid disk                           |
     |----------+--------+----+--------------------------------------|
     |kpartx    |V:19,   |78  |program to create device mappings for |
-    |          |I:26    |    |partitions                            |
+    |          |I:27    |    |partitions                            |
     +---------------------------------------------------------------+
 
 
@@ -14293,7 +14343,7 @@ Chapter 9. System tips
     +---------------------------------------------------------------+
     |   package    |popcon|size|            description             |
     |--------------+------+----+------------------------------------|
-    |e2fsprogs     |V:851,|1560|utilities for the ext2/ext3/ext4    |
+    |e2fsprogs     |V:853,|1560|utilities for the ext2/ext3/ext4    |
     |              |I:998 |    |filesystems                         |
     |--------------+------+----+------------------------------------|
     |btrfs-progs   |V:55, |5291|utilities for the Btrfs filesystem  |
@@ -14302,14 +14352,14 @@ Chapter 9. System tips
     |reiserfsprogs |V:12, |473 |utilities for the Reiserfs          |
     |              |I:21  |    |filesystem                          |
     |--------------+------+----+------------------------------------|
-    |zfsutils-linux|V:32, |1957|utilities for the OpenZFS filesystem|
+    |zfsutils-linux|V:33, |1957|utilities for the OpenZFS filesystem|
     |              |I:33  |    |                                    |
     |--------------+------+----+------------------------------------|
-    |dosfstools    |V:276,|310 |utilities for the FAT filesystem.   |
-    |              |I:568 |    |(Microsoft: MS-DOS, Windows)        |
+    |dosfstools    |V:275,|310 |utilities for the FAT filesystem.   |
+    |              |I:567 |    |(Microsoft: MS-DOS, Windows)        |
     |--------------+------+----+------------------------------------|
     |exfatprogs    |V:37, |624 |utilities for the exFAT filesystem  |
-    |              |I:466 |    |maintained by Samsung.              |
+    |              |I:464 |    |maintained by Samsung.              |
     |--------------+------+----+------------------------------------|
     |exfat-fuse    |V:2,  |73  |read/write exFAT filesystem         |
     |              |I:36  |    |(Microsoft) driver for FUSE.        |
@@ -14318,7 +14368,7 @@ Chapter 9. System tips
     |              |I:82  |    |(SGI: IRIX)                         |
     |--------------+------+----+------------------------------------|
     |              |V:209,|    |read/write NTFS filesystem          |
-    |ntfs-3g       |I:509 |1537|(Microsoft: Windows NT, …) driver   |
+    |ntfs-3g       |I:507 |1537|(Microsoft: Windows NT, …) driver   |
     |              |      |    |for FUSE.                           |
     |--------------+------+----+------------------------------------|
     |jfsutils      |V:0.5,|1104|utilities for the JFS filesystem.   |
@@ -14329,10 +14379,10 @@ Chapter 9. System tips
     |              |      |    |libburnia                           |
     |--------------+------+----+------------------------------------|
     |wodim         |V:7,  |898 |command line CD/DVD writing tool    |
-    |              |I:81  |    |from cdrkit                         |
+    |              |I:80  |    |from cdrkit                         |
     |--------------+------+----+------------------------------------|
     |genisoimage   |V:18, |1567|command line ISO-9660 filesystem    |
-    |              |I:151 |    |tool from cdrkit                    |
+    |              |I:150 |    |tool from cdrkit                    |
     |--------------+------+----+------------------------------------|
     |hfsprogs      |V:0.3,|394 |utilities for HFS and HFS Plus      |
     |              |I:3.1 |    |filesystem. (Apple: Mac OS)         |
@@ -14883,7 +14933,7 @@ directory
     +---------------------------------------------------------------+
     |    package    |popcon|size |           description            |
     |---------------+------+-----+----------------------------------|
-    |coreutils      |V:920,|19751|basic package which has od(1) to  |
+    |coreutils      |V:922,|19751|basic package which has od(1) to  |
     |               |I:1000|     |dump files (HEX, ASCII, OCTAL, …) |
     |---------------+------+-----+----------------------------------|
     |bsdmainutils   |V:4,  |17   |utility package which has hd(1) to|
@@ -14893,13 +14943,13 @@ directory
     |               |I:7.5 |     |ASCII)                            |
     |---------------+------+-----+----------------------------------|
     |ghex           |V:0.7,|2525 |full featured hexadecimal editor  |
-    |               |I:7.3 |     |(GNOME)                           |
+    |               |I:7.4 |     |(GNOME)                           |
     |---------------+------+-----+----------------------------------|
     |okteta         |V:1,  |1759 |full featured hexadecimal editor  |
     |               |I:11  |     |(KDE4)                            |
     |---------------+------+-----+----------------------------------|
     |ncurses-hexedit|V:0.1,|130  |binary editor and viewer (HEX,    |
-    |               |I:1.1 |     |ASCII, EBCDIC)                    |
+    |               |I:1.2 |     |ASCII, EBCDIC)                    |
     +---------------------------------------------------------------+
 
 
@@ -14922,7 +14972,7 @@ directory
     +---------------------------------------------------------------+
     |package|popcon |size|               description                |
     |-------+-------+----+------------------------------------------|
-    |mtools |V:8,   |404 |utilities for MSDOS filesystems without   |
+    |mtools |V:7,   |404 |utilities for MSDOS filesystems without   |
     |       |I:52   |    |mounting them                             |
     |-------+-------+----+------------------------------------------|
     |hfsplus|V:2,   |248 |utilities for HFS+ filesystems without    |
@@ -14945,10 +14995,10 @@ directory
     | package  | popcon  |size|             description             |
     |----------+---------+----+-------------------------------------|
     |par2      |V:10,    |965 |Parity Archive Volume Set, for       |
-    |          |I:115    |    |checking and repair of files         |
+    |          |I:114    |    |checking and repair of files         |
     |----------+---------+----+-------------------------------------|
     |dvdisaster|V:0.1,   |1422|data loss/scratch/aging protection   |
-    |          |I:1.1    |    |for CD/DVD media                     |
+    |          |I:1.0    |    |for CD/DVD media                     |
     |----------+---------+----+-------------------------------------|
     |dvbackup  |V:0.00,  |413 |backup tool using MiniDV camcorders  |
     |          |I:0.04   |    |                                     |
@@ -14984,13 +15034,13 @@ directory
     |             |I:3.6    |    |ext3/4 filesystem                 |
     |-------------+---------+----+----------------------------------|
     |ext3grep     |V:0.1,   |299 |tool to help recover deleted files|
-    |             |I:1.8    |    |on the ext3 filesystem            |
+    |             |I:1.7    |    |on the ext3 filesystem            |
     |-------------+---------+----+----------------------------------|
     |scrounge-ntfs|V:0.1,   |49  |data recovery program for NTFS    |
     |             |I:1.6    |    |filesystems                       |
     |-------------+---------+----+----------------------------------|
-    |gzrt         |V:0.03,  |34  |gzip recovery toolkit             |
-    |             |I:0.42   |    |                                  |
+    |gzrt         |V:0.02,  |34  |gzip recovery toolkit             |
+    |             |I:0.41   |    |                                  |
     |-------------+---------+----+----------------------------------|
     |sleuthkit    |V:3, I:25|1130|tools for forensics analysis.     |
     |             |         |    |(Sleuthkit)                       |
@@ -15001,11 +15051,11 @@ directory
     |foremost     |V:0.3,   |101 |forensics application to recover  |
     |             |I:3.8    |    |data                              |
     |-------------+---------+----+----------------------------------|
-    |guymager     |V:0.10,  |1049|forensic imaging tool based on Qt |
-    |             |I:0.72   |    |                                  |
+    |guymager     |V:0.09,  |1049|forensic imaging tool based on Qt |
+    |             |I:0.71   |    |                                  |
     |-------------+---------+----+----------------------------------|
     |dcfldd       |V:0.2,   |113 |enhanced version of dd for        |
-    |             |I:2.5    |    |forensics and security            |
+    |             |I:2.4    |    |forensics and security            |
     +---------------------------------------------------------------+
 
 
@@ -15196,18 +15246,18 @@ directory
     +---------------------------------------------------------------+
     |   package    |popcon |size|            description            |
     |--------------+-------+----+-----------------------------------|
-    |cryptsetup    |V:36,  |476 |utilities for encrypted block      |
+    |cryptsetup    |V:35,  |476 |utilities for encrypted block      |
     |              |I:78   |    |device (dm-crypt / LUKS)           |
     |--------------+-------+----+-----------------------------------|
     |              |V:1.8, |    |utilities for encrypted block      |
     |cryptmount    |I:2.3  |236 |device (dm-crypt / LUKS) with focus|
     |              |       |    |on mount/unmount by normal users   |
     |--------------+-------+----+-----------------------------------|
-    |fscrypt       |V:0.5, |6844|utilities for Linux filesystem     |
+    |fscrypt       |V:0.4, |6844|utilities for Linux filesystem     |
     |              |I:1.1  |    |encryption (fscrypt)               |
     |--------------+-------+----+-----------------------------------|
     |libpam-fscrypt|V:0.33,|6941|PAM module for Linux filesystem    |
-    |              |I:0.36 |    |encryption (fscrypt)               |
+    |              |I:0.37 |    |encryption (fscrypt)               |
     +---------------------------------------------------------------+
 
 
@@ -15334,25 +15384,25 @@ directory
     |    package     |popcon|size |           description           |
     |----------------+------+-----+---------------------------------|
     |build-essential |V:20, |17   |essential packages for building  |
-    |                |I:511 |     |Debian packages: make, gcc, …    |
+    |                |I:512 |     |Debian packages: make, gcc, …    |
     |----------------+------+-----+---------------------------------|
     |bzip2           |V:165,|113  |compress and decompress utilities|
     |                |I:974 |     |for bz2 files                    |
     |----------------+------+-----+---------------------------------|
     |libncurses-dev  |V:16, |2380 |developer's libraries and docs   |
-    |                |I:149 |     |for ncurses                      |
+    |                |I:150 |     |for ncurses                      |
     |----------------+------+-----+---------------------------------|
-    |git             |V:446,|52512|git: distributed revision control|
-    |                |I:636 |     |system used by the Linux kernel  |
+    |git             |V:445,|52512|git: distributed revision control|
+    |                |I:637 |     |system used by the Linux kernel  |
     |----------------+------+-----+---------------------------------|
-    |fakeroot        |V:35, |225  |provide fakeroot environment for |
-    |                |I:511 |     |building package as non-root     |
+    |fakeroot        |V:34, |225  |provide fakeroot environment for |
+    |                |I:512 |     |building package as non-root     |
     |----------------+------+-----+---------------------------------|
-    |initramfs-tools |V:532,|49   |tool to build an initramfs       |
+    |initramfs-tools |V:530,|49   |tool to build an initramfs       |
     |                |I:990 |     |(Debian specific)                |
     |----------------+------+-----+---------------------------------|
     |dkms            |V:83, |235  |dynamic kernel module support    |
-    |                |I:149 |     |(DKMS) (generic)                 |
+    |                |I:150 |     |(DKMS) (generic)                 |
     |----------------+------+-----+---------------------------------|
     |module-assistant|V:1,  |395  |helper tool to make module       |
     |                |I:11  |     |package (Debian specific)        |
@@ -15540,14 +15590,14 @@ recommendation
     +---------------------------------------------------------------+
     |     package      |popcon | size |         description         |
     |------------------+-------+------+-----------------------------|
-    |coreutils         |V:920, |19751 |GNU core utilities which     |
+    |coreutils         |V:922, |19751 |GNU core utilities which     |
     |                  |I:1000 |      |contain chroot(8)            |
     |------------------+-------+------+-----------------------------|
-    |                  |V:924, |      |miscellaneous system         |
+    |                  |V:927, |      |miscellaneous system         |
     |util-linux        |I:1000 |4826  |utilities which contain      |
     |                  |       |      |unshare(1)                   |
     |------------------+-------+------+-----------------------------|
-    |                  |V:76,  |      |systemd container/nspawn     |
+    |                  |V:77,  |      |systemd container/nspawn     |
     |systemd-container |I:79   |3206  |tools which contain          |
     |                  |       |      |systemd-nspawn(1)            |
     |------------------+-------+------+-----------------------------|
@@ -15581,10 +15631,10 @@ recommendation
     |libvirt-clients   |V:49,  |1168  |programs for the libvirt     |
     |                  |I:72   |      |library                      |
     |------------------+-------+------+-----------------------------|
-    |docker.io         |V:54,  |80705 |docker: Linux container      |
+    |docker.io         |V:55,  |80705 |docker: Linux container      |
     |                  |I:57   |      |runtime                      |
     |------------------+-------+------+-----------------------------|
-    |podman            |V:38,  |86285 |podman: engine to run        |
+    |podman            |V:38,  |90053 |podman: engine to run        |
     |                  |I:42   |      |OCI-based containers in Pods |
     |------------------+-------+------+-----------------------------|
     |                  |V:3.0, |      |engine to run OCI-based      |
@@ -15597,8 +15647,8 @@ recommendation
     |games-emulator    |I:0.18 |21    |games-emulator: Debian's     |
     |                  |       |      |emulators for games          |
     |------------------+-------+------+-----------------------------|
-    |bochs             |V:0.03,|8469  |Bochs: IA-32 PC emulator     |
-    |                  |I:0.55 |      |                             |
+    |bochs             |V:0.04,|8469  |Bochs: IA-32 PC emulator     |
+    |                  |I:0.56 |      |                             |
     |------------------+-------+------+-----------------------------|
     |qemu-system       |I:19   |70    |QEMU: full system emulation  |
     |                  |       |      |binaries                     |
@@ -15610,7 +15660,7 @@ recommendation
     |                  |I:121  |      |                             |
     |------------------+-------+------+-----------------------------|
     |                  |       |      |KVM: full virtualization on  |
-    |qemu-system-x86   |V:56,  |69285 |x86 hardware with the        |
+    |qemu-system-x86   |V:57,  |69285 |x86 hardware with the        |
     |                  |I:105  |      |hardware-assisted            |
     |                  |       |      |virtualization               |
     |------------------+-------+------+-----------------------------|
@@ -15619,14 +15669,14 @@ recommendation
     |                  |I:48   |      |that can be KVM virtual      |
     |                  |       |      |machines, Xen, LXC…          |
     |------------------+-------+------+-----------------------------|
-    |gnome-boxes       |V:1.0, |7564  |Boxes: Simple GNOME app to   |
+    |gnome-boxes       |V:1.0, |7565  |Boxes: Simple GNOME app to   |
     |                  |I:5.8  |      |access virtual systems       |
     |------------------+-------+------+-----------------------------|
     |xen-tools         |V:0.1, |719   |tools to manage debian XEN   |
     |                  |I:1.3  |      |virtual server               |
     |------------------+-------+------+-----------------------------|
     |                  |V:13,  |      |Wine: Windows API            |
-    |wine              |I:54   |203   |Implementation (standard     |
+    |wine              |I:54   |204   |Implementation (standard     |
     |                  |       |      |suite)                       |
     |------------------+-------+------+-----------------------------|
     |                  |V:1,   |      |DOSBox: x86 emulator with    |
@@ -15637,15 +15687,15 @@ recommendation
     |                  |I:13   |      |tools                        |
     |------------------+-------+------+-----------------------------|
     |                  |V:8,   |      |venv for creating virtual    |
-    |python3-venv      |I:179  |6     |python environments (system  |
+    |python3-venv      |I:181  |6     |python environments (system  |
     |                  |       |      |library)                     |
     |------------------+-------+------+-----------------------------|
     |                  |V:7,   |      |virtualenv for creating      |
-    |python3-virtualenv|I:36   |633   |isolated virtual python      |
+    |python3-virtualenv|I:36   |644   |isolated virtual python      |
     |                  |       |      |environments                 |
     |------------------+-------+------+-----------------------------|
     |                  |V:8,   |      |pipx for installing python   |
-    |pipx              |I:54   |3458  |applications in isolated     |
+    |pipx              |I:54   |3905  |applications in isolated     |
     |                  |       |      |environments                 |
     +---------------------------------------------------------------+
 
@@ -15907,18 +15957,18 @@ Chapter 10. Data management
     +---------------------------------------------------------------+
     |package |popcon|size|extension|command|        comment         |
     |--------+------+----+---------+-------+------------------------|
-    |tar     |V:916,|3101|.tar     |tar(1) |the standard archiver   |
+    |tar     |V:918,|3101|.tar     |tar(1) |the standard archiver   |
     |        |I:1000|    |         |       |(de facto standard)     |
     |--------+------+----+---------+-------+------------------------|
-    |        |V:394,|    |         |       |Unix System V style     |
+    |        |V:389,|    |         |       |Unix System V style     |
     |cpio    |I:999 |1205|.cpio    |cpio(1)|archiver, use with find |
     |        |      |    |         |       |(1)                     |
     |--------+------+----+---------+-------+------------------------|
     |        |V:205,|    |         |       |archiver for the        |
-    |binutils|I:629 |1131|.ar      |ar(1)  |creation of static      |
+    |binutils|I:630 |1131|.ar      |ar(1)  |creation of static      |
     |        |      |    |         |       |libraries               |
     |--------+------+----+---------+-------+------------------------|
-    |fastjar |V:0.8,|182 |.jar     |fastjar|archiver for Java (zip  |
+    |fastjar |V:0.9,|182 |.jar     |fastjar|archiver for Java (zip  |
     |        |I:9.0 |    |         |(1)    |like)                   |
     |--------+------+----+---------+-------+------------------------|
     |        |V:4.8,|    |         |       |new POSIX standard      |
@@ -15926,7 +15976,7 @@ Chapter 10. Data management
     |        |      |    |         |       |between tar and cpio    |
     |--------+------+----+---------+-------+------------------------|
     |        |      |    |         |gzip   |GNU LZ77 compression    |
-    |gzip    |V:910,|262 |.gz      |(1),   |utility (de facto       |
+    |gzip    |V:912,|262 |.gz      |(1),   |utility (de facto       |
     |        |I:1000|    |         |zcat   |standard)               |
     |        |      |    |         |(1), … |                        |
     |--------+------+----+---------+-------+------------------------|
@@ -15940,25 +15990,25 @@ Chapter 10. Data management
     |--------+------+----+---------+-------+------------------------|
     |        |      |    |         |       |LZMA compression utility|
     |lzma    |V:0.7,|349 |.lzma    |lzma(1)|with higher compression |
-    |        |I:9.2 |    |         |       |ratio than gzip(1)      |
+    |        |I:9.3 |    |         |       |ratio than gzip(1)      |
     |        |      |    |         |       |(deprecated)            |
     |--------+------+----+---------+-------+------------------------|
     |        |      |    |         |       |XZ compression utility  |
     |        |      |    |         |       |with higher compression |
-    |        |V:331,|    |         |xz(1), |ratio than bzip2(1)     |
+    |        |V:332,|    |         |xz(1), |ratio than bzip2(1)     |
     |xz-utils|I:982 |1716|.xz      |xzdec  |(slower than gzip but   |
     |        |      |    |         |(1), … |faster than bzip2;      |
     |        |      |    |         |       |replacement for LZMA    |
     |        |      |    |         |       |compression utility)    |
     |--------+------+----+---------+-------+------------------------|
     |        |      |    |         |zstd   |                        |
-    |zstd    |V:271,|1881|.zstd    |(1),   |Zstandard fast lossless |
-    |        |I:854 |    |         |zstdcat|compression utility     |
+    |zstd    |V:274,|1881|.zstd    |(1),   |Zstandard fast lossless |
+    |        |I:855 |    |         |zstdcat|compression utility     |
     |        |      |    |         |(1), … |                        |
     |--------+------+----+---------+-------+------------------------|
     |        |      |    |         |7zr(1),|7-Zip file archiver with|
-    |7zip    |V:89, |7542|.7z      |p7zip  |high compression ratio  |
-    |        |I:342 |    |         |(1)    |(LZMA compression and   |
+    |7zip    |V:88, |7542|.7z      |p7zip  |high compression ratio  |
+    |        |I:341 |    |         |(1)    |(LZMA compression and   |
     |        |      |    |         |       |others)                 |
     |--------+------+----+---------+-------+------------------------|
     |        |      |    |         |       |LZO compression utility |
@@ -15970,10 +16020,10 @@ Chapter 10. Data management
     |        |      |    |         |       |syntax)                 |
     |--------+------+----+---------+-------+------------------------|
     |zip     |V:53, |635 |.zip     |zip(1) |InfoZIP: DOS archive and|
-    |        |I:351 |    |         |       |compression tool        |
+    |        |I:350 |    |         |       |compression tool        |
     |--------+------+----+---------+-------+------------------------|
     |unzip   |V:134,|399 |.zip     |unzip  |InfoZIP: DOS unarchive  |
-    |        |I:737 |    |         |(1)    |and decompression tool  |
+    |        |I:736 |    |         |(1)    |and decompression tool  |
     +---------------------------------------------------------------+
 
 
@@ -16016,18 +16066,18 @@ Chapter 10. Data management
     +---------------------------------------------------------------+
     |   package    |popcon|size |tool|           function           |
     |--------------+------+-----+----+------------------------------|
-    |              |V:920,|     |GNU |locally copy files and        |
+    |              |V:922,|     |GNU |locally copy files and        |
     |coreutils     |I:1000|19751|cp  |directories ("-a" for         |
     |              |      |     |    |recursive)                    |
     |--------------+------+-----+----+------------------------------|
-    |              |V:725,|     |    |remotely copy files and       |
+    |              |V:726,|     |    |remotely copy files and       |
     |openssh-client|I:997 |3611 |scp |directories (client, "-r" for |
     |              |      |     |    |recursive)                    |
     |--------------+------+-----+----+------------------------------|
-    |openssh-server|V:789,|3615 |sshd|remotely copy files and       |
-    |              |I:828 |     |    |directories (remote server)   |
+    |openssh-server|V:792,|3615 |sshd|remotely copy files and       |
+    |              |I:830 |     |    |directories (remote server)   |
     |--------------+------+-----+----+------------------------------|
-    |rsync         |V:215,|985  |    |1-way remote synchronization  |
+    |rsync         |V:218,|985  |    |1-way remote synchronization  |
     |              |I:542 |     |    |and backup                    |
     |--------------+------+-----+----+------------------------------|
     |unison        |V:3,  |14   |    |2-way remote synchronization  |
@@ -16672,7 +16722,7 @@ Chapter 10. Data management
     |              |       |     |backing up PCs (disk based)       |
     |--------------+-------+-----+----------------------------------|
     |duplicity     |V:5,   |2679 |(remote) incremental backup       |
-    |              |I:44   |     |                                  |
+    |              |I:43   |     |                                  |
     |--------------+-------+-----+----------------------------------|
     |deja-dup      |V:28,  |5266 |GUI frontend for duplicity        |
     |              |I:40   |     |                                  |
@@ -16680,26 +16730,26 @@ Chapter 10. Data management
     |borgbackup    |V:13,  |3717 |(remote) deduplicating backup     |
     |              |I:28   |     |                                  |
     |--------------+-------+-----+----------------------------------|
-    |borgmatic     |V:3.4, |1225 |borgbackup helper                 |
+    |borgmatic     |V:3.3, |1225 |borgbackup helper                 |
     |              |I:4.4  |     |                                  |
     |--------------+-------+-----+----------------------------------|
     |rdiff-backup  |V:2.1, |1204 |(remote) incremental backup       |
-    |              |I:5.9  |     |                                  |
+    |              |I:6.0  |     |                                  |
     |--------------+-------+-----+----------------------------------|
     |restic        |V:11,  |44216|(remote) incremental backup       |
-    |              |I:18   |     |                                  |
+    |              |I:19   |     |                                  |
     |--------------+-------+-----+----------------------------------|
     |backupninja   |V:2.1, |360  |lightweight, extensible           |
     |              |I:2.4  |     |meta-backup system                |
     |--------------+-------+-----+----------------------------------|
     |slbackup      |V:0.09,|147  |(remote) incremental backup       |
-    |              |I:0.11 |     |                                  |
+    |              |I:0.12 |     |                                  |
     |--------------+-------+-----+----------------------------------|
     |backup-manager|V:0.40,|573  |command-line backup tool          |
     |              |I:0.71 |     |                                  |
     |--------------+-------+-----+----------------------------------|
-    |              |V:0.34,|     |low-maintenance backup/restore    |
-    |backup2l      |I:0.45 |110  |tool for mountable media (disk    |
+    |              |V:0.35,|     |low-maintenance backup/restore    |
+    |backup2l      |I:0.46 |110  |tool for mountable media (disk    |
     |              |       |     |based)                            |
     +---------------------------------------------------------------+
 
@@ -16883,20 +16933,20 @@ Chapter 10. Data management
     +---------------------------------------------------------------+
     |    package    |popcon|size |  command  |     description      |
     |---------------+------+-----+-----------+----------------------|
-    |               |V:419,|     |           |GNU Privacy Guard -   |
-    |gnupg          |I:852 |502  |gpg(1)     |OpenPGP encryption and|
+    |               |V:421,|     |           |GNU Privacy Guard -   |
+    |gnupg          |I:851 |502  |gpg(1)     |OpenPGP encryption and|
     |               |      |     |           |signing tool          |
     |---------------+------+-----+-----------+----------------------|
-    |               |V:196,|     |           |GNU Privacy Guard -   |
-    |gpgv           |I:907 |576  |gpgv(1)    |OpenPGP signature     |
+    |               |V:194,|     |           |GNU Privacy Guard -   |
+    |gpgv           |I:906 |576  |gpgv(1)    |OpenPGP signature     |
     |               |      |     |           |verification tool     |
     |---------------+------+-----+-----------+----------------------|
     |               |V:2,  |     |           |Sequoia-PGP - OpenPGP |
-    |sq             |I:39  |24191|sq(1)      |encryption and signing|
+    |sq             |I:39  |26217|sq(1)      |encryption and signing|
     |               |      |     |           |tool                  |
     |---------------+------+-----+-----------+----------------------|
-    |               |V:536,|     |           |Sequoia-PGP - OpenPGP |
-    |sqv            |I:609 |1919 |sqv(1)     |signature verification|
+    |               |V:539,|     |           |Sequoia-PGP - OpenPGP |
+    |sqv            |I:611 |1919 |sqv(1)     |signature verification|
     |               |      |     |           |tool                  |
     |---------------+------+-----+-----------+----------------------|
     |               |V:1,  |     |           |extract just the      |
@@ -16904,17 +16954,17 @@ Chapter 10. Data management
     |               |      |     |           |of OpenPGP secret keys|
     |---------------+------+-----+-----------+----------------------|
     |               |      |     |           |utilities for dm-crypt|
-    |cryptsetup     |V:36, |476  |cryptsetup |block device          |
+    |cryptsetup     |V:35, |476  |cryptsetup |block device          |
     |               |I:78  |     |(8), …     |encryption supporting |
     |               |      |     |           |LUKS                  |
     |---------------+------+-----+-----------+----------------------|
-    |coreutils      |V:920,|19751|md5sum(1)  |compute and check MD5 |
+    |coreutils      |V:922,|19751|md5sum(1)  |compute and check MD5 |
     |               |I:1000|     |           |message digest        |
     |---------------+------+-----+-----------+----------------------|
-    |coreutils      |V:920,|19751|sha1sum(1) |compute and check SHA1|
+    |coreutils      |V:922,|19751|sha1sum(1) |compute and check SHA1|
     |               |I:1000|     |           |message digest        |
     |---------------+------+-----+-----------+----------------------|
-    |               |V:863,|     |openssl    |compute message digest|
+    |               |V:866,|     |openssl    |compute message digest|
     |openssl        |I:996 |2566 |(1ssl)     |with "openssl dgst"   |
     |               |      |     |           |(OpenSSL)             |
     |---------------+------+-----+-----------+----------------------|
@@ -16922,7 +16972,7 @@ Chapter 10. Data management
     |               |I:15  |     |(1)        |passwords (CLI)       |
     |---------------+------+-----+-----------+----------------------|
     |seahorse       |V:75, |7999 |seahorse(1)|key management tool   |
-    |               |I:256 |     |           |(GNOME)               |
+    |               |I:255 |     |           |(GNOME)               |
     +---------------------------------------------------------------+
 
 
@@ -17182,35 +17232,35 @@ Chapter 10. Data management
     +---------------------------------------------------------------+
     | package  |popcon |size|  command  |        description        |
     |----------+-------+----+-----------+---------------------------|
-    |patch     |V:104, |243 |patch(1)   |apply a diff file to an    |
-    |          |I:733  |    |           |original                   |
+    |patch     |V:106, |243 |patch(1)   |apply a diff file to an    |
+    |          |I:734  |    |           |original                   |
     |----------+-------+----+-----------+---------------------------|
     |vim       |V:82,  |4419|vimdiff(1) |compare 2 files side by    |
     |          |I:332  |    |           |side in vim                |
     |----------+-------+----+-----------+---------------------------|
-    |imediff   |V:0.04,|329 |imediff(1) |interactive full screen 2/ |
-    |          |I:0.24 |    |           |3-way merge tool           |
+    |imediff   |V:0.03,|329 |imediff(1) |interactive full screen 2/ |
+    |          |I:0.23 |    |           |3-way merge tool           |
     |----------+-------+----+-----------+---------------------------|
     |meld      |V:5,   |3996|meld(1)    |compare and merge files    |
     |          |I:23   |    |           |(GTK)                      |
     |----------+-------+----+-----------+---------------------------|
     |wiggle    |V:0.01,|191 |wiggle(1)  |apply rejected patches     |
-    |          |I:0.12 |    |           |                           |
+    |          |I:0.13 |    |           |                           |
     |----------+-------+----+-----------+---------------------------|
-    |diffutils |V:906, |1768|diff(1)    |compare files line by line |
+    |diffutils |V:908, |1768|diff(1)    |compare files line by line |
     |          |I:998  |    |           |                           |
     |----------+-------+----+-----------+---------------------------|
-    |diffutils |V:906, |1768|diff3(1)   |compare and merges three   |
+    |diffutils |V:908, |1768|diff3(1)   |compare and merges three   |
     |          |I:998  |    |           |files line by line         |
     |----------+-------+----+-----------+---------------------------|
     |quilt     |V:2,   |880 |quilt(1)   |manage series of patches   |
     |          |I:16   |    |           |                           |
     |----------+-------+----+-----------+---------------------------|
-    |wdiff     |V:6,   |580 |wdiff(1)   |display word differences   |
+    |wdiff     |V:5,   |580 |wdiff(1)   |display word differences   |
     |          |I:38   |    |           |between text files         |
     |----------+-------+----+-----------+---------------------------|
     |diffstat  |V:9,   |86  |diffstat(1)|produce a histogram of     |
-    |          |I:91   |    |           |changes by the diff        |
+    |          |I:90   |    |           |changes by the diff        |
     |----------+-------+----+-----------+---------------------------|
     |          |V:11,  |    |combinediff|create a cumulative patch  |
     |patchutils|I:90   |269 |(1)        |from two incremental       |
@@ -17314,8 +17364,8 @@ Chapter 10. Data management
     |    package     |popcon |size |    command     |  description   |
     |----------------+-------+-----+----------------+----------------|
     |                |       |     |                |Git, the fast,  |
-    |                |V:446, |     |                |scalable,       |
-    |git             |I:636  |52512|git(1)          |distributed     |
+    |                |V:445, |     |                |scalable,       |
+    |git             |I:637  |52512|git(1)          |distributed     |
     |                |       |     |                |revision control|
     |                |       |     |                |system          |
     |----------------+-------+-----+----------------+----------------|
@@ -17330,7 +17380,7 @@ Chapter 10. Data management
     |                |       |     |                |history         |
     |----------------+-------+-----+----------------+----------------|
     |                |       |     |                |GUI Git         |
-    |git-cola        |V:0.7, |5332 |git-cola(1)     |repository      |
+    |git-cola        |V:0.8, |5332 |git-cola(1)     |repository      |
     |                |I:4.5  |     |                |browser with    |
     |                |       |     |                |history         |
     |----------------+-------+-----+----------------+----------------|
@@ -17340,7 +17390,7 @@ Chapter 10. Data management
     |                |       |     |                |history         |
     |----------------+-------+-----+----------------+----------------|
     |                |       |     |                |console Git     |
-    |lazygit         |V:0.9, |26146|lazygit(1)      |repository      |
+    |lazygit         |V:1.0, |26146|lazygit(1)      |repository      |
     |                |I:4.4  |     |                |browser with    |
     |                |       |     |                |history         |
     |----------------+-------+-----+----------------+----------------|
@@ -17349,7 +17399,7 @@ Chapter 10. Data management
     |----------------+-------+-----+----------------+----------------|
     |                |       |     |                |send a          |
     |git-email       |V:0.4, |1229 |git-send-email  |collection of   |
-    |                |I:8.6  |     |(1)             |patches as email|
+    |                |I:8.5  |     |(1)             |patches as email|
     |                |       |     |                |from the Git    |
     |----------------+-------+-----+----------------+----------------|
     |                |V:1.2, |     |git-buildpackage|automate the    |
@@ -17357,23 +17407,23 @@ Chapter 10. Data management
     |                |       |     |                |with the Git    |
     |----------------+-------+-----+----------------+----------------|
     |                |       |     |                |git             |
-    |dgit            |V:0.16,|758  |dgit(1)         |interoperability|
-    |                |I:0.97 |     |                |with the Debian |
+    |dgit            |V:0.14,|758  |dgit(1)         |interoperability|
+    |                |I:0.95 |     |                |with the Debian |
     |                |       |     |                |archive         |
     |----------------+-------+-----+----------------+----------------|
-    |                |V:0.04,|     |                |interactive git |
-    |imediff         |I:0.24 |329  |git-ime(1)      |commit split    |
+    |                |V:0.03,|     |                |interactive git |
+    |imediff         |I:0.23 |329  |git-ime(1)      |commit split    |
     |                |       |     |                |helper tool     |
     |----------------+-------+-----+----------------+----------------|
-    |stgit           |V:0.06,|6029 |stg(1)          |quilt on top of |
-    |                |I:0.46 |     |                |git (Python)    |
+    |stgit           |V:0.07,|6029 |stg(1)          |quilt on top of |
+    |                |I:0.45 |     |                |git (Python)    |
     |----------------+-------+-----+----------------+----------------|
     |                |       |     |                |official        |
-    |git-doc         |I:9.5  |15192|N/A             |documentation   |
+    |git-doc         |I:9.4  |15192|N/A             |documentation   |
     |                |       |     |                |for Git         |
     |----------------+-------+-----+----------------+----------------|
     |                |       |     |                |"Git Magic",    |
-    |gitmagic        |I:0.44 |721  |N/A             |easier to       |
+    |gitmagic        |I:0.45 |721  |N/A             |easier to       |
     |                |       |     |                |understand guide|
     |                |       |     |                |for Git         |
     +----------------------------------------------------------------+
@@ -17670,8 +17720,8 @@ Chapter 10. Data management
     |darcs     |I:3.1  |38947|Darcs     |distributed|algebra of     |
     |          |       |     |          |           |patches (slow) |
     |----------+-------+-----+----------+-----------+---------------|
-    |          |V:0.03,|     |          |           |DVCS mainly by |
-    |tla       |I:0.58 |1022 |GNU arch  |distributed|Tom Lord       |
+    |          |V:0.02,|     |          |           |DVCS mainly by |
+    |tla       |I:0.57 |1022 |GNU arch  |distributed|Tom Lord       |
     |          |       |     |          |           |(historic)     |
     |----------+-------+-----+----------+-----------+---------------|
     |          |V:0.0, |     |          |           |DVCS influenced|
@@ -17689,7 +17739,7 @@ Chapter 10. Data management
     |----------+-------+-----+----------+-----------+---------------|
     |          |       |     |          |           |GUI display of |
     |          |V:0.10,|     |          |           |VCS (CVS,      |
-    |tkcvs     |I:0.82 |34   |CVS, …    |remote     |Subversion,    |
+    |tkcvs     |I:0.82 |40   |CVS, …    |remote     |Subversion,    |
     |          |       |     |          |           |RCS) repository|
     |          |       |     |          |           |tree           |
     |----------+-------+-----+----------+-----------+---------------|
@@ -17697,8 +17747,8 @@ Chapter 10. Data management
     |rcs       |I:8.8  |578  |RCS       |local      |right"         |
     |          |       |     |          |           |(historic)     |
     |----------+-------+-----+----------+-----------+---------------|
-    |          |V:0.01,|     |          |           |clone of the   |
-    |cssc      |I:0.27 |2044 |CSSC      |local      |Unix SCCS      |
+    |          |V:0.00,|     |          |           |clone of the   |
+    |cssc      |I:0.28 |2044 |CSSC      |local      |Unix SCCS      |
     |          |       |     |          |           |(historic)     |
     +---------------------------------------------------------------+
 
@@ -17735,7 +17785,7 @@ Chapter 11. Data conversion
     +---------------------------------------------------------------+
     |package |popcon |size|  keyword  |         description         |
     |--------+-------+----+-----------+-----------------------------|
-    |        |V:931, |    |           |text encoding converter      |
+    |        |V:936, |    |           |text encoding converter      |
     |libc6   |I:1000 |5568|charset    |between locales by iconv(1)  |
     |        |       |    |           |(fundamental)                |
     |--------+-------+----+-----------+-----------------------------|
@@ -17759,7 +17809,7 @@ Chapter 11. Data conversion
     |tofrodos|I:11   |50  |eol        |DOS and Unix: fromdos(1) and |
     |        |       |    |           |todos(1)                     |
     |--------+-------+----+-----------+-----------------------------|
-    |        |V:0.02,|    |           |text format converter between|
+    |        |V:0.03,|    |           |text format converter between|
     |macutils|I:0.40 |319 |eol        |Macintosh and Unix: frommac  |
     |        |       |    |           |(1) and tomac(1)             |
     +---------------------------------------------------------------+
@@ -18040,8 +18090,8 @@ Chapter 11. Data conversion
     |html2text|V:4,   |298 |html→text      |advanced HTML to text   |
     |         |I:65   |    |               |converter (ISO 8859-1)  |
     |---------+-------+----+---------------+------------------------|
-    |         |V:31,  |    |               |HTML to text converter  |
-    |lynx     |I:454  |2031|html→text      |with the "lynx -dump"   |
+    |         |V:30,  |    |               |HTML to text converter  |
+    |lynx     |I:452  |2031|html→text      |with the "lynx -dump"   |
     |         |       |    |               |command                 |
     |---------+-------+----+---------------+------------------------|
     |         |V:2,   |    |               |HTML to text converter  |
@@ -18057,13 +18107,13 @@ Chapter 11. Data conversion
     |         |       |    |               |command                 |
     |---------+-------+----+---------------+------------------------|
     |catdoc   |V:16,  |682 |MSWord→text,TeX|convert MSWord files to |
-    |         |I:168  |    |               |plain text or TeX       |
+    |         |I:167  |    |               |plain text or TeX       |
     |---------+-------+----+---------------+------------------------|
     |antiword |V:0.9, |596 |MSWord→text,ps |convert MSWord files to |
     |         |I:6.2  |    |               |plain text or ps        |
     |---------+-------+----+---------------+------------------------|
     |unhtml   |V:0.03,|40  |html→text      |remove the markup tags  |
-    |         |I:0.50 |    |               |from an HTML file       |
+    |         |I:0.51 |    |               |from an HTML file       |
     |---------+-------+----+---------------+------------------------|
     |         |V:1,   |    |               |converter from          |
     |odt2txt  |I:17   |60  |odt→text       |OpenDocument Text to    |
@@ -18082,7 +18132,7 @@ Chapter 11. Data conversion
     |----------------+-------+------+----------+--------------------|
     |                |       |      |          |Vim MACRO to convert|
     |                |V:20,  |      |          |source code to HTML |
-    |vim-runtime     |I:348  |39480 |highlight |with ":source       |
+    |vim-runtime     |I:349  |39480 |highlight |with ":source       |
     |                |       |      |          |$VIMRUNTIME/syntax/ |
     |                |       |      |          |html.vim"           |
     |----------------+-------+------+----------+--------------------|
@@ -18090,7 +18140,7 @@ Chapter 11. Data conversion
     |cxref           |I:0.21 |1191  |c→html    |program to latex and|
     |                |       |      |          |HTML (C language)   |
     |----------------+-------+------+----------+--------------------|
-    |                |V:0.02,|      |          |convert many source |
+    |                |V:0.01,|      |          |convert many source |
     |src2tex         |I:0.14 |1799  |highlight |codes to TeX (C     |
     |                |       |      |          |language)           |
     |----------------+-------+------+----------+--------------------|
@@ -18113,14 +18163,14 @@ Chapter 11. Data conversion
     |                |       |      |          |(Python)            |
     |----------------+-------+------+----------+--------------------|
     |pandoc          |V:12,  |215581|text→any  |general markup      |
-    |                |I:48   |      |          |converter (Haskell) |
+    |                |I:49   |      |          |converter (Haskell) |
     |----------------+-------+------+----------+--------------------|
     |                |V:13,  |      |          |ReStructured Text   |
     |python3-docutils|I:51   |2014  |text→any  |document formatter  |
     |                |       |      |          |to XML (Python)     |
     |----------------+-------+------+----------+--------------------|
     |                |V:0.4, |      |          |Markdown text       |
-    |markdown        |I:5.5  |56    |text→html |document formatter  |
+    |markdown        |I:5.6  |56    |text→html |document formatter  |
     |                |       |      |          |to (X)HTML (Perl)   |
     |----------------+-------+------+----------+--------------------|
     |                |V:0.5, |      |          |AsciiDoc text       |
@@ -18240,7 +18290,7 @@ Chapter 11. Data conversion
     |  package  |popcon |size |keyword|         description         |
     |-----------+-------+-----+-------+-----------------------------|
     |docbook-xml|V:15,  |2126 |xml    |XML document type definition |
-    |           |I:400  |     |       |(DTD) for DocBook            |
+    |           |I:398  |     |       |(DTD) for DocBook            |
     |-----------+-------+-----+-------+-----------------------------|
     |           |       |     |       |XSL stylesheets for          |
     |docbook-xsl|V:15,  |14823|xml/   |processing DocBook XML to    |
@@ -18252,7 +18302,7 @@ Chapter 11. Data conversion
     |           |       |     |       |etc.)                        |
     |-----------+-------+-----+-------+-----------------------------|
     |xmlto      |V:0.5, |124  |xml/   |XML-to-any converter with    |
-    |           |I:7.8  |     |xslt   |XSLT                         |
+    |           |I:7.7  |     |xslt   |XSLT                         |
     |-----------+-------+-----+-------+-----------------------------|
     |fop        |V:0.6, |282  |xml/   |convert Docbook XML files to |
     |           |I:7.6  |     |xsl-fo |PDF                          |
@@ -18262,7 +18312,7 @@ Chapter 11. Data conversion
     |           |       |     |       |with XSLT                    |
     |-----------+-------+-----+-------+-----------------------------|
     |dbtoepub   |V:0.03,|37   |xml/   |DocBook XML to .epub         |
-    |           |I:0.49 |     |xslt   |converter                    |
+    |           |I:0.50 |     |xslt   |converter                    |
     +---------------------------------------------------------------+
 
 
@@ -18308,13 +18358,13 @@ Chapter 11. Data conversion
     | package |popcon |size|    keyword    |      description       |
     |---------+-------+----+---------------+------------------------|
     |man2html |V:0.1, |142 |manpage→html   |converter from manpage  |
-    |         |I:1.2  |    |               |to HTML (CGI support)   |
+    |         |I:1.3  |    |               |to HTML (CGI support)   |
     |---------+-------+----+---------------+------------------------|
     |doclifter|I:0.05 |487 |troff→xml      |converter from troff to |
     |         |       |    |               |DocBook XML             |
     |---------+-------+----+---------------+------------------------|
     |texi2html|V:0.2, |1847|texi→html      |converter from Texinfo  |
-    |         |I:2.6  |    |               |to HTML                 |
+    |         |I:2.7  |    |               |to HTML                 |
     |---------+-------+----+---------------+------------------------|
     |info2www |V:0.8, |76  |info→html      |converter from GNU info |
     |         |I:1.4  |    |               |to HTML (CGI support)   |
@@ -18327,7 +18377,7 @@ Chapter 11. Data conversion
     |         |I:2.8  |    |               |RTF to HTML, etc        |
     |---------+-------+----+---------------+------------------------|
     |         |V:0.00,|    |               |WordPerfect 5.0 and 5.1 |
-    |wp2x     |I:0.07 |200 |WordPerfect→any|files to TeX, LaTeX,    |
+    |wp2x     |I:0.06 |200 |WordPerfect→any|files to TeX, LaTeX,    |
     |         |       |    |               |troff, GML and HTML     |
     +---------------------------------------------------------------+
 
@@ -18347,17 +18397,17 @@ Chapter 11. Data conversion
     |-------------+-------+----+--------------+---------------------|
     |             |       |    |              |command line XML tool|
     |libxml2-utils|V:65,  |214 |xml↔html↔xhtml|with xmllint(1)      |
-    |             |I:205  |    |              |(syntax check,       |
+    |             |I:204  |    |              |(syntax check,       |
     |             |       |    |              |reformat, lint, …)   |
     |-------------+-------+----+--------------+---------------------|
-    |tidy         |V:0.7, |79  |xml↔html↔xhtml|HTML syntax checker  |
+    |tidy         |V:0.8, |79  |xml↔html↔xhtml|HTML syntax checker  |
     |             |I:6.8  |    |              |and reformatter      |
     |-------------+-------+----+--------------+---------------------|
     |             |V:0.06,|    |              |syntax and minimal   |
     |weblint-perl |I:0.85 |32  |lint          |style checker for    |
     |             |       |    |              |HTML                 |
     |-------------+-------+----+--------------+---------------------|
-    |             |V:0.03,|    |              |fast link checker and|
+    |             |V:0.04,|    |              |fast link checker and|
     |linklint     |I:0.42 |343 |link check    |web site maintenance |
     |             |       |    |              |tool                 |
     +---------------------------------------------------------------+
@@ -18485,8 +18535,8 @@ Chapter 11. Data conversion
     +---------------------------------------------------------------+
     |   package    |popcon |size|  keyword   |     description      |
     |--------------+-------+----+------------+----------------------|
-    |              |V:0.6, |    |            |converter from DocBook|
-    |docbook-to-man|I:5.2  |189 |SGML→manpage|SGML into roff man    |
+    |              |V:0.5, |    |            |converter from DocBook|
+    |docbook-to-man|I:5.3  |189 |SGML→manpage|SGML into roff man    |
     |              |       |    |            |macros                |
     |--------------+-------+----+------------+----------------------|
     |help2man      |V:0.5, |542 |text→manpage|automatic manpage     |
@@ -18537,21 +18587,21 @@ Chapter 11. Data conversion
     +---------------------------------------------------------------+
     |      package      |popcon|size |         description          |
     |-------------------+------+-----+------------------------------|
-    |ghostscript        |V:188,|177  |The GPL Ghostscript PostScript|
-    |                   |I:553 |     |/PDF interpreter              |
+    |ghostscript        |V:187,|177  |The GPL Ghostscript PostScript|
+    |                   |I:551 |     |/PDF interpreter              |
     |-------------------+------+-----+------------------------------|
     |                   |V:0,  |     |GPL Ghostscript PostScript/PDF|
     |ghostscript-x      |I:11  |88   |interpreter - X display       |
     |                   |      |     |support                       |
     |-------------------+------+-----+------------------------------|
-    |libpoppler166      |V:9,  |5430 |PDF rendering library forked  |
-    |                   |I:14  |     |from the xpdf PDF viewer      |
+    |libpoppler166      |V:11, |5430 |PDF rendering library forked  |
+    |                   |I:16  |     |from the xpdf PDF viewer      |
     |-------------------+------+-----+------------------------------|
     |libpoppler-glib8t64|V:80, |635  |PDF rendering library         |
-    |                   |I:338 |     |(GLib-based shared library)   |
+    |                   |I:337 |     |(GLib-based shared library)   |
     |-------------------+------+-----+------------------------------|
-    |                   |V:174,|     |CMaps for PDF rendering       |
-    |poppler-data       |I:577 |13101|library (for CJK support:     |
+    |                   |V:173,|     |CMaps for PDF rendering       |
+    |poppler-data       |I:575 |13101|library (for CJK support:     |
     |                   |      |     |Adobe-*)                      |
     +---------------------------------------------------------------+
 
@@ -18593,7 +18643,7 @@ Chapter 11. Data conversion
     |-------------+-------+----+-------------+----------------------|
     |             |       |    |             |PDF utilities:        |
     |poppler-utils|V:183, |867 |pdf→ps,text,…|pdftops, pdfinfo,     |
-    |             |I:474  |    |             |pdfimages, pdftotext, |
+    |             |I:472  |    |             |pdfimages, pdftotext, |
     |             |       |    |             |pdffonts              |
     |-------------+-------+----+-------------+----------------------|
     |psutils      |V:4,   |34  |ps→ps        |PostScript document   |
@@ -18607,17 +18657,17 @@ Chapter 11. Data conversion
     |enscript     |I:12   |2138|html, rtf    |PostScript, HTML, RTF |
     |             |       |    |             |or Pretty-Print       |
     |-------------+-------+----+-------------+----------------------|
-    |             |V:1.2, |    |             |'Anything to          |
-    |a2ps         |I:6.5  |4109|text→ps      |PostScript' converter |
+    |             |V:1.3, |    |             |'Anything to          |
+    |a2ps         |I:6.6  |4109|text→ps      |PostScript' converter |
     |             |       |    |             |and pretty-printer    |
     |-------------+-------+----+-------------+----------------------|
     |pdftk        |V:1,   |28  |pdf→pdf      |PDF document          |
-    |             |I:19   |    |             |conversion tool: pdftk|
+    |             |I:18   |    |             |conversion tool: pdftk|
     |-------------+-------+----+-------------+----------------------|
     |html2ps      |V:0.2, |256 |html→ps      |converter from HTML to|
     |             |I:1.6  |    |             |PostScript            |
     |-------------+-------+----+-------------+----------------------|
-    |gnuhtml2latex|V:0.03,|26  |html→latex   |converter from html to|
+    |gnuhtml2latex|V:0.04,|26  |html→latex   |converter from html to|
     |             |I:0.55 |    |             |latex                 |
     |-------------+-------+----+-------------+----------------------|
     |             |V:0.1, |    |             |convert documents from|
@@ -18630,8 +18680,8 @@ Chapter 11. Data conversion
     |             |       |    |             |PostScript)           |
     |-------------+-------+----+-------------+----------------------|
     |             |       |    |             |Text to PostScript    |
-    |e2ps         |V:0.00,|104 |text→ps      |converter with        |
-    |             |I:0.10 |    |             |Japanese encoding     |
+    |e2ps         |I:0.11 |104 |text→ps      |converter with        |
+    |             |       |    |             |Japanese encoding     |
     |             |       |    |             |support               |
     |-------------+-------+----+-------------+----------------------|
     |impose+      |V:0.1, |118 |ps→ps        |PostScript utilities  |
@@ -18784,12 +18834,12 @@ Chapter 11. Data conversion
     |        package         |popcon|size| keyword  |  description  |
     |------------------------+------+----+----------+---------------|
     |                        |      |    |          |metapackage for|
-    |education-graphics      |I:0.30|26  |svg,jpeg,…|teaching       |
+    |education-graphics      |I:0.31|26  |svg,jpeg,…|teaching       |
     |                        |      |    |          |graphics and   |
     |                        |      |    |          |pictural art.  |
     |------------------------+------+----+----------+---------------|
     |                        |      |    |          |metapackage for|
-    |open-font-design-toolkit|I:0.05|9   |ttf,ps,…  |open font      |
+    |open-font-design-toolkit|I:0.04|9   |ttf,ps,…  |open font      |
     |                        |      |    |          |design         |
     +---------------------------------------------------------------+
 
@@ -18810,7 +18860,7 @@ Chapter 11. Data conversion
     +---------------------------------------------------------------+
     |    package     |popcon | size |     keyword     | description |
     |----------------+-------+------+-----------------+-------------|
-    |                |V:42,  |      |                 |GNU Image    |
+    |                |V:41,  |      |                 |GNU Image    |
     |gimp            |I:206  |33386 |image(bitmap)    |Manipulation |
     |                |       |      |                 |Program      |
     |----------------+-------+------+-----------------+-------------|
@@ -18823,8 +18873,8 @@ Chapter 11. Data conversion
     |scribus         |V:1,   |32939 |ps/pdf/SVG/…     |Scribus DTP  |
     |                |I:13   |      |                 |editor       |
     |----------------+-------+------+-----------------+-------------|
-    |                |V:89,  |      |                 |LibreOffice  |
-    |libreoffice-draw|I:411  |11424 |image(vector)    |office suite |
+    |                |V:92,  |      |                 |LibreOffice  |
+    |libreoffice-draw|I:409  |11509 |image(vector)    |office suite |
     |                |       |      |                 |- drawing    |
     |----------------+-------+------+-----------------+-------------|
     |                |       |      |                 |SVG (Scalable|
@@ -18846,7 +18896,7 @@ Chapter 11. Data conversion
     |----------------+-------+------+-----------------+-------------|
     |                |       |      |                 |Eye of GNOME |
     |eog             |V:21,  |10542 |image(Exif)      |graphics     |
-    |                |I:118  |      |                 |viewer       |
+    |                |I:117  |      |                 |viewer       |
     |                |       |      |                 |program      |
     |----------------+-------+------+-----------------+-------------|
     |                |V:3,   |      |                 |image viewer |
@@ -18857,7 +18907,7 @@ Chapter 11. Data conversion
     |                |I:10   |      |                 |using GTK    |
     |----------------+-------+------+-----------------+-------------|
     |                |V:14,  |      |                 |digital photo|
-    |shotwell        |I:242  |6334  |image(Exif)      |organizer    |
+    |shotwell        |I:240  |6334  |image(Exif)      |organizer    |
     |                |       |      |                 |(GNOME)      |
     |----------------+-------+------+-----------------+-------------|
     |gwenview        |V:41,  |6051  |image(Exif)      |image viewer |
@@ -18865,12 +18915,12 @@ Chapter 11. Data conversion
     |----------------+-------+------+-----------------+-------------|
     |                |       |      |                 |digital      |
     |                |       |      |                 |camera       |
-    |kamera          |I:112  |1010  |image(Exif)      |support for  |
+    |kamera          |I:111  |1010  |image(Exif)      |support for  |
     |                |       |      |                 |KDE          |
     |                |       |      |                 |applications |
     |----------------+-------+------+-----------------+-------------|
     |                |       |      |                 |digital photo|
-    |digikam         |V:1.5, |341   |image(Exif)      |management   |
+    |digikam         |V:1.5, |342   |image(Exif)      |management   |
     |                |I:8.5  |      |                 |application  |
     |                |       |      |                 |for KDE      |
     |----------------+-------+------+-----------------+-------------|
@@ -18881,7 +18931,7 @@ Chapter 11. Data conversion
     |                |       |      |                 |photographers|
     |----------------+-------+------+-----------------+-------------|
     |                |V:0.4, |      |                 |panorama     |
-    |hugin           |I:5.3  |6881  |image(Exif)      |photo        |
+    |hugin           |I:5.2  |6881  |image(Exif)      |photo        |
     |                |       |      |                 |stitcher     |
     |----------------+-------+------+-----------------+-------------|
     |librecad        |V:1,   |12361 |DXF,…            |2D CAD data  |
@@ -18894,8 +18944,8 @@ Chapter 11. Data conversion
     |blender         |I:20   |121457|blend,TIFF,VRML,…|editor for   |
     |                |       |      |                 |animation etc|
     |----------------+-------+------+-----------------+-------------|
-    |                |V:0.02,|      |                 |OpenGL based |
-    |mm3d            |I:0.23 |4123  |ms3d,obj,dxf,…   |3D model     |
+    |                |V:0.03,|      |                 |OpenGL based |
+    |mm3d            |I:0.22 |4123  |ms3d,obj,dxf,…   |3D model     |
     |                |       |      |                 |editor       |
     |----------------+-------+------+-----------------+-------------|
     |                |       |      |                 |font editor  |
@@ -18906,7 +18956,7 @@ Chapter 11. Data conversion
     |----------------+-------+------+-----------------+-------------|
     |                |       |      |                 |program for  |
     |                |V:0.01,|      |                 |gridfitting  |
-    |xgridfit        |I:0.08 |878   |ttf              |and hinting  |
+    |xgridfit        |I:0.07 |878   |ttf              |and hinting  |
     |                |       |      |                 |TrueType     |
     |                |       |      |                 |fonts        |
     +---------------------------------------------------------------+
@@ -18923,7 +18973,7 @@ Chapter 11. Data conversion
     |     package     |popcon |size|     keyword     |  description  |
     |-----------------+-------+----+-----------------+---------------|
     |                 |V:7,   |    |                 |image          |
-    |imagemagick      |I:266  |82  |image(bitmap)    |manipulation   |
+    |imagemagick      |I:265  |83  |image(bitmap)    |manipulation   |
     |                 |       |    |                 |programs       |
     |-----------------+-------+----+-----------------+---------------|
     |                 |       |    |                 |image          |
@@ -18931,8 +18981,8 @@ Chapter 11. Data conversion
     |                 |I:8.0  |    |                 |programs (fork |
     |                 |       |    |                 |of imagemagick)|
     |-----------------+-------+----+-----------------+---------------|
-    |                 |V:28,  |    |                 |graphics       |
-    |netpbm           |I:275  |8470|image(bitmap)    |conversion     |
+    |                 |V:27,  |    |                 |graphics       |
+    |netpbm           |I:275  |8548|image(bitmap)    |conversion     |
     |                 |       |    |                 |tools          |
     |-----------------+-------+----+-----------------+---------------|
     |                 |       |    |                 |convert High   |
@@ -18967,7 +19017,7 @@ Chapter 11. Data conversion
     |-----------------+-------+----+-----------------+---------------|
     |                 |       |    |                 |convert XFig   |
     |fig2sxd          |V:0.01,|158 |fig→sxd(vector)  |files to       |
-    |                 |I:0.16 |    |                 |OpenOffice.org |
+    |                 |I:0.15 |    |                 |OpenOffice.org |
     |                 |       |    |                 |Draw format    |
     |-----------------+-------+----+-----------------+---------------|
     |                 |       |    |                 |post-processing|
@@ -18993,7 +19043,7 @@ Chapter 11. Data conversion
     |-----------------+-------+----+-----------------+---------------|
     |                 |       |    |                 |command-line   |
     |                 |V:2,   |    |                 |utility to show|
-    |exif             |I:49   |334 |image(Exif)      |EXIF           |
+    |exif             |I:49   |338 |image(Exif)      |EXIF           |
     |                 |       |    |                 |information in |
     |                 |       |    |                 |JPEG files     |
     |-----------------+-------+----+-----------------+---------------|
@@ -19022,12 +19072,12 @@ Chapter 11. Data conversion
     |-----------------+-------+----+-----------------+---------------|
     |                 |       |    |                 |find visually  |
     |findimagedupes   |V:0.09,|76  |image→fingerprint|similar or     |
-    |                 |I:0.94 |    |                 |duplicate      |
+    |                 |I:0.93 |    |                 |duplicate      |
     |                 |       |    |                 |images         |
     |-----------------+-------+----+-----------------+---------------|
     |                 |       |    |                 |merge images to|
-    |ale              |V:0.01,|850 |image→image      |increase       |
-    |                 |I:0.17 |    |                 |fidelity or    |
+    |ale              |V:0.02,|850 |image→image      |increase       |
+    |                 |I:0.16 |    |                 |fidelity or    |
     |                 |       |    |                 |create mosaics |
     |-----------------+-------+----+-----------------+---------------|
     |                 |V:0.1, |    |                 |generate static|
@@ -19463,28 +19513,28 @@ Chapter 12. Programming
     +---------------------------------------------------------------+
     |   package   |  popcon  |size |          description           |
     |-------------+----------+-----+--------------------------------|
-    |dash         |V:939,    |211  |small and fast POSIX-compliant  |
+    |dash         |V:941,    |211  |small and fast POSIX-compliant  |
     |             |I:999     |     |shell for sh                    |
     |-------------+----------+-----+--------------------------------|
-    |coreutils    |V:920,    |19751|GNU core utilities              |
+    |coreutils    |V:922,    |19751|GNU core utilities              |
     |             |I:1000    |     |                                |
     |-------------+----------+-----+--------------------------------|
     |grep         |V:804,    |1297 |GNU grep, egrep and fgrep       |
     |             |I:1000    |     |                                |
     |-------------+----------+-----+--------------------------------|
-    |sed          |V:794,    |987  |GNU sed                         |
+    |sed          |V:795,    |987  |GNU sed                         |
     |             |I:1000    |     |                                |
     |-------------+----------+-----+--------------------------------|
     |mawk         |V:526,    |299  |small and fast awk              |
     |             |I:998     |     |                                |
     |-------------+----------+-----+--------------------------------|
-    |debianutils  |V:946,    |228  |miscellaneous utilities specific|
+    |debianutils  |V:948,    |229  |miscellaneous utilities specific|
     |             |I:998     |     |to Debian                       |
     |-------------+----------+-----+--------------------------------|
-    |bsdutils     |V:453,    |338  |basic utilities from 4.4BSD-Lite|
+    |bsdutils     |V:450,    |338  |basic utilities from 4.4BSD-Lite|
     |             |I:1000    |     |                                |
     |-------------+----------+-----+--------------------------------|
-    |bsdextrautils|V:777,    |382  |extra utilities from 4.4BSD-Lite|
+    |bsdextrautils|V:779,    |382  |extra utilities from 4.4BSD-Lite|
     |             |I:880     |     |                                |
     |-------------+----------+-----+--------------------------------|
     |moreutils    |V:19, I:39|232  |additional Unix utilities       |
@@ -19506,21 +19556,21 @@ Chapter 12. Programming
     +---------------------------------------------------------------+
     |         package         |popcon |size|     documentation      |
     |-------------------------+-------+----+------------------------|
-    |                         |V:939, |    |sh: small and fast      |
+    |                         |V:941, |    |sh: small and fast      |
     |dash                     |I:999  |211 |POSIX-compliant shell   |
     |                         |       |    |for sh                  |
     |-------------------------+-------+----+------------------------|
-    |bash                     |V:908, |7309|sh: "info bash" provided|
+    |bash                     |V:910, |7309|sh: "info bash" provided|
     |                         |I:1000 |    |by bash-doc             |
     |-------------------------+-------+----+------------------------|
     |mawk                     |V:526, |299 |AWK: small and fast awk |
     |                         |I:998  |    |                        |
     |-------------------------+-------+----+------------------------|
-    |gawk                     |V:247, |3289|AWK: "info gawk"        |
+    |gawk                     |V:248, |3289|AWK: "info gawk"        |
     |                         |I:288  |    |provided by gawk-doc    |
     |-------------------------+-------+----+------------------------|
     |                         |       |    |Perl: perl(1) and html  |
-    |perl                     |V:677, |840 |pages provided by       |
+    |perl                     |V:679, |840 |pages provided by       |
     |                         |I:992  |    |perl-doc and            |
     |                         |       |    |perl-doc-html           |
     |-------------------------+-------+----+------------------------|
@@ -19532,18 +19582,18 @@ Chapter 12. Programming
     |                         |I:0.07 |    |                        |
     |-------------------------+-------+----+------------------------|
     |libdevel-repl-perl       |V:0.03,|237 |REPL for Perl: re.pl(1) |
-    |                         |I:0.46 |    |                        |
+    |                         |I:0.47 |    |                        |
     |-------------------------+-------+----+------------------------|
-    |                         |V:751, |    |Python: python3(1) and  |
+    |                         |V:752, |    |Python: python3(1) and  |
     |python3                  |I:977  |81  |html pages provided by  |
     |                         |       |    |python3-doc             |
     |-------------------------+-------+----+------------------------|
     |                         |V:24,  |    |Tcl: tcl(3) and detail  |
-    |tcl                      |I:172  |20  |manual pages provided by|
+    |tcl                      |I:171  |20  |manual pages provided by|
     |                         |       |    |tcl-doc                 |
     |-------------------------+-------+----+------------------------|
     |                         |V:19,  |    |Tk: tk(3) and detail    |
-    |tk                       |I:166  |20  |manual pages provided by|
+    |tk                       |I:165  |20  |manual pages provided by|
     |                         |       |    |tk-doc                  |
     |-------------------------+-------+----+------------------------|
     |ruby                     |V:71,  |32  |Ruby: ruby(1), erb(1),  |
@@ -19606,24 +19656,24 @@ Chapter 12. Programming
     +---------------------------------------------------------------+
     | package |popcon |size |              description              |
     |---------+-------+-----+---------------------------------------|
-    |x11-utils|V:234, |651  |xmessage(1): display a message or query|
-    |         |I:552  |     |in a window (X)                        |
+    |x11-utils|V:232, |651  |xmessage(1): display a message or query|
+    |         |I:550  |     |in a window (X)                        |
     |---------+-------+-----+---------------------------------------|
-    |whiptail |V:339, |61   |displays user-friendly dialog boxes    |
+    |whiptail |V:332, |61   |displays user-friendly dialog boxes    |
     |         |I:997  |     |from shell scripts (newt)              |
     |---------+-------+-----+---------------------------------------|
     |dialog   |V:8,   |535  |displays user-friendly dialog boxes    |
     |         |I:75   |     |from shell scripts (ncurses)           |
     |---------+-------+-----+---------------------------------------|
-    |zenity   |V:64,  |193  |display graphical dialog boxes from    |
-    |         |I:336  |     |shell scripts (GTK)                    |
+    |zenity   |V:46,  |193  |display graphical dialog boxes from    |
+    |         |I:335  |     |shell scripts (GTK)                    |
     |---------+-------+-----+---------------------------------------|
     |         |V:0.01,|     |Shell Scripts Frontend Tool (wrapper   |
-    |ssft     |I:0.16 |80   |for zenity, kdialog, and dialog with   |
+    |ssft     |I:0.15 |80   |for zenity, kdialog, and dialog with   |
     |         |       |     |gettext)                               |
     |---------+-------+-----+---------------------------------------|
     |gettext  |V:51,  |20549|"/usr/bin/gettext.sh": translate       |
-    |         |I:206  |     |message                                |
+    |         |I:205  |     |message                                |
     +---------------------------------------------------------------+
 
 
@@ -19716,10 +19766,10 @@ Chapter 12. Programming
     +---------------------------------------------------------------+
     |    package     |popcon |size |          description           |
     |----------------+-------+-----+--------------------------------|
-    |gcc             |V:170, |36   |GNU C compiler                  |
+    |gcc             |V:169, |36   |GNU C compiler                  |
     |                |I:560  |     |                                |
     |----------------+-------+-----+--------------------------------|
-    |libc6-dev       |V:246, |13434|GNU C Library: Development      |
+    |libc6-dev       |V:251, |13434|GNU C Library: Development      |
     |                |I:579  |     |Libraries and Header Files      |
     |----------------+-------+-----+--------------------------------|
     |g++             |V:66,  |13   |GNU C++ compiler                |
@@ -19728,11 +19778,11 @@ Chapter 12. Programming
     |libstdc++-16-dev|V:3,   |40470|GNU Standard C++ Library v3     |
     |                |I:23   |     |(development files)             |
     |----------------+-------+-----+--------------------------------|
-    |cpp             |V:346, |18   |GNU C preprocessor              |
-    |                |I:717  |     |                                |
+    |cpp             |V:344, |18   |GNU C preprocessor              |
+    |                |I:716  |     |                                |
     |----------------+-------+-----+--------------------------------|
     |gettext         |V:51,  |20549|GNU Internationalization        |
-    |                |I:206  |     |utilities                       |
+    |                |I:205  |     |utilities                       |
     |----------------+-------+-----+--------------------------------|
     |glade           |V:0.2, |1613 |GTK User Interface Builder      |
     |                |I:2.4  |     |                                |
@@ -19743,13 +19793,13 @@ Chapter 12. Programming
     |flex            |V:7,   |1247 |LEX-compatible fast lexical     |
     |                |I:67   |     |analyzer generator              |
     |----------------+-------+-----+--------------------------------|
-    |bison           |V:8,   |3122 |YACC-compatible parser generator|
+    |bison           |V:7,   |3122 |YACC-compatible parser generator|
     |                |I:70   |     |                                |
     |----------------+-------+-----+--------------------------------|
-    |susv2           |I:0.03 |16   |fetch "The Single UNIX          |
+    |susv2           |I:0.02 |16   |fetch "The Single UNIX          |
     |                |       |     |Specifications v2"              |
     |----------------+-------+-----+--------------------------------|
-    |susv3           |I:0.05 |16   |fetch "The Single UNIX          |
+    |susv3           |I:0.04 |16   |fetch "The Single UNIX          |
     |                |       |     |Specifications v3"              |
     |----------------+-------+-----+--------------------------------|
     |susv4           |I:0.03 |16   |fetch "The Single UNIX          |
@@ -19763,7 +19813,7 @@ Chapter 12. Programming
     |gfortran        |V:4,   |15   |GNU Fortran 95 compiler         |
     |                |I:48   |     |                                |
     |----------------+-------+-----+--------------------------------|
-    |fpc             |I:2.4  |101  |Free Pascal                     |
+    |fpc             |I:2.3  |101  |Free Pascal                     |
     +---------------------------------------------------------------+
 
 
@@ -19851,7 +19901,7 @@ Chapter 12. Programming
     +---------------------------------------------------------------+
     |package|   popcon   |size|             description             |
     |-------+------------+----+-------------------------------------|
-    |bison  |V:8, I:70   |3122|GNU LALR parser generator            |
+    |bison  |V:7, I:70   |3122|GNU LALR parser generator            |
     |-------+------------+----+-------------------------------------|
     |byacc  |V:0.1, I:2.7|263 |Berkeley LALR parser generator       |
     |-------+------------+----+-------------------------------------|
@@ -19979,7 +20029,7 @@ Chapter 12. Programming
     |vim-ale        |I:0.73 |2833 |Asynchronous Lint Engine for Vim |
     |               |       |     |8 and NeoVim                     |
     |---------------+-------+-----+---------------------------------|
-    |vim-syntastic  |I:1.8  |1379 |Syntax checking hacks for vim    |
+    |vim-syntastic  |I:1.9  |1379 |Syntax checking hacks for vim    |
     |---------------+-------+-----+---------------------------------|
     |elpa-flycheck  |V:0.6, |1130 |modern on-the-fly syntax checking|
     |               |I:1.5  |     |for Emacs                        |
@@ -19987,8 +20037,8 @@ Chapter 12. Programming
     |elpa-relint    |V:0.01,|150  |Emacs Lisp regexp mistake finder |
     |               |I:0.05 |     |                                 |
     |---------------+-------+-----+---------------------------------|
-    |cppcheck-gui   |V:0.10,|8435 |tool for static C/C++ code       |
-    |               |I:0.94 |     |analysis (GUI)                   |
+    |cppcheck-gui   |V:0.09,|8435 |tool for static C/C++ code       |
+    |               |I:0.92 |     |analysis (GUI)                   |
     |---------------+-------+-----+---------------------------------|
     |shellcheck     |V:5,   |22860|lint tool for shell scripts      |
     |               |I:18   |     |                                 |
@@ -19999,10 +20049,10 @@ Chapter 12. Programming
     |pylint         |V:4,   |2109 |Python code static checker       |
     |               |I:19   |     |                                 |
     |---------------+-------+-----+---------------------------------|
-    |perl           |V:677, |840  |interpreter with internal static |
+    |perl           |V:679, |840  |interpreter with internal static |
     |               |I:992  |     |code checker: B::Lint(3perl)     |
     |---------------+-------+-----+---------------------------------|
-    |rubocop        |V:0.08,|4813 |Ruby static code analyzer        |
+    |rubocop        |V:0.07,|4813 |Ruby static code analyzer        |
     |               |I:1.00 |     |                                 |
     |---------------+-------+-----+---------------------------------|
     |clang-tidy     |V:1,   |20   |clang-based C++ linter tool      |
@@ -20011,14 +20061,14 @@ Chapter 12. Programming
     |splint         |V:0.04,|2325 |tool for statically checking C   |
     |               |I:0.78 |     |programs for bugs                |
     |---------------+-------+-----+---------------------------------|
-    |flawfinder     |V:0.03,|202  |tool to examine C/C++ source code|
-    |               |I:0.38 |     |and looks for security weaknesses|
+    |flawfinder     |V:0.04,|202  |tool to examine C/C++ source code|
+    |               |I:0.40 |     |and looks for security weaknesses|
     |---------------+-------+-----+---------------------------------|
-    |black          |V:4,   |11130|uncompromising Python code       |
+    |black          |V:3,   |11130|uncompromising Python code       |
     |               |I:15   |     |formatter                        |
     |---------------+-------+-----+---------------------------------|
     |perltidy       |V:0.4, |3086 |Perl script indenter and         |
-    |               |I:2.9  |     |reformatter                      |
+    |               |I:2.8  |     |reformatter                      |
     |---------------+-------+-----+---------------------------------|
     |indent         |V:0.3, |439  |C language source code formatting|
     |               |I:4.6  |     |program                          |
@@ -20027,12 +20077,12 @@ Chapter 12. Programming
     |               |I:2.4  |     |Objective-C, C#, and Java        |
     |---------------+-------+-----+---------------------------------|
     |bcpp           |V:0.02,|114  |C(++) beautifier                 |
-    |               |I:0.20 |     |                                 |
+    |               |I:0.19 |     |                                 |
     |---------------+-------+-----+---------------------------------|
     |xmlindent      |V:0.07,|52   |XML stream reformatter           |
     |               |I:0.70 |     |                                 |
     |---------------+-------+-----+---------------------------------|
-    |global         |V:0.2, |1923 |Source code search and browse    |
+    |global         |V:0.3, |1923 |Source code search and browse    |
     |               |I:1.4  |     |tools                            |
     |---------------+-------+-----+---------------------------------|
     |exuberant-ctags|V:1,   |341  |build tag file indexes of source |
@@ -20054,7 +20104,7 @@ Chapter 12. Programming
     +---------------------------------------------------------+
     |package|   popcon   |size |        documentation         |
     |-------+------------+-----+------------------------------|
-    |gdb    |V:96, I:165 |13472|"info gdb" provided by gdb-doc|
+    |gdb    |V:96, I:164 |13472|"info gdb" provided by gdb-doc|
     |-------+------------+-----+------------------------------|
     |ddd    |V:0.3, I:4.7|4519 |"info ddd" provided by ddd-doc|
     +---------------------------------------------------------+
@@ -20259,7 +20309,7 @@ Chapter 12. Programming
     +---------------------------------------------------------------+
     |   package    |popcon |size |           description            |
     |--------------+-------+-----+----------------------------------|
-    |libc6-dev     |V:246, |13434|mtrace(1): malloc debugging       |
+    |libc6-dev     |V:251, |13434|mtrace(1): malloc debugging       |
     |              |I:579  |     |functionality in glibc            |
     |--------------+-------+-----+----------------------------------|
     |valgrind      |V:4,   |89318|memory debugger and profiler      |
@@ -20294,8 +20344,8 @@ Chapter 12. Programming
     +---------------------------------------------------------------+
     |  package  | popcon |size |           documentation            |
     |-----------+--------+-----+------------------------------------|
-    |make       |V:158,  |1762 |"info make" provided by make-doc    |
-    |           |I:561   |     |                                    |
+    |make       |V:157,  |1762 |"info make" provided by make-doc    |
+    |           |I:562   |     |                                    |
     |-----------+--------+-----+------------------------------------|
     |autoconf   |V:29,   |2244 |"info autoconf" provided by         |
     |           |I:190   |     |autoconf-doc                        |
@@ -20303,10 +20353,10 @@ Chapter 12. Programming
     |automake   |V:28,   |1959 |"info automake" provided by automake|
     |           |I:189   |     |                                    |
     |-----------+--------+-----+------------------------------------|
-    |libtool    |V:25,   |1276 |"info libtool" provided by          |
+    |libtool    |V:24,   |1276 |"info libtool" provided by          |
     |           |I:173   |     |libtool-doc                         |
     |-----------+--------+-----+------------------------------------|
-    |cmake      |V:23,   |63999|cmake(1) cross-platform, open-source|
+    |cmake      |V:23,   |66919|cmake(1) cross-platform, open-source|
     |           |I:126   |     |make system                         |
     |-----------+--------+-----+------------------------------------|
     |ninja-build|V:10,   |456  |ninja(1) small build system closest |
@@ -20514,10 +20564,10 @@ Chapter 12. Programming
     | package |popcon |size| keyword |         description          |
     |---------+-------+----+---------+------------------------------|
     |f2c      |V:0.1, |443 |FORTRAN→C|convert source codes from     |
-    |         |I:1.8  |    |         |FORTRAN 77 to C/C++: f2c(1)   |
+    |         |I:1.9  |    |         |FORTRAN 77 to C/C++: f2c(1)   |
     |---------+-------+----+---------+------------------------------|
-    |         |V:0.00,|    |         |converter from NASM (Intel    |
-    |intel2gas|I:0.15 |178 |NASM→GAS |format) to the GNU Assembler  |
+    |         |V:0.01,|    |         |converter from NASM (Intel    |
+    |intel2gas|I:0.14 |178 |NASM→GAS |format) to the GNU Assembler  |
     |         |       |    |         |(GAS)                         |
     +---------------------------------------------------------------+
 
@@ -20576,8 +20626,8 @@ A.1. The Debian maze
     picture. I sometimes have a problem finding the right section in
     a long HOWTO when I need a few commands to invoke.
 
-    I hope this "Debian Reference (version 2.156)" (2026-12-20
-    15:04:07 UTC) provides a good starting direction for people in
+    I hope this "Debian Reference (version 2.157)" (2026-12-24
+    03:43:55 UTC) provides a good starting direction for people in
     the Debian maze.
 
 A.2. Copyright history
@@ -20601,7 +20651,7 @@ A.2. Copyright history
     1, Linux kernels before 2.5). References to Jessie 8 (2015-2020)
     release situation or older are mostly removed.
 
-    This "Debian Reference (version 2.156)" (2026-12-20 15:04:07 UTC)
+    This "Debian Reference (version 2.157)" (2026-12-24 03:43:55 UTC)
     covers mostly Trixie (=stable) and Forky (=testing) Debian
     releases.
 
@@ -20668,8 +20718,8 @@ A.2. Copyright history
     contents on backtrace with consent by Ari Pollak, Loïc Minier,
     and Dafydd Harries.
 
-    Contents of the current "Debian Reference (version 2.156)"
-    (2026-12-20 15:04:07 UTC) are mostly my own work except as
+    Contents of the current "Debian Reference (version 2.157)"
+    (2026-12-24 03:43:55 UTC) are mostly my own work except as
     mentioned above. These has been updated by the contributors too.
 
     The author, Osamu Aoki, thanks all those who helped make this

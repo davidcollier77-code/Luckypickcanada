@@ -47,7 +47,7 @@ Neon docs are available as markdown. Append `.md` to any doc URL or set `Accept:
 
 Architecture, features, autoscaling, branching concepts, billing, and plans.
 
-- [All 37 Introduction pages](https://neon.com/docs/introduction/llms.txt) — key pages below
+- [All 38 Introduction pages](https://neon.com/docs/introduction/llms.txt) — key pages below
 
 - [The lakebase architecture](https://neon.com/docs/introduction/architecture-overview.md): Inside Lakebase Postgres: decoupled compute and durable storage
 - [Plans and billing](https://neon.com/docs/introduction/about-billing.md): Learn about Neon's pricing plans and how to manage billing
@@ -192,7 +192,7 @@ PostgREST-style REST interface for your Neon database.
 
 Realtime reactivity on standard Postgres. Live SQL API makes any SQL query live (full support for joins, aggregates, ordering, extensions, UDFs). Plus end-to-end reactive DX: live queries and optimistic mutations as type-safe client primitives, on standard Neon Postgres.
 
-- [All 25 Realtime pages](https://neon.com/docs/realtime/llms.txt) — key pages below
+- [All 28 Realtime pages](https://neon.com/docs/realtime/llms.txt) — key pages below
 
 - [Neon Realtime](https://neon.com/docs/realtime/overview.md): Live queries that update your app's UI the moment your data changes.
 - [Quickstart](https://neon.com/docs/realtime/quickstart.md): Get started with Realtime.
@@ -233,7 +233,7 @@ Projects, branches, computes, roles, databases, and organization settings.
 
 Step-by-step integration guides for frameworks, ORMs, auth providers, and deployment platforms.
 
-- [All 168 Guides pages](https://neon.com/docs/guides/llms.txt) — key pages below
+- [All 170 Guides pages](https://neon.com/docs/guides/llms.txt) — key pages below
 
 - [Connect a Next.js application to Neon](https://neon.com/docs/guides/nextjs.md): Connect a Next.js app to Lakebase Postgres on Neon, query it from a Server Component, a Server Action, and a Route Handler, develop on a branch, deploy, and add the rest of your backend
 - [Connect from Prisma to Neon](https://neon.com/docs/guides/prisma.md): Create a Neon project, link it with neon link, and query Lakebase Postgres through Prisma 7 with the Neon driver adapter

@@ -2,14 +2,14 @@
 title: "Next.js"
 description: "Learn how to automatically set up Sentry in your Next.js application and capture your first events."
 url: https://docs.sentry.io/platforms/javascript/guides/nextjs/
-last_updated: 2026-12-14T14:53:30.000Z
+last_updated: 2026-12-22T20:29:17.000Z
 ---
 
 # Sentry for Next.js
 
 ## Set up with Sentry CLI
 
-Set up the Sentry Next.js SDK with the Sentry CLI. Install the CLI with one of these commands, then follow the Sentry CLI docs to finish setup.
+Set up the Sentry Next.js SDK with the Sentry CLI. Install the CLI with one of these commands, then follow the Sentry CLI docs to finish setup. If the app already uses Sentry, skip this section.
 
 **cURL**
 
@@ -151,7 +151,7 @@ In the Node.js runtime, [`nodeRuntimeMetricsIntegration`](https://docs.sentry.io
 
 ## [Verify Your Setup](https://docs.sentry.io/platforms/javascript/guides/nextjs.md#verify-your-setup)
 
-The `sentry init` command checks the integration files it creates or modifies before it finishes. To confirm runtime events are reaching Sentry, add a test button to one of your pages. Clicking it will trigger an error for Sentry to capture.
+To confirm runtime events are reaching Sentry, add a test button to one of your pages. Clicking it will trigger an error for Sentry to capture.
 
 ```tsx
 "use client";
