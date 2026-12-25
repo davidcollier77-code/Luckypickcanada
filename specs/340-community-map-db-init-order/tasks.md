@@ -16,15 +16,15 @@
 
 **Independent Test**: Hold the initializer promise pending and assert that neither Neon query calls nor tagged-template database calls begin; resolve it and verify the map payload loads through the existing data path.
 
-- [ ] T002 Replace the map-local `ensureLuckyStoriesTable(database)` call in `app/lucky-stories.js` with `await initializeDatabase()`, leaving the shared initializer, table definitions, SQL and eight-second timeout unchanged.
-- [ ] T003 Add a deferred-initializer ordering regression in `__tests__/lucky-stories-pagination.test.js`; retain all existing pagination, fallback, cache and timeout assertions.
-- [ ] T004 Point `.specify/feature.json` at Spec 340 and update `memory-bank/activeContext.md` with the verified evidence boundary and verification status.
+- [x] T002 Replace the map-local `ensureLuckyStoriesTable(database)` call in `app/lucky-stories.js` with `await initializeDatabase()`, leaving the shared initializer, table definitions, SQL and eight-second timeout unchanged.
+- [x] T003 Add a deferred-initializer ordering regression in `__tests__/lucky-stories-pagination.test.js`; retain all existing pagination, fallback, cache and timeout assertions.
+- [x] T004 Point `.specify/feature.json` at Spec 340 and update `memory-bank/activeContext.md` with the verified evidence boundary and verification status.
 
 ## Phase 3 — Review and verification
 
 **Purpose**: Review the complete diff and report only verified checks.
 
-- [ ] T005 Review the complete diff and confirm only the seven declared task files change; verify no schema, data, KV, cache policy, query text, timeout, visual, styling, deployment or unrelated integration changes.
+- [x] T005 Review the complete diff and confirm only the seven declared task files change; verify no schema, data, KV, cache policy, query text, timeout, visual, styling, deployment or unrelated integration changes.
 - [ ] T006 Run changed-file Prettier and focused Vitest where the authorized runtime is available. Full Vitest, TypeScript, Spec Kit Gate, production build-size/OpenNext checks and applicable Playwright Visual QA must be reported from actual PR-head CI results. Do not mark blocked or pending checks as passed.
 - [ ] T007 Prepare the complete PR description and submit one regular, non-draft PR targeting `main`; leave it open and unmerged for owner review.
 
