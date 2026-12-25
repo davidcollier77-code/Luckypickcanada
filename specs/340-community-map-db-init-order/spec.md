@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Ready for implementation
+**Status**: Implemented; PR verification pending
 
 **Input**: Owner-directed, narrowly scoped reliability repair for Cloudflare cancellation alert #2249 / #2230 on `GET /map`.
 
