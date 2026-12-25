@@ -1,11 +1,20 @@
 # Active Context
 
-**Snapshot date:** 2026-12-24
-**Verified base:** `b8c4ae21171bff2fe276a3480cd5231ff563786b` (`main`)
+**Snapshot date:** 2026-12-25
+**Verified base:** `a8427e2e937b756eef66ec10e40163690256ceec` (`main`)
 
 This file is a dated handoff snapshot, not a live branch or pull-request tracker. Query GitHub for current branches, pull requests, reviews and checks before relying on status.
 
-## Current task — Spec 339: homepage metadata and image-alt review
+## Current task — Spec 340: Community Map shared database initialization order
+
+- **Task record**: `specs/340-community-map-db-init-order/`. GitHub issue [#2249](https://github.com/davidcollier77-code/Luckypickcanada/issues/2249) is a duplicate alert for the same Cloudflare Workers issue tracked in #2230: issue ID `f2498fa3-cb44-41ba-83dc-18c6a7dded1c`, fingerprint `e76646019798b77c38325ac2fdf412e4`, three cancellations recorded through 2026-12-24 18:47:50 UTC on `GET /map`.
+- **Evidence boundary**: available Cloudflare issue evidence does not establish the exact statement that caused any cancellation. Per the owner's instruction, this task does not enable or capture a new Workers Trace and does not expand into unrelated outbound integrations.
+- **Confirmed source-level race**: `getSql()` starts the module's shared `initializeDatabase()` promise in the background before returning the Neon client. `getLuckyStoryMap()` then separately called `ensureLuckyStoriesTable()` and continued into summary/feed reads without awaiting that shared initializer, which may still be creating the remaining map tables. This duplicated one table-creation path and allowed map reads to overlap initialization.
+- **Scoped correction**: `getLuckyStoryMap()` now awaits the existing `initializeDatabase()` promise before summary or feed reads. The map no longer issues its separate table-creation call. Existing table definitions and initializer behavior remain in `app/lib/db-init.js`; no database schema/content, cache policy, query SQL/parameters, page contract, 8-second province-query abort guard, UI, artwork or styling is changed.
+- **Regression coverage**: `__tests__/lucky-stories-pagination.test.js` adds a deferred-initializer test proving the map starts no database reads until the shared initialization promise resolves. Existing pagination, summary, fallback and 8-second timeout tests remain in place.
+- **Verification status**: local project tests, TypeScript, Prettier and repository pre-submit scripts have not been run in ChatGPT's Node 22 environment because the live project manifest requires Node 26. PR CI is expected to run the focused/full suite, type check, Spec Kit Gate, build-size/OpenNext validation and applicable Playwright Visual QA; results are pending until observed. No production deployment or direct database operation has been performed by this task.
+
+## Completed task — Spec 339: homepage metadata and image-alt review
 
 - **Task record**: `specs/339-homepage-seo-metadata-alt/`. Bing Webmaster Tools URL Inspection for `https://luckypickcanada.ca/` (tested 2026-12-24 06:25) reported "Meta Description too long or too short" (1 instance) and "Alt attribute for images is missing" (6 instances).
 - **Genuine metadata fix**: `app/layout.js` now sets the single `siteDescription` constant to the owner-approved 158-character wording: "Explore daily luck readings, collectible cards, a playful Crystal Ball and Canadian community stories. Entertainment only; no lottery or gambling affiliation." The standard meta description, `og:description`, `twitter:description` and WebSite JSON-LD all reuse the constant. Title, canonical URL, keywords, social image URLs/dimensions/alt text and feature-page metadata are unchanged.
@@ -15,7 +24,7 @@ This file is a dated handoff snapshot, not a live branch or pull-request tracker
 
 ## Latest verified project state
 
-- Main at this snapshot includes **Spec 331 — Image delivery optimization** (PR #2231), **Spec 332 — Community Map query timeout** (PR #2233), the upstream documentation snapshot refreshes through PR #2234, **Spec 333 — Homepage Page Analysis findings** (PR #2235), **Spec 334 — Google Analytics 4 restoration** (PR #2236), **Spec 335 — Homepage modal layering and shared scroll lock** (PR #2237), **Spec 336 — Paid reveal focus containment, inert background and focus restoration** (PR #2238, merged as `5638893`) and **Spec 337 — GA4 sensitive URL guard production fix and bfcache privacy hardening**, described below. **Spec 338 — expected test-mode Stripe session lookup logging** (PR #2247) is merged as `b8c4ae2`; **Spec 339 — Homepage SEO metadata and image-alt review** is the current task described above.
+- Main at this snapshot includes **Spec 331 — Image delivery optimization** (PR #2231), **Spec 332 — Community Map query timeout** (PR #2233), the upstream documentation snapshot refreshes through PR #2234, **Spec 333 — Homepage Page Analysis findings** (PR #2235), **Spec 334 — Google Analytics 4 restoration** (PR #2236), **Spec 335 — Homepage modal layering and shared scroll lock** (PR #2237), **Spec 336 — Paid reveal focus containment, inert background and focus restoration** (PR #2238, merged as `5638893`) and **Spec 337 — GA4 sensitive URL guard production fix and bfcache privacy hardening**, described below. **Spec 338 — expected test-mode Stripe session lookup logging** (PR #2247) is merged as `b8c4ae2`; **Spec 339 — Homepage SEO metadata and image-alt review** is complete in merged PR #2248.
 - Spec 328 standardized all 11 card fronts into one three-tier engraved-metal family and refined the physical reveal using the existing Motion, Canvas 2D and CSS 3D systems. Card backs, card identities, selection data, audio scheduling, storage and daily limits were preserved. Detailed decisions, measurements, test results and limitations belong in [Spec 328](../specs/328-lucky-card-metal-collectibles/), not repeated here.
 - Memory Bank consolidation separated this dated snapshot, cross-cutting technical context and durable milestone history while retaining task-specific detail in the Spec Kit records (`specs/329-memory-bank-health/`).
 

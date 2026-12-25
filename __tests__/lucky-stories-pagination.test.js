@@ -44,6 +44,7 @@ import {
   pickDefaultProvince,
   toLuckyStory,
 } from '../app/lucky-stories';
+import { initializeDatabase } from '../app/lib/db-init';
 
 const countsRow = {
   total: '21',
@@ -344,6 +345,7 @@ describe('toLuckyStory', () => {
 describe('getLuckyStoryMap paging', () => {
   beforeEach(() => {
     mocks.query.mockReset();
+    initializeDatabase.mockReset().mockResolvedValue(undefined);
     mocks.database.mockClear();
     mocks.templateQuery.mockReset().mockResolvedValue([]);
     mocks.getCloudflareContext.mockReset();
@@ -351,6 +353,30 @@ describe('getLuckyStoryMap paging', () => {
       throw new Error('not running in Cloudflare');
     });
     installDatabase();
+  });
+
+  it('waits for shared database initialization before starting map reads', async () => {
+    let releaseInitialization;
+    const initialization = new Promise((resolve) => {
+      releaseInitialization = resolve;
+    });
+    initializeDatabase.mockReturnValue(initialization);
+
+    const pending = getLuckyStoryMap({ province: 'ON', offset: 0, limit: 3 });
+    await Promise.resolve();
+
+    const initializationStarted = initializeDatabase.mock.calls.length === 1;
+    const readStartedBeforeInitialization =
+      mocks.query.mock.calls.length > 0 || mocks.database.mock.calls.length > 0;
+
+    releaseInitialization();
+    const mapData = await pending;
+
+    expect(initializationStarted).toBe(true);
+    expect(readStartedBeforeInitialization).toBe(false);
+    expect(mapData.isConfigured).toBe(true);
+    expect(mocks.query).toHaveBeenCalled();
+    expect(mocks.database).not.toHaveBeenCalled();
   });
 
   it('reads one three-story page while reporting the full province total', async () => {
