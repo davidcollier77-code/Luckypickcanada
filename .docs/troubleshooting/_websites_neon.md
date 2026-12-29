@@ -358,10 +358,13 @@ Contributor guides, component architecture, and documentation standards.
 
 - [Changelog](https://neon.com/docs/changelog): Latest updates and releases
 - [PostgreSQL Tutorial](https://neon.com/postgresql/tutorial): Comprehensive PostgreSQL tutorial and reference
+- [Use cases](https://neon.com/use-cases.md): How teams use Neon: full-stack apps built with coding agents, branching workflows, bursty workloads, large databases, and AI agent platforms
 - [Community Guides](https://neon.com/guides.md): Step-by-step tutorials for frameworks and tools
 - [FAQs](https://neon.com/faqs): Short answers about building on Neon: Postgres, Auth, Object Storage, Functions, AI Gateway, pricing, and comparisons
+- [Programs](https://neon.com/programs.md): The Agent Plan for AI agent platforms, and the open source program
 - [Glossary](https://neon.com/docs/reference/glossary.md)
 - [Sitemap](https://neon.com/docs/sitemap.md): Every docs page as Markdown links, grouped by the docs navigation
+- [Embedded Postgres and backends for platforms](https://neon.com/platforms.md): Give every user of your product their own Postgres database or full backend: integration paths, quotas, and usage metrics
 - [Blog](https://neon.com/blog.md): Engineering, product, and community posts from the Neon team
 - [Enterprise case studies](https://neon.com/faqs/does-neon-have-enterprise-customers.md): Enterprises such as Retool, Procore, and PRADA Group run Neon's database, Lakebase Postgres, on Databricks
 - [neondatabase/website](https://github.com/neondatabase/website): Source for neon.com and these docs, with AGENTS.md for coding agents
