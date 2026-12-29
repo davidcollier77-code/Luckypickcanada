@@ -281,4 +281,39 @@ html { scroll-behavior: smooth; }
   .hero-art-divider--bottom { margin-top: .2rem; margin-bottom: .1rem; }
 }
 
+/* ---- Desktop welcome visibility (specs/341-desktop-hero-welcome-visibility) --
+   At desktop widths the emblem artwork sits beside the welcome panel instead of
+   above it, so the complete introduction is visible in the first viewport
+   without scrolling or shrinking the artwork or writing. The base rules and
+   every mobile/tablet max-width layout below 1024px stay unchanged. */
+@media (min-width: 1024px) {
+  .hero-artwork-column {
+    display: grid;
+    width: min(100%, 88.5rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 40.5rem);
+    grid-template-rows: 1fr auto auto auto auto 1fr;
+    align-items: center;
+    justify-items: center;
+    column-gap: clamp(1rem, 2.5vw, 2rem);
+  }
+
+  .hero-art-slice--emblem {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  .hero-art-divider--top,
+  .hero-welcome,
+  .hero-art-divider--bottom,
+  .hero-art-slice--explore {
+    grid-column: 2;
+    width: 100%;
+  }
+
+  .hero-art-divider--top { grid-row: 2; }
+  .hero-welcome { grid-row: 3; }
+  .hero-art-divider--bottom { grid-row: 4; }
+  .hero-art-slice--explore { grid-row: 5; }
+}
+
 
