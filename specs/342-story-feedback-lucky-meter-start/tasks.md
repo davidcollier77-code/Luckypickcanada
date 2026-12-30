@@ -34,6 +34,11 @@
 - [x] T015 [US3] Run `SPEC_KIT_BASE_REF=d5e405c3d10a35e4015425ce89bc8abe6ce5bcdf ./freebuff-verify.sh --pre-submit`, run `.github/scripts/pr_applicability.py --format json --classify-visual --declared-visual-required` on the final change list and self-review the complete diff against all six QA categories. Done: pre-submit exited 0 (whitespace checks, Spec 342 artifact gate and 454 Python QA checker tests); classifier returned `build_required: true` and `visual_required: true`. Diff review: all changes belong to the two requested fixes and their tests/artifacts; no protected file, dependency manifest, lockfile, workflow, payment, gift, tip, SEO, legal page, analytics or unrelated feature is changed.
 - [x] T016 [US3] Update Memory Bank, commit the scoped change, push the branch, open one regular non-draft unmerged PR with all declarations and evidence, inspect the consolidated PR Verification Report and hand off to the owner. Done: Memory Bank health check performed and `activeContext.md`, `progress.md` and `techContext.md` updated; collection assessment found 4 text-only Spec 342 files (no binaries), no changed screenshot baselines, and temporary captures/logs outside Git, so no cleanup was needed. Scoped commit pushed on the task branch; PR handoff and report review are complete for the owner.
 
+## Phase 5 — PR #2263 authorized review follow-up
+
+- [x] T017 [US1] Add a shared allowlist of server validation, spam-protection and story-save error messages in `app/lucky-story-form.js`; bound and allowlist the `storyError` value before building the redirect URL, and show the generic fallback for unknown or oversized server or query values. Add unit and browser regressions for unknown, forged and oversized error text.
+- [ ] T018 [US3] Run focused Vitest, TypeScript, Prettier, pre-submit, browser regression and build-size checks; update the PR description to fix the placeholder wording and add the protected-file authorization declaration; push the follow-up commit, verify the new current-head report and give the owner the exact approval command.
+
 ## Dependencies
 
 - T001–T004 precede all implementation.

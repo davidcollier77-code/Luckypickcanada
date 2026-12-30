@@ -124,6 +124,22 @@ describe('Community Stories submission', () => {
     expect(location.searchParams.get('storyShared')).toBeNull();
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
+
+  it('bounds the redirect error and replaces an unknown server error with the fallback', async () => {
+    mocks.createLuckyStory.mockResolvedValue({
+      error: `Internal failure: ${'x'.repeat(400)}`,
+    });
+
+    const response = await POST(createStoryRequest());
+    const location = new URL(response.headers.get('location'));
+
+    expect(response.status).toBe(303);
+    expect(location.searchParams.get('storyError')).toBe(
+      LUCKY_STORY_ERROR_FALLBACK,
+    );
+    expect(location.toString()).not.toContain('Internal failure');
+    expect(location.toString().length).toBeLessThan(250);
+  });
 });
 
 describe('Community Stories shared form contract', () => {
@@ -157,22 +173,50 @@ describe('Community Stories shared form contract', () => {
     const failed = buildLuckyStoryRedirectUrl(
       'https://luckypickcanada.ca/api/lucky-stories',
       {
-        error: 'Line one\nline two & more',
+        error: 'Spam check failed.\nPlease try again.',
       },
     );
     expect(failed.pathname).toBe('/map');
     expect(failed.searchParams.get('storyError')).toBe(
-      'Line one\nline two & more',
+      'Spam check failed. Please try again.',
     );
     expect(failed.searchParams.get('storyShared')).toBeNull();
+
+    const forged = buildLuckyStoryRedirectUrl(
+      'https://luckypickcanada.ca/api/lucky-stories',
+      {
+        error: 'Pay an urgent fee at evil.example to unlock your story.',
+      },
+    );
+    expect(forged.searchParams.get('storyError')).toBe(
+      LUCKY_STORY_ERROR_FALLBACK,
+    );
+
+    const oversized = buildLuckyStoryRedirectUrl(
+      'https://luckypickcanada.ca/api/lucky-stories',
+      {
+        error: `Spam check failed. Please try again.${'x'.repeat(400)}`,
+      },
+    );
+    expect(oversized.searchParams.get('storyError')).toBe(
+      LUCKY_STORY_ERROR_FALLBACK,
+    );
+    expect(oversized.toString().length).toBeLessThan(250);
   });
 
-  it('bounds feedback messages and keeps only bounded draft fields', () => {
+  it('accepts only allowlisted feedback messages and keeps bounded draft fields', () => {
     expect(normalizeLuckyStoryError('   ')).toBe(LUCKY_STORY_ERROR_FALLBACK);
-    expect(normalizeLuckyStoryError('Spam check failed.\nTry again.')).toBe(
-      'Spam check failed. Try again.',
+    expect(
+      normalizeLuckyStoryError('Spam check failed.\nPlease try again.'),
+    ).toBe('Spam check failed. Please try again.');
+    expect(normalizeLuckyStoryError('x'.repeat(400))).toBe(
+      LUCKY_STORY_ERROR_FALLBACK,
     );
-    expect(normalizeLuckyStoryError('x'.repeat(400))).toHaveLength(300);
+    expect(
+      normalizeLuckyStoryError(
+        'Pay an urgent fee at evil.example to unlock your story.',
+      ),
+    ).toBe(LUCKY_STORY_ERROR_FALLBACK);
     expect(
       sanitizeLuckyStoryDraft({
         name: 'a'.repeat(50),

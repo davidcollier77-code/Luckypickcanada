@@ -13,7 +13,41 @@ export const LUCKY_STORY_SUCCESS_MESSAGE =
 export const LUCKY_STORY_ERROR_FALLBACK =
   'We could not share your story right now. Please check your details and try again.';
 
+// Only messages produced by story validation, spam protection and story saves
+// can be shown. Unknown query values fall back to the generic message so a
+// crafted link cannot impersonate an official application alert.
+export const LUCKY_STORY_ALLOWED_ERRORS = Object.freeze([
+  'Name is required.',
+  'Name must be at least 2 characters.',
+  'Name cannot include HTML, scripts, or embedded code.',
+  'Name cannot include links.',
+  'Province or territory is required.',
+  'Province or territory cannot include HTML, scripts, or embedded code.',
+  'Province or territory cannot include links.',
+  'Lucky story is required.',
+  'Lucky story must be at least 20 characters.',
+  'Lucky story cannot include HTML, scripts, or embedded code.',
+  'Lucky story cannot include links.',
+  'Please select a valid province or territory.',
+  'The Lucky Community Stories database is not configured yet.',
+  'Unable to share your lucky story.',
+  'Too many submissions were detected. Please try again in about an hour.',
+  'Unable to accept this submission.',
+  'Too many submissions. Please try again in about an hour.',
+  'This form is temporarily unavailable. Please try again later.',
+  'Complete the spam check and try again.',
+  'Unable to verify the spam check. Please try again.',
+  'Spam check failed. Please try again.',
+  'This looks like a duplicate submission. Please wait a few minutes before trying again.',
+]);
+
+const allowedStoryErrors = new Set(LUCKY_STORY_ALLOWED_ERRORS);
 const MAX_STORY_ERROR_LENGTH = 300;
+
+function boundedStoryErrorText(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\s+/g, ' ').trim().slice(0, MAX_STORY_ERROR_LENGTH);
+}
 
 /** Returns a fresh empty story form. */
 export function emptyLuckyStoryForm() {
@@ -25,13 +59,16 @@ export function emptyLuckyStoryForm() {
  * parameter. Submitted name and story text never go into the URL.
  *
  * @param {string|URL} requestUrl - Current request URL.
- * @param {{ error?: string }} [result] - Error message when the submission failed.
+ * @param {{ error?: string }} [result] - Error value when the submission failed.
  * @returns {URL}
  */
 export function buildLuckyStoryRedirectUrl(requestUrl, { error = '' } = {}) {
   const redirectUrl = new URL('/map', requestUrl);
   if (error) {
-    redirectUrl.searchParams.set(LUCKY_STORY_ERROR_PARAM, String(error));
+    redirectUrl.searchParams.set(
+      LUCKY_STORY_ERROR_PARAM,
+      normalizeLuckyStoryError(error),
+    );
   } else {
     redirectUrl.searchParams.set(LUCKY_STORY_SUCCESS_PARAM, '1');
   }
@@ -39,16 +76,14 @@ export function buildLuckyStoryRedirectUrl(requestUrl, { error = '' } = {}) {
 }
 
 /**
- * Keeps a visitor-facing error message useful and bounded.
+ * Keeps a visitor-facing error message useful, bounded and on the allowlist.
  *
  * @param {unknown} value - Raw `storyError` query value.
  * @returns {string}
  */
 export function normalizeLuckyStoryError(value) {
-  const message =
-    typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
-  if (!message) return LUCKY_STORY_ERROR_FALLBACK;
-  return message.slice(0, MAX_STORY_ERROR_LENGTH);
+  const message = boundedStoryErrorText(value);
+  return allowedStoryErrors.has(message) ? message : LUCKY_STORY_ERROR_FALLBACK;
 }
 
 function boundedText(value, maxLength) {

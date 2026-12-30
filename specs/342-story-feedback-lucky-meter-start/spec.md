@@ -27,7 +27,7 @@ A visitor completes the Community Stories form and submits a genuine story. The 
 **Acceptance Scenarios**:
 
 1. **Given** a valid form and a Turnstile token whose action equals the shared form name, **When** the form posts to `/api/lucky-stories`, **Then** the story is created and the response redirects with 303 to `/map?storyShared=1`.
-2. **Given** a rejected spam check or a failed story save, **When** the form posts, **Then** the response redirects with 303 to `/map` with the `storyError` parameter containing the safe error message.
+2. **Given** a rejected spam check or a failed story save, **When** the form posts, **Then** the response redirects with 303 to `/map` with the `storyError` parameter containing the allowlisted safe error message; an unknown or oversized error uses the generic fallback.
 3. **Given** the client form markup, **When** the Turnstile action is inspected, **Then** it uses the same shared value as the server `formName` and not the stale `"lucky-story"` literal.
 4. **Given** `/map?storyShared=1`, **When** the page loads, **Then** the Community Stories dialog opens with a visible success status message near the form and any saved draft is cleared.
 5. **Given** `/map?storyError=<message>` with a saved draft, **When** the page loads, **Then** the Community Stories dialog opens with a visible error alert near the form and the saved name, province and story are restored.
@@ -63,7 +63,8 @@ All existing spam protection, validation, rate limiting, security, artwork, mete
 
 ### Edge Cases
 
-- A crafted `storyError` URL supplies an empty or very long value; the form shows a safe fallback or a bounded message and never executes it.
+- A crafted `storyError` URL supplies an empty, unknown or very long value; the form shows the generic fallback, never echoes the crafted text and never executes it.
+- A server error outside the shared allowlist, or one longer than the 300-character limit, is replaced by the generic fallback before the redirect URL is built.
 - The browser blocks `sessionStorage`; the failed submission still shows the error message, and content restoration is skipped without an exception.
 - `/map` also carries an unrelated `story` query parameter with a result parameter; feedback is still shown and only the result parameters are removed from the address bar.
 - A turnstile token with the old `"lucky-story"` action is still rejected by the unchanged server check.
@@ -76,7 +77,7 @@ All existing spam protection, validation, rate limiting, security, artwork, mete
 
 - **FR-001**: The Turnstile action used by the Community Stories form MUST come from the same shared value as the server verification `formName` (`lucky-stories`); all existing Turnstile verification, hostname, success, action matching, rate limiting, duplicate and honeypot checks MUST remain in force.
 - **FR-002**: A successful story POST MUST redirect with 303 to `/map` with `storyShared=1`.
-- **FR-003**: A failed story POST (spam check or story creation failure) MUST redirect with 303 to `/map` with `storyError` set to the safe error message.
+- **FR-003**: A failed story POST (spam check or story creation failure) MUST redirect with 303 to `/map` with `storyError` set to an allowlisted safe server message, bounded before the URL is built; an unknown or oversized error MUST use the generic fallback.
 - **FR-004**: `/map` MUST read `storyShared` and `storyError`, open the Community Stories dialog, and show a visible success status or error alert directly beside the form.
 - **FR-005**: On failure, the submitted first name, province and story MUST be kept in same-tab `sessionStorage` before the native POST and restored into the form after the redirect where storage is available; on success the draft MUST be cleared.
 - **FR-006**: Result parameters MUST be removed from the address bar after they are read so a refresh does not repeat stale feedback, while unrelated parameters remain intact.
@@ -96,7 +97,7 @@ All existing spam protection, validation, rate limiting, security, artwork, mete
 ### Measurable Outcomes
 
 - **SC-001**: A valid story POST with a matching Turnstile action returns a 303 redirect to `/map?storyShared=1`, and a mismatched `"lucky-story"` action is rejected.
-- **SC-002**: Both success and error result URLs display a visible message in the Community Stories dialog, and a failed submission restores the visitor's entered values.
+- **SC-002**: Both success and error result URLs display a visible message in the Community Stories dialog, a forged unknown `storyError` shows the generic fallback, and a failed submission restores the visitor's entered values.
 - **SC-003**: At both 1280 × 720 and 1366 × 768 the Start button's top is ≥ 0 px and its bottom is ≤ viewport height, with no locked-page overflow.
 - **SC-004**: At 1440 × 900, 1920 × 1080, 1024 × 768, 390 × 844 and 412 × 915 the ready stage width and Start visibility match the pre-change measurements.
 - **SC-005**: The production build combined output remains strictly below 495 MiB.

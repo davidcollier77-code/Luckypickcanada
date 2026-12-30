@@ -493,6 +493,23 @@ test('Community Stories shows visible success and error feedback and restores a 
   await expect(dialog.locator('select[name="location"]')).toHaveValue(draft.location);
   await expect(dialog.locator('textarea[name="story"]')).toHaveValue(draft.story);
   expect(new URL(page.url()).searchParams.has('storyError')).toBe(false);
+
+  // A forged error value must show the generic fallback, never the forged text.
+  await dialog.getByRole('button', { name: 'Close story form' }).click();
+  await expect(dialog).toBeHidden();
+  const forgedMessage = 'Your account is locked. Pay now at evil.example.';
+  const fallbackMessage =
+    'We could not share your story right now. Please check your details and try again.';
+  await page.goto(`/map?storyError=${encodeURIComponent(forgedMessage)}`, {
+    waitUntil: 'domcontentloaded',
+  });
+
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  const forgedFeedback = dialog.getByTestId('story-form-feedback');
+  await expect(forgedFeedback).toHaveAttribute('role', 'alert');
+  await expect(forgedFeedback).toContainText(fallbackMessage);
+  await expect(forgedFeedback).not.toContainText(forgedMessage);
+  expect(new URL(page.url()).searchParams.has('storyError')).toBe(false);
 });
 
 test('24-hour pagination advances by the server page count when a boundary row is hidden', async ({ page }) => {
