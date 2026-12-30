@@ -194,7 +194,8 @@ describe('Lucky Community Stories and Community Map', () => {
     expect(mapSource).toContain('name="story"');
     expect(mapSource).toContain('minLength="20"');
     expect(mapSource).toContain('maxLength="600"');
-    expect(mapSource).toContain('<TurnstileField submitButtonId="lucky-story-submit" action="lucky-story" />');
+    expect(mapSource).toContain('<TurnstileField submitButtonId="lucky-story-submit" action={LUCKY_STORY_FORM_NAME} />');
+    expect(mapSource).not.toContain('action="lucky-story"');
     expect(mapSource).toContain('/600 characters');
   });
 
