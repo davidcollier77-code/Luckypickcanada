@@ -207,6 +207,106 @@ test.describe("Homepage Visual", () => {
     }
   });
 
+  test('desktop welcome text is completely visible without scrolling at 1366x768 and 1440x900', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'Desktop welcome visibility is measured once in the desktop Chromium project.');
+    test.setTimeout(120_000);
+
+    await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await expect(page.locator('.hero-welcome')).toBeVisible({ timeout: 15_000 });
+
+    const viewports = [
+      { width: 1366, height: 768 },
+      { width: 1440, height: 900 },
+    ];
+    const expectedCopy = 'Try the Luck Generator for a daily reading, ask the Crystal Ball a question, and read Lucky Community Stories shared from across Canada. Luck is about more than fortune and fame — it lives in everyday moments, hope and possibility.';
+
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+
+      const layout = await page.evaluate(() => {
+        const rect = (element: Element | null) => {
+          if (!element) return null;
+          const box = element.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom, left: box.left, right: box.right, width: box.width, height: box.height };
+        };
+        const panel = document.querySelector('.hero-welcome');
+        const emblem = document.querySelector('.hero-art-slice--emblem');
+        const details = ['.hero-welcome-title', '.hero-welcome-lede', '.hero-welcome-copy'].map((selector) => {
+          const element = panel?.querySelector(selector) ?? null;
+          if (!element) return null;
+          const style = getComputedStyle(element);
+          return {
+            text: element.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+            box: rect(element),
+            fontSize: Number.parseFloat(style.fontSize),
+            visible: style.display !== 'none' && style.visibility === 'visible' && Number(style.opacity) > 0.9,
+            clipped: element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1,
+          };
+        });
+        return {
+          label: `${window.innerWidth}x${window.innerHeight}`,
+          scrollY: window.scrollY,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+          pageWidth: document.documentElement.scrollWidth,
+          panel: rect(panel),
+          panelClipped: Boolean(panel && (panel.scrollWidth > panel.clientWidth + 1 || panel.scrollHeight > panel.clientHeight + 1)),
+          emblem: rect(emblem),
+          details,
+        };
+      });
+
+      const label = `${viewport.width}x${viewport.height}`;
+      expect(layout.label, 'viewport label').toBe(label);
+      expect(layout.scrollY, `page must start at the top at ${label}`).toBe(0);
+      expect(layout.pageWidth, `horizontal overflow at ${label}`).toBeLessThanOrEqual(viewport.width + 1);
+      expect(layout.panel, `welcome panel missing at ${label}`).not.toBeNull();
+      const panel = layout.panel!;
+      expect(panel.top, `welcome panel starts above the viewport at ${label}`).toBeGreaterThanOrEqual(0);
+      expect(panel.bottom, `welcome panel bottom is below the initial viewport at ${label}`).toBeLessThanOrEqual(viewport.height);
+      expect(panel.left, `welcome panel is left-clipped at ${label}`).toBeGreaterThanOrEqual(0);
+      expect(panel.right, `welcome panel is right-clipped at ${label}`).toBeLessThanOrEqual(viewport.width);
+      expect(panel.width, `welcome panel width shrank at ${label}`).toBeGreaterThanOrEqual(640);
+      expect(layout.panelClipped, `welcome panel content is clipped at ${label}`).toBe(false);
+
+      const [title, lede, copy] = layout.details;
+      expect(title?.text, `heading wording at ${label}`).toBe('Lucky Pick Canada');
+      expect(lede?.text, `tagline wording at ${label}`).toBe('A fun, free place to explore what luck means to you.');
+      expect(copy?.text, `paragraph wording at ${label}`).toBe(expectedCopy);
+
+      for (const [name, detail, minFontSize] of [['heading', title, 15], ['tagline', lede, 24], ['paragraph', copy, 16]] as const) {
+        expect(detail, `${name} is missing at ${label}`).not.toBeNull();
+        const item = detail!;
+        expect(item.box, `${name} has no box at ${label}`).not.toBeNull();
+        const box = item.box!;
+        expect(box.top, `${name} starts above the welcome panel at ${label}`).toBeGreaterThanOrEqual(panel.top - 1);
+        expect(box.bottom, `${name} extends past the welcome panel at ${label}`).toBeLessThanOrEqual(panel.bottom + 1);
+        expect(box.top, `${name} starts above the viewport at ${label}`).toBeGreaterThanOrEqual(0);
+        expect(box.bottom, `${name} extends below the initial viewport at ${label}`).toBeLessThanOrEqual(viewport.height);
+        expect(box.left, `${name} starts left of the welcome panel at ${label}`).toBeGreaterThanOrEqual(panel.left - 1);
+        expect(box.right, `${name} extends past the welcome panel at ${label}`).toBeLessThanOrEqual(panel.right + 1);
+        expect(item.clipped, `${name} text is clipped at ${label}`).toBe(false);
+        expect(item.visible, `${name} is hidden at ${label}`).toBe(true);
+        expect(item.fontSize, `${name} font size shrank at ${label}`).toBeGreaterThanOrEqual(minFontSize);
+      }
+
+      expect(copy!.box!.width, `paragraph width shrank at ${label}`).toBeGreaterThanOrEqual(560);
+      expect(title!.box!.bottom, `tagline overlaps heading at ${label}`).toBeLessThanOrEqual(lede!.box!.top + 0.5);
+      expect(lede!.box!.bottom, `paragraph overlaps tagline at ${label}`).toBeLessThanOrEqual(copy!.box!.top + 0.5);
+
+      if (layout.emblem) {
+        const emblem = layout.emblem;
+        const overlaps = !(
+          emblem.right <= panel.left + 1 ||
+          emblem.left >= panel.right - 1 ||
+          emblem.bottom <= panel.top + 1 ||
+          emblem.top >= panel.bottom - 1
+        );
+        expect(overlaps, `emblem artwork overlaps welcome panel at ${label}`).toBe(false);
+      }
+    }
+  });
+
   test('hero artwork windows render the measured source rows', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 30_000 });
     const crops = [
