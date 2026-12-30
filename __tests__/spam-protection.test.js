@@ -212,6 +212,30 @@ describe('public form protection', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('rejects a Turnstile action that differs from the form name and accepts the shared action', async () => {
+    const luckyStorySubmission = () => protection.validatePublicFormSubmission({
+      request: new Request('https://example.test', { headers: { 'cf-connecting-ip': IP } }),
+      formData: new Map([['website', ''], ['cf-turnstile-response', 'test-token']]),
+      formName: 'lucky-stories',
+    });
+
+    fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: true, hostname: 'luckypickcanada.ca', action: 'lucky-story' }),
+    });
+    expect(await luckyStorySubmission()).toEqual({
+      ok: false,
+      error: 'Spam check failed. Please try again.',
+    });
+
+    fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: true, hostname: 'luckypickcanada.ca', action: 'lucky-stories' }),
+    });
+    expect(await luckyStorySubmission()).toEqual({ ok: true });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('waits for forced block persistence after a local rate limit is reached', async () => {
     redis.eval.mockImplementation(async (_script, [key]) => {
       if (key.startsWith('rate_limit:')) throw failure;

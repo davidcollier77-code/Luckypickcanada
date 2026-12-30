@@ -31,6 +31,7 @@ This file records stable architecture and technical entry points. It is not an i
 - The existing Three.js scene, adaptive graphics profile, shared resource-readiness system and frame-loop utilities are the supported production path. The development Creative Workbench mounts or inspects existing production experiences; it is not a second production renderer.
 - Audio is owned by the shared Howler/audio layers and the Lucky Meter cue maps, including `app/lib/lucky-meter/event-audio.js`. Shipped recordings and their source/licence records live under `public/sounds/`; preserve cue identities, timing, lifecycle and local asset delivery unless specifically authorized.
 - Arrival, storyboard timing, rendering quality, cadence, percentage display and finale details evolve by feature. Consult the relevant Specs (for example 277–306 and 310–322) and current source instead of treating old measurements or one device profile as universal.
+- Ready-state short laptop layout: the page is scroll-locked, so `app/globals.css` caps the ready `.lucky-meter-stage` only at `@media (min-width: 1024px) and (min-height: 561px) and (max-height: 860px)` with `max-width: min(32rem, calc(76svh - 141.36px))` (the 0.76-aspect equivalent of `(100svh - 186px) * 0.76` without CSS `calc()` multiplication). This keeps Start visible at 1280 × 720 and 1366 × 768 while leaving 1024 × 768, 1440 × 900, 1920 × 1080, mobile widths and finished-state rules unchanged (Spec 342).
 
 ## Lucky Card Reveal
 
@@ -48,6 +49,7 @@ This file records stable architecture and technical entry points. It is not an i
 ## Data and trust boundaries
 
 - Neon is the existing PostgreSQL provider; Stripe Checkout handles digital-experience payments; Resend sends email; Turnstile protects public forms.
+- Community Stories submission contract: `app/lucky-story-form.js` is the shared client/server-safe source for the Turnstile action/form name `lucky-stories`, the `/map` result parameters (`storyShared=1`, `storyError=<message>`), bounded error normalization and same-tab `sessionStorage` draft helpers (`lucky-pick-canada-community-story-draft-v1`). Keep the map widget action and API `formName` on the shared constant. On return to `/map`, the map opens the existing story dialog, shows status/alert feedback above the form, removes only result parameters with `history.replaceState`, restores a failed draft and clears it on success; story text never goes in the URL (Spec 342).
 - Treat credentials and secret values as opaque. Never copy them into source, Memory Bank files, test fixtures, logs or evidence.
 - The project is not affiliated with lottery organizations and does not sell lottery tickets or accept wagers. Preserve the entertainment-only boundary.
 

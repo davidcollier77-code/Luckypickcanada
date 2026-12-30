@@ -8,6 +8,7 @@ import {
   seasonColour,
   seed,
   startReveal,
+  waitForStart,
 } from './helpers/lucky-meter-state';
 
 /**
@@ -256,6 +257,139 @@ test.describe('production responsive composition', () => {
         expect(colour!.y + colour!.height).toBeLessThanOrEqual(viewport.height);
         expect(stage!.x).toBeGreaterThanOrEqual(0);
         expect(stage!.x + stage!.width).toBeLessThanOrEqual(viewport.width);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(viewport.width);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+});
+
+test.describe('ready state Start visibility across viewports', () => {
+  test('laptop ready state keeps Start visible, focusable and usable at 1280×720 and 1366×768', async ({
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    for (const viewport of [
+      { width: 1280, height: 720 },
+      { width: 1366, height: 768 },
+    ]) {
+      const context = await browser.newContext({
+        viewport,
+        deviceScaleFactor: 1,
+        colorScheme: 'dark',
+        locale: 'en-CA',
+      });
+      const page = await context.newPage();
+      try {
+        await pinNoon(page);
+        await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
+        const start = await waitForStart(page);
+        const slot = page.getByTestId('lucky-meter-start');
+
+        await expect(start).toBeVisible();
+        await expect(start).toBeEnabled();
+        await expect(start).toHaveAttribute('tabindex', '0');
+        await expect(slot).toBeInViewport();
+
+        const box = await start.boundingBox();
+        expect(
+          box,
+          `${viewport.width}×${viewport.height} Start box`,
+        ).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.y).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-lucky-meter-scroll-locked',
+          'true',
+        );
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(viewport.width);
+
+        await start.focus();
+        await expect(start).toBeFocused();
+        await startReveal(page);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+
+  test('ready layout stays intact on larger desktops and phones', async ({
+    browser,
+  }) => {
+    test.setTimeout(360_000);
+    const desktops = [
+      { width: 1024, height: 768, stageWidth: 429.4, stageY: 104.5 },
+      { width: 1440, height: 900, stageWidth: 512, stageY: 116.2 },
+      { width: 1920, height: 1080, stageWidth: 512, stageY: 206.2 },
+    ];
+    for (const viewport of desktops) {
+      const context = await browser.newContext({
+        viewport: { width: viewport.width, height: viewport.height },
+        deviceScaleFactor: 1,
+        colorScheme: 'dark',
+        locale: 'en-CA',
+      });
+      const page = await context.newPage();
+      try {
+        await pinNoon(page);
+        await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
+        const start = await waitForStart(page);
+        const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
+        const box = await start.boundingBox();
+        expect(stage).not.toBeNull();
+        expect(box).not.toBeNull();
+        expect(
+          Math.abs(stage!.width - viewport.stageWidth),
+        ).toBeLessThanOrEqual(1.5);
+        expect(Math.abs(stage!.y - viewport.stageY)).toBeLessThanOrEqual(2);
+        expect(box!.y).toBeGreaterThanOrEqual(0);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-lucky-meter-scroll-locked',
+          'true',
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    const phones = [
+      { width: 390, height: 844, stageWidth: 358.8, stageY: 208.8 },
+      { width: 412, height: 915, stageWidth: 379, stageY: 210.7 },
+    ];
+    for (const viewport of phones) {
+      const context = await browser.newContext({
+        viewport: { width: viewport.width, height: viewport.height },
+        deviceScaleFactor: 1,
+        isMobile: true,
+        hasTouch: true,
+        colorScheme: 'dark',
+        locale: 'en-CA',
+      });
+      const page = await context.newPage();
+      try {
+        await pinNoon(page);
+        await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded' });
+        const start = await waitForStart(page);
+        const stage = await page.getByTestId('lucky-meter-ring').boundingBox();
+        const box = await start.boundingBox();
+        expect(stage).not.toBeNull();
+        expect(box).not.toBeNull();
+        expect(
+          Math.abs(stage!.width - viewport.stageWidth),
+        ).toBeLessThanOrEqual(2);
+        expect(Math.abs(stage!.y - viewport.stageY)).toBeLessThanOrEqual(2);
+        expect(box!.y).toBeGreaterThanOrEqual(0);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBe(viewport.width);

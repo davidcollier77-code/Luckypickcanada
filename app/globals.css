@@ -1922,6 +1922,18 @@ html[data-lucky-meter-scroll-locked='true'] body {
   }
 }
 
+/* Short laptop windows: the ready page is scroll-locked, so the stage must
+   leave room for the Start button below it. The stage keeps its 0.76 aspect
+   ratio; only its outer width is capped from the height left after the
+   existing 96 px top and 32 px bottom padding, the 8 px Start-slot margin and
+   the 50 px button (186 px total). Taller desktops keep the 32rem stage, and
+   at 1024 px wide the existing 44% width is already below this cap. */
+@media (min-width: 1024px) and (min-height: 561px) and (max-height: 860px) {
+  .lucky-meter-experience[data-finished="false"] .lucky-meter-stage {
+    max-width: min(32rem, calc(76svh - 141.36px));
+  }
+}
+
 /* The site's fixed compass badge sits in the lower-left corner. Give the
    finished reading enough bottom room that the legal disclaimer is never
    covered by it on a phone. */

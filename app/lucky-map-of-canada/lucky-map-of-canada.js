@@ -11,6 +11,17 @@ const TurnstileField = dynamic(() => import('../turnstile-field'), { ssr: false 
 import { DEFAULT_THEME } from '../../themes/default/theme';
 import { DEFAULT_MAP_THEME } from '../../themes/default/map-theme';
 import { startLuckyStoriesRefresh } from './lucky-stories-refresh';
+import {
+  LUCKY_STORY_ERROR_PARAM,
+  LUCKY_STORY_FORM_NAME,
+  LUCKY_STORY_SUCCESS_MESSAGE,
+  LUCKY_STORY_SUCCESS_PARAM,
+  clearLuckyStoryDraft,
+  emptyLuckyStoryForm,
+  normalizeLuckyStoryError,
+  readLuckyStoryDraft,
+  saveLuckyStoryDraft,
+} from '../lucky-story-form';
 
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -172,7 +183,8 @@ export default function LuckyMapOfCanada({ mapData }) {
 
   const [timeframeFilter, setTimeframeFilter] = useState('all-time');
   const [summaryStatus, setSummaryStatus] = useState(() => (mapData?.isConfigured === false ? 'error' : 'ready'));
-  const [storyFormText, setStoryFormText] = useState('');
+  const [storyForm, setStoryForm] = useState(emptyLuckyStoryForm);
+  const [storyFeedback, setStoryFeedback] = useState(null);
   const storyPanelRef = useRef(null);
   const storyFormDialogRef = useRef(null);
   const storyFormOpenerRef = useRef(null);
@@ -204,7 +216,7 @@ export default function LuckyMapOfCanada({ mapData }) {
     active: isStoryFormOpen,
     containerRef: storyFormDialogRef,
     returnFocusRef: storyFormOpenerRef,
-    onEscape: () => setIsStoryFormOpen(false),
+    onEscape: closeStoryForm,
   });
 
   // Motion owns the map's interface transitions only. The Canada artwork,
@@ -507,11 +519,50 @@ export default function LuckyMapOfCanada({ mapData }) {
     return () => clearTimeout(submittingTimeoutRef.current);
   }, []);
 
+  // The story form posts natively and returns to /map with storyShared or
+  // storyError. Open the existing dialog so the visitor sees the result beside
+  // the form; restore a failed draft from this tab only.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const shared = params.get(LUCKY_STORY_SUCCESS_PARAM) === '1';
+    const error = params.get(LUCKY_STORY_ERROR_PARAM);
+    if (!shared && error === null) return;
+
+    if (shared) {
+      clearLuckyStoryDraft();
+      setStoryForm(emptyLuckyStoryForm());
+      setStoryFeedback({ type: 'success', message: LUCKY_STORY_SUCCESS_MESSAGE });
+    } else {
+      const draft = readLuckyStoryDraft();
+      if (draft) {
+        const location = storyProvinceOptions.some((province) => province.name === draft.location)
+          ? draft.location
+          : '';
+        setStoryForm({ ...draft, location });
+      }
+      setStoryFeedback({ type: 'error', message: normalizeLuckyStoryError(error) });
+    }
+    setIsStoryFormOpen(true);
+
+    // Remove only the feedback parameters so a refresh does not repeat the message.
+    params.delete(LUCKY_STORY_SUCCESS_PARAM);
+    params.delete(LUCKY_STORY_ERROR_PARAM);
+    const query = params.toString();
+    const cleanUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    window.history.replaceState(window.history.state, '', cleanUrl);
+  }, []);
+
+  function closeStoryForm() {
+    setStoryFeedback(null);
+    setIsStoryFormOpen(false);
+  }
+
   function handleFormSubmit(event) {
     if (isSubmitting) {
       event.preventDefault();
       return;
     }
+    saveLuckyStoryDraft(storyForm);
     setIsSubmitting(true);
     if (submittingTimeoutRef.current) clearTimeout(submittingTimeoutRef.current);
     submittingTimeoutRef.current = setTimeout(() => setIsSubmitting(false), 8000);
@@ -995,7 +1046,7 @@ export default function LuckyMapOfCanada({ mapData }) {
         {isStoryFormOpen ? (
           <motion.div
             className="story-modal-backdrop"
-            onMouseDown={() => setIsStoryFormOpen(false)}
+            onMouseDown={closeStoryForm}
             initial={prefersReducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -1023,16 +1074,39 @@ export default function LuckyMapOfCanada({ mapData }) {
 
               {/* Form Content */}
               <div style={{ position: 'relative', zIndex: 1 }}>
-                <button type="button" aria-label="Close story form" onClick={() => setIsStoryFormOpen(false)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" style={{ padding: '8px', minWidth: '44px', minHeight: '44px', position: 'absolute', top: '-0.5rem', right: '-0.5rem' }}><span aria-hidden="true" style={{ fontSize: '1.8rem' }}>×</span></button>
+                <button type="button" aria-label="Close story form" onClick={closeStoryForm} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" style={{ padding: '8px', minWidth: '44px', minHeight: '44px', position: 'absolute', top: '-0.5rem', right: '-0.5rem' }}><span aria-hidden="true" style={{ fontSize: '1.8rem' }}>×</span></button>
                 <p style={{ margin: 0, textTransform: 'uppercase', letterSpacing: 2, color: '#facc15', fontWeight: 900, fontSize: '0.85rem' }}>Share your moment</p>
                 <h2 id="story-form-title" style={{ margin: "0.2rem 0 0", color: "#fff", fontSize: '2rem', lineHeight: 1.1 }}>Community Stories</h2>
                 <p style={{ margin: "0.8rem 0 1.5rem", color: "#cbd5e1", lineHeight: 1.6, fontSize: '1.05rem' }}>Luck includes kindness, coincidences, meaningful connections, second chances, fresh starts, life-changing moments and small everyday experiences. Share a lucky moment that matters to you. Your story does not need to involve winning money or receiving a prize.</p>
+                {storyFeedback ? (
+                  <p
+                    role={storyFeedback.type === 'error' ? 'alert' : 'status'}
+                    data-testid="story-form-feedback"
+                    data-feedback-type={storyFeedback.type}
+                    style={{
+                      margin: '0 0 1rem',
+                      padding: '0.85rem 1rem',
+                      borderRadius: 14,
+                      border: storyFeedback.type === 'error'
+                        ? '1px solid rgba(248, 113, 113, 0.5)'
+                        : '1px solid rgba(74, 222, 128, 0.45)',
+                      background: storyFeedback.type === 'error'
+                        ? 'rgba(127, 29, 29, 0.35)'
+                        : 'rgba(20, 83, 45, 0.35)',
+                      color: storyFeedback.type === 'error' ? '#fecaca' : '#bbf7d0',
+                      fontWeight: 700,
+                      lineHeight: 1.55,
+                    }}
+                  >
+                    {storyFeedback.message}
+                  </p>
+                ) : null}
                 <form action="/api/lucky-stories" method="post" onSubmit={handleFormSubmit} style={{ display: 'grid', gap: '1rem' }}>
                   <input name="website" tabIndex="-1" autoComplete="off" style={{ display: 'none' }} />
-                  <label style={{ color: "#f8fafc", fontWeight: 700 }}>First name<input name="name" required maxLength="40" style={{ display: 'block', width: '100%', marginTop: '0.5rem', background: 'rgba(15, 23, 42, 0.4)', border: '1px solid rgba(250, 204, 21, 0.3)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', borderRadius: '12px', padding: '0.9rem 1rem', color: '#fff', fontSize: '1.05rem' }} /></label>
-                  <label htmlFor="lucky-story-province" style={{ color: "#f8fafc", fontWeight: 700 }}>Province or territory<select id="lucky-story-province" name="location" required defaultValue="" style={{ display: 'block', width: '100%', marginTop: '0.5rem', background: 'rgba(15, 23, 42, 0.4)', border: '1px solid rgba(250, 204, 21, 0.3)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', borderRadius: '12px', padding: '0.9rem 1rem', color: '#fff', fontSize: '1.05rem' }}><option value="" disabled>Select your province or territory</option>{storyProvinceOptions.map((province) => <option key={province.code} value={province.name}>{province.name}</option>)}</select></label>
-                  <label style={{ color: "#f8fafc", fontWeight: 700 }}>Tell us your story...<textarea name="story" required minLength="20" maxLength="600" rows="5" onChange={(e) => setStoryFormText(e.target.value)} style={{ display: 'block', width: '100%', marginTop: '0.5rem', background: 'rgba(15, 23, 42, 0.4)', border: '1px solid rgba(250, 204, 21, 0.3)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', borderRadius: '12px', padding: '0.9rem 1rem', color: '#fff', fontSize: '1.05rem', resize: 'vertical' }} /><div style={{ textAlign: 'right', fontSize: '0.85rem', color: '#94a3b8', marginTop: '0.4rem' }}>{storyFormText.length}/600 characters</div></label>
-                  <TurnstileField submitButtonId="lucky-story-submit" action="lucky-story" />
+                  <label style={{ color: "#f8fafc", fontWeight: 700 }}>First name<input name="name" required maxLength="40" value={storyForm.name} onChange={(event) => setStoryForm((current) => ({ ...current, name: event.target.value }))} style={{ display: 'block', width: '100%', marginTop: '0.5rem', background: 'rgba(15, 23, 42, 0.4)', border: '1px solid rgba(250, 204, 21, 0.3)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', borderRadius: '12px', padding: '0.9rem 1rem', color: '#fff', fontSize: '1.05rem' }} /></label>
+                  <label htmlFor="lucky-story-province" style={{ color: "#f8fafc", fontWeight: 700 }}>Province or territory<select id="lucky-story-province" name="location" required value={storyForm.location} onChange={(event) => setStoryForm((current) => ({ ...current, location: event.target.value }))} style={{ display: 'block', width: '100%', marginTop: '0.5rem', background: 'rgba(15, 23, 42, 0.4)', border: '1px solid rgba(250, 204, 21, 0.3)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', borderRadius: '12px', padding: '0.9rem 1rem', color: '#fff', fontSize: '1.05rem' }}><option value="" disabled>Select your province or territory</option>{storyProvinceOptions.map((province) => <option key={province.code} value={province.name}>{province.name}</option>)}</select></label>
+                  <label style={{ color: "#f8fafc", fontWeight: 700 }}>Tell us your story...<textarea name="story" required minLength="20" maxLength="600" rows="5" value={storyForm.story} onChange={(event) => setStoryForm((current) => ({ ...current, story: event.target.value }))} style={{ display: 'block', width: '100%', marginTop: '0.5rem', background: 'rgba(15, 23, 42, 0.4)', border: '1px solid rgba(250, 204, 21, 0.3)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', borderRadius: '12px', padding: '0.9rem 1rem', color: '#fff', fontSize: '1.05rem', resize: 'vertical' }} /><div style={{ textAlign: 'right', fontSize: '0.85rem', color: '#94a3b8', marginTop: '0.4rem' }}>{storyForm.story.length}/600 characters</div></label>
+                  <TurnstileField submitButtonId="lucky-story-submit" action={LUCKY_STORY_FORM_NAME} />
                   <button id="lucky-story-submit" type="submit" disabled={isSubmitting} onClick={playButtonClick} className="gold-3d-btn focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" style={{ padding: '1rem', borderRadius: 999, fontWeight: 900, cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: isSubmitting ? 0.7 : 1, marginTop: '0.5rem', fontSize: '1.1rem' }}><span className="gold-cta-emoji" aria-hidden="true">📜</span>{isSubmitting ? 'Please wait...' : 'Submit Story'}</button>
                 </form>
               </div>

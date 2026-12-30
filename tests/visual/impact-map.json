@@ -98,6 +98,7 @@
     {
       "match": [
         "app/lucky-stories.js",
+        "app/lucky-story-form.js",
         "app/lucky-stories/**",
         "components/lucky-stories/**",
         "components/LuckyStories*"

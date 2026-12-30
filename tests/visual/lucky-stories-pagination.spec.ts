@@ -423,6 +423,78 @@ test('Last 24 Hours aligns to server time and paginates when the browser clock i
   expect([...new Set(feedRequests.map((request) => request.offset))]).toEqual([0, 3]);
 });
 
+test('Community Stories shows visible success and error feedback and restores a failed draft', async ({ page }) => {
+  test.setTimeout(120_000);
+  const draftKey = 'lucky-pick-canada-community-story-draft-v1';
+
+  await page.route('**/api/lucky-stories*', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const url = new URL(route.request().url());
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(buildPayload(url, allStories)),
+    });
+  });
+
+  // Seed a same-tab draft before a successful return; success must clear it.
+  await page.goto('/map', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(
+    ([key, value]) => window.sessionStorage.setItem(key, value),
+    [
+      draftKey,
+      JSON.stringify({
+        name: 'Draft Name',
+        location: 'Nova Scotia',
+        story: 'A saved lucky story draft that should be cleared after success.',
+      }),
+    ],
+  );
+  await page.goto('/map?storyShared=1', { waitUntil: 'domcontentloaded' });
+
+  const dialog = page.getByRole('dialog', { name: 'Community Stories' });
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  const feedback = dialog.getByTestId('story-form-feedback');
+  await expect(feedback).toHaveAttribute('role', 'status');
+  await expect(feedback).toHaveAttribute('data-feedback-type', 'success');
+  await expect(feedback).toContainText('Your story was shared');
+  await expect(dialog.locator('input[name="name"]')).toHaveValue('');
+  await expect(dialog.locator('select[name="location"]')).toHaveValue('');
+  await expect(dialog.locator('textarea[name="story"]')).toHaveValue('');
+  await expect
+    .poll(() => page.evaluate((key) => window.sessionStorage.getItem(key), draftKey))
+    .toBeNull();
+  expect(new URL(page.url()).searchParams.has('storyShared')).toBe(false);
+
+  await dialog.getByRole('button', { name: 'Close story form' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Seed a draft and return with a server error; the form must show the error and keep the values.
+  const draft = {
+    name: 'Draft Name',
+    location: 'Nova Scotia',
+    story: 'A saved lucky story draft that should return after an error.',
+  };
+  await page.evaluate(
+    ([key, value]) => window.sessionStorage.setItem(key, value),
+    [draftKey, JSON.stringify(draft)],
+  );
+  const errorMessage = 'Spam check failed. Please try again.';
+  await page.goto(`/map?storyError=${encodeURIComponent(errorMessage)}`, {
+    waitUntil: 'domcontentloaded',
+  });
+
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  const errorFeedback = dialog.getByTestId('story-form-feedback');
+  await expect(errorFeedback).toHaveAttribute('role', 'alert');
+  await expect(errorFeedback).toHaveAttribute('data-feedback-type', 'error');
+  await expect(errorFeedback).toContainText(errorMessage);
+  await expect(dialog.locator('input[name="name"]')).toHaveValue(draft.name);
+  await expect(dialog.locator('select[name="location"]')).toHaveValue(draft.location);
+  await expect(dialog.locator('textarea[name="story"]')).toHaveValue(draft.story);
+  expect(new URL(page.url()).searchParams.has('storyError')).toBe(false);
+});
+
 test('24-hour pagination advances by the server page count when a boundary row is hidden', async ({ page }) => {
   test.setTimeout(120_000);
   const current = Date.now();
