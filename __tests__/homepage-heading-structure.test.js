@@ -53,7 +53,7 @@ describe('homepage heading structure', () => {
     );
     expect(playExplore).not.toMatch(/<h2\b|<\/h2>/);
     expect(playExplore).toContain(
-      '<h3 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">LUCK GENERATOR</h3>',
+      '<h3 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">LUCKY METER</h3>',
     );
     expect(playExplore).toContain(
       '<h3 className="text-2xl sm:text-3xl font-bold tracking-tight mb-2">Today\'s Lucky Card</h3>',
@@ -101,7 +101,7 @@ describe('homepage heading structure', () => {
     }
 
     const cardHeadings = [
-      [homePageSource, '>LUCK GENERATOR</h3>'],
+      [homePageSource, '>LUCKY METER</h3>'],
       [homePageSource, ">Today's Lucky Card</h3>"],
       [homePageSource, '>Crystal Ball</h3>'],
       [

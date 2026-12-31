@@ -30,7 +30,8 @@ describe('first-screen clarity', () => {
     expect(heroSource).toMatch(/more than fortune and\s+fame/);
     expect(heroSource).not.toContain('hero-welcome-cta');
     expect(heroSource).not.toContain('Explore free experiences');
-    expect(heroSource).toContain('Luck Generator');
+    expect(heroSource).toContain('Lucky Meter');
+    expect(heroSource).not.toContain('Luck Generator');
     expect(heroSource).toContain('Crystal Ball');
     expect(heroSource).toContain('Lucky Community Stories');
     expect(heroSource).toContain('<ExploreLuckButton />');
@@ -86,17 +87,17 @@ describe('Cloudflare Analytics CSP', () => {
 
 describe('approved experience names', () => {
   it('uses the approved section names on the homepage', () => {
-    expect(homePageSource).toContain('>LUCK GENERATOR</h3>');
+    expect(homePageSource).toContain('>LUCKY METER</h3>');
     expect(homePageSource).toContain('Lucky Community Stories');
     expect(homePageSource).toContain('Lucky Reveals — Your Little Touch of Luck');
     expect(homePageSource).toContain('Personal Reveal · CAD $1.00');
     expect(homePageSource).toContain('Gift Reveal · CAD $1.99');
     expect(homePageSource).toContain('Tip Jar — Help Keep the Luck Rolling');
-    expect(homePageSource).not.toMatch(/LUCKY METER|ORACLE|Choose a Lucky Pick|Lucky Reveal · CAD/);
+    expect(homePageSource).not.toMatch(/LUCK GENERATOR|ORACLE|Choose a Lucky Pick|Lucky Reveal · CAD/);
   });
 
   it('uses the approved names in navigation and the map page', () => {
-    expect(layoutSource).toMatch(/href="\/lucky-meter"[^>]*>Luck Generator</);
+    expect(layoutSource).toMatch(/href="\/lucky-meter"[^>]*>Lucky Meter</);
     expect(layoutSource).toMatch(/href="\/map"[^>]*>Lucky Community Stories</);
     expect(mapSource).toContain('Lucky Community Stories by province');
     expect(mapSource).toContain('View Lucky Community Stories');
@@ -107,10 +108,10 @@ describe('approved experience names', () => {
   it('uses the approved names in the FAQ content', () => {
     const text = faqItems.map((item) => `${item.question} ${item.answer}`).join('\n');
 
-    expect(text).toMatch(/Luck Generator/);
+    expect(text).toMatch(/Lucky Meter/);
     expect(text).toMatch(/Lucky Community Stories/);
     expect(text).toMatch(/Gift Reveal/);
-    expect(text).not.toMatch(/Lucky Meter|Lucky Pick gift|Lucky Stories\b/);
+    expect(text).not.toMatch(/Luck Generator|Lucky Pick gift|Lucky Stories\b/);
   });
 
   it('leaves destinations and prices untouched', () => {

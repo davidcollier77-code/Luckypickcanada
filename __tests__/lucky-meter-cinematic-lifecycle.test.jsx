@@ -349,9 +349,7 @@ describe('Lucky Meter cinematic lifecycle', () => {
   it('shows the meter, Home and Start in the welcome state without a reading', () => {
     render(<DailyResonance />);
 
-    expect(
-      screen.getAllByText(/Daily Resonance Ritual/i).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Lucky Meter/i).length).toBeGreaterThan(0);
     expect(
       screen.getByRole('button', { name: /Start My Lucky Meter/i }),
     ).toBeInTheDocument();
@@ -955,9 +953,7 @@ describe('Lucky Meter cinematic lifecycle', () => {
       view.rerender(<DailyResonance />);
     });
 
-    expect(
-      screen.getAllByText(/Daily Resonance Ritual/i).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Lucky Meter/i).length).toBeGreaterThan(0);
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
       'data-phase',
       'idle',

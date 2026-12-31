@@ -81,7 +81,7 @@ export default function Hero() {
               href="/lucky-meter"
               className="text-amber-400 hover:text-amber-300 transition-colors relative before:absolute before:-inset-2 before:content-['']"
             >
-              Luck Generator
+              Lucky Meter
             </IntentPrefetchLink>
             <span className="text-white/20 text-[10px] sm:text-xs" aria-hidden="true">•</span>
             <IntentPrefetchLink
@@ -141,7 +141,7 @@ export default function Hero() {
             <h1 className="hero-welcome-title">Lucky Pick Canada</h1>
             <p className="hero-welcome-lede">A fun, free place to explore what luck means to you.</p>
             <p className="hero-welcome-copy">
-              Try the Luck Generator for a daily reading, ask the Crystal Ball a question, and read
+              Try the Lucky Meter for a daily reading, ask the Crystal Ball a question, and read
               Lucky Community Stories shared from across Canada. Luck is about more than fortune and
               fame — it lives in everyday moments, hope and possibility.
             </p>

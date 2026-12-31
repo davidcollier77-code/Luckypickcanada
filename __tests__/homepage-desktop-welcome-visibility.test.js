@@ -132,7 +132,7 @@ describe('Desktop homepage welcome visibility', () => {
       'A fun, free place to explore what luck means to you.',
     );
     expect(heroSource).toContain(
-      'Try the Luck Generator for a daily reading, ask the Crystal Ball a question, and read',
+      'Try the Lucky Meter for a daily reading, ask the Crystal Ball a question, and read',
     );
     expect(heroSource).toContain(
       'Lucky Community Stories shared from across Canada.',

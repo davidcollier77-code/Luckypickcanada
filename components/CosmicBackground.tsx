@@ -42,7 +42,7 @@ export default function CosmicBackground({
       className={`relative min-h-screen w-full overflow-hidden ${
         !isRevealed && numericProgress !== 100 ? "animate-breathe" : ""
       }`}
-      aria-label="Daily Resonance Ritual interactive dashboard"
+      aria-label="Lucky Meter interactive dashboard"
     >
       {shouldShowMeteors && (
         <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">

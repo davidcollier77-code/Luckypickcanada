@@ -194,7 +194,7 @@ describe('Daily Resonance daily experience', () => {
 
   it('persists one seasonal result, then reveals it through every storyboard stage', async () => {
     render(<DailyResonance />);
-    expect(screen.getAllByText(/Daily Resonance Ritual/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Lucky Meter/i).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
 
@@ -522,7 +522,7 @@ describe('Daily Resonance daily experience', () => {
       view.rerender(<DailyResonance />);
     });
 
-    expect(screen.getAllByText(/Daily Resonance Ritual/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Lucky Meter/i).length).toBeGreaterThan(0);
     expect(screen.queryByTestId('lucky-number-panel')).not.toBeInTheDocument();
     expect(screen.queryByTestId('lucky-spark-finale')).not.toBeInTheDocument();
     expect(screen.queryByTestId('lucky-meter-countdown')).not.toBeInTheDocument();

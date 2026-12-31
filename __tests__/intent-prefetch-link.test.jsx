@@ -37,7 +37,7 @@ function useConnection(connection) {
 describe('IntentPrefetchLink', () => {
   it('keeps the route unprefetched until the visitor shows intent', () => {
     render(
-      <IntentPrefetchLink href="/lucky-meter">Luck Generator</IntentPrefetchLink>,
+      <IntentPrefetchLink href="/lucky-meter">Lucky Meter</IntentPrefetchLink>,
     );
 
     expect(screen.getByRole('link')).toHaveAttribute('data-prefetch', 'off');
@@ -74,7 +74,7 @@ describe('IntentPrefetchLink', () => {
 
   it('waits for a press instead of a hover when Save-Data is on', () => {
     useConnection({ saveData: true, downlink: 20, rtt: 30 });
-    render(<IntentPrefetchLink href="/lucky-meter">Luck Generator</IntentPrefetchLink>);
+    render(<IntentPrefetchLink href="/lucky-meter">Lucky Meter</IntentPrefetchLink>);
 
     const link = screen.getByRole('link');
     fireEvent.pointerEnter(link);

@@ -156,7 +156,7 @@ async function enterFromHomepage(page) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const cta = page
     .locator('#lucky-meter')
-    .getByRole('link', { name: /Check Luck Generator/i })
+    .getByRole('link', { name: /Check the Lucky Meter/i })
     .first();
   await expect(cta).toBeVisible();
   await expect
@@ -358,7 +358,7 @@ test.describe('Lucky Meter complete entry', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const cta = page
       .locator('#lucky-meter')
-      .getByRole('link', { name: /Check Luck Generator/i })
+      .getByRole('link', { name: /Check the Lucky Meter/i })
       .first();
     await expect(cta).toBeVisible();
     await expect
@@ -496,7 +496,7 @@ test.describe('Lucky Meter complete entry', () => {
       await page.goto('/', { waitUntil: 'domcontentloaded' });
       const cta = page
         .locator('#lucky-meter')
-        .getByRole('link', { name: /Check Luck Generator/i })
+        .getByRole('link', { name: /Check the Lucky Meter/i })
         .first();
       await expect(cta).toBeVisible();
       await expect

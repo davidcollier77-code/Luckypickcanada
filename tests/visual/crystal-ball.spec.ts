@@ -82,10 +82,10 @@ test('Crystal Ball serves transparent AVIF artwork with WebP and PNG fallbacks a
   const greeting = page.getByTestId('crystal-ball-greeting');
   await expect(greeting).toBeVisible();
   await expectRecognizedCrystalBallGreeting(page, greeting.locator('.sr-only'));
-  // This page also carries its own "Luck Generator" content CTA, so scope the
+  // The shared footer links to the Lucky Meter, so scope the lookup to the footer
   // navigation check to the shared footer navigation instead of matching both.
   await expect(
-    page.getByRole('navigation', { name: 'Footer navigation' }).getByRole('link', { name: 'Luck Generator' }),
+    page.getByRole('navigation', { name: 'Footer navigation' }).getByRole('link', { name: 'Lucky Meter' }),
   ).toBeVisible();
 });
 

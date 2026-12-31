@@ -128,7 +128,7 @@ describe('homepage description metadata', () => {
     expect(keywords).toEqual([
       'luckypickcanada',
       'lucky community stories',
-      'luck generator',
+      'lucky meter',
       'lucky reveals',
       'fun number picks',
       'canada luck',

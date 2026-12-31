@@ -365,7 +365,7 @@ test.describe('Crystal Ball actions', () => {
       topActions.getByRole('link', { name: 'Community Map' }),
     ).toHaveCount(0);
     await expect(
-      topActions.getByRole('link', { name: 'Luck Generator' }),
+      topActions.getByRole('link', { name: 'Lucky Meter' }),
     ).toHaveCount(0);
 
     // Share must report a result without navigating away.

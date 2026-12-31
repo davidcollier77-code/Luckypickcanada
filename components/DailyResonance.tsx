@@ -2237,14 +2237,14 @@ export default function DailyResonance({
                 className="flex flex-col items-center justify-center"
                 data-testid="lucky-meter-center"
               >
-                <h1 className="sr-only">Today&apos;s Daily Resonance</h1>
+                <h1 className="sr-only">Lucky Meter</h1>
               </div>
             ) : stage === 'generating' ? (
               <div
                 className="flex flex-col items-center justify-center"
                 data-testid="lucky-meter-center"
               >
-                <h1 className="sr-only">Today&apos;s Daily Resonance</h1>
+                <h1 className="sr-only">Lucky Meter</h1>
                 {/* The medallion has turned; the generating percentage now
                     sits alone in the exact centre of the meter. */}
                 <div
@@ -2269,7 +2269,7 @@ export default function DailyResonance({
                 data-testid="lucky-meter-center"
                 {...resultEntrance}
               >
-                <h1 className="sr-only">Today&apos;s Daily Resonance</h1>
+                <h1 className="sr-only">Lucky Meter</h1>
                 <div
                   data-testid="lucky-meter-value"
                   data-value={motion.percentage}
@@ -2302,7 +2302,7 @@ export default function DailyResonance({
                 className="flex flex-col items-center justify-center"
                 data-testid="lucky-meter-center"
               >
-                <h1 className="sr-only">Daily Resonance Ritual</h1>
+                <h1 className="sr-only">Lucky Meter</h1>
                 {/* The closed medallion is the READY reading. Nothing is
                     printed over it until it has physically turned. */}
               </div>
@@ -2323,7 +2323,7 @@ export default function DailyResonance({
                   introduces, so the idle state is one block, not two. */}
               <div className="sr-only">
                 <p className="mb-4 text-sm tracking-widest text-slate-400 uppercase">
-                  Daily Resonance Ritual
+                  Lucky Meter
                 </p>
               </div>
               {/* The button stays in the accessibility tree so it is never a

@@ -70,7 +70,7 @@ describe('Reference hero composition', () => {
   it('keeps the welcome panel and its copy while removing the oversized CTA and gold note', () => {
     expect(heroSource).toContain('<h1 className="hero-welcome-title">Lucky Pick Canada</h1>');
     expect(heroSource).toContain('A fun, free place to explore what luck means to you.');
-    expect(heroSource).toContain('Try the Luck Generator for a daily reading, ask the Crystal Ball a question, and read');
+    expect(heroSource).toContain('Try the Lucky Meter for a daily reading, ask the Crystal Ball a question, and read');
     expect(heroSource).toContain('Lucky Community Stories shared from across Canada.');
     expect(heroSource).not.toContain('hero-welcome-cta');
     expect(heroSource).not.toContain('Explore free experiences');

@@ -77,12 +77,12 @@ describe('heading order', () => {
     const firstHeading = resonance.match(/<h([1-6])[\s>]/);
 
     expect(firstHeading?.[1]).toBe('1');
-    expect(resonance).not.toMatch(
-      /<h2[^>]*>\s*Daily Resonance Ritual\s*<\/h2>/,
-    );
+    expect(resonance).not.toMatch(/<h2[^>]*>\s*Lucky Meter\s*<\/h2>/);
+    expect(resonance).toContain('<h1 className="sr-only">Lucky Meter</h1>');
     expect(resonance).toMatch(
-      /<p className="mb-4 text-sm tracking-widest text-slate-400 uppercase">\s*Daily Resonance Ritual\s*<\/p>/,
+      /<p className="mb-4 text-sm tracking-widest text-slate-400 uppercase">\s*Lucky Meter\s*<\/p>/,
     );
+    expect(resonance).not.toContain('Daily Resonance Ritual');
   });
 });
 

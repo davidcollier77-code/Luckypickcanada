@@ -83,7 +83,7 @@ export default function HomePage({ slots }) {
   const [luckyReveal, setLuckyReveal] = useState(null);
   const luckyRevealOpenerRef = useRef(null);
   const [suggested, setSuggested] = useState(false);
-  // The Luck Generator press is acknowledged immediately, while the route's
+  // The Lucky Meter press is acknowledged immediately, while the route's
   // own chunks are still on the wire.
   const [openingMeter, setOpeningMeter] = useState(false);
   // One press acknowledges once: pointerdown and click both fire for the same
@@ -485,7 +485,7 @@ export default function HomePage({ slots }) {
   }
 
   /**
-   * Acknowledges the Luck Generator press on the same frame and unlocks the
+   * Acknowledges the Lucky Meter press on the same frame and unlocks the
    * shared audio context.
    *
    * The route change is a client navigation in the same document, so resuming
@@ -612,9 +612,9 @@ export default function HomePage({ slots }) {
         </SectionHeading>
         <div className="homepage-community-grid">
         <article id="lucky-meter" className="homepage-community-card backdrop-blur-sm bg-black/20">
-          <p className="homepage-offer-kicker">DAILY RESONANCE RITUAL</p>
-          <h3 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">LUCK GENERATOR</h3>
-          <p className="text-[15px] sm:text-base text-white/80 leading-relaxed mb-5">How's your luck looking today? Give the Luck Generator a try and discover your daily reading. Sit back and enjoy the show as your result comes to life with a little sparkle and Canadian inspiration!</p>
+          <p className="homepage-offer-kicker">YOUR DAILY READING</p>
+          <h3 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">LUCKY METER</h3>
+          <p className="text-[15px] sm:text-base text-white/80 leading-relaxed mb-5">How's your luck looking today? Give the Lucky Meter a try and discover your daily reading. Sit back and enjoy the show as your result comes to life with a little sparkle and Canadian inspiration!</p>
           <div className="flex flex-col items-center gap-2">
             <IntentPrefetchLink
               href="/lucky-meter"
@@ -628,10 +628,10 @@ export default function HomePage({ slots }) {
               // dimming acknowledges the press without overriding them.
               style={openingMeter ? { opacity: 0.82 } : undefined}
             >
-              <span className="gold-cta-emoji" aria-hidden="true">✨</span>Check Luck Generator <span aria-hidden="true">→</span>
+              <span className="gold-cta-emoji" aria-hidden="true">✨</span>Check the Lucky Meter <span aria-hidden="true">→</span>
             </IntentPrefetchLink>
             <span className="sr-only" role="status" aria-live="polite">
-              {openingMeter ? 'Opening your Daily Resonance' : ''}
+              {openingMeter ? 'Opening your Lucky Meter' : ''}
             </span>
             {totalVisits !== null && (
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-200 text-[12px] font-medium tracking-wide">

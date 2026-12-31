@@ -218,7 +218,7 @@ test.describe("Homepage Visual", () => {
       { width: 1366, height: 768 },
       { width: 1440, height: 900 },
     ];
-    const expectedCopy = 'Try the Luck Generator for a daily reading, ask the Crystal Ball a question, and read Lucky Community Stories shared from across Canada. Luck is about more than fortune and fame — it lives in everyday moments, hope and possibility.';
+    const expectedCopy = 'Try the Lucky Meter for a daily reading, ask the Crystal Ball a question, and read Lucky Community Stories shared from across Canada. Luck is about more than fortune and fame — it lives in everyday moments, hope and possibility.';
 
     for (const viewport of viewports) {
       await page.setViewportSize(viewport);

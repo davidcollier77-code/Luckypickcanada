@@ -12,7 +12,7 @@ import {
  * The arrival breeze soundscape and the audio unlock that makes it possible.
  *
  * A browser only allows playback after the document has been activated. The
- * press on the homepage's Luck Generator happens in the same document as the
+ * press on the homepage's Lucky Meter happens in the same document as the
  * client navigation, so resuming the shared Howler context there is what lets
  * the breeze play on arrival. The unlock never plays or loads a cue, and a
  * refusal is never cached.

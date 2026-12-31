@@ -13,7 +13,7 @@ export default function AboutSection() {
           href="/lucky-meter"
           className="text-amber-600 font-semibold underline hover:text-amber-700"
         >
-          interactive Luck Generator
+          interactive Lucky Meter
         </IntentPrefetchLink>
         . It's designed to bring a fast, fun spark of optimism coast to coast.
       </p>

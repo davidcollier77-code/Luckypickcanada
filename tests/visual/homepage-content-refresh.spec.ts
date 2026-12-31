@@ -15,7 +15,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test';
  */
 
 const LUCKY_METER_COPY =
-  "How's your luck looking today? Give the Luck Generator a try and discover your daily reading. Sit back and enjoy the show as your result comes to life with a little sparkle and Canadian inspiration!";
+  "How's your luck looking today? Give the Lucky Meter a try and discover your daily reading. Sit back and enjoy the show as your result comes to life with a little sparkle and Canadian inspiration!";
 const DAILY_CARD_COPY =
   "A little surprise is waiting for you! Discover today's Lucky Card, enjoy the reveal, and add another special card to your collection. Keep collecting, because you never know when new cards might be added!";
 const CRYSTAL_BALL_COPY =
@@ -130,12 +130,60 @@ test.describe('Homepage content refresh', () => {
       await expect(article).toContainText(card.copy);
     }
 
+    const meterCard = page.locator('#lucky-meter');
+    await expect(meterCard.getByRole('heading', { name: 'LUCKY METER' })).toBeVisible();
+    await expect(meterCard).toContainText('YOUR DAILY READING');
+    await expect(meterCard.locator('a[href="/lucky-meter"]')).toContainText(
+      'Check the Lucky Meter',
+    );
+    await expect(meterCard).not.toContainText(/Luck Generator|Daily Resonance Ritual/i);
+
     await expect(page.getByRole('heading', { name: LUCKY_PICK_HEADING })).toBeVisible();
 
     // The destinations behind the four cards must survive the copy refresh.
     for (const href of ['/lucky-meter', '/reveal', '/crystal-ball', '/map']) {
       await expect(page.locator(`a[href="${href}"]`).first()).toBeAttached();
     }
+  });
+
+  test('Lucky Meter is the only public name for the daily reading', async ({ page }) => {
+    test.setTimeout(120_000);
+    await openHomepage(page);
+
+    const mainNav = page.getByRole('navigation', { name: 'Primary navigation' });
+    await expect(mainNav.getByRole('link', { name: 'Lucky Meter' })).toHaveAttribute(
+      'href',
+      '/lucky-meter',
+    );
+    await expect(page.locator('.hero-welcome-copy')).toContainText(
+      'Try the Lucky Meter for a daily reading',
+    );
+    const footer = page.getByRole('navigation', { name: 'Footer navigation' });
+    await expect(footer.getByRole('link', { name: 'Lucky Meter' })).toHaveAttribute(
+      'href',
+      '/lucky-meter',
+    );
+    await expect(page.locator('body')).not.toContainText(/Luck Generator|Daily Resonance Ritual/i);
+
+    await page.goto('/lucky-meter', { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await expect(page).toHaveTitle('Lucky Meter | Lucky Pick Canada');
+    const description =
+      'Awaken your Daily Resonance with Lucky Pick Canada. Check your Lucky Meter and reveal your unique digital energy reading.';
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description);
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+      'content',
+      'Lucky Meter | Lucky Pick Canada',
+    );
+    await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute(
+      'content',
+      'Lucky Meter | Lucky Pick Canada',
+    );
+    await expect(page.locator('h1', { hasText: 'Lucky Meter' }).first()).toBeAttached();
+    // The locked ready meter marks the footer inert, so assert its link in the DOM.
+    await expect(
+      page.locator('footer nav[aria-label="Footer navigation"] a[href="/lucky-meter"]'),
+    ).toHaveText('Lucky Meter');
+    await expect(page.locator('body')).not.toContainText(/Luck Generator|Daily Resonance Ritual/i);
   });
 
   test('the Lucky Community Stories card carries the approved wording and keeps its map path', async ({ page }, testInfo) => {
