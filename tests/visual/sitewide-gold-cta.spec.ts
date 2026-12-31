@@ -25,7 +25,7 @@ const RAISED_EDGE = new RegExp(`${escapeRegExp(EDGE)} 0px 3px 0px`);
 const HOMEPAGE_EMOJI = ['✨', '♠', '🔮', '🍀', '🎁', '❤️', '💡', 'ℹ️'];
 
 const HOMEPAGE_WORDING = [
-  'Check Luck Generator',
+  'Check the Lucky Meter',
   "Reveal Today's Card",
   'ASK THE CRYSTAL BALL',
   'EXPLORE LUCKY COMMUNITY STORIES',

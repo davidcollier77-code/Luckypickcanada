@@ -7,6 +7,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 
@@ -350,8 +351,11 @@ describe('Lucky Meter cinematic lifecycle', () => {
     render(<DailyResonance />);
 
     expect(
-      screen.getAllByText(/Daily Resonance Ritual/i).length,
-    ).toBeGreaterThan(0);
+      screen.getByRole('heading', { level: 1, name: 'Lucky Meter' }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('lucky-meter-start')).getByText('Lucky Meter'),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Start My Lucky Meter/i }),
     ).toBeInTheDocument();
@@ -956,8 +960,15 @@ describe('Lucky Meter cinematic lifecycle', () => {
     });
 
     expect(
-      screen.getAllByText(/Daily Resonance Ritual/i).length,
-    ).toBeGreaterThan(0);
+      screen.getByRole('heading', { level: 1, name: 'Lucky Meter' }),
+    ).toBeInTheDocument();
+    const welcomeStart = screen.getByTestId('lucky-meter-start');
+    expect(within(welcomeStart).getByText('Lucky Meter')).toBeInTheDocument();
+    expect(
+      within(welcomeStart).getByRole('button', {
+        name: 'Start My Lucky Meter',
+      }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('lucky-meter-ring')).toHaveAttribute(
       'data-phase',
       'idle',

@@ -24,7 +24,7 @@ const pageSource = read('app/page.js');
 const mapSource = read('app/lucky-map-of-canada/lucky-map-of-canada.js');
 
 const LUCKY_METER_COPY =
-  "How's your luck looking today? Give the Luck Generator a try and discover your daily reading. Sit back and enjoy the show as your result comes to life with a little sparkle and Canadian inspiration!";
+  "How's your luck looking today? Give the Lucky Meter a try and discover your daily reading. Sit back and enjoy the show as your result comes to life with a little sparkle and Canadian inspiration!";
 const DAILY_CARD_COPY =
   "A little surprise is waiting for you! Discover today's Lucky Card, enjoy the reveal, and add another special card to your collection. Keep collecting, because you never know when new cards might be added!";
 const CRYSTAL_BALL_COPY =
@@ -60,7 +60,7 @@ const PREVIOUS_LONG_FORM_COPY =
 
 describe('Homepage section wording', () => {
   it.each([
-    ['Luck Generator', LUCKY_METER_COPY],
+    ['Lucky Meter', LUCKY_METER_COPY],
     ['Daily Lucky Card Reveal', DAILY_CARD_COPY],
     ['Crystal Ball', CRYSTAL_BALL_COPY],
     ['Lucky Reveals', LUCKY_PICK_COPY],
@@ -228,7 +228,7 @@ describe('Lucky Community Stories and Community Map', () => {
 describe('FAQ content and structured data', () => {
   const expectedQuestions = [
     'How does the Daily Lucky Card generator work?',
-    'What is the Luck Generator, and how does it work?',
+    'What is the Lucky Meter, and how does it work?',
     'Is Lucky Pick Canada free to use?',
     'What are Lucky Community Stories and the Community Map?',
     'Is Lucky Pick Canada intended for entertainment?',

@@ -27,6 +27,7 @@ This file records stable architecture and technical entry points. It is not an i
 
 ## Lucky Meter
 
+- **Public name:** "Lucky Meter" (uppercase presentation "LUCKY METER") is the single, permanent public-facing name for the `/lucky-meter` experience across metadata, navigation, homepage, FAQ, About pages and the reading itself. Do not reintroduce previous or alternative product names in visitor-facing content; terms such as daily reading and daily resonance describe the reading only. Internal identifiers such as `lucky-number-generator`, the unreferenced legacy `components/LuckyGenerator.tsx` and the separate Daily Lucky Card generator are not public names (Spec 343).
 - The page/stage entry point is `components/LuckyMeterStage.jsx`; the instrument, daily-resonance and celebration implementation is organized under `app/lib/lucky-meter/`.
 - The existing Three.js scene, adaptive graphics profile, shared resource-readiness system and frame-loop utilities are the supported production path. The development Creative Workbench mounts or inspects existing production experiences; it is not a second production renderer.
 - Audio is owned by the shared Howler/audio layers and the Lucky Meter cue maps, including `app/lib/lucky-meter/event-audio.js`. Shipped recordings and their source/licence records live under `public/sounds/`; preserve cue identities, timing, lifecycle and local asset delivery unless specifically authorized.

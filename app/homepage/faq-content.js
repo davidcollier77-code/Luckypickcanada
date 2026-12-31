@@ -15,14 +15,14 @@ export const faqItems = [
       'Every day brings a chance to discover a new Lucky Card! Reveal your daily card, add it to your personal collection, and see which cards you uncover along the way. Some cards are rarer than others, making each reveal a little surprise. And keep an eye out — you never know when new cards might join the collection!',
   },
   {
-    question: 'What is the Luck Generator, and how does it work?',
+    question: 'What is the Lucky Meter, and how does it work?',
     answer:
-      "The Luck Generator gives you a fun daily reading with a little Canadian inspiration! Discover your daily luck percentage, enjoy an uplifting quote, and watch your result come to life with a special visual reveal. Come back tomorrow for another reading! It's all for fun and isn't a prediction of future events.",
+      "The Lucky Meter gives you a fun daily reading with a little Canadian inspiration! Discover your daily luck percentage, enjoy an uplifting quote, and watch your result come to life with a special visual reveal. Come back tomorrow for another reading! It's all for fun and isn't a prediction of future events.",
   },
   {
     question: 'Is Lucky Pick Canada free to use?',
     answer:
-      "Yes! Many of the experiences on Lucky Pick Canada are free to enjoy, including the Luck Generator, Crystal Ball, and Lucky Community Stories. We also offer optional paid experiences, including Lucky Reveals — a Personal Reveal or a Gift Reveal. You can explore the site and choose what you'd like to enjoy.",
+      "Yes! Many of the experiences on Lucky Pick Canada are free to enjoy, including the Lucky Meter, Crystal Ball, and Lucky Community Stories. We also offer optional paid experiences, including Lucky Reveals — a Personal Reveal or a Gift Reveal. You can explore the site and choose what you'd like to enjoy.",
   },
   {
     question: 'What are Lucky Community Stories and the Community Map?',
@@ -67,12 +67,12 @@ export const faqItems = [
   {
     question: 'When do the daily experiences reset?',
     answer:
-      "Your Daily Lucky Card, Luck Generator, Crystal Ball fortune, and Crystal Ball follow-up allowance reset once a day at midnight local time. That means there's always another opportunity to discover a new card, enjoy another daily reading, receive a fresh fortune, or ask a follow-up question!",
+      "Your Daily Lucky Card, Lucky Meter, Crystal Ball fortune, and Crystal Ball follow-up allowance reset once a day at midnight local time. That means there's always another opportunity to discover a new card, enjoy another daily reading, receive a fresh fortune, or ask a follow-up question!",
   },
   {
     question: 'What are the activity counters?',
     answer:
-      "You'll notice activity counters on experiences like the Luck Generator and Crystal Ball. They give you a glimpse of how much activity these features are getting from visitors. It's a fun way to see the Lucky Pick Canada community enjoying the experiences!",
+      "You'll notice activity counters on experiences like the Lucky Meter and Crystal Ball. They give you a glimpse of how much activity these features are getting from visitors. It's a fun way to see the Lucky Pick Canada community enjoying the experiences!",
   },
   {
     question: 'What do the purchase counters mean?',

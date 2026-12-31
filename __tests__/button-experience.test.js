@@ -118,7 +118,7 @@ describe('Crystal Ball compact actions', () => {
   });
 
   it('removes the two shortcuts and the repeated bottom Home row', () => {
-    expect(crystalSource).not.toMatch(/>\s*(?:Luck Generator|Community Map)\s*</);
+    expect(crystalSource).not.toMatch(/>\s*(?:Lucky Meter|Luck Generator|Community Map)\s*</);
     expect(crystalSource).not.toContain('styles.nav');
     expect(crystalSource).not.toContain('luckMeterHref');
     expect(crystalSource).not.toContain('communityMapHref');

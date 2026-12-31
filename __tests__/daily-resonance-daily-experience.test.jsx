@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  cleanup,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 
 const countdown = vi.hoisted(() => ({
@@ -194,7 +201,16 @@ describe('Daily Resonance daily experience', () => {
 
   it('persists one seasonal result, then reveals it through every storyboard stage', async () => {
     render(<DailyResonance />);
-    expect(screen.getAllByText(/Daily Resonance Ritual/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Lucky Meter' }),
+    ).toBeInTheDocument();
+    const welcomeStart = screen.getByTestId('lucky-meter-start');
+    expect(within(welcomeStart).getByText('Lucky Meter')).toBeInTheDocument();
+    expect(
+      within(welcomeStart).getByRole('button', {
+        name: 'Start My Lucky Meter',
+      }),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Start My Lucky Meter/i }));
 
@@ -522,7 +538,16 @@ describe('Daily Resonance daily experience', () => {
       view.rerender(<DailyResonance />);
     });
 
-    expect(screen.getAllByText(/Daily Resonance Ritual/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Lucky Meter' }),
+    ).toBeInTheDocument();
+    const welcomeStart = screen.getByTestId('lucky-meter-start');
+    expect(within(welcomeStart).getByText('Lucky Meter')).toBeInTheDocument();
+    expect(
+      within(welcomeStart).getByRole('button', {
+        name: 'Start My Lucky Meter',
+      }),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('lucky-number-panel')).not.toBeInTheDocument();
     expect(screen.queryByTestId('lucky-spark-finale')).not.toBeInTheDocument();
     expect(screen.queryByTestId('lucky-meter-countdown')).not.toBeInTheDocument();

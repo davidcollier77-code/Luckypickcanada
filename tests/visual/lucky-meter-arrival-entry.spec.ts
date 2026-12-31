@@ -122,7 +122,7 @@ async function reachHydratedHomeCta(page: Page) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const cta = page
     .locator('#lucky-meter')
-    .getByRole('link', { name: /Check Luck Generator/i })
+    .getByRole('link', { name: /Check the Lucky Meter/i })
     .first();
   await expect(cta).toBeVisible();
   await expect
@@ -489,7 +489,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
 
     const cta = page
       .locator('#lucky-meter')
-      .getByRole('link', { name: /Check Luck Generator/i })
+      .getByRole('link', { name: /Check the Lucky Meter/i })
       .first();
     await expect(cta).toBeVisible();
     await expect(cta).not.toHaveAttribute('data-opening', 'true');
@@ -702,7 +702,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
 
     const cta = page
       .locator('#lucky-meter')
-      .getByRole('link', { name: /Check Luck Generator/i })
+      .getByRole('link', { name: /Check the Lucky Meter/i })
       .first();
     await expect(cta).toBeVisible();
     // Use the interactive entry so both traversals stay inside one document and
@@ -810,7 +810,7 @@ test.describe('Lucky Meter arrival from the homepage', () => {
       await page.goto('/', { waitUntil: 'domcontentloaded' });
       const cta = page
         .locator('#lucky-meter')
-        .getByRole('link', { name: /Check Luck Generator/i })
+        .getByRole('link', { name: /Check the Lucky Meter/i })
         .first();
       await expect(cta).toBeVisible();
       await expect
@@ -1369,7 +1369,7 @@ test.describe('Lucky Meter prepared entry', () => {
 
     const cta = page
       .locator('#lucky-meter')
-      .getByRole('link', { name: /Check Luck Generator/i })
+      .getByRole('link', { name: /Check the Lucky Meter/i })
       .first();
     await expect(cta).toBeVisible();
     await expect

@@ -68,7 +68,7 @@ export const EVENT_CUE_LAYERS = Object.freeze({
   //                   is silent by 1.98 s and the wind by 2.8 s, so the whole
   //                   cue finishes before the 6.3 s Start gate.
   // Browsers only allow it once the document has been activated. A press on the
-  // Luck Generator unlocks the shared context before the client navigation, so
+  // Lucky Meter unlocks the shared context before the client navigation, so
   // the cue can play on the arrival; a direct visit stays silent rather than
   // fighting the autoplay policy, and reduced motion skips the cue entirely.
   'arrival-breeze': [

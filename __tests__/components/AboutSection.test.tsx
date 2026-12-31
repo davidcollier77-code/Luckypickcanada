@@ -17,9 +17,9 @@ describe('AboutSection', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders the interactive Luck Generator link', () => {
+  it('renders the interactive Lucky Meter link', () => {
     render(<AboutSection />);
-    const link = screen.getByRole('link', { name: /interactive Luck Generator/i });
+    const link = screen.getByRole('link', { name: /interactive Lucky Meter/i });
     expect(link).toBeInTheDocument();
     expect(link).toHaveAttribute('href', '/lucky-meter');
   });
