@@ -8,17 +8,8 @@
     <a href="https://www.npmjs.com/package/@marsidev/react-turnstile">
       <img src="https://img.shields.io/npm/v/%40marsidev%2Freact-turnstile?style=flat-square&color=f58d1a" alt="npm version" />
     </a>
-    <a href="https://www.npmjs.com/package/@marsidev/react-turnstile">
-      <img src="https://img.shields.io/npm/dm/%40marsidev%2Freact-turnstile?style=flat-square&color=f58d1a" alt="npm monthly downloads" />
-    </a>
-    <a href="https://bundlephobia.com/package/@marsidev/react-turnstile">
-      <img src="https://img.shields.io/bundlephobia/minzip/%40marsidev%2Freact-turnstile?style=flat-square&color=f58d1a" alt="minzipped size" />
-    </a>
     <a href="https://socket.dev/npm/package/@marsidev/react-turnstile">
       <img src="https://badge.socket.dev/npm/package/@marsidev/react-turnstile" alt="Socket Score" />
-    </a>
-    <a href="https://github.com/marsidev/react-turnstile/stargazers">
-      <img src="https://img.shields.io/github/stars/marsidev/react-turnstile?style=flat-square&color=f58d1a" alt="GitHub stars" />
     </a>
     <a href="https://github.com/marsidev/react-turnstile/blob/main/LICENSE">
       <img src="https://img.shields.io/npm/l/%40marsidev%2Freact-turnstile?style=flat-square&color=f58d1a" alt="MIT license" />
@@ -26,12 +17,22 @@
   </p>
 
   <h3>
-    <a href="https://docs.page/marsidev/react-turnstile/">📖 Read the docs →</a>
+    <a href="https://turnstile.marsidev.com/docs">📖 Read the docs →</a>
     &nbsp;&nbsp;
     <a href="https://turnstile.marsidev.com/">🕹️ Try the playground →</a>
     &nbsp;&nbsp;
     <a href="https://turnstile.marsidev.com/llms.txt">🤖 llms.txt →</a>
   </h3>
+
+  <p>
+    <a href="https://pulso.marsidev.com/?kind=combo&amp;repo=marsidev%2Freact-turnstile&amp;pkg=%40marsidev%2Freact-turnstile&amp;style=banner&amp;accent=f58d1a">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://pulso.marsidev.com/combo?repo=marsidev%2Freact-turnstile&amp;pkg=%40marsidev%2Freact-turnstile&amp;style=banner&amp;theme=dark&amp;accent=f58d1a" />
+        <source media="(prefers-color-scheme: light)" srcset="https://pulso.marsidev.com/combo?repo=marsidev%2Freact-turnstile&amp;pkg=%40marsidev%2Freact-turnstile&amp;style=banner&amp;accent=f58d1a" />
+        <img alt="marsidev/react-turnstile traction" src="https://pulso.marsidev.com/combo?repo=marsidev%2Freact-turnstile&amp;pkg=%40marsidev%2Freact-turnstile&amp;style=banner&amp;accent=f58d1a" />
+      </picture>
+    </a>
+  </p>
 </div>
 
 ## Features
@@ -119,7 +120,7 @@ if (!result.ok) {
 }
 ```
 
-See the full [server validation guide](https://docs.page/marsidev/react-turnstile/validating-a-token) and [interactive playground](https://turnstile.marsidev.com/) for complete Next.js, TanStack Start, and raw `fetch` examples.
+See the full [server validation guide](https://turnstile.marsidev.com/docs/validating-a-token) and [interactive playground](https://turnstile.marsidev.com/) for complete Next.js, TanStack Start, and raw `fetch` examples.
 
 ## Why `@marsidev/react-turnstile`?
 
@@ -139,14 +140,15 @@ Using Claude, Cursor, Codex, or another coding assistant? Point it to the Markdo
 
 - Concise index: [`https://turnstile.marsidev.com/llms.txt`](https://turnstile.marsidev.com/llms.txt)
 - Full reference: [`https://turnstile.marsidev.com/llms-full.txt`](https://turnstile.marsidev.com/llms-full.txt)
+- Per-page Markdown: append `.md` to any docs page (for example, [`https://turnstile.marsidev.com/docs/validating-a-token.md`](https://turnstile.marsidev.com/docs/validating-a-token.md))
 
-## Star History
+## Traction
 
-<a href="https://www.star-history.com/?type=date&repos=marsidev%2Freact-turnstile">
+<a href="https://pulso.marsidev.com/?kind=combo&amp;repo=marsidev%2Freact-turnstile&amp;pkg=%40marsidev%2Freact-turnstile&amp;accent=f58d1a&amp;releases=minor">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=marsidev/react-turnstile&type=date&theme=dark&legend=top-left&sealed_token=REDACTED" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=marsidev/react-turnstile&type=date&legend=top-left&sealed_token=REDACTED" />
-    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=marsidev/react-turnstile&type=date&legend=top-left&sealed_token=REDACTED" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://pulso.marsidev.com/combo?repo=marsidev%2Freact-turnstile&amp;pkg=%40marsidev%2Freact-turnstile&amp;theme=dark&amp;accent=f58d1a&amp;releases=minor" />
+    <source media="(prefers-color-scheme: light)" srcset="https://pulso.marsidev.com/combo?repo=marsidev%2Freact-turnstile&amp;pkg=%40marsidev%2Freact-turnstile&amp;accent=f58d1a&amp;releases=minor" />
+    <img alt="marsidev/react-turnstile traction" src="https://pulso.marsidev.com/combo?repo=marsidev%2Freact-turnstile&amp;pkg=%40marsidev%2Freact-turnstile&amp;accent=f58d1a&amp;releases=minor" />
   </picture>
 </a>
 
@@ -158,14 +160,14 @@ Any contributions are greatly appreciated. If you have a suggestion that would m
 
 * [Fork](https://github.com/marsidev/react-turnstile/fork) or clone this repository.
 * Install dependencies with `pnpm install`.
-* Run `pnpm dev` to start both the library (with HMR) and the Next.js demo app concurrently, or `pnpm site:dev` for the interactive playground.
+* Run `pnpm dev` to start both the library (with HMR) and the Next.js demo app concurrently, or `pnpm site:dev` for the docs and interactive playground.
 
 For reference, the project structure is as follows:
 
 ```
 .
 ├── packages/lib/    # Library source code (@marsidev/react-turnstile)
-├── site/            # Interactive playground (turnstile.marsidev.com)
+├── site/            # Documentation & interactive playground (turnstile.marsidev.com)
 ├── demos/nextjs/    # Next.js demo app (used by Playwright E2E tests)
 └── docs/            # Documentation (MDX)
 ```
