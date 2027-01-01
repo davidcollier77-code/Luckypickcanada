@@ -26,6 +26,18 @@ const source = readFileSync(componentPath, 'utf8');
 const cardFinishUsages = source.match(/<CardFinish[^>]*\/>/g) || [];
 
 describe('Lucky Card reveal presentation markup', () => {
+  it('reserves the card footprint before the card mounts', () => {
+    const scopeIndex = source.indexOf('ref={scope}');
+    const scopeEnd = source.indexOf('>', scopeIndex);
+    const scopeMarkup = scopeIndex >= 0 && scopeEnd > scopeIndex
+      ? source.slice(scopeIndex, scopeEnd)
+      : '';
+
+    expect(scopeMarkup).toContain('min-h-[437px]');
+    expect(scopeMarkup).toContain('md:min-h-[485px]');
+    expect(scopeMarkup).toContain("style={{ perspective: '1200px' }}");
+  });
+
   it('renders the entry control as a large, described, tappable button', () => {
     const button = source.slice(
       source.indexOf('<button'),

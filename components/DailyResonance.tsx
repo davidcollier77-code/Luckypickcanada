@@ -54,7 +54,10 @@ import {
 import LuckyMeterStage from './LuckyMeterStage';
 import ResonanceCardShareDialog from './ResonanceCardShareDialog';
 import { playButtonClick } from '../app/lib/audio';
-import { beginActiveExperience } from '../app/lib/resource-readiness';
+import {
+  PREPARE_PRIORITY,
+  beginActiveExperience,
+} from '../app/lib/resource-readiness';
 import { useCreativeExperience } from '../app/lib/use-creative-experience';
 import { useDailyResetCountdown } from './daily-reset-countdown';
 import { getLocalDateKey } from '../app/lib/daily-reset';
@@ -352,15 +355,21 @@ export default function DailyResonance({
 
   useEffect(() => () => meterMotionSequence.dispose(), [meterMotionSequence]);
 
-  // The Lucky Meter declares its renderer and sound set once in the visual
-  // registry; the readiness hub prepares those resources automatically. The
-  // activation path below still owns playback and the toolkit does not draw.
-  //
-  // There is deliberately no mount-time audio load here. On the homepage path
-  // the hub starts preparing every resource from the press, during navigation;
-  // on a direct visit it prepares after the page settles. Loading at mount was
-  // the eager work that competed with the destination document's own load.
-  const { readiness: preparation } = useCreativeExperience('lucky-meter');
+  // The hub prepares the Lucky Meter's visuals and code chunks on route
+  // arrival. Its audio descriptor is intent-only: the first pointer approach
+  // or keyboard focus on Start prepares the same device-scoped cues. Playback
+  // remains owned by this component; the hub never starts audio or draws.
+  const {
+    readiness: preparation,
+    prepare: prepareCreativeExperience,
+  } = useCreativeExperience('lucky-meter');
+
+  const handleEntryAudioIntent = useCallback(() => {
+    void prepareCreativeExperience({
+      priority: PREPARE_PRIORITY.CRITICAL,
+      trigger: 'entry:start-intent',
+    }).catch(() => {});
+  }, [prepareCreativeExperience]);
   const preparedResources = (
     preparation as {
       resources?: Array<{ kind?: string; state?: string }>;
@@ -2331,6 +2340,9 @@ export default function DailyResonance({
                   the breeze has cleared and the pause has passed. */}
               <ResonanceButton
                 onClick={handleReveal}
+                onPointerEnter={handleEntryAudioIntent}
+                onPointerDown={handleEntryAudioIntent}
+                onFocus={handleEntryAudioIntent}
                 tabIndex={leavesCleared ? 0 : -1}
                 label="Start My Lucky Meter"
               />

@@ -14,7 +14,11 @@ import {
 import { getLuckyCardTierPresentation } from './lucky-card-presentation';
 import LuckyCardShare from './lucky-card-share';
 import { playButtonClick } from './lib/audio';
-import { beginActiveExperience } from './lib/resource-readiness';
+import {
+  PREPARE_PRIORITY,
+  beginActiveExperience,
+  prepareExperience,
+} from './lib/resource-readiness';
 import {
   getCanvas2DContext,
   getGraphicsProfile,
@@ -615,7 +619,9 @@ export default function LuckyCardReveal() {
   const rawAudioDataRef = useRef({});
   const webAudioNodesRef = useRef([]);
   const webAudioOriginRef = useRef(0);
-  const standardAudioPreloadRef = useRef(null);
+  const revealIntentPreparationRef = useRef(null);
+  const audioObjectUrlsRef = useRef([]);
+  const audioDisposedRef = useRef(false);
 
   // Creates the standard-tier Howl instances. They receive the already fetched
   // bytes through object URLs, so Howler's own preload never asks the network for
@@ -668,10 +674,15 @@ export default function LuckyCardReveal() {
     });
   }, []);
 
-  // Fetch each standard-tier cue exactly once. The Web Audio path decodes these
-  // buffers and Howler receives the same bytes as blob URLs, so one scripted
-  // reveal used to download all eight files twice (audit: 8 duplicates).
-  useEffect(() => {
+  // First pointer or keyboard intent prepares both the standard-tier bytes and
+  // the shared reveal cue resources. No file, source URL, Howler option, volume
+  // or playback sequence changes; the request simply moves off route arrival.
+  const prepareRevealAudio = useCallback(() => {
+    if (revealIntentPreparationRef.current) {
+      return revealIntentPreparationRef.current;
+    }
+
+    audioDisposedRef.current = false;
     const audioSources = {
       beamShot: '/sounds/standard_beam_shot.mp3',
       finalBeam: '/sounds/standard_final_beam.mp3',
@@ -683,54 +694,9 @@ export default function LuckyCardReveal() {
       cardShake: '/sounds/standard_card_shake.mp3',
       plasmaCharge: '/sounds/lucky-card-plasma-charge.mp3',
     };
-    const objectUrls = [];
-    let disposed = false;
 
-    standardAudioPreloadRef.current = Promise.all(
-      Object.entries(audioSources).map(async ([key, url]) => {
-        const response = await fetch(url);
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status} while loading ${url}`);
-        }
-        const arrayBuffer = await response.arrayBuffer();
-        rawAudioDataRef.current[key] = arrayBuffer;
-        return [key, arrayBuffer];
-      }),
-    )
-      .then((entries) => {
-        if (disposed) return false;
-        const blobSources = {};
-        entries.forEach(([key, arrayBuffer]) => {
-          const objectUrl = URL.createObjectURL(
-            new Blob([arrayBuffer], { type: 'audio/mpeg' }),
-          );
-          objectUrls.push(objectUrl);
-          blobSources[key] = objectUrl;
-        });
-        createStandardHowls(blobSources);
-        return true;
-      })
-      .catch((err) => {
-        console.error('Standard reveal audio preload failed:', err);
-        // A blocked fetch must not silence the tier: Howler still has the
-        // authored URLs and the premium set remains the final fallback.
-        if (!disposed) createStandardHowls(audioSources);
-        return false;
-      });
-
-    return () => {
-      disposed = true;
-      standardAudioPreloadRef.current = null;
-      objectUrls.forEach((objectUrl) => URL.revokeObjectURL(objectUrl));
-      objectUrls.length = 0;
-    };
-  }, [createStandardHowls]);
-
-  // Pre-load only the authored reveal cues that fit the measured timing windows.
-  // Howler play() returns a unique sound id for each one-shot, so repeated hits can
-  // overlap safely without introducing a persistent reveal-owned audio bed.
-  useEffect(() => {
-    // Legacy reveal assets are retained only as a compatibility fallback for unexpected tier states.
+    // Legacy reveal assets are retained only as a compatibility fallback for
+    // unexpected tier states. Their original recordings and volumes are kept.
     audioRefs.current.beamApproach = new Howl({
       src: ['/sounds/mixkit-cinematic-whoosh.mp3'],
       volume: 0.42,
@@ -767,9 +733,67 @@ export default function LuckyCardReveal() {
       preload: true,
     });
 
-    // The standard-tier Howls are created by the preload effect above, from the
-    // bytes it already fetched, so no second network request is issued here.
+    // Fetch each standard-tier cue exactly once. The Web Audio path decodes
+    // these buffers and Howler receives the same bytes as blob URLs, so one
+    // scripted reveal still makes only one request for each authored file.
+    const standardPreload = Promise.all(
+      Object.entries(audioSources).map(async ([key, url]) => {
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} while loading ${url}`);
+        }
+        const arrayBuffer = await response.arrayBuffer();
+        rawAudioDataRef.current[key] = arrayBuffer;
+        return [key, arrayBuffer];
+      }),
+    )
+      .then((entries) => {
+        if (audioDisposedRef.current || !isMountedRef.current) return false;
+        const blobSources = {};
+        entries.forEach(([key, arrayBuffer]) => {
+          const objectUrl = URL.createObjectURL(
+            new Blob([arrayBuffer], { type: 'audio/mpeg' }),
+          );
+          audioObjectUrlsRef.current.push(objectUrl);
+          blobSources[key] = objectUrl;
+        });
+        createStandardHowls(blobSources);
+        return true;
+      })
+      .catch((err) => {
+        console.error('Standard reveal audio preload failed:', err);
+        // A blocked fetch must not silence the tier: Howler still has the
+        // authored URLs and the premium set remains the final fallback.
+        if (!audioDisposedRef.current && isMountedRef.current) {
+          createStandardHowls(audioSources);
+        }
+        return false;
+      });
+
+    const sharedAudioPreparation = prepareExperience('reveal', {
+      priority: PREPARE_PRIORITY.CRITICAL,
+      trigger: 'entry:reveal-intent',
+    }).catch((error) => {
+      console.warn('Shared reveal audio preparation failed:', error);
+      return null;
+    });
+    const preparation = Promise.all([
+      standardPreload,
+      sharedAudioPreparation,
+    ]).then(([standardAudioReady]) => standardAudioReady);
+    revealIntentPreparationRef.current = preparation;
+    return preparation;
+  }, [createStandardHowls]);
+
+  useEffect(() => {
     return () => {
+      audioDisposedRef.current = true;
+      revealIntentPreparationRef.current = null;
+      audioObjectUrlsRef.current.forEach((objectUrl) =>
+        URL.revokeObjectURL(objectUrl),
+      );
+      audioObjectUrlsRef.current = [];
+
       Object.values(audioRefs.current).forEach((sound) => {
         if (sound) {
           sound.stop();
@@ -4106,6 +4130,7 @@ export default function LuckyCardReveal() {
 
     stopAll();
     playButtonClick();
+    const revealAudioPromise = prepareRevealAudio();
 
     // Copy the shared card definition before attaching this draw's quote so
     // repeated draws never mutate the LUCKY_CARDS inventory record.
@@ -4210,10 +4235,7 @@ export default function LuckyCardReveal() {
             return;
           }
 
-          const preloadPromise = standardAudioPreloadRef.current;
-          const preloadSucceeded = preloadPromise
-            ? await preloadPromise
-            : false;
+          const preloadSucceeded = await revealAudioPromise;
 
           // Do not allow a stale/unmounted draw to fall through to the Howler fallback.
           if (
@@ -4276,6 +4298,16 @@ export default function LuckyCardReveal() {
         console.warn(
           'Web Audio API is unavailable; using Howler fallback for recognized-tier reveal audio.',
         );
+      }
+    }
+
+    if (!webAudioReady) {
+      await revealAudioPromise;
+      if (
+        !isMountedRef.current ||
+        audioTransactionIdRef.current !== currentTransactionId
+      ) {
+        return;
       }
     }
 
@@ -6016,6 +6048,9 @@ export default function LuckyCardReveal() {
             <button
               type="button"
               onClick={triggerCardDraw}
+              onPointerEnter={prepareRevealAudio}
+              onPointerDown={prepareRevealAudio}
+              onFocus={prepareRevealAudio}
               disabled={isGenerating}
               aria-disabled={isGenerating}
               aria-describedby="lucky-card-reveal-hint"
@@ -6068,7 +6103,7 @@ export default function LuckyCardReveal() {
 
       <div
         ref={scope}
-        className="relative flex w-full flex-shrink-0 justify-center pt-6 pb-2 md:pt-16 md:pb-4"
+        className="relative flex min-h-[437px] w-full flex-shrink-0 justify-center pt-6 pb-2 md:min-h-[485px] md:pt-16 md:pb-4"
         style={{ perspective: '1200px' }}
       >
         {/* Grounding contact shadow: the card sits in front of its own shadow,

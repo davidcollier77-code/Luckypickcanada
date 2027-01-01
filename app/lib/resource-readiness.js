@@ -956,6 +956,12 @@ function prepareAudioResource(resource, context) {
     context?.priority === PREPARE_PRIORITY.CRITICAL
     && typeof context?.trigger === 'string'
     && context.trigger.startsWith('entry:');
+  // Selected experience cues can opt into intent-only delivery even when the
+  // adaptive plan permits speculative audio. The committed-entry path remains
+  // the existing hub contract and still prepares the exact same cue set.
+  if (!committedPress && resource.prepareOnIntent === true) {
+    return Promise.resolve({ skipped: true, reason: 'audio-awaiting-intent' });
+  }
   if (!committedPress && !allowSpeculativeAudio()) {
     return Promise.resolve({ skipped: true, reason: 'speculative-audio-deferred' });
   }

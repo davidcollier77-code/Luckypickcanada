@@ -79,16 +79,22 @@ export const VISUAL_EXPERIENCES = Object.freeze([
         id: 'reveal-sparkle-audio',
         prepare: lazyAudioPrepare(siteAudio, 'preloadRevealSparkle'),
         background: false,
+        entryCritical: false,
+        prepareOnIntent: true,
       },
       {
         id: 'reveal-applause-audio',
         prepare: lazyAudioPrepare(siteAudio, 'preloadRevealApplause'),
         background: false,
+        entryCritical: false,
+        prepareOnIntent: true,
       },
       {
         id: 'reveal-confetti-pop-audio',
         prepare: lazyAudioPrepare(siteAudio, 'preloadConfettiPop'),
         background: false,
+        entryCritical: false,
+        prepareOnIntent: true,
       },
     ]),
   }),
@@ -127,11 +133,9 @@ export const VISUAL_EXPERIENCES = Object.freeze([
     audio: Object.freeze([
       {
         id: 'lucky-meter-audio',
-        // A committed entry prepares the cues the visitor can reach before
-        // Start, and the full set on a capable connection. Route and manual
-        // preparation keep the opening set, so a direct visit leaves the
-        // celebration cues for Start. Cue identity, mix and playback stay
-        // exactly as they are.
+        // This sound set is prepared only when the visitor first approaches or
+        // focuses Start (or commits the homepage entry). The hub still prepares
+        // the same device-scoped cues; route-time visual preparation is unchanged.
         prepare: lazyAudioPrepare(meterAudio, 'prepareLuckyMeterEntryAudio'),
         // The widest scope's real gzip-compressed transfer size (all 20 keys /
         // 20 files, measured from public/sounds with zlib.gzipSync), so the
@@ -143,6 +147,7 @@ export const VISUAL_EXPERIENCES = Object.freeze([
         // arrival: the welcome screen needs the visuals and the route's own
         // reveal, and a slow or failed sound load must never hold them back.
         entryCritical: false,
+        prepareOnIntent: true,
       },
     ]),
   }),
@@ -254,6 +259,7 @@ export function creativeResourcesFor(experience) {
       label: audio.id,
       background: audio.background ?? false,
       entryCritical: audio.entryCritical !== false,
+      prepareOnIntent: audio.prepareOnIntent === true,
     });
   }
 

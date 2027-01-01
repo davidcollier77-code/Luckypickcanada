@@ -114,24 +114,17 @@ const MAP_STORY_IMAGE = {
   background: true,
 };
 
-// The sky backdrop is 453 KB. It is prepared on the route or on explicit intent
-// only, never by the homepage's idle budget.
-const MAP_SKY = {
-  id: 'map-sky',
-  kind: 'image',
-  url: '/assets/lucky-map-sky.avif',
-  bytes: 453_740,
-  background: false,
-};
+// The story-form dialog owns the sky backdrop through its existing CSS
+// background. It is intentionally not registered as a route resource: the
+// browser fetches it only when that below-page dialog is mounted.
 
 /** @type {ReadonlyArray<object>} */
 export const EXPERIENCE_DEFINITIONS = Object.freeze([
   {
-    // Version 2 adds the automatically derived graphics resources: the confetti
-    // engine chunk and the reveal's sparkle, applause and pop cues. The register
-    // below is the single source; nothing is listed twice.
+    // Version 3 keeps the existing visual/chunk preparation on route arrival
+    // while deferring the three long-tail sound resources until first intent.
     id: 'reveal',
-    version: 2,
+    version: 3,
     label: 'Lucky Card Reveal (personal and gift)',
     routes: ['/reveal'],
     dependsOn: [],
@@ -143,15 +136,12 @@ export const EXPERIENCE_DEFINITIONS = Object.freeze([
     ],
   },
   {
-    // Version 8 prepares the whole reading, not only the page arrival, and
-    // separates entry-critical visuals from deferred audio. The celebration's
-    // wrapper chunk, the Spark's italic face and the reflection artwork are
-    // requested before the sound set; only the seven entry-critical resources
-    // (sky, route, four chunks, artwork) gate the entry ring. The celebration's shader programs still compile in its
-    // own context at Start; entry creates no extra surface. The audio adapter
-    // only prepares; Start owns playback.
+    // Version 9 keeps the full visual/readiness preparation on route arrival
+    // but requests the unchanged opening sound set only on committed entry
+    // intent. The seven entry-critical visual resources still gate the ring;
+    // the celebration's shader programs compile in their own context at Start.
     id: 'lucky-meter',
-    version: 8,
+    version: 9,
     label: 'Lucky Meter / Daily Resonance',
     routes: ['/lucky-meter'],
     dependsOn: [],
@@ -187,14 +177,15 @@ export const EXPERIENCE_DEFINITIONS = Object.freeze([
     ],
   },
   {
+    // Version 2 removes the share-dialog-only sky from route preparation. Its
+    // existing CSS background is loaded when the visitor opens that dialog.
     id: 'lucky-map',
-    version: 1,
+    version: 2,
     label: 'Lucky Map',
     routes: ['/map'],
     dependsOn: [],
     resources: [
       MAP_STORY_IMAGE,
-      MAP_SKY,
       { id: 'map-route', kind: 'code', route: '/map' },
       ...visualResources('lucky-map'),
     ],

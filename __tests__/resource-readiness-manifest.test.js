@@ -73,6 +73,20 @@ describe('experience coverage', () => {
     expect(hub.getRegisteredExperiences().filter((definition) => definition.id === 'reveal')).toHaveLength(1);
   });
 
+  it('marks all shared Reveal cue resources as first-intent only', () => {
+    const definition = hub.getExperienceDefinition('reveal');
+    const audio = definition.resources.filter((resource) => resource.kind === 'audio');
+
+    expect(audio.map((resource) => resource.id)).toEqual([
+      'reveal-sparkle-audio',
+      'reveal-applause-audio',
+      'reveal-confetti-pop-audio',
+    ]);
+    expect(audio.every((resource) =>
+      resource.entryCritical === false && resource.prepareOnIntent === true,
+    )).toBe(true);
+  });
+
   it('maps each route to its experiences without matching unrelated paths', () => {
     expect(manifest.experiencesForPath('/lucky-meter')).toEqual(['lucky-meter', 'lucky-number-generator']);
     expect(manifest.experiencesForPath('/crystal-ball')).toEqual(['crystal-ball']);
@@ -124,7 +138,7 @@ describe('experience coverage', () => {
     const definition = hub.getExperienceDefinition('lucky-meter');
     const ids = definition.resources.map((resource) => resource.id);
 
-    expect(definition.version).toBe(8);
+    expect(definition.version).toBe(9);
     for (const id of [
       'lucky-meter-celebrationStage-chunk',
       'lucky-meter-skyWriting-chunk',
@@ -150,6 +164,7 @@ describe('experience coverage', () => {
     expect(critical).toHaveLength(7);
     expect(deferred).toEqual([audio]);
     expect(audio.entryCritical).toBe(false);
+    expect(audio.prepareOnIntent).toBe(true);
     for (const id of [
       'lucky-meter-sky',
       'lucky-meter-route',
@@ -182,6 +197,39 @@ describe('experience coverage', () => {
 });
 
 describe('shared resources and budgets', () => {
+  it('defers explicitly intent-only audio until a committed entry trigger', async () => {
+    useCapableProfile();
+    const prepare = vi.fn(async () => true);
+    const unregister = hub.registerExperienceResources({
+      id: 'intent-only-audio-test',
+      version: 1,
+      routes: [],
+      dependsOn: [],
+      resources: [{
+        id: 'intent-only-cue',
+        kind: 'audio',
+        prepare,
+        prepareOnIntent: true,
+      }],
+    });
+
+    try {
+      await hub.prepareExperience('intent-only-audio-test', {
+        priority: 'critical',
+        trigger: 'route',
+      });
+      expect(prepare).not.toHaveBeenCalled();
+
+      await hub.prepareExperience('intent-only-audio-test', {
+        priority: 'critical',
+        trigger: 'entry:start-intent',
+      });
+      expect(prepare).toHaveBeenCalledTimes(1);
+    } finally {
+      unregister();
+    }
+  });
+
   it('deduplicates the map route bundle shared by the map and stories experiences', async () => {
     useCapableProfile();
     const prefetch = vi.fn();
@@ -196,7 +244,7 @@ describe('shared resources and budgets', () => {
     expect(prefetch.mock.calls.filter(([route]) => route === '/map')).toHaveLength(1);
   });
 
-  it('leaves the heavy map sky and Crystal Ball audio for route or intent', async () => {
+  it('excludes the share-dialog sky from route prep and keeps Crystal Ball audio deferred', async () => {
     useCapableProfile();
     const images = [];
     const audios = [];
@@ -215,7 +263,8 @@ describe('shared resources and budgets', () => {
 
     await hub.prepareExperience('lucky-map', { priority: 'critical' });
     await hub.prepareExperience('crystal-ball', { priority: 'critical' });
-    expect(images).toContain('/assets/lucky-map-sky.avif');
+    // This 453 KB asset is only the share-story dialog's background.
+    expect(images).not.toContain('/assets/lucky-map-sky.avif');
     expect(audios).toEqual(['crystal-ball-audio']);
   });
 
