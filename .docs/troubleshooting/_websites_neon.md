@@ -131,7 +131,7 @@ Managed authentication built on Better Auth that branches with your database.
 
 Long-running serverless compute, close to your database.
 
-- [All 22 Neon Functions pages](https://neon.com/docs/compute/llms.txt) — key pages below
+- [All 23 Neon Functions pages](https://neon.com/docs/compute/llms.txt) — key pages below
 
 - [Neon Functions](https://neon.com/docs/compute/functions/overview.md): Long-running serverless functions on your Neon branch, next to your data.
 - [Get started with Neon Functions](https://neon.com/docs/compute/functions/get-started.md): Deploy your first Neon Function and call it over HTTP.
@@ -192,7 +192,7 @@ PostgREST-style REST interface for your Neon database.
 
 Realtime reactivity on standard Postgres. Live SQL API makes any SQL query live (full support for joins, aggregates, ordering, extensions, UDFs). Plus end-to-end reactive DX: live queries and optimistic mutations as type-safe client primitives, on standard Neon Postgres.
 
-- [All 28 Realtime pages](https://neon.com/docs/realtime/llms.txt) — key pages below
+- [All 29 Realtime pages](https://neon.com/docs/realtime/llms.txt) — key pages below
 
 - [Neon Realtime](https://neon.com/docs/realtime/overview.md): Live queries that update your app's UI the moment your data changes.
 - [Quickstart](https://neon.com/docs/realtime/quickstart.md): Get started with Realtime.
@@ -271,6 +271,7 @@ Automate branching, data anonymization, and database provisioning in CI/CD pipel
 API reference, SDKs, Terraform provider, Postgres compatibility, and platform-level tooling.
 
 - [@neon/config-runtime](https://neon.com/docs/reference/config-runtime.md): Programmatic API for running a neon.ts policy from your own scripts and CI.
+- [@neon/verify](https://neon.com/docs/reference/verify.md): Postgres test helpers for races, statement counts, migration locks, and buffers read.
 - [Claimable Neon](https://neon.com/docs/reference/claimable-neon.md): CLI, claim, and HTTP reference
 - [Effect bindings for the Neon SDK](https://neon.com/docs/reference/effect-sdk.md): Use the Neon Management SDK with Effect v4 — every call an Effect, every paginated list a Stream, with tagged errors and interruption.
 - [Get started with the Neon API](https://neon.com/docs/reference/api/get-started.md): Create an API key and make your first authenticated request.
