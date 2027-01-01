@@ -14,7 +14,7 @@
     "test:workbench": "playwright test --config=playwright.workbench.config.ts"
   },
   "dependencies": {
-    "@marsidev/react-turnstile": "1.7.0",
+    "@marsidev/react-turnstile": "1.8.0",
     "@neondatabase/serverless": "^1.2.2",
     "@stripe/stripe-js": "^10.5.1",
     "@upstash/redis": "^1.41.1",
@@ -25,7 +25,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-error-boundary": "^6.1.7",
-    "resend": "^6.50.1",
+    "resend": "^6.51.2",
     "stripe": "^23.4.0",
     "three": "^0.188.0"
   },
@@ -54,7 +54,7 @@
     "sharp": "0.35.6",
     "tailwindcss": "4.3.5",
     "typescript": "^7.1.2",
-    "vite": ">=8.4.5",
+    "vite": ">=8.4.6",
     "vitest": "^5.1.2",
     "wrangler": "4.177.0"
   },
