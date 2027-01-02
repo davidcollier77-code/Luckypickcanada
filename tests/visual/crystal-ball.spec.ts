@@ -1,14 +1,14 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import { expectRecognizedCrystalBallGreeting } from './crystal-ball-greeting-assertions';
 
-test('Crystal Ball serves transparent AVIF artwork with WebP and PNG fallbacks at responsive sizes', async ({ page }) => {
+test('Crystal Ball serves transparent AVIF artwork with WebP and PNG fallbacks at 420w, 576w and 716w', async ({ page }) => {
   await page.goto('/crystal-ball', { waitUntil: 'domcontentloaded', timeout: 30_000 });
 
   const artwork = page.locator('picture img[alt="Canadian crystal ball with a jeweled maple leaf, emerald clover, sapphire pendant, and ornate gold pedestal"]');
   await expect(artwork).toBeVisible({ timeout: 10_000 });
   await expect.poll(() => artwork.evaluate((element) => {
     const image = element as HTMLImageElement;
-    return image.complete && /crystal-ball-pedestal(-420w)?\.(avif|webp|png)$/.test(image.currentSrc);
+    return image.complete && /crystal-ball-pedestal(-420w|-576w)?\.(avif|webp|png)$/.test(image.currentSrc);
   })).toBe(true);
 
   const metrics = await page.evaluate(() => {
@@ -45,13 +45,12 @@ test('Crystal Ball serves transparent AVIF artwork with WebP and PNG fallbacks a
   expect(metrics).not.toBeNull();
   if (!metrics) throw new Error('Crystal Ball artwork or glow element is missing.');
   expect(metrics.isConnected).toBe(true);
-  // `sizes` resolves to a viewport-dependent slot width (75vw below 560px,
-  // 420px above), so Chromium picks the 420w candidate on small screens and the
-  // 716w candidate on wide ones. It then reports naturalWidth density-corrected,
-  // so the reported width varies with the viewport instead of staying 420 or
-  // 716. Both candidates share the same intrinsic aspect ratio, which is the
-  // property the layout actually depends on.
-  expect(metrics.currentSrc).toMatch(/crystal-ball-pedestal(-420w)?\.(avif|webp|png)$/);
+  // These projects all run at DPR 1, where the 75vw/420px slot needs at most
+  // 420 source px, so the 420w AVIF is selected. DPR 1.75 portrait selection
+  // (576w) and DPR 3 selection (716w) are covered below. naturalWidth is
+  // density-corrected, so only its positive value and aspect ratio are fixed.
+  expect(metrics.currentSrc).toMatch(/crystal-ball-pedestal(-420w|-576w)?\.(avif|webp|png)$/);
+  expect(metrics.currentSrc).toMatch(/\/assets\/crystal-ball-pedestal-420w\.avif$/);
   expect(metrics.imageWidth).toBeGreaterThan(0);
   expect(metrics.imageHeight / metrics.imageWidth).toBeCloseTo(875 / 716, 1);
   expect(metrics.declaredWidth).toBe('716');
@@ -61,12 +60,12 @@ test('Crystal Ball serves transparent AVIF artwork with WebP and PNG fallbacks a
     {
       type: 'image/avif',
       srcSet:
-        '/assets/crystal-ball-pedestal-420w.avif 420w, /assets/crystal-ball-pedestal.avif 716w',
+        '/assets/crystal-ball-pedestal-420w.avif 420w, /assets/crystal-ball-pedestal-576w.avif 576w, /assets/crystal-ball-pedestal.avif 716w',
     },
     {
       type: 'image/webp',
       srcSet:
-        '/assets/crystal-ball-pedestal-420w.webp 420w, /assets/crystal-ball-pedestal.webp 716w',
+        '/assets/crystal-ball-pedestal-420w.webp 420w, /assets/crystal-ball-pedestal-576w.webp 576w, /assets/crystal-ball-pedestal.webp 716w',
     },
   ]);
   expect(metrics.fallbackSrc).toBe('/assets/crystal-ball-pedestal.png');
@@ -190,4 +189,169 @@ test('the greeting sits above the title and the page carries no separate Canadia
     page.getByText('Like the Northern Lights dancing across the sky, your luck is uniquely yours today.'),
   ).toHaveCount(0);
   await expect(page.getByText(/^“.*”$/)).toHaveCount(0);
+});
+
+const ARTWORK_SELECTOR =
+  'picture img[alt="Canadian crystal ball with a jeweled maple leaf, emerald clover, sapphire pendant, and ornate gold pedestal"]';
+
+async function currentArtworkPath(locator: Locator) {
+  return locator.evaluate((element) => {
+    const image = element as HTMLImageElement;
+    return image.complete && image.currentSrc
+      ? new URL(image.currentSrc).pathname
+      : '';
+  });
+}
+
+test.describe('Crystal Ball DPR 1.75 pedestal selection', () => {
+  test.use({
+    viewport: { width: 412, height: 823 },
+    deviceScaleFactor: 1.75,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('selects the 576w AVIF without a duplicate pedestal request', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The DPR 1.75 context runs once in the desktop Chromium project.');
+    await page.goto('/crystal-ball', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+    const artwork = page.locator(ARTWORK_SELECTOR);
+    await expect(artwork).toBeVisible({ timeout: 10_000 });
+    await expect
+      .poll(() => currentArtworkPath(artwork), { timeout: 10_000 })
+      .toBe('/assets/crystal-ball-pedestal-576w.avif');
+    await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
+
+    const metrics = await page.evaluate(
+      ({ selector }) => {
+        const image = document.querySelector(selector) as HTMLImageElement | null;
+        if (!image) return null;
+        const box = image.getBoundingClientRect();
+        const requests = performance
+          .getEntriesByType('resource')
+          .filter((entry) => /\/assets\/crystal-ball-pedestal/.test(entry.name))
+          .map((entry) => {
+            const resource = entry as PerformanceResourceTiming;
+            return {
+              path: new URL(resource.name).pathname,
+              encodedBodySize: resource.encodedBodySize,
+            };
+          });
+        return {
+          path: new URL(image.currentSrc).pathname,
+          naturalWidth: image.naturalWidth,
+          naturalHeight: image.naturalHeight,
+          boxWidth: box.width,
+          boxHeight: box.height,
+          fetchPriority: image.getAttribute('fetchpriority'),
+          loading: image.getAttribute('loading'),
+          fallbackSrc: image.getAttribute('src'),
+          requests,
+        };
+      },
+      { selector: ARTWORK_SELECTOR },
+    );
+
+    expect(metrics).not.toBeNull();
+    if (!metrics) throw new Error('Crystal Ball artwork is missing.');
+    expect(metrics.path).toBe('/assets/crystal-ball-pedestal-576w.avif');
+    expect(metrics.naturalWidth).toBeGreaterThan(0);
+    expect(metrics.naturalHeight / metrics.naturalWidth).toBeCloseTo(704 / 576, 1);
+    expect(metrics.boxWidth).toBeCloseTo(309, 0);
+    expect(metrics.boxWidth / metrics.boxHeight).toBeCloseTo(716 / 875, 2);
+    expect(metrics.fetchPriority).toBe('high');
+    expect(metrics.loading).toBe('eager');
+    expect(metrics.fallbackSrc).toBe('/assets/crystal-ball-pedestal.png');
+    expect(metrics.requests).toEqual([
+      { path: '/assets/crystal-ball-pedestal-576w.avif', encodedBodySize: 123249 },
+    ]);
+  });
+
+  test('selects the expected candidate across representative mobile viewports', async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The DPR 1.75 matrix runs once in the desktop Chromium project.');
+    test.setTimeout(120_000);
+    const baseURL = testInfo.project.use.baseURL ?? 'http://127.0.0.1:3000';
+    const viewports = [
+      { width: 320, height: 568, expected: '/assets/crystal-ball-pedestal-420w.avif' },
+      { width: 360, height: 640, expected: '/assets/crystal-ball-pedestal-576w.avif' },
+      { width: 360, height: 780, expected: '/assets/crystal-ball-pedestal-576w.avif' },
+      { width: 390, height: 844, expected: '/assets/crystal-ball-pedestal-576w.avif' },
+      { width: 412, height: 823, expected: '/assets/crystal-ball-pedestal-576w.avif' },
+      { width: 430, height: 932, expected: '/assets/crystal-ball-pedestal-576w.avif' },
+      { width: 844, height: 390, expected: '/assets/crystal-ball-pedestal.avif' },
+    ];
+
+    for (const viewport of viewports) {
+      const context = await browser.newContext({
+        baseURL,
+        viewport: { width: viewport.width, height: viewport.height },
+        deviceScaleFactor: 1.75,
+        isMobile: true,
+        hasTouch: true,
+        colorScheme: 'dark',
+        locale: 'en-CA',
+      });
+      try {
+        const page = await context.newPage();
+        await page.goto('/crystal-ball', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+        const artwork = page.locator(ARTWORK_SELECTOR);
+        await expect(artwork).toBeVisible({ timeout: 10_000 });
+        await expect
+          .poll(() => currentArtworkPath(artwork), { timeout: 10_000 })
+          .toBe(viewport.expected);
+
+        const layout = await page.evaluate(
+          ({ selector }) => {
+            const image = document.querySelector(selector) as HTMLImageElement | null;
+            if (!image) return null;
+            const box = image.getBoundingClientRect();
+            const pictureBox = image.closest('picture')?.getBoundingClientRect();
+            return {
+              width: box.width,
+              height: box.height,
+              left: pictureBox?.left ?? box.left,
+              right: pictureBox?.right ?? box.right,
+              scrollWidth: document.documentElement.scrollWidth,
+              fetchPriority: image.getAttribute('fetchpriority'),
+              loading: image.getAttribute('loading'),
+            };
+          },
+          { selector: ARTWORK_SELECTOR },
+        );
+
+        expect(layout).not.toBeNull();
+        if (!layout) throw new Error('Crystal Ball artwork is missing.');
+        const label = `${viewport.width}x${viewport.height}`;
+        const slot = Math.min(420, Math.max(280, viewport.width * 0.75));
+        expect(layout.width, label).toBeCloseTo(slot, 0);
+        expect(layout.height / layout.width, label).toBeCloseTo(875 / 716, 2);
+        expect(layout.left, label).toBeGreaterThanOrEqual(-0.5);
+        expect(layout.right, label).toBeLessThanOrEqual(viewport.width + 0.5);
+        expect(layout.scrollWidth, label).toBeLessThanOrEqual(viewport.width + 1);
+        expect(layout.fetchPriority, label).toBe('high');
+        expect(layout.loading, label).toBe('eager');
+      } finally {
+        await context.close();
+      }
+    }
+  });
+});
+
+test.describe('Crystal Ball DPR 3 pedestal selection', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test('keeps the 716w master for high-density displays', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'The DPR 3 context runs once in the desktop Chromium project.');
+    await page.goto('/crystal-ball', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+    const artwork = page.locator(ARTWORK_SELECTOR);
+    await expect(artwork).toBeVisible({ timeout: 10_000 });
+    await expect
+      .poll(() => currentArtworkPath(artwork), { timeout: 10_000 })
+      .toBe('/assets/crystal-ball-pedestal.avif');
+    expect(await artwork.getAttribute('fetchpriority')).toBe('high');
+  });
 });

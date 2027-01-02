@@ -241,8 +241,29 @@ describe('responsive image selection', () => {
     // token; naturalWidth reports only the density-corrected slot width (309).
     // Its picture srcset still declares the true 716w source width.
     renderedPicture(
-      '/assets/crystal-ball-pedestal-420w.avif 420w, /assets/crystal-ball-pedestal.avif 716w',
+      '/assets/crystal-ball-pedestal-420w.avif 420w, /assets/crystal-ball-pedestal-576w.avif 576w, /assets/crystal-ball-pedestal.avif 716w',
       '/assets/crystal-ball-pedestal.avif',
+      309,
+    );
+    registerImageExperience('crystal-ball', {
+      url: '/assets/crystal-ball-pedestal-420w.avif',
+    });
+
+    const snapshot = await hub.prepareExperience('crystal-ball');
+
+    expect(images).toHaveLength(0);
+    expect(snapshot.state).toBe('ready');
+  });
+
+  it('accepts the painted 576w pedestal candidate for the 420w hub resource', async () => {
+    useViewport(412, 1.75);
+    const images = trackImages();
+    // The DPR 1.75 portrait slot paints the 576w candidate while the hub's
+    // registered fallback resource is the 420w derivative. Reading the picture
+    // srcset width prevents a duplicate 420w request.
+    renderedPicture(
+      '/assets/crystal-ball-pedestal-420w.avif 420w, /assets/crystal-ball-pedestal-576w.avif 576w, /assets/crystal-ball-pedestal.avif 716w',
+      '/assets/crystal-ball-pedestal-576w.avif',
       309,
     );
     registerImageExperience('crystal-ball', {

@@ -12,7 +12,8 @@
         "app/api/oracle/**",
         "app/components/CrystalBall/**",
         "components/crystal-ball/**",
-        "components/CrystalBall*"
+        "components/CrystalBall*",
+        "public/assets/crystal-ball-pedestal*"
       ],
       "specs": [
         "button-experience.spec.ts",

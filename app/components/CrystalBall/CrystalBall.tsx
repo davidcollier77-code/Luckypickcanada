@@ -865,15 +865,16 @@ export default function CrystalBall({
               aria-hidden="true"
             />
             <picture className={styles.ballArtwork}>
-              {/* The artwork box is clamp(280px, 75vw, 420px), so 420w covers 1x and the
-                  716w source covers high-density displays. */}
+              {/* The artwork box is clamp(280px, 75vw, 420px). 420w covers 1x desktop,
+                  576w covers DPR 1.75 portrait phones (541-564 physical px), and the
+                  716w master covers high-density displays. */}
               <source
-                srcSet="/assets/crystal-ball-pedestal-420w.avif 420w, /assets/crystal-ball-pedestal.avif 716w"
+                srcSet="/assets/crystal-ball-pedestal-420w.avif 420w, /assets/crystal-ball-pedestal-576w.avif 576w, /assets/crystal-ball-pedestal.avif 716w"
                 sizes="(max-width: 560px) 75vw, 420px"
                 type="image/avif"
               />
               <source
-                srcSet="/assets/crystal-ball-pedestal-420w.webp 420w, /assets/crystal-ball-pedestal.webp 716w"
+                srcSet="/assets/crystal-ball-pedestal-420w.webp 420w, /assets/crystal-ball-pedestal-576w.webp 576w, /assets/crystal-ball-pedestal.webp 716w"
                 sizes="(max-width: 560px) 75vw, 420px"
                 type="image/webp"
               />
