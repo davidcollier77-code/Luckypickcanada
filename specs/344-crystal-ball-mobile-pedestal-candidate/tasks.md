@@ -27,6 +27,10 @@
 
 - [ ] T011 [P] Commit the scoped change, push the branch, open one regular non-draft PR with complete `PR_SUBMISSION.md` declarations and QA scope JSON, inspect the PR verification report and report final measurements, limitations and whether the 100 target was reached.
 
+## Phase 5 — PR review follow-up
+
+- [x] T012 [US1] Address advisory PR review findings without widening scope: replace the Playwright exact `encodedBodySize` equality with a unique-request/path assertion and a 100,000–150,000 byte band, and correct the DPR 2 selection guidance to use the `sizes` slot multiplied by DPR (576w for narrow DPR 2 portrait phones, 716w for wider DPR 2 slots). Done: Crystal Ball Playwright focused test passed (1 passed, 2 expected project skips); `pnpm exec tsc --noEmit` passed; Prettier check passed on the edited Spec Kit and Memory Bank files; `SPEC_KIT_BASE_REF=2e3a0998fb651c5dd0fd0fa31db7f537268260fb ./freebuff-verify.sh --pre-submit` passed (whitespace, Spec 344 gate, 454 Python QA checker tests).
+
 ## Dependencies
 
 - T001–T002 precede implementation.

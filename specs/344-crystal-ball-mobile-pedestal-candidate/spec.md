@@ -66,6 +66,7 @@ The `<picture>` keeps its AVIF-first, WebP-second and PNG fallback chain, intrin
 - At 320x568 DPR 1.75, the existing `sizes="(max-width: 560px) 75vw, 420px"` resolves to 240 CSS px and still selects the 420w candidate, unchanged from baseline; at 320x568 DPR 2 it resolves to 480 px and selects the 576w candidate for the 560 physical px display.
 - At 430x932 DPR 1.75, 75vw is 322.5 CSS px, so the required 564.375 px is just above 560w; a 576w candidate avoids falling back to the 716w master for that representative phone.
 - At 844x390 landscape the `sizes` rule resolves to 420 CSS px, so DPR 1.75 needs 735 px and continues to select the 716w master.
+- Selection follows the declared `sizes` slot multiplied by DPR: 420w when the product is at most 420 px, 576w when it is above 420 px and at most 576 px (DPR 1.75 portrait phones need 472.5–564.375 px; narrow DPR 2 portrait phones need 480–540 px), and 716w above 576 px (390x844 at DPR 2 needs 585 px, the 420 px desktop slot at DPR 2 needs 840 px, and 390x844 at DPR 3 needs 877.5 px).
 - Changing the selected URL to the 576w derivative must not trigger the resource-readiness hub's 420w background request.
 - The 576w asset dimensions (576x704) and the intrinsic HTML attributes (716x875) differ slightly in rounded aspect ratio; CSS width/height layout remains governed by the declared 716:875 ratio and the rendered box must not shift.
 

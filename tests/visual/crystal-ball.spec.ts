@@ -261,9 +261,15 @@ test.describe('Crystal Ball DPR 1.75 pedestal selection', () => {
     expect(metrics.fetchPriority).toBe('high');
     expect(metrics.loading).toBe('eager');
     expect(metrics.fallbackSrc).toBe('/assets/crystal-ball-pedestal.png');
-    expect(metrics.requests).toEqual([
-      { path: '/assets/crystal-ball-pedestal-576w.avif', encodedBodySize: 123249 },
-    ]);
+    expect(metrics.requests).toHaveLength(1);
+    const [pedestalRequest] = metrics.requests;
+    expect(pedestalRequest.path).toBe(
+      '/assets/crystal-ball-pedestal-576w.avif',
+    );
+    // The path identifies the candidate; keep a byte band so a compatible
+    // re-encode with a different encoder version does not break this check.
+    expect(pedestalRequest.encodedBodySize).toBeGreaterThan(100_000);
+    expect(pedestalRequest.encodedBodySize).toBeLessThan(150_000);
   });
 
   test('selects the expected candidate across representative mobile viewports', async ({ browser }, testInfo) => {
