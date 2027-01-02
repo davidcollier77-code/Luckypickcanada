@@ -24,10 +24,11 @@
 
 ## Phase 4 — PR handoff
 
-- [ ] T010 [P] Commit the scoped change, push the branch, open one regular non-draft PR with complete `PR_SUBMISSION.md` declarations and QA scope JSON, inspect the PR verification report and report final measurements, limitations and whether the 100 target was reached.
+- [x] T010 [P] Commit the scoped change, push the branch, open one regular non-draft PR with complete `PR_SUBMISSION.md` declarations and QA scope JSON, inspect the PR verification report and report final measurements, limitations and whether the 100 target was reached.
+- [x] T011 [US1] [US2] [US3] Address PR #2273 advisory findings: synchronize on GA4 `page_view` before advertising assertions, make the advertising-beacon browser test explicitly skip when analytics is not configured, assert page-view results when configured, limit core collection tracking to allowed GA4 hosts, preserve no-GA CSP/guard coverage, align the Spec 345 host wording, and rerun configured/no-GA browser checks plus local verification.
 
 ## Dependencies
 
 - T001–T003 precede implementation.
 - T004 implements the config; T005–T006 add/update regression coverage.
-- T007–T009 verify; T010 hands off to the owner.
+- T007–T009 verify; T010 hands off to the owner; T011 records the owner-directed review follow-up.
