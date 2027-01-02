@@ -132,35 +132,42 @@ test('delivers exactly one hardened policy with the required origins', async ({
   expect(headers['cross-origin-opener-policy']).toBe('same-origin');
 });
 
-test('loads the public experiences without CSP violations', async ({
+test('loads the public experiences without CSP violations or advertising beacons', async ({
   page,
 }) => {
   const violations: string[] = [];
-  // Spec 334: gtag.js attempts optional advertising pings outside the allowed
-  // analytics hosts. The strict CSP must keep blocking them, so those exact
-  // intentionally blocked requests are not test failures.
-  const intentionalGaAdvertisingBlocks = [
-    /stats\.g\.doubleclick\.net\/g\/collect/,
-    /\/\/www\.google\.[^/]+\/ads\/ga-audiences/,
-  ];
+  const advertisingRequests: string[] = [];
+  // Spec 345: Consent Mode defaults deny advertising storage, user data and
+  // personalization, so gtag.js must not attempt the optional Google Ads join
+  // beacons outside the allowed analytics hosts. The strict CSP stays intact
+  // and has no exception for those endpoints.
+  page.on('request', (request) => {
+    if (
+      /stats\.g\.doubleclick\.net\/g\/collect|\/ads\/ga-audiences/.test(
+        request.url(),
+      )
+    ) {
+      advertisingRequests.push(request.url());
+    }
+  });
   page.on('console', (message) => {
     const text = message.text();
     if (
       /content security policy|refused to (load|execute|apply|connect)/i.test(
         text,
-      ) &&
-      !intentionalGaAdvertisingBlocks.some((pattern) => pattern.test(text))
+      )
     ) {
       violations.push(text);
     }
   });
 
-  for (const path of ['/', '/crystal-ball', '/lucky-meter']) {
+  for (const path of ['/', '/reveal', '/crystal-ball', '/lucky-meter']) {
     const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
     expect(response?.status(), path).toBe(200);
     await expect(page.locator('main')).toBeVisible();
   }
 
+  expect(advertisingRequests).toEqual([]);
   expect(violations).toEqual([]);
 });
 
@@ -170,6 +177,7 @@ test('runs the production sensitive URL guard and keeps synthetic reveal data ou
   const pageErrors: string[] = [];
   const collectPayloads: string[] = [];
   const verifySessionRequests: string[] = [];
+  const advertisingRequests: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => {
     if (/__name is not defined|ReferenceError/i.test(message.text())) {
@@ -177,6 +185,13 @@ test('runs the production sensitive URL guard and keeps synthetic reveal data ou
     }
   });
   page.on('request', (request) => {
+    if (
+      /stats\.g\.doubleclick\.net\/g\/collect|\/ads\/ga-audiences/.test(
+        request.url(),
+      )
+    ) {
+      advertisingRequests.push(request.url());
+    }
     if (request.url().includes('/g/collect')) {
       collectPayloads.push(
         decodeCollectPayload(request.url(), request.postData()),
@@ -274,6 +289,7 @@ test('runs the production sensitive URL guard and keeps synthetic reveal data ou
   await expect(page).toHaveURL(/\/about$/);
   await waitForAnalyticsPageView(page, collectPayloads, encodedAboutStart);
 
+  expect(advertisingRequests).toEqual([]);
   expectNoSensitiveAnalyticsData(collectPayloads);
   expect(collectPayloads.join('\n')).not.toContain('\/reveal\/cs_');
 });
