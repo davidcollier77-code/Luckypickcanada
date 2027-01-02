@@ -149,13 +149,13 @@ describe('Social share image (F-H3)', () => {
 });
 
 describe('Feature-page image derivatives (F-H2)', () => {
-  it('serves crystal-ball artwork at 420w and 716w in AVIF then WebP', async () => {
+  it('serves crystal-ball artwork at 420w, 576w and 716w in AVIF then WebP', async () => {
     expect(crystalPicture).not.toBe('');
     expect(crystalPicture).toContain(
-      'srcSet="/assets/crystal-ball-pedestal-420w.avif 420w, /assets/crystal-ball-pedestal.avif 716w"',
+      'srcSet="/assets/crystal-ball-pedestal-420w.avif 420w, /assets/crystal-ball-pedestal-576w.avif 576w, /assets/crystal-ball-pedestal.avif 716w"',
     );
     expect(crystalPicture).toContain(
-      'srcSet="/assets/crystal-ball-pedestal-420w.webp 420w, /assets/crystal-ball-pedestal.webp 716w"',
+      'srcSet="/assets/crystal-ball-pedestal-420w.webp 420w, /assets/crystal-ball-pedestal-576w.webp 576w, /assets/crystal-ball-pedestal.webp 716w"',
     );
     expect(crystalPicture).toContain('type="image/avif"');
     expect(crystalPicture).toContain('type="image/webp"');
@@ -173,6 +173,29 @@ describe('Feature-page image derivatives (F-H2)', () => {
     expect(small.height).toBe(513);
     expect(bytes('public/assets/crystal-ball-pedestal-420w.avif')).toBeLessThan(
       bytes('public/assets/crystal-ball-pedestal.png'),
+    );
+
+    const mediumAvif = await metadataOf(
+      'public/assets/crystal-ball-pedestal-576w.avif',
+    );
+    expect(mediumAvif.width).toBe(576);
+    expect(mediumAvif.height).toBe(704);
+    expect(mediumAvif.hasAlpha).toBe(true);
+    expect(bytes('public/assets/crystal-ball-pedestal-420w.avif')).toBeLessThan(
+      bytes('public/assets/crystal-ball-pedestal-576w.avif'),
+    );
+    expect(bytes('public/assets/crystal-ball-pedestal-576w.avif')).toBeLessThan(
+      bytes('public/assets/crystal-ball-pedestal.avif'),
+    );
+
+    const mediumWebp = await metadataOf(
+      'public/assets/crystal-ball-pedestal-576w.webp',
+    );
+    expect(mediumWebp.width).toBe(576);
+    expect(mediumWebp.height).toBe(704);
+    expect(mediumWebp.hasAlpha).toBe(true);
+    expect(bytes('public/assets/crystal-ball-pedestal-576w.webp')).toBeLessThan(
+      bytes('public/assets/crystal-ball-pedestal.webp'),
     );
   });
 

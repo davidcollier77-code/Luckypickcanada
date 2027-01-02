@@ -1,8 +1,12 @@
 # Project Progress — Durable Milestones
 
-**Updated:** 2026-12-30
+**Updated:** 2027-01-02
 
 This is a compact index of completed project milestones, not a chronological transcript of every implementation session. Each linked Spec Kit directory retains the full requirements, plan, tasks, evidence, verification results and limitations.
+
+## January 2027
+
+- **2027-01-02 — Spec 344, Crystal Ball mobile pedestal image delivery:** added a 576w AVIF/WebP intermediate pedestal derivative (576 × 704; AVIF 123,249 bytes, WebP 175,326 bytes) generated from the retained PNG and inserted between 420w and 716w in both `<picture>` srcsets. The PageSpeed Moto G Power viewport (412 × 823 DPR 1.75) now loads the 576w AVIF instead of the 716w master (124,648 vs 228,062 transferred pedestal bytes; 103,414 bytes saved), while DPR 1 / desktop keeps 420w, DPR 3 and 844 × 390 landscape keep 716w, and all 18 probed viewport/DPR cases made one pedestal request. Fidelity at 541 × 661 is PSNR 31.58 dB / SSIM 0.9715 against the PNG; rendered screenshots were visually reviewed. Retained artwork, fallbacks, priority, sizes, sky, glow/reveal animations, leaf, audio, analytics, config and visual baselines. Focused Vitest 79 tests, TypeScript, Crystal Ball Playwright spec (12 passed, 6 expected skips), interactions spec (4 passed) and matched Lighthouse runs passed: Performance median 94 (from 88 local; 86 owner report), LCP median 3.086 s (from 3.913 s), FCP 1.209 s, TBT 59 ms, CLS 0.0085, Speed Index 1.209 s, total bytes 801,202 (from 904,585). The 100 target was not reached without compromising quality or loading. Remaining image-delivery estimate is 123 KiB of compression-only suggestions; the reported `ballInnerGlow` non-composited entry is a trace misattribution to the shared gold CTA sheen and the glow CSS only animates `transform`/`opacity`. Evidence: `specs/344-crystal-ball-mobile-pedestal-candidate/`.
 
 ## December 2026
 
