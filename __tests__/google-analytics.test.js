@@ -126,14 +126,47 @@ describe('Google Analytics configuration helper', () => {
     );
     expect(config.inlineScript).toContain("gtag('js', new Date());");
     expect(config.inlineScript).toContain(
+      "gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });",
+    );
+    expect(config.inlineScript).toContain(
       `gtag('config', '${MEASUREMENT_ID}');`,
     );
+    // Consent defaults must precede js and the single config call so gtag.js
+    // suppresses the optional Google Ads join beacons at their source.
+    const consentIndex = config.inlineScript.indexOf(
+      "gtag('consent', 'default'",
+    );
+    const jsIndex = config.inlineScript.indexOf("gtag('js', new Date());");
+    const configIndex = config.inlineScript.indexOf(
+      `gtag('config', '${MEASUREMENT_ID}');`,
+    );
+    expect(consentIndex).toBeGreaterThan(-1);
+    expect(jsIndex).toBeGreaterThan(consentIndex);
+    expect(configIndex).toBeGreaterThan(jsIndex);
     // GA4 Enhanced Measurement owns client-side page views, so the helper must
     // not disable the initial page view or add a manual page_view event.
     expect(config.inlineScript).not.toContain('page_view');
     expect(config.inlineScript).not.toContain('send_page_view');
     expect(config.inlineScript).toContain("gtag('set', 'page_location'");
     expect(config.inlineScript).toContain("gtag('set', 'page_referrer'");
+
+    const entries = runInlineScript(config, {
+      href: 'https://luckypickcanada.ca/reveal',
+    });
+    expect(entries[0]).toEqual([
+      'consent',
+      'default',
+      {
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        analytics_storage: 'granted',
+      },
+    ]);
+    expect(entries[1][0]).toBe('js');
+    expect(entries.filter((entry) => entry[0] === 'config')).toEqual([
+      ['config', MEASUREMENT_ID],
+    ]);
   });
 
   it('emits static inline scripts that do not depend on minified function serialization', () => {

@@ -15,6 +15,12 @@
  * remaining sensitive location still forces a full document navigation when
  * leaving the page.
  *
+ * The inline initializer also sets Consent Mode defaults that deny advertising
+ * storage, user data and personalization while granting analytics storage.
+ * Current gtag.js still attempts the optional Google Ads join beacons when
+ * only `allow_google_signals` is disabled; denying ad consent at the source
+ * removes those beacons without changing the strict CSP or core analytics.
+ *
  * Both inline browser scripts are static text instead of serialized functions.
  * Next.js's production minifier injects `__name(...)` calls into named
  * functions, and serialized minified functions do not carry that helper into
@@ -333,6 +339,7 @@ export function buildSensitiveUrlGuardScript() {
 
 const GOOGLE_ANALYTICS_INLINE_SCRIPT = String.raw`window.dataLayer = window.dataLayer || [];
 function gtag(){window.dataLayer.push(arguments);}
+gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
 gtag('js', new Date());
 (function(){
   var sanitize = function(rawUrl) {

@@ -17,6 +17,19 @@ const SENSITIVE_ANALYTICS_MARKERS = [
   SENSITIVE_EMAIL,
 ];
 
+const GA4_COLLECT_ENDPOINT =
+  /^https:\/\/(?:www\.google-analytics\.com|region1\.google-analytics\.com|analytics\.google\.com|region1\.analytics\.google\.com)\/g\/collect(?:\?|$)/;
+const ADVERTISING_REQUEST_PATTERN =
+  /stats\.g\.doubleclick\.net\/g\/collect|\/ads\/ga-audiences/;
+
+function isAllowedGa4CollectUrl(url: string) {
+  return GA4_COLLECT_ENDPOINT.test(url);
+}
+
+function isAdvertisingRequest(url: string) {
+  return ADVERTISING_REQUEST_PATTERN.test(url);
+}
+
 function decodeCollectPayload(url: string, postData: string | null) {
   const raw = `${url}\n${postData ?? ''}`;
   try {
@@ -37,16 +50,26 @@ function expectNoSensitiveAnalyticsData(payloads: string[]) {
   }
 }
 
+async function isAnalyticsConfigured(page: Page) {
+  return page.evaluate(() => {
+    if (document.querySelector('script#google-analytics-src')) return true;
+    return Array.from(
+      document.querySelectorAll('link[rel="preload"][as="script"]'),
+    ).some((link) =>
+      /^https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-[A-Z0-9]+$/.test(
+        link.getAttribute('href') ?? '',
+      ),
+    );
+  });
+}
+
 async function waitForAnalyticsPageView(
   page: Page,
   payloads: string[],
   startIndex: number,
   timeoutMs = 12_000,
 ) {
-  const hasAnalytics = await page.evaluate(() =>
-    Boolean(document.querySelector('script#google-analytics-src')),
-  );
-  if (!hasAnalytics) return false;
+  if (!(await isAnalyticsConfigured(page))) return false;
 
   const pageViewPattern = /(?:^|[&\r\n])en=page_view(?:[&\r\n]|$)/;
   const deadline = Date.now() + timeoutMs;
@@ -61,6 +84,18 @@ async function waitForAnalyticsPageView(
     await page.waitForTimeout(150);
   }
   return false;
+}
+
+async function expectAnalyticsPageView(
+  page: Page,
+  payloads: string[],
+  startIndex: number,
+  timeoutMs = 12_000,
+) {
+  expect(
+    await waitForAnalyticsPageView(page, payloads, startIndex, timeoutMs),
+    'expected a GA4 page_view on an allowed collection endpoint',
+  ).toBe(true);
 }
 
 /**
@@ -136,26 +171,18 @@ test('loads the public experiences without CSP violations', async ({
   page,
 }) => {
   const violations: string[] = [];
-  // Spec 334: gtag.js attempts optional advertising pings outside the allowed
-  // analytics hosts. The strict CSP must keep blocking them, so those exact
-  // intentionally blocked requests are not test failures.
-  const intentionalGaAdvertisingBlocks = [
-    /stats\.g\.doubleclick\.net\/g\/collect/,
-    /\/\/www\.google\.[^/]+\/ads\/ga-audiences/,
-  ];
   page.on('console', (message) => {
     const text = message.text();
     if (
       /content security policy|refused to (load|execute|apply|connect)/i.test(
         text,
-      ) &&
-      !intentionalGaAdvertisingBlocks.some((pattern) => pattern.test(text))
+      )
     ) {
       violations.push(text);
     }
   });
 
-  for (const path of ['/', '/crystal-ball', '/lucky-meter']) {
+  for (const path of ['/', '/reveal', '/crystal-ball', '/lucky-meter']) {
     const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
     expect(response?.status(), path).toBe(200);
     await expect(page.locator('main')).toBeVisible();
@@ -164,20 +191,85 @@ test('loads the public experiences without CSP violations', async ({
   expect(violations).toEqual([]);
 });
 
+test('does not attempt optional Google advertising beacons when analytics is configured', async ({
+  page,
+}) => {
+  const advertisingViolations: string[] = [];
+  const collectPayloads: string[] = [];
+  const advertisingRequests: string[] = [];
+  page.on('request', (request) => {
+    if (isAdvertisingRequest(request.url())) {
+      advertisingRequests.push(request.url());
+    }
+    if (isAllowedGa4CollectUrl(request.url())) {
+      collectPayloads.push(
+        decodeCollectPayload(request.url(), request.postData()),
+      );
+    }
+  });
+  page.on('console', (message) => {
+    const text = message.text();
+    if (
+      /content security policy|refused to (load|execute|apply|connect)/i.test(
+        text,
+      ) &&
+      isAdvertisingRequest(text)
+    ) {
+      advertisingViolations.push(text);
+    }
+  });
+
+  const firstRoute = await page.goto('/', { waitUntil: 'domcontentloaded' });
+  expect(firstRoute?.status()).toBe(200);
+  await expect(page.locator('main')).toBeVisible();
+  test.skip(
+    !(await isAnalyticsConfigured(page)),
+    'Google Analytics is not configured in this build.',
+  );
+  await expectAnalyticsPageView(page, collectPayloads, 0);
+  await page.waitForTimeout(750);
+
+  for (const path of ['/reveal', '/crystal-ball', '/lucky-meter']) {
+    const pageViewStart = collectPayloads.length;
+    const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
+    expect(response?.status(), path).toBe(200);
+    await expect(page.locator('main')).toBeVisible();
+    await expectAnalyticsPageView(page, collectPayloads, pageViewStart);
+    await page.waitForTimeout(750);
+  }
+
+  expect(advertisingViolations).toEqual([]);
+  expect(advertisingRequests).toEqual([]);
+});
+
 test('runs the production sensitive URL guard and keeps synthetic reveal data out of GA4 history requests', async ({
   page,
 }) => {
   const pageErrors: string[] = [];
   const collectPayloads: string[] = [];
   const verifySessionRequests: string[] = [];
+  const advertisingRequests: string[] = [];
+  const advertisingViolations: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => {
-    if (/__name is not defined|ReferenceError/i.test(message.text())) {
-      pageErrors.push(message.text());
+    const text = message.text();
+    if (/__name is not defined|ReferenceError/i.test(text)) {
+      pageErrors.push(text);
+    }
+    if (
+      /content security policy|refused to (load|execute|apply|connect)/i.test(
+        text,
+      ) &&
+      isAdvertisingRequest(text)
+    ) {
+      advertisingViolations.push(text);
     }
   });
   page.on('request', (request) => {
-    if (request.url().includes('/g/collect')) {
+    if (isAdvertisingRequest(request.url())) {
+      advertisingRequests.push(request.url());
+    }
+    if (isAllowedGa4CollectUrl(request.url())) {
       collectPayloads.push(
         decodeCollectPayload(request.url(), request.postData()),
       );
@@ -196,6 +288,7 @@ test('runs the production sensitive URL guard and keeps synthetic reveal data ou
     waitUntil: 'domcontentloaded',
   });
   expect(response?.status()).toBe(200);
+  const analyticsEnabled = await isAnalyticsConfigured(page);
 
   // The production guard must run without the minifier's undefined __name
   // helper, mask the reveal path and strip all sensitive query parameters
@@ -221,7 +314,10 @@ test('runs the production sensitive URL guard and keeps synthetic reveal data ou
       ),
     )
     .toBe(true);
-  await waitForAnalyticsPageView(page, collectPayloads, revealStart);
+  if (analyticsEnabled) {
+    await expectAnalyticsPageView(page, collectPayloads, revealStart);
+    await page.waitForTimeout(750);
+  }
 
   const aboutStart = collectPayloads.length;
   const footerAbout = page.locator('footer a[href="/about"]').first();
@@ -229,7 +325,10 @@ test('runs the production sensitive URL guard and keeps synthetic reveal data ou
   await footerAbout.click();
   await page.waitForLoadState('load');
   await expect(page).toHaveURL(/\/about$/);
-  await waitForAnalyticsPageView(page, collectPayloads, aboutStart);
+  if (analyticsEnabled) {
+    await expectAnalyticsPageView(page, collectPayloads, aboutStart);
+    await page.waitForTimeout(750);
+  }
 
   // A percent-encoded Stripe prefix must still be recognized, masked and
   // stored as the decoded reveal id, so verification and analytics both stay
@@ -264,7 +363,10 @@ test('runs the production sensitive URL guard and keeps synthetic reveal data ou
     )
     .toBe(true);
   expect(pageErrors).toEqual([]);
-  await waitForAnalyticsPageView(page, collectPayloads, encodedStart);
+  if (analyticsEnabled) {
+    await expectAnalyticsPageView(page, collectPayloads, encodedStart);
+    await page.waitForTimeout(750);
+  }
 
   const encodedAboutStart = collectPayloads.length;
   const encodedFooterAbout = page.locator('footer a[href="/about"]').first();
@@ -272,8 +374,15 @@ test('runs the production sensitive URL guard and keeps synthetic reveal data ou
   await encodedFooterAbout.click();
   await page.waitForLoadState('load');
   await expect(page).toHaveURL(/\/about$/);
-  await waitForAnalyticsPageView(page, collectPayloads, encodedAboutStart);
-
+  if (analyticsEnabled) {
+    await expectAnalyticsPageView(page, collectPayloads, encodedAboutStart);
+    await page.waitForTimeout(750);
+    expect(collectPayloads.length).toBeGreaterThan(0);
+    expect(advertisingRequests).toEqual([]);
+    expect(advertisingViolations).toEqual([]);
+  } else {
+    expect(collectPayloads).toEqual([]);
+  }
   expectNoSensitiveAnalyticsData(collectPayloads);
   expect(collectPayloads.join('\n')).not.toContain('\/reveal\/cs_');
 });
@@ -300,7 +409,7 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
       }
     });
     page.on('request', (request) => {
-      if (request.url().includes('/g/collect')) {
+      if (isAllowedGa4CollectUrl(request.url())) {
         collectPayloads.push(
           decodeCollectPayload(request.url(), request.postData()),
         );
@@ -313,6 +422,7 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
     const initialRevealStart = collectPayloads.length;
     await page.goto(sensitiveUrl, { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(`${origin}/reveal`);
+    const analyticsEnabled = await isAnalyticsConfigured(page);
     await expect
       .poll(() =>
         page.evaluate(
@@ -322,7 +432,9 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
         ),
       )
       .toBe(SENSITIVE_REVEAL_ID);
-    await waitForAnalyticsPageView(page, collectPayloads, initialRevealStart);
+    if (analyticsEnabled) {
+      await expectAnalyticsPageView(page, collectPayloads, initialRevealStart);
+    }
 
     await page.evaluate(() => {
       const state = window as unknown as {
@@ -353,7 +465,9 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
     await page.waitForURL(`${origin}/`);
     await page.waitForLoadState('load');
     await page.waitForTimeout(500);
-    await waitForAnalyticsPageView(page, collectPayloads, homeStart);
+    if (analyticsEnabled) {
+      await expectAnalyticsPageView(page, collectPayloads, homeStart);
+    }
     const homeReferrer = await page.evaluate(() => document.referrer);
     expect(homeReferrer).not.toContain('/reveal/');
     expect(homeReferrer).not.toContain(SENSITIVE_REVEAL_ID);
@@ -406,8 +520,16 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
     expect(restoredReveal.referrer).not.toContain(SENSITIVE_EMAIL);
     expect(restoredReveal.pageshow.some((event) => event.persisted)).toBe(true);
     // Wait past the GA4 batch window so any delayed bfcache history event is
-    // captured before the privacy assertion runs.
-    await waitForAnalyticsPageView(page, collectPayloads, restoreStart, 10_000);
+    // captured before the privacy assertion runs. A clean bfcache restore is
+    // not expected to send a new page_view, so this is a bounded settle wait.
+    if (analyticsEnabled) {
+      await waitForAnalyticsPageView(
+        page,
+        collectPayloads,
+        restoreStart,
+        10_000,
+      );
+    }
 
     await page
       .goForward({ waitUntil: 'commit', timeout: 3_000 })
@@ -473,7 +595,9 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
     const verifyRequest = await verifyRequestPromise;
     expect(verifyRequest.url()).toContain(`session_id=${SENSITIVE_REVEAL_ID}`);
     await expect(page).toHaveURL(`${origin}/reveal`);
-    await waitForAnalyticsPageView(page, collectPayloads, recoveryStart);
+    if (analyticsEnabled) {
+      await expectAnalyticsPageView(page, collectPayloads, recoveryStart);
+    }
 
     // Navigate from another document so the ordinary /reveal entry starts
     // without the private recovery state carried by the masked reveal entry.
@@ -527,6 +651,11 @@ test('keeps bfcache restore of a synthetic reveal URL clean and preserves ordina
     );
 
     expect(pageErrors).toEqual([]);
+    if (analyticsEnabled) {
+      expect(collectPayloads.length).toBeGreaterThan(0);
+    } else {
+      expect(collectPayloads).toEqual([]);
+    }
     expectNoSensitiveAnalyticsData(collectPayloads);
     expect(collectPayloads.join('\n')).not.toContain('\/reveal\/cs_');
   } finally {
